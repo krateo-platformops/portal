@@ -17,9 +17,25 @@
       "type": "object"
     },
     "adminGroupReadAccess": {
-      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING in the cluster, WITHOUT cluster-admin: get, list and watch on every resource of every API group, Secrets included. Decided 2026-12-11: admins read everything, so members of `admins` can read every Secret in the cluster. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). The rule is fixed (not generated) and enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the ClusterRole ships only where an install turns it on.",
+      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole is seeded empty and its rules are COMPUTED by a Kyverno ClusterPolicy from API discovery (every served API group and every core resource, minus adminReadDenyGroups and adminReadDenyCoreResources) and kept current as CRDs change (a new aggregated API group stays unreadable until the next CRD event), so Kyverno (kyverno.io/v1) must be installed. A credential written inline into any CR's spec or status stays readable. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
       "title": "adminGroupReadAccess",
       "type": "boolean"
+    },
+    "adminReadDenyGroups": {
+      "description": "API groups whose resources `admins` never read through adminGroupReadAccess (credential material: generators, identity-provider and authn configuration). Secret REFERENCES (external-secrets.io ExternalSecret, SecretStore) are not credentials and stay readable. Required, non-empty, when adminGroupReadAccess is on. No schema default on purpose.",
+      "items": {
+        "type": "string"
+      },
+      "title": "adminReadDenyGroups",
+      "type": "array"
+    },
+    "adminReadDenyCoreResources": {
+      "description": "Core-group (\"\") resources `admins` never read through adminGroupReadAccess. Must include `secrets`. Required when adminGroupReadAccess is on. No schema default on purpose.",
+      "items": {
+        "type": "string"
+      },
+      "title": "adminReadDenyCoreResources",
+      "type": "array"
     },
     "adminGroupWriteAccess": {
       "description": "Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
@@ -131,6 +147,63 @@
           "minLength": 1,
           "title": "recordsNamespace",
           "description": "The namespace of the blueprint-record-<name> ConfigMaps."
+        }
+      }
+    },
+    "nav": {
+      "title": "nav",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The order of the sidebar's groups, top to bottom, by the group name a page root declares in krateo.io/nav-group. Within a group, entries follow their krateo.io/nav-order. A group a page declares that is not listed goes after the listed ones; a page with no group, after those. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "groupOrder": {
+          "type": "array",
+          "title": "groupOrder",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Group names, in the order the sidebar draws them."
+        }
+      }
+    },
+    "docs": {
+      "title": "docs",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the platform's documentation lives, as addresses a page may link to. Each is an http(s) URL; empty means the page draws no link. Rendered into the ConfigMap portal-docs-links, which every signed-in person may read by name. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "platformReviewUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "platformReviewUrl",
+          "description": "Docs for the Platform review page."
+        },
+        "installSettingsUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "installSettingsUrl",
+          "description": "Docs for installing and configuring the platform (Settings)."
+        },
+        "builderGuideUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "builderGuideUrl",
+          "description": "The Builder guide."
+        }
+      }
+    },
+    "licence": {
+      "title": "licence",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The Agentiko licence: the frontend's config ConfigMap whose key AGENTIKO_AVAILABLE activates it; agentiko-licence-access asks, as the caller, whether they may patch it. Must match the frontend release. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "frontendConfigMap": {
+          "type": "string",
+          "minLength": 1,
+          "title": "frontendConfigMap",
+          "description": "Name of the frontend config ConfigMap, in the release namespace."
         }
       }
     }

@@ -1,0 +1,31 @@
+{{/* "Open the owning composition" on a failed read (RES-2): offered only when exactly one composition of the route's namespace has this */}}
+{{/* resource in its status.managed (resource-detail `owningComposition`, listed as the caller). No match, several, or a refused list: the */}}
+{{/* page does not mount it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-owning-composition
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open the owning composition
+    labelKey: app.resources.state.open-owner
+    type: primary
+    size: middle
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open", type: "navigate", path: (.owningComposition.href // "/compositions") } ] } }'
+  resourcesRefs:
+    items: []

@@ -79,31 +79,31 @@ def req(**over):
 CASES = [
     # THE FIX: a 403 must say so, not claim the resource is absent.
     ('403 forbidden, as an object', req(objectError={'code': 403, 'reason': 'Forbidden'}),
-     'Not readable with your access'),
+     'forbidden'),
     # AN errorKey CAN HOLD A LIST. An iterated stage records one error per item, and my first
     # version of this test only fed an object — so `.objectError.code` passed here and failed
     # lint-ra-paths, which feeds an EMPTY ARRAY for an absent input. `[] | .code` is a hard jq
     # error, and a jq error in this filter fails the whole resolve: the page would break for
     # everyone, not just for the caller who was denied.
     ('403 forbidden, as a list', req(objectError=[{'code': 403, 'reason': 'Forbidden'}]),
-     'Not readable with your access'),
+     'forbidden'),
     ('an empty list, which is how an absent error arrives', req(objectError=[]),
-     'Not found in namespace other-team'),
+     'notfound'),
     ('a list with no 403 in it', req(objectError=[{'code': 404}, {'code': 500}]),
-     'Not found in namespace other-team'),
+     'notfound'),
     # CONTROL: a genuine absence must still read as Not found, or the fix has just relabelled
     # every empty read as a permission problem.
     ('404 absent', req(objectError={'code': 404, 'reason': 'NotFound'}),
-     'Not found in namespace other-team'),
-    ('no error at all', req(), 'Not found in namespace other-team'),
+     'notfound'),
+    ('no error at all', req(), 'notfound'),
     # CONTROL: the code decides, not the upstream's self-reported reason (#714) — a 500 that
     # calls itself Forbidden is still a server fault, not an access decision.
     ('500 calling itself Forbidden', req(objectError={'code': 500, 'reason': 'Forbidden'}),
-     'Not found in namespace other-team'),
+     'notfound'),
     # CONTROL: a resource the portal does not read keeps its own distinct message.
     ('unfetchable kind', req(plural='secrets',
                              disco={'resources': [{'name': 'secrets', 'namespaced': True, 'kind': 'Secret'}]}),
-     'Not read: the portal does not read secrets'),
+     'notread'),
 ]
 
 
@@ -184,15 +184,146 @@ def clear_confirm_checks(docs, failures):
     # The static fallback and the computed actions carry the same words.
     static = b['spec']['widgetData']['actions']['rest'][0]['confirmation']
     expr = [e for e in b['spec']['widgetDataTemplate'] if e['forPath'] == 'actions'][0]['expression'].strip()[2:-1]
-    action = jq(expr, {'kindName': 'LocalResource · release-notes-ticket'})['rest'][0]
+    action = jq(expr, {'kindName': 'LocalResource · release-notes-ticket', 'patchName': 'release-notes-ticket'})['rest'][0]
     computed = action['confirmation']
     for label, c in (('static', static), ('computed', computed)):
         check(f'{label} -> ok label', c['okLabel'], 'Clear and retry the create')
         check(f'{label} -> message repeats the risk', 'second one' in c['message'], True)
         check(f'{label} -> keyed', sorted(k for k in c if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('computed -> asks for the name to be typed', computed.get('typeToConfirm'), {'value': 'release-notes-ticket'})
     check('computed -> names the object', computed['alert']['items'], [{'label': 'LocalResource · release-notes-ticket'}])
     check('computed -> still patches the marker out', action['payload'],
           {'metadata': {'annotations': {'krateo.io/external-create-pending': None}}})
+
+
+def owner_checks(docs, program, failures):
+    """The owners the object names are links where the plural is known; a namespace link to Compositions; Ask Agentiko off with nothing read."""
+    def check(label, got, want):
+        if got != want:
+            failures.append(f'owners: {label}: {got!r} != {want!r}')
+
+    owned = found()
+    owned['object']['metadata']['ownerReferences'] = [
+        {'apiVersion': 'apps/v1', 'kind': 'ReplicaSet', 'name': 'orders-api-6f9'},
+        {'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'name': 'orders-api'},
+        {'apiVersion': 'rbac.authorization.k8s.io/v1', 'kind': 'ClusterRole', 'name': 'viewer'},
+        {'apiVersion': 'example.io/v1', 'kind': 'Unlisted', 'name': 'x'}]
+    owned['ownerDisco'] = [
+        {'kind': 'APIResourceList', 'groupVersion': 'apps/v1', 'resources': [{'name': 'replicasets', 'kind': 'ReplicaSet', 'namespaced': True}, {'name': 'replicasets/status', 'kind': 'ReplicaSet', 'namespaced': True}]},
+        {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v1-4-2', 'resources': [{'name': 'webapps', 'kind': 'WebApp', 'namespaced': True}]},
+        {'kind': 'APIResourceList', 'groupVersion': 'rbac.authorization.k8s.io/v1', 'resources': [{'name': 'clusterroles', 'kind': 'ClusterRole', 'namespaced': False}]}]
+    out = jq(program, owned)
+    check('links', [(o['label'], o['href']) for o in out['owners']],
+          [('ReplicaSet orders-api-6f9', '/resources/team-alpha/apps/v1/replicasets/orders-api-6f9'),
+           ('WebApp orders-api', '/compositions/team-alpha/orders-api?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp'),
+           ('ClusterRole viewer', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterroles/viewer'),
+           ('Unlisted x', '')])
+    check('no owners, no list', jq(program, found())['owners'], [])
+    check('an owner whose discovery failed is a label without a link', [o['href'] for o in jq(program, {**owned, 'ownerDisco': []})['owners']], ['', '', '', ''])
+    # The chain above the first owner (ReplicaSet -> Deployment -> WebApp, two more levels).
+    chain = found()
+    chain['object']['metadata']['ownerReferences'] = [{'apiVersion': 'apps/v1', 'kind': 'ReplicaSet', 'name': 'rs1', 'controller': True}]
+    gv = lambda g, res: {'kind': 'APIResourceList', 'groupVersion': g, 'resources': res}  # noqa: E731
+    chain['ownerDisco'] = [gv('apps/v1', [{'name': 'replicasets', 'kind': 'ReplicaSet', 'namespaced': True}, {'name': 'deployments', 'kind': 'Deployment', 'namespaced': True}])]
+    chain['owner1'] = [{'kind': 'ReplicaSet', 'metadata': {'name': 'rs1', 'namespace': 'team-alpha', 'ownerReferences': [{'apiVersion': 'apps/v1', 'kind': 'Deployment', 'name': 'dep1', 'controller': True}]}}]
+    chain['ownerDisco1'] = []
+    chain['owner2'] = [{'kind': 'Deployment', 'metadata': {'name': 'dep1', 'namespace': 'team-alpha', 'ownerReferences': [{'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'name': 'web1'}]}}]
+    chain['ownerDisco2'] = [gv('composition.krateo.io/v1-4-2', [{'name': 'webapps', 'kind': 'WebApp', 'namespaced': True}])]
+    check('the chain above the first owner', [(o['label'], o['href']) for o in jq(program, chain)['owners']],
+          [('ReplicaSet rs1', '/resources/team-alpha/apps/v1/replicasets/rs1'), ('\u2192 Deployment dep1', '/resources/team-alpha/apps/v1/deployments/dep1'),
+           ('\u2192 WebApp web1', '/compositions/team-alpha/web1?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp')])
+    check('an owner that could not be read ends the chain', [o['label'] for o in jq(program, {**chain, 'owner1': []})['owners']], ['ReplicaSet rs1'])
+    rsteps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    check('the chain steps run in order', [(a['name'], a['dependsOn']['name']) for a in rsteps if a['name'].startswith('owner') and a['name'] != 'ownerComps'],
+          [('ownerDisco', 'object'), ('owner1', 'ownerDisco'), ('ownerDisco1', 'owner1'), ('owner2', 'ownerDisco1'), ('ownerDisco2', 'owner2')])
+    # The owning composition of an object that was not read: exactly one composition managing it.
+    sec = req(group='', version='v1', plural='secrets', name='some-secret', namespace='team-a')
+    comp = lambda n, paths: {'name': n, 'ns': 'team-a', 'av': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp'}  # noqa: E731
+    one = jq(program, {**sec, 'ownerComps': [[comp('web1', [])]]})['owningComposition']
+    check('exactly one match is offered', (one or {}).get('href'), '/compositions/team-a/web1?apiVersion=composition.krateo.io%2Fv1-4-2&kind=WebApp')
+    check('two matches, none, or a read object: nothing', [jq(program, {**sec, 'ownerComps': [[comp('a', []), comp('b', [])]]})['owningComposition'], jq(program, {**sec, 'ownerComps': []})['owningComposition'], jq(program, {**found(), 'ownerComps': [[comp('a', [])]]})['owningComposition']], [None, None, None])
+    rs = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    oc = next(a for a in rs if a['name'] == 'ownerComps')
+    m = lambda items, **ex: jq(oc['filter'], {**{'extras': {'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a'}}, **ex, 'ownerComps': {'items': items}})  # noqa: E731
+    item = lambda n, path: {'metadata': {'name': n, 'namespace': 'team-a'}, 'apiVersion': 'composition.krateo.io/v1-4-2', 'kind': 'WebApp', 'status': {'managed': [{'path': path}]}}  # noqa: E731
+    check('the step keeps the composition that manages the resource', [c['name'] for c in m([item('web1', '/api/v1/namespaces/team-a/secrets/some-secret'), item('web2', '/api/v1/namespaces/team-a/secrets/other'), item('web3', '/api/v1/namespaces/team-b/secrets/some-secret')])], ['web1'])
+    check('extras at the root work too', [c['name'] for c in jq(oc['filter'], {'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a', 'ownerComps': {'items': [item('web1', '/api/v1/namespaces/team-a/secrets/some-secret')]}})], ['web1'])
+    check('and matches the group', [c['name'] for c in m([item('w', '/apis/apps/v1/namespaces/team-a/secrets/some-secret')])], [])
+    check('the step reads as the caller (no userAccessFilter bypass) and only after crds', (oc['dependsOn']['name'], 'endpointRef' in oc), ('crds', False))
+    check('the namespaced list is the caller\'s own read', oc['path'].startswith('${ "/apis/composition.krateo.io/"') and '/namespaces/' in oc['path'], True)
+    check('the namespace links to Compositions', out['namespaceHref'], '/compositions?namespace=team-alpha')
+    check('cluster-scoped has no namespace link', jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['namespaceHref'], '')
+    check('found', out['state'], 'found')
+    check('nothing read still links the route\'s namespace', jq(program, req())['namespaceHref'], '/compositions?namespace=other-team')
+    header = [d for d in docs if d.get('kind') == 'PageHeader' and d['metadata']['name'] == 'resource-detail-page-header'][0]
+    hexpr = [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    ids = lambda data: [i['resourceRefId'] for i in jq(hexpr, data)]  # noqa: E731
+    check('header: read, namespaced or not', (ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ids({'state': 'found', 'namespaceHref': ''})), (['resource-detail-ask-agentiko'], ['resource-detail-ask-agentiko']))
+    sexpr = lambda path: [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == path][0]['expression'].strip()[2:-1]  # noqa: E731
+    check('subtitle: the namespace is a link, the message one key', (jq(sexpr('subtitleLinks'), {'namespaceHref': '/compositions?namespace=x', 'stateParams': {'namespace': 'x'}}), jq(sexpr('subtitleLinks'), {'namespaceHref': ''}), jq(sexpr('subtitleKey'), {'state': 'found'}), jq(sexpr('subtitleKey'), {'state': 'forbidden'})),
+          ([{'token': 'namespace', 'label': 'x', 'href': '/compositions?namespace=x'}], [], 'app.resources.header.subtitle', ''))
+    check('subtitle: the values the message takes', (out['subtitleParams'], jq(program, {**found(), 'object': {**found()['object'], 'metadata': {'name': 'n', 'namespace': 'team-alpha'}}})['subtitleParams']['created']),
+          ({'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
+    for st in ('notfound', 'forbidden', 'notread'):
+        check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-ask-agentiko-off'])
+        check(f'header: {st} -> the namespace link in the subtitle is the way out', jq(sexpr('subtitleKey'), {'state': st, 'namespaceHref': '/compositions?namespace=x'}), 'app.resources.header.subtitle')
+        check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
+    off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
+    check('the off button is disabled and says why', (off['disabled'], bool(off['disabledReasonKey']) and 'tooltip' not in off, off['clickActionId']), (True, True, 'none'))
+    page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
+    pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
+    for st in ('notfound', 'forbidden', 'notread'):
+        check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}'])
+    check('page: not read, with an owning composition, offers it', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-owning-composition'])
+    check('page: not read, no owning composition, says nothing more', pids({'state': 'notread', 'owningComposition': None}), ['resource-detail-page-header', 'resource-detail-state-notread'])
+    check('page: read, with owners, conditions, stuck create', pids({'state': 'found', 'createPending': True, 'conditionsCount': 2, 'owners': [{}]}),
+          ['resource-detail-page-header', 'resource-detail-create-pending-block', 'card-resource-detail-conditions', 'card-resource-detail-owners', 'card-resource-detail-manifest'])
+    check('page: read, no owner, no card', pids({'state': 'found'}), ['resource-detail-page-header', 'card-resource-detail-manifest'])
+    results = sorted(d['metadata']['name'] for d in docs if d.get('kind') == 'Result')
+    check('one Result per cause', results, ['resource-detail-state-forbidden', 'resource-detail-state-notfound', 'resource-detail-state-notread'])
+    refs = {r['id'] for r in page['spec']['resourcesRefs']['items']}
+    check('every widget the page can mount is declared', [i for i in ('resource-detail-state-notfound', 'resource-detail-state-forbidden', 'resource-detail-state-notread', 'card-resource-detail-owners') if i not in refs], [])
+
+
+def events_checks(docs, program, failures):
+    """Conditions say what the controller said and since when; the age is a token the widget resolves; Events are this object's own,
+    newest ten, and an unreadable list is never 'no events'."""
+    def check(label, got, want):
+        if got != want:
+            failures.append(f'owners: events: {label}: {got!r} != {want!r}')
+
+    conds = [{'type': 'Available', 'status': 'False', 'reason': 'MinimumReplicasUnavailable', 'message': 'Deployment does not have minimum availability.', 'lastTransitionTime': '2026-12-13T09:18:00Z'}]
+    obj = found(conds)
+    obj['object']['metadata']['uid'] = 'u1'
+
+    def ev(name, ts, kind='Deployment', uid='u1', typ='Warning', reason='BackOff'):
+        return {'involvedObject': {'kind': kind, 'name': name, 'uid': uid}, 'type': typ, 'reason': reason, 'message': f'{reason} on {name}', 'lastTimestamp': ts}
+
+    out = jq(program, {**obj, 'events': {'items': [ev('orders-api', f'2026-12-13T09:{m:02d}:00Z') for m in range(10, 24)] + [ev('other', '2026-12-13T09:59:00Z'), ev('orders-api', '2026-12-13T09:58:00Z', kind='Pod'), ev('orders-api', '2026-12-13T09:57:00Z', uid='u2')]}})
+    check('the object\'s own events, newest first, at most ten', ([e['ts'] for e in out['events']][:2], len(out['events'])), (['2026-12-13T09:23:00Z', '2026-12-13T09:22:00Z'], 10))
+    check('read', out['eventsState'], 'read')
+    check('conditions carry message, detail and since', [(c['message'], c['detail'], c['since']) for c in out['conditions']], [('Deployment does not have minimum availability.', 'MinimumReplicasUnavailable: Deployment does not have minimum availability.', '2026-12-13T09:18:00Z')])
+    check('a condition with no message is its reason alone', jq(program, found([{'type': 'Ready', 'status': 'True', 'reason': 'Ok'}]))['conditions'][0]['detail'], 'Ok')
+    check('the created time is a token', out['subtitle'], 'namespace team-alpha · created {ago:2026-11-01T00:00:00Z}')
+    check('events as a list of lists (an iterated step) read the same', len(jq(program, {**obj, 'events': [{'items': [ev('orders-api', '2026-12-13T09:10:00Z')]}]})['events']), 1)
+    check('a 403 is denied, not none', (jq(program, {**obj, 'eventsError': {'code': 403}})['eventsState'], jq(program, {**obj, 'eventsError': {'code': 500}})['eventsState']), ('denied', 'unread'))
+    check('nothing read, or a cluster-scoped kind, has no events state to report', (jq(program, req())['eventsState'], jq(program, {**obj, 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['eventsState']), ('none', 'none'))
+    page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
+    pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
+    check('page: events present', pids({'state': 'found', 'events': [{}]})[-2:], ['card-resource-detail-events', 'card-resource-detail-manifest'])
+    check('page: denied says so', pids({'state': 'found', 'eventsState': 'denied'})[-2:], ['alert-resource-detail-events-note', 'card-resource-detail-manifest'])
+    check('page: none, nothing', 'card-resource-detail-events' in pids({'state': 'found', 'eventsState': 'read'}) or 'alert-resource-detail-events-note' in pids({'state': 'found', 'eventsState': 'read'}), False)
+    table = [d for d in docs if d.get('kind') == 'Table' and d['metadata']['name'] == 'resource-detail-conditions'][0]['spec']
+    check('the conditions table has the five columns of the board', [c['valueKey'] for c in table['widgetData']['columns']], ['type', 'status', 'reason', 'message', 'since'])
+    cexpr = [e for e in table['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression'].strip()[2:-1]
+    crow = jq(cexpr, {'conditions': [{'type': 'Available', 'status': 'False', 'reason': 'R', 'message': 'M', 'since': '2026-12-13T09:18:00Z', 'state': 'failed'}]})
+    check('a row: message, and since as a relative time', ([c['stringValue'] for c in crow[0]], crow[0][4].get('format')), (['Available', 'False', 'R', 'M', '2026-12-13T09:18:00Z'], 'relative'))
+    steps = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail'][0]['spec']['api']
+    ev_it = [a for a in steps if a['name'] == 'events'][0]['dependsOn']['iterator']
+    check('events are read only for an object that was read', 'metadata.name' in ev_it and '$read' in ev_it, True)
+    check('the events step runs after the object', [(a['name'], a['dependsOn']['name']) for a in steps if a['name'] == 'events'], [('events', 'object')])
 
 
 def main():
@@ -201,10 +332,12 @@ def main():
     failures = []
     ask_checks(docs, program, failures)
     clear_confirm_checks(docs, failures)
+    owner_checks(docs, program, failures)
+    events_checks(docs, program, failures)
     for label, data, want in CASES:
         got = jq(program, data)
-        if got.get('subtitle') != want:
-            failures.append(f'{label}: subtitle {got.get("subtitle")!r} != {want!r}')
+        if got.get('state') != want or got.get('subtitle') != '':
+            failures.append(f'{label}: state {got.get("state")!r} (subtitle {got.get("subtitle")!r}) != {want!r}')
         if got.get('found') is not False:
             failures.append(f'{label}: found should be false when nothing was read')
     for f in failures:
