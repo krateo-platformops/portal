@@ -74,7 +74,7 @@ def findings_in(docs, label):
                 if not isinstance(t, dict):
                     continue
                 target = str(t.get('forPath') or '')
-                last = re.split(r'[.\\]]', target.rstrip(']'))[-1] if target else ''
+                last = re.split(r'[.\[\]]', target.rstrip(']'))[-1] if target else ''
                 if last.endswith('Key') and len(last) > 3:
                     bad(who, f'forPath {target}', last[:-3])
                 for m in EMITTED.finditer(str(t.get('expression') or '')):
@@ -89,11 +89,13 @@ def control():
     ra = lambda f: [{'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction', 'metadata': {'name': 'r'}, 'spec': {'filter': f}}]
     for name, docs in (('a static captionKey', w({'caption': 'a', 'captionKey': 'app.x.y.z'})),
                        ('a forPath captionKey', w(tpl=[{'forPath': 'captionKey', 'expression': '${ "app.x.y.z" }'}])),
+                       ('a nested forPath captionKey', w(tpl=[{'forPath': 'actions.rest[0].captionKey', 'expression': '${ "app.x.y.z" }'}])),
                        ('a captionKey in a template expression', w(tpl=[{'forPath': 'dataSource', 'expression': '${ [{caption: "a", captionKey: "app.x.y.z"}] }'}])),
                        ('a captionKey in a Form stringSchema', w({'stringSchema': json.dumps({'properties': {'a': {'caption': 'c', 'captionKey': 'app.x.y.z'}}})}))):
         if not findings_in(docs, 'control'):
             problems.append(f'control: {name} was NOT refused')
-    ok = (('a translatable titleKey', w({'title': 'a', 'titleKey': 'app.x.y.z'})),
+    ok = (('a nested forPath titleKey, judged by its last segment, not the whole path', w(tpl=[{'forPath': 'actions.rest[0].confirmation.titleKey', 'expression': '${ "app.x.y.z" }'}])),
+          ('a translatable titleKey', w({'title': 'a', 'titleKey': 'app.x.y.z'})),
           ('a valueKey holding no message key', w({'columns': [{'valueKey': 'name'}]})),
           ('a data field in a RESTAction filter (not a widget field)', ra('{ rows: [ { caption: "a", captionKey: "app.x.y.z" } ] }')),
           ('a translatable key in a filter', ra('{ rows: [ { title: "a", titleKey: "app.x.y.z", detail: "d", detailKey: "app.x.y.w" } ] }')))
