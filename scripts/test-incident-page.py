@@ -268,6 +268,7 @@ def check_reasoning(chart):
     expect(f, 'the Summary would be the Fix line alone: no card, the line leads How to fix',
            ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])[:2]),
            ([], ['incident-summary-desc', 'incident-rem-widget']))
+    expect(f, 'one resource: no # column', [c['valueKey'] for c in w1['incident-evidence-resources']['columns']], ['name', 'type', 'namespace'])
     # Nothing to reason with: no card.
     out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                   'none', alert_obj=alert(), chart=chart)
