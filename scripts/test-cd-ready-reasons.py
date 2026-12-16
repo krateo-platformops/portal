@@ -216,8 +216,23 @@ def check_teardown(doc, actions_text):
     if step != {'action': TEARDOWN_ACTION, 'actionKey': 'app.shared.reason-blueprint.ready-false-teardown-awaiting-decision', 'actors': ['admin']}:
         out.append(f'{TEARDOWN} action: got {step}, want only the explain-only action and actors [admin] (no control, no annotation), with its shared catalog key')
     alert = run_defs(actions_text, 'cdReadyFailedAlert', conds)
-    if alert != {'title': TEARDOWN_TITLE, 'titleKey': gen.title_key(TEARDOWN), 'action': TEARDOWN_ACTION, 'reason': TEARDOWN, 'message': msg}:
+    if alert != {'title': TEARDOWN_TITLE, 'titleKey': gen.title_key(TEARDOWN), 'action': TEARDOWN_ACTION, 'actionKey': 'app.shared.reason-blueprint.ready-false-teardown-awaiting-decision', 'reason': TEARDOWN, 'message': msg}:
         out.append(f'{TEARDOWN} Alert: got {alert}')
+    return out
+
+
+def check_alert_keys(doc, actions_text):
+    """Every failed Ready=False reason's Alert names a key for its title AND, when core-provider gives it an action, one for its body: an Alert
+    with a title or an action and no key shows an English sentence to every reader, whatever their language."""
+    out = []
+    for e in gen.ready_entries(doc):
+        if e['status'] != 'False' or e['verdict'] != 'failed':
+            continue
+        alert = run_defs(actions_text, 'cdReadyFailedAlert', [{'type': 'Ready', 'status': 'False', 'reason': e['reason'], 'message': 'm'}])
+        if not alert or not alert.get('titleKey'):
+            out.append(f'{e["reason"]}: the failed-reason Alert has no titleKey')
+        if e.get('action') and not (alert or {}).get('actionKey'):
+            out.append(f'{e["reason"]}: the failed-reason Alert has an action and no actionKey (the body would stay English)')
     return out
 
 
@@ -288,6 +303,12 @@ def main():
     for label, mutant in (('a generic title and a control in the teardown step', actions_text.replace(TEARDOWN_TITLE.replace("'", '\\u0027'), "x").replace('"actors": ["admin"]}, "CreateWithheldByPolicy"', '"actors": ["admin"], "control": "Retire"}, "CreateWithheldByPolicy"')),):
         if mutant == actions_text or not check_teardown(doc, mutant):
             problems.append(f'control: {label} was NOT caught')
+    no_key = actions_text.replace('actionKey: ((cdReasonActions.Ready.False[$why] // {}).actionKey // ""), ', '')
+    if no_key == actions_text or not check_alert_keys(doc, no_key):
+        problems.append('control: an Alert that drops its actionKey was NOT caught')
+    no_title_key = actions_text.replace('titleKey: (cdReadyFailedTitleKeys[$why]', 'titleKeyX: (cdReadyFailedTitleKeys[$why]')
+    if no_title_key == actions_text or not check_alert_keys(doc, no_title_key):
+        problems.append('control: an Alert that drops its titleKey was NOT caught')
     if problems:
         for p in problems:
             print(f'[FAIL] {p}')
@@ -297,7 +318,7 @@ def main():
     with open(ACTIONS, encoding='utf-8') as fh:
         actions_text = fh.read()
     doc = gen.load_tables(json_dir)[gen.CD]
-    failures = check_defs(snap, *read_defs(defs_text)) + check_cards(program, snap) + check_teardown(doc, actions_text)
+    failures = check_defs(snap, *read_defs(defs_text)) + check_cards(program, snap) + check_teardown(doc, actions_text) + check_alert_keys(doc, actions_text)
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:

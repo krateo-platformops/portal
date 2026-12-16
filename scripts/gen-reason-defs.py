@@ -474,11 +474,11 @@ ACTIONS_HEADER = """{{/*
   for its condition and status only, when no listed reason matches.
 
   cdReadyFailedAlert (portal#542): input a CompositionDefinition's status.conditions (array or null);
-  output the blueprint page's error Alert {title, titleKey, action, reason, message} when Ready is False with a
+  output the blueprint page's error Alert {title, titleKey, action, actionKey, reason, message} when Ready is False with a
   reason whose verdict is failed, else null. title is the portal's (CD_FAILED_TITLES in the script; a
   failed reason the table does not list reads the generic title, with action "") and titleKey its shared catalog key (title_key in the script, the action's
   key with -title; the generic title has its own), so the Alert renders key + fallback; action is the
-  entry's; reason and message are the condition's own. A listed Ready=False reason without a title is
+  entry's, and actionKey its shared catalog key ("" when there is no action); reason and message are the condition's own. A listed Ready=False reason without a title is
   not failed (Creating, Deleting converge), and the script refuses a failed one without a title, so
   "listed and untitled" means "not failed". Ready absent, not False, or with no reason (a
   core-provider older than the reason): null, never a guess. A paused definition is the caller's to
@@ -507,7 +507,7 @@ def actions_tpl(tables):
                 '| if $r.status != "False" or $why == "" '
                 'or ((cdReasonActions.Ready.False[$why] // null) != null and (cdReadyFailedTitles[$why] // null) == null) then null '
                 f'else {{title: (cdReadyFailedTitles[$why] // {jq(CD_FAILED_TITLE_GENERIC)}), titleKey: (cdReadyFailedTitleKeys[$why] // {jq(CD_FAILED_TITLE_GENERIC_KEY)}), '
-                'action: ((cdReasonActions.Ready.False[$why] // {}).action // ""), reason: $why, message: ($r.message // "")} end;')
+                'action: ((cdReasonActions.Ready.False[$why] // {}).action // ""), actionKey: ((cdReasonActions.Ready.False[$why] // {}).actionKey // ""), reason: $why, message: ($r.message // "")} end;')
     return ACTIONS_HEADER + '{{- define "portal.reasonActionsDefs" -}}\n' + ' '.join(defs) + '\n{{- end -}}\n'
 
 

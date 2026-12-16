@@ -30,6 +30,8 @@ spec:
       expression: '${ .definitionAlert.titleKey // "app.shared.reason-blueprint.ready-false-unlisted-title" }'
     - forPath: description
       expression: '${ .definitionAlert.action // "" }'
+    - forPath: descriptionKey
+      expression: '${ .definitionAlert.actionKey // "" }'
     - forPath: tag
       expression: '${ .definitionAlert.reason // "" }'
     - forPath: details

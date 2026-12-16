@@ -1,5 +1,6 @@
 {
   "dataKeys": [
+    "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title"
   ],
   "emitted": {
@@ -306,6 +307,7 @@
   ],
   "fields": {
     "Alert/alert-blueprint-detail-definition-failed": {
+      "description": [],
       "title": [
         "app.shared.reason-blueprint.ready-false-unlisted-title"
       ]
