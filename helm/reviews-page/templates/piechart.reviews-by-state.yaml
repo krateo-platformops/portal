@@ -24,6 +24,23 @@ spec:
       Merged: green
       Rejected: gray
       Failed: red
+    {{/* The legend words each state in the viewer's language; the data and colorMap keep the raw value. */}}
+    legendLabels:
+    - value: Waiting for a decision
+      label: Waiting for a decision
+      labelKey: app.reviews.state.waiting
+    - value: Change request open
+      label: Change request open
+      labelKey: app.reviews.state.change-open
+    - value: Merged
+      label: Merged
+      labelKey: app.reviews.state.merged
+    - value: Rejected
+      label: Rejected
+      labelKey: app.reviews.state.rejected
+    - value: Failed
+      label: Failed
+      labelKey: app.reviews.state.failed
     innerRadius: 60
     legend: true
     legendPosition: right

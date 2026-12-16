@@ -1,5 +1,8 @@
 {
   "emitted": {
+    "Listy/reviews-today-toggle dataSource": [
+      "app.reviews.filters.new-today"
+    ],
     "RESTAction/platform-reviews": [
       "app.reviews.card.body-checks",
       "app.reviews.check.kind-check-na",
@@ -21,6 +24,7 @@
       "app.reviews.run-phase.partially-completed",
       "app.reviews.run-phase.pending",
       "app.reviews.run-phase.running",
+      "app.reviews.runs.line",
       "app.reviews.state.all",
       "app.reviews.state.change-open",
       "app.reviews.state.failed",
@@ -46,19 +50,49 @@
       "app.reviews.check.kind-check-na",
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
-      "app.reviews.check.target-unverified"
+      "app.reviews.check.target-unverified",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running"
     ],
     "RESTAction/review-run": [
       "app.reviews.check.kind-check-na",
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
-      "app.reviews.check.target-unverified"
+      "app.reviews.check.target-unverified",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running"
     ],
     "RESTAction/review-run-state": [
       "app.reviews.check.kind-check-na",
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
-      "app.reviews.check.target-unverified"
+      "app.reviews.check.target-unverified",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running"
     ],
     "Table/platform-proposals dataSource": [
       "app.reviews.superseded.earlier"
@@ -99,7 +133,10 @@
       ]
     },
     "BarChart/reviews-trend": {
-      "axis.y.title": "app.reviews.trend.axis"
+      "axis.y.title": "app.reviews.trend.axis",
+      "legendLabels[0].label": "app.reviews.trend.series-proposed",
+      "legendLabels[1].label": "app.reviews.trend.series-decided",
+      "legendLabels[2].label": "app.reviews.trend.series-runs-failed"
     },
     "Button/review-proposal-ask": {
       "label": "app.reviews.ask-agentiko.label"
@@ -255,6 +292,18 @@
     },
     "Paragraph/reviews-range-label": {
       "text": "app.reviews.range.label"
+    },
+    "Paragraph/reviews-superseded": {
+      "text": [
+        "app.reviews.superseded.line"
+      ]
+    },
+    "PieChart/reviews-by-state": {
+      "legendLabels[0].label": "app.reviews.state.waiting",
+      "legendLabels[1].label": "app.reviews.state.change-open",
+      "legendLabels[2].label": "app.reviews.state.merged",
+      "legendLabels[3].label": "app.reviews.state.rejected",
+      "legendLabels[4].label": "app.reviews.state.failed"
     },
     "Segmented/reviews-range": {
       "ariaLabel": "app.reviews.range.aria"

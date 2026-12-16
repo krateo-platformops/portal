@@ -29,6 +29,16 @@ spec:
       Proposed: gray
       Decided: blue
       Runs failed: red
+    legendLabels:
+    - value: Proposed
+      label: Proposed
+      labelKey: app.reviews.trend.series-proposed
+    - value: Decided
+      label: Decided
+      labelKey: app.reviews.trend.series-decided
+    - value: Runs failed
+      label: Runs failed
+      labelKey: app.reviews.trend.series-runs-failed
     legend: true
     height: 180
     xTimeUnit: day

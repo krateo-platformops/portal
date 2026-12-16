@@ -164,7 +164,7 @@ spec:
             title: (.spec.title // .metadata.name),
             subject: (.spec.subject // "—"),
             kind: (.spec.kind // "—"),
-            kindKey: ({ "Alert": "app.reviews.proposal-kind.alert", "Widget": "app.reviews.proposal-kind.widget", "Prompt": "app.reviews.proposal-kind.prompt", "Policy": "app.reviews.proposal-kind.policy", "Documentation": "app.reviews.proposal-kind.documentation" }[.spec.kind // ""] // null),
+            kindKey: ((.spec.kind // "") | rv_kind_key),
             sources: (rv_sources | if . == "" then "—" else . end),
             checks: (rv_pills($served; $kinds) | tojson),
             phase: $ph,
@@ -255,7 +255,7 @@ spec:
                elif $last == null then { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: "", detail: "no review has run yet", detailKey: "app.reviews.stats.no-run", tone: "none", route: "" }
                else ($last.status.phase // "Pending") as $lp
                  | { title: "Last run (all kinds)", titleKey: "app.reviews.stats.last-run", value: $lp,
-                     valueKey: ({ "Pending": "app.reviews.run-phase.pending", "Running": "app.reviews.run-phase.running", "Completed": "app.reviews.run-phase.completed", "PartiallyCompleted": "app.reviews.run-phase.partially-completed", "Failed": "app.reviews.run-phase.failed" }[$lp] // null),
+                     valueKey: ($lp | rv_run_phase_key),
                      detail: ($last.metadata.name + " · " + ($last.status.startedAt | rv_when | .[11:])), tone: $lp, route: ("/reviews/runs/" + $last.metadata.name) } end) ]
     # Colour marks an exception (portal.tileDefs): a last run that Failed (red) or PartiallyCompleted
     # (orange) is highlighted. A proposal waiting, a change request open, merged or rejected is work,
@@ -276,7 +276,7 @@ spec:
     | ([ $open[] | select(.phase == "Proposed") | select(fx_pass($flt; "kind")) ] | group_by(.f.kind)
        | map({ name: .[0].f.kind, count: length }) | sort_by(-.count, .name) | .[0:8]) as $kindRows
     | (($kindRows[0].count // 0)) as $kindMax
-    | ([ $kindRows[] | . + { percent: (if $kindMax > 0 then (.count * 100 / $kindMax | floor) else 0 end),
+    | ([ $kindRows[] | . + { nameKey: (.name | rv_kind_key), percent: (if $kindMax > 0 then (.count * 100 / $kindMax | floor) else 0 end),
                               href: fx_href("/reviews"; fx_set(fx_set($p; "kind"; .name); "state"; (if $dflt == "proposed" then "" else "proposed" end))) } ]) as $byKind
     | def cap($k): if length > $k then (.[0:($k - 1)] + "…") else . end;
       def numbered: .[0:8] | to_entries
@@ -370,6 +370,7 @@ spec:
                    | { name: .metadata.name,
                        phase: $ph,
                        phaseColor: ($ph | rv_run_color),
+                       phaseKey: ($ph | rv_run_phase_key),
                        started: (.status.startedAt // "" | rv_ts // ""),
                        took: rv_dur(.status.startedAt; .status.finishedAt),
                        result: (if $ph == "Failed" then (.status.error // "failed, no error recorded")
@@ -377,8 +378,14 @@ spec:
                                 else (((.status.proposals.created // 0) | tostring) + " proposed"
                                       + (if (.status.proposals.superseded // 0) > 0 then " · " + (.status.proposals.superseded | tostring) + " superseded" else "" end)
                                       + (if (.status.proposals.deduplicated // 0) > 0 then " · " + (.status.proposals.deduplicated | tostring) + " duplicate" else "" end)) end),
-                       notRead: (rv_not_read | if . == "" then "—" else . end) }
-                   | . + { caption: ((.started | rv_when) + " · " + .took + " · " + .result) } ],
+                       notRead: (rv_not_read | if . == "" then "—" else . end),
+                       nCreated: (.status.proposals.created // 0), nSuperseded: (.status.proposals.superseded // 0), nDuplicate: (.status.proposals.deduplicated // 0) }
+                   | . + { caption: (.result + " · " + (.started | rv_when) + " · " + .took),
+                             captionKey: "app.reviews.runs.line",
+                             {{/* The line is a message of its own, so each count takes its plural and the result leads (it was the part cut off). */}}
+                             captionParams: { state: (if .phase == "Failed" then "failed" elif .phase == "Running" or .phase == "Pending" then "active" else "done" end),
+                                              error: (.result), created: .nCreated, superseded: .nSuperseded, duplicate: .nDuplicate,
+                                              when: (.started | rv_when), took: .took } } ],
         runCount: ($runs | length),
         lastRun: (if $last == null then null else { name: $last.metadata.name, phase: ($last.status.phase // "Pending"), started: ($last.status.startedAt | rv_when) } end),
         runsFailed: ($rerr != ""),

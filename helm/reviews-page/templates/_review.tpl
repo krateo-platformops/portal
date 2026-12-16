@@ -90,6 +90,10 @@ def rv_pills($served; $kinds):
 def rv_phase_color:
   if . == "PrOpen" then "blue" elif . == "Failed" then "red" else "gray" end;
 def rv_phase_label: if . == "PrOpen" then "Change request open" elif . == "Proposed" then "Waiting for a decision" else . end;
+def rv_kind_key:
+  ({ "Alert": "app.reviews.proposal-kind.alert", "Widget": "app.reviews.proposal-kind.widget", "Prompt": "app.reviews.proposal-kind.prompt", "Policy": "app.reviews.proposal-kind.policy", "Documentation": "app.reviews.proposal-kind.documentation" }[. // ""] // null);
+def rv_run_phase_key:
+  ({ "Pending": "app.reviews.run-phase.pending", "Running": "app.reviews.run-phase.running", "Completed": "app.reviews.run-phase.completed", "PartiallyCompleted": "app.reviews.run-phase.partially-completed", "Failed": "app.reviews.run-phase.failed" }[. // ""] // null);
 def rv_run_color:
   if . == "PartiallyCompleted" then "orange"
   elif . == "Failed" then "red" elif . == "Running" then "blue" else "gray" end;

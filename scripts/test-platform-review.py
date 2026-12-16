@@ -354,8 +354,8 @@ def check_list_groups_by_finding_newest_first(chart):
     expect(f, 'Superseded: a count is keyed with its number, none carries no key',
            all((c2['stringValueKey'], c2['stringValueParams']['count']) == ('app.reviews.superseded.earlier', int(c2['stringValue'].split()[0])) if c2['stringValue'] != '—' else c2['stringValueKey'] == '' for c2 in sup_cells), True)
     expect(f, 'header counter', w['reviews-page-header']['counter'], 4)
-    expect(f, 'the superseded line says Refused is not listed', w['reviews-superseded']['text'],
-           'Superseded: 2 proposals replaced by a newer one for the same finding. 1 historical Refused record is not listed.')
+    expect(f, 'the superseded line is one keyed message with both counts as plural values', (w['reviews-superseded']['textKey'], w['reviews-superseded']['textParams']),
+           ('app.reviews.superseded.line', {'superseded': 2, 'inView': 'no', 'refused': 1, 'both': 'yes'}))
     expect(f, 'page items (no banner on a Completed latest run)',
            [i['resourceRefId'] for i in w['page-reviews']['items']],
            ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
@@ -394,8 +394,12 @@ def check_recent_runs(chart):
     expect(f, 'sources not read', rows['rr-20260928-0849']['notRead'],
            'clickhouse: errorPatternsByService: Read timed out. (read timeout=120) · kagent-sessions: kagent returned an empty session list')
     expect(f, 'no ValidationNotes on the list', any('otes' in k for k in out['recentRuns'][0]), False)
-    expect(f, 'a row\'s caption: when, how long, what it wrote', rows['rr-20260929-1933']['caption'],
-           '2026-09-29 19:33 UTC · 1 min 19 s · 2 proposed')
+    expect(f, 'a row\'s caption: what it wrote first (it was the part cut off), when, how long', rows['rr-20260929-1933']['caption'],
+           '2 proposed · 2026-09-29 19:33 UTC · 1 min 19 s')
+    cp = rows['rr-20260929-1933']
+    expect(f, 'the caption is a keyed message with each count a plural value, and the phase is keyed',
+           (cp['captionKey'], cp['captionParams']['state'], cp['captionParams']['created'], cp['captionParams']['when'], cp['phaseKey']),
+           ('app.reviews.runs.line', 'done', 2, '2026-09-29 19:33 UTC', 'app.reviews.run-phase.completed'))
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'recent-runs')
     tpl = w['reviews-runs']['itemTemplate']
     expect(f, 'a row opens its run', tpl['navigateTo'], '/reviews/runs/{name}')
@@ -1235,8 +1239,8 @@ def check_overview_states_and_cards(chart):
     expect(f, 'an empty state: said', (items(w, 'reviews-list-card')[:2], w['reviews-empty']['text']),
            (['reviews-state-chips', 'reviews-empty'], 'No proposal failed.'))
     out, w = ov(chart, {'kind': 'Alert'})
-    expect(f, 'superseded under the filter: the two Alert ones', (out['supersededInView'], w['reviews-superseded']['text']),
-           (2, 'Superseded: 2 proposals in this view replaced by a newer one for the same finding. 1 historical Refused record is not listed.'))
+    expect(f, 'superseded under the filter: the two Alert ones', (out['supersededInView'], w['reviews-superseded']['textParams']),
+           (2, {'superseded': 2, 'inView': 'yes', 'refused': 1, 'both': 'yes'}))
     many = [proposal(f'p-m{i:02d}', f'2026-10-{i + 1:02d}T00:00:00Z', f'Alert {i}', subject=f's/m{i}') for i in range(30)]
     out, w = ov(chart, proposals={'items': many})
     expect(f, 'past 24: the first 24 as cards, a line for the rest', (len(w['reviews-cards']['dataSource']), out['more'],
@@ -1310,6 +1314,13 @@ def timed(chart, extras=None):
 
 def check_overview_trend_and_charts(chart):
     f = []
+    out0, w0 = ov(chart, {'state': 'all'})
+    expect(f, 'every state the pie draws and every series the trend draws has a legend entry by key (the data keeps the raw value)',
+           ({x['state'] for x in out0['byState']} <= {l['value'] for l in w0['reviews-by-state']['legendLabels']},
+            {x['series'] for x in out0['trend']} <= {l['value'] for l in w0['reviews-trend']['legendLabels']},
+            all(l['labelKey'] for l in w0['reviews-by-state']['legendLabels'] + w0['reviews-trend']['legendLabels'])), (True, True, True))
+    expect(f, 'the open-by-kind bars name each kind by key', [(x['name'], x['nameKey']) for x in out0['byKind']][:1],
+           [(out0['byKind'][0]['name'], 'app.reviews.proposal-kind.' + out0['byKind'][0]['name'].lower())])
     for rng, unit, n, want in (('24h', 'hour', 24, (1, 1, 1)), ('7d', 'day', 7, (3, 2, 2)), ('30d', 'day', 30, (4, 4, 2))):
         o, w = timed(chart, {'range': rng})
         by = {s: [p for p in o['trend'] if p['series'] == s] for s in ('Proposed', 'Decided', 'Runs failed')}
@@ -1377,11 +1388,11 @@ def check_overview_today_and_table(chart):
     f = []
     out, w = ov(chart, {'projects': 'team-a'})
     expect(f, 'New today: a chip with its count, writing ?today=1', w['reviews-today-toggle']['dataSource'],
-           [{'label': 'New today', 'count': 2, 'active': False, 'href': '/reviews?projects=team-a&today=1'}])
+           [{'label': 'New today', 'labelKey': 'app.reviews.filters.new-today', 'count': 2, 'active': False, 'href': '/reviews?projects=team-a&today=1'}])
     out, w = ov(chart, {'projects': 'team-a', 'today': '1'})
     expect(f, '?today=1: the proposals of today', [r['name'] for r in out['rows']], ['p-d1', 'p-a1'])
     expect(f, '?today=1: the chip active, removing it', w['reviews-today-toggle']['dataSource'][0],
-           {'label': 'New today', 'count': 2, 'active': True, 'href': '/reviews?projects=team-a'})
+           {'label': 'New today', 'labelKey': 'app.reviews.filters.new-today', 'count': 2, 'active': True, 'href': '/reviews?projects=team-a'})
     expect(f, '?today=1: an applied-filter chip too', [c['label'] for c in out['chips']], ['New today: yes', 'Clear all'])
     ex = {'projects': 'team-a', 'kind': 'Alert', 'view': 'table', 'range': '30d'}
     out, w = ov(chart, ex)
