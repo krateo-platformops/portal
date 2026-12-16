@@ -1,7 +1,7 @@
 {{/* The /audit page header: the title and "Ask Agentiko →" (button.audit-ask-agentiko), which carries
      its own apiRef, so the header itself reads nothing. No subtitle (mockup A4): the shell's
      breadcrumb (Observability / Audit) sits above the title, and whose records these are is said
-     under the records (paragraph.audit-scope). */}}
+     under the records (tag.audit-scope-pill). */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

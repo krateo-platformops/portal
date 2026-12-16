@@ -7,6 +7,7 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",

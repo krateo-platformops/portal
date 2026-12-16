@@ -125,13 +125,7 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading",
-      "app.compositions.state.degraded",
-      "app.compositions.state.drift",
-      "app.compositions.state.failed",
-      "app.compositions.state.healthy",
-      "app.compositions.state.paused",
-      "app.compositions.state.unknown"
+      "app.compositions.rollout.upgrading"
     ],
     "Steps/dashboard-fc-stages items": [
       "app.compositions.rollout.resources-ready"
@@ -201,7 +195,18 @@
       "extra": "app.dashboard.capacity.extra",
       "title": "app.dashboard.capacity.title"
     },
+    "Card/dashboard-fc-card": {
+      "extra": [
+        "app.dashboard.fc.badge-creating",
+        "app.dashboard.fc.badge-not-ready",
+        "app.dashboard.fc.badge-ready"
+      ]
+    },
     "Card/dashboard-guide-card": {
+      "extra": [
+        "app.dashboard.guide.progress",
+        "app.dashboard.guide.progress-steps"
+      ],
       "title": "app.dashboard.guide.title"
     },
     "Card/dashboard-health": {
@@ -336,10 +341,7 @@
       ]
     },
     "Paragraph/dashboard-returning-attention-text": {
-      "text": [
-        "app.dashboard.returning.attention-bare",
-        "app.dashboard.returning.attention-text"
-      ]
+      "text": "app.dashboard.returning.attention-title"
     },
     "Paragraph/dashboard-returning-recent-note": {
       "text": [

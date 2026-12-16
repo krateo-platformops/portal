@@ -1,0 +1,27 @@
+{{/* The /search page with a term that matches nothing: it says what was searched, what to try and that the list is
+     only what the person may see. The two ways out are the buttons under it (flex.search-no-results-actions). Drawn by
+     page-search in place of the results when the term is not empty and no item matched it. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-no-results
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  apiRef:
+    name: global-search
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: Nothing matches your search
+    titleKey: app.search.no-results.title
+    subTitle: Search matches names only. Check the spelling, or try a shorter word. You can only find what you are allowed to see.
+    subTitleKey: app.search.no-results.subtitle
+  widgetDataTemplate:
+    {{/* The term, as the person typed it (trimmed), in the title: "Nothing matches “zzq”". */}}
+    - forPath: titleParams
+      expression: '${ { term: (.q // "") } }'
+  resourcesRefs:
+    items: []
