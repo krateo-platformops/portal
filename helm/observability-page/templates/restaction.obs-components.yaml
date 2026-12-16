@@ -137,13 +137,15 @@ spec:
       | ([ (.requestAccess // null) | [ . ] | flatten | .[] | objects ] | first // {}) as $review
       | (if ($kindThere | not) then "off" elif $review.allowed == true then "allowed" elif $review.allowed == false then "denied" else "unknown" end) as $requestState
       | ([ (.requests // [])[]? | select(type == "object") ] | sort_by(.created) | reverse) as $reqs
-      | ((now | todate | fromdate) as $nowS
-         | [ $reqs | group_by(.target)[] | .[0] as $r
-             | { key: $r.target,
-                 value: (if $r.phase == "Failed" then "failed"
-                         elif $r.phase == "Succeeded" then ""
-                         elif (($r.created | try fromdate catch 0) < ($nowS - 180)) then "noanswer"
-                         else "pending" end) } ] | from_entries) as $reqStates
+      | ([ $reqs | group_by(.target)[] | .[0] as $r
+           | { key: $r.target,
+               value: (if $r.phase == "Failed" then "failed"
+                       elif $r.phase == "Succeeded" then ""
+                       else "pending" end) } ] | from_entries) as $reqStates
+      {{/* A request still waiting is shown as "Requested" until a few minutes after it was made, then as "No answer". The BROWSER decides */}}
+      {{/* from this instant ({until:}/{from:} in the row's tag), so no time is read here. */}}
+      | ([ $reqs | group_by(.target)[] | .[0] as $r
+           | { key: $r.target, value: (($r.created | try (fromdate + 180 | todate) catch "")) } ] | from_entries) as $reqUntil
       | ([ $sorted[] | .name as $n | (.image | if contains(":") and (contains("@") | not) then (split(":") | last | bare) else "" end) as $run
            | ($pins[$n] // "") as $decl
            | { name: $n, ready: ((.ready | tostring) + "/" + (.want | tostring)), readyN: .ready, wantN: .want, state: .state, declared: $decl, running: $run,
@@ -151,7 +153,7 @@ spec:
                tier: (($pinMeta[$n] // {}).tier // ""), feature: (($pinMeta[$n] // {}).feature // ""),
                tuned: (if ($pinMeta | has($n)) | not then "" elif ($pinValues | has($n)) then "yes" else "no" end),
                route: ("/observability/components/" + $n),
-               patch: $requestState, request: ($reqStates[$n] // "") } ]) as $rows
+               patch: $requestState, request: ($reqStates[$n] // ""), requestUntil: ($reqUntil[$n] // "") } ]) as $rows
       | ($rows | map(select(.drift == "drift")) | length) as $driftN
       | ((($sorted | map(select(.state == "notready")) | .[0].name) // "") as $firstBad
          | { title: "Components ready", titleKey: "app.observability.health.components-title" }

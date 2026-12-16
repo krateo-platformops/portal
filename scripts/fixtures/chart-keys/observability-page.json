@@ -128,7 +128,6 @@
           "app.observability.pins.custom-no",
           "app.observability.pins.custom-yes",
           "app.observability.request.failed",
-          "app.observability.request.noanswer",
           "app.observability.request.pending"
         ]
       },
@@ -653,7 +652,6 @@
           "app.observability.pins.custom-no",
           "app.observability.pins.custom-yes",
           "app.observability.request.failed",
-          "app.observability.request.noanswer",
           "app.observability.request.pending"
         ]
       },

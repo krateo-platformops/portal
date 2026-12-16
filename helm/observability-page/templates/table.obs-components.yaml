@@ -149,8 +149,8 @@ spec:
             elif .state == "scaled" then {valueKey:"ready",kind:"tag",stringValue:"Scaled to zero",stringValueKey:"app.observability.components-chip.scaled",color:"default"}
             else {valueKey:"ready",kind:"tag",stringValue:(.ready + " ready"),stringValueKey:"app.observability.components-card.replicas",stringValueParams:{ready:.readyN,want:.wantN},color:"green"} end),
            (if .request == "failed" then {valueKey:"request",kind:"tag",stringValue:"Failed",stringValueKey:"app.observability.request.failed",color:"red"}
-            elif .request == "pending" then {valueKey:"request",kind:"tag",stringValue:"Requested",stringValueKey:"app.observability.request.pending",color:"blue"}
-            elif .request == "noanswer" then {valueKey:"request",kind:"tag",stringValue:"No answer",stringValueKey:"app.observability.request.noanswer",color:"orange"}
+            elif .request == "pending" and .requestUntil == "" then {valueKey:"request",kind:"tag",stringValue:"Requested",stringValueKey:"app.observability.request.pending",color:"blue"}
+            elif .request == "pending" then (.requestUntil as $e | {valueKey:"request",kind:"tag",stringValue:("{until:" + $e + "|Requested}{from:" + $e + "|No answer}"),stringValueKey:("{until:" + $e + "|app.observability.request.pending}{from:" + $e + "|app.observability.request.noanswer}"),color:("{until:" + $e + "|blue}{from:" + $e + "|orange}")})
             else {valueKey:"request",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
            {valueKey:"declared",kind:"jsonSchemaType",type:"string",stringValue:(if .declared == "" then "—" else .declared end)},
            {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},

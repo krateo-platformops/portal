@@ -951,7 +951,10 @@ def check_row_menu_access(c):
     expect(f, 'the newest request per component says failed or pending on its row', {r['name']: r['request'] for r in out['rows']}, {'snowplow': 'failed', 'frontend': 'pending'})
     old = {'items': [mk('r2', 'frontend', '2000-01-01T00:00:00Z')]}
     _, _, out = gates.resolve(ra, {}, {'deployments': deps, 'requestKind': kind, 'requestAccess': review(True), 'requests': old})
-    expect(f, 'a request with no answer after a few minutes says so', {r['name']: r['request'] for r in out['rows']}, {'snowplow': '', 'frontend': 'noanswer'})
+    expect(f, 'a waiting request carries the instant after which it has had no answer (the browser decides, no time is read)', {r['name']: (r['request'], r['requestUntil']) for r in out['rows']}, {'snowplow': ('', ''), 'frontend': ('pending', '2000-01-01T00:03:00Z')})
+    tb_old = wd(c, 'Table', 'obs-components', out)
+    cells = json.dumps(tb_old)
+    expect(f, 'its tag is Requested before that instant and No answer from it, text, key and colour', all(t in cells for t in ('{until:2000-01-01T00:03:00Z|Requested}{from:2000-01-01T00:03:00Z|No answer}', '{until:2000-01-01T00:03:00Z|app.observability.request.pending}{from:2000-01-01T00:03:00Z|app.observability.request.noanswer}', '{until:2000-01-01T00:03:00Z|blue}{from:2000-01-01T00:03:00Z|orange}')), True)
     done = {'items': [mk('r1', 'snowplow', '2026-12-16T09:00:00Z', 'Succeeded')]}
     _, _, out = gates.resolve(ra, {}, {'deployments': deps, 'requestKind': kind, 'requestAccess': review(True), 'requests': done})
     expect(f, 'a request that succeeded shows nothing (exception-only)', {r['name']: r['request'] for r in out['rows']}, {'snowplow': '', 'frontend': ''})
