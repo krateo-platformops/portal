@@ -281,7 +281,7 @@ def main():
            [i for i in ('blueprint-approve-continue-expose', 'blueprint-approve-done', 'blueprint-approve-summary') if any(r['id'] == i for r in card['spec']['resourcesRefs']['items'])]),
           (['primary'], []))
     done = DOCS[('Alert', 'blueprint-approve-done')]
-    check('  the sentence', (tpl(done, s, 'description'), done['spec']['widgetData']['title']), (f'Approved by grace: version 1.4.2, {D1}, metering: host. Next: expose it to tenants.', 'Approved'))
+    check('  the sentence: its key and the values it names, and the level tag', (tpl(done, s, 'descriptionParams'), done['spec']['widgetData']['descriptionKey'], done['spec']['widgetData']['tagKey'], done['spec']['widgetData']['title']), ({'by': 'grace', 'version': '1.4.2', 'digest': D1, 'metering': 'host'}, 'app.blueprint-onboarding.approve.done-description', 'app.blueprint-onboarding.approve.level', 'Approved'))
     summ = DOCS[('Descriptions', 'blueprint-approve-summary')]
     check('  by, at, version, digest, metering', [(i['label'], i['value']) for i in tpl(summ, s, 'items')],
           [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1), ('Metering', 'host'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
