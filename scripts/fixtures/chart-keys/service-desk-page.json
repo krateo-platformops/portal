@@ -1,4 +1,27 @@
 {
+  "emitted": {
+    "RESTAction/request-raise-context": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/zendesk-request": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/zendesk-requests": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ]
+  },
   "fields": {
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
@@ -111,5 +134,8 @@
       "label": "app.service-desk.request.last-known"
     }
   },
-  "keyPrefix": "app.service-desk."
+  "keyPrefix": "app.service-desk.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

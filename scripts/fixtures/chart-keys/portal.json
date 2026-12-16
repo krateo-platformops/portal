@@ -1,5 +1,26 @@
 {
   "emitted": {
+    "RESTAction/blueprint-palette": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/blueprint-render": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/blueprint-render-draft": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
     "RESTAction/blueprints-cards": [
       "app.blueprints.origin.added",
       "app.blueprints.origin.all",
@@ -10,7 +31,12 @@
       "app.blueprints.wizard.count-none",
       "app.blueprints.wizard.count-unreadable",
       "app.blueprints.wizard.count-unreadable-denied",
-      "app.blueprints.wizard.platform-note"
+      "app.blueprints.wizard.platform-note",
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
     ],
     "RESTAction/compositions-list": [
       "app.compositions.rollout.accepted",
@@ -47,7 +73,19 @@
       "app.compositions.state.pending",
       "app.compositions.state.unknown",
       "app.compositions.stats.detail-degraded",
-      "app.compositions.stats.detail-unread"
+      "app.compositions.stats.detail-unread",
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/controller-render-draft": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
     ]
   },
   "emittedPrefixes": [
@@ -64,5 +102,8 @@
       "placeholder": "app.portal.namespaces.all"
     }
   },
-  "keyPrefix": "app.portal."
+  "keyPrefix": "app.portal.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

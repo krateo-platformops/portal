@@ -1,5 +1,26 @@
 {
   "emitted": {
+    "RESTAction/blueprint-detail": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/blueprints-list-state": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/upgrade-impact": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
     "Steps/create-wizard items": [
       "app.blueprints.wizard.blueprint",
       "app.blueprints.wizard.blueprint-selected",
@@ -145,5 +166,8 @@
       "columns[3].title": "app.blueprints.impact.column-detail"
     }
   },
-  "keyPrefix": "app.blueprints."
+  "keyPrefix": "app.blueprints.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

@@ -6,6 +6,13 @@
       "app.audit.outcome.failure",
       "app.audit.outcome.success"
     ],
+    "RESTAction/audit-facets": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
     "RESTAction/audit-records": [
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
@@ -88,5 +95,8 @@
       "columns[7].title": "app.audit.table.column-trace"
     }
   },
-  "keyPrefix": "app.audit."
+  "keyPrefix": "app.audit.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

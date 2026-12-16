@@ -3,6 +3,62 @@
     "PageHeader/agent-detail-page-header tags": [
       "app.agents.journey.awaiting"
     ],
+    "RESTAction/agent-detail": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agent-formdef": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agents-cost": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agents-gateway": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agents-list": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agents-policy-formdef": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agents-token-timeseries": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/agents-topology": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",
       "app.agents.journey.created-detail",
@@ -278,5 +334,8 @@
       "items[5].label": "app.agents.tab.request-flow"
     }
   },
-  "keyPrefix": "app.agents."
+  "keyPrefix": "app.agents.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

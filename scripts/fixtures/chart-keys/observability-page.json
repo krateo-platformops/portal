@@ -2,6 +2,29 @@
   "keyPrefix": "app.observability.",
   "renders": [
     {
+      "emitted": {
+        "RESTAction/obs-components": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ],
+        "RESTAction/obs-error-log-digest": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ],
+        "RESTAction/obs-reconciliation": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ]
+      },
       "fields": {
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
@@ -317,6 +340,36 @@
       "set": {}
     },
     {
+      "emitted": {
+        "RESTAction/obs-components": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ],
+        "RESTAction/obs-error-log-digest": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ],
+        "RESTAction/obs-reconcile-by-controller": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ],
+        "RESTAction/obs-reconciliation": [
+          "app.shared.read-cause.denied",
+          "app.shared.read-cause.notfound",
+          "app.shared.read-cause.other",
+          "app.shared.read-cause.timeout",
+          "app.shared.read-cause.unreachable"
+        ]
+      },
       "fields": {
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
@@ -844,5 +897,8 @@
         "observabilityConsoleUrl": "https://observability.example"
       }
     }
+  ],
+  "sharedPrefixes": [
+    "app.shared."
   ]
 }

@@ -24,7 +24,19 @@
       "app.dashboard.needs.chip-all",
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
-      "app.dashboard.needs.chip-warning"
+      "app.dashboard.needs.chip-warning",
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ],
+    "RESTAction/dashboard-tenants": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
     ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"
@@ -138,5 +150,8 @@
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }
   },
-  "keyPrefix": "app.dashboard."
+  "keyPrefix": "app.dashboard.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

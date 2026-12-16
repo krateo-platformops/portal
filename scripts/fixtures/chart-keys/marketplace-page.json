@@ -1,4 +1,13 @@
 {
+  "emitted": {
+    "RESTAction/blueprints-catalog": [
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
+    ]
+  },
   "fields": {
     "Button/marketplace-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
@@ -21,5 +30,8 @@
       "title": "app.marketplace.header.title"
     }
   },
-  "keyPrefix": "app.marketplace."
+  "keyPrefix": "app.marketplace.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
