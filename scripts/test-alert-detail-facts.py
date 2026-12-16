@@ -121,6 +121,11 @@ def main():
     if 'firesWhen' not in cols or 'threshold' in cols:
         f.append(f'table columns: {cols}')
 
+    # The incidents table compares and sorts rows: its Started column is a date ("16 Dec, 11:00"), not "2 days ago".
+    tx = get(docs, 'Table', 'alert-detail-incidents')['spec']['widgetDataTemplate'][0]['expression']
+    if 'valueKey:"started"' not in tx or 'format:"moment"' not in tx or 'format:"ago"' in tx:
+        f.append('the incidents table Started column is not a moment')
+
     # 2. The facts.
     ok = alert(specs[0], {'stateSince': '2026-12-01T10:00:00+00:00', 'stateObservedAt': '2026-12-14T09:58:00+00:00'})
     facts = page(ok).get('facts', [])
