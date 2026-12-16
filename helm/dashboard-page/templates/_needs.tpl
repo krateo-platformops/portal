@@ -39,6 +39,7 @@ def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and 
 # reads (`<field>`, `<field>Key`, `<field>Params`); a plain string stays a literal (a platform's own words, a Clusters row's text).
 def nd_k($l; $k; $p): { l: $l, k: $k, p: $p };
 def nd_f($n; $v): if ($v | type) == "object" and ($v | has("k")) then { ($n): $v.l, ($n + "Key"): $v.k, ($n + "Params"): $v.p } else { ($n): $v } end;
+def nd_gapcode($t): {"not routed · no Allow rule": "unroutedNoAllow", "not routed": "unrouted", "no Allow rule": "noAllow", "calls not allowed": "noCall", "agent card refused": "noCard"}[$t] // "";
 def nd_yn($b): if $b then "yes" else "no" end;
 def nd_namesk($l): nd_k(nd_names($l); "app.dashboard.needs.names"; { names: ($l | .[0:3] | join(", ")), more: (if ($l | length) > 3 then ($l | length) - 3 else 0 end) });
 def nd_cta($s; $cta; $count):
@@ -80,11 +81,20 @@ def nd_cards($r; $s):
     ($r.agents) as $g
     | ((if ($g.gaps | length) > 0 then
           ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
+          | ($g.gaps[0:3] | map(nd_gapcode(.gap))) as $codes
+          | (($g.notAccepted | length) > 0) as $hasNa
           | nd_card(nd_k(nd_n($g.gaps | length; "agent not reachable through the gateway"; "agents not reachable through the gateway"); "app.dashboard.needs.agents-gaps-title"; { count: ($g.gaps | length) }); ""; "bad";
                   nd_namesk([ $g.gaps[] | .name ]);
-                  nd_k(("Gateway: " + $gapText + ".")
-                       + (if ($g.notAccepted | length) > 0 then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " NotAccepted." else "" end);
-                       "app.dashboard.needs.agents-gaps-body"; { gaps: $gapText, hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) });
+                  (nd_k(("Gateway: " + $gapText + ".")
+                        + (if $hasNa then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " NotAccepted." else "" end);
+                        "app.dashboard.needs.agents-gaps-body"; { gaps: $gapText, hasNa: nd_yn($hasNa), na: ($g.notAccepted | length) }) as $plain
+                   # A gap phrase is one of five, so each is sent as a CODE the message words (one agent, or up to three with their names); a phrase the chart does not know keeps the plain message.
+                   | if any($codes[]; . == "") then $plain
+                     elif ($g.gaps | length) == 1 then nd_k($plain.l; "app.dashboard.needs.agents-gaps-body-one"; { gap: $codes[0], hasNa: nd_yn($hasNa), na: ($g.notAccepted | length) })
+                     else nd_k($plain.l; "app.dashboard.needs.agents-gaps-body-many";
+                               { name1: $g.gaps[0].name, gap1: $codes[0], name2: $g.gaps[1].name, gap2: $codes[1],
+                                 hasThird: nd_yn(($g.gaps | length) > 2), name3: ($g.gaps[2].name // ""), gap3: ($codes[2] // "none"),
+                                 hasNa: nd_yn($hasNa), na: ($g.notAccepted | length) }) end);
                   $s; "Open"; (($g.gaps | length) + ($g.notAccepted | length)))
         elif ($g.notAccepted | length) > 0 then
           ([ $g.notAccepted[] | .reason | select(. != "") ] | unique | join(", ")) as $reasons

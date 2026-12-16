@@ -965,8 +965,12 @@ def _():
     check('alerts: the names are a message (three, then how many more)', (alr['detail'], alr['detailKey'], alr['detailParams']),
           (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
     check('agents: the gap text, and the tool servers beside it, are the arguments',
-          (agt['titleKey'], agt['bodyKey'], agt['bodyParams']['hasNa'], agt['bodyParams']['na']),
-          ('app.dashboard.needs.agents-gaps-title', 'app.dashboard.needs.agents-gaps-body', 'yes', 1))
+          (agt['titleKey'], agt['bodyKey'], agt['bodyParams']),
+          ('app.dashboard.needs.agents-gaps-title', 'app.dashboard.needs.agents-gaps-body-one', {'gap': 'unroutedNoAllow', 'hasNa': 'yes', 'na': 1}))
+    many = next(r for r in inbox(raw={'agents': {'items': [agent(f'agent-{i}') for i in range(6)]}})['needs']['rows'] if r['source'] == 'agents')
+    check('six unreachable agents: three names with their gap codes (no hyphens: ICU select names)', (many['bodyKey'], many['bodyParams']),
+          ('app.dashboard.needs.agents-gaps-body-many', {'name1': 'agent-0', 'gap1': 'unroutedNoAllow', 'name2': 'agent-1', 'gap2': 'unroutedNoAllow', 'hasThird': 'yes',
+                                                          'name3': 'agent-2', 'gap3': 'unroutedNoAllow', 'hasNa': 'yes', 'na': 1}))
     check('reviews: the count of those decided is the body\'s argument, the open change requests the detail\'s',
           (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
           ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))
