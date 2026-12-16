@@ -943,6 +943,9 @@ def _():
           ('6 agents not reachable through the gateway', 'agent-0, agent-1, agent-2 and 3 more'))
     check('six unreachable agents: the body names three gaps', card['description'],
           'Gateway: agent-0 not routed · no Allow rule; agent-1 not routed · no Allow rule; agent-2 not routed · no Allow rule.')
+    rows_ = {r['source']: r for r in out['needs']['rows']}
+    check('six unreachable agents: the many-message with the three names and their gap codes, a third present', (rows_['agents']['bodyKey'], rows_['agents']['bodyParams']),
+          ('app.dashboard.needs.agents-gaps-body-many', {'name1': 'agent-0', 'gap1': 'unroutedNoAllow', 'name2': 'agent-1', 'gap2': 'unroutedNoAllow', 'hasThird': 'yes', 'name3': 'agent-2', 'gap3': 'unroutedNoAllow', 'hasNa': 'no', 'na': 0}))
     out = inbox(raw={'alerts': {'items': [alert(f'a{i}', 'ALERT') for i in range(4)]}})
     card = next(c for c in page(out)['cards'] if c['subSecondaryText'] == 'Alerts')
     check('four firing alerts: three names and 1 more', card['subPrimaryText'], 'a0, a1, a2 and 1 more')
@@ -968,7 +971,8 @@ def _():
           (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
     check('agents: the gap text, and the tool servers beside it, are the arguments',
           (agt['titleKey'], agt['bodyKey'], agt['bodyParams']['hasNa'], agt['bodyParams']['na']),
-          ('app.dashboard.needs.agents-gaps-title', 'app.dashboard.needs.agents-gaps-body', 'yes', 1))
+          ('app.dashboard.needs.agents-gaps-title', 'app.dashboard.needs.agents-gaps-body-one', 'yes', 1))
+    check('agents: one gap is a CODE the catalog words (never English as an argument)', agt['bodyParams']['gap'], 'unroutedNoAllow')
     check('reviews: the count of those decided is the body\'s argument, the open change requests the detail\'s',
           (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
           ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))

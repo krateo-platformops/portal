@@ -79,12 +79,18 @@ def nd_cards($r; $s):
   elif $s.key == "agents" then
     ($r.agents) as $g
     | ((if ($g.gaps | length) > 0 then
-          ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
+          # The gap is said by the catalog: the helper's words are mapped to the codes the message chooses among (never English passed through as a parameter).
+          ({ "not routed · no Allow rule": "unroutedNoAllow", "not routed": "unrouted", "no Allow rule": "noAllow", "calls not allowed": "noCall", "agent card refused": "noCard" }) as $code
+          | ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
+          | ($g.gaps[0:3] | map($code[.gap] // "")) as $c
           | nd_card(nd_k(nd_n($g.gaps | length; "agent not reachable through the gateway"; "agents not reachable through the gateway"); "app.dashboard.needs.agents-gaps-title"; { count: ($g.gaps | length) }); ""; "bad";
                   nd_namesk([ $g.gaps[] | .name ]);
                   nd_k(("Gateway: " + $gapText + ".")
                        + (if ($g.notAccepted | length) > 0 then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " not accepted." else "" end);
-                       "app.dashboard.needs.agents-gaps-body"; { gaps: $gapText, hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) });
+                       (if ($g.gaps | length) == 1 then "app.dashboard.needs.agents-gaps-body-one" else "app.dashboard.needs.agents-gaps-body-many" end);
+                       (if ($g.gaps | length) == 1
+                        then { gap: $c[0], hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) }
+                        else { name1: $g.gaps[0].name, gap1: $c[0], name2: $g.gaps[1].name, gap2: $c[1], hasThird: nd_yn(($g.gaps | length) > 2), name3: ($g.gaps[2].name // ""), gap3: ($c[2] // ""), hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) } end));
                   $s; "Open"; (($g.gaps | length) + ($g.notAccepted | length)))
         elif ($g.notAccepted | length) > 0 then
           ([ $g.notAccepted[] | .reason | select(. != "") ] | unique | join(", ")) as $reasons
