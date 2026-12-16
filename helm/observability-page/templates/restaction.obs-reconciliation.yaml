@@ -147,13 +147,13 @@ spec:
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     def railState: compositionVerdict.state;
     # What is wrong, in the controller's words: the first Ready, Synced or workload verdict that is
-    # not True (or a pause), its message, else its type=status · reason.
+    # not True (or a pause), its message, else its reason in words (the raw condition is on the detail page).
     def why: (((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end))
         | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload")
               | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused"))
         | .[0] // {}) as $k
       | (($k.message // "") | tostring) as $m
-      | if $m != "" then $m elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end;
+      | if $m != "" then $m elif ($k.reason // "") != "" then ($k.reason | gsub("(?<a>[a-z])(?<b>[A-Z])"; "\(.a) \(.b | ascii_downcase)")) else "" end;
     . as $in
     | {{ if (.Values.observability | default dict).reconcileTracing }}true{{ else }}false{{ end }} as $tracing
     | 300 as $overdueAfter

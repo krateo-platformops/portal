@@ -16,7 +16,7 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    alignment: top
+    alignment: stretch
     items:
     - resourceRefId: obs-recon-by-state-card
       size: 8
