@@ -15,12 +15,13 @@ spec:
     allowedResources:
     - alerts
     - cards
+    - rows
     vertical: true
     gap: middle
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if (.why // "") != "" then [ { resourceRefId: "blueprint-expose-why" } ] else [] end) + [ { resourceRefId: "blueprint-expose-stage-1" }, { resourceRefId: "blueprint-expose-stage-2" }, { resourceRefId: "blueprint-expose-stage-3" } ] + (if .stage > 1 then [ { resourceRefId: "blueprint-expose-withdraw-note" } ] else [] end) }'
+    expression: '${ (if (.why // "") != "" then [ { resourceRefId: "blueprint-expose-why" } ] else [] end) + [ { resourceRefId: "blueprint-expose-stages" }, { resourceRefId: "blueprint-expose-stage-3" } ] + (if .stage > 1 then [ { resourceRefId: "blueprint-expose-withdraw-note" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: blueprint-expose-why
@@ -29,17 +30,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET
-    - id: blueprint-expose-stage-1
+    - id: blueprint-expose-stages
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-expose-stage-1
+      name: blueprint-expose-stages
       namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: blueprint-expose-stage-2
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-expose-stage-2
-      namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: rows
       verb: GET
     - id: blueprint-expose-stage-3
       apiVersion: widgets.templates.krateo.io/v1beta1

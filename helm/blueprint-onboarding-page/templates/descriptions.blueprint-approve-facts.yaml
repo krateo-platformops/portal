@@ -19,6 +19,7 @@ spec:
     title: What you are approving
     titleKey: app.blueprint-onboarding.approve.facts-title
     variant: form
+    column: 2
     items: []
   widgetDataTemplate:
   - forPath: items
