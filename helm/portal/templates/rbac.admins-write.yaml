@@ -42,12 +42,6 @@ rules:
     verbs:
     - create
   - apiGroups:
-    - batch
-    resources:
-    - jobs
-    verbs:
-    - create
-  - apiGroups:
     - composition.krateo.io
     resources:
     - '*'
