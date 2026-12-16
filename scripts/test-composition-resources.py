@@ -252,6 +252,8 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
         continue
     check(f'{label}: state', rows[0]['state'], want_state)
     check(f'{label}: stateLabel', rows[0]['stateLabel'], want_label)
+    # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
+    check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else None)
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the

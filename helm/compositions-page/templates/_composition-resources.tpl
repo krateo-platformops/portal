@@ -519,7 +519,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
         {{/* "Not readable" is this chart's own word (a Secret, or a child this caller may not read): it names its catalog key
              beside the literal, which the frontend resolves in the person's language. Every other label is a Kubernetes
              token taken from the object, verbatim, and carries no key. */}}
-        + (if $v.s == "unread" then {labelKey: "app.compositions.resources.state-unread"} else {} end) )
+        + (if $v.s == "unread" then {labelKey: "app.compositions.resources.state-unread"} elif $v.l == "NotReady" then {labelKey: "app.compositions.rollout.not-ready"} else {} end) )
   ) as $rows
 | ($rows | map(select(.state != "unread"))) as $checked
 | ($checked | length) as $total
