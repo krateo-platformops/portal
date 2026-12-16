@@ -237,6 +237,20 @@ def check_probe_states():
     return f
 
 
+def check_url_pattern_matches_the_crd():
+    """The Add form's URL pattern is the CRD's: the form says at once what the apiserver and the fetcher would refuse (?, #, @, backslash, space)."""
+    import re
+    f = []
+    crd = open(os.path.join(HERE, '..', 'helm', 'portal', 'templates', 'crd.marketplaceregistries.yaml'), encoding='utf-8').read()
+    crd_pats = set(re.findall(r"pattern: '(\^https\?://[^']*)'", crd))
+    form = tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', {'names': []}, {}, 'url pattern')['spec']['widgetData']['schema']['properties']['url']['pattern']
+    expect(f, 'one pattern in both CRDs, and the form has it', (len(crd_pats), form in crd_pats), (1, True))
+    expect(f, 'it refuses ?, #, @, a backslash and a space and takes a plain address',
+           ([bool(re.search(form, u)) for u in ('https://a.example/x?y', 'https://a.example/#x', 'https://u@a.example', 'https://a.example\\x', 'https://a.example/a b')], bool(re.search(form, 'https://a.example/charts'))),
+           ([False] * 5, True))
+    return f
+
+
 def check_credentials_picker():
     f = []
     ra = 'registry-credentials'
@@ -305,7 +319,7 @@ def check_editors_get_no_secret_and_no_jobs():
     return f
 
 
-CHECKS = [check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs]
+CHECKS = [check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs, check_url_pattern_matches_the_crd]
 
 
 def main():

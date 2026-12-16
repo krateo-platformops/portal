@@ -60,7 +60,7 @@ spec:
               properties:
                 url:
                   type: string
-                  pattern: '^https?://[^\s]+$'
+                  pattern: '^https?://[^\s?#@\\]+$'
                   maxLength: 2048
                   description: The address that serves index.yaml, without the file name.
                 type:
@@ -148,7 +148,7 @@ spec:
               properties:
                 url:
                   type: string
-                  pattern: '^https?://[^\s]+$'
+                  pattern: '^https?://[^\s?#@\\]+$'
                   maxLength: 2048
                 credentialsRef:
                   type: object

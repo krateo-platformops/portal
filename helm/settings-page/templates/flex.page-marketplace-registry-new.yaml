@@ -94,7 +94,7 @@ spec:
           titleKey: app.settings.registries.field-url-title
           description: The address that serves index.yaml, without the file name.
           descriptionKey: app.settings.registries.field-url-description
-          pattern: "^https?://[^\\s]+$"
+          pattern: "^https?://[^\\s?#@\\\\]+$"
         credentials:
           type: string
           title: Credentials

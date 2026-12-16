@@ -17,6 +17,7 @@ What it checks, without a Kyverno (the CEL itself is run by the kind proof in th
   8. the CRDs refuse a name over 30 characters.
 Exit 1 on any failure.
 """
+import json
 import os
 import re
 import shutil
@@ -105,8 +106,10 @@ def main():
     ALWAYS4, ALWAYS6 = ['169.254.0.0/16', '100.100.100.200/32'], ['fe80::/10', 'fd00:ec2::254/128']
     eg = spec['egress']
     dns, rest = eg[0], eg[-1]
-    expect(sorted((p['port'], p['protocol']) for p in dns['ports']) == [(53, 'TCP'), (53, 'UDP')] and dns['to'] == [{'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-system'}}, 'podSelector': {'matchLabels': {'k8s-app': 'kube-dns'}}}],
-           '5. DNS goes to the cluster DNS pods only (kube-system, k8s-app=kube-dns by default), on port 53, UDP and TCP')
+    NS_KS = {'namespaceSelector': {'matchLabels': {'kubernetes.io/metadata.name': 'kube-system'}}}
+    expect(sorted((p['port'], p['protocol']) for p in dns['ports']) == [(53, 'TCP'), (53, 'UDP')]
+           and dns['to'] == [dict(NS_KS, podSelector={'matchLabels': {'k8s-app': 'kube-dns'}}), dict(NS_KS, podSelector={'matchLabels': {'k8s-app': 'node-local-dns'}}), {'ipBlock': {'cidr': '169.254.20.10/32'}}],
+           '5. DNS goes to the kube-dns pods, the node-local-dns pods and 169.254.20.10/32 (node-local cache), on port 53 only, UDP and TCP')
     expect(len(eg) == 2 and all('ports' not in r for r in eg[1:]), '5. nothing else but DNS and the open rule by default (no apiServerCidrs rule)')
     expect(blocks(eg) == {'0.0.0.0/0': ALWAYS4, '::/0': ALWAYS6}, '5. metadata addresses are always blocked, one set per family (AWS IPv6 fd00:ec2::254, Alibaba 100.100.100.200, 169.254.0.0/16, fe80::/10)')
     e4 = blocks(np_of('marketplace.registries.blockedCidrs={10.0.0.0/8,192.168.0.0/16}'))
@@ -115,17 +118,30 @@ def main():
     expect(e6 == {'0.0.0.0/0': ALWAYS4, '::/0': ALWAYS6 + ['fc00::/7']}, '5. an IPv6 blockedCidrs entry goes under ::/0 only (under 0.0.0.0/0 the apiserver refuses the policy)')
     em = blocks(np_of('marketplace.registries.blockedCidrs={10.0.0.0/8,fc00::/7,172.16.0.0/12,2001:db8::/32}'))
     expect(em == {'0.0.0.0/0': ALWAYS4 + ['10.0.0.0/8', '172.16.0.0/12'], '::/0': ALWAYS6 + ['fc00::/7', '2001:db8::/32']}, '5. a mixed list is split by family, in order')
-    ed = np_of('marketplace.registries.dns.namespace=dns', 'marketplace.registries.dns.podLabels.app=coredns', 'marketplace.registries.dns.podLabels.k8s-app=null', 'marketplace.registries.dns.cidrs={169.254.20.10/32}')[0]
-    expect(ed['to'][0]['namespaceSelector']['matchLabels'] == {'kubernetes.io/metadata.name': 'dns'} and ed['to'][0]['podSelector']['matchLabels'] == {'app': 'coredns'} and ed['to'][1] == {'ipBlock': {'cidr': '169.254.20.10/32'}},
-           '5. the DNS namespace, pod labels and a node-local cache address come from values')
+    ed = np_of('marketplace.registries.dns.namespace=openshift-dns', 'marketplace.registries.dns.podLabels.dns\\.operator\\.openshift\\.io/daemonset-dns=default', 'marketplace.registries.dns.podLabels.k8s-app=null',
+                'marketplace.registries.dns.port=5353', 'marketplace.registries.dns.cidrs=null')[0]
+    expect(ed['to'][0]['namespaceSelector']['matchLabels'] == {'kubernetes.io/metadata.name': 'openshift-dns'} and ed['to'][0]['podSelector']['matchLabels'] == {'dns.operator.openshift.io/daemonset-dns': 'default'}
+           and sorted(p['port'] for p in ed['ports']) == [5353, 5353] and not any('ipBlock' in t for t in ed['to']),
+           '5. namespace, pod labels, port and addresses come from values (OpenShift: openshift-dns, 5353)')
+    expect(all('169.254.20.10' not in json.dumps(e['to']) for e in np_of('marketplace.registries.dns.cidrs=null')[1:]), '5. the node-local address is allowed for DNS only: not in the open rule')
     ea = np_of('marketplace.registries.blockedCidrs={10.0.0.0/8}', 'marketplace.registries.apiServerCidrs={10.0.0.1/32}')
     expect(len(ea) == 3 and ea[1] == {'to': [{'ipBlock': {'cidr': '10.0.0.1/32'}}]} and 'ports' not in ea[1], '5. apiServerCidrs are allowed by their own rule, whatever blockedCidrs lists')
     # 5b: the credentials' curl config never reaches the node's disk
     for what, pod in (('the CronJob', cron['spec']['jobTemplate']['spec']['template']['spec']),):
         tmpv = next(v for v in pod['volumes'] if v['name'] == 'tmp')
-        expect(tmpv == {'name': 'tmp', 'emptyDir': {'medium': 'Memory'}}, f'5b. tmp of {what} is memory-backed')
+        expect(tmpv == {'name': 'tmp', 'emptyDir': {'medium': 'Memory', 'sizeLimit': '256Mi'}}, f'5b. tmp of {what} is memory-backed and size-limited')
     gp_text = ' '.join(re.sub(r'\s+', ' ', v['expression']) for gp in docs if gp.get('kind') == 'GeneratingPolicy' for v in gp['spec']['variables'])
-    expect(gp_text.count('"emptyDir": dyn({"medium": dyn("Memory")})') == 2 and '"emptyDir": dyn({})' not in gp_text, '5b. tmp of both generated Jobs is memory-backed')
+    expect(gp_text.count('"emptyDir": dyn({"medium": dyn("Memory"), "sizeLimit": dyn("256Mi")})') == 2 and '"emptyDir": dyn({})' not in gp_text, '5b. tmp of both generated Jobs is memory-backed and size-limited')
+    # 5c: limits, and a deadline on every Job
+    want = {'requests': {'cpu': '50m', 'memory': '128Mi'}, 'limits': {'cpu': '500m', 'memory': '768Mi'}}
+    expect(cron['spec']['jobTemplate']['spec']['template']['spec']['containers'][0]['resources'] == want and cron['spec']['jobTemplate']['spec']['activeDeadlineSeconds'] == 600,
+           '5c. the CronJob container has requests and limits, and the Job a deadline (600 s)')
+    expect(gp_text.count('"activeDeadlineSeconds": dyn(600)') == 2 and gp_text.count('"resources": dyn({"limits":{"cpu":"500m","memory":"768Mi"},"requests":{"cpu":"50m","memory":"128Mi"}})') == 2,
+           '5c. both generated Jobs carry the same resources and the deadline')
+    d2 = render('marketplace.registries.jobDeadlineSeconds=90', 'marketplace.registries.resources.limits.memory=1Gi', 'marketplace.registries.tmpSizeLimit=64Mi')
+    c2 = pick(d2, 'CronJob', 'marketplace-registry-fetch')['spec']['jobTemplate']['spec']
+    expect(c2['activeDeadlineSeconds'] == 90 and c2['template']['spec']['containers'][0]['resources']['limits']['memory'] == '1Gi' and [v for v in c2['template']['spec']['volumes'] if v['name'] == 'tmp'][0]['emptyDir']['sizeLimit'] == '64Mi',
+           '5c. deadline, limits and the volume size are values')
     # 4b
     vp = pick(docs, 'ValidatingPolicy', 'marketplace-registry-created-by-immutable')
     r4 = vp['spec']['matchConstraints']['resourceRules'][0]
@@ -158,6 +174,13 @@ def main():
         if crd.get('kind') == 'CustomResourceDefinition' and crd['spec']['group'] == 'marketplace.krateo.io':
             rules = crd['spec']['versions'][0]['schema']['openAPIV3Schema'].get('x-kubernetes-validations', [])
             expect(any('size() <= 30' in r['rule'] for r in rules), f"8. {crd['spec']['names']['kind']} refuses a name over 30 characters")
+    # 8b: the CRDs refuse an address with ?, #, @ or a backslash at once (the script refuses them too), and accept a plain one
+    for crd in docs:
+        if crd.get('kind') == 'CustomResourceDefinition' and crd['spec']['group'] == 'marketplace.krateo.io':
+            pat = crd['spec']['versions'][0]['schema']['openAPIV3Schema']['properties']['spec']['properties']['url']['pattern']
+            bad = ['https://a.example/x?y=1', 'https://a.example/x#f', 'https://u@a.example/x', 'https://a.example\\x', 'https://a.example/a b', 'ftp://a.example']
+            good = ['https://a.example', 'http://127.0.0.1:8080/charts/v1']
+            expect(not any(re.search(pat, u) for u in bad) and all(re.search(pat, u) for u in good), f"8b. {crd['spec']['names']['kind']} url pattern refuses ?, #, @, backslash, space")
     print(f'{len(FAILS)} failed')
     return 1 if FAILS else 0
 

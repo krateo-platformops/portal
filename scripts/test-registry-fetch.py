@@ -29,6 +29,11 @@ that plays three registries (public, behind basic auth, missing):
   15. An address with a query (?), a fragment (#), a line break, a space or a user name is refused (InvalidAddress), for every registry, and
      curl is given the address REBUILT from the parsed parts (a doubled slash, an upper-case host and a default port are normalised).
   16. url_parts exits non-zero for what it refuses (so a caller that tests its status is right), and zero with the rebuilt address otherwise.
+  17. One bad registry never stops the others: an index whose entries are not lists of charts, or whose annotations are not an object, is a
+     normal NotAnIndex result; a registry that makes the script itself fail (a credential that is not base64) is recorded as FetchFailed;
+     the registries after it are still fetched and recorded; a probe of a bad index ends Failed, never unanswered.
+  18. The newest version of a chart is the highest semantic version, listed first or not (0.10.0 beats 0.9.0 and its own rc), and a
+     version that is not semver sorts below the rest.
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
@@ -98,6 +103,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
         elif self.path.startswith('/teapot/'):
             self.send_response(418); self.send_header('Content-Length', '0'); self.end_headers(); return
+        elif self.path.startswith('/badshape/'):
+            body = b'apiVersion: v1\nentries:\n  bad: x\n'
+        elif self.path.startswith('/badann/'):
+            body = b'apiVersion: v1\nentries:\n  c:\n    - {name: c, version: 1.0.0, annotations: nope}\n'
+        elif self.path.startswith('/unsorted/'):
+            body = b'apiVersion: v1\nentries:\n  c:\n    - {name: c, version: 0.1.0}\n    - {name: c, version: 0.10.0, description: newest}\n    - {name: c, version: 0.9.0}\n    - {name: c, version: 0.10.0-rc1}\n    - {name: c, version: nonsense}\n'
         elif self.path.startswith('/notindex/'):
             body = b'<html>hello</html>'
         else:
@@ -333,6 +344,28 @@ def main():
         expect(up('https://a.example/x?y')[0] != 0 and up('https://a.example@evil/x')[0] != 0 and up('https://a.example/a\nb')[0] != 0 and up('https://h/../x')[0] != 0, '16. url_parts exits non-zero for what it refuses')
         rc, out = up('HTTPS://Charts.Acme.Example:443//a//b/')
         expect(rc == 0 and json.loads(out)['url'] == 'https://charts.acme.example:443/a/b', f'16. and zero with the rebuilt address ({out[:90]})')
+
+        # 17. one bad registry does not stop the others
+        secret('garbled', sbase, data={'token': 'not base64 !!', 'certificate-authority-data': ca})
+        w('registries.json', {'items': [reg('a-shape', base + '/badshape'), reg('b-ann', base + '/badann'), reg('c-garbled', sbase + '/private', cred='garbled'), reg('d-good', base + '/public')]})
+        w('probes.json', {'items': [{'metadata': {'name': 'p-bad', 'generation': 1}, 'spec': {'url': base + '/badshape'}}]})
+        p, log = run(fix, port, 'all')
+        st = {n: [b for l, b in writes(log) if f'marketplaceregistries.marketplace.krateo.io {n} ' in l][0]['status'] for n in ('a-shape', 'b-ann', 'c-garbled', 'd-good')}
+        expect(st['a-shape']['reason'] == 'NotAnIndex' and 'not in the form Helm writes' in st['a-shape']['result'] and st['b-ann']['reason'] == 'NotAnIndex',
+               f"17. a malformed index is a NotAnIndex result ({st['a-shape']['reason']}, {st['b-ann']['reason']})")
+        expect(st['c-garbled']['ok'] is False and st['c-garbled']['reason'] == 'FetchFailed', f"17. a registry that crashes the script is recorded as FetchFailed ({st['c-garbled']['reason']})")
+        expect(st['d-good']['ok'] is True and any('d-good.json' in l for l in log), '17. the good registry after them is fetched, recorded and indexed')
+        expect(p.returncode == 0, f'17. the run ends 0 ({p.returncode})')
+        p, log = run(fix, port, 'probe', 'p-bad')
+        stp = writes(log)[0][1]['status']
+        expect(stp['phase'] == 'Failed' and stp['reason'] == 'NotAnIndex', f"17. a probe of a bad index ends Failed ({stp.get('reason')})")
+        # 18. newest by version
+        w('registries.json', {'items': [reg('uns', base + '/unsorted')]})
+        p, log = run(fix, port, 'all')
+        idx = [b for l, b in writes(log) if 'configmap' in l and 'uns.json' in l]
+        entry = json.loads(idx[0]['data']['uns.json'])['entries']['c']
+        expect(entry[0]['version'] == '0.10.0' and entry[0].get('description') == 'newest' and [e['version'] for e in entry[1:]].count('0.10.0') == 0,
+               f"18. the newest is 0.10.0 although not listed first ({[e['version'] for e in entry]})")
 
         # 12. every failure has a reason, on a registry and on a probe
         w('registries.json', {'items': [reg('r401', base + '/private'), reg('r403', base + '/forbidden'), reg('r404', base + '/gone'), reg('rni', base + '/notindex'),

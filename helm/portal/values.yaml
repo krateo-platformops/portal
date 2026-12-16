@@ -183,14 +183,39 @@ marketplace:
     # @schema
     apiServerCidrs: []
     # @schema
-    # description: Where the fetcher's pods may send DNS (port 53, UDP and TCP), and ONLY there: the cluster DNS pods (a namespace and pod labels) and, for a node-local cache that lives at a fixed address, cidrs. DNS is not open to any address, so it cannot reach a blocked range.
+    # description: Requests and limits of the fetcher's container (the CronJob and the Jobs Kyverno generates). The index may be 50 MB and lives in a memory volume, which counts toward the memory limit.
+    # type: object
+    # @schema
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 768Mi
+    # @schema
+    # description: The size limit of the memory volume the fetcher downloads into.
+    # type: string
+    # @schema
+    tmpSizeLimit: 256Mi
+    # @schema
+    # description: Seconds after which a fetch run is stopped. With concurrencyPolicy Forbid a hung run would otherwise block every later one.
+    # type: integer
+    # @schema
+    jobDeadlineSeconds: 600
+    # @schema
+    # description: Where the fetcher's pods may send DNS, and ONLY there: the cluster DNS pods (namespace + podLabels), the node-local DNS pods (nodeLocalPodLabels, same namespace) and the addresses in cidrs, on one port. The defaults cover kube-dns/CoreDNS and node-local-dns (169.254.20.10/32, on port 53 only: the metadata range stays blocked for everything else). On OpenShift set namespace openshift-dns, podLabels dns.operator.openshift.io/daemonset-dns=default and port 5353.
     # type: object
     # @schema
     dns:
       namespace: kube-system
       podLabels:
         k8s-app: kube-dns
-      cidrs: []
+      nodeLocalPodLabels:
+        k8s-app: node-local-dns
+      port: 53
+      cidrs:
+        - 169.254.20.10/32
 
 # NO LONGER READ BY ANYTHING — kept so installs that set it do not fail schema validation.
 #

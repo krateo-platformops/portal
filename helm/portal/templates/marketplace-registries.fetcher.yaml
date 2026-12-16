@@ -136,6 +136,8 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 1
+      {{- /* A hung run must end: with concurrencyPolicy Forbid it would otherwise block every later one. */}}
+      activeDeadlineSeconds: {{ $r.jobDeadlineSeconds | default 600 }}
       ttlSecondsAfterFinished: 86400
       template:
         metadata:
@@ -155,6 +157,8 @@ spec:
             env:
             - {name: MODE, value: all}
             {{- include "registries.env" . | nindent 12 }}
+            resources:
+              {{- toYaml ($r.resources | default dict) | nindent 14 }}
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -166,11 +170,12 @@ spec:
           - name: scripts
             configMap: {name: marketplace-registry-fetcher-script}
           - name: tmp
-            emptyDir: {medium: Memory}   # the credentials' curl config is written here: never to the node's disk
+            emptyDir: {medium: Memory, sizeLimit: {{ $r.tmpSizeLimit | default "256Mi" | quote }}}   # the credentials' curl config is written here: never to the node's disk
 ---
 {{/* The fetcher fetches an address a person typed. Its pods may not reach the cloud metadata addresses (always blocked: 169.254.0.0/16, */}}
 {{/* Alibaba 100.100.100.200, AWS IPv6 fd00:ec2::254, link-local fe80::/10), nor any range the install lists in blockedCidrs. Port 53 is */}}
-{{/* open ONLY to the cluster DNS pods (marketplace.registries.dns) and to dns.cidrs (a node-local cache), never to any address, so */}}
+{{/* open ONLY to the cluster DNS pods and the node-local DNS pods (marketplace.registries.dns), and to dns.cidrs (169.254.20.10/32, the */}}
+{{/* node-local cache's address, by default; it stays blocked for everything else), never to any address, so */}}
 {{/* it cannot be used to reach a blocked range. apiServerCidrs are allowed whatever blockedCidrs says (the fetcher writes its results */}}
 {{/* to the API server). Everything else is open: a registry may run inside the cluster. Both the CronJob's pods and the */}}
 {{/* Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
@@ -194,21 +199,23 @@ spec:
   policyTypes: [Egress]
   egress:
   - to:
+    {{- range $sel := (list ($dns.podLabels | default (dict "k8s-app" "kube-dns")) ($dns.nodeLocalPodLabels | default (dict "k8s-app" "node-local-dns"))) }}
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: {{ $dns.namespace | default "kube-system" | quote }}
       podSelector:
         matchLabels:
-          {{- range $k, $v := ($dns.podLabels | default (dict "k8s-app" "kube-dns")) }}
+          {{- range $k, $v := $sel }}
           {{ $k | quote }}: {{ $v | quote }}
           {{- end }}
+    {{- end }}
     {{- range ($dns.cidrs | default list) }}
     - ipBlock:
         cidr: {{ . | quote }}
     {{- end }}
     ports:
-    - {port: 53, protocol: UDP}
-    - {port: 53, protocol: TCP}
+    - {port: {{ $dns.port | default 53 }}, protocol: UDP}
+    - {port: {{ $dns.port | default 53 }}, protocol: TCP}
   {{- if $r.apiServerCidrs }}
   - to:
     {{- range $r.apiServerCidrs }}
@@ -430,6 +437,7 @@ spec:
             }),
             "spec": dyn({
               "backoffLimit": dyn(1),
+              "activeDeadlineSeconds": dyn({{ $r.jobDeadlineSeconds | default 600 }}),
               "ttlSecondsAfterFinished": dyn(3600),
               "template": dyn({
                 "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("marketplace-registry-fetch")})}),
@@ -446,6 +454,7 @@ spec:
                       {"name": dyn("NAME"), "value": dyn(string(object.metadata.name))},
                       {{- include "registries.envCel" $ | nindent 22 }}
                     ]),
+                    "resources": dyn({{ $r.resources | default dict | toJson }}),
                     "securityContext": dyn({"allowPrivilegeEscalation": dyn(false), "readOnlyRootFilesystem": dyn(true), "capabilities": dyn({"drop": dyn(["ALL"])})}),
                     "volumeMounts": dyn([
                       {"name": dyn("scripts"), "mountPath": dyn("/scripts"), "readOnly": dyn(true)},
@@ -454,7 +463,7 @@ spec:
                   }]),
                   "volumes": dyn([
                     {"name": dyn("scripts"), "configMap": dyn({"name": dyn("marketplace-registry-fetcher-script")})},
-                    {"name": dyn("tmp"), "emptyDir": dyn({"medium": dyn("Memory")})}
+                    {"name": dyn("tmp"), "emptyDir": dyn({"medium": dyn("Memory"), "sizeLimit": dyn({{ $r.tmpSizeLimit | default "256Mi" | quote }})})}
                   ])
                 })
               })

@@ -180,13 +180,30 @@ fetch() {
   # (krateo.io/* annotations only), every older version as its number alone (enough to offer and install it). Measured on a registry of
   # 819 charts and 3698 versions: 4.0 MB as served, 0.6 MB trimmed this way. A registry that is still too big is refused below,
   # with the size in the message, not cut.
-  jq -c 'def newest: { name, version, appVersion, description, icon, keywords, sources, urls, created,
+  # A hand-made or broken index must be a result, never the end of the script: its shape is checked first (entries of lists of objects,
+  # annotations an object when present), and the trim itself is guarded.
+  if ! jq -e '(.entries | type) == "object" and all(.entries[]; type == "array" and all(.[]; type == "object" and ((.annotations // {}) | type) == "object"))' "$WORK/raw.json" > /dev/null 2>&1; then
+    FETCH_REASON=NotAnIndex
+    FETCH_MSG="The index is not in the form Helm writes."
+    return 0
+  fi
+  # The NEWEST version of a chart is the one with the highest semantic version, not the first listed (Helm writes them sorted; a hand-made index
+  # need not). A version that is not semver sorts below every one that is; with none that is, the first listed stands.
+  if ! jq -c 'def vkey: (.version // "" | tostring | ltrimstr("v")) as $v
+                | ($v | capture("^(?<a>[0-9]+)(\\.(?<b>[0-9]+))?(\\.(?<c>[0-9]+))?(-(?<pre>[0-9A-Za-z.-]+))?(\\+.*)?$")) as $m
+                | if $m == null then [0, 0, 0, 0, 0, ""]
+                  else [1, ($m.a | tonumber), (($m.b // "0") | tonumber), (($m.c // "0") | tonumber), (if $m.pre == null then 1 else 0 end), ($m.pre // "")] end;
+           def newest: { name, version, appVersion, description, icon, keywords, sources, urls, created,
                        annotations: ((.annotations // {}) | with_entries(select(.key | startswith("krateo.io/")))) }
                      | with_entries(select(.value != null and .value != {}));
          def slim: { version };
          { apiVersion: (.apiVersion // "v1"),
            generated: (.generated // ""),
-           entries: (.entries | map_values([ (.[0] | newest) ] + [ .[1:][] | slim ])) }' "$WORK/raw.json" > "$WORK/index.json"
+           entries: (.entries | map_values(sort_by(vkey) | reverse | [ (.[0] | newest) ] + [ .[1:][] | slim ])) }' "$WORK/raw.json" > "$WORK/index.json" 2> "$WORK/err"; then
+    FETCH_REASON=NotAnIndex
+    FETCH_MSG="The index is not in the form Helm writes."
+    return 0
+  fi
   FETCH_OK=true FETCH_MSG=OK
 }
 
@@ -302,6 +319,40 @@ publish_credential_names() {
   kubectl patch configmap "$CREDENTIALS_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/names.patch.json" > /dev/null
 }
 
+# One registry's failure, whatever its cause, must not end the run for the others: each registry runs in its own subshell with `set -e` on
+# (a command in an `if` or `||` would switch it off), and a non-zero exit is recorded ON THAT REGISTRY as a failed fetch. The run itself
+# goes on and ends 0: a Job that fails would be retried and would say nothing about which registry is the broken one.
+guarded_registry() {
+  obj=$1
+  gname=$(printf '%s' "$obj" | jq -r '.metadata.name' 2> /dev/null || true)
+  ggen=$(printf '%s' "$obj" | jq -r '.metadata.generation // 0' 2> /dev/null || echo 0)
+  set +e
+  ( set -e; do_registry "$obj" )
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    echo "registry $gname: the fetcher failed ($rc)" >&2
+    [ -n "$gname" ] || return 0
+    jq -n --arg t "$(now)" --argjson gen "${ggen:-0}" '{status: {ok: false, reason: "FetchFailed", result: "The fetcher could not process this registry.", lastFetchTime: $t, observedGeneration: $gen}}' > "$WORK/status.json" 2> /dev/null || return 0
+    kubectl patch "marketplaceregistries.$API" "$gname" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null 2>&1 || true
+  fi
+  return 0
+}
+
+guarded_probe() {
+  pgen=$(kubectl get "registryprobes.$API" "$NAME" -n "$NAMESPACE" -o json 2> /dev/null | jq -r '.metadata.generation // 0' 2> /dev/null || echo 0)
+  set +e
+  ( set -e; do_probe )
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    echo "probe $NAME: the fetcher failed ($rc)" >&2
+    jq -n --arg t "$(now)" --argjson gen "${pgen:-0}" '{status: {phase: "Failed", reason: "FetchFailed", message: "The fetcher could not process this address.", observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json" 2> /dev/null || return 0
+    kubectl patch "registryprobes.$API" "$NAME" -n "$NAMESPACE" --subresource=status --type merge --patch-file "$WORK/status.json" > /dev/null 2>&1 || true
+  fi
+  return 0
+}
+
 case "${MODE:?MODE is required}" in
   all)
     publish_credential_names
@@ -314,16 +365,16 @@ case "${MODE:?MODE is required}" in
     n=$(jq '.items | length' "$WORK/list.json")
     i=0
     while [ "$i" -lt "$n" ]; do
-      do_registry "$(jq -c ".items[$i]" "$WORK/list.json")"
+      guarded_registry "$(jq -c ".items[$i]" "$WORK/list.json")"
       i=$((i + 1))
     done
     ;;
   one)
-    do_registry "$(kubectl get "marketplaceregistries.$API" "${NAME:?NAME is required}" -n "$NAMESPACE" -o json | jq -c .)"
+    guarded_registry "$(kubectl get "marketplaceregistries.$API" "${NAME:?NAME is required}" -n "$NAMESPACE" -o json | jq -c .)"
     ;;
   probe)
     : "${NAME:?NAME is required}"
-    do_probe
+    guarded_probe
     ;;
   *) echo "unknown MODE" >&2; exit 2 ;;
 esac

@@ -135,13 +135,25 @@
               "items": {"type": "string"},
               "description": "Addresses (CIDR) of the Kubernetes API server, allowed even when blockedCidrs covers them. Empty means no special rule: the API server is reachable unless a blockedCidrs entry covers it."
             },
+            "resources": {
+              "type": "object",
+              "description": "Requests and limits of the fetcher's container (the CronJob and the Jobs Kyverno generates). The index may be 50 MB and lives in a memory volume, which counts toward the memory limit.",
+              "properties": {
+                "requests": {"type": "object", "description": "Resource requests.", "properties": {"cpu": {"type": "string", "description": "CPU request."}, "memory": {"type": "string", "description": "Memory request."}}},
+                "limits": {"type": "object", "description": "Resource limits.", "properties": {"cpu": {"type": "string", "description": "CPU limit."}, "memory": {"type": "string", "description": "Memory limit."}}}
+              }
+            },
+            "tmpSizeLimit": {"type": "string", "description": "The size limit of the memory volume the fetcher downloads into."},
+            "jobDeadlineSeconds": {"type": "integer", "description": "Seconds after which a fetch run is stopped. With concurrencyPolicy Forbid a hung run would otherwise block every later one."},
             "dns": {
               "type": "object",
-              "description": "Where the fetcher's pods may send DNS (port 53, UDP and TCP), and only there: the cluster DNS pods (a namespace and pod labels) and, for a node-local cache that lives at a fixed address, cidrs. DNS is not open to any address, so it cannot reach a blocked range.",
+              "description": "Where the fetcher's pods may send DNS, and only there: the cluster DNS pods (namespace + podLabels), the node-local DNS pods (nodeLocalPodLabels, same namespace) and the addresses in cidrs, on one port. The defaults cover kube-dns/CoreDNS and node-local-dns (169.254.20.10/32, on port 53 only: the metadata range stays blocked for everything else). On OpenShift set namespace openshift-dns, podLabels dns.operator.openshift.io/daemonset-dns=default and port 5353.",
               "properties": {
                 "namespace": {"type": "string", "description": "The namespace of the cluster DNS pods."},
                 "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels of the cluster DNS pods.", "properties": {"k8s-app": {"type": "string", "description": "The label CoreDNS and kube-dns carry. Set it to null and add your own labels where the DNS pods carry others."}}},
-                "cidrs": {"type": "array", "items": {"type": "string"}, "description": "Fixed DNS addresses, such as a node-local cache."}
+                "nodeLocalPodLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels of the node-local DNS cache pods.", "properties": {"k8s-app": {"type": "string", "description": "The label node-local-dns carries."}}},
+                "port": {"type": "integer", "description": "The port the DNS pods listen on (OpenShift's listen on 5353)."},
+                "cidrs": {"type": "array", "items": {"type": "string"}, "description": "Fixed DNS addresses, such as the node-local cache (169.254.20.10/32 by default)."}
               }
             },
             "kyverno": {
