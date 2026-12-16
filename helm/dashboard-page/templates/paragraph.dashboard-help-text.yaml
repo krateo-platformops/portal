@@ -1,0 +1,14 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-help-text
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: Ask Agentiko. It sees the blueprints shared with you and can fill in the values with you.
+    textKey: app.dashboard.first-visit.help-text
+  resourcesRefs:
+    items: []
