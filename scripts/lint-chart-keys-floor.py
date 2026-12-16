@@ -21,7 +21,6 @@ import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 FRONTEND = 'krateo-platformops/frontend'
 KEY = re.compile(r'^app\.[a-z0-9-]+(\.[a-z0-9-]+)+$')
-WAIVERS = 'chart-keys-floor-waivers.json'   # scripts/fixtures/: {chart: reason}; a floor known to be too low, to be raised by its owner. A waiver that is not needed any more is refused.
 FLOOR = re.compile(r'^\s*krateo\.io/requires-frontend:\s*["\']?>=\s*(\d+\.\d+\.\d+)', re.M)
 
 
@@ -44,27 +43,24 @@ def vkey(v):
 
 
 def check(chart, keys, floor, releases, catalog):
-    """-> problems. releases: sorted versions; catalog(version) -> (en keys, it keys); None = the tag has no catalog."""
+    """-> problems. releases: sorted versions; catalog(version) -> (en keys, it keys).
+    Each key must be in both languages at the FLOOR and at the NEWEST release: a key can be at the floor and dropped later
+    (then people on the newer frontend get English), and the failure names the release that dropped it."""
     problems = []
-    en, it = catalog(floor)
-    missing = sorted(k for k in keys if k not in en or k not in it)
-    if not missing:
-        return problems
+    has = lambda v, k: k in catalog(v)[0] and k in catalog(v)[1]
     later = [r for r in releases if vkey(r) > vkey(floor)]
-
-    def first(key):
-        # catalogs only grow in practice: binary search the first later release holding the key in both languages
-        lo, hi = 0, len(later)
-        while lo < hi:
-            mid = (lo + hi) // 2
-            e, i = catalog(later[mid])
-            lo, hi = (lo, mid) if key in e and key in i else (mid + 1, hi)
-        return later[lo] if lo < len(later) else None
-    for k in missing:
-        where = ', '.join(l for l, s in (('en.json', en), ('it.json', it)) if k not in s)
-        f = first(k)
-        problems.append(f'{chart}: {k} is not in {where} of frontend {floor} (the chart\'s floor); '
-                        + (f'first release that has it: {f}' if f else 'not released yet'))
+    newest = releases[-1] if releases else floor
+    en, it = catalog(floor)
+    for k in sorted(keys):
+        if not (k in en and k in it):
+            where = ', '.join(l for l, s in (('en.json', en), ('it.json', it)) if k not in s)
+            f = next((r for r in later if has(r, k)), None)
+            problems.append(f'{chart}: {k} is not in {where} of frontend {floor} (the chart\'s floor); '
+                            + (f'first release that has it: {f}' if f else 'not released yet'))
+        elif vkey(newest) > vkey(floor) and not has(newest, k):
+            dropped = next((r for r in later if not has(r, k)), newest)
+            problems.append(f'{chart}: {k} is in frontend {floor} (the floor) but DROPPED in {dropped}; the newest release {newest} has no entry in '
+                            + ', '.join(l for l, s in zip(('en.json', 'it.json'), catalog(newest)) if k not in s) + ', so people on it get English')
     return problems
 
 
@@ -119,10 +115,6 @@ def main(argv):
     names = names or sorted(f[:-5] for f in os.listdir(fdir) if f.endswith('.json'))
     rel = releases()
     problems = []
-    waivers = json.load(open(os.path.join(fdir, '..', WAIVERS))) if os.path.exists(os.path.join(fdir, '..', WAIVERS)) else {}
-    for chart in waivers:
-        if chart not in names and len(names) == len(os.listdir(fdir)):
-            problems.append(f'{WAIVERS} names {chart}, which has no fixture')
     for chart in names:
         keys = fixture_keys(json.load(open(os.path.join(fdir, chart + '.json'))))
         m = FLOOR.search(open(os.path.join(ROOT, 'helm', chart, 'Chart.yaml')).read())
@@ -136,14 +128,8 @@ def main(argv):
                   + ('  <- floor too low' if have and vkey(have) > vkey(floor) else ''))
             continue
         found = check(chart, keys, floor, rel, catalog)
-        if chart in waivers:
-            if not found:
-                problems.append(f'{chart}: is waived in {WAIVERS} but its floor now holds every key; remove the waiver')
-            else:
-                print(f'{chart}: WAIVED ({len(found)} keys missing at floor {floor}): {waivers[chart]}')
-            continue
         if found:
-            found.append(f'{chart}: the lowest release that holds all of its {len(keys)} keys is {lowest(keys, rel, catalog) or "none (not released yet)"}; the floor is {floor}')
+            found.append(f'{chart}: (hint, assumes catalogs only grow) the lowest release that holds all of its {len(keys)} keys is {lowest(keys, rel, catalog) or "none (not released yet)"}; the floor is {floor}')
         problems += found
         print(f'{chart}: {len(keys)} keys, floor {floor}')
     for p in problems:
