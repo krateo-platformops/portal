@@ -1,0 +1,30 @@
+{{/* The ⋯ menu in the header of /agents/{namespace}/{name}: the actions that are not the page's main ones.
+     Today only Delete (Copy manifest joins it with the frontend's copy action, FE-D5). Delete never sits
+     next to Edit. keepMounted: Agentiko presses buttons on the person's behalf, and a Button is a control it
+     can press only while drawn. */}}
+kind: Dropdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    allowedResources:
+      - buttons
+    ariaLabel: More actions
+    ariaLabelKey: app.agents.action.more-aria
+    placement: bottomRight
+    keepMounted: true
+    items:
+      - resourceRefId: agent-detail-delete
+  resourcesRefs:
+    items:
+      - id: agent-detail-delete
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agent-detail-delete
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

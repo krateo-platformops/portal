@@ -1,0 +1,34 @@
+{{/* The empty state's two actions (ALR-2): New alert, and Ask Agentiko to suggest alerts (locked when Agentiko is not
+     licensed, disabled with a reason when it cannot be reached: Button intent agentiko). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    vertical: false
+    gap: small
+    align: center
+    allowedResources:
+      - buttons
+    items:
+      - resourceRefId: alerts-empty-new
+      - resourceRefId: alerts-empty-ask
+  resourcesRefs:
+    items:
+      - id: alerts-empty-new
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alerts-empty-new
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: alerts-empty-ask
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alerts-empty-ask
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
