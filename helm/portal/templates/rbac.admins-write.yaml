@@ -70,6 +70,8 @@ rules:
     - agents
     verbs:
     - create
+    - patch
+    - delete
   - apiGroups:
     - observability.krateo.io
     resources:
