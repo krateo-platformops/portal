@@ -30,6 +30,9 @@
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
     },
+    "Button/agent-detail-copy-request": {
+      "label": "app.agents.journey.copy-request"
+    },
     "Button/agents-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
     },

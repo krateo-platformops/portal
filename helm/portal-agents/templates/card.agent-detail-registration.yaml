@@ -12,8 +12,8 @@
 {{/* `borderless`, unlike every other card on this page: the eyebrow title keeps it reading as a section of */}}
 {{/* the page. */}}
 {{/* */}}
-{{/* No apiRef: this Card is pure structure. It still declares keyExtras, because the F6 guard keys on the */}}
-{{/* extras a widget RECEIVES, not on whether it uses them (scripts/lint-keyextras.py). */}}
+{{/* The Copy request button is listed only while the agent is waiting (journey.registered == "waiting"), so */}}
+{{/* the card reads agent-detail for that one fact and templates its items. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,6 +24,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): the route params this widget's resolution varies by. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Getting this agent ready
     titleKey: app.agents.journey.title
@@ -32,8 +35,20 @@ spec:
     items:
       - resourceRefId: agent-detail-journey
       - resourceRefId: agent-detail-registration-technical
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "agent-detail-journey" } ]
+        + ( if ((.journey // {}).registered // "") == "waiting" then [ { resourceRefId: "agent-detail-copy-request" } ] else [] end )
+        + [ { resourceRefId: "agent-detail-registration-technical" } ] }
   resourcesRefs:
     items:
+      - id: agent-detail-copy-request
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agent-detail-copy-request
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: agent-detail-registration-technical
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: agent-detail-registration-technical
