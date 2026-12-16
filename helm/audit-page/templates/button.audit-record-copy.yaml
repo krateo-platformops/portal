@@ -15,6 +15,7 @@ spec:
   widgetData:
     label: Copy record
     labelKey: app.audit.drawer.copy
+    type: default
     size: middle
     clickActionId: copy-record
     actions:

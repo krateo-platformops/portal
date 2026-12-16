@@ -1612,7 +1612,8 @@ def check_dashboard_layout(c):
             continue
         allowed = (d['spec'].get('widgetData') or {}).get('allowedResources')
         for ref in (d['spec'].get('resourcesRefs') or {}).get('items') or []:
-            if allowed is None or ref['resource'] not in allowed:
+            # [] is unconstrained (the Table's own enum lists what a CELL holds, not the Card an action opens), absent is not.
+            if allowed is None or (allowed and ref['resource'] not in allowed):
                 p.append(f'{d["kind"]} {d["metadata"]["name"]}: allowedResources {allowed} misses {ref["resource"]} ({ref["id"]})')
     return p
 

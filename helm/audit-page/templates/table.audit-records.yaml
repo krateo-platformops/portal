@@ -24,8 +24,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     fitContent: true
-    allowedResources:
-    - cards
+    allowedResources: []
     bordered: false
     size: middle
     {{/* Client-side pages over the 200 rows the query returns. No `total`, so the frontend keeps
