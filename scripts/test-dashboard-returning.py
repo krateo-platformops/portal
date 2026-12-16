@@ -182,7 +182,7 @@ check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko bu
 lst0 = resolved('Listy', 'dashboard-returning-list', out)
 rows0 = lst0['dataSource']
 check('the list: a row per composition, its route, the status as a tag with the catalog key and colour, "created" as the browser\'s ago token',
-      (len(rows0), rows0[0]['name'], rows0[0]['status'], rows0[0]['statusKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{ago:')),
+      (len(rows0), rows0[0]['name'], rows0[0]['label'], rows0[0]['labelKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{ago:')),
       (4, 'b', 'Not ready', 'app.compositions.rollout.not-ready', 'red', True, True))
 tpl = named('Listy', 'dashboard-returning-list')['spec']['widgetData']['itemTemplate']
 check('a list, not a table: it reads at any width (a table scrolled sideways on a phone and lost its last column)', (tpl['navigateTo'], tpl['secondaryTextAsTag'], named('Card', 'dashboard-returning-compositions')['spec']['widgetData']['items'][0]['resourceRefId']), ('{route}', True, 'dashboard-returning-list'))
