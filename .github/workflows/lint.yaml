@@ -275,7 +275,7 @@ jobs:
           python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath
           python3 scripts/test-admins-read.py
           python3 scripts/test-admins-write.py
-
+          python3 scripts/test-component-requests.py
   caller-cluster-reads:
     runs-on: ubuntu-latest
     steps:
