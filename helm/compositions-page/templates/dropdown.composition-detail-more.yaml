@@ -34,7 +34,7 @@ spec:
        cluster page to go to. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-blueprint" } ] + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
+      expression: '${ (if (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-blueprint" } ] else [] end) + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not) and (.cluster.openable // false)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-blueprint

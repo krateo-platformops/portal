@@ -12,13 +12,11 @@ spec:
     name: dashboard-returning
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: A composition needs you.
-    textKey: app.dashboard.returning.attention-bare
+    text: A composition is not ready.
+    textKey: app.dashboard.returning.attention-title
     strong: true
   widgetDataTemplate:
-  - forPath: textKey
-    expression: '${ if ((.attention.text // "") != "") then "app.dashboard.returning.attention-text" else "app.dashboard.returning.attention-bare" end }'
   - forPath: textParams
-    expression: '${ { name: (.attention.name // ""), text: (.attention.text // "") } }'
+    expression: '${ { name: (.attention.name // "") } }'
   resourcesRefs:
     items: []

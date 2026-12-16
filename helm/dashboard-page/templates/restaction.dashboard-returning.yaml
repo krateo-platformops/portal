@@ -27,13 +27,13 @@ spec:
     {{- include "portal.installRecoveryDefs" . | nindent 4 }}
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
-    def tag($r): if $r.ro.state == "failed" then {label: "NotReady", key: "app.compositions.state.failed", color: "red"}
-        elif $r.ro.state == "degraded" then {label: "Degraded", key: "app.compositions.state.degraded", color: "orange"}
-        elif $r.ro.state == "drift" then {label: "Drift", key: "app.compositions.state.drift", color: "orange"}
-        elif $r.ro.phase == "paused" then {label: "Paused", key: "app.compositions.state.paused", color: "gray"}
+    def tag($r): if $r.ro.state == "failed" then {label: "Not ready", key: "app.compositions.rollout.not-ready", color: "red"}
+        elif $r.ro.state == "degraded" then {label: "Ready, but a workload is not healthy", key: "app.compositions.rollout.ready-degraded", color: "orange"}
+        elif $r.ro.state == "drift" then {label: "Ready, but out of sync", key: "app.compositions.rollout.ready-drift", color: "orange"}
+        elif $r.ro.phase == "paused" then {label: "Paused", key: "app.compositions.rollout.paused", color: "gray"}
         elif ($r.ro.phase | IN("submitted", "accepted", "installing", "converging")) then {label: $r.ro.compact, key: $r.ro.compactKey, params: $r.ro.headlineParams, color: "orange"}
-        elif $r.ro.phase == "ready" then {label: "Ready", key: "app.compositions.state.healthy", color: "green"}
-        else {label: "Unknown", key: "app.compositions.state.unknown", color: "gray"} end;
+        elif $r.ro.phase == "ready" then {label: "Ready", key: "app.compositions.rollout.ready", color: "green"}
+        else {label: "Ready cannot be assessed", key: "app.compositions.rollout.unknown", color: "gray"} end;
     def rank($r): if ($r.ro.state | compositionNeedsAttention) then 0 elif ($r.ro.phase | IN("submitted", "accepted", "installing", "converging")) then 1 else 2 end;
     ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
     | [ ((.allCompositions // []) | if type == "array" then . else [] end)[]

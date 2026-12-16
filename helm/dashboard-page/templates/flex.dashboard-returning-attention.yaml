@@ -50,8 +50,17 @@ spec:
     items:
     - resourceRefId: dashboard-returning-attention-text
     - resourceRefId: dashboard-returning-attention-actions
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "dashboard-returning-attention-text" } ] + (if ((.attention.text // "") != "") then [ { resourceRefId: "dashboard-returning-attention-detail" } ] else [] end) + [ { resourceRefId: "dashboard-returning-attention-actions" } ] }'
   resourcesRefs:
     items:
+    - id: dashboard-returning-attention-detail
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-attention-detail
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: dashboard-returning-attention-text
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-returning-attention-text

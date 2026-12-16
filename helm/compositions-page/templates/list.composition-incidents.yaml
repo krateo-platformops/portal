@@ -41,9 +41,14 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .rows // [] }'
-  - forPath: header
-    expression: '${ "Incidents · " + ((.activeCount // 0) | tostring) + " active" }'
-  - forPath: footer
-    expression: '${ (.resolvedCount // 0) as $r | if $r > 0 then ($r | tostring) + " resolved · see all incidents →" else "See all incidents →" end }'
+  {{/* The header and footer are catalog messages with a count; the literals beside them are the fallback for a catalog without the keys. */}}
+  - forPath: headerKey
+    expression: '${ "app.compositions.incidents.header" }'
+  - forPath: headerParams
+    expression: '${ { count: (.activeCount // 0) } }'
+  - forPath: footerKey
+    expression: '${ if (.resolvedCount // 0) > 0 then "app.compositions.incidents.footer-resolved" else "app.compositions.incidents.footer" end }'
+  - forPath: footerParams
+    expression: '${ { count: (.resolvedCount // 0) } }'
   resourcesRefs:
     items: []

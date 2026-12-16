@@ -23,6 +23,6 @@ spec:
     - forPath: percent
       expression: '${ .rollout.percent // 0 }'
     - forPath: status
-      expression: '${ if (.rollout.phase // "") == "failed" then "exception" else "active" end }'
+      expression: '${ if (.rollout.phase // "") == "failed" then "exception" elif (.rollout.percent // 0) >= 100 then "success" else "active" end }'
   resourcesRefs:
     items: []
