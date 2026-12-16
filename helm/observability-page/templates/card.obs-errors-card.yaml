@@ -25,6 +25,7 @@ spec:
     variant: outlined
     extraRefId: obs-tel-view-chips
     allowedResources:
+    - alerts
     - listies
     - flexes
     - tables
@@ -39,7 +40,7 @@ spec:
   - forPath: title
     expression: '${ if .view == "table" then "Error & warning stream" else "Recurring errors" end }'
   - forPath: items
-    expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed then [ { resourceRefId: "obs-telemetry-unavailable" }, { resourceRefId: "obs-state-actions-failed-telemetry" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-telemetry" else "obs-state-actions-empty" end) } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
+    expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed then [ { resourceRefId: "obs-telemetry-unavailable" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-telemetry" else "obs-state-actions-empty" end) } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
   resourcesRefs:
     items:
     - id: obs-tel-view-chips
@@ -82,13 +83,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-telemetry-unavailable
       namespace: {{ $.Values.namespace }}
-      resource: results
-      verb: GET
-    - id: obs-state-actions-failed-telemetry
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-state-actions-failed-telemetry
-      namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: alerts
       verb: GET
     - id: obs-state-actions-empty
       apiVersion: widgets.templates.krateo.io/v1beta1

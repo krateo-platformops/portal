@@ -22,6 +22,7 @@ spec:
     variant: outlined
     extraRefId: obs-traces-view-chips
     allowedResources:
+    - alerts
     - listies
     - tables
     - paragraphs
@@ -35,7 +36,7 @@ spec:
   - forPath: extraRefId
     expression: '${ if .failed then "" else "obs-traces-view-chips" end }'
   - forPath: items
-    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-traces-status-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-traces-unavailable" }, { resourceRefId: "obs-state-actions-failed-traces" } ] elif ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-traces" else "obs-state-actions-empty" end) } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-traces-status-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-traces-unavailable" } ] elif ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-traces" else "obs-state-actions-empty" end) } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-traces-view-chips
@@ -78,13 +79,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-traces-unavailable
       namespace: {{ $.Values.namespace }}
-      resource: results
-      verb: GET
-    - id: obs-state-actions-failed-traces
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-state-actions-failed-traces
-      namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: alerts
       verb: GET
     - id: obs-state-actions-empty
       apiVersion: widgets.templates.krateo.io/v1beta1

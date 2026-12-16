@@ -100,6 +100,10 @@ def items(c, kind, name, out, extras=None):
     return [i['resourceRefId'] for i in wd(c, kind, name, out, extras)['items']]
 
 
+def static_actions(c, t):
+    return [i['resourceRefId'] for i in c.get('Alert', f'obs-{t}-unavailable')['spec']['widgetData']['actions']]
+
+
 def static_items(c, kind, name):
     return [i['resourceRefId'] for i in c.get(kind, name)['spec']['widgetData']['items']]
 
@@ -227,7 +231,7 @@ def check_filter_keys(c, on):
     for t, ra in ras.items():
         want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components'])
         # Agentiko is already in the page header: a failed state offers Retry and the way on, not a second copy.
-        expect(f, f'failed actions on {t}', static_items(c, 'Flex', f'obs-state-actions-failed-{t}'), want)
+        expect(f, f'failed actions on {t}', static_actions(c, t), want)
         rb = c.get('Button', f'obs-state-retry-{t}')['spec']
         expect(f, f'retry on {t} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
     expect(f, 'empty actions', static_items(c, 'Flex', 'obs-state-actions-empty'), ['obs-state-incidents', 'obs-state-components', 'observability-ask-agentiko'])
@@ -287,9 +291,9 @@ def check_recon_figures(c, on):
     expect(f, 'a failed read: every figure "could not be read", never 0',
            {(s['value'], s['caption'], s['tone']) for s in bad['stats']}, {('', 'could not be read', 'unread')})
     expect(f, 'a failed read: every figure orange and highlighted', set(looks(bad)), {('orange', True)})
-    expect(f, 'a failed read: the line, as a warning', (items(on, 'Card', 'obs-recon-list-card', bad)[-2:],
-                                                         wd(on, 'Result', 'obs-reconciliation-unavailable', bad)['status']),
-           (['obs-reconciliation-unavailable', 'obs-state-actions-failed-reconciliation'], 'warning'))
+    expect(f, 'a failed read: the line, as a warning', (items(on, 'Card', 'obs-recon-list-card', bad)[-1:],
+                                                         wd(on, 'Alert', 'obs-reconciliation-unavailable', bad)['type']),
+           (['obs-reconciliation-unavailable'], 'warning'))
     expect(f, 'a failed read: no chart', (bad['byState'], bad['byKind'], bad['byNamespace']), ([], [], []))
     _, _, part = recon_out(on, lists={PT: LISTS[PT]})
     expect(f, 'a list unread: what was read is shown, and the note says some may be missing',
@@ -536,7 +540,7 @@ def check_telemetry(c, on):
            [(s['value'], s['tone']) for s in down['stats']], [('', 'unread')] * 3 + [('24 h', 'window')])
     expect(f, 'a failed read: orange and highlighted; the window still neutral', looks(down), [('orange', True)] * 3 + [('', False)])
     expect(f, 'a failed read: the line, as a warning', (items(c, 'Card', 'obs-errors-card', down), wd(c, 'Paragraph', 'obs-tel-empty', down)['type']),
-           (['obs-telemetry-unavailable', 'obs-state-actions-failed-telemetry'], 'warning'))
+           (['obs-telemetry-unavailable'], 'warning'))
     expect(f, 'a failed read: no side charts (an empty chart would read as no data)', items(c, 'Flex', 'obs-tel-side', down), [])
     expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
            (wd(c, 'Paragraph', 'obs-tel-empty', down)['textKey'].startswith('app.observability.tel-empty.failed-'), 'text' in wd(c, 'Paragraph', 'obs-tel-empty', down) and wd(c, 'Paragraph', 'obs-tel-empty', down)['text']),
@@ -717,7 +721,7 @@ def check_traces(c):
            {'Error': cmap['Error'], 'OK': cmap['Ok'], 'Unset': cmap['Unset']})
     down = spans(c, rows=False)
     expect(f, 'a failed read', ({(s['value'], s['caption'], s['tone']) for s in down['stats']}, items(c, 'Card', 'obs-traces-list-card', down)),
-           ({('', 'could not be read', 'unread')}, ['obs-traces-unavailable', 'obs-state-actions-failed-traces']))
+           ({('', 'could not be read', 'unread')}, ['obs-traces-unavailable']))
     expect(f, 'a failed read: orange and highlighted', set(looks(down)), {('orange', True)})
     bad = spans(c, {'traceUser': "x' OR 1=1"}, rows=[])
     expect(f, 'a refused filter: said, not counted', (bad['stats'][0]['caption'], wd(c, 'Paragraph', 'obs-traces-empty', bad)['text']),
@@ -947,8 +951,8 @@ def check_surface_states(c, docs):
         rb = c.get('Button', f'obs-state-retry-{k}')['spec']
         expect(f, f'retry on {k} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
     # the telemetry docs link only when the install names one
-    expect(f, 'no docs link without telemetryDocsUrl', [i for i in static_items(c, 'Flex', 'obs-state-actions-failed-telemetry') if i == 'obs-state-docs'], [])
-    expect(f, 'docs link on Telemetry and Traces when set', [(t, 'obs-state-docs' in static_items(docs, 'Flex', f'obs-state-actions-failed-{t}')) for t in ('telemetry', 'traces', 'reconciliation')],
+    expect(f, 'no docs link without telemetryDocsUrl', [i for i in static_actions(c, 'telemetry') if i == 'obs-state-docs'], [])
+    expect(f, 'docs link on Telemetry and Traces when set', [(t, 'obs-state-docs' in static_actions(docs, t)) for t in ('telemetry', 'traces', 'reconciliation')],
            [('telemetry', True), ('traces', True), ('reconciliation', False)])
     expect(f, 'the docs link is the installer\'s value', docs.get('Button', 'obs-state-docs')['spec']['widgetData']['actions']['navigate'][0]['path'], 'https://docs.example/telemetry')
     return f
@@ -1291,6 +1295,28 @@ def check_failed_read_draws_no_filters(c, on):
     return f
 
 
+def check_failed_tab_shape(c, on):
+    """A failed tab is one compact Alert across the full width, with no row of figures and no side column. A refused read draws no Retry (it
+    would fail again) and says to ask an administrator; any other failure keeps Retry and the way on."""
+    f = []
+    s403 = {'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}
+    s503 = {'__status__': {'kind': 'Status', 'code': 503, 'message': 'unavailable'}}
+    good = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': DEPS})[2]
+    for kind, resp, denied in (('refused', s403, True), ('unreachable', s503, False)):
+        bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': resp})[2]
+        a = wd(c, 'Alert', 'obs-components-unavailable', bad)
+        expect(f, f'components {kind}: Retry only when it can help', [x['resourceRefId'] for x in a['actions']],
+               [] if denied else ['obs-state-retry-components', 'obs-state-incidents'])
+        expect(f, f'components {kind}: the administrator line only when refused', [x['textKey'] for x in a['rowItems']], ['app.observability.state.ask-admin'] if denied else [])
+        expect(f, f'components {kind}: no row of figures, the card has the whole row',
+               ([x['resourceRefId'] for x in wd(c, 'Col', 'obs-tab-components', bad)['items']], [(x['resourceRefId'], x['size']) for x in wd(c, 'Row', 'obs-components-main', bad)['items']]),
+               (['obs-sec-components-desc', 'obs-components-main'], [('obs-components-list-card', 24)]))
+    expect(f, 'components read: the row of figures and the side column are back',
+           ([x['resourceRefId'] for x in wd(c, 'Col', 'obs-tab-components', good)['items']], [(x['resourceRefId'], x['size']) for x in wd(c, 'Row', 'obs-components-main', good)['items']]),
+           (['obs-sec-components-desc', 'obs-components-stats', 'obs-components-main'], [('obs-components-list-card', 16), ('obs-components-side', 8)]))
+    return f
+
+
 def check_authored(c, on):
     for chart, label in ((c, 'default'), (on, 'every flag')):
         for d in chart.docs:
@@ -1327,6 +1353,7 @@ def main():
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
+        ('A failed tab: one Alert across the card, no figures row, no side; refused = no Retry', lambda: check_failed_tab_shape(c, on)),
         ('A failed read draws no filter chips and no view switch', lambda: check_failed_read_draws_no_filters(c, on)),
         ('Failed or missing reads on the SLOs tab, the component page and the trace page say so, with a way forward', lambda: check_surface_states(c, docs)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),

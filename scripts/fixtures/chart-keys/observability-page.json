@@ -3,6 +3,18 @@
   "renders": [
     {
       "emitted": {
+        "Alert/obs-components-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
+        "Alert/obs-reconciliation-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
+        "Alert/obs-telemetry-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
+        "Alert/obs-traces-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
         "RESTAction/obs-components": [
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
@@ -32,9 +44,41 @@
         ]
       },
       "fields": {
+        "Alert/obs-components-unavailable": {
+          "description": [
+            "app.observability.components-state.denied",
+            "app.observability.components-state.unexpected",
+            "app.observability.components-state.unreachable"
+          ],
+          "title": "app.observability.components-state.title"
+        },
+        "Alert/obs-reconciliation-unavailable": {
+          "description": [
+            "app.observability.reconciliation-state.denied",
+            "app.observability.reconciliation-state.unexpected",
+            "app.observability.reconciliation-state.unreachable"
+          ],
+          "title": "app.observability.reconciliation-state.title"
+        },
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
           "title": "app.observability.slo-layout.title"
+        },
+        "Alert/obs-telemetry-unavailable": {
+          "description": [
+            "app.observability.telemetry-state.denied",
+            "app.observability.telemetry-state.unexpected",
+            "app.observability.telemetry-state.unreachable"
+          ],
+          "title": "app.observability.telemetry-state.title"
+        },
+        "Alert/obs-traces-unavailable": {
+          "description": [
+            "app.observability.traces-state.denied",
+            "app.observability.traces-state.unexpected",
+            "app.observability.traces-state.unreachable"
+          ],
+          "title": "app.observability.traces-state.title"
         },
         "Button/component-detail-ask-agentiko": {
           "label": "app.observability.ask-agentiko.check-component"
@@ -353,22 +397,6 @@
           ],
           "title": "app.observability.component-state.title"
         },
-        "Result/obs-components-unavailable": {
-          "subTitle": [
-            "app.observability.components-state.denied",
-            "app.observability.components-state.unexpected",
-            "app.observability.components-state.unreachable"
-          ],
-          "title": "app.observability.components-state.title"
-        },
-        "Result/obs-reconciliation-unavailable": {
-          "subTitle": [
-            "app.observability.reconciliation-state.denied",
-            "app.observability.reconciliation-state.unexpected",
-            "app.observability.reconciliation-state.unreachable"
-          ],
-          "title": "app.observability.reconciliation-state.title"
-        },
         "Result/obs-slos-unavailable": {
           "subTitle": [
             "app.observability.slos-state.denied",
@@ -378,14 +406,6 @@
           "title": [
             "app.observability.slos-state.title"
           ]
-        },
-        "Result/obs-telemetry-unavailable": {
-          "subTitle": [
-            "app.observability.telemetry-state.denied",
-            "app.observability.telemetry-state.unexpected",
-            "app.observability.telemetry-state.unreachable"
-          ],
-          "title": "app.observability.telemetry-state.title"
         },
         "Result/obs-trace-invalid": {
           "subTitle": "app.observability.trace-state.not-a-trace-id",
@@ -402,14 +422,6 @@
             "app.observability.trace-state.unreachable"
           ],
           "title": "app.observability.trace-state.title"
-        },
-        "Result/obs-traces-unavailable": {
-          "subTitle": [
-            "app.observability.traces-state.denied",
-            "app.observability.traces-state.unexpected",
-            "app.observability.traces-state.unreachable"
-          ],
-          "title": "app.observability.traces-state.title"
         },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"
@@ -471,6 +483,18 @@
     },
     {
       "emitted": {
+        "Alert/obs-components-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
+        "Alert/obs-reconciliation-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
+        "Alert/obs-telemetry-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
+        "Alert/obs-traces-unavailable rowItems": [
+          "app.observability.state.ask-admin"
+        ],
         "RESTAction/obs-components": [
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
@@ -500,9 +524,41 @@
         ]
       },
       "fields": {
+        "Alert/obs-components-unavailable": {
+          "description": [
+            "app.observability.components-state.denied",
+            "app.observability.components-state.unexpected",
+            "app.observability.components-state.unreachable"
+          ],
+          "title": "app.observability.components-state.title"
+        },
+        "Alert/obs-reconciliation-unavailable": {
+          "description": [
+            "app.observability.reconciliation-state.denied",
+            "app.observability.reconciliation-state.unexpected",
+            "app.observability.reconciliation-state.unreachable"
+          ],
+          "title": "app.observability.reconciliation-state.title"
+        },
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
           "title": "app.observability.slo-layout.title"
+        },
+        "Alert/obs-telemetry-unavailable": {
+          "description": [
+            "app.observability.telemetry-state.denied",
+            "app.observability.telemetry-state.unexpected",
+            "app.observability.telemetry-state.unreachable"
+          ],
+          "title": "app.observability.telemetry-state.title"
+        },
+        "Alert/obs-traces-unavailable": {
+          "description": [
+            "app.observability.traces-state.denied",
+            "app.observability.traces-state.unexpected",
+            "app.observability.traces-state.unreachable"
+          ],
+          "title": "app.observability.traces-state.title"
         },
         "Button/component-detail-ask-agentiko": {
           "label": "app.observability.ask-agentiko.check-component"
@@ -954,14 +1010,6 @@
           ],
           "title": "app.observability.component-state.title"
         },
-        "Result/obs-components-unavailable": {
-          "subTitle": [
-            "app.observability.components-state.denied",
-            "app.observability.components-state.unexpected",
-            "app.observability.components-state.unreachable"
-          ],
-          "title": "app.observability.components-state.title"
-        },
         "Result/obs-latency-controller-message": {
           "subTitle": [
             "app.observability.latency-controller.message-failed-denied",
@@ -976,14 +1024,6 @@
             "app.observability.latency-controller.title-untagged"
           ]
         },
-        "Result/obs-reconciliation-unavailable": {
-          "subTitle": [
-            "app.observability.reconciliation-state.denied",
-            "app.observability.reconciliation-state.unexpected",
-            "app.observability.reconciliation-state.unreachable"
-          ],
-          "title": "app.observability.reconciliation-state.title"
-        },
         "Result/obs-slos-unavailable": {
           "subTitle": [
             "app.observability.slos-state.denied",
@@ -993,14 +1033,6 @@
           "title": [
             "app.observability.slos-state.title"
           ]
-        },
-        "Result/obs-telemetry-unavailable": {
-          "subTitle": [
-            "app.observability.telemetry-state.denied",
-            "app.observability.telemetry-state.unexpected",
-            "app.observability.telemetry-state.unreachable"
-          ],
-          "title": "app.observability.telemetry-state.title"
         },
         "Result/obs-trace-invalid": {
           "subTitle": "app.observability.trace-state.not-a-trace-id",
@@ -1017,14 +1049,6 @@
             "app.observability.trace-state.unreachable"
           ],
           "title": "app.observability.trace-state.title"
-        },
-        "Result/obs-traces-unavailable": {
-          "subTitle": [
-            "app.observability.traces-state.denied",
-            "app.observability.traces-state.unexpected",
-            "app.observability.traces-state.unreachable"
-          ],
-          "title": "app.observability.traces-state.title"
         },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"

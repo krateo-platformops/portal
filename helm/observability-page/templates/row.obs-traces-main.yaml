@@ -9,6 +9,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-traces
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
@@ -23,6 +26,10 @@ spec:
       size: 8
       xs: 24
       lg: 8
+  {{/* When the read failed there is no side column to draw (its charts have nothing to chart): the card takes the whole row. */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .failed then [ { resourceRefId: "obs-traces-list-card", size: 24, xs: 24, lg: 24 } ] else [ { resourceRefId: "obs-traces-list-card", size: 16, xs: 24, lg: 16 }, { resourceRefId: "obs-traces-side", size: 8, xs: 24, lg: 8 } ] end }'
   resourcesRefs:
     items:
     - id: obs-traces-list-card

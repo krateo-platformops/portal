@@ -15,6 +15,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-reconciliation
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - paragraphs
@@ -27,6 +30,10 @@ spec:
     {{- if (.Values.observability | default dict).reconcileTracing }}
     - resourceRefId: obs-latency-row
     {{- end }}
+  {{/* A tab whose read failed has nothing to count: the row of figures (each would say "could not be read") is left out, and the failed card, which says it once, takes the full width. */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.failed // false) as $failed |  [ { resourceRefId: "obs-sec-reconciliation-desc" }, { resourceRefId: "obs-recon-stats" }, { resourceRefId: "obs-recon-main" } ] + [ {{- if (.Values.observability | default dict).reconcileTracing }}{ resourceRefId: "obs-latency-row" }{{- end }} ] | map(select(.resourceRefId != "obs-recon-stats" or (($failed // false) | not))) }'
   resourcesRefs:
     items:
     - id: obs-sec-reconciliation-desc
