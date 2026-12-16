@@ -1,5 +1,5 @@
 {{/* /controller-builder, the Controller Builder's page, as a dashboard in the layout of /incidents
-     and /compositions (mockup A4): the header (Ask Agentiko, Build a controller; no subtitle), the
+     and /compositions (mockup A4): the header (Ask Agentiko, Compose a controller; no subtitle), the
      time range and the search, the five figures (Failed, Needs a step, Change request open, Drafts, Ready),
      then the caller's drafts and the controllers this builder published on the left two thirds (the
      state chips, Needs attention by default, then one card each, or with ?view=table the Full list)

@@ -4,6 +4,7 @@
      audit trail they have been granted (restaction.audit-records.yaml), and a cluster-wide reader
      sees all of them. Top to bottom:
        - the header, with Ask Agentiko (no subtitle: the breadcrumb above it says where this is);
+       - the scope pill, with Request access unless the caller reads every namespace (AUD-1);
        - the toolbar: the time range, namespace and user chips on the left, the search on the right,
          which narrows the whole page;
        - the five figures: Records, Success, Failure, Denied, Untraced;
@@ -40,6 +41,7 @@ spec:
   widgetData:
     allowedResources:
     - pageheaders
+    - flexes
     - rows
     - listies
     vertical: true
@@ -47,6 +49,7 @@ spec:
     gap: middle
     items:
     - resourceRefId: audit-page-header
+    - resourceRefId: audit-scope-bar
     - resourceRefId: audit-toolbar
     - resourceRefId: audit-active-search
     - resourceRefId: audit-stats
@@ -58,6 +61,12 @@ spec:
       name: audit-page-header
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
+      verb: GET
+    - id: audit-scope-bar
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-bar
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: audit-toolbar
       apiVersion: widgets.templates.krateo.io/v1beta1
