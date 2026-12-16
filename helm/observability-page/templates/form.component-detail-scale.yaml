@@ -30,20 +30,29 @@ spec:
       rest:
         - id: scale
           type: rest
-          resourceRefId: scale-deployment
+          resourceRefId: request-component
           headers:
-            - 'Content-Type: application/merge-patch+json'
+            - 'Content-Type: application/json'
           requireConfirmation: true
-          successMessage: Replica count updated
-          successMessageKey: app.observability.component.scaled
+          successMessage: Scale requested. If it fails, the Components tab says so.
+          successMessageKey: app.observability.component.scale-requested
+          payload:
+            apiVersion: portal.krateo.io/v1alpha1
+            kind: ComponentRequest
+            metadata:
+              generateName: req-
+              namespace: {{ $.Release.Namespace }}
+            spec:
+              kind: scale
           payloadToOverride:
-            {{/* The Form submits {replicas: N}; the apiserver wants it under spec. Sent as a
-                 merge patch so nothing else in the spec is touched. */}}
-            - name: spec
-              value: '${ { replicas: (.json.replicas | tonumber) } }'
+            {{/* The Form submits {replicas: N}; the request names it. The component is named by the forPath below. */}}
+            - name: spec.replicas
+              value: '${ .json.replicas | tonumber }'
           loading:
             display: true
   widgetDataTemplate:
+    - forPath: actions.rest[0].payload.spec.target
+      expression: '${ .name }'
     - forPath: schema
       {{/* maximum is a guard rail, not a policy: a fat-fingered 500 on a control-plane component
            is a cluster event, and nothing in this page needs to express it. */}}
@@ -61,9 +70,8 @@ spec:
     items: []
   resourcesRefsTemplate:
     - template:
-        id: scale-deployment
-        apiVersion: apps/v1
-        resource: deployments
-        name: '${ .name }'
+        id: request-component
+        apiVersion: portal.krateo.io/v1alpha1
+        resource: componentrequests
         namespace: {{ $.Release.Namespace }}
-        verb: PATCH
+        verb: POST

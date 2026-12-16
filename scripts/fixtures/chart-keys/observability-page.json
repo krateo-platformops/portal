@@ -6,6 +6,7 @@
         "Button/component-detail-restart actions": [
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
+          "app.observability.component.restart-requested",
           "app.observability.components.restart-confirm-message"
         ],
         "RESTAction/obs-components": [
@@ -108,7 +109,10 @@
           "app.observability.drift.drift",
           "app.observability.drift.sync",
           "app.observability.pins.custom-no",
-          "app.observability.pins.custom-yes"
+          "app.observability.pins.custom-yes",
+          "app.observability.request.failed",
+          "app.observability.request.noanswer",
+          "app.observability.request.pending"
         ]
       },
       "fields": {
@@ -120,7 +124,12 @@
           "label": "app.observability.ask-agentiko.label"
         },
         "Button/component-detail-restart": {
-          "disabledReason": "app.observability.components.no-patch",
+          "actions.rest[0].successMessage": "app.observability.component.restart-requested",
+          "disabledReason": [
+            "app.observability.components.no-request-denied",
+            "app.observability.components.no-request-off",
+            "app.observability.components.no-request-unknown"
+          ],
           "label": "app.observability.component.restart"
         },
         "Button/observability-ask-agentiko": {
@@ -231,7 +240,7 @@
           "title": "app.observability.slowest-spans.title"
         },
         "Form/component-detail-scale": {
-          "actions.rest[0].successMessage": "app.observability.component.scaled",
+          "actions.rest[0].successMessage": "app.observability.component.scale-requested",
           "buttonConfig.primary.label": "app.observability.component.scale"
         },
         "Input/obs-search": {
@@ -427,34 +436,41 @@
           "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
           "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
           "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
-          "actions.rest[0].successMessage": "app.observability.component.restarted",
+          "actions.rest[0].successMessage": "app.observability.component.restart-requested",
           "actions.rest[1].confirmation.message": "app.observability.components.scale-zero-confirm-message",
           "actions.rest[1].confirmation.okLabel": "app.observability.components.scale-zero",
           "actions.rest[1].confirmation.title": "app.observability.components.scale-zero-confirm-title",
-          "actions.rest[1].successMessage": "app.observability.component.scaled",
+          "actions.rest[1].successMessage": "app.observability.component.scale-requested",
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
-          "columns[2].title": "app.observability.columns.declared",
-          "columns[3].title": "app.observability.columns.running",
-          "columns[4].title": "app.observability.columns.drift",
-          "columns[5].title": "app.observability.columns.tier",
-          "columns[6].title": "app.observability.columns.feature",
-          "columns[7].title": "app.observability.columns.custom-values",
+          "columns[2].title": "app.observability.columns.request",
+          "columns[3].title": "app.observability.columns.declared",
+          "columns[4].title": "app.observability.columns.running",
+          "columns[5].title": "app.observability.columns.drift",
+          "columns[6].title": "app.observability.columns.tier",
+          "columns[7].title": "app.observability.columns.feature",
+          "columns[8].title": "app.observability.columns.custom-values",
           "rowActions[0].label": "app.observability.components.open",
+          "rowActions[10].disabledReason": "app.observability.components.no-request-denied",
+          "rowActions[10].label": "app.observability.components.scale-zero",
+          "rowActions[11].disabledReason": "app.observability.components.no-request-unknown",
+          "rowActions[11].label": "app.observability.components.scale-zero",
+          "rowActions[12].disabledReason": "app.observability.components.no-request-off",
+          "rowActions[12].label": "app.observability.components.scale-zero",
           "rowActions[1].label": "app.observability.component.restart",
-          "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[2].disabledReason": "app.observability.components.no-request-denied",
           "rowActions[2].label": "app.observability.component.restart",
-          "rowActions[3].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[3].disabledReason": "app.observability.components.no-request-unknown",
           "rowActions[3].label": "app.observability.component.restart",
-          "rowActions[4].label": "app.observability.components.scale",
-          "rowActions[5].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[4].disabledReason": "app.observability.components.no-request-off",
+          "rowActions[4].label": "app.observability.component.restart",
           "rowActions[5].label": "app.observability.components.scale",
-          "rowActions[6].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[6].disabledReason": "app.observability.components.no-request-denied",
           "rowActions[6].label": "app.observability.components.scale",
-          "rowActions[7].label": "app.observability.components.scale-zero",
-          "rowActions[8].disabledReason": "app.observability.components.no-patch-denied",
-          "rowActions[8].label": "app.observability.components.scale-zero",
-          "rowActions[9].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[7].disabledReason": "app.observability.components.no-request-unknown",
+          "rowActions[7].label": "app.observability.components.scale",
+          "rowActions[8].disabledReason": "app.observability.components.no-request-off",
+          "rowActions[8].label": "app.observability.components.scale",
           "rowActions[9].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
@@ -498,6 +514,7 @@
         "Button/component-detail-restart actions": [
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
+          "app.observability.component.restart-requested",
           "app.observability.components.restart-confirm-message"
         ],
         "RESTAction/obs-components": [
@@ -600,7 +617,10 @@
           "app.observability.drift.drift",
           "app.observability.drift.sync",
           "app.observability.pins.custom-no",
-          "app.observability.pins.custom-yes"
+          "app.observability.pins.custom-yes",
+          "app.observability.request.failed",
+          "app.observability.request.noanswer",
+          "app.observability.request.pending"
         ]
       },
       "fields": {
@@ -612,7 +632,12 @@
           "label": "app.observability.ask-agentiko.label"
         },
         "Button/component-detail-restart": {
-          "disabledReason": "app.observability.components.no-patch",
+          "actions.rest[0].successMessage": "app.observability.component.restart-requested",
+          "disabledReason": [
+            "app.observability.components.no-request-denied",
+            "app.observability.components.no-request-off",
+            "app.observability.components.no-request-unknown"
+          ],
           "label": "app.observability.component.restart"
         },
         "Button/obs-console-link": {
@@ -801,7 +826,7 @@
           "title": "app.observability.sp-uaf.declines"
         },
         "Form/component-detail-scale": {
-          "actions.rest[0].successMessage": "app.observability.component.scaled",
+          "actions.rest[0].successMessage": "app.observability.component.scale-requested",
           "buttonConfig.primary.label": "app.observability.component.scale"
         },
         "Input/obs-search": {
@@ -1099,34 +1124,41 @@
           "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
           "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
           "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
-          "actions.rest[0].successMessage": "app.observability.component.restarted",
+          "actions.rest[0].successMessage": "app.observability.component.restart-requested",
           "actions.rest[1].confirmation.message": "app.observability.components.scale-zero-confirm-message",
           "actions.rest[1].confirmation.okLabel": "app.observability.components.scale-zero",
           "actions.rest[1].confirmation.title": "app.observability.components.scale-zero-confirm-title",
-          "actions.rest[1].successMessage": "app.observability.component.scaled",
+          "actions.rest[1].successMessage": "app.observability.component.scale-requested",
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
-          "columns[2].title": "app.observability.columns.declared",
-          "columns[3].title": "app.observability.columns.running",
-          "columns[4].title": "app.observability.columns.drift",
-          "columns[5].title": "app.observability.columns.tier",
-          "columns[6].title": "app.observability.columns.feature",
-          "columns[7].title": "app.observability.columns.custom-values",
+          "columns[2].title": "app.observability.columns.request",
+          "columns[3].title": "app.observability.columns.declared",
+          "columns[4].title": "app.observability.columns.running",
+          "columns[5].title": "app.observability.columns.drift",
+          "columns[6].title": "app.observability.columns.tier",
+          "columns[7].title": "app.observability.columns.feature",
+          "columns[8].title": "app.observability.columns.custom-values",
           "rowActions[0].label": "app.observability.components.open",
+          "rowActions[10].disabledReason": "app.observability.components.no-request-denied",
+          "rowActions[10].label": "app.observability.components.scale-zero",
+          "rowActions[11].disabledReason": "app.observability.components.no-request-unknown",
+          "rowActions[11].label": "app.observability.components.scale-zero",
+          "rowActions[12].disabledReason": "app.observability.components.no-request-off",
+          "rowActions[12].label": "app.observability.components.scale-zero",
           "rowActions[1].label": "app.observability.component.restart",
-          "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[2].disabledReason": "app.observability.components.no-request-denied",
           "rowActions[2].label": "app.observability.component.restart",
-          "rowActions[3].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[3].disabledReason": "app.observability.components.no-request-unknown",
           "rowActions[3].label": "app.observability.component.restart",
-          "rowActions[4].label": "app.observability.components.scale",
-          "rowActions[5].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[4].disabledReason": "app.observability.components.no-request-off",
+          "rowActions[4].label": "app.observability.component.restart",
           "rowActions[5].label": "app.observability.components.scale",
-          "rowActions[6].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[6].disabledReason": "app.observability.components.no-request-denied",
           "rowActions[6].label": "app.observability.components.scale",
-          "rowActions[7].label": "app.observability.components.scale-zero",
-          "rowActions[8].disabledReason": "app.observability.components.no-patch-denied",
-          "rowActions[8].label": "app.observability.components.scale-zero",
-          "rowActions[9].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[7].disabledReason": "app.observability.components.no-request-unknown",
+          "rowActions[7].label": "app.observability.components.scale",
+          "rowActions[8].disabledReason": "app.observability.components.no-request-off",
+          "rowActions[8].label": "app.observability.components.scale",
           "rowActions[9].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {

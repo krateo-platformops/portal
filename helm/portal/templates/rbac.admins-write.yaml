@@ -88,6 +88,12 @@ rules:
     - patch
     - delete
   - apiGroups:
+    - portal.krateo.io
+    resources:
+    - componentrequests
+    verbs:
+    - create
+  - apiGroups:
     - rbac.authorization.k8s.io
     resources:
     - rolebindings
@@ -157,12 +163,6 @@ rules:
     resourceNames:
     - blueprint-rollout
     - portal-language
-    verbs:
-    - patch
-  - apiGroups:
-    - apps
-    resources:
-    - deployments
     verbs:
     - patch
 # END GENERATED NAMESPACE RULES

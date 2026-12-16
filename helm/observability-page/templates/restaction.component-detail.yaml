@@ -43,20 +43,26 @@ spec:
       continueOnError: true
       errorKey: depError
       filter: '.dep | del(.metadata.managedFields)'
-    {{/* Whether the caller may PATCH this Deployment (an access review as the caller), so Restart and Scale are shown to
-         someone who can use them and disabled, with the reason, to someone who cannot. Fail closed. */}}
-    - name: patchAccess
-      dependsOn:
-        name: dep
-        iterator: '[ { name: (.dep.metadata.name // ""), namespace: (.dep.metadata.namespace // "") } | select(.name != "") ]'
+    {{/* RESTART AND SCALE ARE REQUESTS (a ComponentRequest the platform carries out; the portal chart's componentRequests.enabled). Two facts decide what
+         a row's menu offers, both read as the caller and neither needing a values key here: whether the kind is served at all (discovery; the install
+         has not turned the feature on when it is not) and whether the caller may create one in this namespace (an access review, no apiserver call
+         of ours and no audit record). Fail closed: an unanswered review disables, never enables. */}}
+    - name: requestKind
+      path: /apis/portal.krateo.io/v1alpha1
+      verb: GET
+      headers:
+        - 'Accept: application/json'
       continueOnError: true
-      errorKey: patchAccessError
+      errorKey: requestKindError
+      filter: '[ (.requestKind.resources // [])[]? | select(.name == "componentrequests") | .name ]'
+    - name: requestAccess
+      continueOnError: true
+      errorKey: requestAccessError
       access:
-        verb: patch
-        group: apps
-        resource: deployments
-        namespace: ${ .namespace }
-        name: ${ .name }
+        verb: create
+        group: portal.krateo.io
+        resource: componentrequests
+        namespace: {{ $.Release.Namespace }}
     - name: pods
       path: /api/v1/namespaces/{{ $.Release.Namespace }}/pods
       verb: GET
@@ -93,7 +99,10 @@ spec:
   filter: >
     ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n
     | (.dep // {}) as $d
-    | (([ ((.patchAccess // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | .name) ] | index($n)) != null) as $canPatch
+    | (([ (.requestKind // [])[]? ] | length) > 0) as $kindThere
+    | ([ (.requestAccess // null) | [ . ] | flatten | .[] | objects ] | first // {}) as $review
+    | (if ($kindThere | not) then "off" elif $review.allowed == true then "allowed" elif $review.allowed == false then "denied" else "unknown" end) as $requestState
+    | ($requestState == "allowed") as $canPatch
     | ((($d.metadata.name // "") == $n) and ($n != "")) as $found
     | ($d.spec.selector.matchLabels // {}) as $sel
     | ([ (.pods // [])[]
@@ -116,6 +125,7 @@ spec:
         found: $found,
         name: (if $found then $d.metadata.name else $n end),
         canPatch: $canPatch,
+        requestState: $requestState,
         dep: {
           replicas: ($d.spec.replicas // 0),
           ready: ($d.status.readyReplicas // 0),

@@ -26,21 +26,36 @@ spec:
         group: apps
         resource: deployments
         namespaceFrom: .metadata.namespace
-    {{/* CAN THE CALLER PATCH EACH DEPLOYMENT: one access review as the caller per Deployment (the `access` stage; no apiserver call
-         of ours and no audit record), so a row's Restart and Scale are drawn disabled, with their reason, for a caller who may not
-         change it. Fail closed: an unanswered review (patchAccessError) disables, never enables; the row says which it was (`patch`: allowed, denied, unknown). */}}
-    - name: patchAccess
-      dependsOn:
-        name: deployments
-        iterator: '[ (.deployments.items // [])[]? | { name: (.metadata.name // ""), namespace: (.metadata.namespace // "") } | select(.name != "") ]'
+    {{/* RESTART AND SCALE ARE REQUESTS (a ComponentRequest the platform carries out; the portal chart's componentRequests.enabled). Two facts decide what
+         a row's menu offers, both read as the caller and neither needing a values key here: whether the kind is served at all (discovery; the install
+         has not turned the feature on when it is not) and whether the caller may create one in this namespace (an access review, no apiserver call
+         of ours and no audit record). Fail closed: an unanswered review disables, never enables. */}}
+    - name: requestKind
+      path: /apis/portal.krateo.io/v1alpha1
+      verb: GET
+      headers:
+        - 'Accept: application/json'
       continueOnError: true
-      errorKey: patchAccessError
+      errorKey: requestKindError
+      filter: '[ (.requestKind.resources // [])[]? | select(.name == "componentrequests") | .name ]'
+    - name: requestAccess
+      continueOnError: true
+      errorKey: requestAccessError
       access:
-        verb: patch
-        group: apps
-        resource: deployments
-        namespace: ${ .namespace }
-        name: ${ .name }
+        verb: create
+        group: portal.krateo.io
+        resource: componentrequests
+        namespace: {{ $.Release.Namespace }}
+    {{/* The requests made lately (as the caller; a caller who cannot read them just sees no state): the newest per component says pending, failed
+         or no answer on that component's row, so a click is never silent. */}}
+    - name: requests
+      path: /apis/portal.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/componentrequests
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: requestsError
+      filter: '[ (.requests.items // [])[]? | { name: (.metadata.name // ""), target: (.spec.target // ""), kind: (.spec.kind // ""), replicas: (.spec.replicas // null), created: (.metadata.creationTimestamp // ""), phase: (.status.phase // ""), message: (.status.message // "") } ]'
     {{/* The DECLARED pins (the Installer claim), for the Declared and Drift columns. The same two steps platform-pins runs, and for
          the same reason: the claim's served version changes with every installer release, so it is resolved from the
          CompositionDefinition's status, not written here. continueOnError + its own errorKey: a claim that cannot be read costs
@@ -118,9 +133,17 @@ spec:
          | map(select(type == "object") | { key: ((.name // "") | tostring), value: { tier: ((.tier // "") | tostring), feature: ((.feature // "") | tostring) } }) | from_entries) as $pinMeta
       | ((.installer // {} | if type == "object" then . else {} end) | (.spec.componentValues // {}) | if type == "object" then . else {} end) as $pinValues
       | ((.installer // null) != null and (.installerError == null)) as $pinsRead
-      | ([ (.patchAccess // []) | [ . ] | flatten | .[] | objects ]) as $reviews
-      | ([ $reviews[] | select(.allowed == true) | .name ]) as $mayPatch
-      | ([ $reviews[] | select(.allowed == false) | .name ]) as $deniedPatch
+      | (([ (.requestKind // [])[]? ] | length) > 0) as $kindThere
+      | ([ (.requestAccess // null) | [ . ] | flatten | .[] | objects ] | first // {}) as $review
+      | (if ($kindThere | not) then "off" elif $review.allowed == true then "allowed" elif $review.allowed == false then "denied" else "unknown" end) as $requestState
+      | ([ (.requests // [])[]? | select(type == "object") ] | sort_by(.created) | reverse) as $reqs
+      | ((now | todate | fromdate) as $nowS
+         | [ $reqs | group_by(.target)[] | .[0] as $r
+             | { key: $r.target,
+                 value: (if $r.phase == "Failed" then "failed"
+                         elif $r.phase == "Succeeded" then ""
+                         elif (($r.created | try fromdate catch 0) < ($nowS - 180)) then "noanswer"
+                         else "pending" end) } ] | from_entries) as $reqStates
       | ([ $sorted[] | .name as $n | (.image | if contains(":") and (contains("@") | not) then (split(":") | last | bare) else "" end) as $run
            | ($pins[$n] // "") as $decl
            | { name: $n, ready: ((.ready | tostring) + "/" + (.want | tostring)), declared: $decl, running: $run,
@@ -128,7 +151,7 @@ spec:
                tier: (($pinMeta[$n] // {}).tier // ""), feature: (($pinMeta[$n] // {}).feature // ""),
                tuned: (if ($pinMeta | has($n)) | not then "" elif ($pinValues | has($n)) then "yes" else "no" end),
                route: ("/observability/components/" + $n),
-               patch: (if ($mayPatch | index($n)) != null then "allowed" elif ($deniedPatch | index($n)) != null then "denied" else "unknown" end) } ]) as $rows
+               patch: $requestState, request: ($reqStates[$n] // "") } ]) as $rows
       | ($rows | map(select(.drift == "drift")) | length) as $driftN
       | ((($sorted | map(select(.state == "notready")) | .[0].name) // "") as $firstBad
          | { title: "Components ready", titleKey: "app.observability.health.components-title" }

@@ -1,0 +1,80 @@
+{{/* ComponentRequest: a person ASKS the platform to restart or scale one of its components; the platform does it. */}}
+{{/* */}}
+{{/* Nobody holds a right to patch a Deployment. The Restart and Scale buttons of the observability page create one of these (a */}}
+{{/* member of `admins` may create, never read or change one), and Kyverno does the change with its own rights, in this */}}
+{{/* namespace only (templates/componentrequests.yaml). A request is checked before it exists (what it names, how many replicas), */}}
+{{/* records who made it, cannot be edited, and removes itself after `componentRequests.ttl`. Without Kyverno the page offers no */}}
+{{/* button, with its reason: closed by default (componentRequests.enabled). */}}
+{{/* */}}
+{{/* KEEP: the CRD stays on uninstall, like the other portal kinds (scripts/lint-crd-retention.py); the objects live in the release namespace. */}}
+{{- if (.Values.componentRequests | default dict).enabled }}
+{{- $c := .Values.componentRequests }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: componentrequests.portal.krateo.io
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  group: portal.krateo.io
+  scope: Namespaced
+  names:
+    kind: ComponentRequest
+    listKind: ComponentRequestList
+    plural: componentrequests
+    singular: componentrequest
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Kind
+          type: string
+          jsonPath: .spec.kind
+        - name: Target
+          type: string
+          jsonPath: .spec.target
+        - name: Replicas
+          type: integer
+          jsonPath: .spec.replicas
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            status:
+              type: object
+              description: 'Written by the Job that carries the request out: Succeeded, or Failed and why. No answer after a few minutes means the Job did not run.'
+              properties:
+                phase:
+                  type: string
+                  enum: [Succeeded, Failed]
+                message:
+                  type: string
+                  maxLength: 200
+            spec:
+              type: object
+              required: [kind, target]
+              x-kubernetes-validations:
+                - rule: self.kind != 'scale' || has(self.replicas)
+                  message: A scale request names the number of replicas.
+                - rule: self.kind != 'restart' || !has(self.replicas)
+                  message: A restart request has no replica count.
+              properties:
+                kind:
+                  type: string
+                  enum: [restart, scale]
+                  description: What is asked. restart rolls the component's pods one by one; scale sets its replica count.
+                target:
+                  type: string
+                  pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                  maxLength: 253
+                  description: The name of the component (a Deployment of this namespace).
+                replicas:
+                  type: integer
+                  minimum: 0
+                  maximum: {{ $c.maxReplicas | default 20 }}
+                  description: For a scale request, the replica count wanted.
+{{- end }}

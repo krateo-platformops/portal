@@ -652,7 +652,7 @@ def check_components(c):
     # One table: the pins' tier, feature and custom values are columns of the runtime table, not a second table; the sentence about changing
     # versions is the card title's tooltip; a pins read that failed is said once.
     ot = c.get('Table', 'obs-components')['spec']['widgetData']
-    expect(f, 'one table: runtime and pin columns', [x['valueKey'] for x in ot['columns']], ['name', 'ready', 'declared', 'running', 'drift', 'tier', 'feature', 'tuned'])
+    expect(f, 'one table: runtime and pin columns', [x['valueKey'] for x in ot['columns']], ['name', 'ready', 'request', 'declared', 'running', 'drift', 'tier', 'feature', 'tuned'])
     expect(f, 'no second pins table', [n for n in ('platform-pins', 'obs-sec-pins-label', 'obs-sec-pins-desc') if any(d['metadata']['name'] == n for d in c.docs)], [])
     expect(f, 'the card title explains how versions change', c.get('Card', 'obs-components-list-card')['spec']['widgetData']['tooltipKey'], 'app.observability.pins.how-to-change')
     claim = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74', 'tier': 'core', 'feature': 'portal'}, {'name': 'frontend', 'version': '1.8.0', 'tier': 'core', 'feature': 'portal'},
@@ -889,7 +889,7 @@ def check_health_strip_and_drift(c, on):
     expect(f, 'components tile: ready of the running, red when one is not', (h['value'], h['detail'], h['color'], h['highlight'], h['route']),
            ('3 / 4', 'frontend is not ready', 'red', True, '/observability?componentStatus=notready&tab=Components'))
     tbl = wd(c, 'Table', 'obs-components', out)
-    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']][:5], ['name', 'ready', 'declared', 'running', 'drift'])
+    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']][:6], ['name', 'ready', 'request', 'declared', 'running', 'drift'])
     cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
     expect(f, 'a drift is an orange tag, in sync a green one, unknown a dash',
            (cells['frontend']['drift']['color'], cells['snowplow']['drift']['color'], cells['chart-inspector']['drift']['stringValue']), ('orange', 'green', '—'))
@@ -917,53 +917,71 @@ def check_health_strip_and_drift(c, on):
 
 
 def check_row_menu_access(c):
-    """OBS-1: Restart and Scale are in each row's menu, drawn DISABLED with a reason where the caller may not patch the Deployment
-    (an access review as the caller, failing closed), and scale-to-zero asks for the name. The detail page follows the same review."""
+    """Restart and Scale are REQUESTS (a ComponentRequest the platform carries out). The row menu draws them enabled, or DISABLED with a reason, from two facts the
+    page finds out itself as the caller (is the kind served; may the caller create one), failing closed, and the Request column says how the last request went."""
     f = []
-    deps = {'items': [dep('snowplow', 2, 2), dep('frontend', 1, 1), dep('authn', 1, 1)]}
-    review = lambda **allowed: [{'verb': 'patch', 'group': 'apps', 'resource': 'deployments', 'namespace': 'krateo-system', 'name': n, 'allowed': a} for n, a in allowed.items()]
-    reqs, _, out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'patchAccess': review(snowplow=True, frontend=False)})
-    stage = c.get('RESTAction', 'obs-components')['spec']['api']
-    pa = next(s_ for s_ in stage if s_['name'] == 'patchAccess')
-    expect(f, 'the review asks patch on apps/deployments, per Deployment, as the caller',
-           ({k: pa['access'][k] for k in ('verb', 'group', 'resource')}, 'name' in pa['access'], 'path' in pa, 'endpointRef' in pa), ({'verb': 'patch', 'group': 'apps', 'resource': 'deployments'}, True, False, False))
-    expect(f, 'allowed: enabled; refused: denied; not asked (no answer): unknown, which also disables (fail closed)',
-           {r['name']: r['patch'] for r in out['rows']}, {'snowplow': 'allowed', 'frontend': 'denied', 'authn': 'unknown'})
-    _, _, none = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps})
-    expect(f, 'no review answered at all: every row is unknown, never allowed', {r['patch'] for r in none['rows']}, {'unknown'})
+    deps = {'items': [dep('snowplow', 2, 2), dep('frontend', 1, 1)]}
+    kind = {'resources': [{'name': 'componentrequests', 'kind': 'ComponentRequest'}]}
+    nokind = {'resources': []}
+    review = lambda allowed: {'verb': 'create', 'group': 'portal.krateo.io', 'resource': 'componentrequests', 'namespace': 'krateo-system', 'allowed': allowed}
+    ra = c.get('RESTAction', 'obs-components')
+    stages = {s_['name']: s_ for s_ in ra['spec']['api']}
+    expect(f, 'the review asks create on portal.krateo.io/componentrequests in the release namespace, as the caller',
+           ({k: stages['requestAccess']['access'][k] for k in ('verb', 'group', 'resource', 'namespace')}, 'path' in stages['requestAccess'], 'endpointRef' in stages['requestAccess']),
+           ({'verb': 'create', 'group': 'portal.krateo.io', 'resource': 'componentrequests', 'namespace': 'krateo-system'}, False, False))
+    expect(f, 'no stage patches or reads a Deployment for the menu any more', 'patchAccess' in stages, False)
+    cases = {'allowed': {'requestKind': kind, 'requestAccess': review(True)}, 'denied': {'requestKind': kind, 'requestAccess': review(False)},
+             'unknown': {'requestKind': kind}, 'off': {'requestKind': nokind, 'requestAccess': review(True)}, 'off-unread': {}}
+    got = {}
+    for name, extra in cases.items():
+        _, _, out = gates.resolve(ra, {}, dict({'deployments': deps}, **extra))
+        got[name] = {r['patch'] for r in out['rows']}
+    expect(f, 'allowed / refused / not answered / kind not served (even for a caller who may): four states, and nothing answered is never allowed',
+           got, {'allowed': {'allowed'}, 'denied': {'denied'}, 'unknown': {'unknown'}, 'off': {'off'}, 'off-unread': {'off'}})
+    mk = lambda name, target, created, phase='': {'metadata': {'name': name, 'creationTimestamp': created}, 'spec': {'kind': 'restart', 'target': target}, **({'status': {'phase': phase}} if phase else {})}
+    reqs = {'items': [mk('r1', 'snowplow', '2026-12-16T09:00:00Z', 'Failed'), mk('r2', 'frontend', '2999-01-01T00:00:00Z')]}
+    _, _, out = gates.resolve(ra, {}, {'deployments': deps, 'requestKind': kind, 'requestAccess': review(True), 'requests': reqs})
+    expect(f, 'the newest request per component says failed or pending on its row', {r['name']: r['request'] for r in out['rows']}, {'snowplow': 'failed', 'frontend': 'pending'})
+    old = {'items': [mk('r2', 'frontend', '2000-01-01T00:00:00Z')]}
+    _, _, out = gates.resolve(ra, {}, {'deployments': deps, 'requestKind': kind, 'requestAccess': review(True), 'requests': old})
+    expect(f, 'a request with no answer after a few minutes says so', {r['name']: r['request'] for r in out['rows']}, {'snowplow': '', 'frontend': 'noanswer'})
+    done = {'items': [mk('r1', 'snowplow', '2026-12-16T09:00:00Z', 'Succeeded')]}
+    _, _, out = gates.resolve(ra, {}, {'deployments': deps, 'requestKind': kind, 'requestAccess': review(True), 'requests': done})
+    expect(f, 'a request that succeeded shows nothing (exception-only)', {r['name']: r['request'] for r in out['rows']}, {'snowplow': '', 'frontend': ''})
     tbl = wd(c, 'Table', 'obs-components', out)
     acts = {a['actionId']: a for a in tbl['rowActions']}
     expect(f, 'the row menu', (tbl['rowActionsDisplay'], list(acts)), ('menu', ['open-component', 'restart-component', 'scale-component', 'scale-component-zero']))
     for a in ('restart-component', 'scale-component', 'scale-component-zero'):
-        # One entry per case, shown by the row's cell: allowed is enabled; a refusal and an unanswered review each say their own reason.
-        cases = [e for e in tbl['rowActions'] if e['actionId'] == a]
-        expect(f, f'{a}: allowed / refused / not answered are three entries with their own reason',
-               [(e['visibleWhenKey'], e.get('disabledWhenKey'), e.get('disabledReasonKey')) for e in cases],
-               [('mayPatch', None, None), ('deniedPatch', 'deniedPatch', 'app.observability.components.no-patch-denied'), ('unknownPatch', 'unknownPatch', 'app.observability.components.no-patch-unknown')])
-        expect(f, f'{a}: the two reasons differ and have text', len({e.get('disabledReason') for e in cases[1:]}) == 2 and all(e.get('disabledReason') for e in cases[1:]), True)
-    expect(f, 'Open is never disabled', 'disabledWhenKey' in acts['open-component'], False)
+        es = [e for e in tbl['rowActions'] if e['actionId'] == a]
+        expect(f, f'{a}: allowed / refused / not answered / off are four entries with their own reason',
+               [(e['visibleWhenKey'], e.get('disabledWhenKey'), e.get('disabledReasonKey')) for e in es],
+               [('mayPatch', None, None), ('deniedPatch', 'deniedPatch', 'app.observability.components.no-request-denied'),
+                ('unknownPatch', 'unknownPatch', 'app.observability.components.no-request-unknown'), ('offPatch', 'offPatch', 'app.observability.components.no-request-off')])
+        expect(f, f'{a}: the three reasons differ and have text', len({e.get('disabledReason') for e in es[1:]}) == 3 and all(e.get('disabledReason') for e in es[1:]), True)
+    expect(f, 'Open is never disabled, and no entry ever disappears for a state', ('disabledWhenKey' in acts['open-component'], {tuple(e['visibleWhenKey'] for e in tbl['rowActions'] if e['actionId'] == a) for a in acts if a != 'open-component'}),
+           (False, {('mayPatch', 'deniedPatch', 'unknownPatch', 'offPatch')}))
     cells = {r[0]['stringValue']: {x['valueKey']: x['stringValue'] for x in r if 'stringValue' in x} for r in tbl['dataSource']}
-    expect(f, 'the row carries which case it is as cells', {n: (v['mayPatch'], v['deniedPatch'], v['unknownPatch']) for n, v in cells.items()},
-           {'snowplow': ('true', 'false', 'false'), 'frontend': ('false', 'true', 'false'), 'authn': ('false', 'false', 'true')})
+    expect(f, 'the row carries which case it is as cells', {(v['mayPatch'], v['deniedPatch'], v['unknownPatch'], v['offPatch']) for v in cells.values()}, {('true', 'false', 'false', 'false')})
     rest = {a['id']: a for a in tbl['actions']['rest']}
     zero, restart = rest['scale-component-zero'], rest['restart-component']
-    expect(f, 'scale to zero asks for the name and patches replicas to 0', (zero['confirmation']['typeToConfirm']['value'], zero['payload']), ('${name}', {'spec': {'replicas': 0}}))
-    expect(f, 'restart states its impact and patches a restart annotation',
-           (bool(restart['confirmation']['message']), list(restart['payload']['spec']['template']['metadata']['annotations'])), (True, ['kubectl.kubernetes.io/restartedAt']))
+    expect(f, 'scale to zero asks for the name and requests replicas 0', (zero['confirmation']['typeToConfirm']['value'], zero['payload']['spec']), ('${name}', {'kind': 'scale', 'replicas': 0}))
+    expect(f, 'restart states its impact and requests a restart', (bool(restart['confirmation']['message']), restart['payload']['spec']), (True, {'kind': 'restart'}))
     for a in rest.values():
-        expect(f, f'{a["id"]}: the target is a sentinel the row\'s name replaces',
-               ([o['name'] for o in a['payloadToOverride']], [r['name'] for r in c.get('Table', 'obs-components')['spec']['resourcesRefs']['items'] if r['id'] == a['resourceRefId']]),
-               (['metadata.name', 'metadata.namespace'], ['select-a-deployment']))
+        expect(f, f'{a["id"]}: it POSTs a ComponentRequest into the release namespace, the target is the row\'s name',
+               ([o['name'] for o in a['payloadToOverride']], a['payload']['kind'], [r for r in c.get('Table', 'obs-components')['spec']['resourcesRefs']['items'] if r['id'] == a['resourceRefId']][0]['verb'],
+                [o['value'] for o in a['payloadToOverride'] if o['name'] == 'spec.target']),
+               (['metadata.generateName', 'metadata.namespace', 'spec.target'], 'ComponentRequest', 'POST', ['${ .json.name }']))
     expect(f, 'Scale… opens the existing scale form with the row\'s name', (tbl['actions']['openModal'][0]['resourceRefId'], tbl['actions']['openModal'][0]['extras']), ('scale-form', {'name': 'name'}))
     # the detail page
-    one = {'name': 'snowplow', 'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}
-    for allowed in (True, False):
-        _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=allowed)})
-        expect(f, f'detail: canPatch is the review ({allowed})', d['canPatch'], allowed)
-        expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
-               (['component-detail-scale'] if allowed else []) + ['component-detail-restart'])
+    for case, extra, state in (('allowed', {'requestKind': kind, 'requestAccess': review(True)}, 'allowed'), ('denied', {'requestKind': kind, 'requestAccess': review(False)}, 'denied'),
+                               ('off', {'requestKind': nokind}, 'off')):
+        _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, dict({'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}, **extra))
+        expect(f, f'detail: the state is {state}', (d['requestState'], d['canPatch']), (state, state == 'allowed'))
+        expect(f, f'detail: the actions row ({case})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
+               (['component-detail-scale'] if state == 'allowed' else []) + ['component-detail-restart'])
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
-        expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
+        expect(f, f'detail: Restart disabled unless allowed, the reason always carried and its own ({case})', (b.get('disabled'), bool(b.get('disabledReason')), b.get('disabledReasonKey')),
+               (state != 'allowed', True, {'allowed': 'app.observability.components.no-request-denied', 'denied': 'app.observability.components.no-request-denied', 'off': 'app.observability.components.no-request-off'}[state]))
     return f
 
 

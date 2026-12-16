@@ -32,6 +32,9 @@ spec:
     - valueKey: ready
       title: Ready
       titleKey: app.observability.columns.ready
+    - valueKey: request
+      title: Request
+      titleKey: app.observability.columns.request
     - valueKey: declared
       title: Declared
       titleKey: app.observability.columns.declared
@@ -59,63 +62,23 @@ spec:
     - actionId: open-component
       label: Open
       labelKey: app.observability.components.open
-    - actionId: restart-component
-      label: Restart
-      labelKey: app.observability.component.restart
-      visibleWhenKey: mayPatch
-    - actionId: restart-component
-      label: Restart
-      labelKey: app.observability.component.restart
-      visibleWhenKey: deniedPatch
-      disabledWhenKey: deniedPatch
-      disabledReason: You can’t change this Deployment.
-      disabledReasonKey: app.observability.components.no-patch-denied
-    - actionId: restart-component
-      label: Restart
-      labelKey: app.observability.component.restart
-      visibleWhenKey: unknownPatch
-      disabledWhenKey: unknownPatch
-      disabledReason: We couldn’t check whether you may change this Deployment.
-      disabledReasonKey: app.observability.components.no-patch-unknown
-    - actionId: scale-component
-      label: Scale…
-      labelKey: app.observability.components.scale
-      visibleWhenKey: mayPatch
-    - actionId: scale-component
-      label: Scale…
-      labelKey: app.observability.components.scale
-      visibleWhenKey: deniedPatch
-      disabledWhenKey: deniedPatch
-      disabledReason: You can’t change this Deployment.
-      disabledReasonKey: app.observability.components.no-patch-denied
-    - actionId: scale-component
-      label: Scale…
-      labelKey: app.observability.components.scale
-      visibleWhenKey: unknownPatch
-      disabledWhenKey: unknownPatch
-      disabledReason: We couldn’t check whether you may change this Deployment.
-      disabledReasonKey: app.observability.components.no-patch-unknown
-    - actionId: scale-component-zero
-      label: Scale to zero…
-      labelKey: app.observability.components.scale-zero
+{{- range $act := list (dict "id" "restart-component" "label" "Restart" "key" "app.observability.component.restart" "danger" false) (dict "id" "scale-component" "label" "Scale…" "key" "app.observability.components.scale" "danger" false) (dict "id" "scale-component-zero" "label" "Scale to zero…" "key" "app.observability.components.scale-zero" "danger" true) }}
+{{- /* One entry per case, shown by the row's cell: allowed is enabled; refused, not answered and "the feature is off" each say their own reason. */}}
+{{- range $case := list (dict "when" "mayPatch" "reason" "" "key" "") (dict "when" "deniedPatch" "reason" "You can’t ask for this change." "key" "app.observability.components.no-request-denied") (dict "when" "unknownPatch" "reason" "We couldn’t check whether you may ask for this change." "key" "app.observability.components.no-request-unknown") (dict "when" "offPatch" "reason" "Restart and Scale are not turned on for this platform." "key" "app.observability.components.no-request-off") }}
+    - actionId: {{ $act.id }}
+      label: {{ $act.label | quote }}
+      labelKey: {{ $act.key }}
+{{- if $act.danger }}
       danger: true
-      visibleWhenKey: mayPatch
-    - actionId: scale-component-zero
-      label: Scale to zero…
-      labelKey: app.observability.components.scale-zero
-      danger: true
-      visibleWhenKey: deniedPatch
-      disabledWhenKey: deniedPatch
-      disabledReason: You can’t change this Deployment.
-      disabledReasonKey: app.observability.components.no-patch-denied
-    - actionId: scale-component-zero
-      label: Scale to zero…
-      labelKey: app.observability.components.scale-zero
-      danger: true
-      visibleWhenKey: unknownPatch
-      disabledWhenKey: unknownPatch
-      disabledReason: We couldn’t check whether you may change this Deployment.
-      disabledReasonKey: app.observability.components.no-patch-unknown
+{{- end }}
+      visibleWhenKey: {{ $case.when }}
+{{- if $case.reason }}
+      disabledWhenKey: {{ $case.when }}
+      disabledReason: {{ $case.reason | quote }}
+      disabledReasonKey: {{ $case.key }}
+{{- end }}
+{{- end }}
+{{- end }}
     actions:
       navigate:
       - id: open-component
@@ -132,15 +95,21 @@ spec:
       rest:
       - id: restart-component
         type: rest
-        resourceRefId: patch-deployment
+        resourceRefId: request-component
         headers:
-        - 'Content-Type: application/merge-patch+json'
-        payload: {}
+        - 'Content-Type: application/json'
+        payload:
+          apiVersion: portal.krateo.io/v1alpha1
+          kind: ComponentRequest
+          spec:
+            kind: restart
         payloadToOverride:
-        - name: metadata.name
-          value: '${ .json.name }'
+        - name: metadata.generateName
+          value: 'req-'
         - name: metadata.namespace
           value: {{ $.Release.Namespace | quote }}
+        - name: spec.target
+          value: '${ .json.name }'
         confirmation:
           title: Restart ${name}?
           titleKey: app.observability.components.restart-confirm-title
@@ -150,23 +119,28 @@ spec:
           messageKey: app.observability.components.restart-confirm-message
           okLabel: Restart
           okLabelKey: app.observability.component.restart
-        successMessage: Rollout restarted — replacement pods are starting
-        successMessageKey: app.observability.component.restarted
+        successMessage: Restart requested. If it fails, the Components tab says so.
+        successMessageKey: app.observability.component.restart-requested
         loading:
           display: true
       - id: scale-component-zero
         type: rest
-        resourceRefId: patch-deployment
+        resourceRefId: request-component
         headers:
-        - 'Content-Type: application/merge-patch+json'
+        - 'Content-Type: application/json'
         payload:
+          apiVersion: portal.krateo.io/v1alpha1
+          kind: ComponentRequest
           spec:
+            kind: scale
             replicas: 0
         payloadToOverride:
-        - name: metadata.name
-          value: '${ .json.name }'
+        - name: metadata.generateName
+          value: 'req-'
         - name: metadata.namespace
           value: {{ $.Release.Namespace | quote }}
+        - name: spec.target
+          value: '${ .json.name }'
         confirmation:
           title: Scale ${name} to zero?
           titleKey: app.observability.components.scale-zero-confirm-title
@@ -178,8 +152,8 @@ spec:
           okLabelKey: app.observability.components.scale-zero
           typeToConfirm:
             value: ${name}
-        successMessage: Replica count updated
-        successMessageKey: app.observability.component.scaled
+        successMessage: Scale requested. If it fails, the Components tab says so.
+        successMessageKey: app.observability.component.scale-requested
         loading:
           display: true
     dataSource: []
@@ -188,6 +162,10 @@ spec:
     expression: >-
       ${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
            {valueKey:"ready",kind:"jsonSchemaType",type:"string",stringValue:.ready},
+           (if .request == "failed" then {valueKey:"request",kind:"tag",stringValue:"Failed",stringValueKey:"app.observability.request.failed",color:"red"}
+            elif .request == "pending" then {valueKey:"request",kind:"tag",stringValue:"Requested",stringValueKey:"app.observability.request.pending",color:"blue"}
+            elif .request == "noanswer" then {valueKey:"request",kind:"tag",stringValue:"No answer",stringValueKey:"app.observability.request.noanswer",color:"orange"}
+            else {valueKey:"request",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
            {valueKey:"declared",kind:"jsonSchemaType",type:"string",stringValue:(if .declared == "" then "—" else .declared end)},
            {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},
            (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
@@ -199,22 +177,18 @@ spec:
             else {valueKey:"tuned",kind:"jsonSchemaType",type:"string",stringValue:.tuned,stringValueKey:(if .tuned == "yes" then "app.observability.pins.custom-yes" else "app.observability.pins.custom-no" end)} end),
            {valueKey:"mayPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "allowed" then "true" else "false" end)},
            {valueKey:"deniedPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "denied" then "true" else "false" end)},
-           {valueKey:"unknownPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "unknown" then "true" else "false" end)} ] ] }
-  {{/* The rolling restart is a `kubectl rollout restart`: a timestamp patched into the pod template annotations, which only has to DIFFER from the
-       current one. It is the widget's resolution time (a payload is data); the widget refetches after the action, so a second click carries a fresh one. */}}
-  - forPath: actions.rest[0].payload
-    expression: '${ { spec: { template: { metadata: { annotations: { "kubectl.kubernetes.io/restartedAt": (now | todate) } } } } } }'
+           {valueKey:"unknownPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "unknown" then "true" else "false" end)},
+           {valueKey:"offPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "off" then "true" else "false" end)} ] ] }
   apiRef:
     name: obs-components
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
-    - id: patch-deployment
-      apiVersion: apps/v1
-      resource: deployments
-      name: select-a-deployment
+    - id: request-component
+      apiVersion: portal.krateo.io/v1alpha1
+      resource: componentrequests
       namespace: {{ $.Release.Namespace }}
-      verb: PATCH
+      verb: POST
     - id: scale-form
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: component-detail-scale
