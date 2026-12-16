@@ -88,20 +88,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path.startswith('/private/'):
             want = 'Basic ' + base64.b64encode(f'bob:{SECRET_PASS}'.encode()).decode()
             if self.headers.get('Authorization') != want:
-                self.send_response(401); self.end_headers(); return
+                self.send_response(401); self.send_header('Content-Length', '0'); self.end_headers(); return
             body = PUBLIC.encode()
         elif self.path.startswith('/redir/'):
             host = self.headers.get('Host')
             scheme = 'https' if isinstance(self.connection, ssl.SSLSocket) else 'http'
-            self.send_response(302); self.send_header('Location', f'{scheme}://{host}/private/'); self.end_headers(); return
+            self.send_response(302); self.send_header('Location', f'{scheme}://{host}/private/'); self.send_header('Content-Length', '0'); self.end_headers(); return
         elif self.path.startswith('/forbidden/'):
-            self.send_response(403); self.end_headers(); return
+            self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
         elif self.path.startswith('/teapot/'):
-            self.send_response(418); self.end_headers(); return
+            self.send_response(418); self.send_header('Content-Length', '0'); self.end_headers(); return
         elif self.path.startswith('/notindex/'):
             body = b'<html>hello</html>'
         else:
-            self.send_response(404); self.end_headers(); return
+            self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers(); return
         self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers()
         self.wfile.write(body)
 
