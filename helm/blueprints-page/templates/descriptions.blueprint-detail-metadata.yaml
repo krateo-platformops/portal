@@ -27,6 +27,6 @@ spec:
   {{/* items have no `format: relative` → derived server-side via `now`; date fallback past ~60d). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { label: "Namespace", value: (.detail.metadata.namespace // "") }, { label: "UID", value: (.detail.metadata.uid // "") } ] }'
+      expression: '${ [ { label: "Namespace", labelKey: "app.common.blast-radius.fact.namespace", value: (.detail.metadata.namespace // "") }, { label: "UID", value: (.detail.metadata.uid // "") } ] }'
   resourcesRefs:
     items: []

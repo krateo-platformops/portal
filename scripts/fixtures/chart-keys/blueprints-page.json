@@ -1,5 +1,8 @@
 {
   "emitted": {
+    "Descriptions/descriptions-blueprint-detail-metadata items": [
+      "app.common.blast-radius.fact.namespace"
+    ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
@@ -61,6 +64,9 @@
       "app.shared.blueprint-contents.unknown-title"
     ]
   },
+  "emittedPrefixes": [
+    "app.common.blast-radius."
+  ],
   "fields": {
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
