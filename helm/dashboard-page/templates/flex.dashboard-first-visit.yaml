@@ -1,7 +1,8 @@
 {{/* THE FIRST VISIT, placed by the page root INSTEAD of the inbox while the caller owns no composition (restaction.dashboard-layout: firstVisit; the
      page's job is then to create the first one, and the inbox would only show zeros): the header, the trial banner when this is a trial, the
-     guide while the person has not hidden it, and the body (the blueprints they may use, or why there are none). The moment they own a composition
-     the root places the dashboard as it always was. A section the person hid stays hidden (`guide`).
+     and the body (the guide while the person has not hidden it, then the blueprints they may use, or, when there are none, why: see
+     flex.dashboard-first-visit-body). The moment they own a composition
+     the root places the dashboard as it always was.
      identityContext: [username], as dashboard-layout. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -27,7 +28,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-first-visit-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" } ] else [] end) + [ { resourceRefId: "dashboard-first-visit-body" } ] }'
+    expression: '${ [ { resourceRefId: "dashboard-first-visit-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-first-visit-body" } ] }'
   resourcesRefs:
     items:
     - id: dashboard-first-visit-header
@@ -41,12 +42,6 @@ spec:
       name: dashboard-trial
       namespace: {{ $.Values.namespace }}
       resource: listies
-      verb: GET
-    - id: dashboard-guide
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-guide
-      namespace: {{ $.Values.namespace }}
-      resource: flexes
       verb: GET
     - id: dashboard-first-visit-body
       apiVersion: widgets.templates.krateo.io/v1beta1

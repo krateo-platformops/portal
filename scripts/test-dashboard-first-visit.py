@@ -179,12 +179,16 @@ check('it writes the layout ConfigMap by PATCH, as Reset does', named('Button', 
 BP = [{'name': 'web-app', 'ns': 'bp', 'kind': 'WebApp', 'version': '1.4.0', 'createNs': 'alex', 'createHref': '/blueprints/bp/web-app/new', 'description': 'A web application.'},
       {'name': 'db', 'ns': 'bp', 'kind': 'PostgresDatabase', 'version': '2.1.0', 'createNs': 'alex', 'createHref': '/blueprints/bp/db/new'}]
 flex = lambda name, **d: [i['resourceRefId'] for i in resolved('Flex', name, d)['items']]  # noqa: E731
-vis = {'available': True, 'sections': [{'id': 'guide', 'visible': True}]}
-check('the first visit: header, trial, guide, body', flex('dashboard-first-visit', **vis), ['dashboard-first-visit-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-visit-body'])
-check('a person who hid the guide does not get it back on the first visit', flex('dashboard-first-visit', available=True, sections=[{'id': 'guide', 'visible': False}]),
+body = lambda **d: flex('dashboard-first-visit-body', **d)  # noqa: E731
+check('the first visit: header, trial, body (the guide is the body\'s to place)', flex('dashboard-first-visit', available=True, sections=[]),
       ['dashboard-first-visit-header', 'dashboard-trial', 'dashboard-first-visit-body'])
-check('blueprints to offer: the columns; none to offer: one card that says why',
-      (flex('dashboard-first-visit-body', blueprints=BP), flex('dashboard-first-visit-body', blueprints=[], none=True)), (['dashboard-first-visit-columns'], ['dashboard-first-visit-empty']))
+check('blueprints and the guide not hidden: the guide, then the columns', body(blueprints=BP, guideHidden=False), ['dashboard-guide', 'dashboard-first-visit-columns'])
+check('blueprints and the guide hidden by the person: the columns only', body(blueprints=BP, guideHidden=True), ['dashboard-first-visit-columns'])
+check('no blueprints shared: only the card that says why, never a guide that tells them to pick one',
+      (body(blueprints=[], none=True, guideHidden=False), body(blueprints=[], none=True)), (['dashboard-first-visit-empty'], ['dashboard-first-visit-empty']))
+check('no namespace to create in: only the card', body(blueprints=[], noNamespace=True), ['dashboard-first-visit-empty'])
+check('a failed blueprint read: only the read-failed card, not the guide and not "nothing shared"', body(blueprints=[], readFailed=True, guideHidden=False), ['dashboard-first-visit-empty'])
+check('the body carries the username for the layout read', named('Flex', 'dashboard-first-visit-body')['spec'].get('identityContext'), ['username'])
 cols = named('Row', 'dashboard-first-visit-columns')['spec']['widgetData']['items']
 check('the blueprints take two thirds, the side column one', [(i['resourceRefId'], i['lg']) for i in cols], [('dashboard-blueprints', 16), ('dashboard-first-visit-side', 8)])
 check('the side column: the help card, then what they can do here', [i['resourceRefId'] for i in named('Flex', 'dashboard-first-visit-side')['spec']['widgetData']['items']], ['dashboard-help', 'dashboard-scope'])
@@ -204,7 +208,9 @@ h = head(BP + [dict(BP[0], name='x', createNs='beta')])
 check('several namespaces: all named', (h['subtitleKey'], h['subtitleParams']['namespaces']), ('app.dashboard.first-visit.subtitle-nss', 'alex, beta'))
 check('none: it says nothing about a namespace, never a guess', (head([])['subtitleKey'], head([])['subtitleParams']['namespace']), ('app.dashboard.first-visit.subtitle', ''))
 check('the header\'s Ask Agentiko is secondary, so Create composition is the one primary', named('Button', 'dashboard-ask-agentiko')['spec']['widgetData']['type'], 'default')
-check('the header offers Ask Agentiko and Create composition', [i['resourceRefId'] for i in named('PageHeader', 'dashboard-first-visit-header')['spec']['widgetData']['items']], ['dashboard-ask-agentiko', 'new-composition'])
+ids = lambda hh: [i['resourceRefId'] for i in hh['items']]  # noqa: E731
+check('the header offers Ask Agentiko and Create composition', ids(head(BP)), ['dashboard-ask-agentiko', 'new-composition'])
+check('with no blueprint to create from, Create composition is left out (it would lead nowhere)', ids(head([])), ['dashboard-ask-agentiko'])
 
 empty = lambda **d: resolved('Result', 'dashboard-first-visit-empty-result', d)  # noqa: E731
 check('nothing shared: says so', (empty(none=True)['titleKey'], empty(none=True)['subTitleKey']), ('app.dashboard.first-visit.none-title', 'app.dashboard.first-visit.none-text'))
@@ -237,6 +243,7 @@ check('creating: the card is the creating one, about the composition, with its r
 check('no composition: no card', guide([])['first'], None)
 g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'values do not match the schema'})])
 check('failed: the card, with the platform\'s own words (P2) and its retries', (g['first']['card'], g['first']['failure']['lastError'], g['first']['failure']['retries']['count']), ('failed', 'values do not match the schema', 3))
+check('failed: the sentence has its catalog key (Ready False InstallFailing)', (g['first']['failure']['sentence'] != '', g['first']['failure']['sentenceKey']), (True, 'app.shared.reason-composition.ready-false-install-failing'))
 g = guide([compx('old', READY, '2026-12-01T10:00:00Z', managed=[], url='https://old.example.com'), compx('new', FAILING, '2026-12-14T10:00:00Z')])
 check('once any composition is Ready the card is about it, not the newest failure', (g['first']['name'], g['first']['card']), ('old', 'ready'))
 g = guide([compx('p', [cond('Ready', 'True', 'ReconcilePaused')], '2026-12-14T10:00:00Z')])
@@ -265,7 +272,10 @@ check('the stages: the fourth reads Resources ready N of M as a catalog message;
       ([('accepted', 'finish'), ('installing', 'finish'), ('installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', 3, 'ready'))
 txt = lambda name, **f: resolved('Paragraph', name, {'first': {**FIRST, **f}})['text']  # noqa: E731
 rt = resolved('Paragraph', 'dashboard-fc-retry', {'first': {**FIRST, 'failure': {'retries': {'count': 3, 'line': 'Install retried 3 times.', 'lineKey': 'app.compositions.failure.retried', 'lineParams': {'count': 3, 'hasAt': 'no', 'at': '', 'reason': 'failed'}}}}})
-check('the retry line is the catalog\'s: its key, the facts as arguments (the card places it only when there are retries)', (rt['textKey'], rt['textParams']['count'], rt['textParams']['reason']), ('app.dashboard.fc.retried', 3, 'failed'))
+check('the retry line says the attempts so far, the catalog\'s: its key, the count as the one argument (one thing with the title: the install failed and Krateo keeps trying)', (rt['textKey'], rt['textParams']), ('app.dashboard.fc.attempts', {'count': 3}))
+fk = lambda **f: resolved('Paragraph', 'dashboard-fc-failure', {'first': {**FIRST, 'failure': f}})  # noqa: E731
+check('the failure sentence is a catalog key when the guide has one (the shared reason sentences), the English beside it', (fk(sentence='Fix it.', sentenceKey='app.shared.reason-composition.ready-false-install-failing')['textKey'], fk(sentence='Fix it.')['textKey']),
+      ('app.shared.reason-composition.ready-false-install-failing', ''))
 check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
       ('Helm install failed · values do not match', 'Fix it.'))
 mt = resolved('Paragraph', 'dashboard-fc-meta', {'first': FIRST})
