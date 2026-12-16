@@ -901,7 +901,7 @@ def check_health_strip_and_drift(c, on):
     expect(f, 'all ready: neutral and plain', (ok['value'], ok['color'], ok['highlight']), ('1 / 1', '', False))
     bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {})[2]['health']
     expect(f, 'unread components: orange, never 0 / 0', (bad['value'], bad['color'], bad['highlight']), ('', 'orange', True))
-    r = recon_out(on)[2]['health']
+    r = recon_out(on, extras={'tab': 'Telemetry'})[2]['health']
     expect(f, 'compositions tile: NotReady of all, opening that state', (r['value'], r['route'], r['color']), ('1', '/observability?status=failed&tab=Reconciliation', 'red'))
     rb = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]['health']
     expect(f, 'unread compositions: orange, no figure', (rb['value'], rb['color']), ('', 'orange'))
