@@ -621,6 +621,12 @@ def _():
     check('a Ready one: its state, its page, no colour', (rows[('App', 'ready')]['state'], rows[('App', 'ready')]['href'], rows[('App', 'ready')]['tone']), ('Ready', '/compositions/team-a/ready', ''))
     check('one that needs attention is red', (rows[('App', 'broken')]['state'], rows[('App', 'broken')]['tone']), ('NotReady', 'bad'))
     check('one that is gone, or the caller cannot list: only its name, a warning, no link', (rows[('App', 'gone')]['state'], rows[('App', 'gone')]['tone'], rows[('App', 'gone')]['href']), ('Not available', 'warn', ''))
+    check('each row\'s state is a tag in the words the compositions lists use (a key, its English beside it)',
+          [(rows[k]['tag'], rows[k]['tagKey']) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
+          [('Ready', 'app.compositions.rollout.ready'), ('Not ready', 'app.compositions.rollout.not-ready'), ('Not available', 'app.dashboard.pinned.unavailable')])
+    check('a row names its kind and its namespace together, so the namespace is not read as an owner', rows[('App', 'ready')]['meta'], 'App · team-a')
+    check('only a pin that is gone offers Remove (the Customize drawer, where the list is edited)',
+          [(k[1], rows[k].get('label')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))], [('ready', None), ('broken', None), ('gone', 'Remove')])
     check('the same name under another kind is another composition', rows[('Db', 'ready')]['state'], 'Not available')
     check('the pins keep the person\'s order', [(r['kind'], r['name']) for r in out['rows']], [('App', 'ready'), ('App', 'broken'), ('App', 'gone'), ('Db', 'ready')])
     check('nothing of a composition that is not pinned', 'other' in json.dumps(out), False)

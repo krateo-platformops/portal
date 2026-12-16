@@ -61,8 +61,9 @@ spec:
     itemTemplate:
       ellipsis: true
       primaryText: '{name}'
-      subPrimaryText: '{namespace}'
-      secondaryText: '{state}'
+      subPrimaryText: '{meta}'
+      subPrimaryTextMono: true
+      secondaryText: '{tag}'
       secondaryTextAsTag: true
       navigateTo: '{href}'
       color:
@@ -70,9 +71,30 @@ spec:
         map:
           bad: red
           warn: orange
+      {{/* A pin whose composition is gone or not visible any more says so, and offers the way out on the row: Remove opens the same Customize drawer as
+           "Manage pins", where the pinned list is edited. Only such a row has a `label`; a row whose label resolves empty draws no action. */}}
+      rowActions:
+      - actionId: remove-pin
+        label: '{label}'
+        type: link
+    actions:
+      openDrawer:
+      - id: remove-pin
+        type: openDrawer
+        resourceRefId: dashboard-customize-body
+        title: Customize dashboard
+        titleKey: app.dashboard.customize.drawer-title
+        size: default
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .rows // [] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: dashboard-customize-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize-body
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+

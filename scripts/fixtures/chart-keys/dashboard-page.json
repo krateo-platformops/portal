@@ -151,6 +151,17 @@
       "app.dashboard.quiet.no-filter",
       "app.dashboard.quiet.no-pages"
     ],
+    "RESTAction/dashboard-pinned": [
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.unknown",
+      "app.compositions.state.pending",
+      "app.dashboard.pinned.remove",
+      "app.dashboard.pinned.unavailable"
+    ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
@@ -331,6 +342,9 @@
     },
     "Listy/dashboard-needs-cards": {
       "actions.openDrawer[0].title": "app.dashboard.needs.edit-title"
+    },
+    "Listy/dashboard-pinned-list": {
+      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title"
     },
     "Listy/dashboard-recent-list": {
       "footer": [
