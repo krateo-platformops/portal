@@ -19,6 +19,10 @@
      Kyverno's background controller needs three grants, in the ClusterRole below (aggregated into its own role): read
      CRDs (the trigger) and ClusterRoles (to find its target), and on THIS ClusterRole only get/update/patch/escalate. `escalate`, scoped by
      resourceNames to this one role, is the narrowest way to let it write a role that grants more than it holds itself.
+     CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must first list both roles in its `exceptions`,
+     `ClusterRole//<release>-admins-read/<release>` and `ClusterRole//<release>-admins-read-kyverno/<release>` (the second carries
+     `escalate`, which that policy refuses). When core-provider grants the composition controller's RBAC itself, the exceptions are
+     not enough until krateo-platformops/core-provider#942 is fixed.
      LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline
      credentials" fixes that). The role is refreshed when a CustomResourceDefinition is created or updated and when this policy changes,
      NOT on APIService events (Kyverno's default resourceFilters exclude APIService, platform-wide): a NEW aggregated
