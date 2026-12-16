@@ -33,6 +33,9 @@ spec:
     items:
     - resourceRefId: obs-error-log-list
   widgetDataTemplate:
+  {{/* Nothing was counted when the read failed: no filter chips (above) and no Summary | Full list switch, there is nothing to filter or switch. */}}
+  - forPath: extraRefId
+    expression: '${ if .failed then "" else "obs-tel-view-chips" end }'
   - forPath: title
     expression: '${ if .view == "table" then "Error & warning stream" else "Recurring errors" end }'
   - forPath: items

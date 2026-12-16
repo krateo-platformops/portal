@@ -707,7 +707,7 @@ def check_traces(c):
            {'Error': cmap['Error'], 'OK': cmap['Ok'], 'Unset': cmap['Unset']})
     down = spans(c, rows=False)
     expect(f, 'a failed read', ({(s['value'], s['caption'], s['tone']) for s in down['stats']}, items(c, 'Card', 'obs-traces-list-card', down)),
-           ({('', 'could not be read', 'unread')}, ['obs-traces-status-chips', 'obs-traces-unavailable', 'obs-state-actions-failed-traces']))
+           ({('', 'could not be read', 'unread')}, ['obs-traces-unavailable', 'obs-state-actions-failed-traces']))
     expect(f, 'a failed read: orange and highlighted', set(looks(down)), {('orange', True)})
     bad = spans(c, {'traceUser': "x' OR 1=1"}, rows=[])
     expect(f, 'a refused filter: said, not counted', (bad['stats'][0]['caption'], wd(c, 'Paragraph', 'obs-traces-empty', bad)['text']),
@@ -1215,6 +1215,24 @@ def check_sp_current_slot(on):
     return f
 
 
+def check_failed_read_draws_no_filters(c, on):
+    """A failed read counted nothing: the state chips would say "All 0" and the Summary | Full list switch has nothing to switch, so a
+    failed tab draws neither, and a good read keeps both."""
+    f = []
+    bad403 = {'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}
+    cases = (('obs-recon-list-card', lambda: recon_out(on, crds=bad403, lists={})[2], on),
+             ('obs-components-list-card', lambda: gates.resolve(on.get('RESTAction', 'obs-components'), {}, {'deployments': bad403})[2], on),
+             ('obs-errors-card', lambda: digest(c, rows=None, tot=None), c))
+    for card, bad, chart in cases:
+        w = wd(chart, 'Card', card, bad())
+        ids = [i['resourceRefId'] for i in w['items']]
+        expect(f, f'{card}: a failed read draws no filter chips', [i for i in ids if i.endswith('-chips')], [])
+        expect(f, f'{card}: a failed read draws no view switch', w.get('extraRefId'), '')
+    ok = wd(on, 'Card', 'obs-recon-list-card', recon_out(on)[2])
+    expect(f, 'a good read keeps the chips and the switch', ([i['resourceRefId'] for i in ok['items']][0], ok.get('extraRefId')), ('obs-recon-state-chips', 'obs-recon-view-chips'))
+    return f
+
+
 def check_authored(c, on):
     for chart, label in ((c, 'default'), (on, 'every flag')):
         for d in chart.docs:
@@ -1250,6 +1268,7 @@ def main():
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
+        ('A failed read draws no filter chips and no view switch', lambda: check_failed_read_draws_no_filters(c, on)),
         ('Failed or missing reads on the SLOs tab, the component page and the trace page say so, with a way forward', lambda: check_surface_states(c, docs)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
         ('SLOs and the SP tabs keep their layout', lambda: check_unchanged_tabs(c, on)),

@@ -30,8 +30,11 @@ spec:
     - resourceRefId: obs-components-state-chips
     - resourceRefId: obs-components-cards
   widgetDataTemplate:
+  {{/* Nothing was counted when the read failed: no filter chips (above) and no Summary | Full list switch, there is nothing to filter or switch. */}}
+  - forPath: extraRefId
+    expression: '${ if .failed then "" else "obs-components-view-chips" end }'
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-components-state-chips" } ] + (if .failed then [ { resourceRefId: "obs-components-unavailable" }, { resourceRefId: "obs-state-actions-failed-components" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" }, { resourceRefId: "obs-state-actions-empty-components" } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-components-state-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-components-unavailable" }, { resourceRefId: "obs-state-actions-failed-components" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" }, { resourceRefId: "obs-state-actions-empty-components" } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-components-view-chips
