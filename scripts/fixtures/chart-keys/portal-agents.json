@@ -10,6 +10,12 @@
       "app.agents.journey.awaiting"
     ],
     "RESTAction/agents-list": [
+      "app.agents.card.tag-accepted",
+      "app.agents.card.tag-awaiting",
+      "app.agents.card.tag-not-accepted",
+      "app.agents.card.tag-not-registered",
+      "app.agents.card.tag-ready",
+      "app.agents.card.tag-registered",
       "app.agents.gateway.foot"
     ],
     "Steps/agent-detail-journey items": [

@@ -411,11 +411,11 @@ spec:
       # Accepted), warn (orange: the agent card refused, an advisory condition), ok (green). The
       # figures use the same map, so a tile and its cards read as one.
       def agentcard:
-        ( if (.gateway // "") != "" and .gatewayColor == "gray" then { tag: "Awaiting registration", tone: "wait" }
-          elif (.gateway // "") != "" then { tag: "NotRegistered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
+        ( if (.gateway // "") != "" and .gatewayColor == "gray" then { tag: "Awaiting registration", tagKey: "app.agents.card.tag-awaiting", tone: "wait" }
+          elif (.gateway // "") != "" then { tag: "Not registered", tagKey: "app.agents.card.tag-not-registered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
           elif (.statusLabel // "") != "" then { tag: .statusLabel, tone: (if .statusColor == "red" then "bad" else "warn" end) }
-          else { tag: (if $gatewayKnown then "Registered" else "Ready" end), tone: "ok" } end ) as $s
-        | { title: .name, tag: $s.tag, tone: $s.tone,
+          else (if $gatewayKnown then { tag: "Registered", tagKey: "app.agents.card.tag-registered", tone: "ok" } else { tag: "Ready", tagKey: "app.agents.card.tag-ready", tone: "ok" } end) end ) as $s
+        | { title: .name, tag: $s.tag, tagKey: ($s.tagKey // ""), tone: $s.tone,
             kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
             body: (if (.description // "") == "" then "No description." else .description end),
             # "owner <x>" only when it says something: an agent shipped by the composition of its
@@ -429,7 +429,7 @@ spec:
             cta: "Open agent", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
       # A tool server has no page (the Tool servers tab is its list), so its card is inert.
       def servercard:
-        { title: .name, tag: (if .accepted then "Accepted" else "NotAccepted" end), tone: (if .accepted then "ok" else "bad" end),
+        { title: .name, tag: (if .accepted then "Accepted" else "Not accepted" end), tagKey: (if .accepted then "app.agents.card.tag-accepted" else "app.agents.card.tag-not-accepted" end), tone: (if .accepted then "ok" else "bad" end),
           kind: "Tool server",
           body: (if .accepted then (if (.description // "") != "" then .description else n(.tools; "tool"; "tools") + " discovered" end)
                  elif .message != "" then .message else "Accepted is not True, and no message was given." end),
