@@ -173,7 +173,7 @@ spec:
           end)
        else "" end) as $subtitle
     | (if $found then
-         (if $hasId then { state: (if ($v.created // "") != "" then "filed" else "filed-undated" end), id: $v.id, when: (if ($v.created // "") != "" then ($v.created | mom) else "" end) }
+         (if $hasId then { state: (if ($v.created // "") != "" then "filed" else "undated" end), id: $v.id, when: (if ($v.created // "") != "" then ($v.created | mom) else "" end) }
           else { state: "raised", id: "", when: ($v.portalCreated | mom) } end)
        else { state: "none", id: "", when: "" } end) as $subtitleParams
     # The facts. The status is NOT one of them: the pill under the header says it (with "Last known" beside it

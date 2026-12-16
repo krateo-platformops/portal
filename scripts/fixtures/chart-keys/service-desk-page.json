@@ -52,7 +52,7 @@
       ]
     },
     "Button/request-add-note": {
-      "disabledReason": "app.service-desk.request-note.disabled",
+      "disabledReason": "app.service-desk.request-note.disabled-here",
       "label": "app.service-desk.request-note.label"
     },
     "Button/request-ask-agentiko": {
