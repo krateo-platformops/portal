@@ -59,6 +59,7 @@ spec:
     - flexes
     - listies
     - rows
+    - cards
     - results
     vertical: true
     gap: middle
@@ -67,7 +68,8 @@ spec:
     - resourceRefId: service-desk-toolbar
     - resourceRefId: service-desk-active-search
     - resourceRefId: service-desk-stats
-    - resourceRefId: service-desk-main
+    - resourceRefId: service-desk-charts
+    - resourceRefId: service-desk-list-card
   widgetDataTemplate:
     - forPath: items
       expression: >-
@@ -75,7 +77,7 @@ spec:
         + (if (.failed // false) then [ { resourceRefId: "service-desk-unavailable" } ]
            else
              (if (.unreachable.show // false) then [ { resourceRefId: "service-desk-unreachable" } ] else [] end)
-             + [ { resourceRefId: "service-desk-toolbar" }, { resourceRefId: "service-desk-active-search" }, { resourceRefId: "service-desk-stats" }, { resourceRefId: "service-desk-main" } ]
+             + [ { resourceRefId: "service-desk-toolbar" }, { resourceRefId: "service-desk-active-search" }, { resourceRefId: "service-desk-stats" }, { resourceRefId: "service-desk-charts" }, { resourceRefId: "service-desk-list-card" } ]
            end) }
   resourcesRefs:
     items:
@@ -109,11 +111,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
-    - id: service-desk-main
+    - id: service-desk-charts
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: service-desk-main
+      name: service-desk-charts
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: service-desk-list-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-list-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
       verb: GET
     - id: service-desk-unavailable
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -342,7 +342,7 @@ def check_chips(chart):
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (bogus state)')
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (bogus state)')
     expect(f, 'a bogus state still draws chips and says so', (ids(root['items']), ids(card['items'])),
-           (['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'], ['service-desk-state-chips', 'service-desk-empty']))
+           (['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-charts', 'service-desk-list-card'], ['service-desk-state-chips', 'service-desk-empty']))
     return f
 
 
@@ -428,10 +428,10 @@ def check_dashboard(chart):
            [('Urgent', '1', 100), ('High', '1', 100), ('Normal', '1', 100)])
     expect(f, 'waiting for your reply: the Pending ones, a row opens it', [(w_['name'], w_['href']) for w_ in out['waiting']],
            [('Subject of zr-pend', '/service-desk/acme-retail/zr-pend')])
-    expect(f, 'the side shows priority and waiting while there are any', ids(widget(chart, 'Flex', 'service-desk-side', out, ex, 'side')['items']),
-           ['service-desk-by-status-card', 'service-desk-trend-card', 'service-desk-by-priority-card', 'service-desk-waiting-card'])
+    expect(f, 'the charts row: waiting first, then the rest, while there are any', ids(widget(chart, 'Row', 'service-desk-charts', out, ex, 'charts')['items']),
+           ['service-desk-waiting-card', 'service-desk-by-status-card', 'service-desk-trend-card', 'service-desk-by-priority-card'])
     quiet, qex = queue(chart, [items[3]])
-    expect(f, 'and not without', ids(widget(chart, 'Flex', 'service-desk-side', quiet, qex, 'side (quiet)')['items']),
+    expect(f, 'and not without', ids(widget(chart, 'Row', 'service-desk-charts', quiet, qex, 'charts (quiet)')['items']),
            ['service-desk-by-status-card', 'service-desk-trend-card'])
     expect(f, 'Need attention: refused, held or unknown, at its own chip',
            ([r['name'] for r in queue(chart, items, state='attention')[0]['rows']], queue(chart, [items[0]], state='attention')[0]['emptyTitle']),
@@ -516,11 +516,10 @@ def check_solved_in_range(chart):
                out['counts'], {'active': 1, 'all': 6, 'new': 0, 'open': 1, 'pending': 0, 'hold': 0, 'solved': 3, 'closed': 2, 'attention': 0, 'mine': 0})
     outT, exT = queue(chart, items, state='all'); exT = {**exT, 'view': 'table'}
     outT, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, exT)
-    wide = widget(chart, 'Row', 'service-desk-main', outT, exT, 'main row (full list)')['items']
-    narrow = widget(chart, 'Row', 'service-desk-main', *queue(chart, items), 'main row (summary)')['items']
-    expect(f, 'the Full list takes the whole width, the side cards go below; the Summary keeps two thirds and a third',
-           ([(i['resourceRefId'], i['lg']) for i in wide], [(i['resourceRefId'], i['lg']) for i in narrow]),
-           ([('service-desk-list-card', 24), ('service-desk-side', 24)], [('service-desk-list-card', 16), ('service-desk-side', 8)]))
+    four = widget(chart, 'Row', 'service-desk-charts', *queue(chart, items), 'charts row')
+    expect(f, 'the charts are one row of equal cards, three in thirds (four across from 1600px with the waiting card); the requests are not in it',
+           ([(i['resourceRefId'], i['lg'], i['xxl']) for i in four['items']], four['alignment']),
+           ([('service-desk-by-status-card', 8, 8), ('service-desk-trend-card', 8, 8), ('service-desk-by-priority-card', 8, 8)], 'stretch'))
     out, ex = queue(chart, [items[2], items[3], items[5]], state='solved')
     expect(f, 'none solved or closed in the range: the figure is 0, and the Solved filter still lists the Solved request (a filter is not windowed)',
            ({t['title']: t['value'] for t in out['stats']}['Solved'], [r['name'] for r in out['rows']], out['emptyTitle']), ('0', ['zr-s-20d'], ''))
@@ -567,7 +566,7 @@ def check_unreachable_warning(chart):
     pending = [r for r in out['rows'] if r['name'] == 'zr-pending'][0]
     expect(f, 'no per-row mark: the row keeps its last known status', pending['label'], 'Pending')
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (unreachable)')
-    expect(f, 'the warning sits above everything but the header', ids(root['items']), ['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'])
+    expect(f, 'the warning sits above everything but the header', ids(root['items']), ['service-desk-header', 'service-desk-unreachable', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-charts', 'service-desk-list-card'])
     alert = widget(chart, 'Alert', 'service-desk-unreachable', out, ex, 'unreachable alert')
     expect(f, 'the alert is a warning', alert['type'], 'warning')
     out, ex = queue(chart, [zr('zr-a', conditions=UNREACHABLE, zid=48190, zstatus='pending')], state='all')
@@ -615,7 +614,7 @@ def check_empty_queue(chart):
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (empty)')
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (empty)')
     expect(f, 'the chips stay, at 0, over the first-request sentence and the Raise a request button', (ids(root['items']), ids(card['items'])),
-           (['service-desk-header', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'],
+           (['service-desk-header', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-charts', 'service-desk-list-card'],
             ['service-desk-state-chips', 'service-desk-first', 'service-desk-raise']))
     res = widget(chart, 'Result', 'service-desk-first', out, ex, 'first')
     expect(f, 'first-request title, by catalog key', (res['title'], res['titleKey']), ('No requests yet', 'app.service-desk.first.title'))
@@ -1066,7 +1065,7 @@ def check_ticket_desk_is_gone(chart):
     # cannot disagree about Mine.
     readers = [d for d in chart.docs if isinstance(d.get('spec'), dict)
                and (d['spec'].get('apiRef') or {}).get('name') == 'zendesk-requests']
-    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 19)
+    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 18)
     for d in readers:
             expect(f, f'{d["kind"]}/{d["metadata"]["name"]}: identity and the page\'s keys',
                    (d['spec'].get('identityContext'), d['spec'].get('keyExtras')), (['username'], ['state', 'range', 'view', 'q']))
