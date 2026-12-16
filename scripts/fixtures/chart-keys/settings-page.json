@@ -18,6 +18,9 @@
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked"
     ],
+    "PageHeader/settings-user-created-header subtitle": [
+      "app.settings.user-created.next-no-rights"
+    ],
     "RESTAction/settings-admins-binding": [
       "app.settings.user-create.admin-confirm-message",
       "app.settings.user-create.admin-confirm-message-scoped",
@@ -37,6 +40,7 @@
       "app.settings.user-created.give-access-unchecked",
       "app.settings.user-created.missing",
       "app.settings.user-created.next",
+      "app.settings.user-created.next-no-rights",
       "app.settings.user-created.title",
       "app.settings.user-created.title-forbidden",
       "app.settings.user-created.title-missing",
