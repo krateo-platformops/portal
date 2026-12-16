@@ -1,6 +1,7 @@
 {
   "dataKeys": [
-    "Alert/alert-blueprint-detail-definition-failed title"
+    "Alert/alert-blueprint-detail-definition-failed title",
+    "Paragraph/blueprint-detail-failed-line text"
   ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
@@ -86,6 +87,7 @@
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",
       "app.blueprints.detail.fact-controller-unreported-detail",
+      "app.blueprints.detail.failed-line",
       "app.blueprints.detail.rollup-label",
       "app.blueprints.detail.update-version-description",
       "app.blueprints.detail.update-version-title",
@@ -303,6 +305,9 @@
       "text": [
         "app.shared.blueprint-contents.unknown-title"
       ]
+    },
+    "Paragraph/blueprint-detail-failed-line": {
+      "text": []
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"

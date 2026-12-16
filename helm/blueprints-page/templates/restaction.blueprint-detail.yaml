@@ -596,6 +596,16 @@ spec:
                    titleKey: ({ ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate]), title: $vtitle,
                    descriptionKey: ({ ready: "", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
                    type: (if $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
+        {{/* The failed definition's one plain line under its notice (the Status card is not drawn then): the controller and the compositions, as one
+             catalog sentence; ctl and comps select its parts. */}}
+        failedLine: (($nComps > 0 and $compsError == "") as $hasComps
+          | (if $ca == null then "none" elif $ca.status == "True" then "running" elif ($ca.reason // "") == "ScaledToZero" then "none" elif $ca.status == "False" then "stopped" else "none" end) as $ctl
+          | { show: ($ctl != "none" or $hasComps), textKey: "app.blueprints.detail.failed-line",
+              ctl: $ctl, comps: (if $hasComps then "some" else "none" end), sep: (if $ctl != "none" and $hasComps then " \u00b7 " else "" end),
+              count: $nComps, notReady: ($nComps - $nReady),
+              text: ((if $ctl == "running" then "Controller running" elif $ctl == "stopped" then "Controller not running" else "" end)
+                     + (if $ctl != "none" and $hasComps then " \u00b7 " else "" end)
+                     + (if $hasComps then (($nComps | tostring) + (if $nComps == 1 then " composition, " else " compositions, " end) + (($nComps - $nReady) | tostring) + " not ready") else "" end)) }),
         facts: ([
           ({ title: "Conditions", titleKey: "app.blueprints.detail.fact-conditions" }
            + (if $nConds == 0 then { text: "—", detail: "The platform reports no conditions yet.", detailKey: "app.blueprints.detail.fact-conditions-none", color: "gray" }
