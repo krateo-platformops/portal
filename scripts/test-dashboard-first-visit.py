@@ -191,8 +191,7 @@ check('no namespace to create in: only the card', body(blueprints=[], noNamespac
 check('a failed blueprint read: only the read-failed card, not the guide and not "nothing shared"', body(blueprints=[], readFailed=True, guideHidden=False), ['dashboard-first-visit-empty'])
 check('the body carries the username for the layout read', named('Flex', 'dashboard-first-visit-body')['spec'].get('identityContext'), ['username'])
 cols = named('Row', 'dashboard-first-visit-columns')['spec']['widgetData']['items']
-check('the blueprints take two thirds, the side column one', [(i['resourceRefId'], i['lg']) for i in cols], [('dashboard-blueprints', 16), ('dashboard-first-visit-side', 8)])
-check('the side column: the help card, then what they can do here', [i['resourceRefId'] for i in named('Flex', 'dashboard-first-visit-side')['spec']['widgetData']['items']], ['dashboard-help', 'dashboard-scope'])
+check('the blueprints, the help card and the scope line are each a full-width row of the body', [(i['resourceRefId'], i['lg'], i['xs']) for i in cols], [('dashboard-blueprints', 24, 24), ('dashboard-help', 24, 24), ('dashboard-scope', 24, 24)])
 
 rows = resolved('Listy', 'dashboard-blueprints', {'blueprints': BP})['dataSource']
 check('a card per blueprint: its name, its description when the catalog has one, kind and version, and its own create page', [(r['name'], r['description'], r['meta'], r['createHref']) for r in rows],
@@ -223,8 +222,12 @@ for k in ('which', 'diff', 'first'):
     path = w['actions']['navigate'][0]['path']
     q = parse_qs(urlparse(path).query)
     check(f'help {k}: a SECONDARY Agentiko button (type default: outlined; locked where Agentiko is off), a plain navigate that seeds the question', (w['intent'], w['type'], urlparse(path).path, q['ask'] == [w['label']]), ('agentiko', 'default', '/dashboard', True))
-check('the help card holds its text and the three questions', [i['resourceRefId'] for i in named('Card', 'dashboard-help')['spec']['widgetData']['items']],
-      ['dashboard-help-text', 'dashboard-help-which', 'dashboard-help-diff', 'dashboard-help-first'])
+check('the help card holds its text and one row of the three questions', [i['resourceRefId'] for i in named('Card', 'dashboard-help')['spec']['widgetData']['items']], ['dashboard-help-text', 'dashboard-help-questions'])
+check('the questions are one row (wrapping when narrow), the three buttons', ([i['resourceRefId'] for i in named('Flex', 'dashboard-help-questions')['spec']['widgetData']['items']], named('Flex', 'dashboard-help-questions')['spec']['widgetData']['vertical']), (['dashboard-help-which', 'dashboard-help-diff', 'dashboard-help-first'], False))
+check('what you can do here is plain lines of text, not a card', (named('Flex', 'dashboard-scope')['kind'], [i['resourceRefId'] for i in named('Flex', 'dashboard-scope')['spec']['widgetData']['items']]), ('Flex', ['dashboard-scope-create', 'dashboard-scope-managed']))
+bp = lambda n: resolved('Listy', 'dashboard-blueprints', {'blueprints': [{'name': f'b{i}', 'createHref': f'/x/{i}'} for i in range(n)]})['grid']
+check('the blueprints fill the row: one is the full width, two are halves, three and more are three columns (one column on a phone)',
+      [(bp(n)['column'], bp(n)['lg'], bp(n)['md'], bp(n)['xs']) for n in (0, 1, 2, 3, 6)], [(1, 1, 1, 1), (1, 1, 1, 1), (2, 2, 2, 1), (3, 3, 2, 1), (3, 3, 2, 1)])
 sc = lambda **d: resolved('Paragraph', 'dashboard-scope-create', d)  # noqa: E731
 check('the scope card names the namespace they may create in, as it is, and says nothing of one when there is none',
       (sc(blueprints=BP)['textKey'], sc(blueprints=BP)['textParams']['namespace'], sc(blueprints=[])['textKey']),
