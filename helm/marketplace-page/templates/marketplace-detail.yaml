@@ -336,6 +336,8 @@ spec:
     allowedResources:
       - buttons
     vertical: false
+    {{/* Wraps on a narrow screen: a row that cannot wrap runs off the left edge at 390px and cuts its first button. */}}
+    wrap: true
     gap: small
     items:
       - resourceRefId: marketplace-detail-ask-agentiko

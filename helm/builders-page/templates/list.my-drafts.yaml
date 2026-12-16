@@ -111,21 +111,27 @@ spec:
             - 'Accept: application/json'
           requireConfirmation: true
           {{/* The words of that one confirmation (the action's `confirmation`: not a second dialog); the */}}
-          {{/* blast-radius facts, which name the record, fold under "What will be sent". Naming the draft */}}
-          {{/* in the title needs the row-field parameters of FE-S1 (frontend #1085): the typed-name */}}
-          {{/* confirmation and this follow it. One label, "Discard", on every hub and both states. */}}
+          {{/* blast-radius facts, which name the record, fold under "What will be sent". The title names the draft */}}
+          {{/* (the clicked row's `name`, FE-S1 row parameters), and discarding an OPEN draft, whose files are lost, asks the */}}
+          {{/* person to type that name. One label, "Discard", on every hub and both states. */}}
           {{- if eq $state "open" }}
           confirmation:
             title: Discard this draft?
-            titleKey: app.builders.drafts.discard-confirm-title
+            titleKey: app.builders.drafts.discard-confirm-title-named
+            titleParams:
+              name: "${name}"
             message: The draft and the files saved in it are deleted. This cannot be undone.
             messageKey: app.builders.drafts.discard-confirm-message
             okLabel: Discard
             okLabelKey: app.builders.drafts.discard
+            typeToConfirm:
+              value: "${name}"
           {{- else }}
           confirmation:
             title: Discard this draft?
-            titleKey: app.builders.drafts.discard-confirm-title
+            titleKey: app.builders.drafts.discard-confirm-title-named
+            titleParams:
+              name: "${name}"
             message: The draft is removed from your list. Its change request is not touched.
             messageKey: app.builders.drafts.discard-confirm-message-published
             okLabel: Discard
