@@ -116,6 +116,7 @@ spec:
        /compositions/new with the names in view. */}}
   filter: >
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "portal.readCauseKeyDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def qs($p): [ $p[] | select(.[1] != "") | .[0] + "=" + (.[1] | @uri) ] | join("&") | if . == "" then "" else . + "&" end;
     ((.origin // "") | tostring | ascii_downcase | if . == "platform" or . == "added" then . else "all" end) as $sel
@@ -194,6 +195,7 @@ spec:
               {{/* The class of the failure ("access was denied", ...): a fixed fragment, never the backend's words. It goes in a
                    Details disclosure under the sentence, so the sentence itself carries no value. */}}
               summaryDetail: (if $readError != "" and ($all | length) == 0 then $readError else "" end),
+              summaryDetailKey: (if $readError != "" and ($all | length) == 0 then ((.compdefsError // null) | readCauseKey) else "" end),
               summaryParams: (if $readError != "" and ($all | length) == 0 then {}
                               elif ($pick | length) == 0 then (if $q != "" then { q: ((.q // "") | tostring | cap(60)) } else {} end)
                               else { count: ($pick | length) } end),

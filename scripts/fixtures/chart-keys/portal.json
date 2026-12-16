@@ -10,7 +10,12 @@
       "app.blueprints.wizard.count-none",
       "app.blueprints.wizard.count-unreadable",
       "app.blueprints.wizard.count-unreadable-denied",
-      "app.blueprints.wizard.platform-note"
+      "app.blueprints.wizard.platform-note",
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
     ],
     "RESTAction/compositions-list": [
       "app.compositions.rollout.accepted",
@@ -64,5 +69,8 @@
       "placeholder": "app.portal.namespaces.all"
     }
   },
-  "keyPrefix": "app.portal."
+  "keyPrefix": "app.portal.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
