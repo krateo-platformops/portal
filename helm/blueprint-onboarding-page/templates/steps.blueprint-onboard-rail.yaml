@@ -17,15 +17,29 @@ spec:
     size: small
     current: 0
     items:
-    - { eyebrow: Step 1, eyebrowKey: app.blueprint-onboarding.rail.step-1, title: Register, titleKey: app.blueprint-onboarding.rail.register, description: Pinned, descriptionKey: app.blueprint-onboarding.rail.register-description }
-    - { eyebrow: Step 2, eyebrowKey: app.blueprint-onboarding.rail.step-2, title: Validate, titleKey: app.blueprint-onboarding.rail.validate, description: Render and values schema, descriptionKey: app.blueprint-onboarding.rail.validate-description }
-    - { eyebrow: Step 3, eyebrowKey: app.blueprint-onboarding.rail.step-3, title: Sandbox test, titleKey: app.blueprint-onboarding.sandbox.title, description: Fresh namespace, descriptionKey: app.blueprint-onboarding.rail.sandbox-description }
-    - { eyebrow: Step 4, eyebrowKey: app.blueprint-onboarding.rail.step-4, title: Approve, titleKey: app.blueprint-onboarding.approve.title, description: Who and when, descriptionKey: app.blueprint-onboarding.rail.approve-description }
-    - { eyebrow: Step 5, eyebrowKey: app.blueprint-onboarding.rail.step-5, title: Expose to tenants, titleKey: app.blueprint-onboarding.rail.expose, description: Three stages, descriptionKey: app.blueprint-onboarding.rail.expose-description }
+    - { eyebrow: Step 1, eyebrowKey: app.blueprint-onboarding.rail.step-1, title: Register, titleKey: app.blueprint-onboarding.rail.register }
+    - { eyebrow: Step 2, eyebrowKey: app.blueprint-onboarding.rail.step-2, title: Validate, titleKey: app.blueprint-onboarding.rail.validate }
+    - { eyebrow: Step 3, eyebrowKey: app.blueprint-onboarding.rail.step-3, title: Sandbox test, titleKey: app.blueprint-onboarding.sandbox.title }
+    - { eyebrow: Step 4, eyebrowKey: app.blueprint-onboarding.rail.step-4, title: Approve, titleKey: app.blueprint-onboarding.approve.title }
+    - { eyebrow: Step 5, eyebrowKey: app.blueprint-onboarding.rail.step-5, title: Expose to tenants, titleKey: app.blueprint-onboarding.rail.expose }
   widgetDataTemplate:
   - forPath: current
     expression: '${ if .step == "sandbox" then 2 elif .step == "approve" then 3 else 0 end }'
   - forPath: items
-    expression: '${ [ { eyebrow: "Step 1", title: "Register", description: (if .state == "failed" then "Not registered" elif .state == "registered" then "Pinned" else "Chart and version" end), status: (if .state == "registered" then "finish" elif .state == "failed" then "error" else "process" end) }, { eyebrow: "Step 2", title: "Validate", description: "Render and values schema", status: (if .step == "sandbox" or .step == "approve" then "finish" else "wait" end) }, { eyebrow: "Step 3", title: "Sandbox test", description: "Fresh namespace", status: (if .step == "sandbox" then (.sandbox.railStatus // "process") elif .step == "approve" then "finish" else "wait" end) }, { eyebrow: "Step 4", title: "Approve", description: "Who and when", status: (if .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) }, { eyebrow: "Step 5", title: "Expose to tenants", description: "Three stages", status: (if .step == "expose" then "process" else "wait" end) } ] }'
+    expression: >-
+      ${ def rec($h): (if ($h.by // "") != "" then { description: $h.by } else {} end)
+                      + (if ($h.at // "") != "" then { time: { value: $h.at, format: "moment" } } else {} end);
+         (.history // {}) as $h
+         | [ ({ eyebrow: "Step 1", eyebrowKey: "app.blueprint-onboarding.rail.step-1", title: "Register", titleKey: "app.blueprint-onboarding.rail.register",
+                status: (if .state == "registered" then "finish" elif .state == "failed" then "error" else "process" end) }
+              + (if .state == "failed" then { description: "Not registered", descriptionKey: "app.blueprint-onboarding.rail.register-failed" } else rec($h.registered) end)),
+             ({ eyebrow: "Step 2", eyebrowKey: "app.blueprint-onboarding.rail.step-2", title: "Validate", titleKey: "app.blueprint-onboarding.rail.validate",
+                status: (if .step == "sandbox" or .step == "approve" then "finish" else "wait" end) } + rec($h.validated)),
+             ({ eyebrow: "Step 3", eyebrowKey: "app.blueprint-onboarding.rail.step-3", title: "Sandbox test", titleKey: "app.blueprint-onboarding.sandbox.title",
+                status: (if .step == "sandbox" then (.sandbox.railStatus // "process") elif .step == "approve" then "finish" else "wait" end) } + rec($h.tested)),
+             ({ eyebrow: "Step 4", eyebrowKey: "app.blueprint-onboarding.rail.step-4", title: "Approve", titleKey: "app.blueprint-onboarding.approve.title",
+                status: (if .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) } + rec($h.approved)),
+             { eyebrow: "Step 5", eyebrowKey: "app.blueprint-onboarding.rail.step-5", title: "Expose to tenants", titleKey: "app.blueprint-onboarding.rail.expose",
+               status: (if .step == "expose" then "process" else "wait" end) } ] }
   resourcesRefs:
     items: []
