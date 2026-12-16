@@ -38,7 +38,6 @@ spec:
           resourceRefId: edit-agent
           headers:
             - 'Content-Type: application/merge-patch+json'
-          plainRefusal: true
           successMessage: Agent updated
           successMessageKey: app.agents.action.edit-saved
           loading:

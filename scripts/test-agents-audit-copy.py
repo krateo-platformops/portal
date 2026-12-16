@@ -230,6 +230,18 @@ for label, gw, want_reg, want_status in (
     check(f'journey ({label}): Created is done, the middle step is {want_status}, Reachable waits', [i['status'] for i in items], ['finish', want_status, 'wait'])
     check(f'journey ({label}): the wait is neither red nor a header pill in a warning colour', (out['statusLabel'], out['statusColor']) == ('Awaiting registration', 'gray') if want_reg == 'waiting' else out['statusColor'] != 'gray', True)
     check(f'journey ({label}): the request names the agent, its host and who acts', all(w in out['journey']['request'] for w in ('"k8s-agent"', 'x-kagent-host: k8s-agent.krateo-system', 'agent-card', 'extraSubAgents')), True)
+# The Copy request button: a clipboard copy of the server-built request, listed only while the agent waits.
+copy_btn = named(docs, 'Button', 'agent-detail-copy-request')['spec']
+reg_card = named(docs, 'Card', 'card-agent-detail-registration')['spec']
+card_items = lambda o: [i['resourceRefId'] for i in jq(template({'spec': reg_card}, 'items'), o)]
+w_out = jq(det, dict(base, **cases['no route, no Allow']))
+check('copy request: a copy action fired by the button, nothing navigated or sent',
+      (copy_btn['widgetData']['clickActionId'], [a['type'] for a in copy_btn['widgetData']['actions']['copy']], 'rest' in copy_btn['widgetData']['actions']), ('copy', ['copy'], False))
+check('copy request: the text is the journey request, not retyped in the widget',
+      (jq(template({'spec': copy_btn}, 'actions.copy[0].text'), w_out), jq(template({'spec': copy_btn}, 'actions.copy[0].text'), w_out) == w_out['journey']['request']), (w_out['journey']['request'], True))
+check('copy request: shown under the journey while waiting', card_items(w_out), ['agent-detail-journey', 'agent-detail-copy-request', 'agent-detail-registration-technical'])
+check('copy request: not shown for a half-done registration (a fault, not a wait)',
+      card_items(jq(det, dict(base, **cases['route, no Allow']))), ['agent-detail-journey', 'agent-detail-registration-technical'])
 out = jq(det, dict(base, **good))
 check('journey (registered): both gateway steps are done', (out['journey']['registered'], out['journey']['reachable']), ('done', 'done'))
 check('journey (registered): the header says Ready, not Awaiting registration', out['statusLabel'], 'Ready')

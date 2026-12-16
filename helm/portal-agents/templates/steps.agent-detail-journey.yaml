@@ -8,7 +8,7 @@
      Every state is computed in restaction.agent-detail (.journey): the widget places it. Waiting is
      `process`, not `error`: nothing has failed. A HALF-done registration (a route without an Allow rule, or
      the reverse) stays `error` and carries the finding's own sentence. The "Copy request for your platform
-     admin" button (a clipboard copy of .journey.request) is a follow-up once the frontend's copy action ships;
+     admin" button (agent-detail-copy-request, a clipboard copy of .journey.request) sits under it while waiting;
      registering is not something this portal can do (the gateway policy lives in a chart it cannot write).
 
      Age is not drawn here: snowplow caches this result and an age computed here would freeze. The

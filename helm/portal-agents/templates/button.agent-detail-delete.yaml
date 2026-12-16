@@ -4,8 +4,8 @@
 
      The dialog's words are the action's `confirmation` (frontend FE-S1, krateo-platformops/frontend#1085):
      typed name, and `alert.items` naming each delegating agent with a link to its page, built from agent-detail
-     `.delegatedBy`. A refusal reads as one plain sentence (`plainRefusal`, FE-S2) with the server's text behind
-     Details. Drawn disabled, with the reason, when the caller's own access review said no (`.can.delete`).
+     `.delegatedBy`. A refusal always reads as one plain sentence with the server's text behind Details (the
+     frontend does it for every refused write). Drawn disabled, with the reason, when the caller's own access review said no (`.can.delete`).
      The DELETE removes the object directly, so it is effective without a controller. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -37,7 +37,6 @@ spec:
           headers:
             - 'Accept: application/json'
           requireConfirmation: true
-          plainRefusal: true
           successMessage: Agent deleted
           successMessageKey: app.agents.action.deleted
           onSuccessNavigateTo: /agents
