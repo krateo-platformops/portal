@@ -296,6 +296,12 @@ def main():
     check('steps: an access step says what it was checked from', ('Checked from: you may get selfservicekrateoes in tenant-a' in its[1]['description'], its[1]['status']), (True, 'finish'))
     check('steps: checked from', 'Checked from: SelfserviceKrateo krateo-a in tenant-a' in its[4]['description'], True)
     check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)
+    pr = lambda i, *ks: [its[i]['descriptionParams'][k] for k in ks]
+    check('steps: every description is keyed, with its parts as parameters', set(i['descriptionKey'] for i in its), {'app.dashboard.guide-steps.description'})
+    check('steps: an access step names its verb, resource and namespace', (pr(1, 'note', 'from', 'verb', 'resource', 'namespace')), ['checked', 'access', 'get', 'selfservicekrateoes', 'tenant-a'])
+    check('steps: an object step names the object', pr(4, 'note', 'from', 'object'), ['checked', 'object', 'SelfserviceKrateo krateo-a in tenant-a'])
+    check('steps: a converging reason is a part, not a sentence', pr(5, 'rf', 'reason', 'hasMessage', 'message'), ['converging', 'Creating', 'yes', 'creating the helm release'])
+    check('steps: an uncheckable step carries only the parts it has (a manual one no reason, a child one its reason)', [pr(i, 'note', 'whyKind', 'rf') for i in (6, 7)], [['uncheckable', 'none', 'none'], ['uncheckable', 'reason', 'none']])
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
     its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
     check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'InstallFailing: helm install failed: timed out' in its[5]['description']), ('error', True))

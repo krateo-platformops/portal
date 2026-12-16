@@ -73,6 +73,7 @@
       "app.dashboard.needs.chip-warning"
     ],
     "Steps/dashboard-guide-steps items": [
+      "app.dashboard.guide-steps.description",
       "app.shared.steps.who-platform",
       "app.shared.steps.who-you"
     ],

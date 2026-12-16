@@ -225,6 +225,14 @@ spec:
                               else (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) end)
                            elif $k == "access" then ("you may " + $w.access.verb + " " + $w.access.resource + " in " + (($w.access.namespace // "") | sub_user))
                            else "" end),
+             {{/* The same fact as checkedFrom, as parts the page words from its catalog (a sentence per kind, names as parameters). */}}
+             checkedBy: (if $k == "signin" then { kind: "signin" }
+                         elif $k == "parent" then
+                           (if ($w.kind == "Namespace" and (($w.name // "") != "")) then { kind: "namespace", name: ($w.name | sub_user), label: (if (($w.labels // {}) | length) > 0 then (($w.labels | keys)[0]) else "" end) }
+                            elif ($w.condition // null) != null then { kind: "condition", object: (($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)), ctype: $w.condition.type, cstatus: $w.condition.status }
+                            else { kind: "object", object: (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) } end)
+                         elif $k == "access" then { kind: "access", verb: $w.access.verb, resource: $w.access.resource, namespace: (($w.access.namespace // "") | sub_user) }
+                         else null end),
              why: (if $k == "manual" then "manual" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
              rf: (if ($k == "parent" and ($r.done | not) and $r.found) then ([ $r.objs[] | readyFalse | select(. != null) ] | first // null) else null end) }))
       as $rows

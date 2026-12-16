@@ -24,6 +24,26 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.steps // []) | to_entries[] | .key as $i | .value as $s | { who: (if $s.actor == "tenant" then "You" else "The platform" end), whoKey: (if $s.actor == "tenant" then "app.shared.steps.who-you" else "app.shared.steps.who-platform" end), title: $s.title, status: (if $s.state == "done" then "finish" elif $s.state == "progress" then "process" elif $s.state == "attention" then "error" else "wait" end), description: ([ $s.description, (if $s.state == "uncheckable" then ("Can''t be checked from here" + (if ($s.why // "") != "" and $s.why != "manual" then " (" + $s.why + ")" else "" end) + ". It stays unchecked.") elif ($s.checkedFrom // "") != "" then ("Checked from: " + $s.checkedFrom) else empty end), (if ($s.rf // null) != null then (if $s.rf.converging then ("Ready is False, reason " + $s.rf.reason + ". The platform is still creating it: this is progress, not a failure.") else ("Ready is False, reason " + $s.rf.reason + (if $s.rf.message != "" then ": " + $s.rf.message else "" end)) end) else empty end) ] | map(select(. != "")) | join(" ")) } ] }'
+    expression: >
+      ${ [ (.steps // []) | to_entries[] | .key as $i | .value as $s
+           | ($s.checkedBy // {}) as $c | ($s.rf // null) as $f
+           | (if $s.state == "uncheckable" then "uncheckable" elif ($s.checkedFrom // "") != "" then "checked" else "none" end) as $note
+           | (if $s.state == "uncheckable" and ($s.why // "") != "" and $s.why != "manual" then (if $s.why == "child cluster" then "child" else "reason" end) else "none" end) as $whyKind
+           | (if $f == null then "none" elif $f.converging then "converging" else "failing" end) as $rf
+           | { who: (if $s.actor == "tenant" then "You" else "The platform" end),
+               whoKey: (if $s.actor == "tenant" then "app.shared.steps.who-you" else "app.shared.steps.who-platform" end),
+               title: $s.title,
+               status: (if $s.state == "done" then "finish" elif $s.state == "progress" then "process" elif $s.state == "attention" then "error" else "wait" end),
+               description: ([ $s.description,
+                               (if $s.state == "uncheckable" then ("Can't be checked from here" + (if ($s.why // "") != "" and $s.why != "manual" then " (" + $s.why + ")" else "" end) + ". It stays unchecked.")
+                                elif ($s.checkedFrom // "") != "" then ("Checked from: " + $s.checkedFrom) else empty end),
+                               (if $f != null then (if $f.converging then ("Ready is False, reason " + $f.reason + ". The platform is still creating it: this is progress, not a failure.")
+                                                    else ("Ready is False, reason " + $f.reason + (if $f.message != "" then ": " + $f.message else "" end)) end) else empty end) ]
+                             | map(select(. != "")) | join(" ")),
+               descriptionKey: "app.dashboard.guide-steps.description",
+               descriptionParams: { text: ($s.description // ""), note: $note, whyKind: $whyKind, why: (if $whyKind == "reason" then $s.why else "" end),
+                                    from: ($c.kind // "none"), name: ($c.name // ""), hasLabel: (if ($c.label // "") != "" then "yes" else "no" end), label: ($c.label // ""),
+                                    object: ($c.object // ""), ctype: ($c.ctype // ""), cstatus: ($c.cstatus // ""), verb: ($c.verb // ""), resource: ($c.resource // ""), namespace: ($c.namespace // ""),
+                                    rf: $rf, reason: ($f.reason // ""), hasMessage: (if ($f.message // "") != "" then "yes" else "no" end), message: ($f.message // "") } } ] }
   resourcesRefs:
     items: []
