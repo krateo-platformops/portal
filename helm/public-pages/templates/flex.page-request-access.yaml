@@ -21,7 +21,6 @@ spec:
     allowedResources:
       - steps
       - cards
-      - markdowns
     vertical: true
     gap: middle
     {{/* Centred, so the sign-in line sits under the 560px card, in the card's column. The card keeps
@@ -30,8 +29,6 @@ spec:
     items:
       - resourceRefId: request-access-trail
       - resourceRefId: request-access-card
-      {{/* Under the card, and still there when the form's Result replaces the form (mockup 1.4). */}}
-      - resourceRefId: request-access-sign-in
   resourcesRefs:
     items:
       - id: request-access-trail
@@ -45,10 +42,4 @@ spec:
         name: request-access-card
         namespace: {{ .Values.namespace }}
         resource: cards
-        verb: GET
-      - id: request-access-sign-in
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: request-access-sign-in
-        namespace: {{ .Values.namespace }}
-        resource: markdowns
         verb: GET
