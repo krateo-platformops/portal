@@ -1,4 +1,4 @@
-{{/* The "Nothing arrived?" card under the request form (SH-P1): the same 560px centred column as the form's card, so the two line up. */}}
+{{/* The resend card under screen 2's card (SH-P1): the same 560px centred column as the form's card, so the two line up. Screen 1 links to it ("Already asked? Get a new link"). */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

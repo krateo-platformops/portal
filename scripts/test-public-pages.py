@@ -294,7 +294,7 @@ def check_forms_post_only_to_the_intake(chart):
     want = {'request-access': {'submit': INTAKE + 'requests', 'checks': [], 'extras': None, 'root': 'page-request-access'},
             'request-access-confirm': {'submit': INTAKE + 'confirmations', 'checks': [INTAKE + 'username-checks'],
                                        'extras': {'submission': 's', 'token': 't'}, 'root': 'page-request-access-confirm'},
-            'request-access-resend': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access'}}
+            'request-access-resend': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access-confirm'}}
     got = forms(chart)
     if sorted(got) != sorted(want):
         return [f'forms {sorted(got)}, want {sorted(want)}']
@@ -489,6 +489,14 @@ def check_no_dead_ends_and_a_trail(chart):
         f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
     if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
         f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
+    # The request page has ONE form: the resend block is on the confirm page, and the request page says so in one line with its two links.
+    def reaches(root):
+        return {r['name'] for r in chart.get('Flex', root)['spec']['resourcesRefs']['items']}
+    if 'request-access-resend-card' in reaches('page-request-access') or 'request-access-resend-card' not in reaches('page-request-access-confirm'):
+        f.append('the resend card is not on the confirm page alone')
+    line = chart.get('Markdown', 'request-access-sign-in')['spec']['widgetData']
+    if not ('](/login)' in line['markdown'] and '](/public/request-access-confirm)' in line['markdown']) or not line.get('markdownKey'):
+        f.append(f'the one line under the request form does not link Sign in and Get a new link: {line}')
     expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
     for r in expired:
         if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
