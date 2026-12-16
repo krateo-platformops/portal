@@ -448,6 +448,12 @@ def check_step_text_is_one_catalog_message_with_params(chart):
             'result', 'applied', 'at', '{moment:2026-10-05T09:00:00Z}', 'yes'))
     expect(f, 'verify: never run', (ver['last'], ver['step']), ('never', 'verify'))
     expect(f, 'no param carries a UTC text time', [k for st in steps for k, v in st['mdParams'].items() if isinstance(v, str) and ' UTC' in v], [])
+    inc4 = incident('key-4', apply_action={'verb': 'patch', 'apiVersion': 'apps/v1', 'resource': 'deployments', 'namespace': 'demo-system', 'name': 'web',
+                                            'payload': {'spec': {'paused': None, 'replicas': 2}}})
+    out4, _ = resolve(chart, inc4, 'removal')
+    p4 = out4['fixSteps'][1]['mdParams']
+    expect(f, 'a removed field is its own param, not a value', (p4['hasSets'], p4['sets'], p4['hasRemoved'], p4['removed']),
+           ('yes', '`spec.replicas` = `2`', 'yes', '`spec.paused`'))
     # A refused run names its phase and exit, not an English sentence.
     inc2 = incident('key-2', apply_action=COMPOSITION)
     out2, _ = resolve(chart, inc2, 'missed run', runs_list(run('key-2', 'key-2-apply-1', 'Rejected', None, '2026-10-05T09:30:00Z')))

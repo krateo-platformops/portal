@@ -200,8 +200,11 @@ spec:
         ("`" + $aa.resource + "/" + $aa.name + "`" + (if ($aa.namespace // "") != "" then (" in `" + $aa.namespace + "`") else " (cluster-scoped)" end)) as $obj
         | ({ PATCH: "update", PUT: "replace", POST: "create", DELETE: "delete" }[$aaVerb]) as $word
         | (if $aaVerb == "PATCH" then [ $aa.payload | leaves([]) | select(.path != "") ] else [] end) as $lv
+        | ([ $lv[] | select(.value != null) | "`" + .path + "` to " + (.value | leafval) ]) as $set
+        | ([ $lv[] | select(.value == null) | "`" + .path + "`" ]) as $rem
         | "**" + $word + "** " + $obj
-          + (if ($lv | length) > 0 then (", setting " + ($lv | map("`" + .path + "` to " + (.value | leafval)) | join(", "))) else "" end)
+          + (if ($set | length) > 0 then (", setting " + ($set | join(", "))) else "" end)
+          + (if ($rem | length) > 0 then ((if ($set | length) > 0 then " and removing " else ", removing " end) + ($rem | join(", "))) else "" end)
       else "" end) as $applyWrite
     # The same sentence as the params of the catalog message app.incidents.fix-step.body: the verb as a word the message
     # chooses, the object, where it lives and each field it sets (a field's value as the JSON the patch carries).
@@ -211,9 +214,11 @@ spec:
         | { word: $word, obj: ("`" + $aa.resource + "/" + $aa.name + "`"),
             scope: (if ($aa.namespace // "") != "" then "namespaced" else "cluster" end),
             nsName: (if ($aa.namespace // "") != "" then ("`" + $aa.namespace + "`") else "" end),
-            hasSets: (if ($lv | length) > 0 then "yes" else "no" end),
-            sets: ($lv | map("`" + .path + "` = " + (if .value == null then "`null`" else (.value | leafval) end)) | join(", ")) }
-      else { word: "", obj: "", scope: "cluster", nsName: "", hasSets: "no", sets: "" } end) as $applyParts
+            hasSets: (if ([ $lv[] | select(.value != null) ] | length) > 0 then "yes" else "no" end),
+            sets: ([ $lv[] | select(.value != null) | "`" + .path + "` = " + (.value | leafval) ] | join(", ")),
+            hasRemoved: (if ([ $lv[] | select(.value == null) ] | length) > 0 then "yes" else "no" end),
+            removed: ([ $lv[] | select(.value == null) | "`" + .path + "`" ] | join(", ")) }
+      else { word: "", obj: "", scope: "cluster", nsName: "", hasSets: "no", sets: "", hasRemoved: "no", removed: "" } end) as $applyParts
     | $lastResults[0] as $lastPre
     | $lastResults[1] as $lastApply
     | $lastResults[2] as $lastVerify
