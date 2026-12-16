@@ -19,6 +19,6 @@ spec:
     - forPath: textKey
       expression: '${ if (.upgrade.approved // false) then "app.compositions.upgrade.approved" elif (.upgrade.policy // "") == "Manual" then (if (.upgrade.moves // 0) > 0 then "app.compositions.upgrade.manual-counted" else "app.compositions.upgrade.manual" end) elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
     - forPath: textParams
-      expression: '${ { installed: (.upgrade.installed // ""), target: (.upgrade.target // ""), count: (.upgrade.moves // 0) } }'
+      expression: '${ { installed: (.upgrade.installed // ""), target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end), count: (.upgrade.moves // 0) } }'
   resourcesRefs:
     items: []
