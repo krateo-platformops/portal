@@ -162,7 +162,7 @@ CD_FAILED_TITLES = {
     'ChartUnreadable': "This blueprint can't be offered: its chart can't be read (access refused, not found, or not a valid chart)",
     'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies, and the blueprint isn't set to scale to zero (spec.controller.scaleToZero)",
     # From core-provider 2.13.178: the generated CRD would exceed the store's request limit.
-    'CompositionCRDTooLarge': "This blueprint can't be offered: the CRD generated from its chart's values schema is too large to store",
+    'CompositionCRDTooLarge': "This blueprint can't be offered: its generated CRD is too large to store",
     'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
     'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
     'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
