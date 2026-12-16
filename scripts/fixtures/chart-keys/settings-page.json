@@ -67,7 +67,7 @@
       "title": "app.settings.access-grants.title"
     },
     "Card/access-preview-card": {
-      "title": "app.settings.access-preview.title"
+      "title": "app.settings.access-preview.title-person"
     },
     "Card/settings-language-card": {
       "title": "app.settings.language.title"
@@ -173,7 +173,7 @@
       "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
     },
     "Form/access-grant": {
-      "actions.rest[0].errorMessage": "app.settings.access-grant.error",
+      "actions.rest[0].errorMessage": "app.settings.access-grant.error-exists",
       "actions.rest[0].successMessage": "app.settings.access-grant.success",
       "buttonConfig.primary.label": "app.settings.access-grant.submit",
       "stringSchema.properties.apiGroups.description": "app.settings.access-grant-fields.api-groups-description",
