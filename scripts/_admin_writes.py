@@ -63,6 +63,7 @@ DATA_DRIVEN = {
     ('incident-rem-apply', 'apply-target-delete'): 'same',
     ('resource-detail-clear-create-pending', 'create-pending-target'): 'the stuck object is any kind the resource page shows',
     ('controller-configure', 'create-configuration'): 'the configuration CR kind comes from the chosen RestDefinition',
+    ('request-replies-start', 'create-comments'): 'the comment CR\'s apiVersion is the one the request names at run time, so there is no fixed group to grant',
 }
 # Kinds whose cluster-wide write is far wider than any action here needs (delete or patch ANY ConfigMap or
 # Deployment in kube-system): each is granted as a Role in the one namespace its actions use, never in the
