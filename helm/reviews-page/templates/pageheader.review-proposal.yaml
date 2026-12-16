@@ -14,6 +14,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Proposal
+    subtitle: ""
     allowedResources:
     - flexes
     items:
@@ -21,12 +22,18 @@ spec:
   widgetDataTemplate:
     - forPath: title
       expression: '${ .title // "Proposal" }'
-    - forPath: subtitle
-      expression: '${ if (.found // false) then (.name + " · proposed " + (.proposedAt // "")) else (.message // "") end }'
+    {{/* The subtitle is named by catalog key (a found proposal: its name and when it was proposed, a time the browser writes in the
+         viewer's zone; one that is not there: why), so its literal is empty. */}}
+    - forPath: subtitleKey
+      expression: >-
+        ${ if (.found // false) then "app.reviews.proposal.subtitle"
+           elif .missingKind == "denied" then "app.reviews.proposal-missing.denied-body" else "app.reviews.proposal-missing.not-found-body" end }
+    - forPath: subtitleParams
+      expression: '${ if (.found // false) then { name: .name, when: (.proposedMoment // "—") } else (.missingParams // {}) end }'
     - forPath: tags
       expression: >-
         ${ if (.found // false) | not then []
-           else [ { label: .kind, color: "gray" }, { label: .phaseLabel, color: .phaseColor } ]
+           else [ { label: .kind, labelKey: (.kindKey // ""), color: "gray" }, { label: .phaseLabel, labelKey: (.phaseLabelKey // ""), color: .phaseColor } ]
                 + (if (.subject // "") != "" then [ { label: .subject, color: "gray" } ] else [] end) end }
     - forPath: items
       expression: '${ if (.found // false) then [ { resourceRefId: "review-proposal-actions" } ] else [] end }'

@@ -1,7 +1,6 @@
 {{/* "Owned by" (RES-2): the owners the object names in metadata.ownerReferences, each a link when its plural is known */}}
-{{/* (resource-detail `owners`). Nothing new is read for an object with no owner, and the page does not mount the card then. */}}
-{{/* Direct owners only: following the chain further (ReplicaSet to Deployment to Composition) needs one read per hop, and is */}}
-{{/* not done here. A row is a link; an owner whose plural could not be resolved is a line without one. */}}
+{{/* (resource-detail `owners`), then the chain above the first owner up to two more levels (an arrow marks an ancestor: it is owned by the row above;
+   each level is one discovery and one read in the RESTAction, so it ends at the first owner that cannot be resolved or read). Nothing new is read for an object with no owner, and the page does not mount the card then. */}}
 ---
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
