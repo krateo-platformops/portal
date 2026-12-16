@@ -287,9 +287,6 @@
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"
     },
-    "Progress/blueprint-detail-compositions-rollup": {
-      "label": "app.blueprints.detail.rollup-label"
-    },
     "Result/blueprints-empty-state": {
       "subTitle": [
         "app.blueprints.empty.subtitle-admin",

@@ -19,6 +19,7 @@ spec:
   widgetData:
     title: Versions
     titleKey: app.blueprints.detail.versions-title
+    titleVariant: eyebrow
     extra: ""
     extraVariant: tag
     extraStatus: green

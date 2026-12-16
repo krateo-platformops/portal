@@ -320,8 +320,10 @@ def main():
     check('none: older core-provider', (none['state'], none['title'], none['extra']), ('none', 'Contents not available.', '—'))
 
     # BPD-1 moved the card to the left column (the approved board): it leads the column for every reader, update rights do not matter.
-    check('column: the card is in the left column, ahead of the compositions',
-          [i['resourceRefId'] for i in jq(col_prog, {})][:2], ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
+    check('column: the card is in the left column, ahead of the compositions, when something is recorded',
+          [i['resourceRefId'] for i in jq(col_prog, {'contents': {'state': 'known'}})][:2], ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
+    check('column: no card at all when nothing is recorded (no "Contents not available" box)',
+          [i['resourceRefId'] for i in jq(col_prog, {'contents': {'state': 'none'}})], ['card-blueprint-detail-compositions'])
 
     # The marketplace page: the same states, "Known once installed" before it is, and an honest
     # "not known here" when the installed blueprints could not be read.

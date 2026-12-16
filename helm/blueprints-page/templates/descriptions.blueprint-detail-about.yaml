@@ -12,8 +12,8 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    column: 1
-    variant: form
+    {{/* Facts to read, two to a row (one in a narrow container): the default variant, whose values are in the body font. */}}
+    column: 2
     bordered: false
     size: small
     items: []

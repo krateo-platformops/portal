@@ -22,22 +22,15 @@ spec:
     variant: outlined
     allowedResources:
       - listies
-      - progresses
       - paragraphs
     items:
       - resourceRefId: blueprint-detail-compositions
-  {{/* The roll-up bar leads the list while the compositions were read and there is at least one (BPD-1). */}}
+  {{/* The state of the compositions is said by the verdict's tile and by each row's tag, not a third time by a bar. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (.rollup.state // "list") as $s | if $s == "none" then [ { resourceRefId: "blueprint-detail-compositions-none" } ] elif $s == "unread" then [ { resourceRefId: "blueprint-detail-compositions-unread" } ] else (if (.rollup.show // false) then [ { resourceRefId: "progress-blueprint-detail-compositions-rollup" } ] else [] end) + [ { resourceRefId: "blueprint-detail-compositions" } ] end }'
+      expression: '${ (.rollup.state // "list") as $s | if $s == "none" then [ { resourceRefId: "blueprint-detail-compositions-none" } ] elif $s == "unread" then [ { resourceRefId: "blueprint-detail-compositions-unread" } ] else [ { resourceRefId: "blueprint-detail-compositions" } ] end }'
   resourcesRefs:
     items:
-      - id: progress-blueprint-detail-compositions-rollup
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-compositions-rollup
-        namespace: {{ $.Values.namespace }}
-        resource: progresses
-        verb: GET
       - id: blueprint-detail-compositions-none
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-compositions-none

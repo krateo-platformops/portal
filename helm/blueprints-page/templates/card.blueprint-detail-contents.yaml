@@ -18,6 +18,7 @@ spec:
   widgetData:
     title: What it creates
     titleKey: app.blueprints.detail.contents-title
+    titleVariant: eyebrow
     extra: ""
     extraKey: ""
     items:
