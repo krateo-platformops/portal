@@ -105,10 +105,7 @@ spec:
         matched: ($rows | length),
         more: (if ($rows | length) > 24 then ($rows | length) - 24 else 0 end),
         view: (if $tableView then "table" else "" end),
-        stats: (([ { title: "Spans", value: ($rows | length),
-                    captionKey: (if $q != "" then "app.observability.traces-tile.spans-search" else null end), captionParams: { read: ($read | length) },
-                    caption: (if $q != "" then "matching the search, of " + (($read | length) | tostring) + " read" elif ($read | length) >= 200 then "the newest 200 in the time range" else "in the time range" end), tone: "spans", route: "" },
-                  { title: "Errors", value: $errors, caption: "spans with StatusCode Error", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
+        stats: (([ { title: "Errors", value: $errors, caption: "spans with StatusCode Error", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
                   { title: "Services", value: ($svcN | length), caption: (if ($svcN | length) > 0 then "most: " + $svcN[0].name else "none" end), captionKey: (if ($svcN | length) > 0 then "app.observability.traces-tile.services-top" else null end), captionParams: { service: (($svcN[0].name) // "") }, tone: "services", route: "" },
                   { title: "Users", value: $users, caption: "with a jwt.sub (AI calls)", tone: "users", route: "" } ]
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" }

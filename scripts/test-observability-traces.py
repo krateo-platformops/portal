@@ -957,7 +957,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                prompt.startswith('The telemetry for this page could not be read (') and
                prompt.endswith('). Explain what that means and what to check.'), True)
         expect(p, f'failed ({label}): the figures do not count zero',
-               [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:3], ['could not be read'] * 3)
+               [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:2], ['could not be read'] * 2)
     # The error's CLASS, never its text (a transport error carries the query URL), is named in the prompt.
     timed_out = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
                        {'range': '24h', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
@@ -972,7 +972,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                         {'range': '24h', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
         expect(p, f'failed: errorKey {shape} -> the class, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
     _, _, down = resolve(c, 'obs-error-log-digest', {}, {})
-    expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['1495', '10'])
+    expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['10', '10'])
 
     # The Button: the digest's link, or the page — never a 404. Every param the link keeps is a key.
     btn = tbi.resolved_widget(c, 'Button', 'observability-ask-agentiko', out, ex, 'observability-ask-agentiko (errors)')

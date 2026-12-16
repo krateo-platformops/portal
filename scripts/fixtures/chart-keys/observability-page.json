@@ -154,7 +154,6 @@
           "app.observability.traces-tile.spans",
           "app.observability.traces-tile.spans-newest",
           "app.observability.traces-tile.spans-range",
-          "app.observability.traces-tile.spans-search",
           "app.observability.traces-tile.users",
           "app.observability.traces-tile.users-detail"
         ],
@@ -740,7 +739,6 @@
           "app.observability.traces-tile.spans",
           "app.observability.traces-tile.spans-newest",
           "app.observability.traces-tile.spans-range",
-          "app.observability.traces-tile.spans-search",
           "app.observability.traces-tile.users",
           "app.observability.traces-tile.users-detail"
         ],

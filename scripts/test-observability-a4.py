@@ -695,19 +695,19 @@ def check_traces(c):
            [('obs-traces-list-card', 16, 24), ('obs-traces-side', 8, 24)])
     out = spans(c)
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Spans', '6', 'in the time range', 'spans'), ('Errors', '1', 'spans with StatusCode Error', 'error'),
+           [('Errors', '1', 'spans with StatusCode Error', 'error'),
             ('Services', '2', 'most: agentgateway', 'services'), ('Users', '2', 'with a jwt.sub (AI calls)', 'users')])
     tpl = wd(c, 'Listy', 'obs-traces-stats', out)['itemTemplate']
     cmap = wd(c, 'Listy', 'obs-traces-cards', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, Errors wears the Error cards\' colour, highlighted; the rest neutral', looks(out),
-           [('', False), (cmap['Error'], True), ('', False), ('', False)])
+           [(cmap['Error'], True), ('', False), ('', False)])
     clean = spans(c, rows=[r for r in traces.LIST_ROWS if r['status'] != 'Error'])
-    expect(f, 'no error span: Errors at 0 neutral and plain, never red', (clean['stats'][1]['value'],) + looks(clean)[1], ('0', '', False))
+    expect(f, 'no error span: Errors at 0 neutral and plain, never red', (clean['stats'][0]['value'],) + looks(clean)[0], ('0', '', False))
     errs = [dict(r, status='Error') for r in traces.LIST_ROWS[:3]]
     three = spans(c, rows=errs)
-    expect(f, 'Errors at 3: red and highlighted', (three['stats'][1]['value'],) + looks(three)[1], ('3', 'red', True))
+    expect(f, 'Errors at 3: red and highlighted', (three['stats'][0]['value'],) + looks(three)[0], ('3', 'red', True))
     expect(f, 'the donut colours the statuses as the cards', wd(c, 'PieChart', 'obs-traces-by-status', out)['colorMap'],
            {'Error': cmap['Error'], 'OK': cmap['Ok'], 'Unset': cmap['Unset']})
     down = spans(c, rows=False)
@@ -736,8 +736,8 @@ def check_traces(c):
     expect(f, 'the slowest, each opening its trace', [(s['count'], s['route'].split('/')[-1][:4]) for s in out['slowest']][:2],
            [('11.2 s', '71b5'), ('5.81 s', '4f1c')])
     q = spans(c, {'q': ' CYBERJOKER '})
-    expect(f, 'the search: over user, and the figures follow', ([r['traceId'][:4] for r in q['rows']], q['stats'][0]['caption'], q['stats'][1]['value']),
-           (['2a88'], 'matching the search, of 6 read', '1'))
+    expect(f, 'the search: over user, and the figures follow', ([r['traceId'][:4] for r in q['rows']], q['stats'][0]['caption'], q['stats'][0]['value']),
+           (['2a88'], 'spans with StatusCode Error', '1'))
     expect(f, 'the routes keep it', ('viewChips' in q, q['byService'][0]['route']),
            (False, '/observability?range=24h&traceService=snowplow&q=CYBERJOKER&tab=Traces'))
     st = wd(c, 'Listy', 'obs-traces-status-chips', {}, {'q': 'x', 'view': 'table'})['dataSource']
@@ -841,7 +841,7 @@ def check_state_tiles(c, on):
     st = wd(c, 'Listy', 'obs-traces-status-chips', {}, kx)['dataSource']
     expect(f, 'Traces: Errors opens the Error chip, q, view and range kept; the rest are metrics',
            [(s['title'], s['route']) for s in spans(c, kx)['stats']],
-           [('Spans', ''), ('Errors', st[1]['route']), ('Services', ''), ('Users', '')])
+           [('Errors', st[1]['route']), ('Services', ''), ('Users', '')])
     expect(f, 'Traces: the Error chip', (st[1]['label'], st[1]['route']), ('Error', '/observability?range=6h&traceStatus=Error&q=FireworksApp&view=table&tab=Traces'))
     expect(f, 'Traces, a failed read: no tile routes', {s['route'] for s in spans(c, kx, rows=False)['stats']}, {''})
     expect(f, 'Traces, a refused filter: no tile routes', {s['route'] for s in spans(c, dict(kx, traceUser="x' OR 1=1"), rows=[])['stats']}, {''})
