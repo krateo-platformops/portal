@@ -6,10 +6,10 @@
     "Markdown/incident-rem-step-md-1 markdown",
     "Markdown/incident-rem-step-md-2 markdown",
     "Markdown/incident-rem-step-md-3 markdown",
-    "Tag/incident-alert-oksince label",
-    "Tag/incident-alert-ordinal label",
-    "Tag/incident-alert-text label",
-    "Tag/incident-started label"
+    "Paragraph/incident-alert-oksince text",
+    "Paragraph/incident-alert-ordinal text",
+    "Paragraph/incident-alert-text text",
+    "Paragraph/incident-started text"
   ],
   "emitted": {
     "Button/incident-detail-discard actions.rest[0].confirmation.alert": [
@@ -297,11 +297,31 @@
     "PageHeader/incidents-page-header": {
       "title": "app.incidents.header.title"
     },
+    "Paragraph/incident-alert-oksince": {
+      "text": [
+        "app.incidents.detail.alert-ok-since"
+      ]
+    },
+    "Paragraph/incident-alert-ordinal": {
+      "text": [
+        "app.incidents.detail.ordinal-first"
+      ]
+    },
+    "Paragraph/incident-alert-text": {
+      "text": [
+        "app.incidents.detail.alert-label"
+      ]
+    },
     "Paragraph/incident-evidence-logs-title": {
       "text": "app.incidents.evidence.logs-title"
     },
     "Paragraph/incident-evidence-resources-title": {
       "text": "app.incidents.evidence.resources-title"
+    },
+    "Paragraph/incident-started": {
+      "text": [
+        "app.incidents.detail.started"
+      ]
     },
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
@@ -347,26 +367,6 @@
     },
     "Tabs/incident-why-tabs": {
       "items[0].label": "app.incidents.detail.reasoning-trace"
-    },
-    "Tag/incident-alert-oksince": {
-      "label": [
-        "app.incidents.detail.alert-ok-since"
-      ]
-    },
-    "Tag/incident-alert-ordinal": {
-      "label": [
-        "app.incidents.detail.ordinal-first"
-      ]
-    },
-    "Tag/incident-alert-text": {
-      "label": [
-        "app.incidents.detail.alert-label"
-      ]
-    },
-    "Tag/incident-started": {
-      "label": [
-        "app.incidents.detail.started"
-      ]
     }
   },
   "keyPrefix": "app.incidents."
