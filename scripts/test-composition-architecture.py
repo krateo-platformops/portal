@@ -625,7 +625,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'v1b: no exception on a done node', 'exception' in nodes('v1b')['arch:repository'], False)
     expect(f, 'v1b: withheld detail', nodes('v1b')['arch:pullrequest']['detail'], 'waits for all 10 LocalResource')
     expect(f, 'v1b: where it is', rows('v1b'),
-           {'State': 'S2 · seeding', 'Since': o['v1b']['since'], 'Waiting on': 'Repo publish-pod-sizing-v1b-source',
+           {'State': 'Seeding the repository', 'Since': o['v1b']['since'], 'Waiting on': 'Repo publish-pod-sizing-v1b-source',
             'Next': 'LocalResource'})
     # "Waiting on" names every resource the diagram draws, as the diagram does: no "×10".
     expect(f, 'gate open: waiting on names each file', rows('v1b-gate-open')['Waiting on'],
@@ -673,7 +673,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'no source: steps', [(s['title'], s['status']) for s in steps('v1b-no-source')],
            [('Repository only', 'finish'), ('Committing', 'process'), ('Change request open', 'wait')])
     expect(f, 'no source: current indexes the steps drawn', current('v1b-no-source'), 1)
-    expect(f, 'no source: where it is keeps the level\'s own number', rows('v1b-no-source')['State'], 'S3 · committing')
+    expect(f, 'no source: where it is names the state in words', rows('v1b-no-source')['State'], 'Committing')
     # §7: what a caller who cannot read something sees. "Not readable with your access" is said
     # exactly when the RESTAction saw a denial, and names what was denied.
     denial = {unreadable, unreadable_comp}
@@ -693,7 +693,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'current node denied (httpcall response.Status): repo', nodes('v1b-denied-current')['arch:repo']['state'], 'unreadable')
     expect(f, 'current node denied: waiting on', rows('v1b-denied-current')['Waiting on'],
            'Repo publish-pod-sizing-v1b-source (not readable with your access)')
-    expect(f, 'current node denied: level still known', rows('v1b-denied-current')['State'], 'S2 · seeding')
+    expect(f, 'current node denied: level still known', rows('v1b-denied-current')['State'], 'Seeding the repository')
     expect(f, 'proven node denied (dispatch Forbidden string, #256): repository', (nodes('v1b-denied-repository')['arch:repository']['state'],
            nodes('v1b-denied-repository')['arch:repository']['detail']), ('done', 'not readable with your access'))
     # A denial is said on the sibling that was denied, not counted onto a group node.

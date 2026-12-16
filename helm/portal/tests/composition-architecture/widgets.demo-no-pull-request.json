@@ -2,7 +2,9 @@
   "Descriptions descriptions-composition-detail-architecture-where items": [
     {
       "label": "State",
-      "value": "S3 · committing"
+      "labelKey": "app.compositions.topology.where-state",
+      "value": "Committing",
+      "valueKey": "app.compositions.detail.state-committing"
     }
   ],
   "FlowChart flowchart-composition-detail-architecture data": [

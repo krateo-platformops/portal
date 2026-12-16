@@ -10,6 +10,13 @@
       "app.compositions.detail.pause-confirm-ok",
       "app.compositions.detail.pause-confirm-title"
     ],
+    "Descriptions/descriptions-composition-detail-architecture-where items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding",
+      "app.compositions.topology.where-state"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",

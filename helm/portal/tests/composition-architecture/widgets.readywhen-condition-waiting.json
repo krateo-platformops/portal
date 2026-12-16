@@ -2,7 +2,9 @@
   "Descriptions descriptions-composition-detail-architecture-where items": [
     {
       "label": "State",
-      "value": "S4 · change-request-open"
+      "labelKey": "app.compositions.topology.where-state",
+      "value": "Change request open",
+      "valueKey": "app.compositions.detail.state-change-request-open"
     },
     {
       "label": "Since",
