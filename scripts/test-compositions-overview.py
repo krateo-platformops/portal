@@ -233,6 +233,9 @@ def check_cards():
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
            (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('Not ready since ')),
            ('Not ready', 'failed', 'Deployment orders has no ready replica', True))
+    expect(f, 'the card tag is a word in the reader\'s language: its key follows the state',
+           (by['orders']['stateLabelKey'], by['web']['stateLabelKey'], by['silent']['stateLabelKey']),
+           ('app.compositions.state.failed', 'app.compositions.state.degraded', 'app.compositions.state.unknown'))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')

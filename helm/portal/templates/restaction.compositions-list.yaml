@@ -361,6 +361,7 @@ spec:
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | stateAt as $atRaw | {
                   name, ns, kind, cluster, clusterConn, placeState, placeText,
                   stateLabel: ($stateNames[.railState] // .railState),
+                  stateLabelKey: ($stateKeys[.railState] // ""),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
                   descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey else "" end),

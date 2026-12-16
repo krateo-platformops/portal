@@ -98,6 +98,7 @@
       "app.compositions.rollout.resources-ready"
     ],
     "Table/compositions-table dataSource": [
+      "app.compositions.cluster.this-platform",
       "app.compositions.pill.condition-false",
       "app.compositions.pill.condition-unknown",
       "app.compositions.pill.converged",
@@ -113,6 +114,7 @@
       "app.compositions.state.paused",
       "app.compositions.state.pending",
       "app.compositions.state.unknown",
+      "app.compositions.table.owner-not-recorded-tooltip",
       "app.shared.composition-state.creating",
       "app.shared.composition-state.deleting"
     ]
