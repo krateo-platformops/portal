@@ -317,10 +317,11 @@ check('a group with no key and a root with no group carry none',
       str(group_keys([GROUPED])))
 check('a group key on a root with no group is NOT emitted (it would invent a heading)',
       group_keys([NO_GROUP]) == {} and all('group' not in i for i in run_on({'pages': [NO_GROUP]})['items']), str(run_on({'pages': [NO_GROUP]})))
-no_gkey = expr.replace('{ groupKey: $groupKeys[$a["krateo.io/nav-group"]] }', '{ groupKeyX: 0 }')
+no_gkey = expr.replace('{ groupKey: $groupKeys[($a["krateo.io/nav-group"] // "")] }', '{ groupKeyX: 0 }')
 check('control: a filter that drops the group key is caught',
       no_gkey != expr and group_keys(PAGES['pages'], no_gkey) == {} and group_keys(PAGES['pages']) != {}, str(group_keys(PAGES['pages'], no_gkey)))
-ungrouped = expr.replace('if $a["krateo.io/nav-group"] and ($groupKeys[$a["krateo.io/nav-group"]] // "") != ""', 'if ($groupKeys[$a["krateo.io/nav-group"]] // "") != ""')
+ungrouped = (expr.replace('select(($a["krateo.io/nav-group"] // "") != "" and ($a["krateo.io/nav-group-key"] // "") != "")', 'select(($a["krateo.io/nav-group-key"] // "") != "")')
+             .replace('if $a["krateo.io/nav-group"] and (', 'if ('))
 check('control: a filter that emits the group key without a group is caught',
       ungrouped != expr and group_keys([NO_GROUP], ungrouped) != {}, str(group_keys([NO_GROUP], ungrouped)))
 

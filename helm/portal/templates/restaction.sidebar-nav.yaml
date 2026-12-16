@@ -276,7 +276,7 @@ spec:
     | ( [ (.namespaces // [])[] | { key: .name, value: .tenant } ] | from_entries ) as $tenants
     | ( [ $roots[] | (.metadata.annotations // {}) as $a
           | select(($a["krateo.io/nav-group"] // "") != "" and ($a["krateo.io/nav-group-key"] // "") != "")
-          | { key: $a["krateo.io/nav-group"], value: $a["krateo.io/nav-group-key"] } ]
+          | { key: ($a["krateo.io/nav-group"] // ""), value: $a["krateo.io/nav-group-key"] } ]
         | sort_by(.value) | reverse | from_entries ) as $groupKeys
     | ( [ $roots[]
       | (.metadata.annotations // {}) as $a
@@ -299,7 +299,7 @@ spec:
                 else (try (($a["krateo.io/nav-badge"] // "") | tonumber) catch null) end ) as $b
               | if ($b | type) == "number" and $b >= 0 then { badge: $b } else {} end )
           + (if $a["krateo.io/nav-group"] then { group: $a["krateo.io/nav-group"] } else {} end)
-          + (if $a["krateo.io/nav-group"] and ($groupKeys[$a["krateo.io/nav-group"]] // "") != "" then { groupKey: $groupKeys[$a["krateo.io/nav-group"]] } else {} end) ),
+          + (if $a["krateo.io/nav-group"] and ($groupKeys[($a["krateo.io/nav-group"] // "")] // "") != "" then { groupKey: $groupKeys[($a["krateo.io/nav-group"] // "")] } else {} end) ),
         ( if $linkOnly then empty
           else ( ($a["krateo.io/nav-alias"] // "") | split(",")[] | select(length > 0)
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root, _rank: $pick, _ref: { id: $root, name: $root, namespace: $rootNs } } )
