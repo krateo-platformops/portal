@@ -13,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* Every extra blueprints-catalog reads: its other filters are unset on this page. */}}
-  keyExtras: [category, keyword, q, source, sort, spotlight]
+  keyExtras: [category, q, source, sort, spotlight]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
