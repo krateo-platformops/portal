@@ -1331,6 +1331,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
 
+      # The shell's docs links ConfigMap and the Agentiko licence access RESTAction.
+      - name: Shell docs links and licence access, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-shell-docs-licence.py
+
       # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
       # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
       - name: forPath parents exist
