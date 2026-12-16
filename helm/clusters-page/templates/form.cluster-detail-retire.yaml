@@ -56,7 +56,7 @@ spec:
     - forPath: submitDisabled
       expression: '${ (.retire.blocked == false | not) }'
     - forPath: fieldHelp
-      expression: '${ if (.retire.blocked == false | not) then [] else [ { name: "confirm", text: ("Type " + .name + " exactly, as shown, to enable Retire cluster.") } ] end }'
+      expression: '${ if (.retire.blocked == false | not) then [] else [ { name: "confirm", text: ("Type " + .name + " exactly, as shown, to enable Retire cluster."), textKey: "app.clusters.retire.confirm-help", textParams: { name: .name } } ] end }'
     - forPath: actions.rest[0].payload
       expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
     - forPath: actions.rest[0].confirmation

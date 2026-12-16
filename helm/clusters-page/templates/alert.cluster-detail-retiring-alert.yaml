@@ -18,6 +18,9 @@ spec:
     descriptionKey: app.clusters.alert.retiring-description
     type: warning
     showIcon: true
+    tag: Retiring
+    tagKey: app.clusters.pill.retiring
+    details: ''
   widgetDataTemplate:
     - forPath: type
       expression: '${ .retiringAlert.type // "warning" }'
@@ -31,9 +34,9 @@ spec:
       expression: '${ .retiringAlert.descriptionParams // {} }'
     - forPath: rowItems
       expression: '${ .retiringAlert.rowItems // [] }'
-    - forPath: details
-      expression: '${ .retiringAlert.details // "" }'
-    - forPath: tag
-      expression: '${ .retiringAlert.tag // "" }'
+    - forPath: detailsKey
+      expression: '${ if (.retiringAlert.abandoned // false) then "app.clusters.alert.retiring-abandoned" else "" end }'
+    - forPath: detailsParams
+      expression: '${ .retiringAlert.detailsParams // {} }'
   resourcesRefs:
     items: []

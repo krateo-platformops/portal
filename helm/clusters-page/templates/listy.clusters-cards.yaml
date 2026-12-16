@@ -26,6 +26,8 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
+      secondaryTextParamsField: labelParams
       subPrimaryText: '{meta}'
       subSecondaryText: '{foot}'
       cardCta: Open cluster

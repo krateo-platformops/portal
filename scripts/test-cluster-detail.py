@@ -791,7 +791,7 @@ def check_two_same_named_clusters(chart):
     hdr = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', c, ex('other', 'prod'), 'header (not found)')
     acts = widget_data(chart, 'Flex', 'cluster-detail-actions', c, ex('other', 'prod'), 'header actions (not found)')
     expect(f, 'not found: the header has Ask only, no Edit, no menu', (ids(hdr['items']), ids(acts['items'])), (['cluster-detail-actions'], ['cluster-detail-ask-agentiko']))
-    expect(f, 'not found: a gray NotFound pill', hdr['tags'], [{'label': 'NotFound', 'color': 'gray'}])
+    expect(f, 'not found: a gray NotFound pill', hdr['tags'], [{'label': 'NotFound', 'color': 'gray', 'labelKey': 'app.clusters.pill.not-found'}])
     # A failed read is not "no such cluster".
     out, _ = resolve(chart, {'targets': Err(UNAVAILABLE_503), 'compdefs': [], 'mayPatch': SAR_YES, 'mayDelete': SAR_YES}, ex())
     expect(f, 'a failed read says so', (out['found'], out['missing']['status'], out['missing']['title']), (False, 'error', 'The cluster could not be read.'))
@@ -855,7 +855,8 @@ def check_retire_empty(chart):
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex('team-payments', 'edge-milan'), 'retire form (empty)')
     expect(f, 'form: enabled, with the field and its help', (form['submitDisabled'], form['schema']['required'],
                                                             [h['name'] for h in form['fieldHelp']]), (False, ['confirm'], ['confirm']))
-    expect(f, 'form: the help says to type the name', form['fieldHelp'][0]['text'], 'Type edge-milan exactly, as shown, to enable Retire cluster.')
+    expect(f, 'form: the help says to type the name, as a message with the name', (form['fieldHelp'][0]['text'], form['fieldHelp'][0]['textKey'], form['fieldHelp'][0]['textParams']),
+           ('Type edge-milan exactly, as shown, to enable Retire cluster.', 'app.clusters.retire.confirm-help', {'name': 'edge-milan'}))
     act = form['actions']['rest'][0]
     expect(f, 'the submit is one rest action that navigates to /clusters on success', (act['id'], act['resourceRefId'], act['onSuccessNavigateTo']),
            ('retire', 'delete-target', '/clusters'))
@@ -915,7 +916,7 @@ def check_controls_follow_the_authorizer(chart):
     out, _ = run(chart, targets, cds, comps)
     hd = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', out, ex(), 'header')
     expect(f, 'the pill and the second line', (hd['tags'], hd['subtitleKey'], hd['subtitleParams'], hd['title']),
-           ([{'label': 'Down', 'color': 'red', 'labelKey': 'app.clusters.tile.title-down'}], 'app.clusters.header.subtitle-down',
+           ([{'label': 'Down', 'color': 'red', 'labelKey': 'app.clusters.pill.down'}], 'app.clusters.header.subtitle-down',
             {'namespace': 'krateo-system', 'since': f'{{moment:{ts(14 * 60)}}}'}, 'prod-us'))
     for kind, name in (('Button', 'cluster-detail-edit'), ('Button', 'cluster-detail-retire'), ('Button', 'cluster-detail-ask-agentiko')):
         widget_data(chart, kind, name, out, ex(), f'{name}')
@@ -1067,6 +1068,10 @@ def check_two_definitions_of_one_kind_list_apart(chart):
     return f
 
 
+def al_keys(chart, out):
+    return widget_data(chart, 'Alert', 'cluster-detail-retiring-alert', out, ex(name='prod-eu'), 'retiring alert (keys)')
+
+
 def check_every_text_on_the_page_is_a_catalog_message(chart):
     """The words of the page are catalog messages (EN, IT) with their values as params; the English beside them is the fallback. The
     Kubernetes floor is ONE value (the shared helper's), passed as {floor} to every message that names it."""
@@ -1086,6 +1091,10 @@ def check_every_text_on_the_page_is_a_catalog_message(chart):
     ra = out['retiringAlert']
     expect(f, 'retiring alert: keys', (ra['titleKey'], ra['descriptionKey'], ra['rowItems'][0]['textKey']),
            ('app.clusters.alert.retiring-finalizing-title', 'app.clusters.alert.retiring-finalizing-description', 'app.clusters.alert.retiring-still-copied'))
+    expect(f, 'retiring alert: the copied Secret line is a message with the blueprints as values', ra['rowItems'][1],
+           {'text': 'krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)', 'textKey': 'app.clusters.alert.copied-secret',
+            'textParams': {'secret': 'krateo-system/pull-a', 'count': 2, 'names': 'krateo-system/alpha, team-b/beta'}})
+    expect(f, 'retiring alert: no plain rows beside the keyed ones', 'rows' in al_keys(chart, out), False)
     # the header's second line, the overview, the missing result
     out, _ = run(chart, [target('prod-us', 'Down', msg=DISCOVERY, reason='Unreachable', down_ago=3600, secret='kc', secret_ns='krateo-system')])
     expect(f, 'header: down since, with the time as a token', (out['subtitleKey'], out['subtitleParams']['namespace'], out['subtitleParams']['since'].startswith('{moment:')),

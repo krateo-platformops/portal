@@ -25,7 +25,7 @@ spec:
   widgetData:
     title: Cluster
     subtitle: ''
-    subtitleKey: app.clusters.header.subtitle
+    subtitleKey: app.clusters.header.subtitle-not-probed
     tags:
     - label: Unknown
       color: gray
@@ -37,7 +37,7 @@ spec:
     - forPath: title
       expression: '${ .name // "cluster" }'
     - forPath: subtitleKey
-      expression: '${ if (.subtitleKey // "") != "" then .subtitleKey else "app.clusters.header.subtitle" end }'
+      expression: '${ if (.found // false) | not then "" elif (.subtitleKey // "") != "" then .subtitleKey else "app.clusters.header.subtitle-not-probed" end }'
     - forPath: subtitleParams
       expression: '${ .subtitleParams // {} }'
     {{/* The pill is one array, so the expression emits the whole shape. */}}

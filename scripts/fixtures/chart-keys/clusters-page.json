@@ -6,6 +6,9 @@
       "app.clusters.retire.confirm-title",
       "app.clusters.retire.submit"
     ],
+    "Form/cluster-detail-retire-form fieldHelp": [
+      "app.clusters.retire.confirm-help"
+    ],
     "RESTAction/cluster-detail": [
       "app.clusters.alert.affected",
       "app.clusters.alert.authn-description",
@@ -15,6 +18,7 @@
       "app.clusters.alert.chart-description",
       "app.clusters.alert.chart-step-url",
       "app.clusters.alert.chart-title",
+      "app.clusters.alert.copied-secret",
       "app.clusters.alert.retiring-as-of",
       "app.clusters.alert.retiring-description",
       "app.clusters.alert.retiring-finalizing-description",
@@ -61,6 +65,10 @@
       "app.clusters.overview-field.probes-healthy",
       "app.clusters.overview-field.secret",
       "app.clusters.overview-field.secret-value",
+      "app.clusters.pill.down",
+      "app.clusters.pill.healthy",
+      "app.clusters.pill.not-found",
+      "app.clusters.pill.unknown",
       "app.clusters.prereq.detail-api-answered",
       "app.clusters.prereq.detail-api-not-tried",
       "app.clusters.prereq.detail-api-refused",
@@ -85,6 +93,18 @@
       "app.clusters.prereq.unmet-cred-refused",
       "app.clusters.prereq.unmet-cred-unusable",
       "app.clusters.prereq.unmet-version",
+      "app.clusters.retire.confirm-prompt",
+      "app.clusters.retire.copies-abandoned",
+      "app.clusters.retire.copies-abandoned-keep",
+      "app.clusters.retire.copies-abandoned-title",
+      "app.clusters.retire.copies-live-explain",
+      "app.clusters.retire.copies-live-title",
+      "app.clusters.retire.copies-move",
+      "app.clusters.retire.copies-no-list",
+      "app.clusters.retire.copies-unknown-explain",
+      "app.clusters.retire.copies-unknown-title",
+      "app.clusters.retire.empty-secret",
+      "app.clusters.retire.empty-title",
       "app.clusters.retire.in-use-blueprints",
       "app.clusters.retire.in-use-compositions",
       "app.clusters.retire.in-use-move",
@@ -104,9 +124,6 @@
       "app.clusters.step.secret-rotated",
       "app.clusters.step.token-expired",
       "app.clusters.step.upgrade",
-      "app.clusters.tile.title-down",
-      "app.clusters.tile.title-healthy",
-      "app.clusters.tile.title-unknown",
       "app.clusters.why.below"
     ],
     "RESTAction/cluster-register-formdef": [
@@ -117,6 +134,12 @@
       "app.clusters.register-note.title",
       "app.clusters.register-note.unread-advice",
       "app.clusters.register-note.unread-error"
+    ],
+    "RESTAction/clusters-list": [
+      "app.clusters.pill.down",
+      "app.clusters.pill.healthy",
+      "app.clusters.pill.unknown",
+      "app.clusters.why.below"
     ]
   },
   "fields": {
@@ -148,6 +171,10 @@
       "description": [
         "app.clusters.alert.retiring-description"
       ],
+      "details": [
+        "app.clusters.alert.retiring-abandoned"
+      ],
+      "tag": "app.clusters.pill.retiring",
       "title": [
         "app.clusters.alert.retiring-title"
       ]
@@ -255,7 +282,7 @@
     },
     "PageHeader/cluster-detail-page-header": {
       "subtitle": [
-        "app.clusters.header.subtitle"
+        "app.clusters.header.subtitle-not-probed"
       ]
     },
     "PageHeader/clusters-page-header": {

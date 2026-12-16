@@ -431,6 +431,8 @@ spec:
         rows: ($shown | map(del(.uids))),
         cards: [ $shown[] | {
           name, namespace, href, tone: (if .health == "healthy" and .belowFloor then "below" else .health end), label: .healthLabel,
+          labelKey: (if .health == "healthy" then (if .belowFloor then "app.clusters.why.below" else "app.clusters.pill.healthy" end) elif .health == "failed" then "app.clusters.pill.down" else "app.clusters.pill.unknown" end),
+          labelParams: (if .health == "healthy" and .belowFloor then { floor: targetFloor.label } else {} end),
           meta: ([ .namespace, (if .version == "" then "version not known yet" else .version end), (if .compositionCount == null then empty else n(.compositionCount; "composition"; "compositions") end) ] | join(" · ")),
           foot: .why.label } ],
         byHealth: ([ { health: "Healthy", count: ($ok | length) }, { health: "Down", count: ($down | length) }, { health: "Unknown", count: ($unk | length) } ] | map(select(.count > 0))),

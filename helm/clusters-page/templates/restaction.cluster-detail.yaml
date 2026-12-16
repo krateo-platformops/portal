@@ -269,11 +269,11 @@ spec:
     | ($pcr == "ProjectedCredentialsUnknown") as $pcUnknown
     | ($pcLive or $pcUnknown) as $pcHold
     | ($found and ($t.deleting == true)) as $deleting
-    | ([ $pcs[0:10][] | (.namespace + "/" + .name
-          + (([ (.definitions | lst)[] | .namespace + "/" + .name ]) as $d | if ($d | length) == 0 then "" else " (used by blueprint " + ($d | join(", ")) + ")" end)) ]
-       + (if $pcn > ($pcs[0:10] | length) then [ "and " + (($pcn - ($pcs[0:10] | length)) | tostring) + " more" ] else [] end)) as $pcLines
-    | ([ $pcLines[0:($pcs[0:10] | length)][] | { text: . } ]
+    | ([ $pcs[0:10][] | ((.definitions | lst) | map(.namespace + "/" + .name)) as $d | (.namespace + "/" + .name) as $sec
+          | { text: ($sec + (if ($d | length) == 0 then "" else " (used by blueprint " + ($d | join(", ")) + ")" end)),
+              textKey: "app.clusters.alert.copied-secret", textParams: { secret: $sec, count: ($d | length), names: ($d | join(", ")) } } ]
        + (if $pcn > ($pcs[0:10] | length) then [ { text: ("and " + (($pcn - ($pcs[0:10] | length)) | tostring) + " more"), textKey: "app.clusters.alert.retiring-more", textParams: { count: ($pcn - ($pcs[0:10] | length)) } } ] else [] end)) as $pcRowItems
+    | ([ $pcRowItems[] | .text ]) as $pcLines
     | (if $sref == "" then "the kubeconfig Secret" elif $sns != "" then ($sns + "/" + $sref) else $sref end) as $secret
     | (($t.secretKey // "") | if . == "" then "kubeconfig" else . end) as $skey
     | ($cms | length) as $ncm
@@ -459,7 +459,7 @@ spec:
         name: (if $found then $t.name else $n end),
         namespace: (if $found then $t.namespace else $ns end),
         health: $health,
-        healthKey: (if ($found | not) then "" elif $health == "healthy" then (if $below then "app.clusters.why.below" else "app.clusters.tile.title-healthy" end) elif $health == "failed" then "app.clusters.tile.title-down" else "app.clusters.tile.title-unknown" end),
+        healthKey: (if ($found | not) then "app.clusters.pill.not-found" elif $health == "healthy" then (if $below then "app.clusters.why.below" else "app.clusters.pill.healthy" end) elif $health == "failed" then "app.clusters.pill.down" else "app.clusters.pill.unknown" end),
         healthLabel: (if ($found | not) then "NotFound" elif $health == "healthy" then (if $below then ("Below " + targetFloor.label) else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
         healthParams: (if $found and $health == "healthy" and $below then { floor: targetFloor.label } else {} end),
         healthColor: (if ($found | not) then "gray" elif $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
@@ -527,6 +527,8 @@ spec:
                          titleKey: (if ($t.finalizing == true) then "app.clusters.alert.retiring-finalizing-title" else "app.clusters.alert.retiring-title" end),
                          descriptionKey: (if ($t.finalizing == true) then "app.clusters.alert.retiring-finalizing-description" else "app.clusters.alert.retiring-description" end),
                          rowItems: (if ($pcLines | length) > 0 then ([ (if $pcUnknown then { text: "As of the last check (the cluster could not be reached):", textKey: "app.clusters.alert.retiring-as-of" } else { text: "Still copied:", textKey: "app.clusters.alert.retiring-still-copied" } end) ] + $pcRowItems) else [] end),
+                         abandoned: ($pcr == "ProjectedCredentialsAbandoned"),
+                         detailsParams: { reason: (if ($t.abandonReason // "") != "" then $t.abandonReason else "none" end) },
                          tag: "Retiring" },
         # THE IMPACT OF RETIRING, what the caller can see. In use means a blueprint names this cluster (or an
         # instance of one runs on it): Retire is then refused and nothing is deleted. Never a cascade.
@@ -539,16 +541,21 @@ spec:
           notices: (if ($found | not) then []
                     else
                     (if $pcLive then
-                      [ { type: "warning", title: ("Credential copies are still on " + $n),
+                      [ { type: "warning", title: ("Credential copies are still on " + $n), titleKey: "app.clusters.retire.copies-live-title", titleParams: { name: $n },
+                          paragraphs: ([ { text: "Retire is unavailable while core-provider\u0027s copies of blueprint chart credentials are on this cluster. Only Secret names and blueprints are listed, never values.", textKey: "app.clusters.retire.copies-live-explain" } ] + $pcRowItems + [ { text: "Move or delete these blueprints first, then retire.", textKey: "app.clusters.retire.copies-move" } ]),
                           description: ([ "Retire is unavailable while core-provider's copies of blueprint chart credentials are on this cluster. Only Secret names and blueprints are listed, never values." ]
                                         + $pcLines
                                         + [ "Move or delete these blueprints first, then retire." ]) } ]
                      elif $pcUnknown then
-                      [ { type: "warning", title: ("Credential copies may still be on " + $n),
+                      [ { type: "warning", title: ("Credential copies may still be on " + $n), titleKey: "app.clusters.retire.copies-unknown-title", titleParams: { name: $n },
+                          paragraphs: ([ { text: "The cluster could not be reached, so this is the list as of the last check. Retire is unavailable until it can be read again.", textKey: "app.clusters.retire.copies-unknown-explain" } ]
+                                        + (if ($pcRowItems | length) > 0 then $pcRowItems + [ { text: "Move or delete these blueprints first, then retire.", textKey: "app.clusters.retire.copies-move" } ] else [ { text: "No list was recorded.", textKey: "app.clusters.retire.copies-no-list" } ] end)),
                           description: ([ "The cluster could not be reached, so this is the list as of the last check. Retire is unavailable until it can be read again." ]
                                         + (if ($pcLines | length) > 0 then $pcLines + [ "Move or delete these blueprints first, then retire." ] else [ "No list was recorded." ] end)) } ]
                      elif $pcr == "ProjectedCredentialsAbandoned" then
-                      [ { type: "info", title: "Credential copies were left on the cluster on purpose",
+                      [ { type: "info", title: "Credential copies were left on the cluster on purpose", titleKey: "app.clusters.retire.copies-abandoned-title",
+                          paragraphs: [ { text: ("An administrator chose to leave the credential copies on this cluster" + (if ($t.abandonReason // "") != "" then ". Reason given: " + $t.abandonReason else "" end) + "."), textKey: "app.clusters.retire.copies-abandoned", textParams: { reason: (if ($t.abandonReason // "") != "" then $t.abandonReason else "none" end) } },
+                                        { text: "Retiring will not remove them.", textKey: "app.clusters.retire.copies-abandoned-keep" } ],
                           description: [ "An administrator chose to leave the credential copies on this cluster" + (if ($t.abandonReason // "") != "" then ". Reason given: " + $t.abandonReason else "" end) + ".",
                                          "Retiring will not remove them." ] } ]
                      else [] end)
@@ -560,13 +567,15 @@ spec:
                                         + [ { text: "This is what your role can see; it may not list everything.", textKey: "app.clusters.retire.in-use-scope" } ]) } ]
                       elif $pcHold then []
                       else
-                      [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"),
+                      [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"), titleKey: "app.clusters.retire.empty-title", titleParams: { name: $n },
+                          paragraphs: [ { text: ("Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched."), textKey: "app.clusters.retire.empty-secret", textParams: { secret: $secret } },
+                                        { text: "This is what your role can see; it may not list everything.", textKey: "app.clusters.retire.in-use-scope" } ],
                           description: [ "Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched.",
                                          "This is what your role can see; it may not list everything." ] } ]
                       end)
                     end),
           schema: (if ($found | not) or $inUse or $pcHold then { type: "object", properties: {} }
-                   else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", pattern: ("^" + ($n | esc) + "$") } } } end)
+                   else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", titleKey: "app.clusters.retire.confirm-prompt", pattern: ("^" + ($n | esc) + "$") } } } end)
         },
         edit: { secretName: $sref, secretNamespace: $sns, secretKey: $skey },
         askHref: (if $found then ("/clusters/" + ($t.namespace | @uri) + "/" + ($n | @uri) + "?ask="
