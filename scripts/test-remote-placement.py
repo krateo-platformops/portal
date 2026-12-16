@@ -161,12 +161,12 @@ def check_each_state_in_the_list(chart):
         r = rowof(out, name)
         expect(f, name, (r['cluster'], r['clusterDown'], r['statusUntrusted'], r['railState'], r['placeLabel'], r['placeText']), w)
     rows = {r['name']: r for r in out['rows']}
-    expect(f, 'an old Placed is quiet: no label, no sentence, the real description', (rows['ancient']['foot'].startswith('team-a · on prod-eu · '), rows['ancient']['description']), (True, '—'))
+    expect(f, 'an old Placed is quiet: no label, no sentence, the real description', (rows['ancient']['foot'].startswith('team-a · on prod-eu · '), rows['ancient']['description']), (True, ''))
     expect(f, 'unreachable: the foot keeps "Down"', rows['unreach']['foot'].startswith('team-a · on prod-eu (Down) · '), True)
     expect(f, 'pending: the foot names the state', rows['pending']['foot'].startswith('team-a · on prod-eu (Pending) · '), True)
     expect(f, 'placed: the foot is quiet', rows['placed']['foot'].startswith('team-a · on prod-eu · '), True)
     expect(f, 'the local row has no "on"', ' on ' in rows['local']['foot'], False)
-    expect(f, 'no-copy states leave the description alone (this row is Ready: nothing to say)', rows['pending']['description'], '—')
+    expect(f, 'no-copy states leave the description alone (this row is Ready: nothing to say)', rows['pending']['description'], '')
     # The exception-only counts: untrusted rows are Unknown, never Needs attention, whatever the copy said.
     bad = listing(chart, [item('s', 'eu-bp', placement('Placed', mirrored_ago=3600), ready='False', reason='Unavailable')], {'status': 'attention'})
     expect(f, 'an old Placed NotReady copy is read as it says (no stale verdict): it needs attention', [i['name'] for i in bad['filtered']], ['s'])

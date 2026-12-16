@@ -7,6 +7,14 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.card.cluster-down-reason",
+      "app.compositions.card.foot",
+      "app.compositions.cluster.all",
+      "app.compositions.cluster.this-platform",
+      "app.compositions.filter.cluster-down-description-only",
+      "app.compositions.filter.cluster-down-description-some",
+      "app.compositions.filter.cluster-down-title-only",
+      "app.compositions.filter.cluster-down-title-some",
       "app.compositions.install-retry.line",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -44,6 +52,8 @@
       "app.compositions.state.pending",
       "app.compositions.state.unknown",
       "app.compositions.stats.detail-degraded",
+      "app.compositions.stats.detail-kinds",
+      "app.compositions.stats.detail-of",
       "app.compositions.stats.detail-unread"
     ]
   },
