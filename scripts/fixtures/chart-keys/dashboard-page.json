@@ -72,6 +72,10 @@
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning"
     ],
+    "Steps/dashboard-guide-steps items": [
+      "app.dashboard.guide.who-platform",
+      "app.dashboard.guide.who-you"
+    ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"
     ]

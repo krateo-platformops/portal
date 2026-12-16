@@ -2,6 +2,7 @@
 {{/* The steps before the current one are finished, the current one is in process, the rest wait; a */}}
 {{/* composition that is all ready shows every step it uses finished. This replaces the mockup's header */}}
 {{/* pill ("S3 · committing · 7 of 9"), which said the same thing a second time on every composition. */}}
+{{/* The level's own number is the line above the name ("S2" over "seeding"), as "Where it is" writes it; the widget's own "Step N" would count the steps drawn, not the levels. */}}
 {{/* One step per level THIS composition uses. A level whose every node is absent (its `when` is false: */}}
 {{/* pullRequest.create=false stops at the pushed branch) was never entered, and ticking its state */}}
 {{/* would claim a change request that does not exist. Each step keeps its level's own number, as */}}
@@ -24,7 +25,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ . as $r | if $r.readable != true then [] else ([ $r.nodes[]? | select(.present == true) | .level ] | unique) as $lv | [ $lv[] as $l | { title: ("S" + (($l + 1) | tostring) + " " + ($r.states[$l] // "")), status: (if $r.allReady == true or $l < $r.level then "finish" elif $l == $r.level then "process" else "wait" end) } ] end }'
+      expression: '${ . as $r | if $r.readable != true then [] else ([ $r.nodes[]? | select(.present == true) | .level ] | unique) as $lv | [ $lv[] as $l | { eyebrow: ("S" + (($l + 1) | tostring)), title: ($r.states[$l] // ""), status: (if $r.allReady == true or $l < $r.level then "finish" elif $l == $r.level then "process" else "wait" end) } ] end }'
     - forPath: current
       {{/* antd marks the step at `current` as active, and a filled-variant step that is finished AND active */}}
       {{/* paints its check in colorTextLightSolid (white) on colorPrimary. The frontend's Steps CSS swaps that */}}

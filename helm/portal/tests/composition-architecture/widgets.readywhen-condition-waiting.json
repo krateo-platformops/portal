@@ -289,20 +289,24 @@
   "Steps steps-composition-detail-architecture current": 3,
   "Steps steps-composition-detail-architecture items": [
     {
+      "eyebrow": "S1",
       "status": "finish",
-      "title": "S1 repository-only"
+      "title": "repository-only"
     },
     {
+      "eyebrow": "S2",
       "status": "finish",
-      "title": "S2 seeding"
+      "title": "seeding"
     },
     {
+      "eyebrow": "S3",
       "status": "finish",
-      "title": "S3 committing"
+      "title": "committing"
     },
     {
+      "eyebrow": "S4",
       "status": "process",
-      "title": "S4 change-request-open"
+      "title": "change-request-open"
     }
   ]
 }
