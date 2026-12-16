@@ -40,6 +40,8 @@ spec:
         titleKey: app.compositions.status.title
     dataSource: []
   widgetDataTemplate:
+    {{/* THE ORDER: what needs a person first (failed, drifted), then what is still coming up, then the healthy rows, and last the kinds that have no state of their own
+         (the sort is stable, so each group keeps the composition's own order). */}}
     {{/* THE STATUS COLUMN IS DRAWN ONLY WHEN SOME ROW HAS SOMETHING TO SAY: a healthy resource's cell is empty (exception-only), so a table of healthy
          resources would carry a column of dashes. */}}
     - forPath: columns
@@ -54,6 +56,6 @@ spec:
            carries the alarm. `converging` (Pending/Updating) is progress and must not be red; `terminal` (DriftNotConverging /
            AuthorizationDenied, and the oasgen SpecChange* reasons that say an edit was never sent) is a stopped controller waiting
            on a human, so it is red like any failure. `unread` (a Secret, or a child this caller may not read) is gray; `notFound` is a failure. */}}
-      expression: '${ {healthy: "green", drift: "violet", pending: "orange", failed: "red", unread: "gray", notObserved: "gray", readyNotSet: "orange", unknown: "gray", converging: "orange", terminal: "red", noReadiness: "gray", notFound: "red"} as $tone | [ (.resources // [])[] | [ {valueKey: "kind", kind: "jsonSchemaType", type: "string", stringValue: .kind}, {valueKey: "name", kind: "jsonSchemaType", type: "string", stringValue: (if (.detail // "") != "" then (.name + " · " + .detail + " " + (.action // "")) else .name end)}, (if .state == "healthy" then {valueKey: "state", kind: "jsonSchemaType", type: "string", stringValue: ""} else ({valueKey: "state", kind: "tag", stringValue: .stateLabel, color: $tone[.state]} + (if (.labelKey // "") != "" then {stringValueKey: .labelKey} else {} end)) end), {valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: (.navHref // "")} ] ] }'
+      expression: '${ {healthy: "green", drift: "violet", pending: "orange", failed: "red", unread: "gray", notObserved: "gray", readyNotSet: "orange", unknown: "gray", converging: "orange", terminal: "red", noReadiness: "gray", notFound: "red"} as $tone | [ (.resources // []) | sort_by(if .state == "failed" or .state == "terminal" or .state == "notFound" then 0 elif .state == "drift" then 1 elif .state == "converging" or .state == "pending" or .state == "notObserved" or .state == "readyNotSet" then 2 elif .state == "healthy" then 3 else 4 end)[] | [ {valueKey: "kind", kind: "jsonSchemaType", type: "string", stringValue: .kind}, {valueKey: "name", kind: "jsonSchemaType", type: "string", stringValue: (if (.detail // "") != "" then (.name + " · " + .detail + " " + (.action // "")) else .name end)}, (if .state == "healthy" then {valueKey: "state", kind: "jsonSchemaType", type: "string", stringValue: ""} else ({valueKey: "state", kind: "tag", stringValue: .stateLabel, color: $tone[.state]} + (if (.labelKey // "") != "" then {stringValueKey: .labelKey} else {} end)) end), {valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: (.navHref // "")} ] ] }'
   resourcesRefs:
     items: []
