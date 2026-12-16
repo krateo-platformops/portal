@@ -173,7 +173,7 @@ check('what the platform said is its own verbatim line, only when it said someth
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
 check('the Type column has room for its words', [c.get('minWidth') for c in named('Table', 'dashboard-returning-table')['spec']['widgetData']['columns']], [None, 130, 150, None])
 check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
-      att(name='b', text='0 of 1')['title'], 'A composition is not ready.')
+      att(name='b', text='0 of 1')['title'], 'A composition is not ready')
 check('Open and Ask Agentiko why sit side by side (a horizontal, wrapping row), not stacked', (lambda w: (w['vertical'], w['wrap']))(named('Flex', 'dashboard-returning-attention-actions')['spec']['widgetData']), (False, True))
 btn = lambda n, **a: resolved('Button', n, {'attention': a})  # noqa: E731
 check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko button whose question names it',

@@ -44,7 +44,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     variant: outlined
-    title: A composition is not ready.
+    title: A composition is not ready
     titleKey: app.dashboard.returning.attention-title
     allowedResources:
     - paragraphs

@@ -35,6 +35,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:.route}, {valueKey:"status",kind:"tag",stringValue:.status.label,stringValueKey:.status.key,stringValueParams:(.status.params // {}),color:.status.color}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:.ts,format:"relative"} ] ] }'
+    expression: '${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:.route}, {valueKey:"status",kind:"tag",stringValue:.status.label,stringValueKey:.status.key,stringValueParams:(.status.params // {}),color:.status.color}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:.ts,format:"moment"} ] ] }'
   resourcesRefs:
     items: []
