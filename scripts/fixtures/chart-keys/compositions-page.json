@@ -76,14 +76,7 @@
       "app.compositions.rollout.resources-ready"
     ],
     "Table/compositions-table dataSource": [
-      "app.compositions.rollout.deleting",
       "app.compositions.rollout.not-ready",
-      "app.compositions.rollout.paused",
-      "app.compositions.rollout.pending",
-      "app.compositions.rollout.ready",
-      "app.compositions.rollout.ready-degraded",
-      "app.compositions.rollout.ready-drift",
-      "app.compositions.rollout.unknown",
       "app.compositions.table.owner-not-recorded"
     ]
   },
@@ -323,8 +316,7 @@
       "columns[3].title": "app.compositions.table.column-cluster",
       "columns[4].title": "app.compositions.status.title",
       "columns[5].title": "app.compositions.table.column-coverage",
-      "columns[6].title": "app.compositions.reconcile.title",
-      "columns[7].title": "app.compositions.table.column-created"
+      "columns[6].title": "app.compositions.table.column-created"
     },
     "Tabs/composition-detail-tabs": {
       "items[0].label": "app.compositions.tabs.resources",
