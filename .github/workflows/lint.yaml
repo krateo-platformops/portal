@@ -386,6 +386,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-yaml11-booleans.py
 
+      # No chart renders a mapping with a repeated key (PyYAML's safe_load, which every test here parses with, keeps the last one silently;
+      # js-yaml and the screenshot harness refuse it). Same render sweep as the YAML 1.1 boolean lint, with a control.
+      - name: No rendered chart repeats a mapping key
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-duplicate-keys.py
+
       # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
       # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
       - name: Every defaulted namespace has exactly one owner
@@ -1385,6 +1393,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
 
+      # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
+      # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
+      # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
+      - name: Blueprints list empty, refused and not-ready states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprints-list-state.py
       # The create form's Cancel returns to where the person started (CMP-2): ?from names the page, only an in-app path is honoured,
       # anything else is the blueprints list. Runs the chart's own jq with a control.
       - name: Create form Cancel returns to where the person started, over the chart's own jq
@@ -1713,6 +1729,15 @@ jobs:
           python3 scripts/test-compositions-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-alerts-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-agents-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
+      # The alert page draws Edit, Pause, Resume and Delete disabled, with the reason, for a caller who may not use them
+      # (ALR-1): each access review is the request its control makes, the flags are off only on an explicit no, and Delete's
+      # confirmation carries the number of incidents that stay. Runs the chart's own jq.
+      - name: Alert page controls follow the caller's access, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-alert-detail-controls.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
