@@ -12,13 +12,16 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Proposal
+    title: This proposal cannot be shown
+    description: It may have expired after being decided, or your account may not be allowed to read it.
     type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ .title // "Proposal not found" }'
-    - forPath: description
-      expression: '${ .message // "" }'
+    - forPath: titleKey
+      expression: '${ if .missingKind == "denied" then "app.reviews.proposal-missing.denied-title" else "app.reviews.proposal-missing.not-found-title" end }'
+    - forPath: descriptionKey
+      expression: '${ if .missingKind == "denied" then "app.reviews.proposal-missing.denied-body" else "app.reviews.proposal-missing.not-found-body" end }'
+    - forPath: descriptionParams
+      expression: '${ .missingParams // {} }'
   resourcesRefs:
     items: []

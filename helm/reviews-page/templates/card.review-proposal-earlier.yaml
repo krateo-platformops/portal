@@ -11,6 +11,7 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
+    extra: Proposals this one replaced
     title: Earlier proposals
     titleKey: app.reviews.proposal-earlier.title
     titleVariant: eyebrow
@@ -19,8 +20,10 @@ spec:
     items:
     - resourceRefId: review-proposal-earlier-table
   widgetDataTemplate:
-    - forPath: extra
-      expression: '${ (((.earlierRows // []) | length) | tostring) + " superseded by this one" }'
+    - forPath: extraKey
+      expression: '${ "app.reviews.proposal-earlier.count" }'
+    - forPath: extraParams
+      expression: '${ { count: ((.earlierRows // []) | length) } }'
   resourcesRefs:
     items:
     - id: review-proposal-earlier-table

@@ -1,0 +1,30 @@
+{{/* "Show platform components", in the empty state (CMP-2): the My workloads scope can be empty while the platform's own components are not.
+     The address is the Platform chip's, as compositions-list builds it (scopeHrefs). Not drawn when that address is not known. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-show-platform
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: Show platform components
+    labelKey: app.compositions.empty.show-platform
+    type: default
+    size: middle
+    clickActionId: show-platform
+    actions:
+      navigate:
+        - id: show-platform
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "show-platform", type: "navigate", path: ((.scopeHrefs.platform // "") | if . == "" then "/compositions?scope=platform" else . end) } ] } }'
+  resourcesRefs:
+    items: []
