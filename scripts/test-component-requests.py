@@ -78,7 +78,7 @@ def main():
     expect(len(cr) == 4 and not [x for x in d if x['kind'] == 'ClusterRoleBinding' and 'component' in x['metadata']['name']], '5. four aggregated roles, and no cluster-wide binding of this feature')
     op = pick(d, 'Role', 'component-operator')
     rules = {(tuple(r['apiGroups']), tuple(r['resources'])): set(r['verbs']) for r in op['rules']}
-    expect(rules == {(('apps',), ('deployments',)): {'get', 'patch'}, (('portal.krateo.io',), ('componentrequests/status',)): {'patch'}},
+    expect(rules == {(('apps',), ('deployments',)): {'get', 'patch'}, (('portal.krateo.io',), ('componentrequests/status',)): {'get', 'patch'}},
            '6. component-operator: patch Deployments (this namespace), write the status of requests; nothing else')
     job = pick(d, 'GeneratingPolicy', 'component-request-run')['spec']['variables']
     jt = ' '.join(x['expression'] for x in job)

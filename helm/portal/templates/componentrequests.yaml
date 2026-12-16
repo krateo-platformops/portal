@@ -30,7 +30,7 @@ rules:
 {{/* The Job writes the answer on the request: done, or failed and why. It is what the page shows. */}}
 - apiGroups: [portal.krateo.io]
   resources: [componentrequests/status]
-  verbs: [patch]
+  verbs: [get, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
