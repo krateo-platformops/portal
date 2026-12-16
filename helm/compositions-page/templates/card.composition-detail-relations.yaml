@@ -17,12 +17,12 @@ spec:
     tooltip: This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider.
     tooltipKey: app.compositions.relations.tooltip
     items:
-      - resourceRefId: list-composition-detail-relations
+      - resourceRefId: table-composition-detail-relations
   resourcesRefs:
     items:
-      - id: list-composition-detail-relations
+      - id: table-composition-detail-relations
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: list-composition-detail-relations
+        name: table-composition-detail-relations
         namespace: {{ $.Values.namespace }}
-        resource: listies
+        resource: tables
         verb: GET

@@ -335,6 +335,11 @@
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created"
     },
+    "Table/table-composition-detail-relations": {
+      "columns[0].title": "app.compositions.table.column-kind",
+      "columns[1].title": "app.compositions.table.column-name",
+      "columns[2].title": "app.compositions.status.title"
+    },
     "Table/table-composition-detail-values": {
       "columns[0].title": "app.compositions.values.column-value",
       "columns[1].title": "app.compositions.values.column-type",
