@@ -13,10 +13,11 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    textKey: ""
     type: warning
     strong: true
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .contents.title // "" }'
+    - forPath: textKey
+      expression: '${ "app.shared.blueprint-contents.unknown-title" }'
   resourcesRefs:
     items: []
