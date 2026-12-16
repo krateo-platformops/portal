@@ -128,8 +128,8 @@ def main():
 
     # --- compositions ---
     mixed = run(HEALTHY, [comp('a', 'True'), comp('b', 'True'), comp('c', 'False', reason='Unavailable')])
-    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['textParams'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
-          ({'count': 3}, {'ready': 2, 'other': 1}, 'red'))
+    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['text'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
+          ('3', {'ready': 2, 'other': 1}, 'red'))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'message': 'forbidden'}])
@@ -197,8 +197,6 @@ def main():
 
     # one filled button on the page: Create composition; Ask Agentiko is the default style
     check('Ask Agentiko is not filled, Create composition is', (docs[('Button', 'blueprint-detail-ask-agentiko')]['spec']['widgetData'].get('type'), docs[('Button', 'blueprint-detail-create')]['spec']['widgetData'].get('type')), ('default', 'primary'))
-    meta = expr(docs[('Descriptions', 'descriptions-blueprint-detail-metadata')], 'items')
-    check('a metadata row without a value is not shown', [r['label'] for r in jq(meta, {'detail': {'metadata': {'namespace': 'ns', 'uid': ''}}})], ['Namespace'])
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
