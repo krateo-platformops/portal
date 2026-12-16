@@ -344,24 +344,24 @@
   "Steps steps-composition-detail-architecture current": 2,
   "Steps steps-composition-detail-architecture items": [
     {
-      "eyebrow": "S1",
       "status": "finish",
-      "title": "repository-only"
+      "title": "Repository only",
+      "titleKey": "app.compositions.detail.state-repository-only"
     },
     {
-      "eyebrow": "S2",
       "status": "finish",
-      "title": "seeding"
+      "title": "Seeding the repository",
+      "titleKey": "app.compositions.detail.state-seeding"
     },
     {
-      "eyebrow": "S3",
       "status": "process",
-      "title": "committing"
+      "title": "Committing",
+      "titleKey": "app.compositions.detail.state-committing"
     },
     {
-      "eyebrow": "S4",
       "status": "wait",
-      "title": "change-request-open"
+      "title": "Change request open",
+      "titleKey": "app.compositions.detail.state-change-request-open"
     }
   ]
 }

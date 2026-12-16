@@ -666,12 +666,12 @@ def check_what_the_page_says(ctx):
             expect(f, f'{c}: all ready, so no step is active (current is past the last)',
                    current(c), len(steps(c)))
     # One step per level the composition uses: a level whose every node is absent was never entered.
-    expect(f, 'no pull request: steps', [(s['eyebrow'] + ' ' + s['title'], s['status']) for s in steps('demo-no-pull-request')],
-           [('S1 repository-only', 'finish'), ('S2 seeding', 'finish'), ('S3 committing', 'finish')])
+    expect(f, 'no pull request: steps', [(s['title'], s['status']) for s in steps('demo-no-pull-request')],
+           [('Repository only', 'finish'), ('Seeding the repository', 'finish'), ('Committing', 'finish')])
     expect(f, 'no pull request: level', (o['demo-no-pull-request']['level'], o['demo-no-pull-request']['state'],
            o['demo-no-pull-request']['allReady']), (2, 'committing', True))
-    expect(f, 'no source: steps', [(s['eyebrow'] + ' ' + s['title'], s['status']) for s in steps('v1b-no-source')],
-           [('S1 repository-only', 'finish'), ('S3 committing', 'process'), ('S4 change-request-open', 'wait')])
+    expect(f, 'no source: steps', [(s['title'], s['status']) for s in steps('v1b-no-source')],
+           [('Repository only', 'finish'), ('Committing', 'process'), ('Change request open', 'wait')])
     expect(f, 'no source: current indexes the steps drawn', current('v1b-no-source'), 1)
     expect(f, 'no source: where it is keeps the level\'s own number', rows('v1b-no-source')['State'], 'S3 · committing')
     # §7: what a caller who cannot read something sees. "Not readable with your access" is said

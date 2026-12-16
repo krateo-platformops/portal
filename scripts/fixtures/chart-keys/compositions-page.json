@@ -75,6 +75,12 @@
       "app.compositions.rollout.lagging",
       "app.compositions.rollout.resources-ready"
     ],
+    "Steps/steps-composition-detail-architecture items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding"
+    ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
     ]
