@@ -26,6 +26,15 @@ spec:
       expression: '${ .clusterNotice.title // "A cluster is Down" }'
     - forPath: description
       expression: '${ .clusterNotice.description // "" }'
+    {{/* The same two sentences by catalog key (clusterNotice emits the key and its values); the English above is the fallback. */}}
+    - forPath: titleKey
+      expression: '${ .clusterNotice.titleKey // "" }'
+    - forPath: titleParams
+      expression: '${ .clusterNotice.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ .clusterNotice.descriptionKey // "" }'
+    - forPath: descriptionParams
+      expression: '${ .clusterNotice.descriptionParams // {} }'
     - forPath: actions
       expression: '${ if (.clusterNotice.href // "") != "" then [ { resourceRefId: "open-cluster" } ] else [] end }'
   resourcesRefs:

@@ -294,9 +294,9 @@ spec:
     | (if $downNs != "" then "/clusters/" + $downNs + "/" + $selDown[0] else "" end) as $downHref
     | (if $nDown == 0 then { show: false, title: "", description: "", href: "" }
        elif $nDown == ($cAct | length) then
-         { show: true, href: $downHref, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
+         { show: true, href: $downHref, titleKey: "app.compositions.filter.cluster-down-title-only", descriptionKey: "app.compositions.filter.cluster-down-description-only", titleParams: { clusters: $downList, count: $nDown }, descriptionParams: { count: $nDown }, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
            description: (if $nDown == 1 then "Statuses below were copied before the cluster went down and may be out of date." else "Statuses below were copied before the clusters went down and may be out of date." end) }
-       else { show: true, href: $downHref, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
+       else { show: true, href: $downHref, titleKey: "app.compositions.filter.cluster-down-title-some", descriptionKey: "app.compositions.filter.cluster-down-description-some", titleParams: { clusters: $downList, count: $nDown }, descriptionParams: { count: $nDown }, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
               description: ("Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date.") } end) as $clusterNotice
     | ([ $base[] | select(.railState | compositionNeedsAttention) | . + { since: (stateAt | if . == "" then null else epoch end) } ]
        ) as $attn
