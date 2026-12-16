@@ -25,14 +25,20 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-note" } ] elif ($c == "failed" and (.first.failure.retries // null) != null) then [ { resourceRefId: "dashboard-fc-retry" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] }'
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-note" } ] elif ($c == "failed" and (.first.failure.retries // null) != null) then [ { resourceRefId: "dashboard-fc-retry" } ] elif ($c == "ready" and (.first.ro.address.url // "") != "") then [ { resourceRefId: "dashboard-fc-address" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] }'
   - forPath: justify
-    expression: '${ if (.first.card // "") == "creating" or ((.first.card // "") == "failed" and (.first.failure.retries // null) != null) then "space-between" else "flex-end" end }'
+    expression: '${ if (.first.card // "") == "creating" or ((.first.card // "") == "failed" and (.first.failure.retries // null) != null) or ((.first.card // "") == "ready" and (.first.ro.address.url // "") != "") then "space-between" else "flex-end" end }'
   resourcesRefs:
     items:
     - id: dashboard-fc-note
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-address
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-address
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

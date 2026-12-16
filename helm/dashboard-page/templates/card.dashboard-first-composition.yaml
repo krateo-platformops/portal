@@ -32,7 +32,7 @@ spec:
   - forPath: extraStatus
     expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (.first.ro.address // null) as $a | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else (if $a != null then [ { resourceRefId: "dashboard-fc-address-title" }, { resourceRefId: "dashboard-fc-address" } ] else [] end) end) + [ { resourceRefId: "dashboard-fc-foot" } ] }'
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + [ { resourceRefId: "dashboard-fc-foot" } ] }'
   resourcesRefs:
     items:
     - id: dashboard-fc-stages
@@ -62,18 +62,6 @@ spec:
     - id: dashboard-fc-said
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-said
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: dashboard-fc-address-title
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-fc-address-title
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: dashboard-fc-address
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-fc-address
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

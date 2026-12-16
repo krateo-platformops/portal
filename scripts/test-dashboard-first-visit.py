@@ -270,7 +270,7 @@ check('the stages go across (the widget takes them down on a phone)', named('Ste
 tt = resolved('Card', 'dashboard-fc-card', {'first': FIRST})
 check('the title is one line, a catalog message: name, kind and namespace (the age waits for a Card title that carries time tokens: only `extra` does)', (tt['titleKey'], tt['titleParams']),
       ('app.dashboard.fc.title', {'name': 'web', 'kind': 'WebApp', 'namespace': 'alex'}))
-check('ready: the address when it publishes one, never when it does not', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['address-title', 'address', 'foot'], ['foot']))
+check('ready: the card body is only the foot (the address sits on it)', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['foot'], ['foot']))
 check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
       [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
 check('its English fallback is true for every state (a literal cannot follow the state: lint-chart-keys keeps a keyed literal static)', [fc(c)['extra'] for c in ('creating', 'failed', 'ready')], ['Status'] * 3)
@@ -287,15 +287,16 @@ check('the failure sentence is a catalog key when the guide has one (the shared 
       ('app.shared.reason-composition.ready-false-install-failing', ''))
 check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
       ('Helm install failed · values do not match', 'Fix it.'))
+check('ready: the address is at the left of the foot line with Open composition at the right; without an address the button is alone at the right',
+      [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in foot('ready', **{})['items']], foot('ready')['justify'])] + [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], 'address': {'url': 'https://a.example.com'}}}})['items']], resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], 'address': {'url': 'https://a.example.com'}}}})['justify'])],
+      [(['actions'], 'flex-end'), (['address', 'actions'], 'space-between')])
 check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-address')['spec']['widgetData']['copyable'], txt('dashboard-fc-address', ro={'address': {'url': 'https://a.example.com'}})), (True, 'https://a.example.com'))
 acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
-check('actions: Open the address first when it opens (own label or the default), the composition\'s page, Agentiko\'s question while creating or stopped',
-      (acts('creating'), acts('failed'), acts('ready'), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open'}), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open orders'}), acts('ready', address={'url': 'http://a', 'open': False, 'label': 'Open'})),
-      (['open', 'ask-creating'], ['open', 'ask-failed'], ['open'], ['open-address', 'open'], ['open-address-labelled', 'open'], ['open']))
+check('actions: the composition\'s page, Agentiko\'s question while creating or stopped',
+      (acts('creating'), acts('failed'), acts('ready'), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open'})),
+      (['open', 'ask-creating'], ['open', 'ask-failed'], ['open'], ['open']))
 btn = lambda name: resolved('Button', name, {'first': {**FIRST, 'ro': {'address': {'url': 'https://a.example.com', 'label': 'Open orders'}}}})  # noqa: E731
-check('Open composition goes to its page; Open goes to its address; a blueprint\'s own label is shown as written',
-      (btn('dashboard-fc-open')['actions']['navigate'][0]['path'], btn('dashboard-fc-open-address')['actions']['navigate'][0]['path'], btn('dashboard-fc-open-address-labelled')['label'], 'labelKey' in named('Button', 'dashboard-fc-open-address-labelled')['spec']['widgetData']),
-      ('/compositions/alex/web', 'https://a.example.com', 'Open orders', False))
+check('Open composition goes to its page', btn('dashboard-fc-open')['actions']['navigate'][0]['path'], '/compositions/alex/web')
 for n in ('dashboard-fc-ask-creating', 'dashboard-fc-ask-failed'):
     w = btn(n)
     path = w['actions']['navigate'][0]['path']

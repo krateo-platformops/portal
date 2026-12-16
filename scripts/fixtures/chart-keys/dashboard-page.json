@@ -131,9 +131,6 @@
     "Button/dashboard-fc-open": {
       "label": "app.dashboard.first-composition.open"
     },
-    "Button/dashboard-fc-open-address": {
-      "label": "app.dashboard.first-composition.open-address"
-    },
     "Button/dashboard-guide-hide": {
       "label": "app.dashboard.guide.hide"
     },
@@ -239,9 +236,6 @@
     },
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
-    },
-    "Paragraph/dashboard-fc-address-title": {
-      "text": "app.dashboard.first-composition.address-title"
     },
     "Paragraph/dashboard-fc-failure": {
       "text": []
