@@ -1,0 +1,23 @@
+{{/* Centres the empty state's one action under its sentence (BP-1): a lone Button in the page Flex sits at the left edge. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-empty-action
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - buttons
+    justify: center
+    items:
+      - resourceRefId: blueprints-empty-marketplace
+  resourcesRefs:
+    items:
+      - id: blueprints-empty-marketplace
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprints-empty-marketplace
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

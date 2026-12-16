@@ -257,7 +257,7 @@ gs = other('search-page', 'RESTAction', 'global-search')
 cstep = next(st for st in gs['api'] if st['name'] == 'comps')
 comps_ = jq(cstep['filter'], {'comps': {'items': [vc]}})
 check('search: the comps step carries apiVersion and kind', [(c.get('av'), c.get('kind')) for c in comps_], [(INNER[0], INNER[1])])
-found = jq(gs['filter'], {'comps': comps_, 'compdefs': [], 'q': ''})
+found = jq(gs['filter'], {'comps': comps_, 'compdefs': [], 'q': 'redi', 'gateCompositions': True})
 check('search: a composition result links with its kind', [i['link'] for i in found['items'] if i['type'] == 'composition'], ['/compositions/ns/redi' + ROUTE_Q])
 
 # dashboard pinned: a pinned composition opens its own kind.
