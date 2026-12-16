@@ -154,7 +154,7 @@ def main():
     check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
     row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
-    check('the Status card is the whole row: the resource ratio is said once, the reconcile figures on the Activity tab', row, ['card-composition-detail-status'])
+    check('the status slot is the whole row (the Status card, or one sentence when the composition is simply fine): the resource ratio is said once, the reconcile figures on the Activity tab', row, ['composition-detail-status-slot'])
     relations = program(docs, 'Table', 'table-composition-detail-relations', 'dataSource')
     rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
     cell = lambda r, k: next(c for c in r if c['valueKey'] == k)
@@ -279,6 +279,17 @@ def main():
     check('control: converging keeps the headline', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
     check('control: a failed last change (Ready but Synced failing) keeps the headline that says it',
           heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-evidence', 'status-no-signal'])
+    # THE SLOT: a Ready composition that is simply fine is one sentence under the header with no card; anything else is the card.
+    slot = program(docs, 'Flex', 'composition-detail-status-slot', 'items')
+    sl = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in run(slot, d)]  # noqa: E731
+    fine = {'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}
+    check('slot: Ready, counted, all healthy, none unjudged: the evidence line and the incidents strip, no card', sl(fine), ['status-evidence', 'composition-incidents'])
+    check('control: a resource that is not healthy brings the card back', sl(dict(fine, healthyCount=2)), ['card-composition-detail-status'])
+    check('control: a resource nothing can judge brings the card back (the page must not claim health it did not read)', sl(dict(fine, noReadinessCount=1)), ['card-composition-detail-status'])
+    check('control: converging, failed, installing: the card', [sl(dict(fine, rollout={'phase': p, 'resources': {'ready': 3, 'total': 3}})) for p in ('converging', 'failed', 'installing')], [['card-composition-detail-status']] * 3)
+    check('control: Ready but the last change failed: the card', sl(dict(fine, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 3, 'total': 3}})), ['card-composition-detail-status'])
+    check('control: resources not counted (a remote composition, or total 0): the card', (sl(dict(fine, total=0, healthyCount=0)), sl({'rollout': {'phase': 'ready', 'resources': None}})), (['card-composition-detail-status'],) * 2)
+    check('control: a failed read never claims health: the card', sl(dict(fine, readFailed='failed')), ['card-composition-detail-status'])
     stg = lambda d: 'rollout-stages' in ids(items, d)  # noqa: E731
     check('card: stages only while something is under way or failed (not for a Ready composition)',
           (stg(dict(base, rollout={'phase': 'ready'})), stg(dict(base, rollout={'phase': 'converging'})), stg(dict(base, rollout={'phase': 'failed'})), stg(dict(base, rollout={'phase': 'installing'}))), (False, True, True, True))
