@@ -49,8 +49,10 @@
       "app.compositions.state.pending",
       "app.compositions.state.unknown",
       "app.compositions.stats.detail-degraded",
+      "app.compositions.stats.detail-drift",
       "app.compositions.stats.detail-kinds",
       "app.compositions.stats.detail-of",
+      "app.compositions.stats.detail-paused",
       "app.compositions.stats.detail-unread"
     ]
   },
