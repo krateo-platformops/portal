@@ -52,6 +52,21 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: commentsError
+    {{/* May the caller open the replies (create ZendeskRequestComments in the request's namespace)? Asked of the apiserver as the
+         caller. The button is withheld only on an explicit NO (the probe was evaluated and did not allow); a probe that was
+         skipped or failed leaves it drawn, and the apiserver still refuses a write the caller may not make. */}}
+    - name: mayReply
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select((.name | type) == "string" and (.namespace | type) == "string" and .name != "" and .namespace != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayReplyError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "{{ include "servicedesk.zendeskGroup" . }}", resource: "zendeskrequestcomments", verb: "create", namespace: .namespace, name: .name}}} | tojson }'
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
@@ -87,6 +102,7 @@ spec:
     | ((.comments // null) | if type == "array" then (.[0] // null) else . end
        | if type == "object" and ((.metadata.name // "") == $n) and $n != "" then . else null end) as $cobj
     | (($v.id // "") != "") as $hasId0
+    | (((.mayReply // null) | if type == "array" then (.[0] // {}) else (. // {}) end) | ((.status // null) as $st | ($st != null) and (($st.allowed // false) != true))) as $noReply
     | ($o.status.requester_id // null) as $requester
     | (if $found | not then { state: "none", items: [], hasMore: false }
        elif $cobj != null then
@@ -100,7 +116,7 @@ spec:
                                 created: (.created_at // ""), body: ((.body // "") | tostring | cap(4000)) } ] } end)
        elif ($cerr | test("could not find the requested resource|no matches for"; "i")) then { state: "unserved", items: [], hasMore: false }
        elif ($cerr | test("403|forbidden"; "i")) then { state: "denied", items: [], hasMore: false }
-       elif ($cerr | test("404|not found"; "i")) then { state: (if $hasId0 then "start" else "unfiled" end), items: [], hasMore: false }
+       elif ($cerr | test("404|not found"; "i")) then { state: (if $hasId0 then (if $noReply then "noreply" else "start" end) else "unfiled" end), items: [], hasMore: false }
        else { state: "unserved", items: [], hasMore: false } end) as $c_replies
     | (if $found then ((($o.metadata.annotations // {})["krateo.io/incident"] // "") | tostring | select(test("^[a-z0-9.-]+/[a-z0-9.-]+$")) // "") else "" end) as $incRef
     | ($v.state // "") as $state

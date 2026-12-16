@@ -112,6 +112,7 @@
         "app.service-desk.replies-denied.text",
         "app.service-desk.replies-loading.text",
         "app.service-desk.replies-none.text",
+        "app.service-desk.replies-noreply.text",
         "app.service-desk.replies-start.text",
         "app.service-desk.replies-unfiled.text",
         "app.service-desk.request.replies-cannot"

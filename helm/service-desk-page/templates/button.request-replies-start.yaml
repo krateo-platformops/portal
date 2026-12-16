@@ -34,7 +34,7 @@ spec:
       expression: >-
         ${ (.replyCreate // {}) as $c
         | { rest: [ { id: "show-replies", type: "rest", resourceRefId: "create-comments", headers: ["Content-Type: application/json"],
-                      payload: { apiVersion: ($c.apiVersion // ""), kind: "ZendeskRequestComments",
+                      payload: { apiVersion: "{{ include "servicedesk.zendeskCommentsAPIVersion" . }}", kind: "ZendeskRequestComments",
                                  metadata: { name: ($c.name // ""), namespace: ($c.namespace // "") },
                                  spec: { configurationRef: { name: ($c.configName // ""), namespace: ($c.configNamespace // "") }, request_id: ($c.requestId // 0) } },
                       successMessage: "Opening the replies from Zendesk. They appear here in a moment.", successMessageKey: "app.service-desk.replies-start.done",
@@ -46,7 +46,7 @@ spec:
     - iterator: '${ [ (.replyCreate // empty) ] }'
       template:
         id: create-comments
-        apiVersion: ${ .apiVersion }
+        apiVersion: {{ include "servicedesk.zendeskCommentsAPIVersion" . }}
         resource: zendeskrequestcomments
         name: ${ .name }
         namespace: ${ .namespace }

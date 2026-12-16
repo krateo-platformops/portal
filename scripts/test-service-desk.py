@@ -917,6 +917,25 @@ def check_request_page(chart):
     btn = widget(chart, 'Button', 'request-replies-start', out, ex2, 'replies start')
     body = btn['actions']['rest'][0]['payload']
     expect(f, 'replies: the POST body names the configuration and the Zendesk number', (body['kind'], body['spec']['request_id'], body['spec']['configurationRef']['name']), ('ZendeskRequestComments', 4821, 'zendesk-acme'))
+    # May the caller open the replies? Asked as the caller; the button is withheld only on an explicit NO.
+    probe = chart.get('RESTAction', 'zendesk-request')['spec']['api'][2]
+    pl = json.loads(tbi.jq(expr(probe['payload']), {'namespace': 'acme-retail', 'name': 'zr-p'}))
+    expect(f, 'the probe asks create on zendeskrequestcomments in the request\'s namespace, as the caller',
+           (probe['name'], 'userAccessFilter' in probe, 'endpointRef' in probe, pl['spec']['resourceAttributes']),
+           ('mayReply', False, False, {'group': 'zendesk.ogen.krateo.io', 'resource': 'zendeskrequestcomments', 'verb': 'create', 'namespace': 'acme-retail', 'name': 'zr-p'}))
+    nf = Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found'))
+    for label, may, want_state in [('explicit no', {'status': {'allowed': False}}, 'noreply'), ('yes', {'status': {'allowed': True}}, 'start'),
+                                   ('probe failed', None, 'start')]:
+        resp = {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf}
+        if may is not None:
+            resp['mayReply'] = may
+        o = resolve(chart, 'zendesk-request', resp, {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
+        expect(f, f'replies: not opened yet, the caller may open them: {label}', (o['replies']['state'], o['replyCreate'] is not None),
+               (want_state, want_state == 'start'))
+    o = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf, 'mayReply': {'status': {'allowed': False}}},
+                {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
+    card = widget(chart, 'Card', 'request-replies-card', o, {'name': 'zr-p', 'namespace': 'acme-retail'}, 'replies (noreply)')
+    expect(f, 'replies: a caller who may not open them gets the sentence and no button', [i['resourceRefId'] for i in card['items']], ['request-replies-text'])
     out, ex2 = rep(comments=Err(status(403, 'Forbidden', 'zendeskrequestcomments is forbidden')))
     expect(f, 'replies: refused', out['replies']['state'], 'denied')
     cobj = {'metadata': {'name': 'zr-p'}, 'status': {'has_more': True, 'comments': [
@@ -974,7 +993,7 @@ def check_request_read_is_gated_and_as_the_caller(chart):
     _, _, dialled = detail(chart, obj=None, name='', ns='')
     expect(f, 'no route params, nothing dialled (prewarm)', dialled, [])
     _, _, dialled = detail(chart, obj=zr('zr-a'))
-    expect(f, 'the two reads: the request, then its replies, both as the caller', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a', '/apis/zendesk.ogen.krateo.io/v1/namespaces/acme-retail/zendeskrequestcomments/zr-a'])
+    expect(f, 'the reads: the request, then its replies, both as the caller, then whether the caller may open the replies', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a', '/apis/zendesk.ogen.krateo.io/v1/namespaces/acme-retail/zendeskrequestcomments/zr-a', '/apis/authorization.k8s.io/v1/selfsubjectaccessreviews'])
     step = chart.get('RESTAction', 'zendesk-request')['spec']['api'][0]
     expect(f, 'a request is read with the caller\'s own credential', ('userAccessFilter' in step, 'endpointRef' in step), (False, False))
     for ra, res, ver in [('zendesk-requests', 'zendeskrequests', ZAPI), ('request-raise-context', 'zendeskrequestconfigurations', ZCFG)]:
