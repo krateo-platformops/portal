@@ -6,7 +6,7 @@
 {{/* reach that core-provider-agent / authn-agent held, expressed as a form. */}}
 {{/* */}}
 {{/* GROUPS IS THE DANGEROUS FIELD, and the reason this is an enum rather than free text. */}}
-{{/* Verified on krateo-057: ClusterRoleBinding/cluster-admin-binding-krateo-system binds */}}
+{{/* Verified on a live cluster: ClusterRoleBinding/cluster-admin-binding-krateo-system binds */}}
 {{/* Group/admins — as its ONLY subject — to ClusterRole/cluster-admin. So an account built by */}}
 {{/* copying the shape of the existing `admin` User (which carries groups: ["admins"]) silently */}}
 {{/* becomes a full cluster administrator. A free-text field would make that a typo away; the */}}
@@ -21,6 +21,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: settings-admins-binding
+    namespace: {{ $.Values.namespace }}
   widgetData:
     layout: vertical
     {{/* NO review page: it printed every value, the password included, in clear. The group a */}}
@@ -55,7 +58,6 @@ spec:
             labelKey: app.settings.user-fields.group-option-devs
           - value: admins
             label: "admins: full cluster administrator"
-            labelKey: app.settings.user-fields.group-option-admins
     schema:
       type: object
       required: [username, displayName, password]
@@ -98,8 +100,7 @@ spec:
           title: Group
           titleKey: app.settings.user-fields.group-title
           {{/* Each option states its actual effect, traced to a live ClusterRoleBinding. */}}
-          description: "Groups decide what this person can do. 'devs' can create compositions where that group is allowed to. 'admins' is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
-          descriptionKey: app.settings.user-fields.group-description
+          description: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
           {{/* The enum holds the bare group names. 'devs' and 'admins' are not read-only choices: admins is bound to
                ClusterRole cluster-admin, and what devs may do is whatever the install binds that group to (the
                help text says so without naming a namespace).
@@ -174,9 +175,7 @@ spec:
             display: true
           confirmation:
             title: Make this person a cluster administrator?
-            titleKey: app.settings.user-create.admin-confirm-title
-            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people's access. Give it only to someone who should administer the whole cluster.
-            messageKey: app.settings.user-create.admin-confirm-message
+            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.
             alert:
               type: warning
               message: You can take the access back later by removing the group from the user.
@@ -187,6 +186,33 @@ spec:
   widgetDataTemplate:
     - forPath: initialValues
       expression: '${ { group: "none" } }'
+    {{/* What the admins group means is read from the cluster (settings-admins-binding), not claimed: three states, bound to */}}
+    {{/* cluster-admin / not bound / could not be read. The literal beside each key is the English the catalog lacks. */}}
+    - forPath: actions.rest[1].confirmation.title
+      expression: >
+        ${ ({ bound: "Make this person a cluster administrator?" }[.state]) // "Make this person an administrator?" }
+    - forPath: actions.rest[1].confirmation.titleKey
+      expression: '${ .titleKey }'
+    - forPath: actions.rest[1].confirmation.message
+      expression: >
+        ${ ({ bound: "The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.",
+              notBound: "This person will administer the platform: they can read everything except credentials and make the changes the admin pages offer." }[.state])
+           // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it." }
+    - forPath: actions.rest[1].confirmation.messageKey
+      expression: '${ .dialogKey }'
+    - forPath: schema.properties.group.description
+      expression: >
+        ${ ({ bound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster.",
+              notBound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” can administer the platform: read everything except credentials and make the changes the admin pages offer." }[.state])
+           // "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” gives administrator access; we couldn’t check how far it reaches on this installation." }
+    - forPath: schema.properties.group.descriptionKey
+      expression: '${ .helpKey }'
+    - forPath: optionLabels[0].options[2].label
+      expression: >
+        ${ ({ bound: "admins: full cluster administrator",
+              notBound: "admins: administer the platform" }[.state]) // "admins: administrator access" }
+    - forPath: optionLabels[0].options[2].labelKey
+      expression: '${ .optionKey }'
   resourcesRefs:
     items:
       - id: create-secret

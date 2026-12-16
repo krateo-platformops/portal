@@ -162,7 +162,7 @@ def check_admins_group_asks_a_second_confirmation():
     """Choosing the admins group submits through `submit-admin`, the same two writes behind a confirmation
     that states the consequence; every other option keeps `submit`, which carries no confirmation."""
     f = []
-    w = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
+    w = form_for(bindings_of(CRB_BOUND))['spec']['widgetData']
     options = w['schema']['properties']['group']['enum']
     admins = [o for o in options if o == 'admins']
     expect(f, 'the enum holds bare group names', options, ['none', 'devs', 'admins'])
@@ -180,6 +180,52 @@ def check_admins_group_asks_a_second_confirmation():
     expect(f, 'it states the consequence', 'cluster-admin' in conf.get('message', ''), True)
     expect(f, 'both write the same things', acts['submit']['ops'], acts['submit-admin']['ops'])
     expect(f, 'and both refs exist', sorted(o['resourceRefId'] for o in acts['submit-admin']['ops']), ['create-secret', 'create-user'])
+    return f
+
+
+CRB_BOUND = [{'metadata': {'name': 'x'}, 'roleRef': {'kind': 'ClusterRole', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'User', 'name': 'admin'}, {'kind': 'Group', 'name': 'admins'}]}]
+CRB_OTHER = [{'metadata': {'name': 'a'}, 'roleRef': {'kind': 'ClusterRole', 'name': 'view'}, 'subjects': [{'kind': 'Group', 'name': 'admins'}]},
+             {'metadata': {'name': 'b'}, 'roleRef': {'kind': 'ClusterRole', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'Group', 'name': 'devs'}, {'kind': 'User', 'name': 'admins'}]},
+             {'metadata': {'name': 'c'}, 'roleRef': {'kind': 'Role', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'Group', 'name': 'admins'}]}]
+ADMINS_RA = 'settings-admins-binding'
+
+
+def bindings_of(items):
+    return tbi.resolve(CHART, ADMINS_RA, {'bindings': {'items': items}}, {})
+
+
+def form_for(out):
+    return tbi.resolved_widget(CHART, 'Form', 'settings-user-create', out, {}, 'settings-user-create (admins binding)')
+
+
+def check_admins_words_follow_the_cluster():
+    """What the admins group means is READ from the cluster: bound to ClusterRole cluster-admin (today's words), not bound (what the
+    admins-read/admins-write roles give: read everything except credentials, the changes the admin pages offer) or could not be read
+    (neutral). The dialog, the Group help and the option label all follow; the decision is on roleRef and a Group subject, not on a name."""
+    f = []
+    unread = tbi.resolve(CHART, ADMINS_RA, {'bindingsError': {'code': 403}}, {})
+    odd = tbi.resolve(CHART, ADMINS_RA, {'bindings': {'items': 'nope'}}, {})
+    cases = (('bound', bindings_of(CRB_BOUND)), ('notBound', bindings_of(CRB_OTHER)), ('notBound', bindings_of([])), ('unread', unread), ('unread', odd))
+    expect(f, 'the state from the bindings: bound; not bound (wrong role, wrong subject, a Role); empty list; denied; odd shape', [c[1]['state'] for c in cases],
+           ['bound', 'notBound', 'notBound', 'unread', 'unread'])
+    want = {
+        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'admins: full cluster administrator',
+                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description'),
+        'notBound': ('Make this person an administrator?', 'This person will administer the platform: they can read everything except credentials and make the changes the admin pages offer.',
+                     'admins: administer the platform', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
+                     'app.settings.user-fields.group-option-admins-scoped', 'app.settings.user-fields.group-description-scoped'),
+        'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'admins: administrator access', 'app.settings.user-create.admin-confirm-title-platform',
+                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins-unknown', 'app.settings.user-fields.group-description-unknown')}
+    for state, out in (cases[0], cases[1], cases[3]):
+        w = form_for(out)['spec']['widgetData']
+        c = {a['id']: a for a in w['actions']['rest']}['submit-admin']['confirmation']
+        opt = {o['name']: o['options'] for o in w['optionLabels']}['group'][2]
+        g = w['schema']['properties']['group']
+        t, m, o, tk, mk, ok, hk = want[state]
+        expect(f, f'{state}: the dialog title, message and keys', (c['title'], m in c['message'], c['titleKey'], c['messageKey']), (t, True, tk, mk))
+        expect(f, f'{state}: the option label and its key', (opt['label'], opt['labelKey']), (o, ok))
+        expect(f, f'{state}: the Group help follows, and claims cluster-admin only when bound', (g['descriptionKey'], ('cluster-admin' in g['description'])), (hk, state == 'bound'))
+        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster administrator' in o), (state == 'bound', state == 'bound'))
     return f
 
 
@@ -244,7 +290,8 @@ def check_columns_have_floors_not_fixed_widths():
 
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
-          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation]
+          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
+          check_admins_words_follow_the_cluster]
 
 
 def main():
