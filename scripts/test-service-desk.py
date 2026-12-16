@@ -835,7 +835,7 @@ def check_request_page(chart):
     d, ex, _ = detail(chart, obj)
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filed)')
     expect(f, 'filed: sections', ids(root['items']),
-           ['request-detail-header', 'request-detail-pills', 'request-detail-facts', 'request-asked-card', 'request-timeline-card', 'request-replies-card'])
+           ['request-detail-header', 'request-detail-pills', 'request-detail-facts', 'request-detail-summary', 'request-replies-card'])
     head = widget(chart, 'PageHeader', 'request-detail-header', d, ex, 'detail header (filed)')
     expect(f, 'title is the subject', head['title'], 'Composition authn-crd shows children pending')
     expect(f, 'subtitle gives the Zendesk number and when it was filed, a time the browser writes', (head['subtitleKey'], head['subtitleParams']),
@@ -858,7 +858,7 @@ def check_request_page(chart):
     d, ex, _ = detail(chart, zr('zr-a', conditions=[]))
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filing)')
     expect(f, 'filing: the alert, then the rest', ids(root['items']),
-           ['request-detail-header', 'request-detail-pills', 'request-detail-alert', 'request-detail-facts', 'request-asked-card', 'request-timeline-card', 'request-replies-card'])
+           ['request-detail-header', 'request-detail-pills', 'request-detail-alert', 'request-detail-facts', 'request-detail-summary', 'request-replies-card'])
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (filing)')
     expect(f, 'filing: says reload, and does not say the state again (the pill does)',
            (al['type'], d['alert']['title'], 'Filing' in d['alert']['title'] or 'Filing' in d['alert']['description']), ('info', 'Reload in a moment to see its Zendesk number', False))
