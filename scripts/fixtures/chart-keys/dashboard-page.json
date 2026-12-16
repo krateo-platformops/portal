@@ -4,6 +4,14 @@
     "Listy/dashboard-recent-list dataSource": [
       "app.dashboard.recent.change"
     ],
+    "Form/dashboard-customize-form initialValues": [
+      "app.dashboard.capacity.title",
+      "app.dashboard.customize-fields.section-stats",
+      "app.dashboard.guide.title",
+      "app.dashboard.health.title",
+      "app.dashboard.recent.title",
+      "app.dashboard.tenants.title"
+    ],
     "Listy/dashboard-returning-recent-list dataSource": [
       "app.dashboard.returning.change-in",
       "app.dashboard.returning.change-named",
