@@ -110,9 +110,9 @@ def check_shown_for_open_and_verifying_only(chart):
     out, w = resolve(chart, incident('pend-1', spec_reanalysis={'feedback': ''}), 'pending')
     expect(f, 'a waiting request hides it', 'incident-detail-reanalyze' in actions(w), False)
     out, w = resolve(chart, incident('ord-1'), 'order')
-    expect(f, 'Diagnose and Close in view, Re-run analysis and Discard under "⋯"',
+    expect(f, 'Ask Agentiko, Re-run analysis and Close in view, only Delete incident under "⋯"',
            ([i['resourceRefId'] for i in w['incident-detail-actions']['items']], [i['resourceRefId'] for i in w['incident-detail-more']['items']]),
-           (['incident-detail-diagnose', 'incident-detail-close', 'incident-detail-more'], ['incident-detail-reanalyze', 'incident-detail-discard']))
+           (['incident-detail-diagnose', 'incident-detail-reanalyze', 'incident-detail-close', 'incident-detail-more'], ['incident-detail-discard']))
     return f
 
 
