@@ -2126,6 +2126,23 @@ jobs:
   # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
   # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
   # job. Add a job to this workflow and it MUST be added to `needs:` below: scripts/lint-ci-wiring.py fails otherwise.
+  # The Marketplace registries feature installs with the rights of a fresh installation: the ClusterRole of the published core-provider chart
+  # (version in scripts/test-registry-install-rights.sh) is applied on a throwaway kind cluster and the feature's Roles and bindings are created
+  # as the controller's service account, with an empty and with a set credentialsNamespace.
+  registry-install-rights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: The chart installs with the rights of a fresh installation
+        run: bash scripts/test-registry-install-rights.sh
+
   lint-result:
     if: always()
     needs:
@@ -2174,6 +2191,7 @@ jobs:
       - controller-render-draft
       - public-pages
       - access-requests-page
+      - registry-install-rights
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
