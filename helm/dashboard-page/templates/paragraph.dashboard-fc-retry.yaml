@@ -12,11 +12,11 @@ spec:
     name: dashboard-guide
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: Install retried.
-    textKey: app.dashboard.fc.retried
+    text: Attempts so far.
+    textKey: app.dashboard.fc.attempts
     type: secondary
   widgetDataTemplate:
   - forPath: textParams
-    expression: '${ .first.failure.retries.lineParams // {} }'
+    expression: '${ { count: (.first.failure.retries.count // 0) } }'
   resourcesRefs:
     items: []

@@ -675,7 +675,9 @@ def _():
         check(f'gate {g} denied: the source is not listed', [s['key'] for s in out['sources']].count(STAGE_KEY[g]), 0)
     out = inbox(gates={g: False for g in GATES})
     got = page(out)
-    check('no page open: only the calm line, saying why', got['body'], ['dashboard-quiet'])
+    check('no page open: nothing under the row (nobody knows whether something needs them, so no calm line)', got['body'], [])
+    check('no page open: the card is left out and the side column takes the row', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [('dashboard-side', 24)])
+    check('a page open: the card and the side column', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], [('dashboard-needs-list', 16), ('dashboard-side', 8)])
     check('no page open: the sentence', got['quiet'],
           'None of the pages this inbox reads (Incidents, Alerts, Agents, Platform review, Compositions) is open to you.')
     check('no page open: the prompt asks about access', got['ask'][1].startswith('None of the pages behind my Dashboard inbox'), True)
