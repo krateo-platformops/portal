@@ -192,6 +192,25 @@ check('unavailable is still NotReady',
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
       [('ReadyUnknown', 'gray')])
+check('drift (Ready, not Synced) reads Ready beside a NotSynced pill: the one Status column carries it',
+      pills([{'reason': 'Available', 'status': 'True', 'type': 'Ready'}, {'reason': 'ReconcileError', 'status': 'False', 'type': 'Synced'}], 'drift'),
+      [('Ready', 'green'), ('NotSynced', 'red')])
+
+
+def type_keys(conditions, rail='healthy'):
+    one = dict(row, conditions=conditions, railState=rail)
+    got = jq(source, {'filtered': [one], 'list': [one]})[0]
+    return [(p['type'], p.get('typeKey')) for p in json.loads(next(c for c in got if c['valueKey'] == 'status')['stringValue'])]
+
+
+# Table condition tags name their catalog key (frontend #1282, typeKey) so a page in another language does not show Ready, Synced, NotReady in English.
+check('every pill of a healthy row names its catalog key', type_keys([{'reason': 'Available', 'status': 'True', 'type': 'Ready'}, {'reason': 'ReconcileSuccess', 'status': 'True', 'type': 'Synced'}]),
+      [('Ready', 'app.compositions.rollout.ready'), ('Synced', 'app.compositions.condition.synced')])
+check('failed, paused, deleting and unknown pills name theirs',
+      [type_keys([{'reason': 'Unavailable', 'status': 'False', 'type': 'Ready'}], 'failed'), type_keys(PAUSED, 'paused'),
+       type_keys([{'reason': 'Deleting', 'status': 'False', 'type': 'Ready'}], 'pending'), type_keys([{'reason': 'Anything', 'status': 'Unknown', 'type': 'Ready'}], 'pending')],
+      [[('NotReady', 'app.compositions.rollout.not-ready')], [('Paused', 'app.compositions.rollout.paused')], [('Deleting', 'app.compositions.rollout.deleting')],
+       [('ReadyUnknown', 'app.compositions.rollout.unknown')]])
 check('children forbidden reads Failed, red, in the reconcile tag',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
       [('ReadyUnknown', 'gray')])

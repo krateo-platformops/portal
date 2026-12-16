@@ -95,8 +95,20 @@
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.cluster.this-platform",
+      "app.compositions.condition.creating",
+      "app.compositions.condition.not-synced",
+      "app.compositions.condition.synced",
+      "app.compositions.condition.synced-unknown",
+      "app.compositions.condition.unhealthy",
+      "app.compositions.rollout.deleting",
       "app.compositions.rollout.not-ready",
-      "app.compositions.table.owner-not-recorded"
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.pending",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.unknown",
+      "app.compositions.state.degraded",
+      "app.compositions.table.owner-not-recorded",
+      "app.compositions.table.owner-not-recorded-tooltip"
     ]
   },
   "fields": {
