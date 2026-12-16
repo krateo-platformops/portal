@@ -480,6 +480,8 @@ def check_cluster_filter_and_chips():
     card = {c['name']: c for c in fleet({'status': 'all', 'cluster': 'prod-us'})['rows']}['us-ledger']
     expect(f, 'a card on a Down cluster: the reason by key with the cluster, the footer names it Down', (card['descriptionKey'], card['descriptionParams'], card['footParams']['placement'], card['footParams']['cluster']),
            ('app.compositions.card.cluster-down-reason', {'cluster': 'prod-us'}, 'down', 'prod-us'))
+    healthy = {c['name']: c for c in fleet({'status': 'all'})['rows']}['eu-pay']
+    expect(f, 'a card on a healthy cluster: it is named, with no empty parentheses', (healthy['footParams']['placement'], healthy['footParams']['cluster'], healthy['footParams']['label']), ('named', 'prod-eu', ''))
     expect(f, 'the cluster chips are keyed (All, This platform)', [(c['label'], c.get('labelKey')) for c in fleet({'status': 'all', 'cluster': 'prod-us'})['clusterChips']][:2],
            [('All', 'app.compositions.cluster.all'), ('This platform', 'app.compositions.cluster.this-platform')])
     expect(f, '?cluster=prod-us', names(fleet({'status': 'all', 'cluster': 'prod-us'})), ['us-checkout', 'us-ledger'])

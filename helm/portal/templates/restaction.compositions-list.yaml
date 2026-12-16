@@ -373,7 +373,7 @@ spec:
                   {{/* The same line by catalog key, its values apart: the namespace, where it runs, the state and the moment (a time token, shown in the reader's own time). */}}
                   footKey: "app.compositions.card.foot",
                   footParams: { namespace: .ns,
-                                placement: (if .cluster != "" and (.clusterHub | not) then (if .clusterDown then "down" else "named" end) else "none" end),
+                                placement: (if .cluster != "" and (.clusterHub | not) then (if .clusterDown then "down" elif .placeShow then "placed" else "named" end) else "none" end),
                                 cluster: (.cluster // ""), label: (if .placeShow then .placeLabel else "" end),
                                 state: (if (.railState | IN("healthy", "pending")) or $atRaw == "" then "created" else .railState end),
                                 at: ("{moment:" + (if (.railState | IN("healthy", "pending")) or $atRaw == "" then (.ts // "") else $atRaw end) + "}"),
