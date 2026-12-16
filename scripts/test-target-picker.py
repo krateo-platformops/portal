@@ -180,9 +180,9 @@ def check_fleet_offers_only_what_can_take_a_deployment(chart):
     expect(f, 'the notice title and each paragraph name catalog keys with their words as params', (w['titleKey'], w['titleParams'], [(p['textKey'], p['textParams']) for p in w['paragraphs']]), (
         'app.shared.target-health.notice-excluded-title', {'n': 4}, [
             ('app.shared.target-health.why-unprobed', {'name': 'edge-milan'}),
-            ('app.shared.target-health.why-below-version', {'name': 'lab-35', 'version': 'v1.35.5'}),
-            ('app.shared.target-health.why-below', {'name': 'lab-reason'}),
-            ('app.shared.target-health.why-down', {'name': 'prod-us', 'hasReason': 'yes', 'reasonCode': 'Unreachable', 'reasonText': 'Unreachable'})]))
+            ('app.shared.target-health.why-below-version', {'name': 'lab-35', 'version': 'v1.35.5', 'floor': '1.36'}),
+            ('app.shared.target-health.why-below', {'name': 'lab-reason', 'floor': '1.36'}),
+            ('app.shared.target-health.why-down', {'name': 'prod-us', 'hasReason': 'yes', 'reasonCode': 'Unreachable', 'reasonText': 'Unreachable', 'floor': '1.36'})]))
     props = out['schemaSpec']['properties']
     expect(f, 'every field of the form names its title and help as catalog keys', (props['name']['titleKey'], props['name']['descriptionKey'], props['clusters']['titleKey'], props['clusters']['descriptionKey'],
            props['chart']['titleKey'], props['chart']['descriptionKey'], [props['chart']['properties'][k]['titleKey'] for k in ('url', 'repo', 'version')]),
