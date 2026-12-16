@@ -34,6 +34,15 @@
   frontend resolves in the viewer's language, falling back to `group`. Like labelKey it is read ONLY where the root
   has a `nav-group`: a key with no group would invent a heading for an entry that has none.
 
+  ONE ENTRY PER PATH, in the menu and in the routes. The Menu turns every item into both an entry and a route, so two page
+  roots declaring the same `nav-path` (one in the platform's namespace and a copy in each tenant's) showed the entry once each
+  and opened whichever the router met first. The choice is made HERE, once, so the two can never disagree: among the roots
+  that declare a path, a platform page wins over a tenant's copy (a tenant's namespace is one carrying the Namespace label
+  krateo.io/tenant: "true"; a namespace this answer could not see the label of ranks between them), then the lower nav-order,
+  then the namespace and the name. A tenant who can read only their own copy keeps it, because the pages are listed as the caller:
+  a copy they cannot read is not in `.pages` at all. The order the namespaces were listed in does not change the result. Two
+  platform pages on one path are decided by nav-order and name; scripts/lint-nav-unique-path.py refuses that in the shipped charts.
+
   IT ALSO EMITS `refs`, AND THAT IS LOAD-BEARING TWICE. `$roots` is bound BEFORE the slug and alias
   fan-out, so refs are one-per-page-root: an alias cannot produce a duplicate. menu.sidebar-nav feeds it to resourcesRefsTemplate, which
   lands in status.resourcesRefs.items[] — the edge snowplow re-derives `allowed` on per identity,
@@ -161,7 +170,10 @@ spec:
       continueOnError: true
       errorKey: namespacesError
       {{/* The sandbox is dropped HERE, before the iterator fans out — see the header. */}}
-      filter: '[ .namespaces.items[]? | .metadata.name | select(. != {{ $sandbox | quote }}) ]'
+      {{/* Each namespace is { name, tenant }: tenant is the Namespace label krateo.io/tenant being exactly "true" (set only by the platform's
+           onboarding policy or an admin, so a tenant cannot claim it). The label is read here, by snowplow's own account, and not by the caller:
+           whoever may list pages in a namespace gets its label with it. */}}
+      filter: '[ .namespaces.items[]? | select(.metadata.name != {{ $sandbox | quote }}) | { name: .metadata.name, tenant: (((.metadata.labels // {})["krateo.io/tenant"] // "") == "true") } ]'
     {{/* One namespaced LIST per discovered namespace, dialled AS THE CALLER (no userAccessFilter, */}}
     {{/* no endpointRef). The iterator is also the input gate (scripts/lint-ra-paths.py): it can */}}
     {{/* never yield an element without a namespace, so the path is never half-built. */}}
@@ -177,7 +189,7 @@ spec:
       dependsOn:
         name: namespaces
         iterator: >-
-          [ ((.namespaces // []) | if length > 0 then . else ["{{ $ns }}"] end)[]
+          [ ((.namespaces // []) | if length > 0 then map(.name) else ["{{ $ns }}"] end)[]
             | { ns: . } | select(.ns != "") ]
       path: ${ "/apis/widgets.templates.krateo.io/v1beta1/namespaces/" + .ns + "/flexes" }
       verb: GET
@@ -256,6 +268,7 @@ spec:
     | ( [ ((.badges // []) | if type == "array" then . else [.] end)[] | select(type == "object")
           | { key: ((.metadata.namespace // "") + "/" + (.metadata.name // "")), value: (.status.count // null) }
           | select((.value | type) == "number" and .value >= 0) ] | from_entries ) as $counts
+    | ( [ (.namespaces // [])[] | { key: .name, value: .tenant } ] | from_entries ) as $tenants
     | ( [ $roots[]
       | (.metadata.annotations // {}) as $a
       | (.metadata.name) as $root
@@ -263,10 +276,11 @@ spec:
       | (.metadata.name | sub("^page-"; "")) as $slug
       | ( ($groupOrder | index($a["krateo.io/nav-group"] // null)) // (if ($a["krateo.io/nav-group"] // "") != "" then ($groupOrder | length) else (($groupOrder | length) + 1) end) ) as $rank
       | ((($a["krateo.io/nav-order"] // "100") | tonumber) + ($rank * 1000)) as $ord
+      | ( [ (if ($tenants | has($rootNs)) then (if $tenants[$rootNs] then 2 else 0 end) else 1 end), ((($a["krateo.io/nav-order"] // "100") | tonumber)), $rootNs, .metadata.name ] ) as $pick
       | ((($a["krateo.io/nav-link-only"] // "") == "true") as $linkOnly
       | ( (if $linkOnly
-             then { path: $a["krateo.io/nav-path"], page: $slug, order: $ord, linkOnly: true }
-             else { path: $a["krateo.io/nav-path"], page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root }
+             then { path: $a["krateo.io/nav-path"], page: $slug, order: $ord, linkOnly: true, _rank: $pick }
+             else { path: $a["krateo.io/nav-path"], page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root, _rank: $pick, _ref: { id: $root, name: $root, namespace: $rootNs } }
                   + (if ($a["krateo.io/nav-home"] // "") == "true" then { home: true } else {} end)
            end)
           + (if $a["krateo.io/nav-label"] then { label: $a["krateo.io/nav-label"] } else {} end)
@@ -279,10 +293,9 @@ spec:
           + (if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"] then { groupKey: $a["krateo.io/nav-group-key"] } else {} end) ),
         ( if $linkOnly then empty
           else ( ($a["krateo.io/nav-alias"] // "") | split(",")[] | select(length > 0)
-                 | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root } )
+                 | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root, _rank: $pick, _ref: { id: $root, name: $root, namespace: $rootNs } } )
           end ))
     ] ) as $entries
-    | { items: ( $entries | unique | sort_by(.order) ),
-        refs:  ( [ $roots[]
-                    | select((((.metadata.annotations // {})["krateo.io/nav-link-only"]) // "") != "true")
-                    | { id: .metadata.name, name: .metadata.name, namespace: .metadata.namespace } ] | unique ) }
+    | ( $entries | group_by([.path, (.linkOnly // false)]) | map(min_by(._rank)) ) as $chosen
+    | { items: ( $chosen | map(del(._rank, ._ref)) | unique | sort_by(.order) ),
+        refs:  ( [ $chosen[] | ._ref | select(. != null) ] | unique ) }
