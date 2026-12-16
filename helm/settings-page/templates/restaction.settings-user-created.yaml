@@ -28,5 +28,5 @@ spec:
     | { username: $n,
         state: $state,
         name: (if $u != null and (($u.spec.displayName // "") | length) > 0 then $u.spec.displayName else $n end),
-        titleKey: ({ found: "app.settings.user-created.title", forbidden: "app.settings.user-created.title-forbidden", missing: "app.settings.user-created.title-missing" }[$state] // "app.settings.user-created.title-unread"),
+        titleKey: ({ found: "app.settings.user-created.title", forbidden: "app.settings.user-created.title-unread", missing: "app.settings.user-created.title-missing" }[$state] // "app.settings.user-created.title-unread"),
         subtitleKey: ({ found: "app.settings.user-created.next", forbidden: "app.settings.user-created.forbidden", missing: "app.settings.user-created.missing" }[$state] // "app.settings.user-created.unread") }
