@@ -188,10 +188,13 @@ spec:
                         else (($pick | length) | tostring) + " blueprints you can create from" end),
               {{/* The same sentence by catalog key, with the values its message takes: the Paragraph shows the viewer's
                    language when the catalog has the key, `summary` otherwise. */}}
-              summaryKey: (if $readError != "" and ($all | length) == 0 then "app.blueprints.wizard.count-unreadable"
+              summaryKey: (if $readError != "" and ($all | length) == 0 then (if ((.compdefsError // null) | readCauseSlug) == "denied" then "app.blueprints.wizard.count-unreadable-denied" else "app.blueprints.wizard.count-unreadable" end)
                            elif ($pick | length) == 0 then (if $q != "" then "app.blueprints.wizard.count-no-match" else "app.blueprints.wizard.count-none" end)
                            else "app.blueprints.wizard.count" end),
-              summaryParams: (if $readError != "" and ($all | length) == 0 then { error: $readError }
+              {{/* The class of the failure ("access was denied", ...): a fixed fragment, never the backend's words. It goes in a
+                   Details disclosure under the sentence, so the sentence itself carries no value. */}}
+              summaryDetail: (if $readError != "" and ($all | length) == 0 then $readError else "" end),
+              summaryParams: (if $readError != "" and ($all | length) == 0 then {}
                               elif ($pick | length) == 0 then (if $q != "" then { q: ((.q // "") | tostring | cap(60)) } else {} end)
                               else { count: ($pick | length) } end),
               askHref: ("/compositions/new?" + qs([["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)]]) + "ask=" + (

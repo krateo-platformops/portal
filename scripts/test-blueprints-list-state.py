@@ -151,7 +151,7 @@ def main():
         {'metadata': {'name': 'wait', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing'}]})
     check('tiles: Create only when Ready', [(r['name'], r['creatable'], r['notCreatable']) for r in rows], [('ok', 'true', 'false'), ('bad', 'false', 'true'), ('wait', 'false', 'true')])
     acts = grid['spec']['widgetData']['itemTemplate']['rowActions']
-    check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
+    check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create composition', False), ('Not ready', True), ('Not ready', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable', 'readyCodeStatus': 'False'},

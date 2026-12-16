@@ -797,6 +797,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprints-contract.py
+          python3 scripts/test-compositions-new.py
 
   # /blueprints/onboard, step 1 (Register) over the chart's own jq: the pin is the render service's digest only, an unresolvable or
   # private chart registers nothing, Register writes exactly the record (registered.by is the caller's username unchanged), and the page

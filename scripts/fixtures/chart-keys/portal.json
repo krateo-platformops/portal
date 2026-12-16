@@ -9,6 +9,7 @@
       "app.blueprints.wizard.count-no-match",
       "app.blueprints.wizard.count-none",
       "app.blueprints.wizard.count-unreadable",
+      "app.blueprints.wizard.count-unreadable-denied",
       "app.blueprints.wizard.platform-note"
     ],
     "RESTAction/compositions-list": [
