@@ -22,6 +22,7 @@ spec:
       label: 'Your drafts ({count})'
       catalogKey: app.alerts.header.drafts
     size: middle
+    type: default
     clickActionId: open-drafts
     actions:
       navigate:

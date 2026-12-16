@@ -134,7 +134,7 @@ def check_figures():
     f = []
     out = resolve({})
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert behind it', 'not-evaluated'),
+           [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
             ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', '', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
     # The colour and the border are the data's (portal.tileDefs): the Listy reads `color` with no
     # map and `highlight`, so only a figure above 0 that counts something wrong stands out.
@@ -162,7 +162,7 @@ def check_figures():
            {('', 'could not be read', 'orange', True)})
     para = w('Paragraph', 'alerts-empty', failed)
     expect(f, 'alerts unread: said, as a warning', (para['text'], para['type']),
-           ('The alerts could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
+           ('The alerts can’t be read right now.', 'warning'))
     return f
 
 

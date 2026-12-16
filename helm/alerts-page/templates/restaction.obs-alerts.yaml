@@ -8,7 +8,7 @@
                alerts, in any state, with an unresolved incident; nothing when the incidents could not be
                read). Absent, it is alert: the page opens on what is firing. Read case-insensitively;
                a value that is no state matches nothing, and the chips are still drawn so the reader
-               can pick another. An alert with no HyperDX alert behind it is not-evaluated, whatever
+               can pick another. An alert with no HyperDX alert linked is not-evaluated, whatever
                .status.state says;
        range   24h, 7d (absent) or 30d: the window of the incidents-opened chart and of "Most
                incidents";
@@ -146,7 +146,7 @@ spec:
         interval: (.spec.interval // ""),
         thresholdType: (.spec.thresholdType // ""),
         state: (.status.state // "PENDING"),
-        # An Alert with no HyperDX alert behind it is evaluated by nothing, whatever .status.state
+        # An Alert with no HyperDX alert linked is evaluated by nothing, whatever .status.state
         # last said: it was just created, HyperDX refused it, or the provider released a shared one.
         evaluated: (((.status.hyperdxAlertId) // "") != ""),
         paused: (((.metadata.annotations // {})["krateo.io/paused"] // "") == "true"),
@@ -191,12 +191,13 @@ spec:
     | ((.alertsError // null) | errCause) as $err
     | ($err != "") as $failed
     | ((.alertsError // null) | errCause) as $readCause
+    | ((.alertsError // null) | readCauseSlug) as $readSlug
     | ($keys | map(. as $k | { key: $k, value: ([ $rows[] | select(.stateKey == $k) ] | length) }) | from_entries + { all: ($rows | length) }) as $counts
     | ([ $rows[] | select((.openIncidents // 0) > 0) ]) as $withOpen
     # Each tile routes as its chip does (href, every other param kept).
-    | [ { title: "Firing", titleKey: "app.alerts.state.firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.alert > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "alert", route: href("alert"; $range; $tableView) },
-        { title: "Not evaluated", titleKey: "app.alerts.state.not-evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), detail: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), detailKey: (if $counts["not-evaluated"] > 0 then "app.alerts.stats.detail-not-evaluated" else null end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
-        { title: "Pending", titleKey: "app.alerts.state.pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), detail: (if $counts.pending > 0 then "not decided yet" else "" end), detailKey: (if $counts.pending > 0 then "app.alerts.stats.detail-pending" else null end), tone: "pending", route: href("pending"; $range; $tableView) },
+    | [ { title: "Firing", titleKey: "app.alerts.stats.title-firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.alert > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "alert", route: href("alert"; $range; $tableView) },
+        { title: "Not evaluated", titleKey: "app.alerts.stats.title-not-evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert linked" else "" end), detail: (if $counts["not-evaluated"] > 0 then "no HyperDX alert linked" else "" end), detailKey: (if $counts["not-evaluated"] > 0 then "app.alerts.stats.detail-not-evaluated" else null end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
+        { title: "Pending", titleKey: "app.alerts.stats.title-pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), detail: (if $counts.pending > 0 then "not decided yet" else "" end), detailKey: (if $counts.pending > 0 then "app.alerts.stats.detail-pending" else null end), tone: "pending", route: href("pending"; $range; $tableView) },
         { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: "", detail: "", tone: "ok", route: href("ok"; $range; $tableView) },
         (if $incidentsFailed then { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: "", caption: "the incidents could not be read", detail: "the incidents could not be read", detailKey: "app.alerts.stats.detail-incidents-unread", tone: "unread", route: "" }
          else (([ $withOpen[] | .openIncidents ] | add // 0) as $n | { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: ($withOpen | length | tostring),
@@ -272,8 +273,10 @@ spec:
         topIncidents: (if $incidentsFailed then [] else $topIncidents end),
         incidentsFailed: $incidentsFailed,
         failed: $failed,
+        emptyKey: (if $failed then (if $readSlug == "denied" then "app.alerts.empty.read-denied" else "app.alerts.empty.read-failed" end) else "" end),
         readError: $err,
         readCause: $readCause,
+        readSlug: $readSlug,
         projects: $projects,
         # False only when the namespaces the caller may create alerts in were read and there are none.
         canCreate: (($in.createNamespacesError // null) != null or (($in.createNamespaces // []) | length) > 0),

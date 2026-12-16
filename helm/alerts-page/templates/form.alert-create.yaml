@@ -36,7 +36,7 @@ spec:
          `{field}` placeholders and ICU select over the form's values; `{interval_duration}` is the interval in words). The words of thresholdType are the detail page's ("Fires
          when"). The text is the English fallback; the catalog entry is the key's. */}}
     preview:
-      sentence: 'Fires when {where} has {thresholdType, select, above {at least} above_exclusive {more than} below {less than} below_or_equal {at most} equal {exactly} not_equal {anything but} other {a threshold of}} {threshold}, checked every {interval_duration}. A firing alert opens an incident.'
+      sentence: 'Fires when {thresholdType, select, above {at least {threshold}} above_exclusive {more than {threshold}} below {less than {threshold}} below_or_equal {at most {threshold}} equal {exactly {threshold}} not_equal {anything but {threshold}} between {between {threshold} and {thresholdMax}} not_between {outside {threshold} to {thresholdMax}} other {a threshold of {threshold}}} {source, select, traces {spans} other {log lines}} match {where} within {interval_duration}. A firing alert opens an incident.'
       catalogKey: app.alerts.create.preview
     {{/* Save draft: persists the CURRENT field values un-validated to the BROWSER (localStorage) so */}}
     {{/* an incomplete form survives a reload with NO backend persistence. Keyed by __owner (seeded */}}
@@ -49,6 +49,7 @@ spec:
     fieldLayout:
       - fields: [__alert_name__, __alert_namespace__]
       - fields: [displayName]
+      - fields: [where]
       - fields: [interval, threshold]
       - fields: [severity]
     buttonConfig:

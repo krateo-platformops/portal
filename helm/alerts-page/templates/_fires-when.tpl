@@ -41,4 +41,36 @@ def firesWhenOf:
        | $subject + (if $iw == null then "" else " over " + $iw.span end) + " is " + $cmp + $windows
      end);
   
+# The same rule as the parameters of the catalog message app.alerts.detail.fires-when (the page's language), beside the English
+# sentence above: the words are the catalog's, the numbers and names are the alert's. `valueKey` + `valueParams` for a Descriptions item.
+def firesWhenKeyed:
+  (.spec // {}) as $sp
+  | (($sp.where // "") | tostring) as $where
+  | (($sp.interval // "") | tostring) as $interval
+  | (if $interval == "" then null else ($interval | capture("^(?<n>[0-9]+)(?<u>[smhd])$")? // null) end) as $m
+  | ($sp.aggregation // "value") as $aggRaw
+  | ($sp.thresholdType // "above") as $tt
+  | { valueKey: "app.alerts.detail.fires-when",
+      valueParams: {
+        subject: (if ($sp.metricRef.name // "") != "" then "metric" elif ($sp.value // "") != "" then "value" elif $where == "" then "count" else "match" end),
+        rows: (if ($sp.source // "logs") == "traces" then "spans" else "logs" end),
+        agg: (if (["avg", "max", "min", "sum", "p95", "increase"] | index($aggRaw)) != null then $aggRaw else "other" end),
+        agg_raw: ($aggRaw | tostring),
+        metric: ($sp.metricRef.name // ""),
+        share: (if ($sp.ratio // null) != null then "yes" else "no" end),
+        per: (if (($sp.groupBy // []) | length) > 0 then ($sp.groupBy | join(", ")) else "none" end),
+        span_unit: (if $interval == "" then "none" elif $m == null then "raw" else $m.u end),
+        span_n: (if $m == null then 0 else ($m.n | tonumber) end),
+        span_raw: $interval,
+        cmp: (if (["above", "above_exclusive", "below", "below_or_equal", "equal", "not_equal", "between", "not_between"] | index($tt)) != null then $tt else "other" end),
+        cmp_raw: ($tt | tostring),
+        t: ($sp.threshold | num),
+        tmax: ($sp.thresholdMax | num),
+        windows: (($sp.consecutiveWindows // 1) | if . > 1 then . else 1 end) } };
+# "every 5 minutes" as parameters of app.alerts.detail.every.
+def everyKeyed:
+  (if type == "string" then (capture("^(?<n>[0-9]+)(?<u>[smhd])$")? // null) else null end) as $m
+  | { valueKey: "app.alerts.detail.every",
+      valueParams: (if $m == null then { unit: "raw", n: 0, raw: tostring } else { unit: $m.u, n: ($m.n | tonumber), raw: "" } end) };
+
 {{- end -}}

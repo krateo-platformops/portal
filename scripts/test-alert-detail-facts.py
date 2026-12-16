@@ -195,7 +195,7 @@ def main():
 
     # 7. The header's state pill and Paused pill carry catalog keys.
     tags = template(next(x['expression'] for x in get(docs, 'PageHeader', 'alert-detail-page-header')['spec']['widgetDataTemplate'] if x['forPath'] == 'tags'))
-    for label, color, want in [('Alert', 'red', 'app.alerts.detail.tag-alert'), ('Pending', 'orange', 'app.alerts.state.pending'), ('OK', 'green', 'app.alerts.state.ok'), ('Not evaluated', 'gray', 'app.alerts.state.not-evaluated')]:
+    for label, color, want in [('Firing', 'red', 'app.alerts.state.firing'), ('Pending', 'orange', 'app.alerts.state.pending'), ('OK', 'green', 'app.alerts.state.ok'), ('Not evaluated', 'gray', 'app.alerts.state.not-evaluated')]:
         got = jq(tags, {'stateLabel': label, 'stateColor': color})
         if got[0].get('labelKey') != want or got[0]['label'] != label:
             f.append(f'the {label} pill: {got}')

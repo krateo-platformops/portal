@@ -107,7 +107,7 @@ def main():
     cases = [
         ('no alert at all', dict(failed=False, total=0, matched=0, q=''), [chips, 'alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services']),
         ('no alert matches the search', dict(failed=False, total=0, matched=0, q='zzz'), [chips, 'alerts-empty']),
-        ('the read failed', dict(failed=True, total=0, matched=0, q=''), [chips, 'alerts-empty']),
+        ('the read failed', dict(failed=True, total=0, matched=0, q=''), ['alerts-empty']),
         ('none in this state', dict(failed=False, total=4, matched=0, q=''), [chips, 'alerts-empty']),
         ('alerts to list', dict(failed=False, total=4, matched=2, q='', view=''), [chips, 'alerts-cards']),
     ]

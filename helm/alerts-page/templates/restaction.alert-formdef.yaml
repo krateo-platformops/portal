@@ -97,7 +97,7 @@ spec:
           | .properties = ({
               __alert_name__:      { type: "string", title: "Name", description: "Lowercase letters, numbers and dashes. It cannot be changed once the alert is created." },
               __alert_namespace__: { type: "string", title: "Namespace", description: "Where the alert is created. Only namespaces you can create alerts in are listed.", enum: $nsOpts, default: $nsDefault }
-            } + (.properties // {}))
+            } + (.properties // {} | if .source then .source.default = (.source.default // "logs") else . end))
           | .required = (["__alert_name__", "__alert_namespace__"] + (.required // []))),
         propertiesToHide: [],
         initialValues: { __owner: $draftKey },

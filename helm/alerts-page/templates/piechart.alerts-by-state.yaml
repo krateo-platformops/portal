@@ -22,6 +22,19 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: Firing
+      label: Firing
+      labelKey: app.alerts.state.firing
+    - value: Not evaluated
+      label: Not evaluated
+      labelKey: app.alerts.state.not-evaluated
+    - value: Pending
+      label: Pending
+      labelKey: app.alerts.state.pending
+    - value: OK
+      label: OK
+      labelKey: app.alerts.state.ok
     height: 180
     data: []
   widgetDataTemplate:

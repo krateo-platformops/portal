@@ -169,8 +169,8 @@ spec:
        else null end) as $runWarning
     # ... and whether its latest incident's analysis went wrong.
     | (if $rep == null or $repNoAnalysis or ($rep.state // "") == "Analyzing" or $repProduced then null
-       elif $repFailed then { title: "The latest analysis failed", text: "Open its incident in the Incidents tab to see the error." }
-       else { title: "The latest analysis produced no result", text: "Open its incident in the Incidents tab." } end) as $analysisWarning
+       elif $repFailed then { title: "The latest analysis failed", titleKey: "app.alerts.detail.analysis-failed", route: $rep.route }
+       else { title: "The latest analysis produced no result", titleKey: "app.alerts.detail.analysis-empty", route: $rep.route } end) as $analysisWarning
     # An incident no model analyses is information, not a failure (incidents-page's
     # incident-no-analysis words): a line in the Details card, under the description.
     | (if $repNoAnalysis | not then ""
@@ -239,7 +239,7 @@ spec:
         # (transitional). "OK" kept verbatim — the literal HyperDX state word. An alert with no
         # HyperDX alert behind it reads "Not evaluated" in gray, as in the table, whatever its last
         # mirrored state: the warning above Details says why.
-        stateLabel: (if $haid == "" then "Not evaluated" else ($state | if . == "ALERT" then "Alert" elif . == "PENDING" then "Pending" else . end) end),
+        stateLabel: (if $haid == "" then "Not evaluated" else ($state | if . == "ALERT" then "Firing" elif . == "PENDING" then "Pending" else . end) end),
         stateColor: (if $haid == "" then "gray" else ($state | if . == "ALERT" then "red" elif . == "PENDING" then "orange" elif . == "OK" then "green" else "gray" end) end),
         hyperdxAlertId: $haid,
         hyperdxDashboardId: $hdid,
@@ -261,10 +261,10 @@ spec:
         # it is in its state, and whether it opens incidents. A fact with nothing to say is left out;
         # the time is ISO, written by the browser (`format: ago`, as the incidents table's).
         detailsMd: $detailsMd,
-        facts: ([ { label: "Watches", labelKey: "app.alerts.detail.fact-watches", value: $watchesText },
-                  (if $firesWhen != "" then { label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } else empty end),
+        facts: ([ ({ label: "Watches", labelKey: "app.alerts.detail.fact-watches", value: $watchesText } + { valueKey: "app.alerts.detail.watches", valueParams: { kind: (if ($sp.metricRef.name // "") != "" then "metric" elif $where == "" then "all" else "where" end), signal: ($signal | ascii_downcase | if . == "logs" or . == "metric" or . == "traces" or . == "logvalue" or . == "tracevalue" then . else "other" end), signal_raw: ($signal | ascii_downcase), name: ($sp.metricRef.name // ""), where: $where } }),
+                  (if $firesWhen != "" then ({ label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } + (.alert // {} | firesWhenKeyed)) else empty end),
                   (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } else empty end),
-                  (if $iw != null then { label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } else empty end),
+                  (if $iw != null then ({ label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } + ($interval | everyKeyed)) else empty end),
                   (if $observed != "" then { label: "Last checked", labelKey: "app.alerts.detail.fact-last-checked", value: $observed, format: "ago" } else empty end),
                   (if $since != "" then ({ ALERT: { label: "Firing since", labelKey: "app.alerts.detail.fact-firing-since" },
                                            PENDING: { label: "Pending since", labelKey: "app.alerts.detail.fact-pending-since" },
@@ -274,10 +274,11 @@ spec:
         analysisWarning: $analysisWarning,
         # The Incidents tab: every unresolved incident, then the five latest ended ones, newest first
         # within each; # is the incident's number among the alert's incidents.
-        incidents: ($open + $ended[0:5] | map({ name, namespace, cause, state, when, route,
+        incidents: ($open + $ended[0:5] | map({ name, namespace, cause, state, stateKey: ({ Open: "app.incidents.state-word.open", Analyzing: "app.incidents.state-word.analyzing", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[.state] // null), when, route,
                                                  number: (if .place == null then "" else (.place | tostring) end) })),
         incidentsOpen: ($open | length),
         incidentsTab: ("Incidents" + (if ($open | length) > 0 then " · " + ($open | length | tostring) + " open" else "" end)),
+        analysisRoute: ($analysisWarning.route // ""),
         # Why the Console card has no HyperDX link, said instead of the card disappearing: "url" when no console address is
         # configured, "id" when HyperDX holds no alert or dashboard for this alert; "" when there is a link.
         consoleNone: (if $console == "" then "url" elif ($haid == "" and $hdid == "") then "id" else "" end),

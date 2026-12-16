@@ -100,16 +100,16 @@ def main():
     text = prev.get('sentence', '')
     if not text or prev.get('catalogKey') != 'app.alerts.create.preview':
         f.append(f'the create form has no keyed preview: {prev}')
-    outside = re.sub(r'\{thresholdType, select,(?:[^{}]|\{[^{}]*\})*\}', '{thresholdType}', text)
-    fields = set(re.findall(r'\{(\w+)\}', outside))
-    if not fields <= {'where', 'thresholdType', 'threshold', 'interval_duration'}:
+    # every argument name: a plain {x} or the head of a select ({x, select, ...})
+    fields = set(re.findall(r'\{(\w+)(?:\}|,)', text)) - {'spans'}  # `spans` is a select branch's own word
+    if not fields <= {'where', 'thresholdType', 'threshold', 'thresholdMax', 'source', 'interval_duration'}:
         f.append(f'the preview names fields the form does not have: {sorted(fields)}')
     detail = get(docs, 'RESTAction', 'alert-detail')['spec']['filter']
     m = re.search(r'\(\{ (above: "at least ".*?)\}\[\$tt\]\)', detail, re.S)
     words = dict(re.findall(r'(\w+): "([^"]*?) ?"', m.group(1))) if m else {}
     if len(words) < 6:
         f.append(f'could not read the detail page\'s comparison words: {words}')
-    sel = dict(re.findall(r'(\w+) \{([^{}]*)\}', text.split('thresholdType, select,', 1)[1])) if 'thresholdType, select,' in text else {}
+    sel = dict(re.findall(r'(\w+) \{([a-z ]+?) \{\w+\}', text.split('thresholdType, select,', 1)[1])) if 'thresholdType, select,' in text else {}
     for tt, w in words.items():
         if sel.get(tt) != w:
             f.append(f'preview says {sel.get(tt)!r} for {tt}, the detail page says {w!r}')

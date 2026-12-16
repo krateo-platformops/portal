@@ -197,9 +197,9 @@ def check_detail_pill():
     f = []
     ra = CH.get('RESTAction', 'alert-detail')
     ex = {'name': 'x', 'namespace': 'krateo-system'}
-    for a, want in ((alert('x', 'OK'), [{'label': 'OK', 'color': 'green'}]),
-                    (alert('x', 'ALERT', paused=True), [{'label': 'Alert', 'color': 'red'}, {'label': 'Paused', 'color': 'gray'}]),
-                    (alert('x', 'OK', synced=False), [{'label': 'Not evaluated', 'color': 'gray'}])):
+    for a, want in ((alert('x', 'OK'), [{'label': 'OK', 'color': 'green', 'labelKey': 'app.alerts.state.ok'}]),
+                    (alert('x', 'ALERT', paused=True), [{'label': 'Firing', 'color': 'red', 'labelKey': 'app.alerts.state.firing'}, {'label': 'Paused', 'labelKey': 'app.alerts.detail.tag-paused', 'color': 'gray'}]),
+                    (alert('x', 'OK', synced=False), [{'label': 'Not evaluated', 'color': 'gray', 'labelKey': 'app.alerts.state.not-evaluated'}])):
         out = tbi.jq(ra['spec']['filter'], dict(ex, alert=a, incidents={'items': []}))
         got = tbi.resolved_widget(CH, 'PageHeader', 'alert-detail-page-header', out, ex, 'detail header')['spec']['widgetData']['tags']
         expect(f, f'detail pill ({a["status"]})', got, want)

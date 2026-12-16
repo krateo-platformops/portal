@@ -25,6 +25,25 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: Logs
+      label: Logs
+      labelKey: app.alerts.signal.logs
+    - value: Metric
+      label: Metric
+      labelKey: app.alerts.signal.metric
+    - value: Traces
+      label: Traces
+      labelKey: app.alerts.signal.traces
+    - value: LogValue
+      label: Log values
+      labelKey: app.alerts.signal.log-value
+    - value: TraceValue
+      label: Trace values
+      labelKey: app.alerts.signal.trace-value
+    - value: Unknown
+      label: Unknown
+      labelKey: app.alerts.signal.unknown
     height: 180
     data: []
   widgetDataTemplate:
