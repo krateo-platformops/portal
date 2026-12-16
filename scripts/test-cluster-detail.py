@@ -908,7 +908,7 @@ def check_controls_follow_the_authorizer(chart):
     out, _ = run(chart, targets, cds, comps)
     hd = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', out, ex(), 'header')
     expect(f, 'the pill and the second line', (hd['tags'], hd['subtitle'], hd['title']),
-           ([{'label': 'Down', 'color': 'red'}], f'krateo-system · Down since {{moment:{ts(14 * 60)}}}', 'prod-us'))
+           ([{'label': 'Down', 'color': 'red', 'labelKey': 'app.clusters.tile.title-down'}], f'krateo-system · Down since {{moment:{ts(14 * 60)}}}', 'prod-us'))
     for kind, name in (('Button', 'cluster-detail-edit'), ('Button', 'cluster-detail-retire'), ('Button', 'cluster-detail-ask-agentiko')):
         widget_data(chart, kind, name, out, ex(), f'{name}')
     retire = chart.get('Button', 'cluster-detail-retire')['spec']['widgetData']
