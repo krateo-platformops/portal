@@ -200,7 +200,7 @@ def form_for(out):
 
 def check_admins_words_follow_the_cluster():
     """What the admins group means is READ from the cluster: bound to ClusterRole cluster-admin (today's words), not bound (what the
-    admins-read/admins-write roles give: read everything except credentials, the changes the admin pages offer) or could not be read
+    platform grants it: the page says only that it is not full administrator, never what it can read) or could not be read
     (neutral). The dialog, the Group help and the option label all follow; the decision is on roleRef and a Group subject, not on a name."""
     f = []
     unread = tbi.resolve(CHART, ADMINS_RA, {'bindingsError': {'code': 403}}, {})
@@ -211,8 +211,8 @@ def check_admins_words_follow_the_cluster():
     want = {
         'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Full cluster administrator, bound to ClusterRole cluster-admin.',
                   'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins-description', 'app.settings.user-fields.group-description'),
-        'notBound': ('Make this person an administrator?', 'This person will administer the platform: they can read everything except credentials and make the changes the admin pages offer.',
-                     'Administers the platform: reads everything except credentials', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
+        'notBound': ('Make this person an administrator?', 'On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group.',
+                     'Not full administrator on this platform', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
                      'app.settings.user-fields.group-option-admins-description-scoped', 'app.settings.user-fields.group-description-scoped'),
         'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'Administrator access. How far it reaches could not be checked', 'app.settings.user-create.admin-confirm-title-platform',
                    'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins-description-unknown', 'app.settings.user-fields.group-description-unknown')}
