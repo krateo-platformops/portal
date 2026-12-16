@@ -188,6 +188,7 @@ spec:
     {{- include "portal.reasonActionsDefs" . | nindent 4 }}
     {{- include "portal.installRecoveryDefs" . | nindent 4 }}
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "dashboard.reasonKeyDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{- include "portal.guideStepsDefs" . | nindent 4 }}
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
@@ -261,7 +262,7 @@ spec:
     | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
          | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
-             ro: ($o | compositionRollout(null)), failure: ($o | compositionFailure) } ]
+             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end) } ]
        | sort_by(.ts) | reverse) as $rolls
     {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
     {{/* The resource-aware rollout of the newest composition (resources ready N of M, and the first workload short of its replicas): the focus uses it when it IS that composition. */}}

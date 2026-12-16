@@ -18,5 +18,7 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .first.failure.sentence // "" }'
+  - forPath: textKey
+    expression: '${ .first.failure.sentenceKey // "" }'
   resourcesRefs:
     items: []
