@@ -35,6 +35,7 @@ spec:
     - alerts
     - descriptions
     - cards
+    - rows
     - results
     vertical: true
     gap: middle
@@ -47,7 +48,7 @@ spec:
         + (if (.found // false) then
              [ { resourceRefId: "request-detail-pills" } ]
              + (if (.alert.show // false) then [ { resourceRefId: "request-detail-alert" } ] else [] end)
-             + [ { resourceRefId: "request-detail-facts" }, { resourceRefId: "request-asked-card" }, { resourceRefId: "request-timeline-card" } ]
+             + [ { resourceRefId: "request-detail-facts" }, { resourceRefId: "request-detail-summary" } ]
              + (if (.showReplies // false) then [ { resourceRefId: "request-replies-card" } ] else [] end)
            else [ { resourceRefId: "request-detail-unavailable" } ] end) }
   resourcesRefs:
@@ -76,17 +77,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: descriptions
       verb: GET
-    - id: request-timeline-card
+    - id: request-detail-summary
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: request-timeline-card
+      name: request-detail-summary
       namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: request-asked-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: request-asked-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: rows
       verb: GET
     - id: request-replies-card
       apiVersion: widgets.templates.krateo.io/v1beta1
