@@ -111,16 +111,16 @@ def main():
             data['from'] = frm
         return jq(ra, data).get('cancelTo')
 
-    check('no ?from: the blueprints list', cancel(None), '/blueprints')
+    check('no ?from: the wizard\'s parent route, the Compositions list', cancel(None), '/compositions')
     for frm in ('/blueprints/krateo-system/shop', '/compositions', '/compositions?kind=Shop&status=all', '/marketplace/shop'):
         check(f'an in-app path is honoured: {frm}', cancel(frm), frm)
     for frm in ('//evil.example/x', 'https://evil.example', 'javascript:alert(1)', '/a b', '/a\\b', '', '/', '/' + 'a' * 600, 'compositions'):
-        check(f'refused, back to the list: {frm[:30]!r}', cancel(frm), '/blueprints')
+        check(f'refused, back to the wizard\'s parent route: {frm[:30]!r}', cancel(frm), '/compositions')
 
     form = docs[('Form', 'blueprint-create')]
     check('the form is keyed by ?from', 'from' in form['spec']['keyExtras'], True)
-    check('Cancel navigates to cancelTo, falling back to the list', (jq(expr(form, 'buttonConfig.secondary.navigateTo'), {'cancelTo': '/compositions'}), jq(expr(form, 'buttonConfig.secondary.navigateTo'), {})), ('/compositions', '/blueprints'))
-    check('Cancel is still a Cancel with a static fallback', form['spec']['widgetData']['buttonConfig']['secondary']['navigateTo'], '/blueprints')
+    check('Cancel navigates to cancelTo, falling back to the parent route', (jq(expr(form, 'buttonConfig.secondary.navigateTo'), {'cancelTo': '/blueprints'}), jq(expr(form, 'buttonConfig.secondary.navigateTo'), {})), ('/blueprints', '/compositions'))
+    check('Cancel is still a Cancel with a static fallback', form['spec']['widgetData']['buttonConfig']['secondary']['navigateTo'], '/compositions')
     create = docs[('Button', 'blueprint-detail-create')]
     path = jq(expr(create, 'actions'), {'namespace': 'krateo-system', 'name': 'shop'})['navigate'][0]['path']
     check('the blueprint page Create names itself', path, '/compositions/new/krateo-system/shop?from=%2Fblueprints%2Fkrateo-system%2Fshop')

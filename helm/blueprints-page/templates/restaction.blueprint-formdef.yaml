@@ -387,7 +387,7 @@ spec:
         createNamespace: ($nsDefault // ""),
         # WHERE CANCEL GOES (CMP-2): back to where the person started. The page they came from names itself in ?from (the blueprint page's
         # Create does); only an in-app path is honoured (one slash, then a path: never //host, a scheme, a space or a backslash), anything
-        # else is the blueprints list, which is where this form was always cancelled to.
-        cancelTo: ((.from // "") | tostring | if test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512) then . else "/blueprints" end)
+        # else is the wizard's parent route, the Compositions list (/compositions/new/{namespace}/{name} lives under it).
+        cancelTo: ((.from // "") | tostring | if test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512) then . else "/compositions" end)
       }
       end
