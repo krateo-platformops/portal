@@ -571,3 +571,32 @@ spec:
       name: runtime-theme
       resource: themes
       verb: GET
+
+# A4: a purpose beside what the button is about ("Ask Agentiko to diagnose") is allowed.
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata: {name: ok-ask-purpose}
+spec:
+  widgetData:
+    label: Ask Agentiko to diagnose
+    intent: agentiko
+    clickActionId: ask
+    actions:
+      navigate:
+        - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}
+
+# A4: a canned prompt (type: default) says its own question.
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata: {name: ok-ask-prompt}
+spec:
+  widgetData:
+    label: What does this page show?
+    intent: agentiko
+    type: default
+    clickActionId: ask
+    actions:
+      navigate:
+        - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}
