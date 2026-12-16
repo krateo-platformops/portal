@@ -1,0 +1,32 @@
+{{/* "New alert" in the empty state (ALR-2): the same target and the same gate as the header's (button.alerts-new). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-new
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: obs-alerts
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: New alert
+    labelKey: app.alerts.header.new
+    icon: fa-plus
+    type: primary
+    size: middle
+    disabledReason: You cannot create alerts in any namespace. Ask an admin for access.
+    disabledReasonKey: app.alerts.header.new-denied
+    clickActionId: new-alert
+    actions:
+      navigate:
+        - id: new-alert
+          type: navigate
+          path: /alerts/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .canCreate == false }'
+  resourcesRefs:
+    items: []
