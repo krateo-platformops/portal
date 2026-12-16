@@ -10,8 +10,8 @@ spec:
   keyExtras: [name, run, step, url, version]
   widgetData:
     status: info
-    title: Every installed blueprint is onboarded.
-    titleKey: app.blueprint-onboarding.start.none
+    title: Every installed blueprint is onboarded
+    titleKey: app.blueprint-onboarding.start.none-title
     subTitle: Paste a chart URL below to onboard one that is not installed.
     subTitleKey: app.blueprint-onboarding.start.none-detail
   resourcesRefs:

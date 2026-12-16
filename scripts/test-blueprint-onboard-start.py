@@ -143,8 +143,10 @@ def main():
     check('all onboarded: no rows, not "unread"', (state([inst('a')], ['a'])['start']['count'], state([inst('a')], ['a'])['start']['unread']), (0, False))
     check('installed list unreadable: unread, no rows', (state(None, ['a'], startInstalledError=[{'code': 403}])['start']['unread'], state(None, [], startInstalledError=[{'code': 403}])['start']['rows']), (True, []))
     check('records unreadable: unread, never everything "not onboarded"', (state([inst('a')], None, startRecordsError=[{'code': 403}])['start']['unread'], state([inst('a')], None, startRecordsError=[{'code': 403}])['start']['count']), (True, 0))
-    check('three criteria, each with its field', [c['source'] for c in s['criteria']],
-          ['blueprint-record-<name>: validated.*', 'blueprint-rollout: last-test, tested-digest', 'blueprint-record-<name>: approved.by'])
+    check('three criteria, each with a catalog key and no internal source name', [(c['titleKey'], 'source' in c) for c in s['criteria']],
+          [('app.blueprint-onboarding.start.crit-validated', False), ('app.blueprint-onboarding.start.crit-sandbox', False), ('app.blueprint-onboarding.start.crit-second', False)])
+    check('a row says Ready or Not ready by catalog key', sorted({(r['state'], r['stateKey']) for r in state([inst('a'), inst('b', ready='False')], [])['start']['rows']}), [('Not ready', 'app.blueprints.notready.label'), ('Ready', 'app.blueprints.ready.label')])
+    check('denied only when the read was refused', [state(None, [], startInstalledError=[{'code': c}])['start']['denied'] for c in (403, 500)], [True, False])
     check('not shown with a name or a url', (state([inst('a')], [], {'name': 'a'})['start']['show'], state([inst('a')], [], {'url': 'oci://x/y', 'version': '1'})['start']['show']), (False, False))
 
     page = docs[('Flex', 'page-blueprint-onboard')]
@@ -158,6 +160,9 @@ def main():
     cm = lambda out: [i['resourceRefId'] for i in jq(expr(card, 'items'), out)]
     check('the card draws the list, the none sentence or the unread sentence', (cm(state([inst('a')], [])), cm(state([inst('a')], ['a'])), cm(state(None, [], startInstalledError=[{'code': 403}]))),
           (['blueprint-start-list'], ['blueprint-start-none'], ['blueprint-start-unread']))
+    check('a failed read that was not a refusal offers Retry, not "ask an administrator"', cm(state(None, [], startInstalledError=[{'code': 500}])), ['blueprint-start-unread-retry', 'blueprint-start-retry'])
+    ex = lambda out: jq(expr(card, 'extraKey'), out)
+    check('no count when nothing was read', (ex(state(None, [], startInstalledError=[{'code': 403}])), ex(state([inst('a')], []))), ('', 'app.blueprint-onboarding.start.installed-count'))
     lst = docs[('Listy', 'blueprint-start-list')]['spec']['widgetData']
     check('Onboard opens the page with the chart in the address', (lst['actions']['navigate'][0]['path'], lst['itemTemplate']['rowActions'][0]['visibleWhenKey']),
           ('/blueprints/onboard?name=${name}&url=${url}&version=${version}', 'onboardable'))

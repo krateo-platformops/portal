@@ -20,6 +20,8 @@ spec:
       secondaryText: '{state}'
       secondaryTextAsTag: true
       subSecondaryText: '{detail}'
+      subSecondaryTextKeyField: detailKey
+      secondaryTextKeyField: stateKey
       color:
         value: '{color}'
         map:
@@ -30,7 +32,7 @@ spec:
         - actionId: onboard
           label: Onboard
           labelKey: app.blueprint-onboarding.start.onboard
-          type: primary
+          type: default
           visibleWhenKey: onboardable
     actions:
       navigate:

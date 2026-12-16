@@ -9,7 +9,28 @@
       "app.blueprint-onboarding.start.crit-validated",
       "app.blueprint-onboarding.start.crit-validated-detail",
       "app.blueprint-onboarding.start.not-oci",
-      "app.blueprint-onboarding.start.port-443"
+      "app.blueprint-onboarding.start.port-443",
+      "app.blueprints.notready.label",
+      "app.blueprints.ready.label"
+    ],
+    "Steps/blueprint-onboard-rail items": [
+      "app.blueprint-onboarding.approve.title",
+      "app.blueprint-onboarding.rail.approve-description",
+      "app.blueprint-onboarding.rail.expose",
+      "app.blueprint-onboarding.rail.expose-description",
+      "app.blueprint-onboarding.rail.register",
+      "app.blueprint-onboarding.rail.register-description",
+      "app.blueprint-onboarding.rail.register-failed",
+      "app.blueprint-onboarding.rail.register-input",
+      "app.blueprint-onboarding.rail.sandbox-description",
+      "app.blueprint-onboarding.rail.step-1",
+      "app.blueprint-onboarding.rail.step-2",
+      "app.blueprint-onboarding.rail.step-3",
+      "app.blueprint-onboarding.rail.step-4",
+      "app.blueprint-onboarding.rail.step-5",
+      "app.blueprint-onboarding.rail.validate",
+      "app.blueprint-onboarding.rail.validate-description",
+      "app.blueprint-onboarding.sandbox.title"
     ]
   },
   "fields": {
@@ -97,6 +118,9 @@
     "Button/blueprint-onboard-continue-validate": {
       "label": "app.blueprint-onboarding.register.continue"
     },
+    "Button/blueprint-start-retry": {
+      "label": "app.common.action.retry"
+    },
     "Button/blueprint-validate-again": {
       "label": "app.blueprint-onboarding.validate.again"
     },
@@ -116,7 +140,9 @@
       "title": "app.blueprint-onboarding.start.gives-title"
     },
     "Card/blueprint-start-installed": {
-      "extra": "app.blueprint-onboarding.start.installed-count",
+      "extra": [
+        "app.blueprint-onboarding.start.installed-count"
+      ],
       "title": "app.blueprint-onboarding.start.installed-title"
     },
     "Descriptions/blueprint-approve-checks": {
@@ -180,11 +206,15 @@
     },
     "Result/blueprint-start-none": {
       "subTitle": "app.blueprint-onboarding.start.none-detail",
-      "title": "app.blueprint-onboarding.start.none"
+      "title": "app.blueprint-onboarding.start.none-title"
     },
     "Result/blueprint-start-unread": {
       "subTitle": "app.blueprint-onboarding.start.unread-detail",
-      "title": "app.blueprint-onboarding.start.unread"
+      "title": "app.blueprint-onboarding.start.unread-title"
+    },
+    "Result/blueprint-start-unread-retry": {
+      "subTitle": "app.blueprint-onboarding.start.unread-retry-detail",
+      "title": "app.blueprint-onboarding.start.unread-title"
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].description": "app.blueprint-onboarding.rail.register-description",
@@ -204,5 +234,9 @@
       "items[4].title": "app.blueprint-onboarding.rail.expose"
     }
   },
-  "keyPrefix": "app.blueprint-onboarding."
+  "keyPrefix": "app.blueprint-onboarding.",
+  "sharedPrefixes": [
+    "app.blueprints.",
+    "app.common."
+  ]
 }

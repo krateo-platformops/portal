@@ -20,7 +20,8 @@ annotations:
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
   # Steps item eyebrow/status, Descriptions variant form, Alert rows and the Form notice: the floor the blueprints and clusters pages declare for the same set. 1.8.184 is the first frontend-crds whose Descriptions item declares `lines`, `foldAfter` and `note`: the Usage row of the Approve card and the usage-changed box are items that use them.
-  krateo.io/requires-frontend-crd: ">= 1.8.214"
+  # 1.8.215 is the first frontend-crds whose Listy itemTemplate declares primaryTextKeyField, subPrimaryTextKeyField, secondaryTextKeyField and subSecondaryTextKeyField: the Start state's rows and criteria are worded by those.
+  krateo.io/requires-frontend-crd: ">= 1.8.215"
   # PLACEHOLDER, to be set to the frontend release that ships the app.blueprint-onboarding.* catalog entries (frontend PR
   # feat/i18n-batch-c-catalog): the `*Key` siblings name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag after the pilot's placeholder at the time of writing, not a confirmed one.

@@ -17,7 +17,8 @@ spec:
       iconVariant: dot
       primaryText: '{title}'
       subPrimaryText: '{detail}'
-      subSecondaryText: '{source}'
+      primaryTextKeyField: titleKey
+      subPrimaryTextKeyField: detailKey
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
