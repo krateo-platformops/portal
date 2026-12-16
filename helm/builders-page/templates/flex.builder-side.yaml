@@ -30,6 +30,8 @@ spec:
       + [ { resourceRefId: "unowned-drafts-card" } ]
       {{- else if eq $key "controller" }}
       + [ { resourceRefId: "controller-builder-groups-card" } ]
+      {{- else if eq $key "blueprint" }}
+      + [ { resourceRefId: "blueprint-builder-good-card" } ]
       {{- end }} }
   resourcesRefs:
     items:
@@ -40,5 +42,7 @@ spec:
     {{- include "builders.ref" (dict "ctx" $ "id" "unowned-drafts-card" "resource" "cards") | nindent 4 }}
     {{- else if eq $key "controller" }}
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-groups-card" "resource" "cards") | nindent 4 }}
+    {{- else if eq $key "blueprint" }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-good-card" "resource" "cards") | nindent 4 }}
     {{- end }}
 {{- end }}

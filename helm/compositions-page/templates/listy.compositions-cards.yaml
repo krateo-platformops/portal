@@ -27,9 +27,14 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
       description: '{description}'
+      descriptionKeyField: descriptionKey
+      descriptionParamsField: descriptionParams
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       rowActionsDisplay: menu
       rowActions:
         {{/* The row's menu (CMP-4): Pause or Resume (Pause confirmed, as on the detail page), and Open blueprint. Pin to dashboard (DASH-4) opens a drawer with the detail page's Pin button, which owns the layout
