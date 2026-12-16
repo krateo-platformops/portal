@@ -1,36 +1,35 @@
-{{/* Two columns from lg up (why, evidence and facts; the change), one column below it. */}}
+{{/* Why and the facts side by side: both short, so the row is as high as the taller of the two. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: review-proposal-body
+  name: review-proposal-top
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
   widgetData:
-    alignment: top
+    alignment: stretch
     allowedResources:
-    - cols
     - cards
     items:
-    - resourceRefId: review-proposal-left
+    - resourceRefId: review-proposal-why
       xs: 24
       lg: 12
-    - resourceRefId: review-proposal-change
+    - resourceRefId: review-proposal-facts
       xs: 24
       lg: 12
   resourcesRefs:
     items:
-    - id: review-proposal-left
+    - id: review-proposal-why
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: review-proposal-left
+      name: review-proposal-why
       namespace: {{ $.Values.namespace }}
-      resource: cols
+      resource: cards
       verb: GET
-    - id: review-proposal-change
+    - id: review-proposal-facts
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: review-proposal-change
+      name: review-proposal-facts
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

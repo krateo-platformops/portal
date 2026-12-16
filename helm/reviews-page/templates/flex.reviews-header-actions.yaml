@@ -1,6 +1,6 @@
 {{/* The /reviews header's action line: "Ask Agentiko →", then "Run review now". The latest run is
-     the figures' "Last run (all kinds)" tile. "Run review now" is drawn only when the nightly review's
-     CronJob is readable (.reviewCronJob). "Ask Agentiko →" is drawn ALWAYS — outside that condition — because
+     the figures' "Last run (all kinds)" tile. "Run review now" is always drawn: disabled, with the reason, when the nightly review's
+     CronJob is not readable (.reviewCronJob). "Ask Agentiko →" is drawn ALWAYS — outside that condition — because
      it has the most to say exactly when the review is not installed, refused or has never run, and
      it sits immediately left of the primary when there is one (P6: it does not take that slot). */}}
 kind: Flex
@@ -30,8 +30,7 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ if (.reviewCronJob // null) != null then [ { resourceRefId: "reviews-ask-agentiko" }, { resourceRefId: "reviews-run-now" } ]
-           else [ { resourceRefId: "reviews-ask-agentiko" } ] end }
+        ${ [ { resourceRefId: "reviews-ask-agentiko" }, { resourceRefId: "reviews-run-now" } ] }
   resourcesRefs:
     items:
     - id: reviews-ask-agentiko

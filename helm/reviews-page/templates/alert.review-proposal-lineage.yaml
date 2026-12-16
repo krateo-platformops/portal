@@ -12,13 +12,18 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Proposal
+    title: Superseded
+    description: A later proposal for the same finding replaced this one.
     type: info
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.supersededByPath // "") != "" then "Superseded" else "Supersedes earlier proposals" end }'
-    - forPath: description
-      expression: '${ .lineageAlert // "" }'
+    - forPath: titleKey
+      expression: '${ "app.reviews.lineage.superseded-title" }'
+    - forPath: descriptionKey
+      expression: >-
+        ${ { "superseded": "app.reviews.lineage.superseded-by", "superseded-missing": "app.reviews.lineage.superseded-by-missing",
+           }[.lineageKind // ""] // "" }
+    - forPath: descriptionParams
+      expression: '${ .lineageParams // {} }'
   resourcesRefs:
     items: []
