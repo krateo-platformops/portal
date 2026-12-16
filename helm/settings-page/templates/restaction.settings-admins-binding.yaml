@@ -1,7 +1,7 @@
 {{/* Is the group `admins` bound to ClusterRole cluster-admin on THIS cluster? The Add user form says what the admins group */}}
 {{/* means, and that is not the same everywhere: rbac.admin-rbac.yaml binds it to cluster-admin only with enableAdminUser on; */}}
-{{/* otherwise the group holds the admins-read / admins-write roles (read everything except credentials, and the changes the */}}
-{{/* admin pages offer). So the form asks the cluster, as the person signed in, instead of claiming one of the two. */}}
+{{/* otherwise what the group may do is whatever the platform grants it (the portal chart's admin roles, a value this page cannot */}}
+{{/* see). So the form asks the cluster, as the person signed in, and for "not bound" says only what is always true. */}}
 {{/* */}}
 {{/* `.state`: bound | notBound | unread. unread when the bindings cannot be listed (the person may not read them) or came */}}
 {{/* back in a shape this does not recognise: the form then says nothing about how far the group reaches. The decision is */}}
