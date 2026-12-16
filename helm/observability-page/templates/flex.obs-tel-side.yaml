@@ -16,14 +16,14 @@ spec:
   widgetData:
     allowedResources:
     - cards
+    - flexes
     vertical: true
     gap: middle
     items:
-    - resourceRefId: obs-resource-trend-card
-    - resourceRefId: obs-resource-card
+    - resourceRefId: obs-tel-usage
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ((.byService // []) | length) > 0 then [ { resourceRefId: "obs-errors-by-service-card" } ] else [] end) + [ { resourceRefId: "obs-resource-trend-card" }, { resourceRefId: "obs-resource-card" } ] }'
+    expression: '${ (if ((.byService // []) | length) > 0 then [ { resourceRefId: "obs-errors-by-service-card" } ] else [] end) + [ { resourceRefId: "obs-tel-usage" } ] }'
   resourcesRefs:
     items:
     - id: obs-errors-by-service-card
@@ -32,15 +32,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: obs-resource-trend-card
+    - id: obs-tel-usage
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-resource-trend-card
+      name: obs-tel-usage
       namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: obs-resource-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-resource-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: flexes
       verb: GET

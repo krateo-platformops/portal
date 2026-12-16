@@ -131,20 +131,19 @@ spec:
     | ([ $allRows[] | .service // "" | select(. != "") ] | unique | length) as $services
     | ($allRows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })
        | map(select(.name != "")) | sort_by(-.n, .name) | (.[0].name // "")) as $topService
-    | ([ { title: "Error lines", value: $totalAll, caption: ("in the last " + $window), captionKey: "app.observability.tel-tile.lines-range", captionParams: { range: $r }, tone: "error" },
-         { title: "Distinct problems", value: $distinctAll, caption: "grouped by service and message", tone: "error" },
-         { title: "Services erroring", value: $services, caption: "among the 40 most frequent problems", tone: "error" },
-         { title: "Window read", value: $windowShort, caption: (if $r == "1h" or $r == "24h" or $r == "7d" then "the time range" else "the logs are read per 1 h, 24 h or 7 d" end), tone: "window" } ]
-       | map(if $failed and .tone != "window" then { title, value: "", caption: "could not be read", tone: "unread" } else . + { value: (.value | tostring) } end)
+    # The total and the window are in the page's health strip and the range chip above; the tab says what only it knows.
+    | ([ { title: "Distinct problems", value: $distinctAll, caption: "grouped by service and message", tone: "error" },
+         { title: "Services erroring", value: $services, caption: "among the 40 most frequent problems", tone: "error" } ]
+       | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread" } else . + { value: (.value | tostring) } end)
        | map(. + { route: "" })
-    # Colour marks an exception (portal.tileDefs): the three error counts red and highlighted above 0
-    # only; Window read is neutral.
+    # Colour marks an exception (portal.tileDefs): the error counts red and highlighted above 0
+    # only.
        | map(tilePaint({ error: "red" }; {}))) as $stats
     | (($rows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })
-        | map(select(.name != "")) | sort_by(-.n, .name) | .[0:8]) as $g
+        | sort_by(-.n, .name) | .[0:8]) as $g
        | ($g | .[0].n // 1) as $max
-       | [ $g[] | . as $s | { name, count: ((.n | tostring) + " lines"), percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
-                              route: ($x | obsHref({ serviceName: $s.name, q: $qRaw, view: "table" }; "Telemetry")) } ]) as $byService
+       | [ $g[] | . as $s | { name: (if .name == "" then "unknown service" else .name end), count: ((.n | tostring) + " lines"), percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
+                              route: (if $s.name == "" then "" else ($x | obsHref({ serviceName: $s.name, q: $qRaw, view: "table" }; "Telemetry")) end) } ]) as $byService
     | { rows: [ $rows[] | . + { level: "ERROR", occ: ("×" + ((.occurrences // 0) | tostring)), occCount: ((.occurrences // 0) | tonumber? // 0),
                                 seen: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso
                                        | if ($iso | fromdateiso8601? // null) == null then "" else "last seen {ago:" + $iso + "}" end),

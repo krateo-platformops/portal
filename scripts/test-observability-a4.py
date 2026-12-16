@@ -500,24 +500,21 @@ def check_telemetry(c, on):
            [('obs-errors-card', 16, 24), ('obs-tel-side', 8, 24)])
     out = digest(c, {'range': '7d'})
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Error lines', '1495', 'in the last 7 days', 'error'), ('Distinct problems', '15', 'grouped by service and message', 'error'),
-            ('Services erroring', '2', 'among the 40 most frequent problems', 'error'), ('Window read', '7 d', 'the time range', 'window')])
+           [('Distinct problems', '15', 'grouped by service and message', 'error'),
+            ('Services erroring', '2', 'among the 40 most frequent problems', 'error')])
     tpl = wd(c, 'Listy', 'obs-tel-stats', out)['itemTemplate']
     cmap = wd(c, 'Listy', 'obs-error-log-list', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, an error figure wears the error cards\' colour, highlighted; the window is neutral', looks(out),
-           [(cmap['ERROR'], True)] * 3 + [('', False)])
+           [(cmap['ERROR'], True)] * 2)
     none = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
     expect(f, 'no error logged: every 0 neutral and plain, never red', [(s['value'],) + l for s, l in zip(none['stats'], looks(none))][:3],
-           [('0', '', False)] * 3)
-    six = digest(c, {'range': '6h'})
-    expect(f, '6h: the window the SQL read, said', (six['stats'][3]['value'], six['stats'][3]['caption']),
-           ('24 h', 'the logs are read per 1 h, 24 h or 7 d'))
+           [('0', '', False)] * 2)
     down = digest(c, rows=None, tot=None)
     expect(f, 'a failed read: "could not be read", never 0',
-           [(s['value'], s['tone']) for s in down['stats']], [('', 'unread')] * 3 + [('24 h', 'window')])
-    expect(f, 'a failed read: orange and highlighted; the window still neutral', looks(down), [('orange', True)] * 3 + [('', False)])
+           [(s['value'], s['tone']) for s in down['stats']], [('', 'unread')] * 2)
+    expect(f, 'a failed read: orange and highlighted', looks(down), [('orange', True)] * 2)
     expect(f, 'a failed read: the line, as a warning', (items(c, 'Card', 'obs-errors-card', down), wd(c, 'Paragraph', 'obs-tel-empty', down)['type']),
            (['obs-tel-empty'], 'warning'))
     expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
@@ -529,9 +526,9 @@ def check_telemetry(c, on):
            (['obs-error-log-list'], 'obs-tel-view', 'Recurring errors'))
     tbl = digest(c, {'view': 'table'})
     card = wd(c, 'Card', 'obs-errors-card', tbl, {'view': 'table'})
-    expect(f, '?view=table: the chronological stream, its service filter and row limit',
-           ([i['resourceRefId'] for i in card['items']], card['title']),
-           (['obs-svc-filter-note', 'obs-limit-group', 'obs-log-stream'], 'Error & warning stream'))
+    expect(f, '?view=table: the chronological stream, its service filter and row limit, titled by its key',
+           ([i['resourceRefId'] for i in card['items']], card['titleKey']),
+           (['obs-svc-filter-note', 'obs-limit-group', 'obs-log-stream'], 'app.observability.errors-card.title-stream'))
     cards = wd(c, 'Listy', 'obs-error-log-list', out)
     first = cards['dataSource'][0]
     expect(f, 'an error card: service, count, last seen, message; it opens the stream for its service',
@@ -539,16 +536,16 @@ def check_telemetry(c, on):
            ('snowplow', '×120', True, 'context deadline exceeded', '/observability?range=7d&serviceName=snowplow&view=table&tab=Telemetry', 'card'))
     expect(f, 'a group with no service: named so, inert', (cards['dataSource'][3]['title'], cards['dataSource'][3]['route']), ('unknown service', ''))
     expect(f, 'errors by service', [(s['name'], s['count'], s['percent']) for s in out['byService']],
-           [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30)])
-    expect(f, 'the side', items(c, 'Flex', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-resource-trend-card', 'obs-resource-card'])
+           [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30), ('unknown service', '5 lines', 3)])
+    expect(f, 'the side', items(c, 'Flex', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-tel-usage'])
     clean = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
     expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Flex', 'obs-tel-side', clean)),
-           ('No error was logged in the last 24 hours.', ['obs-resource-trend-card', 'obs-resource-card']))
+           ('No error was logged in the last 24 hours.', ['obs-tel-usage']))
     # The search.
     q = digest(c, {'q': ' SNOWPLOW '})
     expect(f, 'the search: the matching groups', [r['msg'] for r in q['rows']], ['context deadline exceeded', 'informer resync slow'])
     expect(f, 'the figures count the platform, not the search', [(s['value'], s['caption']) for s in q['stats'][:2]],
-           [('1495', 'in the last 24 hours'), ('15', 'grouped by service and message')])
+           [('15', 'grouped by service and message'), ('2', 'among the 40 most frequent problems')])
     expect(f, 'the routes keep it', ('viewChips' in q, q['rows'][0]['route']),
            (False, '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
     href, prompt = traces.ask_of(q['askHref'])
@@ -828,7 +825,7 @@ def check_state_tiles(c, on):
     bad = recon_out(on, kx, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]
     expect(f, 'Reconciliation, a failed read: no tile routes', {s['route'] for s in bad['stats']}, {''})
     # Telemetry: metrics of an error-only tab, none clickable
-    expect(f, 'Telemetry: every tile is a metric', [s['route'] for s in digest(c, kx)['stats']], [''] * 4)
+    expect(f, 'Telemetry: every tile is a metric', [s['route'] for s in digest(c, kx)['stats']], [''] * 2)
     expect(f, 'Telemetry, a failed read: no tile routes', {s['route'] for s in digest(c, kx, rows=None, tot=None)['stats']}, {''})
     # Components (?componentStatus=)
     kc = dict(kx, q='x')
@@ -1313,8 +1310,8 @@ def check_wired_keys(c, on):
     foots = {r['name']: r['footKey'] for r in rec['rows']}
     expect(f, 'cards: footers by key (reconciled with p95, never)', (foots['broken'], foots['creating']),
            ('app.observability.recon-card.foot-reconciled-p95', 'app.observability.recon-card.foot-never'))
-    expect(f, 'cards: the healthy sentence is keyed, a condition message from the cluster is data and is not', {r['name']: r['descriptionKey'] for r in rec['rows'] if r['name'] in ('portal', 'creating')},
-           {'portal': 'app.observability.recon-card.healthy', 'creating': None})
+    expect(f, 'cards: the healthy sentence and a reason with no message are keyed', {r['name']: r['descriptionKey'] for r in rec['rows'] if r['name'] in ('portal', 'creating')},
+           {'portal': 'app.observability.recon-card.healthy', 'creating': 'app.observability.recon-reason.creating'})
     return f
 
 

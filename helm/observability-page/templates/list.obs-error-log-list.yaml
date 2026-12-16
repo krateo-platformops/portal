@@ -32,7 +32,6 @@ spec:
       secondaryText: '{occ}'
       secondaryTextKeyField: occKey
       secondaryTextParamsField: occParams
-      subPrimaryText: ERROR
       subSecondaryText: '{seen}'
       subSecondaryTextKeyField: seenKey
       subSecondaryTextParamsField: seenParams

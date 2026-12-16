@@ -56,7 +56,6 @@
           "app.observability.tel-tile.distinct",
           "app.observability.tel-tile.distinct-detail",
           "app.observability.tel-tile.lines",
-          "app.observability.tel-tile.lines-range",
           "app.observability.tel-tile.services",
           "app.observability.tel-tile.services-frequent",
           "app.observability.tel-tile.services-matching",
@@ -84,6 +83,13 @@
           "app.observability.recon-chip.pending",
           "app.observability.recon-chip.ready",
           "app.observability.recon-chip.unknown",
+          "app.observability.recon-reason.creating",
+          "app.observability.recon-reason.degraded",
+          "app.observability.recon-reason.deleting",
+          "app.observability.recon-reason.install-failing",
+          "app.observability.recon-reason.paused",
+          "app.observability.recon-reason.unavailable",
+          "app.observability.recon-reason.unhealthy",
           "app.observability.recon-state.degraded",
           "app.observability.recon-state.drift",
           "app.observability.recon-state.not-ready",
@@ -212,7 +218,14 @@
           "title": "app.observability.components.readiness"
         },
         "Card/obs-errors-by-service-card": {
+          "extra": "app.observability.errors-by-service.extra",
           "title": "app.observability.errors-by-service.title"
+        },
+        "Card/obs-errors-card": {
+          "title": [
+            "app.observability.errors-card.title-recurring",
+            "app.observability.errors-card.title-stream"
+          ]
         },
         "Card/obs-recon-by-state-card": {
           "title": "app.observability.by-state.title"
@@ -222,6 +235,9 @@
         },
         "Card/obs-resource-card": {
           "title": "app.observability.top-pods.title"
+        },
+        "Card/obs-resource-none-card": {
+          "title": "app.observability.resource-none.title"
         },
         "Card/obs-resource-trend-card": {
           "extra": "app.observability.resource-trend.extra",
@@ -389,6 +405,9 @@
             "app.observability.recon-empty.overdue",
             "app.observability.recon-empty.state"
           ]
+        },
+        "Paragraph/obs-resource-none": {
+          "text": "app.observability.resource-none.text"
         },
         "Paragraph/obs-sec-components-desc": {
           "text": "app.observability.components.description"
@@ -623,7 +642,6 @@
           "app.observability.tel-tile.distinct",
           "app.observability.tel-tile.distinct-detail",
           "app.observability.tel-tile.lines",
-          "app.observability.tel-tile.lines-range",
           "app.observability.tel-tile.services",
           "app.observability.tel-tile.services-frequent",
           "app.observability.tel-tile.services-matching",
@@ -651,6 +669,13 @@
           "app.observability.recon-chip.pending",
           "app.observability.recon-chip.ready",
           "app.observability.recon-chip.unknown",
+          "app.observability.recon-reason.creating",
+          "app.observability.recon-reason.degraded",
+          "app.observability.recon-reason.deleting",
+          "app.observability.recon-reason.install-failing",
+          "app.observability.recon-reason.paused",
+          "app.observability.recon-reason.unavailable",
+          "app.observability.recon-reason.unhealthy",
           "app.observability.recon-state.degraded",
           "app.observability.recon-state.drift",
           "app.observability.recon-state.not-ready",
@@ -788,7 +813,14 @@
           "title": "app.observability.components.readiness"
         },
         "Card/obs-errors-by-service-card": {
+          "extra": "app.observability.errors-by-service.extra",
           "title": "app.observability.errors-by-service.title"
+        },
+        "Card/obs-errors-card": {
+          "title": [
+            "app.observability.errors-card.title-recurring",
+            "app.observability.errors-card.title-stream"
+          ]
         },
         "Card/obs-latency-card": {
           "extra": [
@@ -811,6 +843,9 @@
         },
         "Card/obs-resource-card": {
           "title": "app.observability.top-pods.title"
+        },
+        "Card/obs-resource-none-card": {
+          "title": "app.observability.resource-none.title"
         },
         "Card/obs-resource-trend-card": {
           "extra": "app.observability.resource-trend.extra",
@@ -1100,6 +1135,9 @@
             "app.observability.recon-empty.overdue",
             "app.observability.recon-empty.state"
           ]
+        },
+        "Paragraph/obs-resource-none": {
+          "text": "app.observability.resource-none.text"
         },
         "Paragraph/obs-sec-components-desc": {
           "text": "app.observability.components.description"
