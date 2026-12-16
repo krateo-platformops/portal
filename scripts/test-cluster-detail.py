@@ -494,7 +494,7 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
            [('w1', 'Ready', 'green'), ('w2', 'NotReady', 'red'), ('w3', 'Creating', 'blue'), ('w4', 'Unknown', 'gray'), ('w5', 'Paused', 'slate')])
     expect(f, 'no stale tag on a healthy cluster', out['stale'], False)
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out, ex(name='prod-eu'), 'compositions card (healthy)')
-    expect(f, 'card: no tag, a count line', (card['extra'], card['headerLeft']), ('', '5 compositions, read from this platform as you.'))
+    expect(f, 'card: no tag, a count line (a message with the count)', (card['extraKey'], card['headerLeftKey'], card['headerLeftParams']['count']), ('', 'app.clusters.detail.compositions-head-count', 5))
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (healthy)')
     expect(f, 'page: no diagnosis', ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-top', 'cluster-detail-blueprints-card',
                                                          'cluster-detail-compositions-card'])
@@ -693,9 +693,8 @@ def check_compositions_come_from_the_hub(chart):
     out, dialled = run(chart, targets, cds, comps)
     expect(f, 'on a Down cluster the card is tagged, with no time', out['stale'], True)
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out, ex(), 'compositions card (Down)')
-    expect(f, 'card: the tag and the line', (card['extra'], card['extraVariant'], card['extraStatus'], card['headerLeft']),
-           ('status may be stale', 'tag', 'gold', '3 compositions, read from this platform as you.'))
-    expect(f, 'the tag carries no time', re.search(r'\d', card['extra']) is None, True)
+    expect(f, 'card: the tag and the line, as messages', (card['extraKey'], card['extraVariant'], card['extraStatus'], card['headerLeftKey'], card['headerLeftParams']['count']),
+           ('app.clusters.detail.stale-tag', 'tag', 'gold', 'app.clusters.detail.compositions-head-count', 3))
     expect(f, 'statuses read Unknown, newest first', [(c['name'], c['readyLabel'], c['readyColor']) for c in out['compositions']],
            [('fireworks-eu', 'Unknown', 'gray'), ('ledger-prod', 'Unknown', 'gray'), ('checkout-prod', 'Unknown', 'gray')])
     tbl = widget_data(chart, 'Table', 'cluster-detail-compositions', out, ex(), 'compositions table')
@@ -1095,6 +1094,10 @@ def check_every_text_on_the_page_is_a_catalog_message(chart):
            ('app.clusters.missing.title', 'app.clusters.missing.not-found', {'name': 'nope', 'namespace': 'krateo-system'}))
     res = widget_data(chart, 'Result', 'cluster-detail-missing', out, ex(name='nope'), 'missing')
     expect(f, 'missing: the widget carries them', (res['titleKey'], res['subTitleKey']), ('app.clusters.missing.title', 'app.clusters.missing.not-found'))
+    t, cds, comps = down_fleet()
+    out, _ = run(chart, t, cds, comps)
+    expect(f, 'the blueprint and composition rows carry state keys', ([b['stateKey'] for b in out['blueprints']], sorted({c['readyKey'] for c in out['compositions']})),
+           (['app.clusters.pill.down', 'app.clusters.pill.down'], ['app.clusters.status.unknown']))
     # the floor, ONE value, in every message that names it
     out, _ = run(chart, [target('lab-35', 'Healthy', 'v1.35.1', probed_ago=40, reason='VersionTooOld', ready='False')], name='lab-35')
     dx = out['diagnosis']

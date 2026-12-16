@@ -441,7 +441,7 @@ spec:
             else { readyLabel: "Unknown", readyColor: "gray" } end) as $s
          | { name: $c.name, namespace: $c.ns, kind: $c.kind,
              route: ("/compositions/" + $c.ns + "/" + $c.name + (if ($c.av != "" and $c.kind != "") then "?apiVersion=" + ($c.av | @uri) + "&kind=" + ($c.kind | @uri) else "" end)),
-             created: $c.created, readyLabel: $s.readyLabel, readyColor: $s.readyColor } ]
+             created: $c.created, readyLabel: $s.readyLabel, readyKey: ({ "Ready": "app.clusters.status.ready", "Paused": "app.clusters.status.paused", "Unknown": "app.clusters.status.unknown", "NotReady": "app.clusters.status.not-ready", "Pending": "app.clusters.status.pending", "Creating": "app.clusters.status.creating", "Degraded": "app.clusters.status.degraded", "Deleting": "app.clusters.status.deleting" }[$s.readyLabel] // ""), readyColor: $s.readyColor } ]
        | sort_by(.created) | reverse) as $cmRows
     | ($refs | map(.name + " (" + .namespace + ")")) as $bpNames
     | ([ $cmRows[] | .name ] | sample) as $cmSample
@@ -509,7 +509,13 @@ spec:
           namespace: .namespace,
           state: (if $chartBad then "ChartUnreachable" else (.conn // "") end),
           stateLabel: (if $chartBad then "Chart unreachable" elif .conn == "Healthy" then "Healthy" elif .conn == "Down" then "Down" else "Unknown" end),
+          stateKey: (if $chartBad then "app.clusters.status.chart-unreachable" elif .conn == "Healthy" then "app.clusters.pill.healthy" elif .conn == "Down" then "app.clusters.pill.down" else "app.clusters.pill.unknown" end),
           versionLabel: (.ver // "" | if . == "" then "" else "v" + . end) } ],
+        compositionsHeadKey: (if $cmFailed then "app.clusters.detail.compositions-head-unread"
+                              elif ($cmRows | length) == 0 then "app.clusters.detail.compositions-head-none"
+                              elif ($cmRows | length) > 100 then "app.clusters.detail.compositions-head-capped"
+                              else "app.clusters.detail.compositions-head-count" end),
+        compositionsHeadParams: (if $cmFailed or ($cmRows | length) == 0 then {} else { count: ($cmRows | length), total: ($cmRows | length), max: 100 } end),
         compositionsHead: (if $cmFailed then "The compositions could not be read."
                            elif ($cmRows | length) == 0 then "No composition runs on this cluster yet."
                            elif ($cmRows | length) > 100 then ("The 100 newest of " + ($cmRows | length | tostring) + ", read from this platform as you.")

@@ -35,6 +35,10 @@
       "app.clusters.column.blueprints",
       "app.clusters.column.compositions-full",
       "app.clusters.column.namespace",
+      "app.clusters.detail.compositions-head-capped",
+      "app.clusters.detail.compositions-head-count",
+      "app.clusters.detail.compositions-head-none",
+      "app.clusters.detail.compositions-head-unread",
       "app.clusters.diagnosis.auth-failed-description",
       "app.clusters.diagnosis.auth-failed-title",
       "app.clusters.diagnosis.credentials-unreadable-description",
@@ -110,6 +114,15 @@
       "app.clusters.retire.in-use-scope",
       "app.clusters.retire.in-use-title",
       "app.clusters.retire.title",
+      "app.clusters.status.chart-unreachable",
+      "app.clusters.status.creating",
+      "app.clusters.status.degraded",
+      "app.clusters.status.deleting",
+      "app.clusters.status.not-ready",
+      "app.clusters.status.paused",
+      "app.clusters.status.pending",
+      "app.clusters.status.ready",
+      "app.clusters.status.unknown",
       "app.clusters.step.api-address",
       "app.clusters.step.authorized-networks",
       "app.clusters.step.credential-not-expired",
@@ -139,6 +152,9 @@
       "app.clusters.pill.healthy",
       "app.clusters.pill.unknown",
       "app.clusters.why.below"
+    ],
+    "Table/cluster-detail-compositions dataSource": [
+      "app.clusters.status.unknown"
     ]
   },
   "fields": {
@@ -214,6 +230,12 @@
       "title": "app.clusters.detail.blueprints-title"
     },
     "Card/card-cluster-detail-compositions": {
+      "extra": [
+        "app.clusters.detail.stale-tag"
+      ],
+      "headerLeft": [
+        "app.clusters.detail.compositions-head-count"
+      ],
       "title": "app.clusters.detail.compositions-title"
     },
     "Card/card-cluster-detail-overview": {
