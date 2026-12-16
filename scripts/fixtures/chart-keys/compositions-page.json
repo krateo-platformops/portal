@@ -23,6 +23,12 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Listy/list-composition-detail-problems dataSource": [
+      "app.compositions.status.why-drift",
+      "app.compositions.status.why-failed",
+      "app.compositions.status.why-missing",
+      "app.compositions.status.why-pending"
+    ],
     "PageHeader/composition-detail-page-header tags": [
       "app.compositions.pill.created-by",
       "app.compositions.pill.creating",

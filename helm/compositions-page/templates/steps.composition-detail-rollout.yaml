@@ -16,6 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     orientation: horizontal
+    variant: bars
     size: small
     items: []
   widgetDataTemplate:
