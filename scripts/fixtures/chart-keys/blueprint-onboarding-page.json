@@ -138,7 +138,7 @@
       "buttonConfig.primary.label": "app.blueprint-onboarding.approve.title"
     },
     "Form/blueprint-expose-form-stage-2": {
-      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.expose.stage-2-confirm-message",
+      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.expose.stage-2-confirm-message-named",
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.stage-2-confirm-ok",
       "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.stage-2-confirm-title",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.stage-2-saved",
