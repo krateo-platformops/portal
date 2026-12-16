@@ -1,0 +1,23 @@
+{{/* The person's name, first in the panel: what the confirmation will call them. Their own free text: shown as text, never as markup. Not a card title: a
+     title with a catalog key cannot also be computed (scripts/lint-chart-keys.py), and a name is data, not a message. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-name
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+    level: 4
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .display // "" }'
+  resourcesRefs:
+    items: []
