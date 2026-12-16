@@ -566,6 +566,7 @@ def check_proposal_detail(chart):
     out = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
     expect(f, 'found', out['found'], True)
     expect(f, 'model count is the formatted number alone', out['evidenceRows'][0]['counted'], '15,302')
+    expect(f, 'the Count cell carries the plain number (the viewer\'s language groups it)', out['evidenceRows'][0]['countedNumber'], 15302)
     expect(f, 'no count invented', out['evidenceRows'][2]['counted'], '—')
     expect(f, 'evidence[].query never reaches the page', 'invented' in json.dumps(out), False)
     facts = {x['label']: x['value'] for x in out['facts']}

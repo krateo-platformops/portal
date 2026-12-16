@@ -133,7 +133,8 @@ spec:
             rationale: ($p.spec.rationale // "No rationale recorded."),
             {{/* evidence[].query is historical and model-invented: never read, never rendered. */}}
             evidenceRows: [ ($p.spec.evidence // [])[] | { source: (.source // "unknown"), summary: (.summary // "—"),
-                            counted: (if .observedCount == null then "—" else (.observedCount | rv_num) end) } ],
+                            counted: (if .observedCount == null then "—" else (.observedCount | rv_num) end),
+                            countedNumber: .observedCount } ],
             evidenceCount: (($p.spec.evidence // []) | length),
             {{/* Each fact is a label and a value, each by catalog key with the page's values as params (the literal beside it is the
                  English text, for the other readers of this RESTAction). What the model wrote (the repository, the path, the agent, the
