@@ -25,7 +25,10 @@ FAILS=0
 ok() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; FAILS=$((FAILS + 1)); }
 
-kind create cluster --name "$CLUSTER" --kubeconfig "$KUBECONFIG_FILE" --wait 120s >/dev/null
+# kind's own default node image, by digest, through Google's Docker Hub mirror: shared runners get 429 from
+# Docker Hub. KIND_NODE_IMAGE overrides it locally.
+KIND_NODE_IMAGE=${KIND_NODE_IMAGE:-mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5}
+kind create cluster --name "$CLUSTER" --image "$KIND_NODE_IMAGE" --kubeconfig "$KUBECONFIG_FILE" --wait 120s >/dev/null
 k create namespace "$NS" >/dev/null
 k create namespace "$CREDS" >/dev/null
 k create serviceaccount "$SA" -n "$NS" >/dev/null
