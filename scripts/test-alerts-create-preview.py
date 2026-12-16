@@ -101,8 +101,8 @@ def main():
     if not text or prev.get('catalogKey') != 'app.alerts.create.preview':
         f.append(f'the create form has no keyed preview: {prev}')
     # every argument name: a plain {x} or the head of a select ({x, select, ...})
-    fields = set(re.findall(r'\{(\w+)(?:\}|,)', text)) - {'spans'}  # `spans` is a select branch's own word
-    if not fields <= {'where', 'thresholdType', 'threshold', 'thresholdMax', 'source', 'interval_duration'}:
+    fields = set(re.findall(r'\{(\w+)(?:\}|,)', text)) - {'value'}  # `value` is a select branch's own word
+    if not fields <= {'where', 'thresholdType', 'threshold', '__watch__', '__metric_name__', 'aggregation', 'interval_duration'}:
         f.append(f'the preview names fields the form does not have: {sorted(fields)}')
     detail = get(docs, 'RESTAction', 'alert-detail')['spec']['filter']
     m = re.search(r'\(\{ (above: "at least ".*?)\}\[\$tt\]\)', detail, re.S)
@@ -133,6 +133,35 @@ def main():
     header = [i['resourceRefId'] for i in get(docs, 'PageHeader', 'alerts-page-header')['spec']['widgetData']['items']]
     if header[-2:] != ['alerts-drafts', 'alerts-new']:
         f.append(f'header items: {header}')
+
+    # 3. The form's own words and order: the first answer (what to watch) before the condition, the condition on one row, the namespace after it;
+    # every visible field keyed, the comparison in words; the payload follows the first answer and never carries the UI-only keys.
+    crd = {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'type': 'object', 'required': ['interval', 'threshold', 'thresholdType'], 'properties': {
+        'where': {'type': 'string', 'description': 'technical text'}, 'aggregation': {'type': 'string', 'enum': ['avg', 'max']},
+        'thresholdType': {'type': 'string', 'default': 'above', 'enum': ['above', 'below', 'above_exclusive', 'between']}, 'threshold': {'type': 'number', 'description': 'technical text'},
+        'interval': {'type': 'string', 'default': '5m', 'enum': ['1m', '5m']}, 'ratio': {'type': 'object'}, 'labels': {'type': 'object'}}}}}}}]}}
+    schema = json.loads(jq(formdef, {'crd': crd, 'namespaces': ['a', 'b']})['stringSchema'])
+    order = list(schema['properties'])
+    if order[:9] != ['__alert_name__', '__watch__', 'where', '__metric_name__', 'aggregation', 'thresholdType', 'threshold', 'interval', '__alert_namespace__']:
+        f.append(f'the form order: {order}')
+    unkeyed = [k for k, v in schema['properties'].items() if not v.get('titleKey') or not v.get('descriptionKey') or 'technical text' in v.get('description', '')]
+    if unkeyed:
+        f.append(f'fields without their own keyed title and help: {unkeyed}')
+    if 'ratio' in order or 'labels' in order:
+        f.append('ratio and labels are not offered on the create form')
+    if schema['properties']['thresholdType']['enum'] != ['above', 'above_exclusive', 'below']:
+        f.append(f'the comparisons: {schema["properties"]["thresholdType"]["enum"]}')
+    layout = [r['fields'] for r in form['fieldLayout']]
+    if [x for r in layout for x in r].index('thresholdType') < [x for r in layout for x in r].index('where') or ['thresholdType', 'threshold', 'interval'] not in layout:
+        f.append(f'the condition is not one row after what to watch: {layout}')
+    payload = next(o['value'] for o in form['actions']['rest'][0]['payloadToOverride'] if o['name'] == 'spec')
+    prog = template(payload)
+    logs = jq(prog, {'json': {'__alert_name__': 'n', '__alert_namespace__': 'ns', '__watch__': 'logs', 'where': "ServiceName = 'x'", '__metric_name__': 'stale', 'aggregation': 'avg', 'threshold': 5}})
+    metric = jq(prog, {'json': {'__alert_name__': 'n', '__alert_namespace__': 'ns', '__watch__': 'metric', '__metric_name__': 'cpu', 'where': 'stale', 'aggregation': 'avg', 'threshold': 5}})
+    if logs != {'where': "ServiceName = 'x'", 'threshold': 5}:
+        f.append(f'a log alert posts: {logs}')
+    if metric != {'metricRef': {'name': 'cpu'}, 'aggregation': 'avg', 'threshold': 5}:
+        f.append(f'a metric alert posts: {metric}')
 
     for x in f:
         print(f'FAIL  {x}')

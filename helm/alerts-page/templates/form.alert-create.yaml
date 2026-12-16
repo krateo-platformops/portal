@@ -36,21 +36,59 @@ spec:
          `{field}` placeholders and ICU select over the form's values; `{interval_duration}` is the interval in words). The words of thresholdType are the detail page's ("Fires
          when"). The text is the English fallback; the catalog entry is the key's. */}}
     preview:
-      sentence: 'Fires when {thresholdType, select, above {at least {threshold}} above_exclusive {more than {threshold}} below {less than {threshold}} below_or_equal {at most {threshold}} equal {exactly {threshold}} not_equal {anything but {threshold}} between {between {threshold} and {thresholdMax}} not_between {outside {threshold} to {thresholdMax}} other {a threshold of {threshold}}} {source, select, traces {spans} other {log lines}} match {where} within {interval_duration}. A firing alert opens an incident.'
+      {{/* `{{` opens a Helm action, so the two ICU branches that start with an argument write it as {{ "{{" }}. */}}
+      sentence: 'Fires when {__watch__, select, metric {{ "{{" }}aggregation, select, avg {the average} max {the maximum} min {the minimum} sum {the sum} p95 {the 95th percentile} increase {the increase} other {the value}} of {__metric_name__} is {thresholdType, select, above {at least {threshold}} above_exclusive {more than {threshold}} below {less than {threshold}} below_or_equal {at most {threshold}} equal {exactly {threshold}} not_equal {anything but {threshold}} other {a threshold of {threshold}}} over {interval_duration}} other {{ "{{" }}thresholdType, select, above {at least {threshold}} above_exclusive {more than {threshold}} below {less than {threshold}} below_or_equal {at most {threshold}} equal {exactly {threshold}} not_equal {anything but {threshold}} other {a threshold of {threshold}}} log lines match {where} within {interval_duration}}}. A firing alert opens an incident.'
       catalogKey: app.alerts.create.preview
     {{/* Save draft: persists the CURRENT field values un-validated to the BROWSER (localStorage) so */}}
     {{/* an incomplete form survives a reload with NO backend persistence. Keyed by __owner (seeded */}}
     {{/* into initialValues, never rendered/validated). draftActionId only ENABLES the button. */}}
     draftActionId: save-draft
-    schema: {}
-    {{/* The rows: the name beside its namespace, the display name alone, and the interval beside the
-         threshold, so a number is not drawn the width of the card. A name that is no field of the
-         schema is ignored, so a CRD without one of them only loses that pairing. */}}
+    stringSchema: ''
+    {{/* The rows, in the order a person answers: the name; what to watch; the log lines or the metric (each shown by the first answer);
+         the condition on ONE row (comparison, number, interval); where it is created; then the optional ones. */}}
     fieldLayout:
-      - fields: [__alert_name__, __alert_namespace__]
-      - fields: [displayName]
-      - fields: [interval, threshold]
-      - fields: [severity]
+      - fields: [__alert_name__]
+      - fields: [__watch__]
+      - fields: [where]
+      - fields: [__metric_name__, aggregation]
+      - fields: [thresholdType, threshold, interval]
+      - fields: [__alert_namespace__]
+    {{/* What a log alert counts and what a metric alert follows show by the first answer. */}}
+    displayingDependencies:
+      - name: where
+        dependsOn: { name: __watch__, conditionType: value, value: { type: string, stringValue: logs } }
+      - name: __metric_name__
+        dependsOn: { name: __watch__, conditionType: value, value: { type: string, stringValue: metric } }
+      - name: aggregation
+        dependsOn: { name: __watch__, conditionType: value, value: { type: string, stringValue: metric } }
+    {{/* The words of the closed choices: the comparison is words, never above / above_exclusive; the severity names are translated. */}}
+    optionLabels:
+      - name: __watch__
+        options:
+          - { value: logs, label: Log lines, labelKey: app.alerts.create.watch-logs }
+          - { value: metric, label: A metric, labelKey: app.alerts.create.watch-metric }
+      - name: thresholdType
+        options:
+          - { value: above, label: at least, labelKey: app.alerts.create.cmp-above }
+          - { value: above_exclusive, label: more than, labelKey: app.alerts.create.cmp-above-exclusive }
+          - { value: below, label: less than, labelKey: app.alerts.create.cmp-below }
+          - { value: below_or_equal, label: at most, labelKey: app.alerts.create.cmp-below-or-equal }
+          - { value: equal, label: exactly, labelKey: app.alerts.create.cmp-equal }
+          - { value: not_equal, label: anything but, labelKey: app.alerts.create.cmp-not-equal }
+      - name: aggregation
+        options:
+          - { value: avg, label: average, labelKey: app.alerts.create.agg-avg }
+          - { value: max, label: maximum, labelKey: app.alerts.create.agg-max }
+          - { value: min, label: minimum, labelKey: app.alerts.create.agg-min }
+          - { value: sum, label: sum, labelKey: app.alerts.create.agg-sum }
+          - { value: p95, label: 95th percentile, labelKey: app.alerts.create.agg-p95 }
+          - { value: increase, label: increase, labelKey: app.alerts.create.agg-increase }
+      - name: severity
+        options:
+          - { value: Critical, label: Critical, labelKey: app.alerts.create.sev-critical }
+          - { value: High, label: High, labelKey: app.alerts.create.sev-high }
+          - { value: Medium, label: Medium, labelKey: app.alerts.create.sev-medium }
+          - { value: Low, label: Low, labelKey: app.alerts.create.sev-low }
     buttonConfig:
       primary:
         label: Create alert
@@ -86,12 +124,12 @@ spec:
           payloadToOverride:
             - { name: metadata.name,      value: '${ .json.__alert_name__ }' }
             - { name: metadata.namespace, value: '${ .json.__alert_namespace__ }' }
-            - { name: spec,               value: '${ .json | del(.__alert_name__) | del(.__alert_namespace__) }' }
+            {{/* spec ← the CRD's own fields: the first answer (__watch__) decides which of `where` and the metric belong to it, and the UI-only
+                 keys never reach the CR. */}}
+            - { name: spec,               value: '${ (.json.__watch__ // "logs") as $w | (.json.__metric_name__ // "") as $m | .json | del(.__alert_name__, .__alert_namespace__, .__watch__, .__metric_name__) | (if $w == "metric" then del(.where) | .metricRef = { name: $m } else del(.aggregation) end) }' }
   widgetDataTemplate:
-    - forPath: schema
-      expression: '${ .schemaSpec }'
-    - forPath: propertiesToHide
-      expression: '${ .propertiesToHide }'
+    - forPath: stringSchema
+      expression: '${ .stringSchema }'
     {{/* The services with telemetry in the last hour, offered on `where` without closing it: an */}}
     {{/* expression nobody catalogued still submits (portal#228). Built by alert-formdef. The */}}
     {{/* Form reads `suggestions` from frontend 1.8.18; the CRD declares it from frontend-crds */}}
