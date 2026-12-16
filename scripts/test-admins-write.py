@@ -78,10 +78,17 @@ def check(docs, derived, nsderived):
     if nr != aw.rules(nsderived.get('krateo-system', {})):
         f.append('Role rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')
+    for v in ('create', 'patch', 'delete'):
+        if not aw.allows(cr, 'marketplace.krateo.io', 'marketplaceregistries', v):
+            f.append(f'the registries page needs {v} on marketplaceregistries')
+    if any(r['resources'] == ['marketplaceregistries'] and r.get('resourceNames') for r in cr):
+        f.append('marketplaceregistries rule must not be limited by resourceNames (a new registry has no name yet)')
     if not aw.allows(cr, 'authorization.k8s.io', 'subjectaccessreviews', 'create'):
         f.append('the access preview needs create on subjectaccessreviews')
     if not any('secrets' in r['resources'] for r in cr):
-        f.append('no Secret create rule although two actions create a Secret')
+        f.append('no Secret create rule in the ClusterRole although the controller builder creates a Secret in a namespace chosen at click time')
+    if not any('secrets' in r['resources'] for r in nr):
+        f.append('no Secret create rule in the krateo-system Role although user-create creates its Secret there')
     return f
 
 

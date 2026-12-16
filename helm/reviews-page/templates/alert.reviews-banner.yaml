@@ -16,8 +16,8 @@ spec:
     name: review-run-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Platform review
-    description: ""
+    title: Platform review status
+    description: The latest nightly review may be missing, running or incomplete. Ask a platform administrator, or Ask Agentiko, if the proposals below look out of date.
     type: info
     showIcon: true
   widgetDataTemplate:

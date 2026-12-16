@@ -68,6 +68,12 @@ DATA_DRIVEN = {
 # Deployment in kube-system): each is granted as a Role in the one namespace its actions use, never in the
 # ClusterRole. An action on one of them with a computed namespace makes the derivation fail.
 NAMESPACED_ONLY = {('', 'configmaps'), ('apps', 'deployments')}
+# Kinds granted as a Role in the namespace the action names WHEN that namespace is a literal, and in the ClusterRole only when it is
+# computed at click time (a decision made on purpose, listed in CLUSTER_WIDE_BECAUSE_DYNAMIC below).
+# user-create writes its Secret in the release namespace (a literal): a Role. The controller builder's configuration form
+# takes its namespace from the page's route (the RestDefinition's namespace), so it is not fixed and stays cluster-wide.
+NAMESPACED_WHEN_FIXED = {('', 'secrets')}
+CLUSTER_WIDE_BECAUSE_DYNAMIC = {('builders-page/controller-configure', '', 'secrets'): 'the namespace is the RestDefinition\'s, from the page route'}
 # Writes whose right another chart already grants to the same group, where the thing they act on lives. Not rendered here.
 # (where, group, resource) -> the chart and file that grants it.
 GRANTED_ELSEWHERE = {
@@ -77,6 +83,9 @@ GRANTED_ELSEWHERE = {
 EXCLUDED_NAMESPACES = {'krateo-user-layouts': 'the per-person Role provisioned outside these charts'}
 # A literal `name` that is a placeholder the frontend overwrites at click time, not a fixed object.
 PLACEHOLDER_NAMES = {'select-a-draft'}
+# Any `select-a-<thing>` is the same kind of sentinel (the table's static ref that the frontend overwrites with the clicked row's name): a rule that
+# named it would refuse every real object (a 403 on Turn off / Turn on / Remove for an admin who is not cluster-admin).
+PLACEHOLDER_PREFIX = 'select-a-'
 # Namespaces a Role rendered by THIS chart may live in (the release namespace always exists). Any other namespace
 # (krateo-preview) would fail the install if absent, so its writes are reported, not rendered. krateo-preview is
 # owned by the frontend chart (previewSandbox.enabled), whose preview-sandbox-author Role already grants configmaps
@@ -153,14 +162,21 @@ def derive(repo=ar.REPO):
         if ns in EXCLUDED_NAMESPACES:
             excluded.append((where, ns))
             return
-        if (group, res) in NAMESPACED_ONLY:
+        if (group, res) in NAMESPACED_WHEN_FIXED and ns and not _dyn(ns):
+            e = nswrites.setdefault(ns, {}).setdefault((group, res), {})
+        elif (group, res) in NAMESPACED_WHEN_FIXED:
+            if (where, group, res) not in CLUSTER_WIDE_BECAUSE_DYNAMIC:
+                unresolved.append((where, 'namespace of a kind granted per namespace when fixed', res))
+                return
+            e = writes.setdefault((group, res), {})
+        elif (group, res) in NAMESPACED_ONLY:
             if not ns or _dyn(ns):
                 unresolved.append((where, 'namespace of a namespaced-only kind', res))
                 return
             e = nswrites.setdefault(ns, {}).setdefault((group, res), {})
         else:
             e = writes.setdefault((group, res), {})
-        n = name if name and not _dyn(name) and name not in PLACEHOLDER_NAMES and verb != 'create' else None
+        n = name if name and not _dyn(name) and name not in PLACEHOLDER_NAMES and not str(name).startswith(PLACEHOLDER_PREFIX) and verb != 'create' else None
         if verb in e:
             e[verb] = None if (e[verb] is None or n is None) else e[verb] | {n}
         else:
