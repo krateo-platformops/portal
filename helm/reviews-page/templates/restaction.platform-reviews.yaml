@@ -385,7 +385,7 @@ spec:
                              {{/* The line is a message of its own, so each count takes its plural and the result leads (it was the part cut off). */}}
                              captionParams: { state: (if .phase == "Failed" then "failed" elif .phase == "Running" or .phase == "Pending" then "active" else "done" end),
                                               error: (.result), created: .nCreated, superseded: .nSuperseded, duplicate: .nDuplicate,
-                                              when: (.started | rv_when), took: .took } } ],
+                                              when: (if (.started // "") == "" then "—" else "{moment:" + .started + "}" end), took: .took } } ],
         runCount: ($runs | length),
         lastRun: (if $last == null then null else { name: $last.metadata.name, phase: ($last.status.phase // "Pending"), started: ($last.status.startedAt | rv_when) } end),
         runsFailed: ($rerr != ""),

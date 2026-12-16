@@ -399,7 +399,7 @@ def check_recent_runs(chart):
     cp = rows['rr-20260929-1933']
     expect(f, 'the caption is a keyed message with each count a plural value, and the phase is keyed',
            (cp['captionKey'], cp['captionParams']['state'], cp['captionParams']['created'], cp['captionParams']['when'], cp['phaseKey']),
-           ('app.reviews.runs.line', 'done', 2, '2026-09-29 19:33 UTC', 'app.reviews.run-phase.completed'))
+           ('app.reviews.runs.line', 'done', 2, '{moment:2026-09-29T19:33:39Z}', 'app.reviews.run-phase.completed'))
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'recent-runs')
     tpl = w['reviews-runs']['itemTemplate']
     expect(f, 'a row opens its run', tpl['navigateTo'], '/reviews/runs/{name}')
