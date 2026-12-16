@@ -76,8 +76,18 @@ def main():
     check('card title carries the version it serves', run(program(docs, 'Card', 'card-composition-detail-upgrade', 'titleParams'), up()), {'target': '1.4.0'})
     key = lambda data: run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textKey'), data)  # noqa: E731
     check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='Paused')), key(up(approved=True))],
-          ['app.compositions.upgrade.manual', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.paused', 'app.compositions.upgrade.approved'])
-    check('text params', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'target': '1.4.0'})
+          ['app.compositions.upgrade.manual-counted', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.paused', 'app.compositions.upgrade.approved'])
+    check('text: a Manual approval with nothing counted (a failed or empty read) says no number', (key(up(moves=0)), key(dict(base, upgrade={'policy': 'Manual', 'behind': True}))), ('app.compositions.upgrade.manual',) * 2)
+    check('text params carry the count', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'target': '1.4.0', 'count': 3})
+    # ONE PRIMARY PER PAGE: while the approval waits for a caller who can give it, the header's buttons are outlined; otherwise nothing changes.
+    def btype(name, data, rollout_open=False):
+        return run(program(docs, 'Button', name, 'type'), dict(data, rollout={'address': {'open': rollout_open}}))
+    names = ('composition-detail-edit', 'composition-detail-access-open', 'composition-detail-access-open-default')
+    check('header: an approval is waiting and may be given, every header button is outlined', [btype(n, up(), True) for n in names], ['default'] * 3)
+    check('control: nothing waits (approved, Automatic, not behind), Edit values / Open stay the primary', [btype(n, up(approved=True), True) for n in names[1:]] + [btype(names[0], up(policy='Automatic'))], ['primary', 'primary', 'primary'])
+    check('control: a caller who may not approve keeps Edit values as the one primary (the approve button is disabled)', btype(names[0], up(mayApprove=False)), 'primary')
+    check('control: an evaluated-unknown gate still counts as waiting (the button is enabled)', btype(names[0], up(mayApprove=None)), 'default')
+    check('control: no open address and nothing waiting, Edit values is primary', btype(names[0], up(behind=False)), 'primary')
     act = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]
     check('button: merge-patches the annotation to the version the definition serves', (act['payload'], act['headers']),
           ({'metadata': {'annotations': {'krateo.io/upgrade-to-version': '1.4.0'}}}, ['Content-Type: application/merge-patch+json']))

@@ -14,9 +14,11 @@ spec:
   widgetData:
     text: ""
   widgetDataTemplate:
+    {{/* The number is the compositions of this blueprint the caller can LIST (the same count the confirmation names); a read that failed or found none gives 0, and then the
+         sentence without a number is used, never "0". */}}
     - forPath: textKey
-      expression: '${ if (.upgrade.approved // false) then "app.compositions.upgrade.approved" elif (.upgrade.policy // "") == "Manual" then "app.compositions.upgrade.manual" elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
+      expression: '${ if (.upgrade.approved // false) then "app.compositions.upgrade.approved" elif (.upgrade.policy // "") == "Manual" then (if (.upgrade.moves // 0) > 0 then "app.compositions.upgrade.manual-counted" else "app.compositions.upgrade.manual" end) elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
     - forPath: textParams
-      expression: '${ { installed: (.upgrade.installed // ""), target: (.upgrade.target // "") } }'
+      expression: '${ { installed: (.upgrade.installed // ""), target: (.upgrade.target // ""), count: (.upgrade.moves // 0) } }'
   resourcesRefs:
     items: []
