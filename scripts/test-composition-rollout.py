@@ -183,6 +183,9 @@ r2 = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], man
 check('the second stage reads Upgrading only on an upgrade (in progress or failed); a first install and a failure at Ready keep Installing',
       [(x['stages'][1]['label'], x['stages'][1]['labelKey']) for x in (r, r1, r2)],
       [('Upgrading', 'app.compositions.rollout.stage-upgrading'), ('Installing', 'app.compositions.rollout.stage-installing'), ('Installing', 'app.compositions.rollout.stage-installing')])
+check('the last stage is named as work in progress (Getting ready), not as the state the headline denies, and has its own key',
+      [(x['label'], x['labelKey']) for x in rollout(comp(READY))['stages'][3:]],
+      [('Getting ready', 'app.compositions.rollout.stage-getting-ready')])
 r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
 check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
 
