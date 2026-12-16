@@ -518,18 +518,26 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     for word in ('Krateo', 'Agentiko', 'demo'):
         if word in blob:
             f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
-    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-title',
-                                                           {'operator': 'the operator of this platform', 'service': 'this platform'}):
-        f.append(f'default processing consent is not the keyed generic sentence with its params: {proc}')
+    # No name set: the catalog's own entry for the generic wording, no parameter (a parameter would carry English into Italian).
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-default-title', None):
+        f.append(f'default processing consent is not the unnamed entry with no params: {proc}')
     if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
-        f.append(f'the English literal beside the key does not carry the params: {proc["title"]!r}')
-    if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-title', {'operator': 'the operator of this platform'}):
-        f.append(f'default newsletter consent is not keyed with its param: {news}')
-    other = schema(render('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'))
-    if (other['consentProcessing']['titleParams'], other['consentNewsletter']['titleParams']) != ({'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, {'operator': 'Acme Ltd'}):
-        f.append(f'the params are not the values: {other["consentProcessing"].get("titleParams")}')
-    if 'Acme Ltd' not in other['consentProcessing']['title'] or 'the Acme cloud' not in other['consentProcessing']['title']:
-        f.append('the English literal does not carry the values')
+        f.append(f'the English literal beside the key is not the generic sentence: {proc["title"]!r}')
+    if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-default-title', None):
+        f.append(f'default newsletter consent is not the unnamed entry with no params: {news}')
+    # A name set is the parameter of the entry that has a slot for it: both, the operator only, the service only.
+    for sets, key, params, nkey, nparams in (
+            (('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'), 'consent-processing-title', {'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
+            (('requestAccess.operator=Acme Ltd',), 'consent-processing-operator-title', {'operator': 'Acme Ltd'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
+            (('requestAccess.service=the Acme cloud',), 'consent-processing-service-title', {'service': 'the Acme cloud'}, 'consent-newsletter-default-title', None)):
+        o = schema(render(*sets))
+        got = (o['consentProcessing'].get('titleKey'), o['consentProcessing'].get('titleParams'), o['consentNewsletter'].get('titleKey'), o['consentNewsletter'].get('titleParams'))
+        want = ('app.public.request-access-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
+        if got != want:
+            f.append(f'{sets}: keys and params {got}, want {want}')
+        for name in (('Acme Ltd',) if 'operator' in sets[0] else ()) + (('the Acme cloud',) if any('service' in x for x in sets) else ()):
+            if name not in o['consentProcessing']['title']:
+                f.append(f'{sets}: the English literal does not carry {name!r}')
     own = schema(render('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
     for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
         if own[name] != {'type': 'boolean', 'title': want}:

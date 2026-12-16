@@ -44,14 +44,27 @@
 {{- $processingLocales := $copy.processingConsentI18n | default dict }}
 {{- $processing := or (index $processingLocales "en") $copy.processingConsent "" }}
 {{- $processingGeneric := and (not $processingLocales) (not $copy.processingConsent) }}
+{{/* Named or not: with no `operator` / `service` the sentence says the generic words ("the operator of this platform",
+     "this platform"), and the catalog has its own entry for that wording in each language, with no parameter that would carry
+     English into another language. A name set (an operator, a service) is a parameter of the entry that has a slot for it. */}}
+{{- $operatorNamed := ne (toString $copy.operator) "" }}
+{{- $serviceNamed := ne (toString $copy.service) "" }}
+{{- $processingKey := "app.public.request-access-fields.consent-processing-default-title" }}
+{{- $processingParams := dict }}
+{{- if and $operatorNamed $serviceNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-title" }}{{ $processingParams = dict "operator" $copy.operator "service" $copy.service }}
+{{- else if $operatorNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-operator-title" }}{{ $processingParams = dict "operator" $copy.operator }}
+{{- else if $serviceNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-service-title" }}{{ $processingParams = dict "service" $copy.service }}
+{{- end }}
 {{- if $processingGeneric }}
-{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." $copy.operator $copy.service }}
+{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." (default "the operator of this platform" $copy.operator) (default "this platform" $copy.service) }}
 {{- end }}
 {{- $newsletterLocales := $copy.newsletterConsentI18n | default dict }}
 {{- $newsletter := or (index $newsletterLocales "en") $copy.newsletterConsent "" }}
 {{- $newsletterGeneric := and (not $newsletterLocales) (not $copy.newsletterConsent) }}
+{{- $newsletterKey := ternary "app.public.request-access-fields.consent-newsletter-title" "app.public.request-access-fields.consent-newsletter-default-title" $operatorNamed }}
+{{- $newsletterParams := ternary (dict "operator" $copy.operator) (dict) $operatorNamed }}
 {{- if $newsletterGeneric }}
-{{- $newsletter = printf "Send me occasional news from %s. I can unsubscribe at any time." $copy.operator }}
+{{- $newsletter = printf "Send me occasional news from %s. I can unsubscribe at any time." (default "the operator of this platform" $copy.operator) }}
 {{- end }}
 {{- $linkLocales := $copy.privacyPolicy.textI18n | default dict }}
 kind: Form
@@ -153,8 +166,8 @@ spec:
           },
           "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
           "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
-          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if $processingGeneric }}, "titleKey": "app.public.request-access-fields.consent-processing-title", "titleParams": {{ dict "operator" $copy.operator "service" $copy.service | toJson }}{{ else if $processingLocales }}, "titleLocales": {{ $processingLocales | toJson }}{{ end }} },
-          "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if $newsletterGeneric }}, "titleKey": "app.public.request-access-fields.consent-newsletter-title", "titleParams": {{ dict "operator" $copy.operator | toJson }}{{ else if $newsletterLocales }}, "titleLocales": {{ $newsletterLocales | toJson }}{{ end }} }
+          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if $processingGeneric }}, "titleKey": {{ $processingKey | quote }}{{ if $processingParams }}, "titleParams": {{ $processingParams | toJson }}{{ end }}{{ else if $processingLocales }}, "titleLocales": {{ $processingLocales | toJson }}{{ end }} },
+          "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if $newsletterGeneric }}, "titleKey": {{ $newsletterKey | quote }}{{ if $newsletterParams }}, "titleParams": {{ $newsletterParams | toJson }}{{ end }}{{ else if $newsletterLocales }}, "titleLocales": {{ $newsletterLocales | toJson }}{{ end }} }
         }
       }
     submitPost:

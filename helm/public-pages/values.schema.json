@@ -28,7 +28,7 @@
           "type": "object"
         },
         "operator": {
-          "description": "Who processes the requester's details (the data controller), as it reads inside the consent sentence: \"I agree that <operator> processes the details in this form ...\". A name, or a phrase such as the default. Used only while `processingConsent` and `newsletterConsent` are not set.",
+          "description": "Who processes the requester's details (the data controller), as it reads inside the consent sentence: \"I agree that <operator> processes the details in this form ...\". A name. Empty (the default) says \"the operator of this platform\", translated in the visitor's language. Used only while `processingConsent` and `newsletterConsent` are not set.",
           "title": "operator",
           "type": "string"
         },
@@ -74,7 +74,7 @@
           "type": "object"
         },
         "service": {
-          "description": "What the requester is asking access to, as it reads inside the consent sentence: \"... my request for access to <service>\". Used only while `processingConsent` is not set.",
+          "description": "What the requester is asking access to, as it reads inside the consent sentence: \"... my request for access to <service>\". Empty (the default) says \"this platform\", translated in the visitor's language. Used only while `processingConsent` is not set.",
           "title": "service",
           "type": "string"
         }
