@@ -239,6 +239,10 @@ def main():
     check('Preview opens the impact for the latest', jq(expr(prev, 'actions'), {'namespace': 'n', 'name': 'shop', 'latestVersion': '1.4.0'})['navigate'][0]['path'], '/blueprints/n/shop?to=1.4.0')
     check('the picker form and cards are gone', [k for k in (('Form', 'blueprint-update'), ('Card', 'card-blueprint-detail-update'), ('Card', 'card-blueprint-impact-picker')) if k in docs], [])
 
+    # The one detail-page look (the audit's #90): the form variant in two columns; the sentences are body font, the code values stay mono.
+    for kind_name in ('descriptions-blueprint-detail-info', 'descriptions-blueprint-detail-about'):
+        d = docs[('Descriptions', kind_name)]['spec']['widgetData']
+        check(f'{kind_name}: the form variant, two columns, not bordered', (d.get('variant'), d.get('column'), d.get('bordered')), ('form', 2, False))
     right = docs[('Flex', 'blueprint-detail-col-right')]
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)

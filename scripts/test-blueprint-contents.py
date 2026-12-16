@@ -251,18 +251,18 @@ def upgrades_failures(by, prog):
             print(f'FAIL upgrades, {label}: got {got!r}, want {want!r}')
 
     labels, up = row('Manual', [comp('a', 'v0-2-0'), comp('b')])
-    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrades', 'value': manual})
+    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual})
     check('the row follows Latest version', labels[:4], ['Chart', 'Installed version', 'Latest version', 'Upgrades'])
-    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrades', 'value': 'Automatic'})
-    check('Paused: its word', row('Paused')[1], {'label': 'Upgrades', 'value': 'Paused'})
+    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrades', 'valueStyle': 'text', 'value': 'Automatic'})
+    check('Paused: its word', row('Paused')[1], {'label': 'Upgrades', 'valueStyle': 'text', 'value': 'Paused'})
     check('no upgradePolicy (older core-provider): no row', row(None, [comp('a', 'v0-1-0')])[1], None)
     behind = [comp('a', 'v0-1-0'), comp('b', 'v0-1-0'), comp('c', 'v0-2-0'), comp('d')]
     check('two behind: counted, linked to the kind', row('Manual', behind)[1],
-          {'label': 'Upgrades', 'value': manual + ' · 2 compositions on an older version',
+          {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual + ' · 2 compositions on an older version',
            'href': '/compositions?kind=AcmeFeedback&status=all&scope=all'})
     check('one behind: singular', (row('Automatic', [comp('a', 'v0-1-0')])[1] or {}).get('value'), 'Automatic · 1 composition on an older version')
     check('compositions unreadable: nothing about them', row('Manual', behind, compsError=[{'message': 'forbidden'}])[1],
-          {'label': 'Upgrades', 'value': manual})
+          {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual})
     return bad
 
 
