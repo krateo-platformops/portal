@@ -1,6 +1,15 @@
 {
   "emitted": {
     "Listy/audit-cards dataSource": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
       "app.audit.table.trace-none"
     ],
@@ -17,10 +26,23 @@
       "app.audit.toolbar.chip-all"
     ],
     "RESTAction/audit-recent-by-resource": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
       "app.audit.table.trace-none"
     ],
     "RESTAction/audit-record": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
       "app.audit.drawer.field-group",
       "app.audit.drawer.reason-denial-ambiguous-mapping",
       "app.audit.drawer.reason-denial-audience-mismatch",
@@ -77,7 +99,12 @@
       "app.audit.table.column-outcome",
       "app.audit.table.column-resource",
       "app.audit.table.column-time",
-      "app.audit.table.column-user"
+      "app.audit.table.column-user",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server"
     ],
     "RESTAction/audit-records": [
       "app.audit.outcome.denied",
@@ -98,6 +125,15 @@
       "app.audit.top.no-user"
     ],
     "Table/audit-records dataSource": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
       "app.audit.table.trace-none"
     ]

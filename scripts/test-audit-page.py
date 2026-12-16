@@ -83,7 +83,7 @@ TRACE_NS = 'krateo-observability'
 SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
-REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
+REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
               'recDenial', 'recStatus', 'recTraceKept', 'recTraceId']
 
 
@@ -958,6 +958,31 @@ def drawer(c, extras, caller=ADMIN):
     return resolve(c.get('RESTAction', 'audit-record'), extras, responses, caller)[2]
 
 
+def check_cell_words_are_keyed(c):
+    """The table's action, resource ("on <server>") and outcome words are catalog keys with params; a word the page does not know has none."""
+    p = []
+    _, out, _ = records(c, {}, ADMIN)
+    rows = table(c, out, {}, 'audit-records (keyed words)')
+    seen = {}
+    for r in rows:
+        cs = cells(r)
+        seen[(cs['action']['stringValue'], cs['outcome']['stringValue'])] = (cs['action'].get('stringValueKey'), cs['outcome'].get('stringValueKey'), cs['outcome'].get('stringValueParams'))
+        if cs['resourceServer']['stringValue']:
+            expect(p, 'a resource with a server says "on" by key, and the drawer is given the parts',
+                   (cs['resource'].get('stringValueKey'), cs['resource'].get('stringValueParams', {}).get('server'), cs['resourceBase']['stringValue'] != '' or cs['resource']['stringValueKey'] == 'app.audit.table.on-server'),
+                   (cs['resource'].get('stringValueKey'), cs['resourceServer']['stringValue'], True))
+            expect(p, 'its key is one of the two sentences', cs['resource']['stringValueKey'] in ('app.audit.table.on-server', 'app.audit.table.resource-on-server'), True)
+            break
+    else:
+        p.append('no row with a server in the fixture')
+    expect(p, 'Create, Delete and Update are keyed', sorted({v[0] for k, v in seen.items() if k[0] in ('Create', 'Update', 'Delete')}),
+           sorted({'app.audit.action.create', 'app.audit.action.update', 'app.audit.action.delete'} & {v[0] for v in seen.values()}))
+    expect(p, 'every outcome is keyed, with the code as a param', sorted({(v[1], v[2]['suffix'][:3]) for v in seen.values()}),
+           sorted({(v[1], v[2]['suffix'][:3]) for v in seen.values() if v[1]}))
+    expect(p, 'and none lacks one', [k for k, v in seen.items() if not v[1]], [])
+    return p
+
+
 def check_trace_link_only_when_kept(c):
     p = []
     _, out, _ = records(c, {}, ADMIN)
@@ -1064,6 +1089,17 @@ def check_record_drawer(c):
             ('app.audit.table.column-action', 'Delete'), ('app.audit.table.column-resource', 'secrets'),
             ('app.audit.table.column-name', 'db'), ('app.audit.table.column-namespace', 'team-a'),
             ('app.audit.table.column-outcome', 'denied · 403')])
+    keyed = lambda o: [(f['labelKey'], f.get('valueKey'), f.get('valueParams')) for f in o['facts'] if f['labelKey'].rsplit('-', 1)[-1] in ('action', 'resource', 'outcome')]
+    out = drawer(c, dict(row, recResourceBase='repos · github.krateo.io', recResourceServer='api.github.com'), ADMIN)
+    expect(p, 'the drawer says its action, outcome and the "on" by key, with params',
+           keyed(out), [('app.audit.table.column-action', 'app.audit.action.delete', None),
+                        ('app.audit.table.column-resource', 'app.audit.table.resource-on-server', {'resource': 'repos · github.krateo.io', 'server': 'api.github.com'}),
+                        ('app.audit.table.column-outcome', 'app.audit.table.outcome-denied', {'suffix': ' · 403'})])
+    out = drawer(c, dict(row, recAction='Approve', recOutcome='partial', recCode='', recResourceServer='api.github.com'), ADMIN)
+    expect(p, 'a word the page does not know stays as the record has it, with no key; the HTTP code stays a number',
+           keyed(out), [('app.audit.table.column-action', None, None), ('app.audit.table.column-resource', 'app.audit.table.on-server', {'server': 'api.github.com'}),
+                        ('app.audit.table.column-outcome', None, None)])
+    expect(p, 'and its text is the record\'s own', [(f['value']) for f in out['facts'] if f['labelKey'].endswith(('action', 'outcome'))], ['Approve', 'partial'])
     out = drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)
     expect(p, 'a caller without the trace page: kept, not openable, no href', (out['trace'], out['traceHref'], out['traceId']),
            ('restricted', '', ''))
@@ -1071,10 +1107,12 @@ def check_record_drawer(c):
     expect(p, 'a trace id that is not one never links', drawer(c, dict(row, recTraceKept='1', recTraceId="x/../y"), ADMIN)['trace'], 'none')
     expect(p, 'an empty drawer says so', drawer(c, {}, ADMIN)['found'], False)
     card = lambda o: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-record', o, {}, 'record card')['spec']['widgetData']['items']]
-    expect(p, 'the card: facts and Open trace for admin, facts and the note for the rest',
+    expect(p, 'the card: facts and the Open trace + Copy row for admin, facts and the note for the rest',
            (card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)),
             card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)), card(drawer(c, {}, ADMIN))),
-           (['audit-record-facts', 'audit-record-open-trace', 'audit-record-copy'], ['audit-record-facts', 'audit-record-trace-restricted', 'audit-record-copy'], ['audit-record-gone']))
+           (['audit-record-facts', 'audit-record-actions'], ['audit-record-facts', 'audit-record-trace-restricted', 'audit-record-copy'], ['audit-record-gone']))
+    acts = tbi.resolved_widget(c, 'Flex', 'audit-record-actions', {}, {}, 'record actions')['spec']['widgetData']
+    expect(p, 'Open trace and Copy record sit in one horizontal row', (acts['items'], acts.get('vertical', False)), ([{'resourceRefId': 'audit-record-open-trace'}, {'resourceRefId': 'audit-record-copy'}], False))
     withg = drawer(c, dict(row, recGroup='github.krateo.io'), ADMIN)
     expect(p, 'the API group is a fact when the record has one', [f['value'] for f in withg['facts'] if f['labelKey'] == 'app.audit.drawer.field-group'], ['github.krateo.io'])
     expect(p, 'Copy record: the facts, a line each', drawer(c, row, ADMIN)['copyText'].split('\n')[:3],
@@ -2043,6 +2081,7 @@ def main():
          lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
         ('a trace links only when it is kept and openable', lambda: check_trace_link_only_when_kept(c)),
+        ('the table\'s action, resource and outcome words are keyed', lambda: check_cell_words_are_keyed(c)),
         ('the row-count check passes when it should and speaks when it does not', lambda: check_row_count_check(c)),
         ('each request is encoded exactly once, as snowplow dials it', lambda: check_requests_are_encoded_exactly_once(c)),
         ('a quote or SQL fragment in any input makes no request', lambda: check_injection_is_refused(c)),
