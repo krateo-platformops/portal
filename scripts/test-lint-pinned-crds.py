@@ -122,13 +122,14 @@ def desc(expression):
 
 
 def traced(expression, body):
-    """{expression text: values} from running `body` (a test script) under _jqtrace, the lint's own way."""
+    """{(chart, expression text): values} from running `body` (a test script) under _jqtrace, the lint's own way."""
     tmp = tempfile.mkdtemp()
     script = os.path.join(tmp, 'test-planted.py')
     open(script, 'w').write('import json, subprocess\n' + body)
-    values, notes = lint.trace_tests([lint._jqtrace.normalise(expression)], scripts=[script])
+    text = lint._jqtrace.normalise(expression)
+    records, notes = lint.trace_tests([text], scripts=[script])
     assert not notes, notes
-    return values
+    return lint.place(records, {text: {'c'}})[0]
 
 
 def expr_findings(expression, resolved):
@@ -173,8 +174,46 @@ for label, body, want in [('a test that exits 3', RUN.replace('p = ', 'p = ') + 
     if (want is None and notes) or (want is not None and not (len(notes) == 1 and want in notes[0])):
         expr_bad += 1
         print(f'FAIL {label}: problems = {notes!r}')
+# The SAME expression text in two charts over different data: the value a test of one chart produced says nothing
+# about the other. Each test script really renders its chart (from a copy, as the repo's tests do) and runs jq.
+SHARED = '.facts // []'
+
+
+def chart_dir(name):
+    d = os.path.join(tempfile.mkdtemp(), 'copy')
+    os.makedirs(os.path.join(d, 'templates'))
+    open(os.path.join(d, 'Chart.yaml'), 'w').write(f'apiVersion: v2\nname: {name}\nversion: 1.0.0\n')
+    return d
+
+
+def shared_records(renders, fact):
+    """What a test that renders the charts `renders`, then evaluates SHARED over `fact`, leaves behind."""
+    script = os.path.join(tempfile.mkdtemp(), 'test-planted.py')
+    open(script, 'w').write('import json, subprocess\n'
+                            + ''.join(f'subprocess.run(["helm", "template", "x", {chart_dir(c)!r}], capture_output=True, check=True)\n' for c in renders)
+                            + f'subprocess.run(["jq", "-c", {SHARED!r}], input={json.dumps({"facts": [fact]})!r}, capture_output=True, text=True, check=True)\n')
+    records, notes = lint.trace_tests([SHARED], scripts=[script])
+    assert not notes, notes
+    return records
+
+
+GOOD, EXTRA = {'label': 'a', 'value': 'b'}, {'label': 'a', 'value': 'b', 'foldAfter': 5}
+OWNERS = lint.expression_owners({'c': [desc(SHARED)], 'other': [desc(SHARED)]})
+for label, records, owners, want_finding, want_unplaced in [
+        ('another chart\'s value for the shared text: not this chart\'s finding',
+         shared_records(['c'], GOOD) + shared_records(['other'], EXTRA), OWNERS, False, 0),
+        ('this chart\'s own value carries the undeclared key: refused',
+         shared_records(['c'], EXTRA) + shared_records(['other'], GOOD), OWNERS, True, 0),
+        ('a test that renders both charts speaks for both: refused', shared_records(['other', 'c'], EXTRA), OWNERS, True, 0),
+        ('a shared text from a test that rendered neither: unplaced, no finding', shared_records([], EXTRA), OWNERS, False, 1),
+        ('a text one chart carries needs no render: refused', shared_records([], EXTRA), {SHARED: {'c'}}, True, 0)]:
+    resolved, unplaced = lint.place(records, owners)
+    found, _ = expr_findings(SHARED, resolved)
+    if bool(found) != want_finding or unplaced != want_unplaced:
+        expr_bad += 1
+        print(f'FAIL {label}: findings = {found!r}, unplaced = {unplaced}')
 bad += expr_bad
-print(f'lint-pinned-crds expressions: 6 cases, {expr_bad} failure(s)')
+print(f'lint-pinned-crds expressions: 11 cases, {expr_bad} failure(s)')
 
 # the real registry: a version that was never published must not pull (helm + network)
 real, why = lint.try_unpack('1.8.999')
