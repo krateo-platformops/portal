@@ -60,7 +60,6 @@
       "app.settings.registries.source-added",
       "app.settings.registries.source-added-by",
       "app.settings.registries.source-builtin",
-      "app.settings.registries.source-builtin-tooltip",
       "app.settings.registries.type-helm"
     ]
   },
@@ -82,6 +81,9 @@
     "Button/access-revoke": {
       "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
       "actions.rest[0].successMessage": "app.settings.access-revoke.success"
+    },
+    "Button/registry-change-address": {
+      "label": "app.settings.registries.change-address"
     },
     "Button/registry-save": {
       "actions.rest[0].confirmation.message": "app.settings.registries.save-confirm-message",
@@ -304,6 +306,9 @@
     "PageHeader/settings-user-create-page-header": {
       "subtitle": "app.settings.user-create.subtitle",
       "title": "app.settings.users.add"
+    },
+    "Paragraph/marketplace-registry-oci-note": {
+      "text": "app.settings.registries.add-oci-note"
     },
     "Paragraph/registry-test-listed": {
       "text": []

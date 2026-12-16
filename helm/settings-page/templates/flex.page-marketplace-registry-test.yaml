@@ -91,7 +91,7 @@ spec:
   - forPath: titleKey
     expression: '${ .messageKey }'
   - forPath: description
-    expression: '${ if .state == "failed" then .message else "" end }'
+    expression: '${ if .detail then .message else "" end }'
   resourcesRefs:
     items: []
 ---
@@ -163,6 +163,10 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
@@ -171,8 +175,12 @@ spec:
     items:
       - resourceRefId: registry-save
       - resourceRefId: registry-test-again
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "registry-save" }, { resourceRefId: "registry-test-again" } ] + (if .changeAddress then [ { resourceRefId: "registry-change-address" } ] else [] end) }'
   resourcesRefs:
     items:
+      - { id: registry-change-address, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-change-address, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
       - { id: registry-save, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-save, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
       - { id: registry-test-again, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-again, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
 ---
@@ -290,3 +298,33 @@ spec:
         name: ${ .name }
         namespace: {{ $.Release.Namespace }}
         verb: PATCH
+---
+{{/* CHANGE THE ADDRESS: after a failed test, back to the Add form with what was typed (name, address, credentials) still in it. Only on a */}}
+{{/* failed test (registry-test-actions lists it then). The credentials are only the NAME of a Secret, never a value. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-change-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Change the address
+    labelKey: app.settings.registries.change-address
+    type: default
+    clickActionId: change-address
+    actions:
+      navigate:
+        - id: change-address
+          path: /settings/marketplace/registries/new
+          type: navigate
+  widgetDataTemplate:
+  - forPath: actions.navigate[0].path
+    expression: '${ "/settings/marketplace/registries/new?" + ([ .typed | to_entries[] | "\(.key)=\(.value | @uri)" ] | join("&")) }'
+  resourcesRefs:
+    items: []

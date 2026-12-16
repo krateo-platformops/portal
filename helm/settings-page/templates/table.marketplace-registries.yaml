@@ -264,7 +264,7 @@ spec:
          def faint: . + { color: "faint" };
          [ (.rows // [])[] | . as $r | [
             (cell("registry"; $r.name) + { tooltip: $r.name }),
-            (if $r.builtin then (keyed("source"; "Built in"; "app.settings.registries.source-builtin") + { tooltip: "Set by the installer.", tooltipKey: "app.settings.registries.source-builtin-tooltip" })
+            (if $r.builtin then (keyed("source"; "Built in"; "app.settings.registries.source-builtin") + { tooltip: "Set by the installer." })
              elif $r.addedBy != "" then (keyed("source"; "Added here by " + $r.addedBy; "app.settings.registries.source-added-by") + { stringValueParams: { name: $r.addedBy } })
              else keyed("source"; "Added here"; "app.settings.registries.source-added") end),
             (cell("url"; $r.url) + { tooltip: $r.url }),

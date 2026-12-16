@@ -204,6 +204,23 @@ def check_probe_states():
         w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (cause)')['spec']['widgetData']
         got[reason] = (w_r['titleKey'], bool(w_r['title']) and 'x' != w_r['title'])
     expect(f, 'every cause the fetcher records has its own sentence by key, an unknown one the generic', got, {r: ('app.settings.registries.' + k, True) for r, k in causes.items()})
+    # The raw second line only for the registry's or curl's own answer; the script's own sentences are not repeated under their title.
+    shown = {}
+    for reason in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError', 'NotAnIndex', 'InvalidAddress', 'CredentialsMissing', 'CredentialsNotForThisAddress', 'FetchFailed'):
+        out_r = probe_out(probe('f', phase='Failed', message='the script said this', reason=reason, observedGeneration=2))
+        w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (detail)')['spec']['widgetData']
+        shown[reason] = bool(w_r.get('description'))
+    expect(f, "the second line is the registry's own answer only", shown, {r: r in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError')
+                                                                              for r in shown})
+    # Change the address: only after a failed test, back to the Add form with what was typed
+    acts = lambda out_s: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Flex', 'registry-test-actions', out_s, {'name': 'probe-x7k2q'}, 'registry-test-actions')['spec']['widgetData']['items']]
+    expect(f, 'Change the address is offered after a failed test only', (acts(o2), acts(o), acts(probe_out(stale))), (['registry-save', 'registry-test-again', 'registry-change-address'], ['registry-save', 'registry-test-again'], ['registry-save', 'registry-test-again']))
+    ch = tbi.resolved_widget(CHART, 'Button', 'registry-change-address', o2, {'name': 'probe-x7k2q'}, 'registry-change-address')['spec']['widgetData']
+    expect(f, 'it returns to the form with name, address and credentials still in it', ch['actions']['navigate'][0]['path'],
+           '/settings/marketplace/registries/new?registryName=acme&registryUrl=https%3A%2F%2Fcharts.acme.example%2Fhelm&registryCredentials=acme-charts')
+    form_init = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {'registryName': 'acme', 'registryUrl': 'https://charts.acme.example/helm', 'registryCredentials': ''})['initial']
+    expect(f, 'the Add form takes them back as its initial values (empty ones left out)', form_init, {'name': 'acme', 'url': 'https://charts.acme.example/helm'})
+    expect(f, 'with none typed it has none', tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {})['initial'], {})
     old = probe_out(probe('f', phase='Failed', message='boom', observedGeneration=2))
     expect(f, 'a failure with no recorded reason reads as HTTPError, never blank', old['reason'], 'HTTPError')
     save = lambda out_s: tbi.resolved_widget(CHART, 'Button', 'registry-save', out_s, {'name': 'probe-x7k2q'}, 'registry-save (state)')['spec']['widgetData']
@@ -255,7 +272,7 @@ def check_credentials_picker():
     f = []
     ra = 'registry-credentials'
     out = tbi.resolve(CHART, ra, {'credentials': {'data': {'names': '["acme-charts","zeta"]'}}}, {})
-    expect(f, 'names only, as the fetcher wrote them', out, {'names': ['acme-charts', 'zeta']})
+    expect(f, 'names only, as the fetcher wrote them (and nothing typed yet)', out, {'initial': {}, 'names': ['acme-charts', 'zeta']})
     for resp, want in (({'credentials': 'ERROR'}, []), ({}, []), ({'credentials': {'data': {'names': 'not json'}}}, [])):
         expect(f, f'unreadable or empty gives no names ({resp})', tbi.resolve(CHART, ra, resp, {})['names'], want)
     form = lambda o: tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', o, {}, 'marketplace-registry-test-form')['spec']['widgetData']['schema']['properties']['credentials']

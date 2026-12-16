@@ -13,11 +13,13 @@ spec:
   widgetData:
     allowedResources:
       - pageheaders
+      - paragraphs
       - forms
     vertical: true
     gap: middle
     items:
       - resourceRefId: marketplace-registry-new-page-header
+      - resourceRefId: marketplace-registry-oci-note
       - resourceRefId: marketplace-registry-test-form
   resourcesRefs:
     items:
@@ -26,6 +28,12 @@ spec:
         name: marketplace-registry-new-page-header
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
+        verb: GET
+      - id: marketplace-registry-oci-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-registry-oci-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET
       - id: marketplace-registry-test-form
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -50,6 +58,22 @@ spec:
   resourcesRefs:
     items: []
 ---
+{{/* What an address may be: a Helm repository (index.yaml over http or https). An OCI registry (oci://) has no index to read. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registry-oci-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "Only Helm repositories that serve an index.yaml over http or https can be added. OCI registries (oci://) are not supported yet."
+    textKey: app.settings.registries.add-oci-note
+    type: secondary
+  resourcesRefs:
+    items: []
+---
 {{/* THE TEST IS A WRITE: a RegistryProbe the fetcher Job answers. The result page is */}}
 {{/* /settings/marketplace/registries/test/<probe name>; the registry's own name rides in spec.registryName. The probe's own name is generated (so a second test never collides); it lives an hour (the Kyverno cleanup label). */}}
 {{/* Credentials are a REFERENCE: the name of an existing endpoint Secret in the registry credentials namespace. There is no token field, */}}
@@ -62,6 +86,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [registryName, registryUrl, registryCredentials]
   apiRef:
     name: registry-credentials
     namespace: {{ $.Values.namespace }}
@@ -130,6 +155,8 @@ spec:
   {{/* THE CREDENTIALS PICKER. With the fetcher's list of labelled Secret names (restaction.registry-credentials) the field is a Select of */}}
   {{/* those names plus "-" for a public registry; with none, it stays the text field above (type a name, the test says if it is wrong). */}}
   widgetDataTemplate:
+  - forPath: initialValues
+    expression: '${ .initial // {} }'
   - forPath: schema.properties.credentials
     expression: >
       ${ { type: "string", title: "Credentials", titleKey: "app.settings.registries.field-credentials-title",

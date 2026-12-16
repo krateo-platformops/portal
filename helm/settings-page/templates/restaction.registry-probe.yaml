@@ -68,6 +68,12 @@ spec:
                 elif $s.phase == "Succeeded" then "succeeded"
                 else "failed" end),
         message: ($s.message // ""),
+        changeAddress: ($found and ($current) and ($s.phase == "Failed")),
+        # The registry's or curl's OWN answer (401, HTTP 302 to ..., a connection error) is shown under the title; the script's own sentences
+        # (not an index, bad address, credentials) only repeat it, so the title is enough.
+        detail: (($s.phase == "Failed") and ((($s.reason // "HTTPError") | IN("Unauthorized", "Forbidden", "NotFound", "Unreachable", "Redirected", "HTTPError")))),
+        # What was typed, for the Add page to show again after a failed test.
+        typed: (if $found then ({ registryName: ($o.spec.registryName // ""), registryUrl: ($o.spec.url // ""), registryCredentials: ($o.spec.credentialsRef.name // "") } | with_entries(select(.value != ""))) else {} end),
         reason: (if $s.phase == "Failed" then ($s.reason // "HTTPError") else "" end),
         savedKey: (if ($found | not) or ($trigger | not) then "app.settings.registries.saved-scheduled" else "app.settings.registries.saved" end),
         chartsFound: ($s.chartsFound // 0),
