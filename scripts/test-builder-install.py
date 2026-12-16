@@ -831,10 +831,16 @@ def check_register_sets_the_upgrade_policy(chart):
     expect(f, 'controller: policy and resync are up front', [('upgradePolicy' in schema['required']), ('controller' in schema['required']),
                                                              schema['properties']['controller'].get('required')], [True, True, ['resyncInterval']])
     expect(f, 'controller: the policy field defaults to Manual', schema['properties']['upgradePolicy'].get('default'), 'Manual')
-    for needle in ('Manual', 'krateo.io/upgrade-to-version', 'Automatic would migrate every live instance',
-                   "leaves the previous version's controller running until every instance has been moved"):
+    for needle in ('Manual', 'approve the upgrade', 'moves all of them at once', 'Automatic moves every instance'):
         if needle not in schema['properties']['upgradePolicy'].get('description', ''):
             f.append(f'controller policy help lacks {needle!r}')
+    pol = schema['properties']['upgradePolicy']
+    expect(f, 'controller: the policy help is keyed and never tells a person to annotate an instance (the annotation is read on the DEFINITION)',
+           (pol.get('titleKey'), pol.get('descriptionKey'), 'annotate' in pol.get('description', '')),
+           ('app.marketplace.install.field-upgrade-policy', 'app.marketplace.install.field-upgrade-policy-description-controller', False))
+    expect(f, 'the three values of the policy are shown by catalog key, the posted value stays the raw one',
+           [(o['value'], o['labelKey']) for o in out['optionLabels'][0]['options']],
+           [('Automatic', 'app.marketplace.install.policy-automatic'), ('Manual', 'app.marketplace.install.policy-manual'), ('Paused', 'app.marketplace.install.policy-paused')])
     resync_help = schema['properties']['controller']['properties']['resyncInterval'].get('description', '')
     for needle in ('can stay for up to four hours', 'edited or deleted by hand'):
         if needle not in resync_help:
@@ -853,7 +859,7 @@ def check_register_sets_the_upgrade_policy(chart):
                ['Automatic', None, 'Automatic'])
         expect(f, f'{name}: no controller section required', 'controller' in out['schemaSpec']['required'], False)
         policy_help = out['schemaSpec']['properties']['upgradePolicy'].get('description', '')
-        if 'Automatic: every instance installed from this chart' not in policy_help:
+        if 'Automatic: every instance moves to a new version' not in policy_help:
             f.append(f'{name}: policy help does not explain Automatic')
         if 'this blueprint' in policy_help:
             f.append(f'{name}: policy help names a blueprint (page sets and index charts read it too)')

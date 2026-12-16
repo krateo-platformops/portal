@@ -118,6 +118,9 @@ spec:
     {{/* is dropped from the POSTed spec by the two `spec` expressions below (it is no targetRef). */}}
     - forPath: notices
       expression: '${ .notices // [] }'
+    {{/* The words of the upgrade policy's three values (a closed choice), by catalog key. */}}
+    - forPath: optionLabels
+      expression: '${ .optionLabels // [] }'
     - forPath: submitActionId
       expression: '${ if .projection != null then "submit-projected" else "submit" end }'
     - forPath: actions.rest[1].ops[0].payload

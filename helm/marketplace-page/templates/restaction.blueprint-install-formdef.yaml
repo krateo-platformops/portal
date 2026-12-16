@@ -184,8 +184,8 @@ spec:
     # HOW THE DEFINITION UPGRADES, SET EXPLICITLY. core-provider's upgradePolicy defaults to
     # Automatic: every live instance is migrated onto a new chart version the moment the definition
     # serves it, with no approval. A controller's instances are external resources a person
-    # depends on, so a controller registers Manual (new versions are served beside the old; an
-    # instance moves when annotated krateo.io/upgrade-to-version). A blueprint or page set keeps
+    # depends on, so a controller registers Manual (new versions are served beside the old; the instances
+    # move when the upgrade is approved, which annotates the DEFINITION krateo.io/upgrade-to-version and moves all of them). A blueprint or page set keeps
     # Automatic — but written out, so the choice is visible in the form and in the object rather
     # than inherited from a default that could change.
     # A controller's CDC also resyncs every 4h instead of the chart-global 3m: its instances change
@@ -297,14 +297,16 @@ spec:
              else . end)
           # Up front, with the reason, beside the fields the person reviews.
           | (if $hasPolicy
-             then (.properties.upgradePolicy |= (. + { default: $policy, description:
+             then (.properties.upgradePolicy |= (. + { default: $policy, title: "Upgrade policy", titleKey: "app.marketplace.install.field-upgrade-policy",
+                    description:
                     (if $noun == "controller"
-                     then "Manual: a new version of this controller is served beside the old one, and an existing instance moves to it only when you annotate it krateo.io/upgrade-to-version. Each republish therefore leaves the previous version's controller running until every instance has been moved that way. Automatic would migrate every live instance as soon as the chart version moves, with no approval."
-                     else "Automatic: every instance installed from this chart moves to a new chart version as soon as it is registered. Choose Manual to keep instances on their version until you annotate one krateo.io/upgrade-to-version, or Paused to never migrate them." end) }))
+                     then "Manual: a new version is served beside the old one, and the instances move only when you approve the upgrade, which moves all of them at once. Until then the previous version keeps running. Automatic moves every instance as soon as a new version is registered."
+                     else "Automatic: every instance moves to a new version as soon as it is registered. Choose Manual to approve the upgrade yourself, which moves all its instances at once, or Paused to never move them." end),
+                    descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-upgrade-policy-description-controller" else "app.marketplace.install.field-upgrade-policy-description" end) }))
                   | .required = ((.required // []) + ["upgradePolicy"])
              else . end)
           | (if $hasResync and $noun == "controller"
-             then (.properties.controller.properties.resyncInterval |= (. + { description:
+             then (.properties.controller.properties.resyncInterval |= (. + { title: "Resync interval", titleKey: "app.marketplace.install.field-resync-interval", descriptionKey: "app.marketplace.install.field-resync-interval-description", description:
                     "4h: how often this controller re-reads every instance and the resources it renders, to correct drift. A change to an instance is picked up when it is made, but a manual change to what it renders (a RestDefinition or Configuration edited or deleted by hand) can stay for up to four hours before it is corrected. The default is three minutes." }))
                   | .properties.controller.required = ["resyncInterval"]
                   | .required = ((.required // []) + ["controller"])
@@ -323,6 +325,8 @@ spec:
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
         prereq: $prereq,
+        # What the closed choice of the upgrade policy shows for its values (the posted value stays the raw one).
+        optionLabels: (if $hasPolicy then [ { name: "upgradePolicy", options: [ { value: "Automatic", label: "Automatic", labelKey: "app.marketplace.install.policy-automatic" }, { value: "Manual", label: "Manual", labelKey: "app.marketplace.install.policy-manual" }, { value: "Paused", label: "Paused", labelKey: "app.marketplace.install.policy-paused" } ] } ] else [] end),
         notices: ($intro + (if $hasTargetField then clusterNotices($choice; $targetsFailed) else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
