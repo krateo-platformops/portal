@@ -19,6 +19,7 @@ spec:
     - dropdowns
     vertical: false
     gap: small
+    wrap: true
     items:
     - resourceRefId: agent-detail-ask-agentiko
   widgetDataTemplate:
