@@ -347,8 +347,9 @@ def check_call_identity_text():
 # agent's HTTP client span (ServiceName = the agent), the gateway's own span, and the gateway's access row, which carries
 # the gateway span's ids.
 BASE = 1700000000
-# 26.8-alpine, the multi-arch index digest. CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
-CLICKHOUSE_IMAGE = 'clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
+# 26.8-alpine, the multi-arch index digest, through Google's Docker Hub mirror (shared runners get 429 from Docker Hub).
+# CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
+CLICKHOUSE_IMAGE = 'mirror.gcr.io/clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
 TABLES = (
     "CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, ServiceName String, "
     "LogAttributes Map(String, String)) ENGINE = Memory;\n"

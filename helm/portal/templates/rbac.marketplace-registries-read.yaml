@@ -1,0 +1,35 @@
+{{/* Every signed-in person may read the aggregated index ConfigMap the catalog RESTActions read AS THE CALLER (the same shape as */}}
+{{/* rbac.catalog-index-read.yaml, for the same reason: a catalogue that reads empty for the person looking at it is worse than a */}}
+{{/* denial). The ConfigMap is `get` only and pinned by resourceNames. */}}
+{{/* */}}
+{{/* The MarketplaceRegistry objects are NOT readable here: they name the credentials a registry uses and who added it, and are for */}}
+{{/* administrators. What the catalog needs about a registry (name, enabled, ok, one of a fixed set of result words, last fetch, and the */}}
+{{/* address every installable version carries) the fetcher copies into the ConfigMap's `_registries.json` key. */}}
+{{/* RegistryProbes are NOT readable here either: they exist for the admin who is adding a registry. */}}
+{{- if include "registries.enabled" . }}
+{{- $r := include "registries.values" . | fromYaml }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: authenticated-read-marketplace-registries
+  namespace: {{ .Release.Namespace }}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $r.indexConfigMapName | quote }}]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: authenticated-read-marketplace-registries
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: authenticated-read-marketplace-registries
+subjects:
+- kind: Group
+  name: system:authenticated
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
