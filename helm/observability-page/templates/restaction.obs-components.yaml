@@ -146,7 +146,7 @@ spec:
                          else "pending" end) } ] | from_entries) as $reqStates
       | ([ $sorted[] | .name as $n | (.image | if contains(":") and (contains("@") | not) then (split(":") | last | bare) else "" end) as $run
            | ($pins[$n] // "") as $decl
-           | { name: $n, ready: ((.ready | tostring) + "/" + (.want | tostring)), declared: $decl, running: $run,
+           | { name: $n, ready: ((.ready | tostring) + "/" + (.want | tostring)), readyN: .ready, wantN: .want, state: .state, declared: $decl, running: $run,
                drift: (if $decl == "" or $run == "" then "unknown" elif $decl == $run then "sync" else "drift" end),
                tier: (($pinMeta[$n] // {}).tier // ""), feature: (($pinMeta[$n] // {}).feature // ""),
                tuned: (if ($pinMeta | has($n)) | not then "" elif ($pinValues | has($n)) then "yes" else "no" end),

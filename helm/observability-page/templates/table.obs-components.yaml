@@ -24,35 +24,7 @@ spec:
     {{/* Row click → the component drill-down ({name} resolves from the visible name */}}
     {{/* cell; rows without a name simply don't navigate — buildRowPath guard). */}}
     rowNavigateTo: /observability/components/{name}
-    columns:
-    - valueKey: name
-      title: Component
-      titleKey: app.observability.columns.component
-      minWidth: 150
-    - valueKey: ready
-      title: Ready
-      titleKey: app.observability.columns.ready
-    - valueKey: request
-      title: Request
-      titleKey: app.observability.columns.request
-    - valueKey: declared
-      title: Declared
-      titleKey: app.observability.columns.declared
-    - valueKey: running
-      title: Running
-      titleKey: app.observability.columns.running
-    - valueKey: drift
-      title: Drift
-      titleKey: app.observability.columns.drift
-    - valueKey: tier
-      title: Tier
-      titleKey: app.observability.columns.tier
-    - valueKey: feature
-      title: Feature
-      titleKey: app.observability.columns.feature
-    - valueKey: tuned
-      title: Custom values
-      titleKey: app.observability.columns.custom-values
+    columns: []
     {{/* THE ROW MENU. Open (the explicit link, keyboard reachable), then the two day-2 changes a person with access may make to a
          control-plane Deployment: Restart and Scale. Each change is drawn from the access review as the caller in obs-components (`patch`, failing closed): enabled when allowed, DISABLED with "You can't change this Deployment" when the review said no, DISABLED with "We couldn't check your access" when it did not answer; never offered and then refused. One entry per case, shown by visibleWhenKey.
          Each action fires with the row's cells: ${name} is that row's Deployment. The target is one static ref whose name is a
@@ -158,10 +130,26 @@ spec:
           display: true
     dataSource: []
   widgetDataTemplate:
+  {{/* A column that would hold only "—" is not drawn (as on every list): Request when the feature is off or nothing is pending, and Declared, Running, Drift, Tier, */}}
+  {{/* Feature and Custom values when no row has anything to put in. Every cell is still emitted on EVERY row (antd draws only declared columns, a missing cell logs). */}}
+  - forPath: columns
+    expression: >-
+      ${ (.rows // []) as $r
+         | [ {valueKey:"name",title:"Component",titleKey:"app.observability.columns.component",minWidth:150},
+             {valueKey:"ready",title:"Ready",titleKey:"app.observability.columns.ready"},
+             (select([ $r[] | select(.request != "") ] | length > 0) | {valueKey:"request",title:"Request",titleKey:"app.observability.columns.request"}),
+             (select([ $r[] | select(.declared != "") ] | length > 0) | {valueKey:"declared",title:"Declared",titleKey:"app.observability.columns.declared"}),
+             (select([ $r[] | select(.running != "") ] | length > 0) | {valueKey:"running",title:"Running",titleKey:"app.observability.columns.running"}),
+             (select([ $r[] | select(.drift == "sync" or .drift == "drift") ] | length > 0) | {valueKey:"drift",title:"Drift",titleKey:"app.observability.columns.drift"}),
+             (select([ $r[] | select(.tier != "") ] | length > 0) | {valueKey:"tier",title:"Tier",titleKey:"app.observability.columns.tier"}),
+             (select([ $r[] | select(.feature != "") ] | length > 0) | {valueKey:"feature",title:"Feature",titleKey:"app.observability.columns.feature"}),
+             (select([ $r[] | select(.tuned != "") ] | length > 0) | {valueKey:"tuned",title:"Custom values",titleKey:"app.observability.columns.custom-values"}) ] }
   - forPath: dataSource
     expression: >-
       ${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
-           {valueKey:"ready",kind:"jsonSchemaType",type:"string",stringValue:.ready},
+           (if .state == "notready" then {valueKey:"ready",kind:"tag",stringValue:(.ready + " not ready"),stringValueKey:"app.observability.components-tag.not-ready",stringValueParams:{ready:.readyN,want:.wantN},color:"red"}
+            elif .state == "scaled" then {valueKey:"ready",kind:"tag",stringValue:"Scaled to zero",stringValueKey:"app.observability.components-chip.scaled",color:"default"}
+            else {valueKey:"ready",kind:"tag",stringValue:(.ready + " ready"),stringValueKey:"app.observability.components-card.replicas",stringValueParams:{ready:.readyN,want:.wantN},color:"green"} end),
            (if .request == "failed" then {valueKey:"request",kind:"tag",stringValue:"Failed",stringValueKey:"app.observability.request.failed",color:"red"}
             elif .request == "pending" then {valueKey:"request",kind:"tag",stringValue:"Requested",stringValueKey:"app.observability.request.pending",color:"blue"}
             elif .request == "noanswer" then {valueKey:"request",kind:"tag",stringValue:"No answer",stringValueKey:"app.observability.request.noanswer",color:"orange"}
