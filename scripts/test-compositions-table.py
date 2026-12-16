@@ -166,6 +166,10 @@ PAUSED = [{'reason': 'ReconcilePaused', 'status': 'True', 'type': 'Ready'},
           {'reason': 'ReconcilePaused', 'status': 'False', 'type': 'Synced'}]
 check('paused reads as one Paused pill, not Ready beside NotSynced', pills(PAUSED, 'paused'),
       ([('Paused', 'gray')], ('Paused', 'gray')))
+# The person paused it: whatever the Synced condition says beside it is not an error, so one grey Paused pill.
+check('a paused row is one grey Paused pill even when Synced carries another reason',
+      pills([{'reason': 'ReconcilePaused', 'status': 'Unknown', 'type': 'Ready'}, {'reason': 'Unsynced', 'status': 'False', 'type': 'Synced'}], 'paused'),
+      ([('Paused', 'gray')], ('Paused', 'gray')))
 check('gracefully paused reads the same', pills([{'reason': 'ReconcileGracefullyPaused', 'status': 'True', 'type': 'Ready'},
       {'reason': 'ReconcileGracefullyPaused', 'status': 'False', 'type': 'Synced'}], 'paused'),
       ([('Paused', 'gray')], ('Paused', 'gray')))
