@@ -223,6 +223,7 @@ spec:
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
     | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "Not ready", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
     | { healthy: "app.compositions.state.healthy", paused: "app.compositions.state.paused", degraded: "app.compositions.state.degraded", drift: "app.compositions.state.drift", failed: "app.compositions.state.failed", unknown: "app.compositions.state.unknown", pending: "app.compositions.state.pending", attention: "app.compositions.state.attention", all: "app.compositions.state.all" } as $stateKeys
+    | { healthy: "app.shared.composition-state.healthy", paused: "app.shared.composition-state.paused", degraded: "app.shared.composition-state.degraded", drift: "app.shared.composition-state.drift", failed: "app.shared.composition-state.failed", unknown: "app.shared.composition-state.unknown", pending: "app.shared.composition-state.pending" } as $rowStateKeys
     | def inState($sel): . as $c | ($sel | length) == 0 or any($sel[]; . == $c.railState or (. == "attention" and ($c.railState | compositionNeedsAttention)));
       def condAt($t): ((.conditions // []) | map(select(.type == $t)) | .[0].lastTransitionTime // "");
       def stateAt: if .railState == "drift" then condAt("Synced") elif .railState == "degraded" then "" else condAt("Ready") end;
@@ -361,7 +362,7 @@ spec:
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | stateAt as $atRaw | {
                   name, ns, kind, cluster, clusterConn, placeState, placeText,
                   stateLabel: ($stateNames[.railState] // .railState),
-                  stateLabelKey: ($stateKeys[.railState] // ""),
+                  stateLabelKey: ($rowStateKeys[.railState] // ""),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
                   descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey else "" end),

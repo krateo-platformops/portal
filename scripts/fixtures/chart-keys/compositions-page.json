@@ -16,11 +16,11 @@
       "app.compositions.scope.chip-workloads"
     ],
     "PageHeader/composition-detail-page-header tags": [
-      "app.compositions.state.degraded",
-      "app.compositions.state.failed",
-      "app.compositions.state.healthy",
-      "app.compositions.state.paused",
-      "app.compositions.state.unknown"
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.unknown"
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
@@ -84,7 +84,6 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
-      "app.compositions.state.failed",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -107,16 +106,16 @@
       "app.compositions.pill.synced",
       "app.compositions.pill.synced-unknown",
       "app.compositions.pill.unhealthy",
-      "app.compositions.state.degraded",
-      "app.compositions.state.drift",
-      "app.compositions.state.failed",
-      "app.compositions.state.healthy",
-      "app.compositions.state.paused",
-      "app.compositions.state.pending",
-      "app.compositions.state.unknown",
       "app.compositions.table.owner-not-recorded-cell",
       "app.shared.composition-state.creating",
-      "app.shared.composition-state.deleting"
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ]
   },
   "fields": {

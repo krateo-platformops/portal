@@ -170,7 +170,7 @@ def pill_keys(conditions, rail='healthy'):
 check('every pill names its catalog key beside its English word, and no pill is a Kubernetes code',
       pill_keys([{'type': 'Ready', 'status': 'False', 'reason': 'Unavailable'}, {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'},
                  {'type': 'Workload', 'status': 'False', 'reason': 'x'}, {'type': 'RBACComplete', 'status': 'False', 'reason': 'x'}], 'failed'),
-      ([('Not ready', 'app.compositions.state.failed', None), ('Not in sync', 'app.compositions.pill.not-synced', None),
+      ([('Not ready', 'app.shared.composition-state.failed', None), ('Not in sync', 'app.compositions.pill.not-synced', None),
         ('Not RBACComplete', 'app.compositions.pill.condition-false', {'condition': 'RBACComplete'}), ('Unhealthy', 'app.compositions.pill.unhealthy', None)],
        'app.compositions.pill.failed'))
 
@@ -390,7 +390,7 @@ _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{
 check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
 check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
-      ('tag', 'Not ready', 'red', 'app.compositions.state.failed', True, False))
+      ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
 check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
