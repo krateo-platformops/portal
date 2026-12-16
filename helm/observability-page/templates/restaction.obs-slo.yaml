@@ -171,7 +171,7 @@ spec:
            budgetPercent: (if $left == null then 0 elif $left <= 0 then 0 else ([$left * 100, 100] | min | round) end),
            budgetColor: (if $left != null and $left <= 0 then "red" else "gray" end),
            budgetKey: (if $mode != "30d" or $left == null then "" elif $left <= 0 then "app.observability.slo-budget.spent" elif $days < 30 then "app.observability.slo-budget.partial" else "app.observability.slo-budget.left" end),
-           budgetParams: { days: $days, left: (if $left == null then 0 else (($left * 1000 | round) / 10) end) },
+           budgetParams: { days: $days, left: (if $left == null then "0" else (($left * 1000 | round) / 10 | tostring) end) },
            budget: (if $mode != "30d" or $left == null then ""
                     elif $left <= 0 then "Error budget spent: availability below 99.9 % over 30 days."
                     elif $days < 30 then "Budget from 30 days of data: " + ($days | tostring) + " of 30 so far."

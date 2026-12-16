@@ -1298,7 +1298,7 @@ def check_slo_keys(c, on):
     expect(f, '30 days: the detail, with the burn above the paging line', (av['snowplow']['detailKey'], av['snowplow']['detailParams']['verdict'], av['snowplow']['detailParams']['hot'], av['snowplow']['detailParams']['burn'], av['snowplow']['detailParams']['unit']),
            ('app.observability.slo-detail.30d', 'meets', 'yes', '15', 'calls'))
     expect(f, '30 days: the budget, left and spent', (av['snowplow']['budgetKey'], av['snowplow']['budgetParams']['left'], av['krateo-frontend']['budgetKey'], av['krateo-frontend']['detailParams']['burn']),
-           ('app.observability.slo-budget.left', 50.0, 'app.observability.slo-budget.spent', 'none'))
+           ('app.observability.slo-budget.left', '50', 'app.observability.slo-budget.spent', 'none'))
     return f
 
 
