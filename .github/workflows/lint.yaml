@@ -1220,6 +1220,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-rollout.py
 
+      # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
+      # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
+      - name: dashboard first visit and default guide, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-first-visit.py
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
@@ -1474,6 +1482,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
+
+      # The blueprint page's top (BPD-1): one verdict, four facts, the conditions as a checklist and the
+      # compositions' health roll-up. Runs the chart's own jq; only a controller that is not running
+      # disables Create, and a False that core-provider writes on a healthy definition is no problem.
+      - name: Blueprint detail verdict, facts, checklist and roll-up, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-detail-verdict.py
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
       # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
