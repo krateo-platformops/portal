@@ -105,6 +105,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(418); self.send_header('Content-Length', '0'); self.end_headers(); return
         elif self.path.startswith('/badshape/'):
             body = b'apiVersion: v1\nentries:\n  bad: x\n'
+        elif self.path.startswith('/mixed/'):
+            body = b'apiVersion: v1\nentries:\n  a: []\n  b: null\n  c: not a list\n  e: [{version: 1.0.0}]\n  f: [null, 3]\n  good:\n    - {name: good, version: 1.0.0}\n'
+        elif self.path.startswith('/prerel/'):
+            body = b'apiVersion: v1\nentries:\n  s:\n    - {name: s, version: 2.0.0-rc.1}\n    - {name: s, version: 1.10.0}\n    - {name: s, version: 1.9.0}\n  p:\n    - {name: p, version: 1.0.0-rc.2}\n    - {name: p, version: 1.0.0-rc.10}\n    - {name: p, version: 1.0.0-beta}\n'
         elif self.path.startswith('/badann/'):
             body = b'apiVersion: v1\nentries:\n  c:\n    - {name: c, version: 1.0.0, annotations: nope}\n'
         elif self.path.startswith('/unsorted/'):
@@ -351,14 +355,27 @@ def main():
         w('probes.json', {'items': [{'metadata': {'name': 'p-bad', 'generation': 1}, 'spec': {'url': base + '/badshape'}}]})
         p, log = run(fix, port, 'all')
         st = {n: [b for l, b in writes(log) if f'marketplaceregistries.marketplace.krateo.io {n} ' in l][0]['status'] for n in ('a-shape', 'b-ann', 'c-garbled', 'd-good')}
-        expect(st['a-shape']['reason'] == 'NotAnIndex' and 'not in the form Helm writes' in st['a-shape']['result'] and st['b-ann']['reason'] == 'NotAnIndex',
-               f"17. a malformed index is a NotAnIndex result ({st['a-shape']['reason']}, {st['b-ann']['reason']})")
+        expect(st['a-shape']['reason'] == 'NotAnIndex' and 'not in the form Helm writes' in st['a-shape']['result'],
+               f"17. an index with no usable chart is a NotAnIndex result ({st['a-shape']['reason']})")
+        expect(st['b-ann']['ok'] is True, '17. a chart whose annotations are not an object is still read (annotations ignored)')
         expect(st['c-garbled']['ok'] is False and st['c-garbled']['reason'] == 'FetchFailed', f"17. a registry that crashes the script is recorded as FetchFailed ({st['c-garbled']['reason']})")
         expect(st['d-good']['ok'] is True and any('d-good.json' in l for l in log), '17. the good registry after them is fetched, recorded and indexed')
         expect(p.returncode == 0, f'17. the run ends 0 ({p.returncode})')
         p, log = run(fix, port, 'probe', 'p-bad')
         stp = writes(log)[0][1]['status']
         expect(stp['phase'] == 'Failed' and stp['reason'] == 'NotAnIndex', f"17. a probe of a bad index ends Failed ({stp.get('reason')})")
+        # 19. a bad chart is skipped and counted, never refuses the registry; the newest is the highest stable version
+        w('registries.json', {'items': [reg('mixed', base + '/mixed'), reg('prerel', base + '/prerel')]})
+        p, log = run(fix, port, 'all')
+        stm = [b for l, b in writes(log) if 'marketplaceregistries.marketplace.krateo.io mixed ' in l][0]['status']
+        idxm = json.loads([b for l, b in writes(log) if 'configmap' in l and 'mixed.json' in l][0]['data']['mixed.json'])
+        expect(stm['ok'] is True and stm['entriesSkipped'] == 5 and list(idxm['entries']) == ['good'], f"19. empty, null, string, nameless and junk entries are skipped and counted ({stm.get('entriesSkipped')}, {list(idxm['entries'])})")
+        idxp = json.loads([b for l, b in writes(log) if 'configmap' in l and 'prerel.json' in l][0]['data']['prerel.json'])['entries']
+        expect(idxp['s'][0]['version'] == '1.10.0' and idxp['p'][0]['version'] == '1.0.0-rc.10', f"19. highest stable wins over a higher pre-release; pre-release parts compare as numbers ({idxp['s'][0]['version']}, {idxp['p'][0]['version']})")
+        w('probes.json', {'items': [{'metadata': {'name': 'p-mixed', 'generation': 1}, 'spec': {'url': base + '/mixed'}}]})
+        p, log = run(fix, port, 'probe', 'p-mixed')
+        stq = writes(log)[0][1]['status']
+        expect(stq['phase'] == 'Succeeded' and stq['chartsSkipped'] == 5 and stq['chartsFound'] == 1, f"19. a probe says how many were skipped ({stq.get('chartsSkipped')})")
         # 18. newest by version
         w('registries.json', {'items': [reg('uns', base + '/unsorted')]})
         p, log = run(fix, port, 'all')

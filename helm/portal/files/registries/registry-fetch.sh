@@ -180,30 +180,37 @@ fetch() {
   # (krateo.io/* annotations only), every older version as its number alone (enough to offer and install it). Measured on a registry of
   # 819 charts and 3698 versions: 4.0 MB as served, 0.6 MB trimmed this way. A registry that is still too big is refused below,
   # with the size in the message, not cut.
-  # A hand-made or broken index must be a result, never the end of the script: its shape is checked first (entries of lists of objects,
-  # annotations an object when present), and the trim itself is guarded.
-  if ! jq -e '(.entries | type) == "object" and all(.entries[]; type == "array" and all(.[]; type == "object" and ((.annotations // {}) | type) == "object"))' "$WORK/raw.json" > /dev/null 2>&1; then
-    FETCH_REASON=NotAnIndex
-    FETCH_MSG="The index is not in the form Helm writes."
-    return 0
-  fi
-  # The NEWEST version of a chart is the one with the highest semantic version, not the first listed (Helm writes them sorted; a hand-made index
-  # need not). A version that is not semver sorts below every one that is; with none that is, the first listed stands.
-  if ! jq -c 'def vkey: (.version // "" | tostring | ltrimstr("v")) as $v
+  # A hand-made or broken index must be a result, never the end of the script. Helm skips an entry it cannot use and loads the rest, and so
+  # does this: a chart whose value is not a list of versions, or whose versions have no name or no version, is left out and COUNTED
+  # (SKIPPED, shown in the status). An index with no usable chart at all, or with no `entries` object, is NotAnIndex.
+  # The NEWEST version of a chart is the highest STABLE semantic version (pre-releases only when there is no stable one; their parts compare as
+  # numbers when numeric, so rc.10 > rc.2). Helm writes versions sorted, a hand-made index need not. A version that is not semver sorts below
+  # every one that is.
+  SKIPPED=0
+  if ! jq -c 'def vkey: (.version | tostring | ltrimstr("v")) as $v
                 | ($v | capture("^(?<a>[0-9]+)(\\.(?<b>[0-9]+))?(\\.(?<c>[0-9]+))?(-(?<pre>[0-9A-Za-z.-]+))?(\\+.*)?$")) as $m
-                | if $m == null then [0, 0, 0, 0, 0, ""]
-                  else [1, ($m.a | tonumber), (($m.b // "0") | tonumber), (($m.c // "0") | tonumber), (if $m.pre == null then 1 else 0 end), ($m.pre // "")] end;
+                | if $m == null then [0, 0, 0, 0, 0, []]
+                  else [1, (if $m.pre == null then 1 else 0 end), ($m.a | tonumber), (($m.b // "0") | tonumber), (($m.c // "0") | tonumber),
+                        (($m.pre // "") | split(".") | map(if test("^[0-9]+$") then [0, tonumber, ""] else [1, 0, .] end))] end;
+           def usable: type == "object" and ((.name | type) == "string") and (.name != "") and ((.version | type) | IN("string", "number")) and ((.version | tostring) != "");
            def newest: { name, version, appVersion, description, icon, keywords, sources, urls, created,
-                       annotations: ((.annotations // {}) | with_entries(select(.key | startswith("krateo.io/")))) }
+                       annotations: ((.annotations | if type == "object" then . else {} end) | with_entries(select(.key | startswith("krateo.io/")))) }
                      | with_entries(select(.value != null and .value != {}));
-         def slim: { version };
-         { apiVersion: (.apiVersion // "v1"),
-           generated: (.generated // ""),
-           entries: (.entries | map_values(sort_by(vkey) | reverse | [ (.[0] | newest) ] + [ .[1:][] | slim ])) }' "$WORK/raw.json" > "$WORK/index.json" 2> "$WORK/err"; then
+           def slim: { version };
+           (.entries | if type == "object" then . else error("no entries") end) as $e
+           | ($e | map_values(if type == "array" then [ .[] | select(usable) ] else [] end)) as $u
+           | ($u | with_entries(select(.value | length > 0))) as $kept
+           | if ($kept | length) == 0 then error("no usable chart") else . end
+           | { skipped: (($e | length) - ($kept | length)),
+               index: { apiVersion: (.apiVersion | if type == "string" then . else "v1" end),
+                        generated: (.generated | if type == "string" then . else "" end),
+                        entries: ($kept | map_values(sort_by(vkey) | reverse | [ (.[0] | newest) ] + [ .[1:][] | slim ])) } }' "$WORK/raw.json" > "$WORK/trim.json" 2> "$WORK/err"; then
     FETCH_REASON=NotAnIndex
     FETCH_MSG="The index is not in the form Helm writes."
     return 0
   fi
+  jq -c '.index' "$WORK/trim.json" > "$WORK/index.json"
+  SKIPPED=$(jq -r '.skipped' "$WORK/trim.json")
   FETCH_OK=true FETCH_MSG=OK
 }
 
@@ -237,8 +244,8 @@ record_registry() { # NAME GENERATION  (uses FETCH_OK / FETCH_MSG and $WORK/inde
     fi
   fi
   if [ "$FETCH_OK" = true ]; then
-    jq -n --arg t "$(now)" --arg r OK --arg g "$generated" --argjson n "$total" --argjson gen "$gen" \
-      '{status: {ok: true, reason: "", result: $r, lastFetchTime: $t, entriesTotal: $n, indexGenerated: $g, observedGeneration: $gen}}' > "$WORK/status.json"
+    jq -n --arg t "$(now)" --arg r OK --arg g "$generated" --argjson n "$total" --argjson gen "$gen" --argjson sk "${SKIPPED:-0}" \
+      '{status: {ok: true, reason: "", result: $r, lastFetchTime: $t, entriesTotal: $n, entriesSkipped: $sk, indexGenerated: $g, observedGeneration: $gen}}' > "$WORK/status.json"
     jq -n --arg k "$name.json" --rawfile v "$WORK/index.json" '{data: {($k): $v}}' > "$WORK/cm.json"
     kubectl patch configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" --type merge --patch-file "$WORK/cm.json" > /dev/null
   else
@@ -283,14 +290,14 @@ do_probe() {
     kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
       | jq -r '[.data // {} | to_entries[] | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
     listed_names "$WORK/index.json" > "$WORK/listed"
-    jq -n --arg t "$(now)" --argjson gen "$gen" \
+    jq -n --arg t "$(now)" --argjson gen "$gen" --argjson sk "${SKIPPED:-0}" \
       --rawfile listed "$WORK/listed" --rawfile others "$WORK/others" \
       --slurpfile idx "$WORK/index.json" '
       ($idx[0].entries | keys) as $names
       | ($listed | split("\n") | map(select(. != ""))) as $l
       | ($others | split("\n") | map(select(. != "")) | unique) as $o
       | {status: {phase: "Succeeded", message: "OK", observedGeneration: $gen, observedAt: $t,
-          chartsFound: ($names | length), indexGenerated: ($idx[0].generated // ""),
+          chartsFound: ($names | length), chartsSkipped: $sk, indexGenerated: ($idx[0].generated // ""),
           listedCount: ($l | length), notListedCount: (($names | length) - ($l | length)),
           clashes: ([$names[] | select(. as $n | $o | index($n))]),
           listed: ($l[:20])}}' > "$WORK/status.json"

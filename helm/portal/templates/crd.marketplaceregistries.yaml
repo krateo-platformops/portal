@@ -100,6 +100,9 @@ spec:
                 entriesTotal:
                   type: integer
                   description: Charts in the index, before any Marketplace filter.
+                entriesSkipped:
+                  type: integer
+                  description: Charts left out because their entry was not a list of versions with a name and a version (Helm skips such an entry too).
                 indexGenerated:
                   type: string
                   description: The `generated` field of the index.
@@ -189,6 +192,9 @@ spec:
                   format: date-time
                 chartsFound:
                   type: integer
+                chartsSkipped:
+                  type: integer
+                  description: Charts left out because their entry was not a list of versions with a name and a version.
                 indexGenerated:
                   type: string
                 listedCount:

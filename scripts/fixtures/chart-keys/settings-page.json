@@ -21,6 +21,7 @@
       "app.settings.registries.test-clashes",
       "app.settings.registries.test-index-dated",
       "app.settings.registries.test-not-listed",
+      "app.settings.registries.test-skipped",
       "app.settings.registries.test-would-list"
     ],
     "Form/marketplace-registry-test-form schema.properties.credentials": [

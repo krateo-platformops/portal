@@ -121,7 +121,7 @@ spec:
            { label: "Would be listed", labelKey: "app.settings.registries.test-would-list", value: (.listedCount | tostring) },
            { label: "Not listed", labelKey: "app.settings.registries.test-not-listed", value: (.notListedCount | tostring) },
            { label: "Name clashes", labelKey: "app.settings.registries.test-clashes", value: (if (.clashes | length) == 0 then "—" else (.clashes | join(", ")) end) }
-         ] end }
+         ] + (if .chartsSkipped > 0 then [ { label: "Skipped (invalid entries)", labelKey: "app.settings.registries.test-skipped", value: (.chartsSkipped | tostring) } ] else [] end) end }
   resourcesRefs:
     items: []
 ---

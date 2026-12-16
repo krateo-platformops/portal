@@ -77,6 +77,7 @@ spec:
         reason: (if $s.phase == "Failed" then ($s.reason // "HTTPError") else "" end),
         savedKey: (if ($found | not) or ($trigger | not) then "app.settings.registries.saved-scheduled" else "app.settings.registries.saved" end),
         chartsFound: ($s.chartsFound // 0),
+        chartsSkipped: ($s.chartsSkipped // 0),
         indexGenerated: ($s.indexGenerated // ""),
         listedCount: ($s.listedCount // 0),
         notListedCount: ($s.notListedCount // 0),
