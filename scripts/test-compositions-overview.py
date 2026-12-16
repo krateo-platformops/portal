@@ -242,6 +242,10 @@ def check_filter_count_and_kind():
     return f
 
 
+def items_by_name(out):
+    return {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
+
+
 def check_cards():
     f = []
     out = resolve({'status': 'all'})
@@ -256,7 +260,17 @@ def check_cards():
            sorted({(c['tone'], c['stateKey']) for c in cards}),
            sorted({(c['tone'], {'healthy': 'app.compositions.rollout.ready', 'failed': 'app.compositions.rollout.not-ready', 'degraded': 'app.compositions.rollout.ready-degraded',
                                  'drift': 'app.compositions.rollout.ready-drift', 'paused': 'app.compositions.rollout.paused', 'unknown': 'app.compositions.rollout.unknown',
-                                 'pending': 'app.compositions.rollout.installing'}[c['tone']]) for c in cards}))
+                                 'pending': 'app.compositions.rollout.pending'}[c['tone']]) for c in cards}))
+    # A row still converging never says "Installing": an upgrade or a rollback waits on a helm operation too; a row being
+    # deleted says so; a Ready that cannot be read is "cannot be assessed", not an orange waiting word.
+    tags = {}
+    for nm, ready, reason in (('del', 'False', 'Deleting'), ('helm', 'False', 'HelmOperationInProgress'), ('pend', 'False', 'PendingHelmOperation'),
+                              ('unev', 'Unknown', 'ObserveFailed'), ('grant', 'Unknown', 'GrantNotSettled')):
+        o = resolve({'status': 'all'}, items=[comp(nm, 'Kind', ready=ready, reason=reason)])
+        tags[nm] = items_by_name(o)[nm]['stateKey']
+    expect(f, 'Deleting, a pending helm operation and an unreadable Ready never read Installing',
+           tags, {'del': 'app.compositions.rollout.deleting', 'helm': 'app.compositions.rollout.pending', 'pend': 'app.compositions.rollout.pending',
+                  'unev': 'app.compositions.rollout.unknown', 'grant': 'app.compositions.rollout.unknown'})
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
