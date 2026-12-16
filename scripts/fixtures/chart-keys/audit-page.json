@@ -27,6 +27,12 @@
     "Button/audit-ask-agentiko": {
       "label": "app.audit.header.ask-agentiko"
     },
+    "Button/audit-scope-request": {
+      "label": [
+        "app.audit.scope.request",
+        "app.audit.scope.request-more"
+      ]
+    },
     "Card/audit-activity-card": {
       "title": "app.audit.cards.activity"
     },
@@ -86,6 +92,14 @@
       "columns[5].title": "app.audit.table.column-namespace",
       "columns[6].title": "app.audit.table.column-outcome",
       "columns[7].title": "app.audit.table.column-trace"
+    },
+    "Tag/audit-scope-pill": {
+      "label": [
+        "app.audit.scope.all",
+        "app.audit.scope.namespaces",
+        "app.audit.scope.namespaces-more",
+        "app.audit.scope.none"
+      ]
     }
   },
   "keyPrefix": "app.audit."

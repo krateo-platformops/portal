@@ -2,6 +2,104 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "properties": {
+    "destinationPages": {
+      "title": "destinationPages",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The page each kind of search result opens, as its root Flex (`root`) in the namespace its page chart installs into (`namespace`, that chart's own `namespace` value). A result is a link only for a caller who may GET that root, the object the sidebar must read for the page's entry to show; for anyone else the row loses its link and says why, rather than leading to a page that refuses them. `blueprints` is a blueprint that is installed, `marketplace` one that is only in the catalog. Set a namespace here when that page chart is installed with a non-default `namespace`. No schema default: the default lives here.",
+      "properties": {
+        "compositions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "namespace",
+            "root"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "The namespace that page chart installs into (its `namespace` value)."
+            },
+            "root": {
+              "type": "string",
+              "description": "The name of the page's root Flex."
+            }
+          }
+        },
+        "blueprints": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "namespace",
+            "root"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "The namespace that page chart installs into (its `namespace` value)."
+            },
+            "root": {
+              "type": "string",
+              "description": "The name of the page's root Flex."
+            }
+          }
+        },
+        "marketplace": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "namespace",
+            "root"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "The namespace that page chart installs into (its `namespace` value)."
+            },
+            "root": {
+              "type": "string",
+              "description": "The name of the page's root Flex."
+            }
+          }
+        },
+        "clusters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "namespace",
+            "root"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "The namespace that page chart installs into (its `namespace` value)."
+            },
+            "root": {
+              "type": "string",
+              "description": "The name of the page's root Flex."
+            }
+          }
+        },
+        "incidents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "namespace",
+            "root"
+          ],
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "description": "The namespace that page chart installs into (its `namespace` value)."
+            },
+            "root": {
+              "type": "string",
+              "description": "The name of the page's root Flex."
+            }
+          }
+        }
+      }
+    },
     "marketplace": {
       "description": "Where these pages read the blueprint/operator catalog, which lives in the release namespace. MUST match the portal chart's marketplace.source.",
       "properties": {

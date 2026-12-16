@@ -637,3 +637,43 @@ spec:
       name: x5-target
       resource: themes
       verb: PATCH
+
+# A4: the purpose form takes no arrow, and only "to <purpose>".
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata: {name: bad-ask-purpose-arrow}
+spec:
+  widgetData:
+    label: "Ask Agentiko to diagnose →"
+    intent: agentiko
+    clickActionId: ask
+    actions:
+      navigate:
+        - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata: {name: bad-ask-purpose-loose}
+spec:
+  widgetData:
+    label: Ask Agentiko for help
+    intent: agentiko
+    clickActionId: ask
+    actions:
+      navigate:
+        - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}
+
+# A4: a prompt label is only for type: default; anything else keeps the canonical label.
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata: {name: bad-ask-prompt-primary}
+spec:
+  widgetData:
+    label: Explain it
+    intent: agentiko
+    clickActionId: ask
+    actions:
+      navigate:
+        - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}
