@@ -27,6 +27,10 @@ annotations:
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   # The Key fields this chart now carries (`<field>Key`, X2 step 3) are admitted by frontend-crds from 1.8.133; the CRDs are strict, so a
   # floor below it would let the apiserver prune them. Raised from >= 1.8.125; lint-pinned-crds checks the floor admits what the chart ships.
+  # The header's "Add new registry" is drawn only for someone who may create registries: an access stage (spec.api[].access, snowplow 1.12.92). A
+  # RESTAction CRD older than that prunes the field, the answer never comes, and the button is simply not drawn.
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-frontend-crd: ">= 1.8.133"
   # PLACEHOLDER, to be set to the frontend release that ships the app.marketplace.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.

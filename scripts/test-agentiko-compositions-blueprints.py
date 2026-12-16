@@ -469,7 +469,7 @@ check('marketplace: installed list refused -> not "0 installed"', ('0 are instal
 mbtn = named(mpage, 'Button', 'marketplace-ask-agentiko')
 button_check('marketplace button', mbtn, out, 'askHref', '/marketplace')
 check('marketplace button: keyExtras = the header\'s', mbtn['spec']['keyExtras'], named(mpage, 'PageHeader', 'marketplace-page-header')['spec']['keyExtras'])
-check('marketplace header: the button alone', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko'])
+check('marketplace header: Ask Agentiko, then the slot of "Add new registry" (drawn only for someone who may create registries)', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko', 'marketplace-add-registry-slot'])
 
 d = jq(detail_prog, {'name': 'redis', 'catalog': INDEX, 'compdefs': [{'name': 'redis', 'ns': 'team-alpha', 'version': '1.1.0', 'repo': 'redis', 'url': BASE}]})
 href, prompt = ask(d['askHref'])

@@ -1,0 +1,22 @@
+{{/* May the caller add a registry? The Marketplace header offers "Add new registry" only to someone who may create MarketplaceRegistry objects: */}}
+{{/* the caller's own RBAC, asked with an access stage (spec.api[].access, read-only, cached per identity). Anything but an explicit true, a failed */}}
+{{/* stage included, is "no": the button is not drawn, and a person who may not add a registry never meets a button that ends in a refusal. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: marketplace-registry-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: mayAdd
+      access:
+        verb: create
+        group: marketplace.krateo.io
+        resource: marketplaceregistries
+        namespace: {{ $.Release.Namespace | quote }}
+      continueOnError: true
+      errorKey: mayAddError
+  filter: >
+    { mayAdd: ((([.mayAdd | arrays | .[0] | objects | select(has("allowed")) | .allowed] | .[0]) // false) == true) }

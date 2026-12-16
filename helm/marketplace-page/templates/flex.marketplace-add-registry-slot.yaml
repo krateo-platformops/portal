@@ -1,0 +1,23 @@
+{{/* The header's "Add new registry", drawn only for someone who may create registries (restaction.marketplace-registry-access). A Flex because a */}}
+{{/* button cannot hide itself: this one holds the button, or nothing. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-add-registry-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: marketplace-registry-access
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .mayAdd then [ { resourceRefId: "marketplace-add-registry" } ] else [] end }'
+  resourcesRefs:
+    items:
+      - { id: marketplace-add-registry, apiVersion: widgets.templates.krateo.io/v1beta1, name: marketplace-add-registry, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }

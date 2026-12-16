@@ -625,6 +625,8 @@ jobs:
           # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
           # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
           python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Marketplace header "Add new registry": drawn only for someone who may create registries (an access stage).
+          python3 scripts/test-marketplace-add-registry.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Platform: the Theme form (create or update, reset, the failed state), the
           # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that

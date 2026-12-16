@@ -38,11 +38,13 @@ spec:
     titleKey: app.marketplace.header.title
     subtitle: The full blueprint and operator catalog, installable as governed compositions
     subtitleKey: app.marketplace.header.subtitle
-    {{/* "Ask Agentiko →" is the header's only action: the page has no primary. */}}
+    {{/* "Ask Agentiko →" and, for someone who may create registries, the primary "Add new registry" (the slot holds it or nothing). */}}
     allowedResources:
     - buttons
+    - flexes
     items:
     - resourceRefId: marketplace-ask-agentiko
+    - resourceRefId: marketplace-add-registry-slot
   resourcesRefs:
     items:
     - id: marketplace-ask-agentiko
@@ -50,4 +52,10 @@ spec:
       name: marketplace-ask-agentiko
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: marketplace-add-registry-slot
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: marketplace-add-registry-slot
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

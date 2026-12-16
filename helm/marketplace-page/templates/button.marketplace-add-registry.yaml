@@ -1,0 +1,23 @@
+{{/* "Add new registry" in the /marketplace header: the page's one primary action. It opens the Add registry form in Settings, where a registry is tested */}}
+{{/* before it is saved. Drawn only for someone who may create registries (flex.marketplace-add-registry-slot). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-add-registry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Add new registry
+    labelKey: app.marketplace.action.add-registry
+    type: primary
+    size: middle
+    clickActionId: add-registry
+    actions:
+      navigate:
+        - id: add-registry
+          type: navigate
+          path: /settings/marketplace/registries/new
+  resourcesRefs:
+    items: []
