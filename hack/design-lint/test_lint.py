@@ -316,9 +316,13 @@ def check_ask_label_allows_a_purpose_only():
             found.append(f'autopilot-button: "{label}" was NOT reported')
     if 'labelled "Ask Agentiko to diagnose"' in out:
         found.append('autopilot-button: "Ask Agentiko to diagnose" was reported, it is allowed')
+    if 'labelled "What does this page show?"' in out:
+        found.append('autopilot-button: a type: default prompt with its own label was reported, it is allowed')
+    if 'labelled "Explain it"' not in out:
+        found.append('autopilot-button: a prompt WITHOUT type: default and its own label was NOT reported')
     code, out, err = run('clean.yaml', 'autopilot-button')
     if code != 0:
-        found.append('autopilot-button: the clean fixture (with the purpose label) is not clean')
+        found.append('autopilot-button: the clean fixture (purpose and prompt labels) is not clean')
     return found
 
 
