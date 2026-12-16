@@ -167,9 +167,12 @@ def main():
     if ann[0]['type'] != 'lineY' or ann[0]['data'] != [{'v': 5}]:
         f.append(f'the threshold line: {ann}')
     page = template(get(docs, 'Flex', 'page-alert-detail')['spec']['widgetDataTemplate'][0]['expression'])
-    ids = [i['resourceRefId'] for i in jq(page, {'sections': {}})]
+    ids = [i['resourceRefId'] for i in jq(page, {'sections': {'signal': True}})]
     if 'card-alert-detail-signal' not in ids or ids.index('card-alert-detail-signal') != ids.index('alert-detail-details-card') + 1:
         f.append(f'the page does not draw the signal card after Details: {ids}')
+    # A chart that can never be drawn (a metric, an unreadable interval, a where the query cannot hold) leaves the card out altogether.
+    if 'card-alert-detail-signal' in [i['resourceRefId'] for i in jq(page, {'sections': {'signal': False}})]:
+        f.append('the signal card is drawn for an alert that can have no chart')
 
     for x in f:
         print(f'FAIL  {x}')

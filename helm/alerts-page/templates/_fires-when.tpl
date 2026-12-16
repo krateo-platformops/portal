@@ -54,7 +54,7 @@ def firesWhenKeyed:
       valueParams: {
         subject: (if ($sp.metricRef.name // "") != "" then "metric" elif ($sp.value // "") != "" then "value" elif $where == "" then "count" else "match" end),
         rows: (if ($sp.source // "logs") == "traces" then "spans" else "logs" end),
-        agg: (if (["avg", "max", "min", "sum", "p95", "increase"] | index($aggRaw)) != null then $aggRaw else "other" end),
+        agg: (if (["avg", "max", "min", "sum", "p95", "increase", "value"] | index($aggRaw)) != null then $aggRaw else "other" end),
         agg_raw: ($aggRaw | tostring),
         metric: ($sp.metricRef.name // ""),
         share: (if ($sp.ratio // null) != null then "yes" else "no" end),

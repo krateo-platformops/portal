@@ -26,6 +26,9 @@ spec:
   {{/* Every widget on /alerts receives the page's params (krateo.io/filter-keys on
        page-alerts); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: obs-alerts
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Alerts
     titleKey: app.alerts.header.title
@@ -41,6 +44,10 @@ spec:
     - resourceRefId: alerts-ask-agentiko
     - resourceRefId: alerts-drafts
     - resourceRefId: alerts-new
+  widgetDataTemplate:
+  {{/* A list that could not be read: Ask Agentiko only. New alert and the drafts would lead into a form the person may not be able to use, and the read says nothing about that. */}}
+  - forPath: items
+    expression: '${ if .failed then [ { resourceRefId: "alerts-ask-agentiko" } ] else [ { resourceRefId: "alerts-ask-agentiko" }, { resourceRefId: "alerts-drafts" }, { resourceRefId: "alerts-new" } ] end }'
   resourcesRefs:
     items:
     - id: alerts-ask-agentiko

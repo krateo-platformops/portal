@@ -135,7 +135,7 @@ def check_figures():
     out = resolve({})
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
-            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', '', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
     # The colour and the border are the data's (portal.tileDefs): the Listy reads `color` with no
     # map and `highlight`, so only a figure above 0 that counts something wrong stands out.
     tpl = w('Listy', 'alerts-stats', out)['itemTemplate']
@@ -229,16 +229,21 @@ def check_search():
 def check_layout():
     f = []
     out = resolve({})
-    expect(f, 'the page', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-main'])
+    expect(f, 'the page', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-charts', 'alerts-list-card'])
+    expect(f, 'the header: Ask, drafts, New alert', items('PageHeader', 'alerts-page-header', out), ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
+    # A failed read: the header and the one card that says so; no figures, no time range, no charts, no New alert.
+    unread = tbi.jq(CH.get('RESTAction', 'obs-alerts')['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
+    expect(f, 'alerts unread: the page is the header and the alerts card', items('Flex', 'page-alerts', unread), ['alerts-page-header', 'alerts-list-card'])
+    expect(f, 'alerts unread: the header offers Ask Agentiko only', items('PageHeader', 'alerts-page-header', unread), ['alerts-ask-agentiko'])
+    expect(f, 'alerts unread: the card holds the sentence, no chips, no view switch',
+           (items('Card', 'alerts-list-card', unread), w('Card', 'alerts-list-card', unread)['extraRefId']), (['alerts-empty'], ''))
+    expect(f, 'no alert at all: no chart row', items('Flex', 'page-alerts', resolve({}, [], incidents=[])), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card'])
     bar = w('Row', 'alerts-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('alerts-range-group', 18, 24), ('alerts-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items('Flex', 'alerts-search-wrap', out), ['alerts-search'])
     search = w('Input', 'alerts-search', out)
     expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
-    row = w('Row', 'alerts-main', out)
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('alerts-list-card', 16, 24), ('alerts-side', 8, 24)])
     card = w('Card', 'alerts-list-card', out)
     expect(f, 'the alerts card: chips then cards; Summary | Full list top right', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
            (['alerts-status-chips', 'alerts-cards'], 'alerts-view'))
@@ -252,9 +257,9 @@ def check_layout():
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'obs-alerts no longer builds view or range routes', ('viewChips' in out, 'rangeChips' in out), (False, False))
-    expect(f, 'the charts, "Most incidents" while there are any', items('Flex', 'alerts-side', out),
+    expect(f, 'the charts, "Most incidents" while there are any', items('Row', 'alerts-charts', out),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card', 'alerts-top-incidents-card'])
-    expect(f, 'no incident in the range: no "Most incidents"', items('Flex', 'alerts-side', resolve({}, incidents=[])),
+    expect(f, 'no incident in the range: no "Most incidents"', items('Row', 'alerts-charts', resolve({}, incidents=[])),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card'])
     quiet = resolve({}, [a for a in ALERTS if a['status']['state'] == 'OK' and a['status'].get('hyperdxAlertId')], incidents=[])
     expect(f, 'nothing firing: the line in place of the cards', (items('Card', 'alerts-list-card', quiet), w('Paragraph', 'alerts-empty', quiet)['text']),
@@ -293,9 +298,9 @@ def check_cards():
     c = w('Listy', 'alerts-cards', resolve({}, [paused], incidents=[]))['dataSource'][0]
     expect(f, 'paused: said, in gray', (c['tag'], c['tone']), ('Firing · paused', 'paused'))
     obs = '2026-11-14T08:22:39.886675+00:00'
-    for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since 2026-11-13 21:05 UTC'),
-                               ('Z', '2026-11-13T21:05:07Z', 'Firing since 2026-11-13 21:05 UTC'),
-                               ('another offset, shown in UTC', '2026-11-13T23:05:07+02:00', 'Firing since 2026-11-13 21:05 UTC'),
+    for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
+                               ('Z', '2026-11-13T21:05:07Z', 'Firing since {moment:2026-11-13T21:05:00Z}'),
+                               ('another offset, shown in UTC', '2026-11-13T23:05:07+02:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
                                ('empty', '', 'since: unknown'),
                                ('absent', ABSENT, 'since: unknown')):
         foot = card_foot([alert('a', 'ALERT', since=since, observed=obs)])

@@ -25,28 +25,13 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
-    legendLabels:
-    - value: Logs
-      label: Logs
-      labelKey: app.alerts.signal.logs
-    - value: Metric
-      label: Metric
-      labelKey: app.alerts.signal.metric
-    - value: Traces
-      label: Traces
-      labelKey: app.alerts.signal.traces
-    - value: LogValue
-      label: Log values
-      labelKey: app.alerts.signal.log-value
-    - value: TraceValue
-      label: Trace values
-      labelKey: app.alerts.signal.trace-value
-    - value: Unknown
-      label: Unknown
-      labelKey: app.alerts.signal.unknown
+    legendLabels: []
     height: 180
     data: []
   widgetDataTemplate:
+  {{/* Only the entries the donut draws: a legend naming a kind no alert has is noise. */}}
+  - forPath: legendLabels
+    expression: '${ (.bySignal // []) as $d | [ { value: "Logs", label: "Logs", labelKey: "app.alerts.signal.logs" }, { value: "Metric", label: "Metric", labelKey: "app.alerts.signal.metric" }, { value: "Traces", label: "Traces", labelKey: "app.alerts.signal.traces" }, { value: "LogValue", label: "Log values", labelKey: "app.alerts.signal.log-value" }, { value: "TraceValue", label: "Trace values", labelKey: "app.alerts.signal.trace-value" }, { value: "Unknown", label: "Unknown", labelKey: "app.alerts.signal.unknown" } ] | map(select(.value as $v | $d | any(.signal == $v))) }'
   - forPath: data
     expression: '${ .bySignal // [] }'
   resourcesRefs:

@@ -150,8 +150,9 @@ def main():
     linked = dict(base, consoleNone='', alertLink='https://hdx/alerts/h1', dashboardLink='https://hdx/dashboards/d1')
     if ids(linked) != ['alert-detail-hyperdx-alert', 'alert-detail-hyperdx-dashboard']:
         f.append(f'linked: {ids(linked)}')
-    if page(alert(specs[0], {'hyperdxAlertId': '', 'hyperdxDashboardId': ''})).get('sections', {}).get('console') is not True:
-        f.append('the Console card is not always drawn')
+    # The Console card is left out while no console address is set (it would only say there is none).
+    if page(alert(specs[0], {'hyperdxAlertId': '', 'hyperdxDashboardId': ''})).get('sections', {}).get('console') is not False:
+        f.append('the Console card is drawn with no console address')
     for n in ('alert-detail-console-no-url', 'alert-detail-console-no-id'):
         w = get(docs, 'Paragraph', n)['spec']['widgetData']
         if not w.get('textKey', '').startswith('app.alerts.detail.console-no-'):

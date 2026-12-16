@@ -101,6 +101,8 @@ spec:
             else ($local - (if ($m.sg // "") == "" then 0
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end))
                  | strftime("%Y-%m-%d %H:%M UTC") end end end;
+    # The same time as an ISO time the browser writes as the other pages do ("16 Dec, 11:00", the viewer's zone): the card's `{moment:<ISO>}`.
+    def isoof: if . == "" then "" else (sub(" UTC$"; "") | sub(" "; "T") + ":00Z") end;
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
     . as $in
     # Triage order: the order of the chips, the donut, the figures and the cards.
@@ -168,8 +170,8 @@ spec:
                                                          OutsideHomeNamespace: " · other namespace" }[.opens.reason // ""] // "")
             else "—" end)
         | del(.opens)
-        | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since " + .stateSinceUtc else "since: unknown" end)
-                    elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since " + (.okSince | utcstamp)
+        | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since {moment:" + (.stateSinceUtc | isoof) + "}" else "since: unknown" end)
+                    elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since {moment:" + (.okSince | utcstamp | isoof) + "}"
                     else "" end) as $s
                    | ([ $s, (if .interval != "" then "every " + .interval else empty end) ] | map(select(. != "")) | join(" · ")))
         # The card's words as catalog messages (the literal is the English fallback beside each): the state, the footer, the mark's tooltip.
@@ -177,7 +179,7 @@ spec:
         | .detail = .foot | .detailKey = "app.alerts.cards.foot"
         | .detailParams = { since_kind: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "alert" else "unknown" end)
                                          elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "ok" else "none" end),
-                            since: (if .stateKey == "alert" then .stateSinceUtc elif .stateKey == "ok" then (.okSince | utcstamp) else "" end),
+                            since: (if .stateKey == "alert" then (.stateSinceUtc | isoof) elif .stateKey == "ok" then (.okSince | utcstamp | isoof) else "" end),
                             sep: (if .foot != "" and .interval != "" and (.foot | startswith("every") | not) then "yes" else "no" end),
                             interval: (if .interval == "" then "none" else .interval end) }
         | .tooltip = (if (.openIncidents // 0) == 1 then "1 unresolved incident" elif (.openIncidents // 0) > 1 then (.openIncidents | tostring) + " unresolved incidents" else "" end)
@@ -198,7 +200,7 @@ spec:
     | [ { title: "Firing", titleKey: "app.alerts.stats.title-firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.alert > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "alert", route: href("alert"; $range; $tableView) },
         { title: "Not evaluated", titleKey: "app.alerts.stats.title-not-evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert linked" else "" end), detail: (if $counts["not-evaluated"] > 0 then "no HyperDX alert linked" else "" end), detailKey: (if $counts["not-evaluated"] > 0 then "app.alerts.stats.detail-not-evaluated" else null end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
         { title: "Pending", titleKey: "app.alerts.stats.title-pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), detail: (if $counts.pending > 0 then "not decided yet" else "" end), detailKey: (if $counts.pending > 0 then "app.alerts.stats.detail-pending" else null end), tone: "pending", route: href("pending"; $range; $tableView) },
-        { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: "", detail: "", tone: "ok", route: href("ok"; $range; $tableView) },
+        { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.ok > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "ok", route: href("ok"; $range; $tableView) },
         (if $incidentsFailed then { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: "", caption: "the incidents could not be read", detail: "the incidents could not be read", detailKey: "app.alerts.stats.detail-incidents-unread", tone: "unread", route: "" }
          else (([ $withOpen[] | .openIncidents ] | add // 0) as $n | { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: ($withOpen | length | tostring),
                 caption: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",

@@ -103,6 +103,7 @@ spec:
             else ($local - (if ($m.sg // "") == "" then 0
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end)) | todate end end end;
     {{- include "alerts.firesWhenDefs" . | nindent 4 }}
+    {{- include "alerts.signalDefs" . | nindent 4 }}
     # A control is disabled only on an explicit no: the probe was evaluated and did not allow (see the stages above).
     def may($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
     ({{ .Values.observabilityConsoleUrl | default "" | quote }} | rtrimstr("/")) as $console
@@ -286,7 +287,10 @@ spec:
           runWarning: ($runWarning != null),
           analysisWarning: ($analysisWarning != null),
           incident: ($rep != null),
-          console: true
+          # The 24-hour signal card only while a chart can be drawn for this alert (its note is for a failed read); the Console card only
+          # while a console address is set (without one it would say only that there is none).
+          signal: (. | signalPlan | .ok),
+          console: ($console != "")
         },
         # Static GVR for the plain Alert CRD — the DELETE target for button.alert-detail-delete
         # (mirrors composition-detail's .gvr feeding composition-detail-delete). name/namespace come

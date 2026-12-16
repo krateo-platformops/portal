@@ -11,6 +11,20 @@
       "app.alerts.state.ok",
       "app.alerts.state.pending"
     ],
+    "PieChart/alerts-by-signal legendLabels": [
+      "app.alerts.signal.log-value",
+      "app.alerts.signal.logs",
+      "app.alerts.signal.metric",
+      "app.alerts.signal.trace-value",
+      "app.alerts.signal.traces",
+      "app.alerts.signal.unknown"
+    ],
+    "PieChart/alerts-by-state legendLabels": [
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending"
+    ],
     "RESTAction/alert-detail": [
       "app.alerts.detail.analysis-empty",
       "app.alerts.detail.analysis-failed",
@@ -213,20 +227,6 @@
     },
     "Paragraph/alerts-range-label": {
       "text": "app.alerts.toolbar.range-label"
-    },
-    "PieChart/alerts-by-signal": {
-      "legendLabels[0].label": "app.alerts.signal.logs",
-      "legendLabels[1].label": "app.alerts.signal.metric",
-      "legendLabels[2].label": "app.alerts.signal.traces",
-      "legendLabels[3].label": "app.alerts.signal.log-value",
-      "legendLabels[4].label": "app.alerts.signal.trace-value",
-      "legendLabels[5].label": "app.alerts.signal.unknown"
-    },
-    "PieChart/alerts-by-state": {
-      "legendLabels[0].label": "app.alerts.state.firing",
-      "legendLabels[1].label": "app.alerts.state.not-evaluated",
-      "legendLabels[2].label": "app.alerts.state.pending",
-      "legendLabels[3].label": "app.alerts.state.ok"
     },
     "Segmented/alerts-range": {
       "ariaLabel": "app.alerts.toolbar.range-aria"

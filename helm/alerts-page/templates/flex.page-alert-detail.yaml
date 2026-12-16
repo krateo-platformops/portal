@@ -44,7 +44,9 @@ spec:
         | [ { resourceRefId: "alert-detail-page-header" } ]
         + (if ($s.runWarning // false) then [ { resourceRefId: "alert-detail-run-warning" } ] else [] end)
         + (if ($s.analysisWarning // false) then [ { resourceRefId: "alert-detail-analysis-warning" } ] else [] end)
-        + [ { resourceRefId: "alert-detail-details-card" }, { resourceRefId: "card-alert-detail-signal" }, { resourceRefId: "alert-detail-tabs-card" } ]
+        + [ { resourceRefId: "alert-detail-details-card" } ]
+        + (if ($s.signal // false) then [ { resourceRefId: "card-alert-detail-signal" } ] else [] end)
+        + [ { resourceRefId: "alert-detail-tabs-card" } ]
         + (if ($s.console // false) then [ { resourceRefId: "card-alert-detail-console" } ] else [] end) }
   resourcesRefs:
     items:
