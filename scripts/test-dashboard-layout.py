@@ -57,8 +57,8 @@ ALWAYS = ['stats', 'health', 'recent']
 LABELS = {'guide': 'Get started', 'tenants': 'Tenants', 'stats': 'Stat cards', 'health': 'Health of compositions', 'capacity': 'Capacity in use',
           'recent': 'Recent changes'}
 # Where each section is placed, and by which widget: the root places the top ones, dashboard-side the side ones.
-TOP = {'guide': 'dashboard-guide', 'stats': 'dashboard-strip', 'health': 'dashboard-side-health', 'tenants': 'dashboard-tenants'}
-SIDE = {'capacity': 'dashboard-side-capacity'}
+TOP = {'guide': 'dashboard-guide', 'stats': 'dashboard-strip', 'tenants': 'dashboard-tenants'}
+SIDE = {'health': 'dashboard-side-health', 'capacity': 'dashboard-side-capacity'}
 MAIN = {'recent': 'dashboard-recent'}
 USER = 'dana'
 
@@ -344,8 +344,8 @@ def placed_from(ds):
     return [i['resourceRefId'] for i in root['items']], root, ds
 
 
-DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-side-health', 'dashboard-tenants', 'dashboard-footer']
-SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-capacity']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer']
+SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity']
 MAIN_ALL = ['dashboard-needs-slot', 'dashboard-recent']
 
 
@@ -398,8 +398,8 @@ def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-side-health', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
-    check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
+    check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
     items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
     check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
           ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
@@ -419,7 +419,7 @@ def _():
 def _():
     doc_ra = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
     check('the layout RESTAction knows exactly the chart\'s sections', re.search(r'def ids: (\[.*?\]);', doc_ra).group(1), json.dumps(IDS))
-    check('every section has its place, top (the root: header, stat cards, health, tenants), main or side', sorted(list(TOP) + list(SIDE) + list(MAIN)), sorted(IDS))
+    check('every section has its place, top, main or side', sorted(list(TOP) + list(SIDE) + list(MAIN)), sorted(IDS))
     root_refs = {r['id']: r for r in named(DASH, 'Flex', 'page-dashboard')['spec']['resourcesRefs']['items']}
     side_refs = {r['id']: r for r in named(DASH, 'Flex', 'dashboard-side')['spec']['resourcesRefs']['items']}
     main_refs = {r['id']: r for r in named(DASH, 'Flex', 'dashboard-main-left')['spec']['resourcesRefs']['items']}

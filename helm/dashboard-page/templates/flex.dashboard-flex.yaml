@@ -9,8 +9,6 @@
        - the main row (row.dashboard-main.yaml): "Open issues", the list first, on the left two thirds, with the state chips and
          Summary | Full list as on every overview page; on the right third, the items by source, the
          health of compositions, capacity in use and the recent changes;
-       - Health of compositions, full width under the main row: four small figures in one row (it was a tall card in the right
-         third, and left the column beside it short or the third half empty);
        - Tenants, to a platform admin only (dashboard-tenants: the table is wide, so full width, below the issues);
        - the calm line, and how many sections the person hid.
 
@@ -77,7 +75,6 @@ spec:
     - resourceRefId: dashboard-strip
     - resourceRefId: dashboard-controls
     - resourceRefId: dashboard-main
-    - resourceRefId: dashboard-side-health
     - resourceRefId: dashboard-tenants
     - resourceRefId: dashboard-footer
     {{/* The person's default Namespace, put in the address on the first landing of the session when it
@@ -85,12 +82,12 @@ spec:
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] elif ((.isAdmin // false) | not) and ((.owned // 0) > 0) then [ { resourceRefId: "dashboard-returning" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.health then [ { resourceRefId: "dashboard-side-health" } ] else [] end) + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden" } ] else [] end) end }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] elif ((.isAdmin // false) | not) and ((.owned // 0) > 0) then [ { resourceRefId: "dashboard-returning" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden" } ] else [] end) end }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
-{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-guide:flexes" "dashboard-first-composition:flexes" "dashboard-first-visit:flexes" "dashboard-returning:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-side-health:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden:flexes" }}
+{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-guide:flexes" "dashboard-first-composition:flexes" "dashboard-first-visit:flexes" "dashboard-returning:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden:flexes" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -56,13 +56,6 @@ spec:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}
   widgetData:
-    grid:
-      gutter: 16
-      column: 4
-      xs: 2
-      sm: 2
-      md: 4
-      lg: 4
     itemTemplate:
       icon: '{icon}'
       primaryText: '{title}'
