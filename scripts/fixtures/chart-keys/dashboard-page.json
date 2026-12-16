@@ -1,5 +1,8 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Paragraph/dashboard-fc-failure text"
+  ],
   "emitted": {
     "Listy/dashboard-recent-list dataSource": [
       "app.dashboard.recent.change"
@@ -85,7 +88,29 @@
       "app.dashboard.guide-default.title-creating",
       "app.dashboard.guide-default.title-failed",
       "app.dashboard.guide-default.title-first",
-      "app.dashboard.guide-default.title-ready"
+      "app.dashboard.guide-default.title-ready",
+      "app.shared.reason-composition.ready-false-create-outcome-unanswerable",
+      "app.shared.reason-composition.ready-false-create-outcome-unknown",
+      "app.shared.reason-composition.ready-false-create-outcome-unresolved",
+      "app.shared.reason-composition.ready-false-create-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-creating",
+      "app.shared.reason-composition.ready-false-degraded",
+      "app.shared.reason-composition.ready-false-deleting",
+      "app.shared.reason-composition.ready-false-deletion-waits-on-create-outcome",
+      "app.shared.reason-composition.ready-false-helm-operation-in-progress",
+      "app.shared.reason-composition.ready-false-hooks-may-not-have-run",
+      "app.shared.reason-composition.ready-false-install-failing",
+      "app.shared.reason-composition.ready-false-pending-helm-operation",
+      "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-unknown-children-forbidden",
+      "app.shared.reason-composition.ready-unknown-children-not-observed",
+      "app.shared.reason-composition.ready-unknown-grant-not-settled",
+      "app.shared.reason-composition.ready-unknown-inventory-not-recorded",
+      "app.shared.reason-composition.ready-unknown-not-observed",
+      "app.shared.reason-composition.ready-unknown-observe-failed",
+      "app.shared.reason-composition.ready-unknown-reconcile-gracefully-paused",
+      "app.shared.reason-composition.ready-unknown-zero-evidence"
     ],
     "RESTAction/dashboard-inbox": [
       "app.dashboard.health.detail-critical",
@@ -143,7 +168,8 @@
     ]
   },
   "emittedPrefixes": [
-    "app.compositions."
+    "app.compositions.",
+    "app.shared."
   ],
   "fields": {
     "Button/dashboard-ask-agentiko": {
@@ -313,6 +339,9 @@
     "Paragraph/dashboard-fc-address-title": {
       "text": "app.dashboard.first-composition.address-title"
     },
+    "Paragraph/dashboard-fc-failure": {
+      "text": []
+    },
     "Paragraph/dashboard-fc-failure-fallback": {
       "text": "app.dashboard.first-composition.failed-fallback"
     },
@@ -323,7 +352,7 @@
       "text": "app.dashboard.first-composition.note-creating"
     },
     "Paragraph/dashboard-fc-retry": {
-      "text": "app.dashboard.fc.retried"
+      "text": "app.dashboard.fc.attempts"
     },
     "Paragraph/dashboard-fc-said-title": {
       "text": "app.dashboard.first-composition.said-title"
