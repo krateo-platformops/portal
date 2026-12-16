@@ -73,7 +73,6 @@ spec:
   widgetData:
     type: info
     message: Waiting for the test
-    messageKey: app.settings.registries.test-waiting
   widgetDataTemplate:
   - forPath: type
     expression: '${ if .state == "succeeded" then "success" elif .state == "failed" then "error" elif .state == "unavailable" then "warning" else "info" end }'
@@ -84,11 +83,7 @@ spec:
          elif .state == "unavailable" then "This test cannot run here: it is not on file, or the policy that starts a fetch is off on this installation."
          else "Waiting for the test. It takes a few seconds; reload this page to see the result." end }
   - forPath: messageKey
-    expression: >
-      ${ if .state == "succeeded" then "app.settings.registries.test-ok"
-         elif .state == "failed" then null
-         elif .state == "unavailable" then "app.settings.registries.test-unavailable"
-         else "app.settings.registries.test-waiting" end }
+    expression: '${ .messageKey }'
   resourcesRefs:
     items: []
 ---

@@ -155,7 +155,6 @@ spec:
     expression: >
       ${ if .liveIndex then "Live fetch is on. Enabled registries are read when this installation refreshes its catalog." else "Live fetch is off on this installation. The Marketplace reads only the in-cluster catalog snapshot, so a registry added here is not contacted and has no effect until the snapshot is rebuilt and installed." end }
   - forPath: textKey
-    expression: >
-      ${ if .liveIndex then "app.settings.registries.fetching-on" else "app.settings.registries.fetching-off" end }
+    expression: '${ .fetchingNoteKey }'
   resourcesRefs:
     items: []

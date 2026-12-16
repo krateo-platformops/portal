@@ -71,6 +71,28 @@ rules:
     verbs:
     - create
   - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - marketplaceregistries
+    verbs:
+    - create
+  - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - registryprobes
+    verbs:
+    - create
+    - patch
+  - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - marketplaceregistries
+    resourceNames:
+    - select-a-registry
+    verbs:
+    - patch
+    - delete
+  - apiGroups:
     - observability.krateo.io
     resources:
     - incidentapplies

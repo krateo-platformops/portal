@@ -132,6 +132,7 @@ spec:
         | { listed: ([ $e | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "{{ $m.listedValue }}") ] | length) });
       {
         liveIndex: $live,
+        fetchingNoteKey: (if $live then "app.settings.registries.fetching-on" else "app.settings.registries.fetching-off" end),
         credentialsEnabled: (((($p.registries // {}).credentialsNamespace) // "") != ""),
         regsError: (.regsError // null),
         rows: (
