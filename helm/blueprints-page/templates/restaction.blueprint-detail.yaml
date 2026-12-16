@@ -610,12 +610,8 @@ spec:
           ({ title: "Compositions", titleKey: "app.blueprints.detail.fact-compositions" }
            + (if $compsError != "" then { text: "—", color: "orange" }
               elif $nComps == 0 then { text: "None", textKey: "app.blueprints.detail.fact-compositions-none", detail: "Nothing runs from it yet.", detailKey: "app.blueprints.detail.fact-compositions-none-detail", color: "gray" }
-              else { text: ($nComps | tostring), detail: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"), detailKey: "app.blueprints.detail.fact-compositions-state", detailParams: { ready: $nReady, other: ($nComps - $nReady) }, color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) } end)),
-          ({ title: "Version", titleKey: "app.blueprints.detail.fact-version", text: (if $cur != "" then $cur else "—" end), color: "gray" }
-           + (if ($latest != "" and $cur != "" and ($latest | withLiveVer) > ($cur | withLiveVer)) then { detail: ($latest + " is available. See what changes."), detailKey: "app.blueprints.detail.fact-version-update", detailParams: { latest: $latest }, color: "orange", route: ("/blueprints/" + $bpNs + "/" + $bpName + "?to=" + ($latest | @uri)) }
-              elif $latest != "" and $latest == $cur and $defAlert == null then { detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
-              elif $latest == "" then { detail: ("Latest: " + $latestLabel) }
-              else {} end)) ] | if $defAlert != null then .[1:] else . end),
+              else { text: ($nComps | tostring), detail: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"), detailKey: "app.blueprints.detail.fact-compositions-state", detailParams: { ready: $nReady, other: ($nComps - $nReady) }, color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) } end))
+         ] | if $defAlert != null then .[1:] else . end),
         # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
         # the generated next step; the rest as one collapsed group, each with its True/False word.
         conditionsView: { total: $nConds, attention: $attention, rest: $restConds,
