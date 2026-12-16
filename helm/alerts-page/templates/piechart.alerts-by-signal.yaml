@@ -30,6 +30,8 @@ spec:
     data: []
   widgetDataTemplate:
   {{/* Only the entries the donut draws: a legend naming a kind no alert has is noise. */}}
+  - forPath: colorMap
+    expression: '${ (.bySignal // []) as $d | { "Logs": "blue", "Metric": "cyan", "Traces": "violet", "LogValue": "olive", "TraceValue": "magenta", "Unknown": "gray" } | with_entries(select(.key as $k | $d | any(.signal == $k))) }'
   - forPath: legendLabels
     expression: '${ (.bySignal // []) as $d | [ { value: "Logs", label: "Logs", labelKey: "app.alerts.signal.logs" }, { value: "Metric", label: "Metric", labelKey: "app.alerts.signal.metric" }, { value: "Traces", label: "Traces", labelKey: "app.alerts.signal.traces" }, { value: "LogValue", label: "Log values", labelKey: "app.alerts.signal.log-value" }, { value: "TraceValue", label: "Trace values", labelKey: "app.alerts.signal.trace-value" }, { value: "Unknown", label: "Unknown", labelKey: "app.alerts.signal.unknown" } ] | map(select(.value as $v | $d | any(.signal == $v))) }'
   - forPath: data
