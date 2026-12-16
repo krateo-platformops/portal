@@ -505,13 +505,13 @@ def check_the_card_is_mounted_and_drawn(chart):
     cds = [origin, cdobj('payments-api-prod-eu', 'prod-eu')]
     out, _ = resolve_blueprint(chart, origin, cds, [tgt('prod-eu')], {})
     col = tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), out)
-    expect(f, 'the column mounts Deployed on after Details', [i['resourceRefId'] for i in col],
-           ['card-blueprint-detail-info', 'card-blueprint-detail-deployed-on', 'card-blueprint-detail-metadata', 'card-blueprint-detail-compositions'])
+    expect(f, 'the column mounts Deployed on after the running compositions (BPD-1 layout)', [i['resourceRefId'] for i in col],
+           ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on'])
     declared = {r['id'] for r in chart.get('Flex', 'blueprint-detail-col-left')['spec']['resourcesRefs']['items']}
     expect(f, 'the column declares what it can mount', 'card-blueprint-detail-deployed-on' in declared, True)
     one, _ = resolve_blueprint(chart, cdobj('payments-api'), [cdobj('payments-api')], [], {})
     expect(f, 'a lone local definition: the column is as before', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
-           ['card-blueprint-detail-info', 'card-blueprint-detail-metadata', 'card-blueprint-detail-compositions'])
+           ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
     card = chart.get('Card', 'card-blueprint-detail-deployed-on')['spec']['widgetData']
     expect(f, 'the card is titled Deployed on', card['title'], 'Deployed on')
     listy = tbi.resolved_widget(chart, 'Listy', 'blueprint-detail-deployed-on', out, {}, 'deployed on')['spec']['widgetData']
@@ -526,7 +526,7 @@ def check_deploy_copy_names_deployed_on(chart):
     f = []
     ra = chart.get('RESTAction', 'fleet-rollout-formdef')
     out = tbi.jq(ra['spec']['filter'], {'name': 'payments-api', 'namespace': NS, 'compdef': cdobj('payments-api', 'prod-eu'), 'targets': [tgt('prod-eu')]})
-    text = ' '.join(' '.join(n['description']) for n in out['notices'])
+    text = ' '.join(' '.join(p['text'] for p in n['paragraphs']) for n in out['notices'])
     expect(f, 'the confirm copy says where the results are listed', 'Deployed on' in text, True)
     return f
 
