@@ -17,6 +17,20 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "PageHeader/composition-detail-page-header tags": [
+      "app.compositions.pill.created-by",
+      "app.compositions.pill.creating",
+      "app.compositions.pill.degraded",
+      "app.compositions.pill.deleting",
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.compositions.pill.pending",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.pill.unknown",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready"
+    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
@@ -250,7 +264,8 @@
     },
     "Paragraph/composition-detail-status-evidence": {
       "text": [
-        "app.compositions.status.evidence"
+        "app.compositions.status.evidence",
+        "app.compositions.status.evidence-all"
       ]
     },
     "Paragraph/composition-detail-status-no-signal": {
