@@ -176,20 +176,24 @@ def check_close_is_offered_until_closed(chart):
 
 
 def check_severity_in_the_header(chart):
-    """The header says the incident's severity beside its state, or "Not set": never Low for an absent one."""
+    """The header says the incident's severity beside its state; an incident that carries none (or a word the
+    portal does not know) shows no severity pill at all: never Low for an absent one, and no "Not set" pill."""
     f = []
     K = 'app.incidents.severity.'
     for label, sev, want in (('Critical', 'Critical', ('Critical', K + 'critical', 'red')), ('High', 'High', ('High', K + 'high', 'orange')),
                              ('Medium', 'Medium', ('Medium', K + 'medium', 'blue')), ('Low', 'Low', ('Low', K + 'low', 'gray')),
-                             ('absent', None, ('Not set', K + 'unset', 'faint')), ('an unknown word', 'Urgent', ('Not set', K + 'unset', 'faint'))):
+                             ('absent', None, None), ('an unknown word', 'Urgent', None)):
         inc, al = build('sev-1')
         if sev is not None:
             inc['status']['severity'] = sev
         out = run(chart, inc, al, label)
         tags = out['headerTags']
-        expect(f, f'{label}: the state pill is first, then the severity', [t['label'] for t in tags][0], 'Open')
-        expect(f, f'{label}: the severity tag', (tags[1]['label'], tags[1]['labelKey'], tags[1]['color']), want)
-        expect(f, f'{label}: exactly two tags', len(tags), 2)
+        expect(f, f'{label}: the state pill is first', [t['label'] for t in tags][0], 'Open')
+        if want is None:
+            expect(f, f'{label}: the state pill alone', len(tags), 1)
+        else:
+            expect(f, f'{label}: then the severity tag', (tags[1]['label'], tags[1]['labelKey'], tags[1]['color']), want)
+            expect(f, f'{label}: exactly two tags', len(tags), 2)
     return f
 
 
