@@ -43,6 +43,11 @@
   a copy they cannot read is not in `.pages` at all. The order the namespaces were listed in does not change the result. Two
   platform pages on one path are decided by nav-order and name; scripts/lint-nav-unique-path.py refuses that in the shipped charts.
 
+  ONE HEADING PER GROUP NAME. The Menu starts a new heading whenever the (translated) name changes, so two pages that say `nav-group:
+  Administration`, one with `nav-group-key` and one without, drew "Amministrazione" and then "Administration" in Italian. The key of a
+  group name is therefore the group's, not each page's: every item of a group carries the key any page of that group names (the
+  lowest, should two differ). A group no page keys stays as written.
+
   IT ALSO EMITS `refs`, AND THAT IS LOAD-BEARING TWICE. `$roots` is bound BEFORE the slug and alias
   fan-out, so refs are one-per-page-root: an alias cannot produce a duplicate. menu.sidebar-nav feeds it to resourcesRefsTemplate, which
   lands in status.resourcesRefs.items[] — the edge snowplow re-derives `allowed` on per identity,
@@ -269,6 +274,10 @@ spec:
           | { key: ((.metadata.namespace // "") + "/" + (.metadata.name // "")), value: (.status.count // null) }
           | select((.value | type) == "number" and .value >= 0) ] | from_entries ) as $counts
     | ( [ (.namespaces // [])[] | { key: .name, value: .tenant } ] | from_entries ) as $tenants
+    | ( [ $roots[] | (.metadata.annotations // {}) as $a
+          | select(($a["krateo.io/nav-group"] // "") != "" and ($a["krateo.io/nav-group-key"] // "") != "")
+          | { key: $a["krateo.io/nav-group"], value: $a["krateo.io/nav-group-key"] } ]
+        | sort_by(.value) | reverse | from_entries ) as $groupKeys
     | ( [ $roots[]
       | (.metadata.annotations // {}) as $a
       | (.metadata.name) as $root
@@ -290,7 +299,7 @@ spec:
                 else (try (($a["krateo.io/nav-badge"] // "") | tonumber) catch null) end ) as $b
               | if ($b | type) == "number" and $b >= 0 then { badge: $b } else {} end )
           + (if $a["krateo.io/nav-group"] then { group: $a["krateo.io/nav-group"] } else {} end)
-          + (if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"] then { groupKey: $a["krateo.io/nav-group-key"] } else {} end) ),
+          + (if $a["krateo.io/nav-group"] and ($groupKeys[$a["krateo.io/nav-group"]] // "") != "" then { groupKey: $groupKeys[$a["krateo.io/nav-group"]] } else {} end) ),
         ( if $linkOnly then empty
           else ( ($a["krateo.io/nav-alias"] // "") | split(",")[] | select(length > 0)
                  | { path: ., page: $slug, namespace: $rootNs, order: $ord, resourceRefId: $root, _rank: $pick, _ref: { id: $root, name: $root, namespace: $rootNs } } )

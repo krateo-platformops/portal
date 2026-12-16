@@ -184,6 +184,16 @@ no_pick = expr.replace('map(min_by(._rank))', 'map(.[])')
 check('control: a filter that keeps every page is caught', no_pick != expr and len(shown(everything, NSS, no_pick)[1]) == 10 and len(entries) == 1, '')
 
 
+# One heading per group name: a page that names the group without its key takes the key another page of that group names.
+KEYED = page('page-keyed', 'krateo-a', path='/keyed', label='Keyed', order='20', group='Administration', group_key='app.portal.nav-group.administration')
+BARE = page('page-bare', 'krateo-b', path='/bare', label='Bare', order='30', group='Administration')
+OTHER_GROUP = page('page-other-group', 'krateo-c', path='/other-group', label='Other', order='40', group='Elsewhere')
+gk = {i['path']: i.get('groupKey') for i in run_on({'pages': [BARE, OTHER_GROUP, KEYED]})['items']}
+check('a page of a group without its key takes the key another page of the group names, whichever order they come in',
+      gk == {'/keyed': 'app.portal.nav-group.administration', '/bare': 'app.portal.nav-group.administration', '/other-group': None}, str(gk))
+gk = {i['path']: i.get('groupKey') for i in run_on({'pages': [KEYED, BARE, OTHER_GROUP]})['items']}
+check('and in the other order', gk['/bare'] == 'app.portal.nav-group.administration' and gk['/other-group'] is None, str(gk))
+
 shipped = [d for d in tbi.render_portal_and_pages()
            if navhome.HOME in ((d.get('metadata') or {}).get('annotations') or {})]
 check('the shipped charts name exactly one home, the dashboard',
@@ -307,10 +317,10 @@ check('a group with no key and a root with no group carry none',
       str(group_keys([GROUPED])))
 check('a group key on a root with no group is NOT emitted (it would invent a heading)',
       group_keys([NO_GROUP]) == {} and all('group' not in i for i in run_on({'pages': [NO_GROUP]})['items']), str(run_on({'pages': [NO_GROUP]})))
-no_gkey = expr.replace('groupKey: $a["krateo.io/nav-group-key"]', 'groupKeyX: 0')
+no_gkey = expr.replace('{ groupKey: $groupKeys[$a["krateo.io/nav-group"]] }', '{ groupKeyX: 0 }')
 check('control: a filter that drops the group key is caught',
       no_gkey != expr and group_keys(PAGES['pages'], no_gkey) == {} and group_keys(PAGES['pages']) != {}, str(group_keys(PAGES['pages'], no_gkey)))
-ungrouped = expr.replace('if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"]', 'if $a["krateo.io/nav-group-key"]')
+ungrouped = expr.replace('if $a["krateo.io/nav-group"] and ($groupKeys[$a["krateo.io/nav-group"]] // "") != ""', 'if ($groupKeys[$a["krateo.io/nav-group"]] // "") != ""')
 check('control: a filter that emits the group key without a group is caught',
       ungrouped != expr and group_keys([NO_GROUP], ungrouped) != {}, str(group_keys([NO_GROUP], ungrouped)))
 
