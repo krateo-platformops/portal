@@ -151,6 +151,7 @@ spec:
     errorKey: policiesError
   filter: |
     {{ include "portal.tileDefs" . }}
+    {{- include "portal.agentStatusWords" . | nindent 4 }}
     # snowplow writes a swallowed step error to its errorKey as an ACCUMULATING SLICE
     # (accumulateErrorKey, internal/resolvers/restactions/api/resolve.go:189), each entry being the
     # apiserver Status decoded to a map or a bare message string. Flatten all three shapes; "" means
@@ -289,7 +290,8 @@ spec:
             # An agent the gateway holds NOTHING for yet is waiting for its registration, which is the normal
             # state of a new agent: gray, not a warning colour. A half-done registration stays a fault.
             gatewayColor: ( if $gw == "not routed · no Allow rule" then "gray" elif $gw == "agent card refused" then "orange" elif $gw != "" then "red" else "" end ),
-            statusLabel: ( [ $exc[].label ] | join(" · ") ),
+            statusLabel: statusWords([ $exc[].label ]),
+            statusKey:   statusKeyOf([ $exc[].label ]),
             statusColor: ( if ( [ $exc[] | select(.bad) ] | length ) > 0 then "red"
                            elif ( $exc | length ) > 0 then "orange"
                            else "" end ),
@@ -413,7 +415,7 @@ spec:
       def agentcard:
         ( if (.gateway // "") != "" and .gatewayColor == "gray" then { tag: "Awaiting registration", tagKey: "app.agents.card.tag-awaiting", tone: "wait" }
           elif (.gateway // "") != "" then { tag: "Not registered", tagKey: "app.agents.card.tag-not-registered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
-          elif (.statusLabel // "") != "" then { tag: .statusLabel, tone: (if .statusColor == "red" then "bad" else "warn" end) }
+          elif (.statusLabel // "") != "" then { tag: .statusLabel, tagKey: (.statusKey // ""), tone: (if .statusColor == "red" then "bad" else "warn" end) }
           else (if $gatewayKnown then { tag: "Registered", tagKey: "app.agents.card.tag-registered", tone: "ok" } else { tag: "Ready", tagKey: "app.agents.card.tag-ready", tone: "ok" } end) end ) as $s
         | { title: .name, tag: $s.tag, tagKey: ($s.tagKey // ""), tone: $s.tone,
             kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),

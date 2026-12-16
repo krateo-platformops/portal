@@ -136,7 +136,7 @@ path, prompt = ask(out['askHref'])
 check('list -> self page', path, '/agents')
 check('list, problems -> prompt', prompt,
       'Review my agent control plane: 2 agents, 1 orchestrator. 1 cannot be reached through the gateway '
-      '(1. k8s-agent — not routed · no Allow rule) and 1 reports a problem (1. k8s-agent — NotAccepted). '
+      '(1. k8s-agent — not routed · no Allow rule) and 1 reports a problem (1. k8s-agent — Not accepted). '
       'Explain what is wrong with each and how to fix it, starting with the one that breaks the most delegation.')
 
 healthy = dict(GATEWAY, routes={'items': [route('autopilot.krateo-system', 'k8s-agent.krateo-system')]},
@@ -208,7 +208,7 @@ check('detail, Ready -> header pill', (out['statusLabel'], out['statusColor']), 
 check('detail, NotAccepted delegate -> its exception', [(r['name'], r['status'], r['statusColor']) for r in out['delegateRows']],
       [('k8s-agent', 'NotAccepted', 'red')])
 out = jq(det, dict(base, agent=K8S))
-check('detail, NotAccepted -> header pill', (out['statusLabel'], out['statusColor']), ('NotAccepted', 'red'))
+check('detail, NotAccepted -> header pill', (out['statusLabel'], out['statusColor']), ('Not accepted', 'red'))
 out = jq(det, dict(base, agent=agent('autopilot', [], tools=ORCH['spec']['declarative']['tools'])))
 check('detail, no conditions -> no pill, never Ready', out['statusLabel'], '')
 out = jq(det, dict(base, peers={'items': [ORCH, agent('k8s-agent', READY)]}))
