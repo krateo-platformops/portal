@@ -121,7 +121,7 @@ def main():
     check('#79 the Conditions card is the eyebrow-titled outlined card the Manifest is',
           {k: get(res, 'Card', 'card-resource-detail-conditions')['spec']['widgetData'][k] for k in ('title', 'titleVariant', 'variant')},
           {k: get(res, 'Card', 'card-resource-detail-manifest')['spec']['widgetData'][k] for k in ('title', 'titleVariant', 'variant')} | {'title': 'Conditions'})
-    check('#79 the list no longer draws its own heading', 'header' in get(res, 'Listy', 'resource-detail-conditions')['spec']['widgetData'], False)
+    check('#79 the list no longer draws its own heading', 'header' in get(res, 'Table', 'resource-detail-conditions')['spec']['widgetData'], False)
     tags = template(get(res, 'PageHeader', 'resource-detail-page-header'), 'tags')
     cs = lambda *c: {'conditions': [{'type': t, 'status': s} for t, s in c]}
     check('#79 Available=False is a red tag', jq(tags, cs(('Available', 'False'), ('Progressing', 'True'))), [{'label': 'NotAvailable', 'color': 'red'}])

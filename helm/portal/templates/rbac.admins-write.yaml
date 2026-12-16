@@ -153,6 +153,12 @@ rules:
   - apiGroups:
     - ''
     resources:
+    - secrets
+    verbs:
+    - create
+  - apiGroups:
+    - ''
+    resources:
     - configmaps
     resourceNames:
     - blueprint-rollout
