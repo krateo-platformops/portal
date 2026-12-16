@@ -18,6 +18,7 @@ spec:
     - paragraphs
     - listies
     - tables
+    - descriptions
     vertical: true
     gap: middle
     items: []
@@ -27,7 +28,7 @@ spec:
         ${ (.sections // {}) as $s
         | (($s.evidenceLogs // false) and ($s.evidenceResources // false)) as $both
         | (if ($s.evidenceLogs // false) then (if $both then [ { resourceRefId: "incident-evidence-logs-title" } ] else [] end) + [ { resourceRefId: "incident-evidence-logs" } ] else [] end)
-        + (if ($s.evidenceResources // false) then (if $both then [ { resourceRefId: "incident-evidence-resources-title" } ] else [] end) + [ { resourceRefId: "incident-evidence-resources" } ] else [] end) }
+        + (if ($s.evidenceResources // false) then (if $both then [ { resourceRefId: "incident-evidence-resources-title" } ] else [] end) + [ { resourceRefId: (if ($s.evidenceResourceFacts // false) then "incident-evidence-resource-facts" else "incident-evidence-resources" end) } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-evidence-logs-title
@@ -47,6 +48,12 @@ spec:
       name: incident-evidence-resources-title
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: incident-evidence-resource-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-evidence-resource-facts
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
       verb: GET
     - id: incident-evidence-resources
       apiVersion: widgets.templates.krateo.io/v1beta1

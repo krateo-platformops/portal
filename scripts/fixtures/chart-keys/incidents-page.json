@@ -30,6 +30,9 @@
       "app.incidents.detail.ordinal-first",
       "app.incidents.detail.ordinal-nth",
       "app.incidents.detail.started",
+      "app.incidents.evidence.column-name",
+      "app.incidents.evidence.column-namespace",
+      "app.incidents.evidence.column-type",
       "app.incidents.fix-step.body",
       "app.incidents.fix-step.eyebrow-optional",
       "app.incidents.fix-step.eyebrow-step",
@@ -109,11 +112,6 @@
       "app.incidents.stats.detail-verifying",
       "app.incidents.stats.detail-verifying-no-verdict",
       "app.incidents.stats.title-time-to-resolve"
-    ],
-    "Table/incident-evidence-resources columns": [
-      "app.incidents.evidence.column-name",
-      "app.incidents.evidence.column-namespace",
-      "app.incidents.evidence.column-type"
     ],
     "Table/incidents-table columns": [
       "app.incidents.table.column-age",
