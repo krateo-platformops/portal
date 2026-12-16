@@ -12,7 +12,7 @@ spec:
     name: dashboard-returning
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: "{name} is not ready."
+    text: A composition is not ready.
     textKey: app.dashboard.returning.attention-title
     strong: true
   widgetDataTemplate:

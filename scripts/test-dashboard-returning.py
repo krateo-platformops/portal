@@ -17,6 +17,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import json
+import re
 import os
 import subprocess
 import sys
@@ -171,6 +172,9 @@ check('what the platform said is its own verbatim line, only when it said someth
       (['dashboard-returning-attention-text', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-text', 'dashboard-returning-attention-actions']))
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
 check('the Type column has room for its words', [c.get('minWidth') for c in named('Table', 'dashboard-returning-table')['spec']['widgetData']['columns']], [None, 130, 150, None])
+check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
+      att(name='b', text='0 of 1')['text'], 'A composition is not ready.')
+check('Open and Ask Agentiko why sit side by side (a horizontal, wrapping row), not stacked', (lambda w: (w['vertical'], w['wrap']))(named('Flex', 'dashboard-returning-attention-actions')['spec']['widgetData']), (False, True))
 btn = lambda n, **a: resolved('Button', n, {'attention': a})  # noqa: E731
 check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko button whose question names it',
       (btn('dashboard-returning-open', route='/compositions/alex/b')['actions']['navigate'][0]['path'], btn('dashboard-returning-ask', ask='Why is b in alex?')['intent'], btn('dashboard-returning-ask', ask='Why is b in alex?')['type'],
@@ -225,6 +229,33 @@ check('three blueprints, each opening its own create page', [(r['name'], r['crea
 check('the returning page has no operator widget: no donut, no tiles, no inbox', sorted(set(i['resourceRefId'] for d in DOCS if d.get('kind') in ('Flex', 'Row', 'Card') and d['metadata']['name'].startswith('dashboard-returning') for i in d['spec']['widgetData'].get('items', []) if isinstance(i, dict))
       & {'dashboard-strip', 'dashboard-main', 'dashboard-needs-by-source-card', 'dashboard-controls', 'dashboard-side-by-source', 'dashboard-side-health'}), [])
 check('no button of the returning page is a primary but Create composition: none of its own is', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-returning-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])
+
+# no keyed text on this page may show a brace in its English literal: a person sees the literal whenever the catalog lacks the key.
+# The only braces are the frontend's own tokens ({displayName}, {greeting}, {ago:...}) a row's link ({route}) and a list's own row template (itemTemplate, filled per row).
+SAMPLE = {**out, **REC, 'attention': out['attention'], 'available': True, 'sections': [], 'blueprints': [{'name': 'b', 'createHref': '/x', 'description': 'd', 'kind': 'K', 'version': '1', 'createNs': 'alex'}]}
+TOKENS = re.compile(r'\{(displayName|greeting|route|ago:[^}]*)\}')
+
+
+def strings(o, path=''):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from strings(v, f'{path}.{k}')
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from strings(v, f'{path}[{i}]')
+    elif isinstance(o, str):
+        yield path, o
+
+
+bad = []
+for d in DOCS:
+    n = d.get('metadata', {}).get('name', '')
+    if n.startswith('dashboard-returning') and d.get('apiVersion', '').startswith('widgets') and d['kind'] in ('PageHeader', 'Paragraph', 'Button', 'Card', 'Listy', 'Table'):
+        for pth, sv in strings(resolved(d['kind'], n, SAMPLE)):
+            if '{' in TOKENS.sub('', sv) and not pth.rsplit('.', 1)[-1].endswith(('Key', 'Params')) and 'Params' not in pth and '.itemTemplate.' not in pth:
+                bad.append((n, pth, sv))
+check('no English literal on the returning page shows a placeholder', bad, [])
+
 
 # --- 4. the grant ---------------------------------------------------------------------------------------------------
 GRANT = named('Form', 'access-grant') if any(d.get('kind') == 'Form' and d['metadata']['name'] == 'access-grant' for d in DOCS) else None
