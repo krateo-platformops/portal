@@ -23,5 +23,5 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: resource-detail-conditions
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: tables
       verb: GET

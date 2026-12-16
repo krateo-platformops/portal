@@ -12,3 +12,12 @@ namespace: krateo-compositions
 readerGroups:
   - admins
   - devs
+
+# @schema
+# description: Where the blueprint catalog lives (the ConfigMap in the release namespace the createable-blueprints list reads each blueprint's description from, for the Create composition picker). MUST match the portal chart's marketplace.source. No schema default: the default lives here.
+# type: object
+# @schema
+marketplace:
+  source: configmap
+  configMapName: blueprints-catalog-index
+  liveIndex: true
