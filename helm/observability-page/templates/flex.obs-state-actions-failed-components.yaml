@@ -19,7 +19,6 @@ spec:
     items:
     - resourceRefId: obs-state-retry-components
     - resourceRefId: obs-state-incidents
-    - resourceRefId: observability-ask-agentiko
   resourcesRefs:
     items:
     - id: obs-state-retry-components
@@ -31,12 +30,6 @@ spec:
     - id: obs-state-incidents
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-state-incidents
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: observability-ask-agentiko
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: observability-ask-agentiko
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

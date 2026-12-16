@@ -42,6 +42,18 @@
         "Button/component-detail-restart": {
           "label": "app.observability.component.restart"
         },
+        "Button/obs-state-clear-search-components": {
+          "label": "app.observability.state.clear-search"
+        },
+        "Button/obs-state-clear-search-reconciliation": {
+          "label": "app.observability.state.clear-search"
+        },
+        "Button/obs-state-clear-search-telemetry": {
+          "label": "app.observability.state.clear-search"
+        },
+        "Button/obs-state-clear-search-traces": {
+          "label": "app.observability.state.clear-search"
+        },
         "Button/obs-state-components": {
           "label": "app.observability.state.open-components"
         },
@@ -503,6 +515,18 @@
         },
         "Button/obs-slo-hyperdx-link": {
           "label": "app.observability.slo-hyperdx.label"
+        },
+        "Button/obs-state-clear-search-components": {
+          "label": "app.observability.state.clear-search"
+        },
+        "Button/obs-state-clear-search-reconciliation": {
+          "label": "app.observability.state.clear-search"
+        },
+        "Button/obs-state-clear-search-telemetry": {
+          "label": "app.observability.state.clear-search"
+        },
+        "Button/obs-state-clear-search-traces": {
+          "label": "app.observability.state.clear-search"
         },
         "Button/obs-state-components": {
           "label": "app.observability.state.open-components"

@@ -90,6 +90,7 @@ spec:
     | ($all | map(select([ .name, .image, .stateLabel ] | hits($q)))) as $base
     | ($base | map(select($sel == "all" or .state == $sel))) as $shown
     | ([ "ready", "notready", "scaled" ] | map(. as $k | { key: $k, value: ($base | map(select(.state == $k)) | length) }) | from_entries + { all: ($base | length) }) as $counts
+    | ([ "ready", "notready", "scaled" ] | map(. as $k | { key: $k, value: ($all | map(select(.state == $k)) | length) }) | from_entries + { all: ($all | length) }) as $tot
     | ($shown | sort_by((if .state == "notready" then 0 elif .state == "ready" then 1 else 2 end), .name)) as $sorted
     | (if $sel == "all" then "" else $sel end) as $selParam
     | def stateRoute($k): $x | obsHref({ componentStatus: (if $k == "all" then "" else $k end), q: $qRaw }; "Components");
@@ -106,14 +107,14 @@ spec:
                drift: (if $decl == "" or $run == "" then "unknown" elif $decl == $run then "sync" else "drift" end),
                route: ("/observability/components/" + $n) } ]) as $rows
       | ($rows | map(select(.drift == "drift")) | length) as $driftN
-      | ((($sorted | map(select(.state == "notready")) | .[0].name) // "") as $firstBad
+      | ((($all | map(select(.state == "notready")) | sort_by(.name) | .[0].name) // "") as $firstBad
          | { title: "Components ready", titleKey: "app.observability.health.components-title" }
            + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true,
                                 route: ($x | obsHref({ componentStatus: "", q: "" }; "Components")) }
-              elif $counts.notready > 0 then { value: (($counts.ready | tostring) + " / " + (($counts.ready + $counts.notready) | tostring)),
+              elif $tot.notready > 0 then { value: (($tot.ready | tostring) + " / " + (($tot.ready + $tot.notready) | tostring)),
                                                detail: ($firstBad + " is not ready"), detailKey: "app.observability.health.components-not-ready", detailParams: { name: $firstBad },
                                                tone: "notready", color: "red", highlight: true, route: stateRoute("notready") }
-              else { value: (($counts.ready | tostring) + " / " + (($counts.ready + $counts.notready) | tostring)),
+              else { value: (($tot.ready | tostring) + " / " + (($tot.ready + $tot.notready) | tostring)),
                      detail: "every component ready", detailKey: "app.observability.health.components-ok", tone: "ready", color: "", highlight: false,
                      route: ($x | obsHref({ componentStatus: "", q: "" }; "Components")) } end)) as $health
       | { list: [ $sorted[] | .dep ],
@@ -129,10 +130,10 @@ spec:
         total: ($base | length),
         matched: ($shown | length),
         counts: $counts,
-        stats: ([ { title: "Deployments", value: $counts.all, caption: "in {{ $.Release.Namespace }}", tone: "total", route: "" },
-                  { title: "Ready", value: $counts.ready, caption: "every wanted replica ready", tone: "ready", route: stateRoute("ready") },
-                  { title: "Not ready", value: $counts.notready, caption: "a wanted replica is not ready", tone: "notready", route: stateRoute("notready") },
-                  { title: "Scaled to zero", value: $counts.scaled, caption: "no replica wanted", tone: "scaled", route: stateRoute("scaled") } ]
+        stats: ([ { title: "Deployments", value: $tot.all, caption: "in {{ $.Release.Namespace }}", tone: "total", route: "" },
+                  { title: "Ready", value: $tot.ready, caption: "every wanted replica ready", tone: "ready", route: stateRoute("ready") },
+                  { title: "Not ready", value: $tot.notready, caption: "a wanted replica is not ready", tone: "notready", route: stateRoute("notready") },
+                  { title: "Scaled to zero", value: $tot.scaled, caption: "no replica wanted", tone: "scaled", route: stateRoute("scaled") } ]
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
                 {{- /* Colour marks an exception (portal.tileDefs): Not ready red and highlighted
                      above 0 only; Deployments, Ready and Scaled to zero are neutral. */}}
@@ -145,7 +146,7 @@ spec:
         cards: [ $sorted[] | { name, tone: .state, stateLabel, image: (if .image == "" then "—" else .image end),
                                foot: ((.ready | tostring) + "/" + (.want | tostring) + " ready"),
                                description: (if .why != "" then .why elif .state == "ready" then "Every wanted replica is ready." elif .state == "scaled" then "No replica is wanted." else "Waiting for replicas." end) } ],
-        byState: (if $failed then [] else [ { state: "Not ready", count: $counts.notready }, { state: "Ready", count: $counts.ready }, { state: "Scaled to zero", count: $counts.scaled } ] | map(select(.count > 0)) end),
+        byState: (if $failed then [] else [ { state: "Not ready", count: $tot.notready }, { state: "Ready", count: $tot.ready }, { state: "Scaled to zero", count: $tot.scaled } ] | map(select(.count > 0)) end),
         readiness: (if $failed then [] else [ $base[] | select(.want > 0) ] | sort_by(-.want, .name) | .[0:8]
                     | map({ name, count: ((.ready | tostring) + "/" + (.want | tostring)), percent: ([.ready * 100 / .want | floor, 100] | min),
                             tone: .state, route: ("/observability/components/" + .name) }) end),

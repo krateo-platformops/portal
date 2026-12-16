@@ -225,11 +225,17 @@ def check_filter_keys(c, on):
     # that is merely empty has nothing to retry.
     ras = {'telemetry': 'obs-error-log-digest', 'reconciliation': 'obs-reconciliation', 'components': 'obs-components', 'traces': 'obs-traces'}
     for t, ra in ras.items():
-        want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components']) + ['observability-ask-agentiko']
+        want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components'])
+        # Agentiko is already in the page header: a failed state offers Retry and the way on, not a second copy.
         expect(f, f'failed actions on {t}', static_items(c, 'Flex', f'obs-state-actions-failed-{t}'), want)
         rb = c.get('Button', f'obs-state-retry-{t}')['spec']
         expect(f, f'retry on {t} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
-    expect(f, 'empty actions', static_items(c, 'Flex', 'obs-state-actions-empty'), want[1:])
+    expect(f, 'empty actions', static_items(c, 'Flex', 'obs-state-actions-empty'), ['obs-state-incidents', 'obs-state-components', 'observability-ask-agentiko'])
+    # A search that matched nothing: the only way out is to clear it, on that tab (no Incidents, no Agentiko).
+    for t, tab in (('components', 'Components'), ('reconciliation', 'Reconciliation'), ('telemetry', 'Telemetry'), ('traces', 'Traces')):
+        expect(f, f'search-empty actions on {t}', static_items(c, 'Flex', f'obs-state-actions-search-{t}'), [f'obs-state-clear-search-{t}'])
+        nb = c.get('Button', f'obs-state-clear-search-{t}')['spec']['widgetData']
+        expect(f, f'clear the search on {t} stays on its tab', (nb['labelKey'], nb['actions']['navigate'][0]['path']), ('app.observability.state.clear-search', f'/observability?tab={tab}'))
     expect(f, 'empty actions on Components', static_items(c, 'Flex', 'obs-state-actions-empty-components'), ['obs-state-incidents', 'observability-ask-agentiko'])
     expect(f, 'no state widget reads `tab`', [d['metadata']['name'] for d in c.docs if d['metadata']['name'].startswith('obs-state-') and '.tab' in str(d['spec'])], [])
     return f
@@ -402,7 +408,7 @@ def check_recon_chips_and_search(c, on):
     expect(f, 'the search reads the reason', [r['name'] for r in why['rows']], ['drifted'])
     _, _, none = recon_out(on, {'q': 'zzz'})
     expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-2:], (none)['emptyText']),
-           (['obs-recon-empty', 'obs-state-actions-empty'], 'No composition matches "zzz".'))
+           (['obs-recon-empty', 'obs-state-actions-search-reconciliation'], 'No composition matches "zzz".'))
     expect(f, 'nothing matches: no chart', items(on, 'Flex', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
     return f
 
@@ -660,6 +666,10 @@ def check_components(c):
            ('/observability?q=f&tab=Components', '/observability?componentStatus=notready&q=f&view=table&tab=Components'))
     expect(f, 'the table rows follow the picked state', [r[0]['stringValue'] for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['frontend'])
     expect(f, 'nothing matches: said', (comps(c, {'q': 'zzz'}))['emptyText'], 'No component matches "zzz".')
+    # The tiles and the health tile describe the platform, not the search: a search that matches nothing leaves their numbers alone.
+    zz = comps(c, {'q': 'zzz'})
+    expect(f, 'a search does not change the tiles or the health tile', ([(x['title'], x['value']) for x in zz['stats']], zz['health']['value'], zz['health']['detail']),
+           ([(x['title'], x['value']) for x in out['stats']], out['health']['value'], out['health']['detail']))
     nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
     expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])

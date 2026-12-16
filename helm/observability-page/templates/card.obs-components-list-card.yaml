@@ -34,7 +34,7 @@ spec:
   - forPath: extraRefId
     expression: '${ if .failed then "" else "obs-components-view-chips" end }'
   - forPath: items
-    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-components-state-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-components-unavailable" }, { resourceRefId: "obs-state-actions-failed-components" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" }, { resourceRefId: "obs-state-actions-empty-components" } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-components-state-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-components-unavailable" }, { resourceRefId: "obs-state-actions-failed-components" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-components" else "obs-state-actions-empty-components" end) } ] elif .view == "table" then [ { resourceRefId: "obs-components" }, { resourceRefId: "obs-sec-pins-label" }, { resourceRefId: "obs-sec-pins-desc" }, { resourceRefId: "platform-pins" } ] else [ { resourceRefId: "obs-components-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-components-view-chips
@@ -100,6 +100,12 @@ spec:
     - id: obs-state-actions-empty-components
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-state-actions-empty-components
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: obs-state-actions-search-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-search-components
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
