@@ -18,6 +18,9 @@
           "app.observability.components-chip.not-ready",
           "app.observability.components-chip.ready",
           "app.observability.components-chip.scaled",
+          "app.observability.components-state.not-ready",
+          "app.observability.components-state.ready",
+          "app.observability.components-state.scaled",
           "app.observability.components-tile.deployments",
           "app.observability.components-tile.deployments-detail",
           "app.observability.components-tile.not-ready",
@@ -60,6 +63,13 @@
           "app.observability.recon-chip.pending",
           "app.observability.recon-chip.ready",
           "app.observability.recon-chip.unknown",
+          "app.observability.recon-state.degraded",
+          "app.observability.recon-state.drift",
+          "app.observability.recon-state.not-ready",
+          "app.observability.recon-state.paused",
+          "app.observability.recon-state.pending",
+          "app.observability.recon-state.ready",
+          "app.observability.recon-state.unknown",
           "app.observability.recon-tile.attention",
           "app.observability.recon-tile.attention-none",
           "app.observability.recon-tile.compositions",
@@ -328,7 +338,7 @@
           "text": "app.observability.logs.description"
         },
         "Paragraph/obs-sec-pins-desc": {
-          "text": "app.observability.pins.description"
+          "text": "app.observability.pins.what"
         },
         "Paragraph/obs-sec-pins-label": {
           "text": "app.observability.pins.label"
@@ -495,6 +505,9 @@
           "app.observability.components-chip.not-ready",
           "app.observability.components-chip.ready",
           "app.observability.components-chip.scaled",
+          "app.observability.components-state.not-ready",
+          "app.observability.components-state.ready",
+          "app.observability.components-state.scaled",
           "app.observability.components-tile.deployments",
           "app.observability.components-tile.deployments-detail",
           "app.observability.components-tile.not-ready",
@@ -537,6 +550,13 @@
           "app.observability.recon-chip.pending",
           "app.observability.recon-chip.ready",
           "app.observability.recon-chip.unknown",
+          "app.observability.recon-state.degraded",
+          "app.observability.recon-state.drift",
+          "app.observability.recon-state.not-ready",
+          "app.observability.recon-state.paused",
+          "app.observability.recon-state.pending",
+          "app.observability.recon-state.ready",
+          "app.observability.recon-state.unknown",
           "app.observability.recon-tile.attention",
           "app.observability.recon-tile.attention-none",
           "app.observability.recon-tile.compositions",
@@ -938,7 +958,7 @@
           "text": "app.observability.logs.description"
         },
         "Paragraph/obs-sec-pins-desc": {
-          "text": "app.observability.pins.description"
+          "text": "app.observability.pins.what"
         },
         "Paragraph/obs-sec-pins-label": {
           "text": "app.observability.pins.label"

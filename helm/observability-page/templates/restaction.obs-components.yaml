@@ -161,7 +161,7 @@ spec:
         {{/* The state word, the "x/y ready" foot and the description are catalog messages with params; a Deployment's own condition message (`why`) is the cluster's, shown as it is.
              A drift (declared differs from running) is said in the description of a card with no condition message. */}}
         cards: [ $sorted[] | .name as $cn | ($rows | map(select(.name == $cn)) | .[0] // {}) as $r
-                 | { name, tone: .state, label: .stateLabel, labelKey: ({ ready: "app.observability.components-chip.ready", notready: "app.observability.components-chip.not-ready", scaled: "app.observability.components-chip.scaled" }[.state]),
+                 | { name, tone: .state, label: .stateLabel, labelKey: ({ ready: "app.observability.components-state.ready", notready: "app.observability.components-state.not-ready", scaled: "app.observability.components-state.scaled" }[.state]),
                      stateLabel, image: (if .image == "" then "—" else .image end),
                      footer: ((.ready | tostring) + "/" + (.want | tostring) + " ready"), footerKey: "app.observability.components-card.replicas", footerParams: { ready: .ready, want: .want },
                      foot: ((.ready | tostring) + "/" + (.want | tostring) + " ready"),
