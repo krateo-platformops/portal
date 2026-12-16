@@ -52,14 +52,14 @@ REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
 NS = 'krateo-system'
 LAYOUT_NS = 'krateo-user-layouts'
-IDS = ['guide', 'stats', 'tenants', 'health', 'capacity', 'recent']
+IDS = ['guide', 'stats', 'health', 'capacity', 'recent', 'tenants']
 ALWAYS = ['stats', 'health', 'recent']
 LABELS = {'guide': 'Get started', 'tenants': 'Tenants', 'stats': 'Stat cards', 'health': 'Health of compositions', 'capacity': 'Capacity in use',
           'recent': 'Recent changes'}
 # Where each section is placed, and by which widget: the root places the top ones, dashboard-side the side ones.
-TOP = {'guide': 'dashboard-guide', 'stats': 'dashboard-strip', 'tenants': 'dashboard-tenants'}
+TOP = {'guide': 'dashboard-guide', 'stats': 'dashboard-strip'}
 SIDE = {'health': 'dashboard-side-health', 'capacity': 'dashboard-side-capacity'}
-MAIN = {'recent': 'dashboard-recent'}
+MAIN = {'recent': 'dashboard-recent', 'tenants': 'dashboard-tenants'}
 USER = 'dana'
 
 failures = []
@@ -344,9 +344,9 @@ def placed_from(ds):
     return [i['resourceRefId'] for i in root['items']], root, ds
 
 
-DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-footer']
 SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity']
-MAIN_ALL = ['dashboard-needs-slot', 'dashboard-recent']
+MAIN_ALL = ['dashboard-needs-slot', 'dashboard-recent', 'dashboard-tenants']
 
 
 def side(layout=None, **kw):
@@ -398,7 +398,7 @@ def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-footer', 'dashboard-hidden'])
     check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
     items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
     check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
@@ -542,13 +542,13 @@ def payload_of(values):
 
 @case('the Customize form: initial values, the payload, and a round trip that changes nothing')
 def _():
-    layout = doc([sec('guide'), sec('stats', visible=False), sec('tenants'), sec('health'), sec('capacity'), sec('recent')],
+    layout = doc([sec('guide'), sec('stats', visible=False), sec('health'), sec('capacity'), sec('recent'), sec('tenants')],
                  pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}], namespaces=['team-a', 'team-b'])
     out = layout_out(layout=layout)
     form = resolved('dashboard-customize-form', 'Form', out)
     iv = form['initialValues']
     check('the sections, in the page\'s order, with names the person knows', [(s['label'], s['visible']) for s in iv['sections']],
-          [('Get started', True), ('Stat cards', False), ('Tenants', True), ('Health of compositions', True), ('Capacity in use', True), ('Recent changes', True)])
+          [('Get started', True), ('Stat cards', False), ('Health of compositions', True), ('Capacity in use', True), ('Recent changes', True), ('Tenants', True)])
     check('pins are `Kind/namespace/name`, the default Namespaces a list', (iv['pinned'], iv['scope']), (['App/team-a/one'], ['team-a', 'team-b']))
     sent = payload_of(form_values(iv))
     check('a round trip with no edit writes back what the layout holds', sent, {**layout, 'sections': layout['sections']})
@@ -560,7 +560,7 @@ def _():
     sent = payload_of(iv2)
     check('an edit: the switches are their values',
           [(s['id'], s['visible'], s['order']) for s in sent['sections']],
-          [('guide', True, 0), ('stats', True, 1), ('tenants', True, 2), ('health', True, 3), ('capacity', True, 4), ('recent', False, 5)])
+          [('guide', True, 0), ('stats', True, 1), ('health', True, 2), ('capacity', True, 3), ('recent', True, 4), ('tenants', False, 5)])
     check('an edit: pins and scope', (sent['pinned'], sent['scope']), ([{'kind': 'App', 'namespace': 'team-a', 'name': 'one'}, {'kind': 'Db', 'namespace': 'team-b', 'name': 'two'}], {'namespaces': []}))
     check('a pin name containing a slash survives', payload_of({**iv, 'pinned': ['App/ns/a/b']})['pinned'], [{'kind': 'App', 'namespace': 'ns', 'name': 'a/b'}])
     action = form['actions']['rest'][0]

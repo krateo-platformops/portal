@@ -1070,7 +1070,7 @@ def _():
     got = page(out)
     check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health'])
     check('all quiet: nothing counted', got['panel'], None)
-    check('all quiet: the main column holds the one line of calm (Recent changes under it), the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-calm']))
+    check('all quiet with every source read: no sentence (the stat cards say 0), Recent changes under it, the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], []))
     calm = resolved('dashboard-needs-calm', 'Card', out)
     check('all quiet: the card is the one line, no title, no chips, no view switch', ([i['resourceRefId'] for i in calm['items']], 'title' in calm, 'extraRefId' in calm), (['dashboard-needs-calm-text'], False, False))
     check('all quiet: the line is a catalog message, the English beside it', (lambda w: (w['text'], w['textKey']))(resolved('dashboard-needs-calm-text', 'Paragraph', out)), ('Nothing needs you right now.', 'app.dashboard.needs.calm'))
@@ -1078,6 +1078,7 @@ def _():
     # THE LINE IS TRUE ONLY WHEN EVERY SOURCE WAS READ: an agent gateway that was not checked, or a failed read, is named.
     nc = copy.deepcopy(out)
     nc['agents']['gatewayKnown'] = False
+    check('the calm line is placed ONLY when something was not checked (every source read: it would repeat the 0s of the stat cards)', ([i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', nc)['items']]), ([], ['dashboard-needs-calm']))
     check('all quiet but the gateway was not checked: "in what could be checked", and the sentence naming it', ([i['resourceRefId'] for i in resolved('dashboard-needs-calm', 'Card', nc)['items']], resolved('dashboard-needs-calm-text', 'Paragraph', nc)['textKey'], resolved('dashboard-needs-calm-unchecked', 'Paragraph', nc)['textParams']),
           (['dashboard-needs-calm-text', 'dashboard-needs-calm-unchecked'], 'app.dashboard.needs.calm-partial', {'incidents': 'no', 'alerts': 'no', 'gateway': 'yes', 'reviews': 'no', 'compositions': 'no', 'clusters': 'no'}))
     check('all quiet: no donut', resolved('dashboard-side-by-source', 'Flex', out)['items'], [])
@@ -1123,10 +1124,10 @@ def _():
     check('no audit access: no ClickHouse call', it, [])
     check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0]),
           (['dashboard-recent-note'], 'app.dashboard.recent.extra-not-shared', 'app.dashboard.recent.note-not-shared'))
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
-    check('twelve this week, five read: the five lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
-          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 5, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
+    check('twelve this week, eight read: the eight lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
+          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 8, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
     check('the sentence is the catalog\'s: key, then who, verb and target as arguments (never a pre-rendered English sentence alone)', c['keys'][0],
           ('app.dashboard.recent.change', {'actor': 'user', 'user': 'admin', 'verb': 'update', 'target': 'compositions/c0'}))
     what, who = c['lines'][0]
@@ -1156,7 +1157,7 @@ def _():
     # /audit's "(none)" user; a name with a space or a slash is encoded.
     check('a create with no name: its line searches /audit for the resource', c['hrefs'][0],
           f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=tickets')
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('every line is a link', c['navigateTo'], '{href}')
     check('a line opens /audit narrowed to its change', c['hrefs'][0],
           f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=c0')
@@ -1166,7 +1167,7 @@ def _():
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
     side = named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']
-    check('it is the last card of the main column, under Open issues', side[-1]['resourceRefId'], 'dashboard-recent')
+    check('Recent changes is the first card of the main column under Open issues (Tenants follows it)', [i['resourceRefId'] for i in side][1:3], ['dashboard-recent', 'dashboard-tenants'])
 
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
@@ -1199,7 +1200,7 @@ NOT_READS = " AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')"
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
     # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
-    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON"
+    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:
@@ -1660,7 +1661,7 @@ def crd_case(crds_dir):
             doc['spec']['widgetData'] = resolved(d['metadata']['name'], d['kind'], out)
             validate(f'resolved[{case_name}] {d["kind"]} {d["metadata"]["name"]}', doc)
     for label, dict_ in {'none': {'namespaces': [], 'allNamespaces': False},
-                         'rows': {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)},
+                         'rows': {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)},
                          'failed': {'namespaces': [NS], 'allNamespaces': False, 'recentError': ['x']}}.items():
         _, out, _ = recent_changes(dict_)
         for d in widgets:

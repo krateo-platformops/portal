@@ -19,7 +19,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if ((.sources // []) | length) == 0 then [] elif (.needs.count // 0) == 0 then [ { resourceRefId: "dashboard-needs-calm" } ] else [ { resourceRefId: "dashboard-needs-list" } ] end }'
+    expression: '${ if ((.sources // []) | length) == 0 then [] elif (.needs.count // 0) == 0 then (if ({{ include "dashboard.uncheckedAny" . }}) then [ { resourceRefId: "dashboard-needs-calm" } ] else [] end) else [ { resourceRefId: "dashboard-needs-list" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-needs-list
