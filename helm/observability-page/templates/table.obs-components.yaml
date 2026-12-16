@@ -31,13 +31,39 @@ spec:
     - valueKey: ready
       title: Ready
       titleKey: app.observability.columns.ready
-    - valueKey: image
-      title: Image
-      titleKey: app.observability.columns.image
+    - valueKey: declared
+      title: Declared
+      titleKey: app.observability.columns.declared
+    - valueKey: running
+      title: Running
+      titleKey: app.observability.columns.running
+    - valueKey: drift
+      title: Drift
+      titleKey: app.observability.columns.drift
+    {{/* The explicit link column: a real, focusable button per row that opens the component (the whole-row click above stays
+         as a convenience). Each row action fires with the row's cells, so ${name} is this row's component. */}}
+    actions:
+      navigate:
+      - id: open-component
+        type: navigate
+        path: /observability/components/${name}
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: open-component
+      label: Open
+      labelKey: app.observability.components.open
+      type: default
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ .list[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.metadata.name}, {valueKey:"ready",kind:"jsonSchemaType",type:"string",stringValue:( ((.status.readyReplicas // 0)|tostring) + "/" + ((.spec.replicas // 0)|tostring) )}, {valueKey:"image",kind:"jsonSchemaType",type:"string",stringValue:( (.spec.template.spec.containers[0].image // "") | split("/") | last )} ] ] }'
+    expression: >-
+      ${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
+           {valueKey:"ready",kind:"jsonSchemaType",type:"string",stringValue:.ready},
+           {valueKey:"declared",kind:"jsonSchemaType",type:"string",stringValue:(if .declared == "" then "—" else .declared end)},
+           {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},
+           (if .drift == "sync" then {valueKey:"drift",kind:"tag",stringValue:"In sync",stringValueKey:"app.observability.drift.sync",color:"green"}
+            elif .drift == "drift" then {valueKey:"drift",kind:"tag",stringValue:"Drift",stringValueKey:"app.observability.drift.drift",color:"orange"}
+            else {valueKey:"drift",kind:"jsonSchemaType",type:"string",stringValue:"—"} end) ] ] }
   apiRef:
     name: obs-components
     namespace: {{ $.Values.namespace }}

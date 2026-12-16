@@ -1,0 +1,23 @@
+{{/* Said instead of the Events card when the events could not be listed (RES-3): a refusal (403 code) or any other failed read. */}}
+{{/* Never "no events": the caller may simply not hold list on events in this namespace. One plain sentence. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-resource-detail-events-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Events could not be read
+    titleKey: app.resources.events.unread-title
+    description: Your access does not include the events of this namespace, or they could not be read right now.
+    descriptionKey: app.resources.events.unread-description
+    type: info
+    showIcon: true
+  resourcesRefs:
+    items: []

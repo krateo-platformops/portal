@@ -1,0 +1,49 @@
+{{/* "Edit" on /agents/{namespace}/{name}: opens the agent's own values (what it is for, model, runtime,
+     standing instructions, tools, approvals, delegates) in a drawer, and saves them with a merge patch on the
+     Agent. Name and namespace are not editable: they are the Service name the gateway routes on.
+
+     Drawn disabled, with the reason, when the caller's own access review said no (agent-detail `.can.edit`)
+     and for a BYO agent, which declares none of these fields. Disabled-with-reason is the frontend's
+     (FE-S2, krateo-platformops/frontend#1086). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-edit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Edit
+    labelKey: app.agents.action.edit
+    icon: fa-pen
+    type: default
+    size: middle
+    {{/* The sentence shown while disabled; the catalog key below is chosen by agent-detail's `can` and says which. */}}
+    disabledReason: You need permission to update agents in this namespace to edit this one.
+    clickActionId: open-edit
+    actions:
+      openDrawer:
+        - id: open-edit
+          type: openDrawer
+          resourceRefId: agent-edit-form
+          title: Edit agent
+          titleKey: app.agents.action.edit-drawer-title
+          size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (((.can // {}).edit) == false) or (((.can // {}).declarative) == false) }'
+    - forPath: disabledReasonKey
+      expression: '${ if (((.can // {}).declarative) == false) then "app.agents.action.edit-byo" elif (((.can // {}).edit) == false) then "app.agents.action.edit-denied" else "" end }'
+  resourcesRefs:
+    items:
+      - id: agent-edit-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agent-edit
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET
