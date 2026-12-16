@@ -382,7 +382,7 @@ spec:
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
-                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: compRoute })),
+                  | map({ name, why: (($stateNames[.railState] // .railState) + " for {age:" + (.since | todate) + "}"), whyKey: "app.compositions.longest.line", whyParams: { state: .railState, age: ("{age:" + (.since | todate) + "}") }, tone: .railState, href: compRoute })),
         q: ((.q // "") | tostring),
         projects: ((.projects // "") | tostring)
       }

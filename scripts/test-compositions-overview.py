@@ -201,9 +201,9 @@ def check_stats_and_empty():
            [('0', 'failed'), ('0', 'degraded'), ('0', 'drift'), ('0', 'paused')])
     expect(f, 'quiet: a 0 is neutral and plain, never red or orange; Ready too', [(t['color'], t['highlight']) for t in out['stats']],
            [('', False)] * 5)
-    expect(f, 'quiet: the sentence in place of the cards', (items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-empty', out)['text']),
+    expect(f, 'quiet: the sentence in place of the cards', (items(w('Card', 'compositions-list-card', out)), (lambda e: (e['textKey'], e['textParams']))(w('Paragraph', 'compositions-empty', out))),
            (['compositions-state-chips', 'compositions-empty'],
-            'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting.'))
+            ('app.compositions.empty.attention', {'scope': 'workloads', 'cause': '', 'paused': 0})))
     # Audit #77: with no composition in the scope there is nothing to count or chart, so the page draws one explained empty
     # state in place of the five zero figures and the two empty panels. It is never drawn for a quiet scope that HAS compositions.
     none = resolve({}, [])
@@ -215,8 +215,8 @@ def check_stats_and_empty():
            ['compositions-stats', 'compositions-main'])
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
-    expect(f, 'nothing read: said, as a warning', (empty['text'], empty['type']),
-           ('The compositions could not be read (access was denied), so nothing on this page counts them.', 'warning'))
+    expect(f, 'nothing read: said, as a warning', (empty['textKey'], empty['textParams']['cause'], empty['type']),
+           ('app.compositions.empty.read-failed', 'access was denied', 'warning'))
     expect(f, 'nothing read: the figures are "—", never 0, orange and highlighted', {(t['value'], t['detail'], t['color'], t['highlight']) for t in out['stats']},
            {('', 'could not be read', 'orange', True)})
     expect(f, 'nothing read: no slice, no kind', (out['byState'], out['byKind']), ([], []))
@@ -267,8 +267,11 @@ def check_charts():
             ('Redis', '2 · 2 need attention', 11, 'bad', '/compositions?projects=team-a&status=all&kind=Redis')])
     expect(f, 'needing attention longest: oldest first, Degraded, undated and paused left out',
            [(r['name'], r['why'], r['href']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
-           [('cache', 'Drift · {age:' + ago(3.5) + '}', '/compositions/team-a/cache?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Redis'),
-            ('orders', 'Not ready · {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
+           [('cache', 'Drift for {age:' + ago(3.5) + '}', '/compositions/team-a/cache?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Redis'),
+            ('orders', 'Not ready for {age:' + ago(0.25) + '}', '/compositions/team-a/orders?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp')])
+    expect(f, 'the longest rows name a catalog key, the state and the age as its values (no English state word is built into the sentence)',
+           [(r['whyKey'], r['whyParams']['state'], r['whyParams']['age']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
+           [('app.compositions.longest.line', 'drift', '{age:' + ago(3.5) + '}'), ('app.compositions.longest.line', 'failed', '{age:' + ago(0.25) + '}')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
            [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])
@@ -606,8 +609,8 @@ def check_paused_never_needs_attention():
     expect(f, 'paused only: the sentence says nothing needs attention and points to the Paused chip',
            (items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-empty', out)),
            (['compositions-state-chips', 'compositions-empty'],
-            {'text': 'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting. '
-                     '1 paused composition is under the Paused chip.', 'type': 'secondary'}))
+            {'text': 'No composition is in this state.', 'type': 'secondary',
+             'textKey': 'app.compositions.empty.attention', 'textParams': {'scope': 'workloads', 'cause': '', 'paused': 1}}))
     expect(f, 'paused only: the Paused chip holds it', [i['name'] for i in resolve({'status': 'paused'}, acme)['filtered']], ['acme'])
     expect(f, 'paused only: the Paused figure counts it', [t['value'] for t in out['stats'] if t['title'] == 'Paused'], ['1'])
     expect(f, 'paused only: nothing has needed attention longest, the side has no such card',
@@ -615,9 +618,7 @@ def check_paused_never_needs_attention():
     expect(f, 'paused only: by kind, neutral and named paused', [(k['name'], k['count'], k['tone']) for k in out['byKind']],
            [('AcmeFeedback', '1 · 1 paused', 'ok')])
     two = acme + [comp('acme-2', 'AcmeFeedback', reason='ReconcileGracefullyPaused')]
-    expect(f, 'two paused: counted in the sentence', w('Paragraph', 'compositions-empty', resolve({}, two))['text'],
-           'Nothing needs attention in My workloads: none is NotReady, Degraded or drifting. '
-           '2 paused compositions are under the Paused chip.')
+    expect(f, 'two paused: counted in the sentence', w('Paragraph', 'compositions-empty', resolve({}, two))['textParams']['paused'], 2)
     mixed = acme + [c for c in WORK if c['name'] in ('orders', 'pub-00')]
     out = resolve({}, mixed)
     expect(f, 'mixed: Needs attention counts the NotReady one only, Paused apart',

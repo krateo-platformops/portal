@@ -6,7 +6,9 @@
   },
   "emitted": {
     "RESTAction/cluster-detail": [
+      "app.shared.composition-state.creating",
       "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
       "app.shared.composition-state.failed",
       "app.shared.composition-state.healthy",
       "app.shared.composition-state.paused",

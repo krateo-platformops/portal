@@ -98,7 +98,23 @@
       "app.compositions.rollout.resources-ready"
     ],
     "Table/compositions-table dataSource": [
-      "app.compositions.state.failed"
+      "app.compositions.pill.condition-false",
+      "app.compositions.pill.condition-unknown",
+      "app.compositions.pill.converged",
+      "app.compositions.pill.failed",
+      "app.compositions.pill.not-synced",
+      "app.compositions.pill.synced",
+      "app.compositions.pill.synced-unknown",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.state.degraded",
+      "app.compositions.state.drift",
+      "app.compositions.state.failed",
+      "app.compositions.state.healthy",
+      "app.compositions.state.paused",
+      "app.compositions.state.pending",
+      "app.compositions.state.unknown",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.deleting"
     ]
   },
   "fields": {
@@ -278,6 +294,14 @@
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
+    },
+    "Paragraph/compositions-empty": {
+      "text": [
+        "app.compositions.empty.attention",
+        "app.compositions.empty.none",
+        "app.compositions.empty.read-failed",
+        "app.compositions.empty.state"
+      ]
     },
     "Paragraph/compositions-picker-note": {
       "text": [

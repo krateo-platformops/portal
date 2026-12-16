@@ -159,6 +159,22 @@ def pills(conditions, rail='healthy'):
     return [(p['type'], p['color']) for p in json.loads(cell['stringValue'])], (tag['stringValue'], tag['color'])
 
 
+def pill_keys(conditions, rail='healthy'):
+    one = dict(row, conditions=conditions, railState=rail)
+    got = jq(source, {'filtered': [one], 'list': [one]})[0]
+    cell = next(c for c in got if c['valueKey'] == 'status')
+    tag = next(c for c in got if c['valueKey'] == 'reconcile')
+    return [(p['type'], p.get('typeKey'), p.get('typeParams')) for p in json.loads(cell['stringValue'])], tag['stringValueKey']
+
+
+check('every pill names its catalog key beside its English word, and no pill is a Kubernetes code',
+      pill_keys([{'type': 'Ready', 'status': 'False', 'reason': 'Unavailable'}, {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'},
+                 {'type': 'Workload', 'status': 'False', 'reason': 'x'}, {'type': 'RBACComplete', 'status': 'False', 'reason': 'x'}], 'failed'),
+      ([('Not ready', 'app.compositions.state.failed', None), ('Not in sync', 'app.compositions.pill.not-synced', None),
+        ('Not RBACComplete', 'app.compositions.pill.condition-false', {'condition': 'RBACComplete'}), ('Unhealthy', 'app.compositions.pill.unhealthy', None)],
+       'app.compositions.pill.failed'))
+
+
 PAUSED = [{'reason': 'ReconcilePaused', 'status': 'True', 'type': 'Ready'},
           {'reason': 'ReconcilePaused', 'status': 'False', 'type': 'Synced'}]
 check('paused reads as one Paused pill, not Ready beside NotSynced', pills(PAUSED, 'paused'),
@@ -182,13 +198,13 @@ check('deleting is an amber Deleting',
       ([('Deleting', 'orange')], ('Pending', 'orange')))
 check('unavailable is still NotReady',
       pills([{'reason': 'Unavailable', 'status': 'False', 'type': 'Ready'}], 'failed'),
-      ([('NotReady', 'red')], ('Failed', 'red')))
+      ([('Not ready', 'red')], ('Failed', 'red')))
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
-      ([('ReadyUnknown', 'gray')], ('Pending', 'orange')))
+      ([('Unknown', 'gray')], ('Pending', 'orange')))
 check('children forbidden reads Failed, red, in the reconcile tag',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
-      ([('ReadyUnknown', 'gray')], ('Failed', 'red')))
+      ([('Unknown', 'gray')], ('Failed', 'red')))
 
 # --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
 # connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a
