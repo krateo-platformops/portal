@@ -85,7 +85,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\")}]"
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
       continueOnError: true
       errorKey: cdsError
     {{- include "compositions.namedKindStage" . | nindent 4 }}
@@ -168,7 +168,7 @@ spec:
         group: composition.krateo.io
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
-      filter: '{count: ([ .fleet.items[]? ] | length)}'
+      filter: '{count: ([ .fleet.items[]? ] | length), versions: [ .fleet.items[]? | ((.metadata.labels // {})["krateo.io/composition-version"] // "") ]}'
   filter: >
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
@@ -352,19 +352,28 @@ spec:
         {{/* Whether THIS caller can open the blueprint: its CompositionDefinition is in the list this page read as the caller (`cds`). A caller
              who cannot list definitions gets false, and the page says the name as plain text rather than a link to a page that would refuse
              them (composition detail redesign A1: "plain text for people who cannot open them"). */}}
-        {{/* THE UPGRADE SIGNAL. core-provider migrates a composition when its definition serves a newer chart version than the composition was
-             installed from: at once under an Automatic policy, never under Paused, and under Manual only once the DEFINITION is annotated
-             krateo.io/upgrade-to-version with that version (apis/compositiondefinitions/v1alpha1/types.go, MigrationApproved). So this
-             compares the composition's installed chart version with the definition's spec.chart.version, and names the definition as the
-             target of the approval, which moves every composition of the blueprint. The catalog is not read: it is the Blueprint page's. */}}
+        {{/* THE UPGRADE SIGNAL, as core-provider decides it (apis/compositiondefinitions/v1alpha1/types.go MigrationApproved): a composition is migrated when the DEFINITION serves
+             a version other than the one the composition's label krateo.io/composition-version names; under a Manual policy, only once the definition is annotated
+             krateo.io/upgrade-to-version with the SERVED version, which is the part after the slash of the definition's status.apiVersion ("v2-0-0" from
+             "composition.krateo.io/v2-0-0"), never the chart version ("2.0.0"): the two are different strings and a write of the chart version is accepted and does nothing.
+             The served version is read from the definition and never built from a chart version. The approval is offered only when core-provider can act on it:
+             the definition is settled (status.observedGeneration equals metadata.generation, both present), its Ready is True, its policy is Manual, the annotation is
+             not already the served version, and at least one composition (this one, or one of the blueprint's that the caller can list) carries another version label.
+             `installed` and `target` are chart versions for the person to read: the composition's status.helmChartVersion and the definition's spec.chart.version
+             (optional, so empty when not declared). The catalog is not read: it is the Blueprint page's. */}}
         upgrade: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-          | def verKey: (tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0));
-          ($st.helmChartVersion // "") as $inst
+          | ($cr.served // "") as $served
+          | ((([ (.found // [])[]? ] | .[0].metadata.labels // {})["krateo.io/composition-version"]) // "") as $own
+          | ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).versions // []) | map(select(. != "" and . != $served)) | length) as $others
+          | ($st.helmChartVersion // "") as $inst
           | ($cr.chartVersion // "") as $target
-          | { installed: $inst, target: $target, policy: ($cr.policy // ""), approved: ($target != "" and ($cr.upgradeTo // "") == $target),
-              behind: ($inst != "" and $target != "" and (($target | verKey) > ($inst | verKey))),
+          | ($served != "" and ($cr.generation // null) != null and ($cr.observedGeneration // null) == $cr.generation) as $settled
+          | { installed: $inst, target: $target, served: $served, policy: ($cr.policy // ""), approved: ($served != "" and ($cr.upgradeTo // "") == $served),
+              behind: ($served != "" and (($own != "" and $own != $served) or $others > 0)),
+              definition: (if $served == "" or ($cr.generation // null) == null then "unknown" elif ($cr.ready // false) | not then (if $settled then "problem" else "preparing" end) elif $settled then "ready" else "preparing" end),
+              resourceVersion: ($cr.resourceVersion // ""),
               mayApprove: (((.mayApprove // {}) | if type == "array" then (.[0] // {}) else . end) as $m | if $m.evaluated == true then ($m.allowed == true) else null end),
-              moves: ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0),
+              moves: ([ (if $own != "" and $own != $served then 1 else 0 end), $others ] | max),
               cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
         {{/* The blueprint's Marketplace entry: /marketplace/<chart>, a link only for a caller who may open the Marketplace and when the chart is a Helm-repo name. */}}
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr

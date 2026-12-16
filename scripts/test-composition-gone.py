@@ -248,17 +248,31 @@ def main():
           ('href' in rowof(open_bp, 'Blueprint'), rowof(open_bp, 'Blueprint').get('href'), 'href' in rowof(down, 'Blueprint')), (True, '/blueprints/krateo-system/bp', False))
     check('cluster: the Metadata row is a link when the caller lists the target, plain text when not',
           ('href' in rowof(open_bp, 'Cluster'), 'href' in rowof(unlisted, 'Cluster'), 'href' in rowof(hub, 'Cluster')), (True, False, False))
-    # DET-2: the upgrade signal (core-provider MigrationApproved): the composition's installed chart version against the definition's
-    # spec.chart.version, compared by version NUMBER; the approval is the DEFINITION's krateo.io/upgrade-to-version.
-    def with_version(v):
+    # DET-2: the upgrade signal, as core-provider decides it (MigrationApproved): the DEFINITION serves a version (the part after the slash of status.apiVersion,
+    # "v0-1-10", not the chart version "0.1.10"); a composition is behind when its krateo.io/composition-version label names another one; the approval is the
+    # definition's krateo.io/upgrade-to-version with the SERVED version, and is offered only when the definition has settled and is Ready.
+    def with_version(v, label='v0-1-9'):
         obj = labelled()
-        return dict(obj, status=dict(obj.get('status') or {}, helmChartVersion=v))
-    cdrec = lambda target='0.1.10', policy='Manual', to='': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chartVersion': target, 'policy': policy, 'upgradeTo': to}]  # noqa: E731
-    up = lambda inst, cds_=None: on([dict(base, target='')], [], [with_version(inst)], cdrec() if cds_ is None else cds_)['upgrade']  # noqa: E731
-    check('upgrade: behind, by version number (0.1.10 is newer than 0.1.9)', (up('0.1.9')['behind'], up('0.1.9')['target'], up('0.1.9')['policy'], up('0.1.9')['installed']), (True, '0.1.10', 'Manual', '0.1.9'))
-    check('upgrade: on the served version is not behind', up('0.1.10')['behind'], False)
-    check('upgrade: the target is the definition', up('0.1.9')['cd'], {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'krateo-system'})
-    check('upgrade: approved only when the definition names that very version', (up('0.1.9', cdrec(to='0.1.10'))['approved'], up('0.1.9', cdrec(to='0.1.9'))['approved'], up('0.1.9')['approved']), (True, False, False))
+        return dict(obj, metadata=dict(obj['metadata'], labels=dict(obj['metadata'].get('labels') or {}, **({'krateo.io/composition-version': label} if label else {}))), status=dict(obj.get('status') or {}, helmChartVersion=v))
+    def cdrec(target='0.1.10', policy='Manual', to='', served='v0-1-10', generation=3, observed=3, ready=True):
+        return [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chartVersion': target, 'policy': policy, 'upgradeTo': to, 'served': served,
+                 'generation': generation, 'observedGeneration': observed, 'ready': ready, 'resourceVersion': '77'}]
+    up = lambda inst='0.1.9', cds_=None, label='v0-1-9', fleet=None: jq(program, dict({'crds': [dict(base, target='')], 'targets': [], 'found': [with_version(inst, label)], 'name': 'demo-1125', 'namespace': 'tenant-bob',
+                                                                                    'cds': cdrec() if cds_ is None else cds_}, **({'fleet': fleet} if fleet is not None else {})))['upgrade']  # noqa: E731
+    u = up()
+    check('upgrade: behind because the composition carries another version label than the one served', (u['behind'], u['served'], u['target'], u['policy'], u['installed']), (True, 'v0-1-10', '0.1.10', 'Manual', '0.1.9'))
+    check('upgrade: the label equal to the served version is not behind (whatever the chart versions say)', (up(label='v0-1-10')['behind'], up('0.1.9', label='v0-1-10')['behind']), (False, False))
+    check('upgrade: no label and no fleet is not behind (nothing says another version is out there)', up(label='')['behind'], False)
+    check('upgrade: no served version (status.apiVersion absent) is not behind, and says unknown', (up(cds_=cdrec(served=''))['behind'], up(cds_=cdrec(served=''))['definition']), (False, 'unknown'))
+    check('upgrade: another composition of the blueprint on another version makes it behind, and counts', (up(label='v0-1-10', fleet={'count': 3, 'versions': ['v0-1-10', 'v0-1-9', 'v0-1-9']})['behind'], up(label='v0-1-10', fleet={'count': 3, 'versions': ['v0-1-10', 'v0-1-9', 'v0-1-9']})['moves']), (True, 2))
+    check('upgrade: the target is the definition', u['cd'], {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'krateo-system'})
+    check('upgrade: approved only when the annotation is the SERVED version; the chart version written by hand is NOT approval', (up(cds_=cdrec(to='v0-1-10'))['approved'], up(cds_=cdrec(to='0.1.10'))['approved'], up(cds_=cdrec(to='v0-1-9'))['approved'], u['approved']), (True, False, False, False))
+    check('upgrade: the write carries the resourceVersion that was read', u['resourceVersion'], '77')
+    check('upgrade: the definition is settled and Ready -> ready (the approval is offered)', u['definition'], 'ready')
+    check('upgrade: a stale generation with Ready still True is preparing, not ready', up(cds_=cdrec(generation=4, observed=3))['definition'], 'preparing')
+    check('upgrade: no observedGeneration at all is preparing', up(cds_=cdrec(observed=None))['definition'], 'preparing')
+    check('upgrade: settled but Ready=False is a problem', up(cds_=cdrec(ready=False))['definition'], 'problem')
+    check('upgrade: not settled and not Ready is still preparing', up(cds_=cdrec(generation=4, observed=3, ready=False))['definition'], 'preparing')
     # The guards: the access review's answer (null when not evaluated) and the compositions that would move.
     def guarded(access, fleet):
         o = labelled()
@@ -270,7 +284,7 @@ def main():
         return jq(program, data)['upgrade']
     check('guards: allowed, denied, not evaluated', [guarded(a, None)['mayApprove'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}, None)], [True, False, None, None])
     check('guards: the one-item array a stage may hand back is read too', guarded([{'allowed': False, 'evaluated': True}], None)['mayApprove'], False)
-    check('guards: how many move', (guarded(None, {'count': 4})['moves'], guarded(None, [{'count': 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
+    check('guards: how many move (the compositions that carry another version than the one served)', (guarded(None, {'count': 4, 'versions': ['v0-1-9'] * 4})['moves'], guarded(None, [{'count': 4, 'versions': ['v0-1-9'] * 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
     # The Marketplace entry: /marketplace/<chart> for a caller who may open the Marketplace (the access review's answer); plain text otherwise.
     def mk(access, chart='web-chart'):
         o = labelled()

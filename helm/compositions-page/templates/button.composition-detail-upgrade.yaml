@@ -38,15 +38,15 @@ spec:
             display: true
   widgetDataTemplate:
     - forPath: labelParams
-      expression: '${ { target: (.upgrade.target // "") } }'
+      expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
     {{/* A caller who may not patch the definition gets the button disabled (the reason is the paragraph above it, in the card, so it is read by
          keyboard and screen reader too); a gate that could not be evaluated keeps the button, and the apiserver's refusal is the answer. */}}
     - forPath: disabled
       expression: '${ .upgrade.mayApprove == false }'
     - forPath: actions
-      expression: '${ (.upgrade.target // "") as $v | (.upgrade.cd.name // "") as $bp | { rest: [ { id: "upgrade-composition", type: "rest", resourceRefId: "upgrade-composition-target", headers: ["Content-Type: application/merge-patch+json"], successMessage: "Upgrade approved", successMessageKey: "app.compositions.upgrade.approved-done", payload: { metadata: { annotations: { "krateo.io/upgrade-to-version": $v } } }, loading: { display: true },
-        confirmation: { title: ("Approve the upgrade of " + $bp + " to " + $v + "?"), titleKey: "app.compositions.upgrade.confirm-title", titleParams: { blueprint: $bp, target: $v },
-                        message: ("This moves every composition of " + $bp + " to " + $v + ", not only this one. " + ((.upgrade.moves // 0) | tostring) + " you can see will move."), messageKey: "app.compositions.upgrade.confirm-message", messageParams: { blueprint: $bp, target: $v, count: (.upgrade.moves // 0) },
+      expression: '${ (.upgrade.served // "") as $v | ((if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end)) as $shown | (.upgrade.resourceVersion // "") as $rv | (.upgrade.cd.name // "") as $bp | { rest: [ { id: "upgrade-composition", type: "rest", resourceRefId: "upgrade-composition-target", headers: ["Content-Type: application/merge-patch+json"], successMessage: "Upgrade approved", successMessageKey: "app.compositions.upgrade.approved-done", payload: { metadata: { resourceVersion: $rv, annotations: { "krateo.io/upgrade-to-version": $v } } }, errorMessage: (if ((.response.code // 0) == 409 or (.response.reason // "") == "Conflict") then "The blueprint changed in the meantime. Look at it again and approve once more." elif ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You are not allowed to approve this upgrade." else "The upgrade could not be approved. Try again." end), loading: { display: true },
+        confirmation: { title: ("Approve the upgrade of " + $bp + " to " + $shown + "?"), titleKey: "app.compositions.upgrade.confirm-title", titleParams: { blueprint: $bp, target: $shown },
+                        message: ("This moves every composition of " + $bp + " to " + $shown + ", not only this one. " + ((.upgrade.moves // 0) | tostring) + " you can see will move."), messageKey: "app.compositions.upgrade.confirm-message", messageParams: { blueprint: $bp, target: $shown, count: (.upgrade.moves // 0) },
                         typeToConfirm: { value: $bp }, okLabel: "Approve", okLabelKey: "app.compositions.upgrade.confirm-ok" } } ] } }'
   resourcesRefs:
     items: []

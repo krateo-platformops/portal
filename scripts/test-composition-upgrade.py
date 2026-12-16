@@ -61,7 +61,7 @@ def main():
             print(f'FAIL {what}: got {got!r}, want {want!r}')
     page = program(docs, 'Flex', 'page-composition-detail', 'items')
     base = {'placement': {'show': False}, 'access': {'visible': False}}
-    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'target': '1.4.0', 'policy': 'Manual', 'approved': False, 'mayApprove': True, 'moves': 3, 'behind': True, 'cd': {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'ns'}}, **k))  # noqa: E731
+    up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'target': '1.4.0', 'served': 'v1-4-0', 'definition': 'ready', 'resourceVersion': '91', 'policy': 'Manual', 'approved': False, 'mayApprove': True, 'moves': 3, 'behind': True, 'cd': {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'ns'}}, **k))  # noqa: E731
     ids = lambda data: [i['resourceRefId'] for i in run(page, data)]  # noqa: E731
     check('page: behind, the card follows the status row', ids(up()), ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-upgrade', 'composition-detail-tabs'])
     check('page: not behind, no card', 'composition-detail-upgrade' in ids(up(behind=False)), False)
@@ -89,8 +89,13 @@ def main():
     check('control: an evaluated-unknown gate still counts as waiting (the button is enabled)', btype(names[0], up(mayApprove=None)), 'default')
     check('control: no open address and nothing waiting, Edit values is primary', btype(names[0], up(behind=False)), 'primary')
     act = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]
-    check('button: merge-patches the annotation to the version the definition serves', (act['payload'], act['headers']),
-          ({'metadata': {'annotations': {'krateo.io/upgrade-to-version': '1.4.0'}}}, ['Content-Type: application/merge-patch+json']))
+    check('button: merge-patches the annotation to the version the definition serves, with the resourceVersion that was read', (act['payload'], act['headers']),
+          ({'metadata': {'resourceVersion': '91', 'annotations': {'krateo.io/upgrade-to-version': 'v1-4-0'}}}, ['Content-Type: application/merge-patch+json']))
+    check('button: the annotation is the SERVED version and never the chart version (a write of 1.4.0 is accepted and does nothing)', (act['payload']['metadata']['annotations']['krateo.io/upgrade-to-version'] != '1.4.0'), True)
+    err = run('.rest[0].errorMessage', run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), dict(up(), response={'code': 409, 'reason': 'Conflict'})))
+    check('button: a 409 (the definition changed since it was read) says so and to approve once more', ('changed' in err and 'once more' in err), True)
+    err2 = run('.rest[0].errorMessage', run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), dict(up(), response={'code': 403, 'reason': 'Forbidden'})))
+    check('control: a 403 reads differently from a 409', err2 != err and 'not allowed' in err2, True)
     btn = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'composition-detail-upgrade-button')
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
@@ -104,6 +109,11 @@ def main():
           (conf['typeToConfirm'], conf['titleParams'], conf['messageParams']), ({'value': 'bp'}, {'blueprint': 'bp', 'target': '1.4.0'}, {'blueprint': 'bp', 'target': '1.4.0', 'count': 3}))
     check('confirmation: the words are catalog keys', (conf['titleKey'], conf['messageKey'], conf['okLabelKey']),
           ('app.compositions.upgrade.confirm-title', 'app.compositions.upgrade.confirm-message', 'app.compositions.upgrade.confirm-ok'))
+    for st, want in (('preparing', ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting']), ('problem', ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting']), ('unknown', ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting'])):
+        check(f'card: the definition is {st}: no Approve button, one sentence instead', cids(up(definition=st)), want)
+    wk = lambda st: run(program(docs, 'Paragraph', 'composition-detail-upgrade-waiting', 'textKey'), up(definition=st))  # noqa: E731
+    check('waiting: preparing and problem are two different sentences', (wk('preparing'), wk('problem')), ('app.compositions.upgrade.preparing', 'app.compositions.upgrade.problem'))
+    check('header: while the definition is not ready no approval is waiting, so Edit values keeps its primary', btype(names[0], up(definition='preparing')), 'primary')
     forced = ids(dict(up(behind=False), upgrade={'behind': True}))
     check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
     row_expr = program(docs, 'Row', 'composition-detail-architecture-row', 'items')

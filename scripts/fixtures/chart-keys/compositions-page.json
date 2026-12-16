@@ -667,6 +667,12 @@
         "app.compositions.upgrade.paused"
       ]
     },
+    "Paragraph/composition-detail-upgrade-waiting": {
+      "text": [
+        "app.compositions.upgrade.preparing",
+        "app.compositions.upgrade.problem"
+      ]
+    },
     "Paragraph/composition-detail-values-differ": {
       "text": [
         "app.compositions.values.differ"
