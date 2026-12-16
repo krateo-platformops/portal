@@ -121,8 +121,8 @@ EARLIER = [incident(f'{ALERT}-2026111{d}-0900', f'2026-11-1{d}T09:00:00Z') for d
           [incident(f'{ALERT}-20261112-0952', '2026-11-12T09:52:34Z')]
 LATER = [incident(f'{ALERT}-20261112-1600', '2026-11-12T16:00:00Z')]
 
-WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), ('Tag', 'incident-alert-ordinal'),
-           ('Tag', 'incident-alert-text'), ('Tag', 'incident-started'), ('Tag', 'incident-alert-oksince'), ('Collapse', 'incident-manifests'),
+WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), ('Paragraph', 'incident-alert-ordinal'),
+           ('Paragraph', 'incident-alert-text'), ('Paragraph', 'incident-started'), ('Paragraph', 'incident-alert-oksince'), ('Collapse', 'incident-manifests'),
            ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'), ('Card', 'incident-sec-remediation-card'),
            ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'),
            ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
@@ -147,10 +147,11 @@ def check_chips(chart):
     out, w = page(incident(), 'chips', EARLIER + LATER, alert(), chart)
     expect(f, 'chips: alert link, state, since, ordinal; no composition',
            ids(w['incident-detail-chips']['items']),
-           ['incident-alert-link', 'incident-alert-state', 'incident-alert-oksince', 'incident-alert-ordinal', 'incident-started'])
-    expect(f, 'ordinal counts earlier incidents only', w['incident-alert-ordinal']['label'], '4th incident from this alert')
+           ['incident-alert-link', 'incident-alert-state', 'incident-fact-sep-0', 'incident-alert-oksince', 'incident-fact-sep-1', 'incident-alert-ordinal',
+            'incident-fact-sep-2', 'incident-started'])
+    expect(f, 'ordinal counts earlier incidents only', w['incident-alert-ordinal']['text'], '4th incident from this alert')
     out, w = page(incident(), 'first', LATER, alert(), chart)
-    expect(f, 'the first one', w['incident-alert-ordinal']['label'], 'First incident from this alert')
+    expect(f, 'the first one', w['incident-alert-ordinal']['text'], 'First incident from this alert')
     for k in ('ref', 'refRoute'):
         if k in out:
             f.append(f'incident-detail still emits {k}')
@@ -164,21 +165,21 @@ def check_chips_in_the_viewers_language(chart):
     f = []
     out, w = page(incident(), 'gone', EARLIER + LATER, None, chart)
     expect(f, 'alert gone: the statement, no state tag, no link', ids(w['incident-detail-chips']['items']),
-           ['incident-alert-text', 'incident-alert-ordinal', 'incident-started'])
+           ['incident-alert-text', 'incident-fact-sep-0', 'incident-alert-ordinal', 'incident-fact-sep-1', 'incident-started'])
     t = w['incident-alert-text']
     expect(f, 'alert gone: one sentence with its name, by key',
-           (t['label'], t['labelKey'], t['labelParams']),
+           (t['text'], t['textKey'], t['textParams']),
            (f'The alert {ALERT} no longer exists', 'app.incidents.detail.alert-gone', {'name': ALERT}))
     out, w = page(incident(), 'there', EARLIER + LATER, alert(), chart)
     t = w['incident-alert-text']
-    expect(f, 'alert there: "Alert: name" by key', (t['label'], t['labelKey']), ('Alert: Telemetry pipeline stalled', 'app.incidents.detail.alert-label'))
+    expect(f, 'alert there: "Alert: name" by key', (t['text'], t['textKey']), ('Alert: Telemetry pipeline stalled', 'app.incidents.detail.alert-label'))
     st = w['incident-started']
     expect(f, 'started: a time token in the viewer\'s zone, by key',
-           (st['label'].startswith('Started {moment:'), st['labelKey'], list(st['labelParams'])), (True, 'app.incidents.detail.started', ['when']))
+           (st['text'].startswith('Started {moment:'), st['textKey'], list(st['textParams'])), (True, 'app.incidents.detail.started', ['when']))
     o = w['incident-alert-ordinal']
-    expect(f, 'ordinal: by key with its number', (o['labelKey'], o['labelParams']), ('app.incidents.detail.ordinal-nth', {'n': 4}))
+    expect(f, 'ordinal: by key with its number', (o['textKey'], o['textParams']), ('app.incidents.detail.ordinal-nth', {'n': 4}))
     ok = w['incident-alert-oksince']
-    expect(f, 'OK since: by key with a time token', (ok['labelKey'], list(ok['labelParams'])), ('app.incidents.detail.alert-ok-since', ['when']))
+    expect(f, 'OK since: by key with a time token', (ok['textKey'], list(ok['textParams'])), ('app.incidents.detail.alert-ok-since', ['when']))
     col = w['incident-manifests']
     expect(f, 'the raw objects are folded: one panel, no defaultActiveKey', ([i['resourceRefId'] for i in col['items']], 'defaultActiveKey' in col),
            (['incident-detail-tabs'], False))
@@ -265,6 +266,7 @@ def check_reasoning(chart):
     base = incident()
     base['status']['rootCause'] = {'statement': base['status']['rootCause']['statement']}
     out, wf = page(base, 'fix only', alert_obj=None, chart=chart)
+    expect(f, 'a root-cause sentence used as the title loses its closing full stop', (out['title'].endswith('.'), out['title'].endswith('window')), (False, True))
     expect(f, 'the Summary would be the Fix line alone: no card, the line leads How to fix',
            ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])[:2]),
            ([], ['incident-summary-desc', 'incident-rem-widget']))

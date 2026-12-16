@@ -360,7 +360,8 @@ spec:
     | ($r | if length > 0 then del(.metadata.managedFields) else null end) as $incidentObj
     | ($alert | if . != null then del(.metadata.managedFields) else null end) as $alertObj
     | {
-        title: $title,
+        # A title carries no full stop; a root-cause sentence used as the title loses its closing one.
+        title: ($title | sub("\\.\\s*$"; "")),
         state: $state,
         flagged: $flagged,
         # WHAT IS IN PROGRESS, AND SINCE WHEN (PageHeader `progress`; a re-analysis that showed "no sign
