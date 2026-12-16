@@ -56,6 +56,7 @@
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
       "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading"
@@ -83,6 +84,7 @@
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
       "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading"
@@ -305,6 +307,9 @@
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since"
       ]
+    },
+    "Paragraph/composition-detail-rollout-unreadable": {
+      "text": "app.compositions.status.unreadable"
     },
     "Paragraph/composition-detail-status-evidence": {
       "text": [

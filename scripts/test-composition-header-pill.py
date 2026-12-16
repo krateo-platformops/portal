@@ -113,39 +113,14 @@ def pill(program, status, reason, healthy, synced=None):
     return json.loads(proc.stdout)[0]
 
 
-def rail_programs():
-    card = next(d for d in render() if d.get('kind') == 'Card' and d['metadata']['name'].endswith('composition-detail-status'))
-    return {t['forPath']: t['expression'].strip().removeprefix('${').removesuffix('}').strip()
-            for t in card['spec']['widgetDataTemplate'] if t['forPath'] in ('extra', 'extraStatus')}
-
-
 def rail_failures():
-    programs = rail_programs()
-    cases = [
-        # Exception-only (audit #73): a composition that is Synced says nothing, the Ready tag in the title already said it is fine.
-        (('True', 'ReconcileSuccess'), None, '', 'success'),
-        (('False', 'ReconcileError'), None, 'NotSynced', 'error'),
-        # core-provider's Synced spec errors (unstructured-runtime v1.31.0): an invalid management or
-        # deletion policy is a spec error, so the badge says NotSynced, as for ReconcileError. Ready is
-        # left to say what the (observe-only) policy means for the release.
-        (('False', 'ManagementPolicyInvalid'), None, 'NotSynced', 'error'),
-        (('False', 'DeletionPolicyInvalid'), None, 'NotSynced', 'error'),
-        (('False', 'ReconcilePaused'), None, 'Paused', 'default'),
-        (('False', 'ReconcileGracefullyPaused'), None, 'Paused', 'default'),
-        (('False', 'ReconcilePaused'), False, 'Paused · Unhealthy', 'error'),
-        (None, None, 'Unknown', 'default'),
-    ]
-    bad = 0
-    for synced, healthy, label, status in cases:
-        conditions = [] if synced is None else [{'type': 'Synced', 'status': synced[0], 'reason': synced[1]}]
-        data = {'detail': {'status': {'conditions': conditions}}, 'workloadHealthy': healthy}
-        got = tuple(json.loads(subprocess.run([JQ, '-c', programs[k]], input=json.dumps(data), capture_output=True,
-                                              text=True, check=True).stdout) for k in ('extra', 'extraStatus'))
-        if got != (label, status):
-            bad += 1
-            print(f'FAIL rail Synced={synced} workloadHealthy={healthy}: got {got}, want {(label, status)}')
-    print(f'{len(cases) - bad}/{len(cases)} rail badges ok')
-    return bad
+    """The Status card carries no state badge of its own: the pill beside the name and the sentence under the title say the state once, and Synced is a condition, read under Conditions and metadata."""
+    card = next(d for d in render() if d.get('kind') == 'Card' and d['metadata']['name'].endswith('composition-detail-status'))
+    extra = [k for k in card['spec']['widgetData'] if k.startswith('extra')] + [t['forPath'] for t in card['spec']['widgetDataTemplate'] if t['forPath'].startswith('extra')]
+    if extra:
+        print(f'FAIL the Status card carries a badge of its own: {extra}')
+    print('Status card: no badge of its own' if not extra else 'Status card: badge present')
+    return 1 if extra else 0
 
 
 def exception_failures():

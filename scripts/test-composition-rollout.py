@@ -170,13 +170,19 @@ for reason in ('InstallFailing', 'HooksMayNotHaveRun', 'CreateWithheldByPolicy')
           ('failed', False, ['done', 'failed', 'pending', 'pending'], 'Installation failed'))
     r = rollout(comp([cond('Ready', 'False', reason, 'm')], managed=[]))
     check(f'upgrade failing via {reason} shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
-          ('failed', True, ['done', 'failed', 'done', 'pending'], 'Upgrade failed'))
+          ('failed', True, ['done', 'failed', 'pending', 'pending'], 'Upgrade failed'))
 r = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
 check('another failed reason on a running composition marks Ready failed, not Installing', (r['phase'], stage_states(r), r['headline']),
       ('failed', ['done', 'done', 'done', 'failed'], 'Not ready'))
 r = rollout(comp([cond('Ready', 'False', 'HelmOperationInProgress')], managed=[]))
 check('upgrade in progress shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
-      ('installing', True, ['done', 'current', 'done', 'pending'], 'Upgrading'))
+      ('installing', True, ['done', 'current', 'pending', 'pending'], 'Upgrading'))
+r = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm')], managed=[]))
+r1 = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm')]))
+r2 = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
+check('the second stage reads Upgrading only on an upgrade (in progress or failed); a first install and a failure at Ready keep Installing',
+      [(x['stages'][1]['label'], x['stages'][1]['labelKey']) for x in (r, r1, r2)],
+      [('Upgrading', 'app.compositions.rollout.stage-upgrading'), ('Installing', 'app.compositions.rollout.stage-installing'), ('Installing', 'app.compositions.rollout.stage-installing')])
 r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
 check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
 

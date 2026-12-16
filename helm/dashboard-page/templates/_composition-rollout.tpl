@@ -12,7 +12,9 @@
     phase       submitted | accepted | installing | converging | ready | failed | paused | unknown
     state       the portal's one composition state (portal.compositionStateDefs): healthy, failed, degraded, ...
     upgrade     true when an install or upgrade is in progress, or failed, on a composition that was installed before
-    stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed
+    stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed.
+                An UPGRADE in progress or failed (the status.managed key is there, so it was installed before) names the second stage Upgrading and leaves
+                Installed and Ready not reached (pending): the upgrade is what the person is waiting on, and Installed after a cross would read as a contradiction
     resources   {ready, total} or null: $res when given, else status.healthyChildrenCount over status.managedChildrenCount
                 when core-provider writes both (core-provider#917), else null. A count is never made up.
     percent     0..100 or null: 100 once Ready, else resources.ready over resources.total, null when not known
@@ -73,6 +75,7 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | (if $paused then "paused" elif $failed then "failed" elif $installing then "installing" elif ($accepted | not) then "submitted"
      elif $v.silent then "unknown" elif $v.ready then "ready" elif $installed then "converging" else "accepted" end) as $phase
   | (($installing or $failed) and $managedKey) as $upgrade
+  | ($managedKey and ($installing or ($failed and ($override or ($installed | not))))) as $upgrading
   | (if (($res | type) == "object") and (($res.ready | type) == "number") and (($res.total | type) == "number") then {ready: $res.ready, total: $res.total}
      elif (($st.healthyChildrenCount | type) == "number") and (($st.managedChildrenCount | type) == "number") then {ready: $st.healthyChildrenCount, total: $st.managedChildrenCount}
      else null end) as $resources
@@ -80,9 +83,9 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | (if (($res | type) == "object") and (($res.lagging | type) == "object") then ($res.lagging | {kind, name, ready, desired}) else null end) as $lagging
   | (if $failed and ($override or ($installed | not)) then "installing" elif $failed then "ready" else "" end) as $failedAt
   | [ { key: "accepted", label: "Accepted", labelKey: "app.compositions.rollout.stage-accepted", state: (if $accepted then "done" else "current" end) },
-      { key: "installing", label: "Installing", labelKey: "app.compositions.rollout.stage-installing",
+      { key: "installing", label: (if $upgrading then "Upgrading" else "Installing" end), labelKey: (if $upgrading then "app.compositions.rollout.stage-upgrading" else "app.compositions.rollout.stage-installing" end),
         state: (if $installing and ($failedAt != "installing") then "current" elif $failedAt == "installing" then "failed" elif $installed then "done" else "pending" end) },
-      { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed then "done" else "pending" end) },
+      { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed and ($upgrading | not) then "done" else "pending" end) },
       { key: "ready", label: "Ready", labelKey: "app.compositions.rollout.stage-ready",
         state: (if $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
                 elif $installed and ($installing | not) and ($failed | not) and ($paused | not) then "current" else "pending" end) } ] as $stages

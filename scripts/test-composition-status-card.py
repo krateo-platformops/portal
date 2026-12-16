@@ -231,15 +231,20 @@ def main():
     FAILED = [dict(STAGES[0]), dict(STAGES[1], state='failed'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
     check('steps: a failed stage is an error step', [i['status'] for i in run(steps, {'rollout': {'stages': FAILED, 'resources': None}})], ['finish', 'error', 'wait', 'wait'])
     check('steps: all done points past the end', run(cur, {'rollout': {'stages': [dict(x, state='done') for x in STAGES]}}), 4)
-    bar = lambda path, data: run(program(docs, 'Progress', 'composition-detail-rollout-resources', path), data)  # noqa: E731
     roll = {'rollout': {'phase': 'converging', 'percent': 66, 'resources': {'ready': 2, 'total': 3}, 'lagging': LAG}}
-    check('bar: the percent, active while converging, an exception when failed', (bar('percent', roll), bar('status', roll), bar('status', {'rollout': {'phase': 'failed'}})), (66, 'active', 'exception'))
-    check('bar: a full bar is a success bar, one tone: the active shimmer reads as a second colour at 100%', (bar('status', {'rollout': {'phase': 'ready', 'percent': 100}}), bar('status', {'rollout': {'phase': 'converging', 'percent': 99}})), ('success', 'active'))
     edit = lambda data: run(program(docs, 'Button', 'composition-detail-edit', 'type'), data)  # noqa: E731
     check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
-    check('the block: the calm headline, the bar only when the counts are known, then the stages', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
-          (['composition-detail-rollout-headline', 'composition-detail-rollout-resources', 'composition-detail-rollout-steps'], ['composition-detail-rollout-headline', 'composition-detail-rollout-steps']))
+    check('the head: the calm headline alone (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
+          (['composition-detail-rollout-headline'], ['composition-detail-rollout-headline']))
+    stages = program(docs, 'Flex', 'composition-detail-rollout-stages', 'items')
+    check('the stages: drawn with a rollout; with none, or when the composition could not be read, nothing (no empty frame)',
+          ([i['resourceRefId'] for i in run(stages, roll)], run(stages, {'rollout': None}), run(stages, {'rollout': None, 'readFailed': 'failed'}), run(stages, dict(roll, readFailed='denied'))),
+          (['composition-detail-rollout-steps'], [], [], []))
+    check('the head, composition could not be read: one sentence saying so, nothing else',
+          ([i['resourceRefId'] for i in run(flex, {'rollout': None, 'readFailed': 'failed'})], [i['resourceRefId'] for i in run(flex, {'rollout': None, 'readFailed': 'denied'})]),
+          (['composition-detail-rollout-unreadable'], ['composition-detail-rollout-unreadable']))
+    check('the unreadable sentence is a catalog key', next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-unreadable')['spec']['widgetData']['textKey'], 'app.compositions.status.unreadable')
     # DET-1: the evidence line. 10 checked, 1 with no health signal (a Secret): 9 of 10 report, 9 healthy, the note names the 1.
     ev = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-status-evidence', path), data)  # noqa: E731
     ns = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-status-no-signal', path), data)  # noqa: E731
@@ -251,8 +256,8 @@ def main():
           ['app.compositions.status.evidence-all', 'app.compositions.status.evidence-all', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence'])
     check('evidence: the count rides as total, for the one-resource form', ev('textParams', allhealthy(1, 1))['total'], 1)
     check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
-    check('the block, ready with a resource that has no signal: headline, evidence, note, bar, stages', [i['resourceRefId'].removeprefix('composition-detail-') for i in run(flex, ready10)],
-          ['rollout-headline', 'status-evidence', 'status-no-signal', 'rollout-resources', 'rollout-steps'])
+    check('the head, ready with a resource that has no signal: headline, evidence, note', [i['resourceRefId'].removeprefix('composition-detail-') for i in run(flex, ready10)],
+          ['rollout-headline', 'status-evidence', 'status-no-signal'])
     check('the block, ready, every resource evaluated: no no-signal note', 'composition-detail-status-no-signal' in [i['resourceRefId'] for i in run(flex, dict(ready10, noReadinessCount=0, healthyCount=10))], False)
     check('the block, converging with counts: the evidence line is there too', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='converging')))], True)
     check('the block, failed: no evidence line (the failure says what happened)', 'composition-detail-status-evidence' in [i['resourceRefId'] for i in run(flex, dict(ready10, rollout=dict(ready10['rollout'], phase='failed')))], False)
@@ -270,7 +275,11 @@ def main():
     # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
     ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
     check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])
-    check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['failure', 'ready-failure'])
+    check('card, failed: the sentence and the message', [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'})) if i in ('failure', 'ready-failure')], ['ready-failure', 'failure'])
+    full = [i for i in ids(items, dict(ipb, rollout={'phase': 'failed'}, failure={'sentence': 'Fix it.'})) if i in ('rollout', 'ready-failure', 'failure-label', 'failure', 'rollout-stages', 'creates')]
+    check('card, failed, the order: what failed (the head), the platform\'s message, what you can do, the stages, then what the blueprint creates', full, ['rollout', 'ready-failure', 'failure-label', 'failure', 'rollout-stages', 'creates'])
+    card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-status')
+    check('card: no state badge of its own (the pill beside the name and the sentence say the state once)', ([k for k in card['spec']['widgetData'] if k.startswith('extra')], [t['forPath'] for t in card['spec']['widgetDataTemplate'] if t['forPath'].startswith('extra')]), ([], []))
     check('the failure paragraph is the sentence', run(program(docs, 'Paragraph', 'composition-detail-failure', 'text'), {'failure': {'sentence': 'Wait.'}}), 'Wait.')
 
     print(f'composition status card: {bad} failure(s)')
