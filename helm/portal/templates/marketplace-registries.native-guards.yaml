@@ -1,17 +1,16 @@
 {{/* TWO REFUSALS THE API SERVER ENFORCES ITSELF (ValidatingAdmissionPolicy, Kubernetes 1.30+), so they hold when Kyverno is stopped, not only when it is up. */}}
-{{/* The created-by STAMP stays in Kyverno (marketplace-registry-created-by); only its protection moved here. On a cluster without this API, or with */}}
-{{/* marketplace.registries.nativeGuards: off, the same two rules are rendered as Kyverno policies (marketplace-registries.fetcher.yaml). */}}
-{{- if and (include "registries.enabled" .) (include "registries.nativeGuards" .) }}
+{{/* The created-by STAMP is Kyverno's (marketplace-registry-created-by); its protection is here. One enforcer: the chart refuses to render below Kubernetes 1.30 (registries.credentialsNamespace). */}}
+{{- if include "registries.enabled" . }}
 {{- $r := include "registries.values" . | fromYaml }}
 {{- $ns := .Release.Namespace }}
 {{- $g := (($r.kyverno).fetcherGuard | default dict) }}
 {{- $users := $g.allowedUsers | default (list "system:serviceaccount:kube-system:cronjob-controller" "system:serviceaccount:kube-system:job-controller" (printf "system:serviceaccount:%s:%s" ((($r.kyverno).serviceAccount).namespace | default "kyverno") ((($r.kyverno).serviceAccount).name | default "kyverno-background-controller"))) }}
-{{- $credNs := $r.credentialsNamespace | default $ns }}
+{{- $credNs := include "registries.credentialsNamespace" . }}
 {{- if or (not (hasKey $g "enabled")) $g.enabled }}
 ---
 {{/* WHO MAY USE THE FETCHER'S SERVICE ACCOUNT. A Job, Pod or CronJob that names it runs code with its rights; only the controllers that make the scheduled and generated */}}
 {{/* ones may create it. The fetcher's own CronJob (by name) may be created or changed by whoever can already LIST Secrets in the namespace that holds the registry */}}
-{{/* credentials (marketplace.registries.credentialsNamespace, the release namespace when empty): the person who deploys the chart does, and an administrator without access to those Secrets does not. No list of names to keep. */}}
+{{/* credentials (marketplace.registries.credentialsNamespace, never the release namespace): the person who deploys the chart does, and an administrator without access to those Secrets does not. No list of names to keep. */}}
 {{/* An UPDATE is judged only if the pod template or the service account changed: the generic garbage collector patches finalizers on a Job and is not on any list. */}}
 {{/* Only requests that name the service account are checked (a match condition), so failurePolicy Fail cannot stop any other workload. */}}
 apiVersion: admissionregistration.k8s.io/v1
@@ -31,7 +30,7 @@ spec:
         resources: [jobs, cronjobs]
       - apiGroups: [""]
         apiVersions: [v1]
-        operations: [CREATE]
+        operations: [CREATE, UPDATE]
         resources: [pods]
   {{/* matchConditions cannot read variables, so the service account's name is worked out here. The validation below is reached only when it names the fetcher. */}}
   matchConditions:

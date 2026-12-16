@@ -15,7 +15,7 @@
 {{- if include "registries.enabled" . }}
 {{- $r := include "registries.values" . | fromYaml }}
 {{- $ns := .Release.Namespace }}
-{{- $credNs := $r.credentialsNamespace | default "" }}
+{{- $credNs := include "registries.credentialsNamespace" . }}
 {{- $image := $r.fetcherImage }}
 {{- $builtin := (.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index" }}
 apiVersion: v1
@@ -94,6 +94,14 @@ subjects:
   name: marketplace-registry-fetcher
   namespace: {{ $ns }}
 {{- if $credNs }}
+---
+{{/* The credentials namespace is the chart's own (never the release namespace: registries.credentialsNamespace refuses that). It is kept on uninstall: it holds Secrets people created. */}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $credNs }}
+  annotations:
+    helm.sh/resource-policy: keep
 ---
 {{/* The credentials namespace holds registry Secrets and nothing else, so `get secrets` there reads only those. The */}}
 {{/* fetcher names the Secret a registry's credentialsRef gives, and LISTS the namespace once a run to publish the NAMES of the */}}
@@ -355,96 +363,7 @@ spec:
             ? [JSONPatch{op: "remove", path: "/metadata/annotations/marketplace.krateo.io~1created-by"}]
             : []
 ---
-{{/* The same promise as a refusal: an UPDATE that changes or erases who added a registry is denied, even if the stamping policy above */}}
-{{/* is not ready (a MutatingPolicy that is not ready stamps nothing; a ValidatingPolicy that is not ready is the same gap, so both are */}}
-{{/* listed in the proof). Everyone but cluster admins reach this only through /call as themselves. */}}
-{{- if not (include "registries.nativeGuards" .) }}
-apiVersion: policies.kyverno.io/v1
-kind: ValidatingPolicy
-metadata:
-  name: marketplace-registry-created-by-immutable
-  annotations:
-    policies.kyverno.io/title: Do not let created-by change on a Marketplace registry
-    policies.kyverno.io/description: >-
-      Denies an UPDATE of a MarketplaceRegistry whose annotation marketplace.krateo.io/created-by differs from the stored one
-      (changed, added where there was none, or removed).
-spec:
-  validationActions: [Deny]
-  failurePolicy: Fail
-  {{/* oldObject is null in the background scan: this policy only means something at admission. */}}
-  evaluation:
-    background:
-      enabled: false
-  matchConstraints:
-    resourceRules:
-      - apiGroups: [marketplace.krateo.io]
-        apiVersions: [v1alpha1]
-        operations: [UPDATE]
-        resources: [marketplaceregistries]
-  variables:
-    - name: before
-      expression: >-
-        has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
-          ? oldObject.metadata.annotations["marketplace.krateo.io/created-by"] : ""
-    - name: after
-      expression: >-
-        has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
-          ? object.metadata.annotations["marketplace.krateo.io/created-by"] : ""
-  validations:
-    - expression: variables.before == variables.after
-      message: "marketplace.krateo.io/created-by records who added the registry and cannot be changed."
-{{- end }}
 ---
-{{/* (Where the API server has ValidatingAdmissionPolicy, marketplace-registries.native-guards.yaml enforces this and the immutability above instead, and these two are not rendered. THIS fallback is the weaker one: Kyverno has no authorizer, so the fetcher's own CronJob, by name, is let through for anyone who may write it; the native rule asks for the right to list Secrets in the credentials namespace.) */}}
-{{/* THE FETCHER'S SERVICE ACCOUNT IS NOT FOR ANYONE TO USE. Whoever can create a Job or a Pod that names marketplace-registry-fetcher runs code as it: it can write the */}}
-{{/* registries' status and the shared index ConfigMap, and (in this namespace) whatever the namespace's own grants give it. Only the CronJob controller, the Job */}}
-{{/* controller (the pods of those Jobs) and Kyverno's background controller (the generated Jobs) may create one; a CronJob naming it must be the fetcher's own. */}}
-{{/* Nothing else is matched (a match condition on the service account name). failurePolicy Fail: with Kyverno down, a Job, Pod or CronJob that names the fetcher's */}}
-{{/* service account is refused, so the scheduled fetch does not run until Kyverno is back (the last good index stays); the generated Jobs depend on Kyverno anyway. */}}
-{{- $g := (($r.kyverno).fetcherGuard | default dict) }}
-{{- if and (or (not (hasKey $g "enabled")) $g.enabled) (not (include "registries.nativeGuards" .)) }}
-{{- $users := $g.allowedUsers | default (list "system:serviceaccount:kube-system:cronjob-controller" "system:serviceaccount:kube-system:job-controller" (printf "system:serviceaccount:%s:%s" ((($r.kyverno).serviceAccount).namespace | default "kyverno") ((($r.kyverno).serviceAccount).name | default "kyverno-background-controller"))) }}
-apiVersion: policies.kyverno.io/v1
-kind: ValidatingPolicy
-metadata:
-  name: marketplace-registry-fetcher-sa-only-its-controllers
-  annotations:
-    policies.kyverno.io/title: Only the fetcher's own controllers may use its service account
-spec:
-  validationActions: [Deny]
-  failurePolicy: Fail
-  evaluation:
-    background:
-      enabled: false
-  matchConstraints:
-    namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: {{ $ns | quote }}
-    resourceRules:
-      - apiGroups: [batch]
-        apiVersions: [v1]
-        operations: [CREATE, UPDATE]
-        resources: [jobs, cronjobs]
-      - apiGroups: [""]
-        apiVersions: [v1]
-        operations: [CREATE]
-        resources: [pods]
-  {{/* The webhook is called ONLY for a request that names the fetcher's service account (a match condition, evaluated by the apiserver), so failurePolicy Fail */}}
-  {{/* cannot stop any other Job, Pod or CronJob of the namespace when Kyverno is down. */}}
-  matchConditions:
-    - name: names-the-fetcher-service-account
-      expression: >-
-        (object.kind == "Pod"
-          ? (has(object.spec.serviceAccountName) ? object.spec.serviceAccountName : (has(object.spec.serviceAccount) ? object.spec.serviceAccount : ""))
-          : (object.kind == "Job"
-              ? (has(object.spec.template.spec.serviceAccountName) ? object.spec.template.spec.serviceAccountName : (has(object.spec.template.spec.serviceAccount) ? object.spec.template.spec.serviceAccount : ""))
-              : (has(object.spec.jobTemplate.spec.template.spec.serviceAccountName) ? object.spec.jobTemplate.spec.template.spec.serviceAccountName : (has(object.spec.jobTemplate.spec.template.spec.serviceAccount) ? object.spec.jobTemplate.spec.template.spec.serviceAccount : "")))) == "marketplace-registry-fetcher"
-  validations:
-    - expression: >-
-        (object.kind == "CronJob" && object.metadata.name == "marketplace-registry-fetch")
-          || request.userInfo.username in [{{ range $i, $u := $users }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]
-      message: "The service account marketplace-registry-fetcher belongs to the Marketplace registry fetcher: only the Job and CronJob controllers and Kyverno's background controller may create a Job or Pod that uses it."
-{{- end }}
 {{- range $kind := list "registry" "probe" }}
 ---
 {{- $isReg := eq $kind "registry" }}

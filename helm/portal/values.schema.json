@@ -119,7 +119,7 @@
             },
             "credentialsNamespace": {
               "type": "string",
-              "description": "The namespace that holds registry credentials Secrets, and nothing else. The fetcher may `get` a Secret there, by the name a registry's credentialsRef gives. Empty means no private registry: a registry that names credentials fails with that reason. The namespace is created by whoever installs the platform; this chart only grants the read. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress. Advice for administrators: the right that decides who may write the fetcher's own CronJob is listing Secrets in the credentials namespace (credentialsNamespace, the release namespace when empty), because whoever can list them can already read the registry credentials. In that namespace, do not give people other rights that let them act as the fetcher's service account: creating serviceaccounts/token, impersonating it, or opening a shell in (exec) or attaching to the fetcher's pods."
+              "description": "The namespace that holds registry credentials Secrets and nothing else. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress. Advice for administrators: the right that decides who may write the fetcher's own CronJob is listing Secrets in the credentials namespace (credentialsNamespace, the release namespace when empty), because whoever can list them can already read the registry credentials. In that namespace, do not give people other rights that let them act as the fetcher's service account: creating serviceaccounts/token, impersonating it, or opening a shell in (exec) or attaching to the fetcher's pods. It must be a namespace of its own, never the release namespace and never empty: the chart refuses to render otherwise, because the fetcher's Role may read every Secret in it. The chart creates it and keeps it on uninstall. The identity that deploys this chart needs the right to list Secrets in it: that right decides who may change the fetcher's CronJob. Advice for administrators: exec into the fetcher's pods, ephemeral containers and service account tokens are not covered by these rules, so do not grant them in this namespace or the release namespace to anyone who should not act as the fetcher; the same goes for impersonation."
             },
             "listedAnnotation": {
               "type": "string",
@@ -174,18 +174,13 @@
                 },
                 "fetcherGuard": {
                   "type": "object",
-                  "description": "The ValidatingPolicy that lets only the fetcher's own controllers create a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher). `enabled` defaults to true when Kyverno is on. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.",
+                  "description": "The ValidatingAdmissionPolicy (the API server's own, Kubernetes 1.30 or later) that lets only the fetcher's own controllers create or change a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher); the fetcher's own CronJob also needs the right to list Secrets in credentialsNamespace. `enabled` defaults to true. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.",
                   "properties": {
                     "enabled": {"type": "boolean", "description": "Render the guard policy."},
                     "allowedUsers": {"type": "array", "items": {"type": "string"}, "description": "Usernames allowed to create a Job, Pod or CronJob with the fetcher service account; empty means the default list."}
                   }
                 }
               }
-            },
-            "nativeGuards": {
-              "type": "string",
-              "enum": ["auto", "on", "off"],
-              "description": "Who enforces the two refusals \"only the fetcher's own controllers may use its service account\" and \"created-by cannot change\". auto: the API server's own ValidatingAdmissionPolicy where the cluster has it (Kubernetes 1.30+), so they hold even while Kyverno is stopped, and Kyverno policies on an older cluster. on / off force one or the other."
             },
             "credentialsListConfigMapName": {
               "type": "string",

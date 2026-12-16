@@ -39,6 +39,20 @@ def expect(ok, what):
         FAILS.append(what)
 
 
+def render_fail(*sets, kube=None):
+    """The stderr of a render that must stop, or None if it rendered."""
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = os.path.join(tmp, 'chart')
+        shutil.copytree(CHART, staged)
+        meta = os.path.join(staged, 'Chart.yaml')
+        t = open(meta, encoding='utf-8').read()
+        open(meta, 'w', encoding='utf-8').write(t.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
+        base = ['marketplace.registries.enabled=true', 'marketplace.registries.kyverno.enabled=true']
+        extra = ['--kube-version', kube] if kube else []
+        proc = subprocess.run(['helm', 'template', 'portal', staged, '--namespace', NS] + extra + [a for s_ in base + list(sets) for a in ('--set', s_)], capture_output=True, text=True, check=False)
+        return proc.stderr if proc.returncode != 0 else None
+
+
 def render(*sets):
     with tempfile.TemporaryDirectory() as tmp:
         staged = os.path.join(tmp, 'chart')
@@ -142,61 +156,49 @@ def main():
     c2 = pick(d2, 'CronJob', 'marketplace-registry-fetch')['spec']['jobTemplate']['spec']
     expect(c2['activeDeadlineSeconds'] == 90 and c2['template']['spec']['containers'][0]['resources']['limits']['memory'] == '1Gi' and [v for v in c2['template']['spec']['volumes'] if v['name'] == 'tmp'][0]['emptyDir']['sizeLimit'] == '64Mi',
            '5c. deadline, limits and the volume size are values')
-    # 4b
-    vp = pick(docs, 'ValidatingPolicy', 'marketplace-registry-created-by-immutable')
-    r4 = vp['spec']['matchConstraints']['resourceRules'][0]
-    expect(vp['spec']['validationActions'] == ['Deny'] and r4['operations'] == ['UPDATE'] and r4['resources'] == ['marketplaceregistries'], '4b. a ValidatingPolicy denies on UPDATE of a registry')
-    ve = {v['name']: v['expression'] for v in vp['spec']['variables']}
-    expect('oldObject.metadata.annotations' in ve['before'] and 'object.metadata.annotations' in ve['after'] and vp['spec']['validations'][0]['expression'] == 'variables.before == variables.after',
-           '4b. it compares the stored created-by with the new one (changed, added and removed all differ)')
-    # 4c: failurePolicy is set on purpose on both policies, and the validating one is not evaluated in the background (oldObject is null there)
-    mp = pick(docs, 'MutatingPolicy', 'marketplace-registry-created-by')
-    expect(mp['spec'].get('failurePolicy') == 'Fail' and vp['spec'].get('failurePolicy') == 'Fail', '4c. both created-by policies say failurePolicy Fail on purpose')
-    expect((vp['spec'].get('evaluation') or {}).get('background', {}).get('enabled') is False, '4c. the immutability policy is not evaluated in the background scan (oldObject is null there)')
-    # 4d: the fetcher's service account is for its controllers only
-    gd = pick(docs, 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
-    gs = gd['spec']
-    kinds = [tuple(sorted(r['resources'])) for r in gs['matchConstraints']['resourceRules']]
-    expect(gs['validationActions'] == ['Deny'] and gs.get('failurePolicy') == 'Fail' and (gs.get('evaluation') or {}).get('background', {}).get('enabled') is False
-           and gs['matchConstraints']['namespaceSelector']['matchLabels']['kubernetes.io/metadata.name'] == NS and ('cronjobs', 'jobs') in kinds and ('pods',) in kinds,
-           '4d. the guard denies Job, CronJob and Pod creation in the release namespace, failurePolicy Fail, no background scan')
-    mc = gs['matchConditions'][0]['expression']
-    expect('marketplace-registry-fetcher' in mc and 'jobTemplate.spec.template.spec.serviceAccountName' in mc and 'object.spec.serviceAccountName' in mc and 'object.spec.template.spec.serviceAccountName' in mc,
-           '4d. the webhook is called only for a request that names the fetcher service account (so Fail cannot stop any other workload)')
-    ve = gs['validations'][0]['expression']
-    users = ['system:serviceaccount:kube-system:cronjob-controller', 'system:serviceaccount:kube-system:job-controller', 'system:serviceaccount:kyverno:kyverno-background-controller']
-    expect(all(f'"{u}"' in ve for u in users) and 'object.metadata.name == "marketplace-registry-fetch"' in ve, '4d. allowed (the weaker fallback, no authorizer in Kyverno): the CronJob and Job controllers, Kyverno\'s background controller, and the fetcher\'s own CronJob name')
-    gd2 = pick(render('marketplace.registries.kyverno.serviceAccount.namespace=policy', 'marketplace.registries.kyverno.serviceAccount.name=bg'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
-    expect('"system:serviceaccount:policy:bg"' in gd2['spec']['validations'][0]['expression'], '4d. Kyverno\'s controller comes from serviceAccount in values')
-    gd3 = pick(render('marketplace.registries.kyverno.fetcherGuard.allowedUsers={u1}'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers')
-    expect('"u1"' in gd3['spec']['validations'][0]['expression'] and 'job-controller' not in gd3['spec']['validations'][0]['expression'], '4d. allowedUsers replaces the list')
-    expect(pick(render('marketplace.registries.kyverno.fetcherGuard.enabled=false'), 'ValidatingPolicy', 'marketplace-registry-fetcher-sa-only-its-controllers') is None, '4d. the guard can be turned off')
-    # 4e: where the API server has ValidatingAdmissionPolicy (1.30+) the two refusals are ITS, so they hold with Kyverno stopped; older: Kyverno's
+    # 4b-4e: the two refusals are the API server's own (ValidatingAdmissionPolicy), one enforcer; Kyverno keeps only the created-by STAMP
     G, I = 'marketplace-registry-fetcher-sa-only-its-controllers', 'marketplace-registry-created-by-immutable'
-    expect(pick(docs, 'ValidatingAdmissionPolicy', G) is None and pick(docs, 'ValidatingPolicy', G) is not None and pick(docs, 'ValidatingPolicy', I) is not None,
-           '4e. a cluster without the API (the default of helm template): Kyverno enforces both refusals (the fallback)')
-    nat = render('marketplace.registries.nativeGuards=on')
-    ng, ni = pick(nat, 'ValidatingAdmissionPolicy', G), pick(nat, 'ValidatingAdmissionPolicy', I)
-    expect(ng is not None and ni is not None and pick(nat, 'ValidatingPolicy', G) is None and pick(nat, 'ValidatingPolicy', I) is None,
-           '4e. nativeGuards=on: both are ValidatingAdmissionPolicy, and the Kyverno copies are not rendered (one enforcer each)')
-    expect(ng['spec']['failurePolicy'] == 'Fail' and ni['spec']['failurePolicy'] == 'Fail', '4e. both say failurePolicy Fail')
-    expect(all(pick(nat, 'ValidatingAdmissionPolicyBinding', n) and pick(nat, 'ValidatingAdmissionPolicyBinding', n)['spec']['validationActions'] == ['Deny'] for n in (G, I)),
-           '4e. each has a binding that denies')
+    expect(all(pick(docs, 'ValidatingPolicy', n) is None for n in (G, I)), '4b. Kyverno holds no copy of the two refusals (one rule, not two)')
+    mp = pick(docs, 'MutatingPolicy', 'marketplace-registry-created-by')
+    expect(mp['spec'].get('failurePolicy') == 'Fail', '4c. the created-by stamp says failurePolicy Fail')
+    ng, ni = pick(docs, 'ValidatingAdmissionPolicy', G), pick(docs, 'ValidatingAdmissionPolicy', I)
+    expect(ng is not None and ni is not None, '4d. both refusals are ValidatingAdmissionPolicy, so they hold with Kyverno stopped')
+    expect(ng['spec']['failurePolicy'] == 'Fail' and ni['spec']['failurePolicy'] == 'Fail', '4d. both say failurePolicy Fail')
+    expect(all(pick(docs, 'ValidatingAdmissionPolicyBinding', n) and pick(docs, 'ValidatingAdmissionPolicyBinding', n)['spec']['validationActions'] == ['Deny'] for n in (G, I)),
+           '4d. each has a binding that denies')
+    rr = {tuple(r['resources']): r['operations'] for r in ng['spec']['matchConstraints']['resourceRules']}
+    expect(rr == {('jobs', 'cronjobs'): ['CREATE', 'UPDATE'], ('pods',): ['CREATE', 'UPDATE']}, '4d. Jobs, CronJobs and Pods are judged on CREATE and on UPDATE')
     nv = ng['spec']['validations'][0]['expression']
     mc = ng['spec']['matchConditions'][0]['expression']
-    expect('job-controller' in nv and 'authorizer.group("").resource("secrets").namespace("krateo-system").check("list").allowed()' in nv and 'deployerUsers' not in nv and 'system:masters' not in nv,
-           '4e. the fetcher\'s own CronJob may be created or changed only by someone who can list Secrets in the credentials namespace (the release namespace when none is set); no list of names')
-    nv2 = pick(render('marketplace.registries.nativeGuards=on', 'marketplace.registries.credentialsNamespace=creds'), 'ValidatingAdmissionPolicy', G)['spec']['validations'][0]['expression']
+    users = ['system:serviceaccount:kube-system:cronjob-controller', 'system:serviceaccount:kube-system:job-controller', 'system:serviceaccount:kyverno:kyverno-background-controller']
+    expect(all(f'"{u}"' in nv for u in users), '4d. allowed: the CronJob and Job controllers and Kyverno\'s background controller')
+    expect('authorizer.group("").resource("secrets").namespace("krateo-registry-credentials").check("list").allowed()' in nv and 'deployerUsers' not in nv and 'system:masters' not in nv,
+           '4e. the fetcher\'s own CronJob may be created or changed only by someone who can list Secrets in the credentials namespace; no list of names')
+    nv2 = pick(render('marketplace.registries.credentialsNamespace=creds'), 'ValidatingAdmissionPolicy', G)['spec']['validations'][0]['expression']
     expect('namespace("creds").check("list")' in nv2, '4e. with credentialsNamespace set, the right is asked in that namespace')
     expect(nv.index('authorizer') > nv.index('object.metadata.name == "marketplace-registry-fetch"'), '4e. the CronJob name alone lets nobody through: the Secrets right is an AND')
-    expect('request.operation == "CREATE" ||' in mc and 'oldObject.spec.jobTemplate.spec.template.spec' in mc and 'oldObject.spec.template.spec' in mc,
-           '4e. an UPDATE is judged only if the pod template or service account differs from oldObject (finalizer patches by the garbage collector pass)')
+    expect('request.operation == "CREATE" ||' in mc and 'oldObject.spec.jobTemplate.spec.template.spec' in mc and 'oldObject.spec.template.spec' in mc and 'oldObject.spec :' in mc,
+           '4e. an UPDATE of a Job, CronJob or Pod is judged only if its pod spec (incl. the service account) differs from oldObject')
     cb = ni['spec']
     expect(cb['matchConstraints']['resourceRules'][0]['operations'] == ['CREATE', 'UPDATE'] and any('userInfo.username' in v_['expression'] for v_ in cb['validations']),
            '4e. created-by: also checked on CREATE (absent, or the requester, which Kyverno\'s own stamp is)')
-    expect('variables' not in ng['spec']['matchConditions'][0]['expression'], '4e. the match condition does not read variables (the API server refuses that)')
-    off = render('marketplace.registries.nativeGuards=off')
-    expect(pick(off, 'ValidatingAdmissionPolicy', G) is None and pick(off, 'ValidatingPolicy', G) is not None, '4e. nativeGuards=off keeps the Kyverno policies')
+    expect('variables' not in mc, '4e. the match condition does not read variables (the API server refuses that)')
+    gd3 = pick(render('marketplace.registries.kyverno.fetcherGuard.allowedUsers={u1}'), 'ValidatingAdmissionPolicy', G)
+    expect('"u1"' in gd3['spec']['validations'][0]['expression'] and 'job-controller' not in gd3['spec']['validations'][0]['expression'], '4e. allowedUsers replaces the list')
+    expect(pick(render('marketplace.registries.kyverno.fetcherGuard.enabled=false'), 'ValidatingAdmissionPolicy', G) is None, '4e. the guard can be turned off')
+    # 4f: what the render refuses
+    ns_obj = pick(docs, 'Namespace', 'krateo-registry-credentials')
+    expect(ns_obj is not None and ns_obj['metadata']['annotations'].get('helm.sh/resource-policy') == 'keep', '4f. the chart creates the credentials namespace and keeps it on uninstall')
+    for sets, kube, needle, what in (
+            (['marketplace.registries.credentialsNamespace=' + NS], None, 'is the release namespace', 'the release namespace as the credentials namespace'),
+            (['marketplace.registries.credentialsNamespace='], None, 'is empty', 'an empty credentials namespace'),
+            ([], 'v1.29.9', 'needs Kubernetes 1.30 or later', 'a cluster below Kubernetes 1.30')):
+        err = render_fail(*sets, kube=kube)
+        expect(err is not None and needle in err, f'4f. the render stops on {what}' + ('' if err is None or needle in err else f' ({err[:120]})'))
+    err = render_fail('marketplace.registries.credentialsNamespace=' + NS)
+    expect(err is not None and 'list Secrets' in err and 'namespace of its own' in err, '4f. the message says to use a namespace of its own and what the deploying identity needs')
+    off = render_fail('marketplace.registries.enabled=false', 'marketplace.registries.credentialsNamespace=' + NS, kube='v1.29.9')
+    expect(off is None, '4f. with the feature off nothing is checked')
     # 6
     role = pick(docs, 'Role', 'marketplace-registries-kyverno-jobs')
     rb = pick(docs, 'RoleBinding', 'marketplace-registries-kyverno-jobs')

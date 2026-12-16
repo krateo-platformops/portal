@@ -48,8 +48,8 @@ annotations:
   krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.portal.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar menu's group headings are named by catalog key (Menu items[].groupKey, from the krateo.io/nav-group-key of each page root), which the Menu widget declares and the frontend resolves from 1.8.199; before it the heading shows the English group name; the shell's composition rollout headlines and stage names (app.compositions.rollout.*, frontend 1.8.209 and 1.8.211) are named by catalog key; a frontend before 1.8.211 shows their English literals"
   # restaction.user-locale reads the caller's own ConfigMap by a path built with the `sha256` jq builtin
   # (snowplow#1664), the same read the dashboard's layout makes.
-  # marketplace.registries.nativeGuards: auto uses the API server's ValidatingAdmissionPolicy (Kubernetes 1.30 or later) for two refusals and Kyverno policies on an older cluster. NOT a hard kubeVersion: the rest of the portal does not need 1.30.
-  krateo.io/kubernetes-for-native-guards: ">= 1.30"
+  # marketplace.registries needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy and its authorizer): the chart refuses to render below it. NOT a hard kubeVersion: with the feature off the rest of the portal does not need 1.30.
+  krateo.io/kubernetes-for-registries: ">= 1.30"
   krateo.io/requires-snowplow: ">= 1.12.87"
   # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
