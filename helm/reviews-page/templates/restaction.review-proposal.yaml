@@ -98,6 +98,8 @@ spec:
     | ([ ((.prs.items) // [])[] | select(((.metadata.labels["krateo.io/publish"]) // "") == $claimRef) ][0] // null) as $pr
     | if $p == null then
         { found: false, name: $name,
+          missingKind: (if ($perr | test("403|forbidden"; "i")) then "denied" else "notfound" end),
+          missingParams: { name: $name },
           title: (if ($perr | test("403|forbidden"; "i")) then "You cannot read this proposal"
                   else "Proposal not found" end),
           message: (if ($perr | test("403|forbidden"; "i")) then "Reading review.krateo.io proposals was refused for your account."
@@ -123,23 +125,43 @@ spec:
             subject: ($p.spec.subject // ""),
             run: ($p.spec.producedBy.runRef // ""),
             proposedAt: ($p.metadata.creationTimestamp | rv_when),
+            {{/* The time a person reads: a token the browser writes in the viewer's zone and language. */}}
+            proposedMoment: (if ($p.metadata.creationTimestamp // "") != "" then "{moment:" + $p.metadata.creationTimestamp + "}" else "—" end),
+            kindKey: (($p.spec.kind // "") | rv_kind_key),
+            phaseLabelKey: ({ "Proposed": "app.reviews.proposal-state.waiting", "PrOpen": "app.reviews.proposal-state.change-open", "Merged": "app.reviews.proposal-state.merged", "Rejected": "app.reviews.proposal-state.rejected", "Failed": "app.reviews.proposal-state.failed" }[$ph] // null),
             runPath: (if ($p.spec.producedBy.runRef // "") == "" then "" else "/reviews/runs/" + $p.spec.producedBy.runRef end),
             rationale: ($p.spec.rationale // "No rationale recorded."),
             {{/* evidence[].query is historical and model-invented: never read, never rendered. */}}
             evidenceRows: [ ($p.spec.evidence // [])[] | { source: (.source // "unknown"), summary: (.summary // "—"),
-                            counted: (if .observedCount == null then "—" else ("the model counted " + (.observedCount | rv_num)) end) } ],
+                            counted: (if .observedCount == null then "—" else (.observedCount | rv_num) end),
+                            countedNumber: .observedCount } ],
             evidenceCount: (($p.spec.evidence // []) | length),
+            {{/* Each fact is a label and a value, each by catalog key with the page's values as params (the literal beside it is the
+                 English text, for the other readers of this RESTAction). What the model wrote (the repository, the path, the agent, the
+                 reason) is a param and stays as written. Times are tokens the browser writes in the viewer's zone. */}}
             facts: ([
-              { label: "Proposed target", value: (if $repo == "" then "—" else $repo + " · " + ($p.spec.target.path // "no path given") + " (the model's choice; the change request settles where it lands)" end) },
-              { label: "Target check", value: (
+              { label: "Proposed target", labelKey: "app.reviews.fact-target.label",
+                value: (if $repo == "" then "—" else $repo + " · " + ($p.spec.target.path // "no path given") + " (the model's choice; the change request settles where it lands)" end),
+                valueKey: (if $repo == "" then "" else "app.reviews.fact-target.value" end),
+                valueParams: { repo: $repo, hasPath: (if ($p.spec.target.path // "") == "" then "no" else "yes" end), path: ($p.spec.target.path // "") } },
+              { label: "Target check", labelKey: "app.reviews.fact-target-check.label",
+                value: (
                   if $tc.state == "found" then "Repository found (public)"
                   elif $tc.state == "unverified" then "Target unverified: " + $tc.message
                   elif $tc.state == "invalid" then "Target invalid: " + $tc.message
                   elif $tc.state == "unanswered" then "Not answered (" + $tc.reason + ")"
-                  else "Not checked (proposal predates the check)" end) },
-              { label: "Model says", value: (($p.spec.confidence // "—") + " (unverified)") },
-              { label: "Produced by", value: (($p.spec.producedBy.runRef // "—") + (if ($p.spec.producedBy.agent // "") != "" then " · " + $p.spec.producedBy.agent else "" end)) },
-              { label: "Decision", value: (
+                  else "Not checked (proposal predates the check)" end),
+                valueKey: "app.reviews.fact-target-check.value",
+                valueParams: { state: $tc.state, message: ($tc.message // ""), reason: ($tc.reason // "") } },
+              { label: "Model says", labelKey: "app.reviews.fact-model-says.label",
+                value: (($p.spec.confidence // "—") + " (unverified)"),
+                valueKey: "app.reviews.fact-model-says.value", valueParams: { confidence: ($p.spec.confidence // "—"), level: (($p.spec.confidence // "") | tostring | ascii_downcase) } },
+              { label: "Produced by", labelKey: "app.reviews.fact-produced-by.label",
+                value: (($p.spec.producedBy.runRef // "—") + (if ($p.spec.producedBy.agent // "") != "" then " · " + $p.spec.producedBy.agent else "" end)),
+                valueKey: "app.reviews.fact-produced-by.value",
+                valueParams: { run: ($p.spec.producedBy.runRef // "—"), hasAgent: (if ($p.spec.producedBy.agent // "") != "" then "yes" else "no" end), agent: ($p.spec.producedBy.agent // "") } },
+              { label: "Decision", labelKey: "app.reviews.fact-decision.label",
+                value: (
                   if $ph == "Rejected" then ("Rejected" + (if $d.by != "" then " by " + $d.by else "" end)
                                              + (if $d.at != "" then " · " + ($d.at | rv_when) else "" end)
                                              + (if $d.reason != "" then " · " + $d.reason else "" end))
@@ -149,29 +171,51 @@ spec:
                                              + (if $d.at != "" then " · " + ($d.at | rv_when) else "" end)
                                              + "; decided when it is merged or closed")
                   elif $ph == "Superseded" then "Superseded before a decision"
-                  else "Not decided" end) }
+                  else "Not decided" end),
+                valueKey: "app.reviews.fact-decision.value",
+                valueParams: { state: (if $ph == "Rejected" then "rejected" elif $ph == "Merged" then "merged" elif $ph == "Failed" then "failed"
+                                       elif $ph == "PrOpen" or $claim != null then "propen" elif $ph == "Superseded" then "superseded" else "none" end),
+                               hasBy: (if $d.by != "" then "yes" else "no" end), by: $d.by,
+                               hasAt: (if $d.at != "" then "yes" else "no" end), at: (if $d.at != "" then "{moment:" + $d.at + "}" else "" end),
+                               hasReason: (if $d.reason != "" then "yes" else "no" end), reason: $d.reason, claim: ($claimName // "") } }
             ] + (if $claim != null then [
-              { label: "Change request", value: ($claimName + " · branch " + ($claim.spec.branch // $branch)
-                  + (if $pr == null then " · not opened yet"
-                     else " · #" + (($pr.status.number // 0) | tostring) + " " + ($pr.status.state // "pending")
-                          + (if ($pr.status.html_url // "") != "" then " · " + $pr.status.html_url else "" end) end)) } ] else [] end)
-               + (if ($p.status.error // "") != "" then [ { label: "Error", value: $p.status.error } ] else [] end)),
+              {{/* The change request is a link (href: the pull request's page, opened in a new tab) and says in words where it is. */}}
+              { label: "Change request", labelKey: "app.reviews.fact-change-request.label",
+                value: (if $pr == null then ($claimName + " · branch " + ($claim.spec.branch // $branch) + " · not opened yet")
+                        else ("Change request #" + (($pr.status.number // 0) | tostring) + (if $repo != "" then " in " + $repo else "" end)
+                              + " · " + ({ "open": "waiting for its merge", "merged": "merged", "closed": "closed without merging" }[($pr.status.state // "")] // "being opened")
+                              + " · branch " + ($claim.spec.branch // $branch)) end),
+                valueKey: "app.reviews.fact-change-request.value",
+                valueParams: { opened: (if $pr == null then "no" else "yes" end), claim: $claimName, branch: ($claim.spec.branch // $branch),
+                               number: ($pr.status.number // 0), hasRepo: (if $repo != "" then "yes" else "no" end), repo: $repo,
+                               prState: (if $pr == null then "" else ($pr.status.state // "") end) } }
+              + (if $pr != null and (($pr.status.html_url // "") | startswith("https://")) then { href: $pr.status.html_url } else {} end) ] else [] end)
+               + (if ($p.status.error // "") != "" then [ { label: "Error", labelKey: "app.reviews.fact-error.label", value: $p.status.error } ] else [] end)
+               {{/* The notice above the page already says an unverified or invalid target; the row says it only when the check found nothing to warn about. */}}
+               | map(select(.labelKey != "app.reviews.fact-target-check.label" or (($tc.state // "") != "unverified" and ($tc.state // "") != "invalid")))),
             format: $fmt,
             changeMeta: ("format: " + $fmt + " · " + (($content | utf8bytelength) | tostring) + " bytes"),
+            changeMetaParams: { format: $fmt, bytes: ($content | utf8bytelength) },
             changeMarkdown: (if $fmt == "markdown" then $content
                              else ($fence + (if $fmt == "diff" then "diff" else "yaml" end) + "\n" + $content + "\n" + $fence) end),
+            {{/* An invalid target (not an owner/name repository) blocks "Open change request"; an unverified one only warns. */}}
+            targetBlocked: ($tc.state == "invalid"),
             kindCheck: $kc,
             kindAlert: (if $kc.state == "notServed" then
                           ("The change is a " + $kc.gv + " " + $kc.kind + ". This cluster serves no such kind, so applying the file here would fail. The change request can still be opened for a reviewer to rework.")
                         else "" end),
+            kindAlertParams: { gv: ($kc.gv // ""), kind: ($kc.kind // "") },
             targetAlert: (if $tc.state == "unverified" then
                             ("The proposed repository " + $repo + " did not resolve: " + $tc.message + " Correct the repository in the change request dialog if it belongs elsewhere.")
-                          elif $tc.state == "invalid" then ("The proposed target " + $repo + " is not an owner/name repository. Correct it in the change request dialog.")
+                          elif $tc.state == "invalid" then ("The proposed target " + $repo + " is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it.")
                           else "" end),
+            targetAlertState: ($tc.state),
+            targetAlertParams: { repo: $repo, message: ($tc.message // "") },
             lineageAlert: (if $byP != null then ("Superseded by " + $by + " (" + ($byP.spec.title // $by) + "), a later run's proposal for the same finding. Nothing here is open.")
                            elif $by != "" then ("Superseded by " + $by + ", which no longer exists.")
-                           elif ($earlier | length) > 0 then ("Replaces " + (($earlier | length) | tostring) + " earlier proposal" + (if ($earlier | length) > 1 then "s" else "" end) + " for the same finding, listed under Earlier proposals.")
                            else "" end),
+            lineageKind: (if $byP != null then "superseded" elif $by != "" then "superseded-missing" else "" end),
+            lineageParams: { by: $by, byTitle: (if $byP != null then ($byP.spec.title // $by) else $by end), count: ($earlier | length) },
             supersededByPath: (if $byP != null then "/reviews/proposals/" + $by else "" end),
             earlierRows: [ $earlier[] | { name: .metadata.name, title: (.spec.title // .metadata.name), run: (.spec.producedBy.runRef // "—"),
                                           created: (.metadata.creationTimestamp // ""), target: (.spec.target.repo // "—") } ],

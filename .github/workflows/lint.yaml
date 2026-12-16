@@ -127,6 +127,19 @@ jobs:
 
       - name: marketplace spotlight probe
         run: python3 scripts/test-marketplace-spotlight.py
+
+      # The Marketplace registry fetcher script, run for real against a local registry with kubectl stubbed.
+      # It needs sh, curl, jq and yq (all on the runner image).
+      - name: registry fetcher script
+        run: python3 scripts/test-registry-fetch.py
+
+      # The fetcher's Kyverno policies, network fence and grants, rendered with helm (the CEL itself is proved on kind in the PR).
+      - name: registry fetcher Kyverno parts
+        run: python3 scripts/test-registry-kyverno.py
+
+      # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
+      - name: registries catalog read
+        run: python3 scripts/test-registries-catalog.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -643,6 +656,9 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
+          # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
+          python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Platform: the Theme form (create or update, reset, the failed state), the
           # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
@@ -897,6 +913,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+      - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-onboarding-alerts-schema.py
       - name: Blueprint onboarding, the contract v2 opt-in, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
@@ -1303,6 +1324,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The Compositions page's empty state actions and blueprint picker (CMP-2).
+      - name: Compositions empty state and picker, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-compositions-picker.py
+
       # A composition's conditions are coloured by what they mean (a pause is gray on both rows, a
       # converging Ready=False orange), and a paused composition's Conditions card leads with the
       # pause note. Over the chart's own jq; a control colours by raw status again and must fail.
@@ -1393,6 +1421,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-home.py
+
+      # No two page roots declare the same nav path: the sidebar shows one entry per path and picks one page for it, which is a rule for
+      # copies in tenants' namespaces, not for two platform pages (an order and a name nobody decided).
+      - name: One page per nav path
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-nav-unique-path.py
 
       # A sidebar entry's name (krateo.io/nav-label) is a catalog key (krateo.io/nav-label-key), and the key is in the
       # frontend catalog (the frontend's main: the catalog change merges first, which is also the roll order).
@@ -2110,6 +2146,23 @@ jobs:
   # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
   # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
   # job. Add a job to this workflow and it MUST be added to `needs:` below: scripts/lint-ci-wiring.py fails otherwise.
+  # The Marketplace registries feature installs with the rights of a fresh installation: the ClusterRole of the published core-provider chart
+  # (version in scripts/test-registry-install-rights.sh) is applied on a throwaway kind cluster and the feature's Roles and bindings are created
+  # as the controller's service account, with an empty and with a set credentialsNamespace.
+  registry-install-rights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: The chart installs with the rights of a fresh installation
+        run: bash scripts/test-registry-install-rights.sh
+
   lint-result:
     if: always()
     needs:
@@ -2158,6 +2211,7 @@ jobs:
       - controller-render-draft
       - public-pages
       - access-requests-page
+      - registry-install-rights
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

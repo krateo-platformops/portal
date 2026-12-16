@@ -16,7 +16,7 @@ that also catches a floor that is too low). A chart with a fixture and no floor 
 Release catalogs are read from raw.githubusercontent.com and cached under $CATALOG_CACHE (default: a temp dir); the tag list from
 `git ls-remote --tags`. scripts/test-chart-keys-floor.py runs the rule over an in-memory release history, with controls.
 """
-import json, os, re, subprocess, sys, tempfile, urllib.error, urllib.request
+import json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 FRONTEND = 'krateo-platformops/frontend'
@@ -79,31 +79,41 @@ def releases():
     return sorted({m.group(1) for m in re.finditer(r'refs/tags/(\d+\.\d+\.\d+)$', out, re.M)}, key=vkey)
 
 
+RETRY_SECONDS = 5
 CACHE = os.environ.get('CATALOG_CACHE') or os.path.join(tempfile.gettempdir(), 'chart-keys-floor-catalogs')
 
 
+FIRST_CATALOG = '1.8.133'   # the oldest release that carries ui/src/i18n/en.json; every earlier release holds no keys
+
+
 def catalog(version):
+    """The (en, it) key sets of a release. A release older than FIRST_CATALOG has no catalog file and holds no keys. For any other
+    release a 404 means "could not read" (raw.githubusercontent.com answers 404 for a short while after a tag), never "no keys":
+    it is retried, never cached, and if it stays 404 the run stops naming the release."""
+    if vkey(version) < vkey(FIRST_CATALOG):
+        return set(), set()
     os.makedirs(CACHE, exist_ok=True)
     got = []
     for lang in ('en', 'it'):
         f = os.path.join(CACHE, f'{version}.{lang}.json')
         if not os.path.exists(f):
             url = f'https://raw.githubusercontent.com/{FRONTEND}/{version}/ui/src/i18n/{lang}.json'
-            for attempt in range(3):
+            for attempt in range(4):
                 try:
                     with urllib.request.urlopen(url, timeout=30) as r:
                         data = r.read()
                     break
                 except urllib.error.HTTPError as exc:
-                    if exc.code == 404:      # a release with no catalog file holds no keys
-                        data = b'{}'
-                        break
-                    if attempt == 2:
-                        raise SystemExit(f'cannot read {url}: {exc}')
+                    if attempt == 3:
+                        raise SystemExit(f'cannot read the catalog of release {version} ({url}): {exc}'
+                                         + ('. The tag exists but GitHub does not serve its files yet; wait a minute and run again' if exc.code == 404 else ''))
                 except Exception as exc:
-                    if attempt == 2:
-                        raise SystemExit(f'cannot read {url}: {exc}')
-            open(f, 'wb').write(data)
+                    if attempt == 3:
+                        raise SystemExit(f'cannot read the catalog of release {version} ({url}): {exc}')
+                time.sleep(RETRY_SECONDS * (attempt + 1))
+            tmp = f + '.part'
+            open(tmp, 'wb').write(data)
+            os.replace(tmp, f)
         got.append(set(json.load(open(f))))
     return tuple(got)
 
