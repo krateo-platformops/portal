@@ -110,6 +110,7 @@ def check_browse_all_only_when_the_page_opens():
     f = []
     ra = CH.get('RESTAction', 'compositions-new-access')['spec']
     expect(f, 'a root found: may open', tbi.jq(ra['filter'], {'root': [{'namespace': 'krateo-blueprints'}]}), {'mayOpenBlueprints': True})
+    expect(f, 'a root found but the blueprints unreadable: may not', tbi.jq(ra['filter'], {'root': [{'namespace': 'krateo-blueprints'}], 'compdefsError': {'code': 403}}), {'mayOpenBlueprints': False})
     expect(f, 'no root answered: may not', tbi.jq(ra['filter'], {'root': []}), {'mayOpenBlueprints': False})
     expect(f, 'nothing read at all: may not', tbi.jq(ra['filter'], {}), {'mayOpenBlueprints': False})
     items = lambda out: [i['resourceRefId'] for i in widget('Flex', 'composition-new-actions', out)['items']]

@@ -9,7 +9,7 @@
      namespace discovered the read falls back to the release namespace, as sidebar-nav does, so the
      iterator is never empty (an empty one is zero requests and an unanswered question).
 
-     The answer is a boolean and carries nothing else: no page, no namespace, no error text. */}}
+     The answer is true only when the page is there to open AND the blueprints can be read. It is a boolean and carries nothing else: no page, no namespace, no error text. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -45,4 +45,17 @@ spec:
       continueOnError: true
       errorKey: rootError
       filter: '[ select((.metadata.name // "") == "page-blueprints") | { namespace: .metadata.namespace } ]'
-  filter: '{ mayOpenBlueprints: (((.root // []) | length) > 0) }'
+    {{/* The blueprints themselves, read as blueprints-cards reads them: when that read is refused or fails, the
+         Blueprints page would show the person nothing either, so the link is left out. Only the failure is used. */}}
+    - name: compdefs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      continueOnError: true
+      errorKey: compdefsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: '[ .items[]? | { n: .metadata.name } ]'
+  filter: '{ mayOpenBlueprints: ((((.root // []) | length) > 0) and ((.compdefsError // null) == null)) }'
