@@ -90,63 +90,40 @@ spec:
   # A Kyverno outage must never block a CRD write.
   failurePolicy: Ignore
   webhookTimeoutSeconds: 10
+  # Fire on a CRD that is CREATED or whose `spec` CHANGES, not on a write that changes nothing: the apiserver evaluates
+  # this before it calls Kyverno, so an unchanged write never reaches it and queues no request (measured: five CRDs
+  # rewritten once a minute by another controller were five full recomputations a minute). A policy change evaluates
+  # the same expression with no operation and an empty old object, so it passes there (the `!= 'UPDATE'` arm).
+  webhookConfiguration:
+    matchConditions:
+      - name: crd-created-or-spec-changed
+        expression: "request.operation != 'UPDATE' || object.spec != oldObject.spec"
   rules:
+    # CRD events: one request for each CRD that is created or whose spec changes. NO re-run on a policy change (that
+    # would queue one request for every CRD there is, each computing the same role: 352 were still pending two minutes
+    # later on a 425-CRD cluster). The CRD that carries the policy's own kind is left to the second rule, so a change of
+    # it does not queue twice.
     - name: admins-read-rules
       match:
         any:
-          # No `operations`: Kyverno's re-run on a policy change evaluates the match with no operation, and a match that
-          # names operations would not fire then. The default (create and update) is what a new group needs; a deleted
-          # CRD's group stays listed until the next CRD event (a role naming a group nobody serves grants nothing).
+          # No `operations`: see the second rule.
           - resources:
               kinds: [CustomResourceDefinition]
-      context:
-        # core group: names of the /api/v1 resources, no subresource (`pods/exec`), nothing in the deny-list, readable.
-        - name: coreResources
-          apiCall:
-            urlPath: /api/v1
-            jmesPath: |-
-              resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list')) && !contains(`{{ $denyCore | toJson }}`, name)].name | sort(@)
-        # every version of every other group the cluster serves, minus the deny-list: [{groupVersion: "<group>/<version>"}].
-        - name: servedGroupVersions
-          apiCall:
-            urlPath: /apis
-            jmesPath: |-
-              groups[?!contains(`{{ $denyGroups | toJson }}`, name)].versions[].{groupVersion: groupVersion} | sort_by(@, &groupVersion)
-      mutate:
-        mutateExistingOnPolicyUpdate: true
-        targets:
-          - apiVersion: rbac.authorization.k8s.io/v1
-            kind: ClusterRole
-            name: {{ $role }}
-        # One update of the role: the first step REPLACES the rules with the core rule, each later step appends one group version.
-        foreach:
-          - list: "`[1]`"
-            patchesJson6902: |-
-              - op: add
-                path: /rules
-                value:
-                  - apiGroups: [""]
-                    resources: {{ "{{" }} coreResources {{ "}}" }}
-                    verbs: [get, list, watch]
-          - list: servedGroupVersions
-            context:
-              # that group version's resources: top-level only (no subresource, so no `pods/exec`-like get), readable.
-              - name: groupResources
-                apiCall:
-                  urlPath: "/apis/{{ "{{" }} element.groupVersion {{ "}}" }}"
-                  jmesPath: |-
-                    resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list'))].name | sort(@)
-                  default: []
-            preconditions:
-              all:
-                - key: "{{ "{{" }} length(groupResources) {{ "}}" }}"
-                  operator: GreaterThan
-                  value: 0
-            patchesJson6902: |-
-              - op: add
-                path: /rules/-
-                value:
-                  apiGroups: ["{{ "{{" }} split(element.groupVersion, '/')[0] {{ "}}" }}"]
-                  resources: {{ "{{" }} groupResources {{ "}}" }}
-                  verbs: [get, list, watch]
+      exclude:
+        any:
+          - resources:
+              names: [clusterpolicies.kyverno.io]
+      {{- include "portal.adminsRead.rule" (dict "role" $role "denyCore" $denyCore "denyGroups" $denyGroups "rerun" "false") | nindent 6 }}
+    # Policy changes: Kyverno re-runs a mutate-existing rule once for each resource the rule matches, so this one
+    # matches exactly one CRD, `clusterpolicies.kyverno.io`, which exists wherever this policy runs. One request per
+    # policy change. No `operations`: the re-run evaluates the match with none and a match that names operations would
+    # not fire then. A deleted CRD's group stays listed until the next CRD event (a role naming a group nobody serves
+    # grants nothing).
+    - name: admins-read-on-policy-change
+      match:
+        any:
+          - resources:
+              kinds: [CustomResourceDefinition]
+              names: [clusterpolicies.kyverno.io]
+      {{- include "portal.adminsRead.rule" (dict "role" $role "denyCore" $denyCore "denyGroups" $denyGroups "rerun" "true") | nindent 6 }}
 {{- end }}
