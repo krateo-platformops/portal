@@ -41,8 +41,8 @@ spec:
       secondaryTextKeyField: stateTextKey
       subPrimaryText: '{category}'
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
-      subSecondaryTextKeyField: footerKey
-      subSecondaryTextParamsField: footerParams
+      subSecondaryTextKeyField: openedLineKey
+      subSecondaryTextParamsField: openedLineParams
       description: '{cause}'
       cardCta: Open incident
       cardCtaKey: app.incidents.cards.open

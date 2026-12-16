@@ -161,8 +161,9 @@ spec:
             fromAlert: (if $place == null then "" else " · " + ($place | nth) + " from this alert" end),
             # The footer as a catalog message (the viewer's language): "Opened {when}" or, with a place, "Opened {when} · {n} from this alert"
             # (the ordinal is the message's own selectordinal). `when` is a Listy time token the browser writes ("5 minutes ago", in the viewer's zone).
-            footerKey: (if $place == null then "app.incidents.cards.opened-ago" else "app.incidents.cards.opened-nth" end),
-            footerParams: { when: ("{ago:" + $at + "}"), n: ($place // 0) },
+            # Named openedLine…, not footer…: the frontend reads any <translatable field>Key/Params in a widget's data (footer is one) as the key of that field, and would take these away from the row.
+            openedLineKey: (if $place == null then "app.incidents.cards.opened-ago" else "app.incidents.cards.opened-nth" end),
+            openedLineParams: { when: ("{ago:" + $at + "}"), n: ($place // 0) },
             # Severity (status.severity: Critical, High, Medium or Low, written by alert-provider >= 0.2.94 at open). An incident
             # without it (every incident opened before that, and any from an Alert that carries none) is "Not set", said as such:
             # it is never read as Low. severityKey names the catalog entry of the word shown.
