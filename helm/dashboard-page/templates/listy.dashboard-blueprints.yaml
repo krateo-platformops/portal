@@ -11,6 +11,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  identityContext: [username]
   apiRef:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}

@@ -30,7 +30,7 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
   | (if $phase == "ready" then (if (any($rolls[]?; .ro.address.open == true)) then "finish" else "process" end) else "wait" end) as $s4
   | (if $owned == 0 then "process" else "finish" end) as $s1
   | (if $owned == 0 then "wait" else "finish" end) as $s2
-  | [ guideStep(1; "you"; ($s1 == "process"); "Choose a blueprint"; "app.dashboard.guide-default.step1-title"; "Pick one of the blueprints below."; "app.dashboard.guide-default.step1-desc"; $s1),
+  | [ guideStep(1; "you"; ($s1 == "process"); "Choose a blueprint"; "app.dashboard.guide-default.step1-title"; "Pick a blueprint shared with you."; "app.dashboard.guide-default.step1-desc"; $s1),
       guideStep(2; "you"; ($s2 == "process"); "Fill in its values"; "app.dashboard.guide-default.step2-title"; "A short form. Every field says what it does."; "app.dashboard.guide-default.step2-desc"; $s2),
       guideStep(3; "platform"; ($s3 == "process"); "Krateo creates it"; "app.dashboard.guide-default.step3-title"; "Usually 1–3 minutes. You can watch it here."; "app.dashboard.guide-default.step3-desc"; $s3),
       guideStep(4; "you"; ($s4 == "process"); "Open it"; "app.dashboard.guide-default.step4-title"; "Its address and details appear when it is ready."; "app.dashboard.guide-default.step4-desc"; $s4) ] as $items
@@ -40,7 +40,7 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
        elif $phase == "creating" then { title: "Krateo is creating your composition", titleKey: "app.dashboard.guide-default.title-creating",
           intro: "It usually takes 1–3 minutes. You can watch it here.", introKey: "app.dashboard.guide-default.intro-creating" }
        elif $phase == "failed" then { title: "Your composition needs attention", titleKey: "app.dashboard.guide-default.title-failed",
-          intro: "Creation stopped. Its page says why.", introKey: "app.dashboard.guide-default.intro-failed" }
+          intro: "The install failed. Krateo keeps trying.", introKey: "app.dashboard.guide-default.intro-failed" }
        else { title: "You’re set up", titleKey: "app.dashboard.guide-default.title-ready",
           intro: "Your first composition is ready. Hide this guide whenever you like.", introKey: "app.dashboard.guide-default.intro-ready" } end);
 {{- end -}}
