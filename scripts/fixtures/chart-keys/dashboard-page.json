@@ -70,7 +70,18 @@
       "app.dashboard.needs.chip-all",
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
-      "app.dashboard.needs.chip-warning"
+      "app.dashboard.needs.chip-warning",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"

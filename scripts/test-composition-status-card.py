@@ -232,9 +232,9 @@ def main():
     # `percent` and nothing else: no second count, no description (the resources that are not ready are the list under the steps).
     T = '2026-12-03T10:12:00Z'
     got = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 12, 'total': 14}, 'lagging': LAG}})
-    check('steps: three steps, titles only, the third carries the share (12 of 14 is 85) and no count text',
-          ([(i['title'], i['status']) for i in got], got[2].get('percent'), [('time' in g or 'description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got]),
-          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], 85, [False] * 3))
+    check('steps: three steps, titles only, no percent yet (the Steps field is not in a released frontend-crd; the list under the steps says what is not ready) and no count text',
+          ([(i['title'], i['status']) for i in got], 'percent' in got[2], [('time' in g or 'description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got]),
+          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], False, [False] * 3))
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': None}})
     check('steps: counts not known: Ready has no share, never 0 of M', ('percent' in got[2], got[2]['title']), (False, 'Ready'))
     INSTALLING = [dict(STAGES[0]), dict(STAGES[1], state='current'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
