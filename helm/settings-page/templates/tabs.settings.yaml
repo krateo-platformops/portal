@@ -1,4 +1,4 @@
-{{/* Settings → the two tabs. "Users" is what the page held before, unchanged; "Platform" is the */}}
+{{/* Settings → the tabs (Users, Platform, Marketplace). "Users" is what the page held before, unchanged; "Platform" is the */}}
 {{/* tenant Theme (editable) and what was set at install time (read-only). `?tab=platform` opens the */}}
 {{/* second (the tab is page state: switching refetches nothing). */}}
 kind: Tabs
@@ -19,6 +19,9 @@ spec:
     - label: Platform
       labelKey: app.settings.tabs.platform
       resourceRefId: settings-tab-platform
+    - label: Marketplace
+      labelKey: app.settings.tabs.marketplace
+      resourceRefId: settings-tab-marketplace
   resourcesRefs:
     items:
     - id: settings-tab-users
@@ -30,6 +33,12 @@ spec:
     - id: settings-tab-platform
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: settings-tab-platform
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: settings-tab-marketplace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-tab-marketplace
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
