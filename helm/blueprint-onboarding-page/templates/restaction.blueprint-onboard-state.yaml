@@ -295,7 +295,7 @@ spec:
     | (if $svcErr != "" then $svcErr else failedSay(.resolveError; "The chart service") end) as $err
     | (($r.digest // "") | str) as $digest
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
-    | ((($r.metadata // {}).annotations // $r.annotations // {}) | if type == "object" then . else {} end) as $ann
+    | ((($r.metadata // {}).annotations // {}) | if type == "object" then . else {} end) as $ann
     | ($ann["krateo.io/metering"] // null) as $metRaw
     | (if $metRaw == null or $metRaw == "adapter" or $metRaw == "host" then "" else "The chart's krateo.io/metering annotation must be adapter or host." end) as $metErr
     | (usageRefusal($vals)) as $useErr
