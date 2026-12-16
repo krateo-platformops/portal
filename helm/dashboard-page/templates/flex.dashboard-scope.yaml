@@ -1,6 +1,6 @@
-{{/* "WHAT YOU CAN DO HERE": where a person's compositions live and what is not theirs to change. The namespace is the one(s) they may create
-     in (restaction.createable-blueprints), never a guess. */}}
-kind: Card
+{{/* "WHAT YOU CAN DO HERE" as plain lines of text under the help card, not a card of its own: what the caller may create and where (read from the blueprints
+     they can create from, restaction.createable-blueprints, never a guess), and that the rest is their platform team's. */}}
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: dashboard-scope
@@ -14,10 +14,9 @@ spec:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: What you can do here
-    titleKey: app.dashboard.first-visit.scope-title
-    titleVariant: eyebrow
-    variant: outlined
+    vertical: false
+    wrap: true
+    gap: small
     allowedResources:
     - paragraphs
     items:

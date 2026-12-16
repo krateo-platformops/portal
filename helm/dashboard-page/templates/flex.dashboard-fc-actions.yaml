@@ -1,4 +1,4 @@
-{{/* The card's actions, by phase: Ready with an address that opens, the address button first; then the composition's page; and Agentiko's question while it is being created or has stopped. */}}
+{{/* The card's actions, by phase: the composition's page; and Agentiko's question while it is being created or has stopped. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -21,24 +21,12 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (.first.ro.address // null) as $a | (if $c == "ready" and ($a.open // false) then [ { resourceRefId: (if (($a.label // "Open") == "Open") then "dashboard-fc-open-address" else "dashboard-fc-open-address-labelled" end) } ] else [] end) + [ { resourceRefId: "dashboard-fc-open" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-ask-creating" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-ask-failed" } ] else [] end) }'
+    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-open" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-ask-creating" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-ask-failed" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: dashboard-fc-open
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-open
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: dashboard-fc-open-address
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-fc-open-address
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: dashboard-fc-open-address-labelled
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-fc-open-address-labelled
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

@@ -39,9 +39,9 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
     + (if $phase == "first" then { title: "Create your first composition", titleKey: "app.dashboard.guide-default.title-first",
           intro: "A composition is one running service, such as a database or a web app, made from a blueprint your platform team shares with you. It takes four steps and about five minutes.", introKey: "app.dashboard.guide-default.intro-first" }
        elif $phase == "creating" then { title: "Krateo is creating your composition", titleKey: "app.dashboard.guide-default.title-creating",
-          intro: "It usually takes 1–3 minutes. You can watch it here.", introKey: "app.dashboard.guide-default.intro-creating" }
+          intro: "", introKey: "" }
        elif $phase == "failed" then { title: "Your composition needs attention", titleKey: "app.dashboard.guide-default.title-failed",
-          intro: "The install failed. Krateo keeps trying.", introKey: "app.dashboard.guide-default.intro-failed" }
+          intro: "Creation keeps failing. The reason is below.", introKey: "app.dashboard.guide-default.intro-failed" }
        else { title: "You’re set up", titleKey: "app.dashboard.guide-default.title-ready",
           intro: "Your first composition is ready. Hide this guide whenever you like.", introKey: "app.dashboard.guide-default.intro-ready" } end);
 {{- end -}}
