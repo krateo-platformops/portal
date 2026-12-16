@@ -1,0 +1,32 @@
+{{/* card.blueprint-detail-compositions: the health roll-up over the compositions, one bar before the list: the share that
+     is Ready, in the colour of the worst state present (red failing, orange converging, green all Ready), with its words
+     beside it. Mounted only when the compositions were read and there is at least one, so no bar says 0% of nothing. */}}
+kind: Progress
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-compositions-rollup
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    percent: 0
+    type: line
+    size: small
+    showInfo: false
+    strokeColor: green
+    label: Ready compositions
+    labelKey: app.blueprints.detail.rollup-label
+  widgetDataTemplate:
+    - forPath: percent
+      expression: '${ .rollup.percent // 0 }'
+    - forPath: strokeColor
+      expression: '${ .rollup.color // "green" }'
+    - forPath: labelParams
+      expression: '${ .rollup.labelParams // {} }'
+  resourcesRefs:
+    items: []

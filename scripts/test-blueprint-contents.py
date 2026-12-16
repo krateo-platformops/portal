@@ -274,7 +274,7 @@ def main():
     prog = by[('RESTAction', 'blueprint-detail')]['spec']['filter']
     card = by[('Card', 'card-blueprint-detail-contents')]
     items_prog = expr(card, 'items')
-    col_prog = expr(by[('Flex', 'blueprint-detail-col-right')], 'items')
+    col_prog = expr(by[('Flex', 'blueprint-detail-col-left')], 'items')
     bad = []
 
     def check(label, got, want):
@@ -321,11 +321,9 @@ def main():
     none = detail(prog, None)['contents']
     check('none: older core-provider', (none['state'], none['title'], none['extra']), ('none', 'Contents not available.', '—'))
 
-    check('column: the card leads, for a reader who may not update',
-          [i['resourceRefId'] for i in jq(col_prog, {'may': {'update': False}})], ['card-blueprint-detail-contents'])
-    check('column: then the update card',
-          [i['resourceRefId'] for i in jq(col_prog, {'may': {'update': True}, 'availableVersions': ['0.3.0'], 'currentVersion': '0.3.0'})],
-          ['card-blueprint-detail-contents', 'card-blueprint-detail-update'])
+    # BPD-1 moved the card to the left column (the approved board): it leads the column for every reader, update rights do not matter.
+    check('column: the card is in the left column, ahead of the compositions',
+          [i['resourceRefId'] for i in jq(col_prog, {})][:2], ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
 
     # The marketplace page: the same states, "Known once installed" before it is, and an honest
     # "not known here" when the installed blueprints could not be read.
