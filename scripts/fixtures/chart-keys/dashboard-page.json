@@ -24,7 +24,6 @@
     "Listy/dashboard-since-list dataSource": [
       "app.dashboard.since.incidents-cleared",
       "app.dashboard.since.incidents-new",
-      "app.dashboard.since.nothing",
       "app.dashboard.since.proposals-decided",
       "app.dashboard.since.proposals-new"
     ],

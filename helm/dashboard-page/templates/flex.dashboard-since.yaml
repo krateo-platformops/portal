@@ -19,12 +19,14 @@ spec:
     allowedResources:
     - paragraphs
     - listies
-    vertical: true
+    vertical: false
+    wrap: true
+    align: center
     gap: small
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (.state == "refused" or .state == "unreadable") then [ { resourceRefId: "dashboard-since-note" } ] elif (.since // null) == null then [] elif ((.since.incidents // null) == null and (.since.proposals // null) == null) then [] else [ { resourceRefId: "dashboard-since-title" }, { resourceRefId: "dashboard-since-list" } ] end }'
+    expression: '${ (.since // null) as $s | if (.state == "refused" or .state == "unreadable") then [ { resourceRefId: "dashboard-since-note" } ] elif $s == null then [] elif (($s.incidents.new // 0) + ($s.incidents.cleared // 0) + ($s.proposals.new // 0) + ($s.proposals.decided // 0)) == 0 then [] else [ { resourceRefId: "dashboard-since-title" }, { resourceRefId: "dashboard-since-list" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-since-note

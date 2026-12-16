@@ -133,8 +133,11 @@ def main():
     check('each sentence by catalog key with its count; the literal beside it', [(r['descriptionKey'], r['descriptionParams']['count'], r['description']) for r in rows], [
         ('app.dashboard.since.incidents-new', 1, '1 new incident'), ('app.dashboard.since.proposals-new', 1, '1 proposal arrived'),
         ('app.dashboard.since.incidents-cleared', 1, '1 incident cleared'), ('app.dashboard.since.proposals-decided', 1, '1 proposal decided')])
+    check('each part is a link to its page', [r['href'] for r in rows], ['/incidents', '/reviews', '/incidents', '/reviews'])
+    flex = widget('Flex', 'dashboard-since', o)
+    check('one line that wraps: horizontal, wrapping, the parts as chips', (flex.get('vertical'), flex.get('wrap')), (False, True))
     quiet = run(inc=[{'at': T0, 'cleared': ''}], prop=[])
-    check('nothing new, but the types were read: it says so', [(r['descriptionKey']) for r in widget('Listy', 'dashboard-since-list', quiet)['dataSource']], ['app.dashboard.since.nothing'])
+    check('nothing new, but the types were read: nothing is drawn at all, no empty space', items(quiet), [])
     t = widget('Paragraph', 'dashboard-since-title', o)
     check('the title takes the instant as a time token the browser writes', (t['textKey'], t['textParams']), ('app.dashboard.since.title', {'when': '{moment:' + T0 + '}'}))
     check('the note by key', [widget('Paragraph', 'dashboard-since-note', run(cm=False, err={'code': c}))['textKey'] for c in (403, 500)], ['app.dashboard.since.refused', 'app.dashboard.since.unreadable'])
