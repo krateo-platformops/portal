@@ -38,6 +38,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.alerts.detail.ask-agentiko
     intent: agentiko
+    type: default
     {{/* middle — matches the Edit/Delete buttons it now sits beside in the pagehead action cluster. */}}
     size: middle
     clickActionId: investigate

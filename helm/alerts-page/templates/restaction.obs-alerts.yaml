@@ -170,18 +170,18 @@ spec:
                                                          OutsideHomeNamespace: " · other namespace" }[.opens.reason // ""] // "")
             else "—" end)
         | del(.opens)
+        # The check window is already in the card's text line ("above 5 in 5 minutes"), so the footer is the state and its date only: it fits a phone.
         | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since {moment:" + (.stateSinceUtc | isoof) + "}" else "since: unknown" end)
                     elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since {moment:" + (.okSince | utcstamp | isoof) + "}"
                     else "" end) as $s
-                   | ([ $s, (if .interval != "" then "every " + .interval else empty end) ] | map(select(. != "")) | join(" · ")))
+                   | $s)
         # The card's words as catalog messages (the literal is the English fallback beside each): the state, the footer, the mark's tooltip.
         | .tag = .stateLabel | .tagKey = "app.alerts.cards.state" | .tagParams = { state: (.stateKey | gsub("-"; "_")), paused: (.paused | tostring) }
         | .detail = .foot | .detailKey = "app.alerts.cards.foot"
         | .detailParams = { since_kind: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "alert" else "unknown" end)
                                          elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "ok" else "none" end),
                             since: (if .stateKey == "alert" then (.stateSinceUtc | isoof) elif .stateKey == "ok" then (.okSince | utcstamp | isoof) else "" end),
-                            sep: (if .foot != "" and .interval != "" and (.foot | startswith("every") | not) then "yes" else "no" end),
-                            interval: (if .interval == "" then "none" else .interval end) }
+                            sep: "no", interval: "none" }
         | .tooltip = (if (.openIncidents // 0) == 1 then "1 unresolved incident" elif (.openIncidents // 0) > 1 then (.openIncidents | tostring) + " unresolved incidents" else "" end)
         | (if (.openIncidents // 0) > 0 then (.tooltipKey = "app.alerts.cards.unresolved" | .tooltipParams = { count: .openIncidents }) else . end)
         | .incidentIcon = (if (.openIncidents // 0) > 0 then "fa-triangle-exclamation" else "" end)

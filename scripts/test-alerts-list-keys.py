@@ -124,9 +124,9 @@ def main():
         f.append('a tag param holds a hyphen: it is a select key')
     if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or r3['tagParams'] != {'state': 'pending', 'paused': 'true'}:
         f.append(f'card state: {r1["tagParams"]}, {r3["tagParams"]}')
-    if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != '5m' or r1['detailParams']['sep'] != 'yes':
+    if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != 'none' or r1['detailParams']['sep'] != 'no':
         f.append(f'card footer: {r1["detailParams"]}')
-    if r3['detailParams']['since_kind'] != 'none' or r3['detailParams']['sep'] != 'no' or r3['detailParams']['interval'] != '1h':
+    if r3['detailParams']['since_kind'] != 'none' or r3['detailParams']['sep'] != 'no' or r3['detailParams']['interval'] != 'none':
         f.append(f'a footer with no state time: {r3["detailParams"]}')
     if r1.get('tooltipKey') != 'app.alerts.cards.unresolved' or r1['tooltipParams'] != {'count': 2}:
         f.append(f'card tooltip: {r1.get("tooltipKey")}')

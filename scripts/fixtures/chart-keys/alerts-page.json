@@ -188,9 +188,6 @@
       "disabledReason": "app.alerts.header.new-denied",
       "label": "app.alerts.header.new"
     },
-    "Card/alert-create-form-card": {
-      "title": "app.alerts.create.configuration-title"
-    },
     "Card/alert-detail-details-card": {
       "title": "app.alerts.detail.details-title"
     },

@@ -9,7 +9,7 @@ Checked over the chart as rendered:
   1. THE PREVIEW is on the create form, keyed, and uses only the form's own fields (where, thresholdType, threshold, interval);
      its comparison words are the detail page's (alert-detail's "Fires when"), for every thresholdType the detail page knows, so
      the form and the page never say two things about one rule.
-  2. THE DRAFTS BUTTON counts the key the form saves under: alert-draft-owner's draftOwner equals alert-formdef's initialValues.__owner
+  2. THE DRAFTS BUTTON counts the key the form saves under: the Button's owner expression equals alert-formdef's initialValues.__owner
      for the same username (also an odd one, and none), the Button declares identityContext username and reads it, and sits in the
      header before New alert.
 ALERTS_CHART=<origin/main's chart> is the control: it fails there.
@@ -115,21 +115,20 @@ def main():
             f.append(f'preview says {sel.get(tt)!r} for {tt}, the detail page says {w!r}')
 
     # 2. The drafts Button.
-    ra = get(docs, 'RESTAction', 'alert-draft-owner')['spec']['filter']
     formdef = get(docs, 'RESTAction', 'alert-formdef')['spec']['filter']
+    b = get(docs, 'Button', 'alerts-drafts')['spec']
+    t = {x['forPath']: template(x['expression']) for x in b.get('widgetDataTemplate') or []}
     for user in ('ada', 'ada@example.com', 'CN=Ada Admin/O=x', None):
         data = {} if user is None else {'username': user}
-        got = jq(ra, data).get('draftOwner')
+        got = jq('{ o: ' + (t.get('drafts.owner') or 'null') + ' }', data).get('o')
         want = jq(formdef, dict({'crd': {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'type': 'object'}}}}}]}}}, **data)).get('initialValues', {}).get('__owner')
         if got != want or not got:
-            f.append(f'draftOwner for {user!r}: {got!r}, the form saves under {want!r}')
-    b = get(docs, 'Button', 'alerts-drafts')['spec']
-    if b.get('identityContext') != ['username'] or b.get('apiRef', {}).get('name') != 'alert-draft-owner':
-        f.append(f'drafts Button: identityContext {b.get("identityContext")}, apiRef {b.get("apiRef")}')
-    t = {x['forPath']: template(x['expression']) for x in b.get('widgetDataTemplate') or []}
+            f.append(f'drafts owner for {user!r}: {got!r}, the form saves under {want!r}')
+    if b.get('identityContext') != ['username'] or b.get('apiRef'):
+        f.append(f'drafts Button: identityContext {b.get("identityContext")}, apiRef {b.get("apiRef")} (the key is a name: it needs no read)')
     d = b['widgetData'].get('drafts') or {}
-    if (t.get('drafts.owner') or '').strip() != '.draftOwner' or d.get('catalogKey') != 'app.alerts.header.drafts' or '{count}' not in d.get('label', ''):
-        f.append(f'drafts Button: owner {t.get("drafts.owner")!r}, drafts {d}')
+    if d.get('catalogKey') != 'app.alerts.header.drafts' or '{count}' not in d.get('label', ''):
+        f.append(f'drafts Button: drafts {d}')
     header = [i['resourceRefId'] for i in get(docs, 'PageHeader', 'alerts-page-header')['spec']['widgetData']['items']]
     if header[-2:] != ['alerts-drafts', 'alerts-new']:
         f.append(f'header items: {header}')

@@ -316,7 +316,7 @@ def check_cards():
                                ('empty', '', 'since: unknown'),
                                ('absent', ABSENT, 'since: unknown')):
         foot = card_foot([alert('a', 'ALERT', since=since, observed=obs)])
-        expect(f, f'stateSince {label}', foot, want + ' · every 5m')
+        expect(f, f'stateSince {label}', foot, want + '')
         expect(f, f'stateSince {label}: never the last observation', '08:22' in foot, False)
     row = resolve({}, [alert('a', 'ALERT', since='2026-11-13T21:05:07Z')], incidents=[])['rows'][0]
     expect(f, 'the RA keeps the raw value and its UTC form', (row['stateSince'], row['stateSinceUtc']), ('2026-11-13T21:05:07Z', '2026-11-13 21:05 UTC'))

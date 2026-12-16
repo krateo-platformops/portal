@@ -11,9 +11,6 @@ metadata:
 spec:
   keyExtras: [service]
   widgetData:
-    title: Configuration
-    titleKey: app.alerts.create.configuration-title
-    titleVariant: eyebrow
     variant: outlined
     items:
       - resourceRefId: alert-create-form
