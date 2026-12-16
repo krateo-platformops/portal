@@ -226,6 +226,40 @@ def check_audit_trail_is_on_audit_page():
     return f
 
 
+def check_result_page_after_add_user():
+    """After a successful Add user the form navigates to /settings/users/created/{username}: a page that reads the User AS THE CALLER (so it
+    survives a reload), says only what it can see, shows no password, and says plainly when the caller may not read the User."""
+    f = []
+    out = tbi.resolve(CHART, 'settings-user-created', {'user': user('new-person')}, {'username': 'new-person'})
+    expect(f, 'a readable user is found, by display name', (out['state'], out['name'], out['titleKey']), ('found', 'new-person', 'app.settings.user-created.title'))
+    named = user('new-person'); named['spec']['displayName'] = 'New Person'
+    expect(f, 'with their display name', tbi.resolve(CHART, 'settings-user-created', {'user': named}, {'username': 'new-person'})['name'], 'New Person')
+    ra = CHART.get('RESTAction', 'settings-user-created')
+    for label, err, want in (('forbidden', {'code': 403, 'reason': 'Forbidden', 'message': 'users is forbidden: SECRET-TEXT'}, 'forbidden'),
+                             ('missing', {'code': 404, 'reason': 'NotFound'}, 'missing'), ('anything else', {'code': 500}, 'unread'), ('no code at all', 'oops', 'unread')):
+        got = tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'userError': err})
+        expect(f, f'{label}: {want}, and the error text never leaves the RESTAction', (got['state'], 'SECRET-TEXT' in str(got)), (want, False))
+    expect(f, 'a user the list returns under another name is not the one asked for', tbi.jq(ra['spec']['filter'], {'username': 'a', 'user': user('b')})['state'], 'unread')
+    path = ra['spec']['api'][0]['path'].strip()[2:-1]   # the jq inside ${ ... }
+    expect(f, 'the name goes into the path only if it is a Kubernetes name', [tbi.jq(path, {'username': n}) for n in ('ok-name', 'a/../b', 'X', '')],
+           [f'/apis/basic.authn.krateo.io/v1alpha1/namespaces/{NS}/users/{n}' for n in ('ok-name', 'invalid-name', 'invalid-name', 'invalid-name')])
+    expect(f, 'nothing here reads a Secret', 'secret' in str(ra['spec']['api']).lower(), False)
+    form = CHART.get('Form', 'settings-user-create')['spec']['widgetData']['actions']['rest']
+    expect(f, 'both create actions navigate to the result page by the form\'s username', [a.get('onSuccessNavigateTo') for a in form], ['/settings/users/created/${username}'] * 2)
+    page = CHART.get('Flex', 'page-settings-user-created')
+    expect(f, 'the page is routed by the username', page['metadata']['annotations']['krateo.io/nav-path'], '/settings/users/created/{username}')
+    for state, items, give in (('found', ['settings-user-created-give-access', 'settings-user-created-add-another'], True), ('forbidden', ['settings-user-created-give-access', 'settings-user-created-add-another'], True),
+                               ('missing', ['settings-user-created-add-another'], False)):
+        o = {'username': 'new-person', 'state': state, 'name': 'New Person', 'titleKey': 'app.settings.user-created.title', 'subtitleKey': 'app.settings.user-created.next'}
+        w = tbi.resolved_widget(CHART, 'Flex', 'settings-user-created-actions', o, {'username': 'new-person'}, f'created actions ({state})')['spec']['widgetData']
+        expect(f, f'{state}: the actions offered', [i['resourceRefId'] for i in w['items']], items)
+        tbi.resolved_widget(CHART, 'PageHeader', 'settings-user-created-header', o, {'username': 'new-person'}, f'created header ({state})')
+    b = tbi.resolved_widget(CHART, 'Button', 'settings-user-created-give-access', {'username': 'new-person'}, {'username': 'new-person'}, 'give access')['spec']['widgetData']
+    expect(f, 'Give access is the one primary and goes to the person\'s access page', (b['type'], b['actions']['navigate'][0]['path']), ('primary', '/settings/access/new-person'))
+    expect(f, 'Add another is not primary (one primary per page)', CHART.get('Button', 'settings-user-created-add-another')['spec']['widgetData']['type'], 'default')
+    return f
+
+
 def check_columns_have_floors_not_fixed_widths():
     """Fixed pixel widths (320/180/190, 690px together) pushed every column but User out of sight on a phone. A floor
     (`minWidth`) keeps a column readable and lets the others flex."""
@@ -244,7 +278,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
-          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation]
+          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation, check_result_page_after_add_user]
 
 
 def main():

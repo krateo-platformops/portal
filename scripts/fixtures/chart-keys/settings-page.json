@@ -1,5 +1,21 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "PageHeader/settings-user-created-header subtitle",
+    "PageHeader/settings-user-created-header title"
+  ],
+  "emitted": {
+    "RESTAction/settings-user-created": [
+      "app.settings.user-created.forbidden",
+      "app.settings.user-created.missing",
+      "app.settings.user-created.next",
+      "app.settings.user-created.title",
+      "app.settings.user-created.title-forbidden",
+      "app.settings.user-created.title-missing",
+      "app.settings.user-created.title-unread",
+      "app.settings.user-created.unread"
+    ]
+  },
   "fields": {
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",
@@ -29,6 +45,12 @@
     },
     "Button/settings-user-create-cta": {
       "label": "app.settings.users.add"
+    },
+    "Button/settings-user-created-add-another": {
+      "label": "app.settings.user-created.add-another"
+    },
+    "Button/settings-user-created-give-access": {
+      "label": "app.settings.user-created.give-access"
     },
     "Card/access-grant-card": {
       "title": "app.settings.access-grant.title"
@@ -214,6 +236,10 @@
     "PageHeader/settings-user-create-page-header": {
       "subtitle": "app.settings.user-create.subtitle",
       "title": "app.settings.users.add"
+    },
+    "PageHeader/settings-user-created-header": {
+      "subtitle": [],
+      "title": []
     },
     "Paragraph/settings-language-intro": {
       "text": [

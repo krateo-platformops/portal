@@ -126,6 +126,7 @@ spec:
           successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
           errorMessageKey: app.settings.user-create.error
+          onSuccessNavigateTo: '/settings/users/created/${username}'
           loading:
             display: true
           ops: &createOps
@@ -176,6 +177,7 @@ spec:
           successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
           errorMessageKey: app.settings.user-create.error
+          onSuccessNavigateTo: '/settings/users/created/${username}'
           loading:
             display: true
           confirmation:

@@ -1,0 +1,32 @@
+{{/* The result of Add user: reads the one User the form just created, AS THE CALLER, so the page survives a reload and says only what it */}}
+{{/* can see. It never reads or shows the password (the Secret is not read: lint-ra-secrets.py). The route is /settings/users/created/{username}. */}}
+{{/* */}}
+{{/* state: found (the caller can read the User), forbidden (the caller may not read users: the User may well exist), missing (no such */}}
+{{/* User: deleted since, or a wrong address) or unread (anything else). The error text itself never leaves the RESTAction. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-user-created
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: user
+      {{/* The name goes into a path, so only a Kubernetes name reaches it; anything else asks for a name that cannot exist. */}}
+      path: ${ "/apis/basic.authn.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/users/" + (.username | if type == "string" and test("^[a-z0-9]([-a-z0-9.]{0,61}[a-z0-9])?$") then . else "invalid-name" end) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: userError
+  filter: >
+    ((.username // "") | tostring) as $n
+    | ((.user | objects | select((.metadata.name // "") == $n)) // null) as $u
+    | (.userError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end) as $code
+    | (if $u != null then "found" elif $code == 403 then "forbidden" elif $code == 404 then "missing" else "unread" end) as $state
+    | { username: $n,
+        state: $state,
+        name: (if $u != null and (($u.spec.displayName // "") | length) > 0 then $u.spec.displayName else $n end),
+        titleKey: ({ found: "app.settings.user-created.title", forbidden: "app.settings.user-created.title-forbidden", missing: "app.settings.user-created.title-missing" }[$state] // "app.settings.user-created.title-unread"),
+        subtitleKey: ({ found: "app.settings.user-created.next", forbidden: "app.settings.user-created.forbidden", missing: "app.settings.user-created.missing" }[$state] // "app.settings.user-created.unread") }
