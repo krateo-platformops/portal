@@ -395,7 +395,7 @@ spec:
       message: "marketplace.krateo.io/created-by records who added the registry and cannot be changed."
 {{- end }}
 ---
-{{/* (Where the API server has ValidatingAdmissionPolicy, marketplace-registries.native-guards.yaml enforces this and the immutability above instead, and these two are not rendered.) */}}
+{{/* (Where the API server has ValidatingAdmissionPolicy, marketplace-registries.native-guards.yaml enforces this and the immutability above instead, and these two are not rendered. THIS fallback is the weaker one: Kyverno has no authorizer, so the fetcher's own CronJob, by name, is let through for anyone who may write it; the native rule asks for the right to list Secrets in the credentials namespace.) */}}
 {{/* THE FETCHER'S SERVICE ACCOUNT IS NOT FOR ANYONE TO USE. Whoever can create a Job or a Pod that names marketplace-registry-fetcher runs code as it: it can write the */}}
 {{/* registries' status and the shared index ConfigMap, and (in this namespace) whatever the namespace's own grants give it. Only the CronJob controller, the Job */}}
 {{/* controller (the pods of those Jobs) and Kyverno's background controller (the generated Jobs) may create one; a CronJob naming it must be the fetcher's own. */}}
@@ -441,9 +441,8 @@ spec:
               : (has(object.spec.jobTemplate.spec.template.spec.serviceAccountName) ? object.spec.jobTemplate.spec.template.spec.serviceAccountName : (has(object.spec.jobTemplate.spec.template.spec.serviceAccount) ? object.spec.jobTemplate.spec.template.spec.serviceAccount : "")))) == "marketplace-registry-fetcher"
   validations:
     - expression: >-
-        request.userInfo.username in [{{ range $i, $u := $users }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]
-          || (object.kind == "CronJob" && object.metadata.name == "marketplace-registry-fetch"
-              && ("system:masters" in request.userInfo.groups || request.userInfo.username in [{{ range $i, $u := ($g.deployerUsers | default list) }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]))
+        (object.kind == "CronJob" && object.metadata.name == "marketplace-registry-fetch")
+          || request.userInfo.username in [{{ range $i, $u := $users }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]
       message: "The service account marketplace-registry-fetcher belongs to the Marketplace registry fetcher: only the Job and CronJob controllers and Kyverno's background controller may create a Job or Pod that uses it."
 {{- end }}
 {{- range $kind := list "registry" "probe" }}

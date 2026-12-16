@@ -6,13 +6,14 @@
 {{- $ns := .Release.Namespace }}
 {{- $g := (($r.kyverno).fetcherGuard | default dict) }}
 {{- $users := $g.allowedUsers | default (list "system:serviceaccount:kube-system:cronjob-controller" "system:serviceaccount:kube-system:job-controller" (printf "system:serviceaccount:%s:%s" ((($r.kyverno).serviceAccount).namespace | default "kyverno") ((($r.kyverno).serviceAccount).name | default "kyverno-background-controller"))) }}
-{{- $deployers := $g.deployerUsers | default list }}
+{{- $credNs := $r.credentialsNamespace | default $ns }}
 {{- if or (not (hasKey $g "enabled")) $g.enabled }}
 ---
 {{/* WHO MAY USE THE FETCHER'S SERVICE ACCOUNT. A Job, Pod or CronJob that names it runs code with its rights; only the controllers that make the scheduled and generated */}}
-{{/* ones may create it. The CronJob that is the fetcher's own (by name) may be created or changed only by the identity that deploys this chart (deployerUsers) or by */}}
-{{/* the group system:masters: a CronJob of that NAME edited by anyone else is refused like any other. Only requests that name the service account are checked */}}
-{{/* (a match condition), so failurePolicy Fail cannot stop any other workload. */}}
+{{/* ones may create it. The fetcher's own CronJob (by name) may be created or changed by whoever can already LIST Secrets in the namespace that holds the registry */}}
+{{/* credentials (marketplace.registries.credentialsNamespace, the release namespace when empty): the person who deploys the chart does, and an administrator without access to those Secrets does not. No list of names to keep. */}}
+{{/* An UPDATE is judged only if the pod template or the service account changed: the generic garbage collector patches finalizers on a Job and is not on any list. */}}
+{{/* Only requests that name the service account are checked (a match condition), so failurePolicy Fail cannot stop any other workload. */}}
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -42,12 +43,13 @@ spec:
                 ? (has(object.spec.template.spec.serviceAccountName) ? object.spec.template.spec.serviceAccountName : (has(object.spec.template.spec.serviceAccount) ? object.spec.template.spec.serviceAccount : ""))
                 : (has(object.spec.jobTemplate.spec.template.spec.serviceAccountName) ? object.spec.jobTemplate.spec.template.spec.serviceAccountName : (has(object.spec.jobTemplate.spec.template.spec.serviceAccount) ? object.spec.jobTemplate.spec.template.spec.serviceAccount : "")))
           ) == "marketplace-registry-fetcher"
+          && (request.operation == "CREATE" || {{ include "registries.podSpec" "object" }} != {{ include "registries.podSpec" "oldObject" }})
   validations:
     - expression: >-
         request.userInfo.username in [{{ range $i, $u := $users }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]
           || (object.kind == "CronJob" && object.metadata.name == "marketplace-registry-fetch"
-              && ("system:masters" in request.userInfo.groups || request.userInfo.username in [{{ range $i, $u := $deployers }}{{ if $i }}, {{ end }}{{ $u | quote }}{{ end }}]))
-      message: "The service account marketplace-registry-fetcher belongs to the Marketplace registry fetcher: only the Job and CronJob controllers, Kyverno's background controller and the identity that deploys this chart may create a Job, Pod or CronJob that uses it."
+              && authorizer.group("").resource("secrets").namespace({{ $credNs | quote }}).check("list").allowed())
+      message: "The service account marketplace-registry-fetcher belongs to the Marketplace registry fetcher: only the Job and CronJob controllers, Kyverno's background controller, and (for its own CronJob) someone who can list Secrets in {{ $credNs }} may create or change a Job, Pod or CronJob that uses it."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -58,7 +60,8 @@ spec:
   validationActions: [Deny]
 {{- end }}
 ---
-{{/* WHO ADDED A REGISTRY CANNOT BE CHANGED, ERASED OR FORGED: an UPDATE whose created-by differs from the stored one (changed, added where there was none, removed) is refused. */}}
+{{/* WHO ADDED A REGISTRY CANNOT BE CHANGED, ERASED OR FORGED: an UPDATE whose created-by differs from the stored one (changed, added where there was none, removed) is refused, and a CREATE */}}
+{{/* carrying a created-by that is not the requester (Kyverno's own stamp is the requester, so the two agree; a registry created while Kyverno is stopped carries none). */}}
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -69,20 +72,22 @@ spec:
     resourceRules:
       - apiGroups: [marketplace.krateo.io]
         apiVersions: [v1alpha1]
-        operations: [UPDATE]
+        operations: [CREATE, UPDATE]
         resources: [marketplaceregistries]
   variables:
     - name: before
       expression: >-
-        has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
+        request.operation == "UPDATE" && has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
           ? oldObject.metadata.annotations["marketplace.krateo.io/created-by"] : ""
     - name: after
       expression: >-
         has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
           ? object.metadata.annotations["marketplace.krateo.io/created-by"] : ""
   validations:
-    - expression: variables.before == variables.after
+    - expression: request.operation != "UPDATE" || variables.before == variables.after
       message: "marketplace.krateo.io/created-by records who added the registry and cannot be changed."
+    - expression: request.operation != "CREATE" || variables.after == "" || variables.after == request.userInfo.username
+      message: "marketplace.krateo.io/created-by on a new registry is the person who adds it."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

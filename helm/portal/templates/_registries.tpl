@@ -53,3 +53,8 @@
 {{- $m := $r.nativeGuards | default "auto" -}}
 {{- if or (eq $m "on") (and (eq $m "auto") (.Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1/ValidatingAdmissionPolicy")) -}}true{{- end -}}
 {{- end -}}
+
+{{/* registries.podSpec — the pod spec (incl. service account) of a Job, CronJob or Pod, as a CEL expression over `object` or `oldObject` (the argument). */}}
+{{- define "registries.podSpec" -}}
+({{ . }}.kind == "Pod" ? {{ . }}.spec : ({{ . }}.kind == "Job" ? {{ . }}.spec.template.spec : {{ . }}.spec.jobTemplate.spec.template.spec))
+{{- end -}}

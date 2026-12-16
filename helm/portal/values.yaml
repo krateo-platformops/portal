@@ -127,7 +127,7 @@ marketplace:
     # @schema
     fetcherImage: alpine/k8s:1.36.8@sha256:b8b23ddaa464e75889d71fcd8581d19bcad4d0b84d42ee7532afe2806031c034
     # @schema
-    # description: The namespace that holds registry credentials Secrets and nothing else. Empty means no private registry. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress.
+    # description: The namespace that holds registry credentials Secrets and nothing else. Empty means no private registry. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress. Advice for administrators: the right that decides who may write the fetcher's own CronJob is listing Secrets in the credentials namespace (credentialsNamespace, the release namespace when empty), because whoever can list them can already read the registry credentials. In that namespace, do not give people other rights that let them act as the fetcher's service account: creating serviceaccounts/token, impersonating it, or opening a shell in (exec) or attaching to the fetcher's pods.
     # type: string
     # @schema
     credentialsNamespace: ""
@@ -181,7 +181,6 @@ marketplace:
       fetcherGuard:
         enabled: true
         allowedUsers: []
-        deployerUsers: []
     # @schema
     # description: Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says.
     # type: array

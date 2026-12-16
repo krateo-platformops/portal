@@ -355,7 +355,34 @@ def check_editors_get_no_secret_and_no_jobs():
     return f
 
 
-CHECKS = [check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs, check_url_pattern_matches_the_crd, check_add_form_writes_the_probe_it_was_given]
+HOSTILE = ['<img src=x onerror=alert(1)>', '**bold** [x](javascript:alert(1))', '<script>alert(1)</script>', '${ .x }', '{{ 1+1 }}']
+HOSTILE_URL = ['javascript:alert(document.cookie)', 'https://x.example/"><svg/onload=alert(1)>', 'data:text/html,<b>x</b>']
+
+
+def check_markup_stays_text():
+    """A registry's name and address are typed by a person. Every widget that shows them takes them as plain data: a table cell of kind
+    jsonSchemaType (string) that is the exact value, never a tag, link, markdown or HTML kind; the Remove confirmation names the registry as a
+    titleParam / typeToConfirm value, which the frontend draws as text (pictures: lane-settings-954-evil-*)."""
+    f = []
+    regs = {'items': [reg(n, u) for n, u in zip(HOSTILE + HOSTILE[:1] * 0, HOSTILE_URL + HOSTILE_URL[:2])]}
+    regs['items'] += [reg(n, 'https://x.example') for n in HOSTILE[len(HOSTILE_URL):]]
+    out = tbi.resolve(CHART, RA, {'regs': regs, 'index': INDEX, 'builtin': BUILTIN}, {})
+    r = rows(out)[1:]
+    for row, o in zip(r, regs['items']):
+        n, u = o['metadata']['name'], o['spec']['url']
+        expect(f, f'name {n!r} is a plain string cell with the exact value', (row['registry']['kind'], row['registry']['type'], row['registry']['stringValue']), ('jsonSchemaType', 'string', n))
+        expect(f, f'address {u!r} is a plain string cell with the exact value (no link kind)', (row['url']['kind'], row['url']['type'], row['url']['stringValue']), ('jsonSchemaType', 'string', u))
+    doc = tbi.resolved_widget(CHART, 'Table', 'marketplace-registries', out, {}, 'marketplace-registries')['spec']['widgetData']
+    for a in doc['actions']['rest']:
+        c = a.get('confirmation') or {}
+        text = ' '.join(str(c.get(k, '')) for k in ('title', 'message'))
+        expect(f, f'{a["id"]}: the confirmation never interpolates a name into markup (only placeholders for the frontend to draw as text)', ('<' in text, 'http' in text, '](' in text), (False, False, False))
+    for col in doc['columns']:
+        expect(f, f'column {col["valueKey"]}: no link or markdown renderer', set(col) & {'link', 'href', 'markdown', 'html', 'render'}, set())
+    return f
+
+
+CHECKS = [check_markup_stays_text, check_list, check_credentials_picker, check_a_second_test_never_collides, check_writes, check_probe_states, check_air_gap_is_said, check_values_match_the_portal_chart, check_editors_get_no_secret_and_no_jobs, check_url_pattern_matches_the_crd, check_add_form_writes_the_probe_it_was_given]
 
 
 def main():
