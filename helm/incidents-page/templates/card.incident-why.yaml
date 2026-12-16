@@ -11,6 +11,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     anchorId: incident-why
     title: Reasoning
@@ -22,8 +25,35 @@ spec:
       color: cyan
     items:
     - resourceRefId: incident-why-tabs
+  {{/* One tab has nothing to choose: with a single one, the card holds its content. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ (.sections // {}) as $s
+        | [ (if ($s.trace // false) then "incident-trace" else empty end),
+            (if ($s.evidence // false) then "incident-evidence" else empty end),
+            (if ($s.gaps // false) then "incident-gaps" else empty end) ] as $tabs
+        | if ($tabs | length) == 1 then [ { resourceRefId: $tabs[0] } ] else [ { resourceRefId: "incident-why-tabs" } ] end }
   resourcesRefs:
     items:
+    - id: incident-trace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-trace
+      namespace: {{ $.Values.namespace }}
+      resource: timelines
+      verb: GET
+    - id: incident-evidence
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-evidence
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: incident-gaps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-gaps
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
     - id: incident-why-tabs
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-why-tabs
