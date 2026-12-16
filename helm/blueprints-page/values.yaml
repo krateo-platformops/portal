@@ -21,3 +21,9 @@ marketplace:
   source: configmap
   configMapName: blueprints-catalog-index
   liveIndex: true
+
+# @schema
+# description: Where the create form's Cancel goes when the page that opened the wizard is not named by `?from` (or is not an in-app path): the wizard's parent route. Unset, it is /compositions, under which the wizard lives (/compositions/new/{namespace}/{name}).
+# type: string
+# @schema
+createCancelTo: ""

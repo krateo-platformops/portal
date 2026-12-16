@@ -65,7 +65,7 @@ spec:
         {{/* Cancel → back where the wizard was opened (?from, resolved into cancelTo below); the */}}
         {{/* static value is the wizard's parent route, the Compositions list, and is what shows */}}
         {{/* before cancelTo resolves. */}}
-        navigateTo: /compositions
+        navigateTo: {{ include "blueprints-page.createParent" . }}
       draft:
         label: Save draft
         labelKey: app.blueprints.create.save-draft
@@ -140,7 +140,7 @@ spec:
       expression: '${ .initialValues }'
     {{/* Cancel returns to where the person started (CMP-2): the page named by ?from, else the wizard's parent route (/compositions). */}}
     - forPath: buttonConfig.secondary.navigateTo
-      expression: '${ .cancelTo // "/compositions" }'
+      expression: '${ .cancelTo // {{ include "blueprints-page.createParent" . | quote }} }'
   resourcesRefs:
     {{/* No static resourcesRefs: the create POST target is built per-blueprint in */}}
     {{/* resourcesRefsTemplate below, and the draft no longer writes anything (it lives in the */}}

@@ -2,6 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "properties": {
+    "createCancelTo": {
+      "description": "Where the create form's Cancel goes when the page that opened the wizard is not named by `?from` (or is not an in-app path): the wizard's parent route. Unset, it is /compositions, under which the wizard lives (/compositions/new/{namespace}/{name}).",
+      "title": "createCancelTo",
+      "type": "string"
+    },
     "marketplace": {
       "description": "Where these pages read the blueprint/operator catalog, which lives in the release namespace. MUST match the portal chart's marketplace.source.",
       "properties": {
