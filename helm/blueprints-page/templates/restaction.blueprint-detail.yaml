@@ -507,7 +507,7 @@ spec:
          declares none of them, is no card. */}}
     | (if $bp == "" then null else ([ (.catalog.entries[$bp]? // [])[] | objects | select(.version == $cur) ] | first // null) end) as $entry
     | def aboutRow($lk; $l; $nk; $n; $v; $href):
-        if ($v | tostring | length) > 0 and ($v | tostring) != "null" then ({ label: $l, labelKey: $lk, value: ($v | tostring) } + (if $href != "" then { href: $href } else {} end))
+        if ($v | tostring | length) > 0 and ($v | tostring) != "null" then ({ label: $l, labelKey: $lk, value: ($v | tostring), valueStyle: "text" } + (if $href != "" then { href: $href } else {} end))
         else null end;
       ($entry // {}) as $e
     | ((($e.annotations // {}) | if type == "object" then . else {} end)) as $ea
