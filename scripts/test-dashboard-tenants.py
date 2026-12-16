@@ -82,8 +82,8 @@ MUTATIONS = [
      'def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);', 'def isAdmin: ((((.admin // [])[0] // {}).allowed // true) == true);', ['not an admin']),
     ('section drawn for everyone', 'card.dashboard-tenants.yaml',
      'if (.show // false) == true then [ { resourceRefId: "dashboard-tenants-card" } ]', 'if true then [ { resourceRefId: "dashboard-tenants-card" } ]', ['not an admin']),
-    ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card']),
-    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card']),
+    ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card', 'click']),
+    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card', 'click']),
     ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.critical, -.warning, .name)', 'sort_by(.name)', ['sort']),
     ('no cap', 'restaction.dashboard-tenants.yaml', 'def cap: 10;', 'def cap: 1000;', ['cap']),
     ('quota is the largest, not the sum', 'restaction.dashboard-tenants.yaml', '([ $per[].hard ] | add) as $hard', '([ $per[].hard ] | max) as $hard', ['quota sum', 'quota flag']),
@@ -96,13 +96,12 @@ MUTATIONS = [
      'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected']),
     ('unlabelled namespaces are tenants', 'restaction.dashboard-tenants.yaml',
      'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', '', ['tenant naming', 'empty', 'admin sees the card']),
-    ('the section is under the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
-     '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
-     '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
+    ('the section is at the page root, not in the main column under Recent changes', '_layout.tpl',
+     '"where": "main", "widget": "dashboard-tenants"', '"where": "top",  "widget": "dashboard-tenants"', ['placement']),
     ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
-    ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag']),
+    ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag', 'click']),
     ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
-    ('the quota widths removed', 'card.dashboard-tenants.yaml', '      width: 176\n    - valueKey: memory', '    - valueKey: memory', ['click']),
+    ('the quota widths removed', 'card.dashboard-tenants.yaml', '"app.dashboard.tenants.column-cpu", width: 176 }', '"app.dashboard.tenants.column-cpu" }', ['click']),
     ('the namespace is no chip', 'card.dashboard-tenants.yaml', 'secondaryVariant: "chip" }', 'secondaryVariant: "line" }', ['tenant naming']),
     ('warnings are plain numbers', 'card.dashboard-tenants.yaml', 'pill("warning"; .warning; "orange")', 'num("warning"; .warning; "orange")', ['counts']),
     ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected']),
@@ -326,6 +325,7 @@ def _():
     hidden['sections'][2]['visible'] = False
     check('placement: a section a person hid is not placed',
           'dashboard-tenants' in [i['resourceRefId'] for i in jq(program, hidden)], False)
+    check('placement: the main column places Tenants, under Recent changes', [i['resourceRefId'] for i in named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']][-2:], ['dashboard-recent', 'dashboard-tenants'])
     # A layout saved before the section existed has no entry for it: the layout RESTAction shows it.
     layout = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
     saved = {'username': 'u', 'layoutCm': {'metadata': {'name': 'x'}, 'data': {'layout.json': json.dumps({'version': 1, 'sections': [
