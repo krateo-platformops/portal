@@ -1311,8 +1311,6 @@ def check_wired_keys(c, on):
     expect(f, 'tiles: kinds (plural) and the attention breakdown by key', (st['Compositions']['detailKey'], st['Compositions']['detailParams'], st['Needs attention']['detailKey'], st['Needs attention']['detailParams']),
            ('app.observability.recon-tile.kinds', {'count': 2}, 'app.observability.recon-tile.attention-failed-degraded-drift', {'failed': 1, 'degraded': 1, 'drift': 1}))
     expect(f, 'tiles: overdue with none in the window', (st['Reconcile overdue']['detailKey'], st['Reconcile overdue']['detailParams']), ('app.observability.recon-tile.overdue-never', {'count': 1}))
-    expect(f, 'bars: the count text is keyed with its params', [(b['countKey'], b['countParams']) for b in rec['byKind'][:1]],
-           [('app.observability.recon-bar.count-attention', {'count': 5, 'attention': 3, 'paused': 0})])
     foots = {r['name']: r['footKey'] for r in rec['rows']}
     expect(f, 'cards: footers by key (reconciled with p95, never)', (foots['broken'], foots['creating']),
            ('app.observability.recon-card.foot-reconciled-p95', 'app.observability.recon-card.foot-never'))

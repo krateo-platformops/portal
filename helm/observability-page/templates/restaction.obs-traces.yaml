@@ -127,7 +127,6 @@ spec:
                                              { status: "Unset", count: ($rows | map(select(.status != "Ok" and .status != "Error")) | length) } ] | map(select(.count > 0)) end),
         byService: (if $unread then [] else ($svcN[0:8] | (.[0].n // 1) as $max
                     | map(. as $s | ([ $rows[] | select(.service == $s.name and .status == "Error") ] | length) as $e | { name, count: ((.n | tostring) + (if $e > 0 then " · " + ($e | tostring) + " in error" else "" end)),
-                                      countKey: (if $e > 0 then "app.observability.traces-bar.count-error" else "app.observability.traces-bar.count" end), countParams: { count: .n, errors: $e },
                                       percent: (.n * 100 / $max | floor),
                                       tone: (if any($rows[]; .service == $s.name and .status == "Error") then "bad" else "ok" end),
                                       route: ($x | tracesRoute({ traceService: $s.name, q: $qRaw })) })) end),

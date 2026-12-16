@@ -28,9 +28,14 @@ spec:
       icon: fa-bug
       iconVariant: tile
       primaryText: '{title}'
+      primaryTextKeyField: titleKey
       secondaryText: '{occ}'
+      secondaryTextKeyField: occKey
+      secondaryTextParamsField: occParams
       subPrimaryText: ERROR
       subSecondaryText: '{seen}'
+      subSecondaryTextKeyField: seenKey
+      subSecondaryTextParamsField: seenParams
       description: '{msg}'
       cardCta: Open its logs
       cardCtaKey: app.observability.open.logs

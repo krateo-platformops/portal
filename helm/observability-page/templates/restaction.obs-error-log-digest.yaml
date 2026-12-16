@@ -143,7 +143,7 @@ spec:
     | (($rows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })
         | map(select(.name != "")) | sort_by(-.n, .name) | .[0:8]) as $g
        | ($g | .[0].n // 1) as $max
-       | [ $g[] | . as $s | { name, count: ((.n | tostring) + " lines"), countKey: "app.observability.tel-bar.lines", countParams: { count: .n }, percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
+       | [ $g[] | . as $s | { name, count: ((.n | tostring) + " lines"), percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
                               route: ($x | obsHref({ serviceName: $s.name, q: $qRaw, view: "table" }; "Telemetry")) } ]) as $byService
     | { rows: [ $rows[] | . + { level: "ERROR", occ: ("×" + ((.occurrences // 0) | tostring)), occCount: ((.occurrences // 0) | tonumber? // 0),
                                 seen: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso

@@ -31,7 +31,10 @@ spec:
       secondaryText: '{label}'
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{description}'
+      descriptionKeyField: descriptionKey
       cardCta: Open composition
       cardCtaKey: app.observability.open.composition
       navigateTo: '{route}'
