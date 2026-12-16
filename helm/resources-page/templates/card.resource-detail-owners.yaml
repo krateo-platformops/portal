@@ -47,6 +47,10 @@ spec:
     itemTemplate:
       primaryText: '{label}'
       navigateTo: '{href}'
+      {{/* An owner that can be opened says so at the row's end; one that cannot (its plural is unknown) is the label alone. */}}
+      linkText: Open
+      linkTextKey: app.resources.owners.open
+      linkTo: '{href}'
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ [ (.owners // [])[] | { label: .label, href: .href } ] }'

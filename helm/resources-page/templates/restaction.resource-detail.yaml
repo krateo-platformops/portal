@@ -137,6 +137,7 @@ spec:
                          href: (if $r == null then ""
                                 elif $gv[0] == "composition.krateo.io" then ("/compositions/" + (($o.metadata.namespace // "") | @uri) + "/" + ($nm | @uri) + "?apiVersion=" + ($av | @uri) + "&kind=" + ($k | @uri))
                                 else ("/resources/" + (if $ons == false then "cluster" else (($o.metadata.namespace // "") | @uri) end) + "/" + (if $gv[0] == "" then "core" else ($gv[0] | @uri) end) + "/" + ($gv[1] | @uri) + "/" + ($r.name | @uri) + "/" + ($nm | @uri)) end) } ]),
+        subtitleParams: (if (($o.metadata.name // "") != "") then { scope: (if $nsd then "namespaced" else "cluster" end), namespace: "{namespace}", created: (if ($o.metadata.creationTimestamp // "") != "" then ("{ago:" + $o.metadata.creationTimestamp + "}") else "none" end) } else {} end),
         subtitle: (if (($o.metadata.name // "") != "") then
             ([ (if $nsd then ("namespace " + ($o.metadata.namespace // (.namespace // ""))) else "cluster-scoped" end),
                (if ($o.metadata.creationTimestamp // "") != "" then ("created " + ($o.metadata.creationTimestamp)) else empty end) ] | join(" · "))

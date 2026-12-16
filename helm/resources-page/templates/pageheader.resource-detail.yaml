@@ -44,6 +44,7 @@ spec:
   widgetData:
     title: ""
     subtitle: ""
+    subtitleKey: app.resources.header.subtitle
     allowedResources:
     - buttons
     items:
@@ -52,17 +53,21 @@ spec:
     {{/* "Kind · name", e.g. "Deployment · krateo-portal". Was paragraph.resource-detail-title. */}}
     - forPath: title
       expression: '${ .kindName // "" }'
-    {{/* "namespace X · created <ts>", "cluster-scoped", or "Not found in namespace X". */}}
-    - forPath: subtitle
-      expression: '${ .subtitle // "" }'
+    {{/* "namespace X · created 6 weeks ago" or "cluster-scoped · created …": ONE catalog message, the namespace a link to the Compositions
+         in it (subtitleLinks, the placeholder passed through), the age a token the browser writes. Nothing for an object that was not read. */}}
+    - forPath: subtitleKey
+      expression: '${ if (.state // "") == "found" then "app.resources.header.subtitle" else "" end }'
+    - forPath: subtitleParams
+      expression: '${ .subtitleParams // {} }'
+    - forPath: subtitleLinks
+      expression: '${ if (.namespaceHref // "") != "" then [ { token: "namespace", label: (.stateParams.namespace // ""), href: .namespaceHref } ] else [] end }'
     {{/* Exception-only health tag (audit #79): a condition that says the object is not serving (Available,
          Ready, Healthy or Established is False) is a red NotAvailable / NotReady / ... tag by the title; an
          object whose conditions are fine, or that has none, carries no tag. Only those four types: for the
          rest a False is not a fault (Progressing=False after a rollout, ReplicaFailure=False). */}}
-    {{/* What the header offers depends on whether the object was read (RES-2): the namespace's compositions and Ask Agentiko
-         when it was; only Ask Agentiko, disabled with its reason, when it was not. */}}
+    {{/* What the header offers depends on whether the object was read (RES-2): Ask Agentiko when it was; Ask Agentiko disabled with its reason when it was not. The namespace is a link inside the subtitle. */}}
     - forPath: items
-      expression: '${ if (.state // "") == "found" then (if (.namespaceHref // "") != "" then [ { resourceRefId: "resource-detail-namespace" } ] else [] end) + [ { resourceRefId: "resource-detail-ask-agentiko" } ] else [ { resourceRefId: "resource-detail-ask-agentiko-off" } ] end }'
+      expression: '${ if (.state // "") == "found" then [ { resourceRefId: "resource-detail-ask-agentiko" } ] else [ { resourceRefId: "resource-detail-ask-agentiko-off" } ] end }'
     - forPath: tags
       expression: '${ [ (.conditions // [])[] | select((.status // "") == "False" and ((.type // "") | IN("Available", "Ready", "Healthy", "Established"))) | { label: ("Not" + .type), color: "red" } ] | unique_by(.label) }'
   resourcesRefs:
@@ -76,12 +81,6 @@ spec:
     - id: resource-detail-ask-agentiko-off
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: resource-detail-ask-agentiko-off
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: resource-detail-namespace
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: resource-detail-namespace
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
