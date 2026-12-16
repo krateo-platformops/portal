@@ -204,9 +204,9 @@ def main():
           [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
-    chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
-    check('the checks draw a mark per row, and say what stays approved', [(i['label'], i['value']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'items')],
-          [("You didn't submit this version", '✓'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", '✕'), ('Until then', '1.4.2 stays approved until 1.4.3 is.')])
+    chk = DOCS[('Listy', 'blueprint-approve-checks')]
+    check('the checks draw a mark per row, and say what stays approved', [(i['text'], i['icon']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'dataSource')],
+          [("You didn't submit this version", 'fa-check'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", 'fa-xmark'), ('1.4.2 stays approved until 1.4.3 is.', '')])
     again = DOCS[('Button', 'blueprint-approve-again')]
     aref = again['spec']['resourcesRefs']['items'][0]
     check('Check again re-reads the state and writes nothing', (aref['verb'], aref['name'], aref['resource']), ('GET', 'blueprint-onboard-state', 'restactions'))

@@ -109,9 +109,6 @@
     "Card/blueprint-onboard-approved": {
       "title": "app.blueprint-onboarding.approve.approved"
     },
-    "Descriptions/blueprint-approve-checks": {
-      "title": "app.blueprint-onboarding.approve.checks-title"
-    },
     "Descriptions/blueprint-approve-facts": {
       "title": "app.blueprint-onboarding.approve.facts-title"
     },
@@ -164,6 +161,9 @@
     "Form/blueprint-validate-form": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.validate.validated",
       "buttonConfig.primary.label": "app.blueprint-onboarding.validate.submit"
+    },
+    "Listy/blueprint-approve-checks": {
+      "header": "app.blueprint-onboarding.approve.checks-title"
     },
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",

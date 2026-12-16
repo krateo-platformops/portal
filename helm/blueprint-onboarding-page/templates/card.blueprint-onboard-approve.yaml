@@ -20,6 +20,7 @@ spec:
     allowedResources:
     - alerts
     - descriptions
+    - listies
     - forms
     - buttons
     - paragraphs
@@ -77,7 +78,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-approve-checks
       namespace: {{ $.Values.namespace }}
-      resource: descriptions
+      resource: listies
       verb: GET
     - id: blueprint-approve-form
       apiVersion: widgets.templates.krateo.io/v1beta1
