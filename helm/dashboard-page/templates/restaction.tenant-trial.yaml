@@ -28,6 +28,11 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+  - name: trialInfoCm
+    path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/tenant-trial-info
+    verb: GET
+    continueOnError: true
+    errorKey: trialInfoError
   - name: trialCm
     path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/tenant-trial
     verb: GET
@@ -48,7 +53,10 @@ spec:
       else (. * 100 | round) as $c
         | "\($c / 100 | floor).\(if ($c % 100) < 10 then "0" else "" end)\($c % 100)" end;
     def instant: if type == "string" and . != "" and ((fromdateiso8601? // null) != null) then . else null end;
-    (.trialCm.data // {}) as $d
+    ((.trialInfoError // []) | if type == "array" then . else [.] end | map(select(type == "object") | .code) | .[0]) as $infoCode
+    # The trial data moved to the synced ConfigMap `tenant-trial-info` (same keys); `tenant-trial` is the old name, read only while the new one
+    # does not exist: ONLY a 404 falls back. A refused or failed read of the new one is not "absent": the old one is not used behind it.
+    | (if (.trialInfoCm | type) == "object" then (.trialInfoCm.data // {}) elif $infoCode == null or $infoCode == 404 then (.trialCm.data // {}) else {} end) as $d
     | ($d.expiresAt // "") as $exp
     | (if $exp == "" then null
        else
@@ -57,7 +65,7 @@ spec:
            else {
                expiresAt: $exp,
                warnFrom: (($end - 172800) | todate),
-               plan: ((.trialCm.data.plan) // "trial")
+               plan: ($d.plan // "trial")
              }
            end
        end) as $trial
