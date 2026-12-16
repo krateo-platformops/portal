@@ -19,7 +19,12 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end); [ (if (.supersededInView // 0) > 0 then "Superseded: " + n(.supersededInView; "proposal"; "proposals") + (if .filtered then " in this view" else "" end) + " replaced by a newer one for the same finding." else empty end), (if (.refused // 0) > 0 then n(.refused; "historical Refused record is"; "historical Refused records are") + " not listed." else empty end) ] | join(" ") }'
+  {{/* One message with plurals for both counts, named by key (a keyed field is never a forPath, so the literal stays empty:
+       nothing to say draws nothing). The English sentence is in the catalog entry. */}}
+  - forPath: textKey
+    expression: '${ if ((.supersededInView // 0) > 0) or ((.refused // 0) > 0) then "app.reviews.superseded.line" else "" end }'
+  - forPath: textParams
+    expression: '${ { superseded: (.supersededInView // 0), inView: (if (.filtered // false) then "yes" else "no" end), refused: (.refused // 0),
+                      both: (if ((.supersededInView // 0) > 0) and ((.refused // 0) > 0) then "yes" else "no" end) } }'
   resourcesRefs:
     items: []

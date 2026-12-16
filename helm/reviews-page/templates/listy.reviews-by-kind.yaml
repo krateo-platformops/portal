@@ -18,6 +18,7 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{name}'
+      primaryTextKeyField: nameKey
       navigateTo: '{href}'
       ellipsis: true
       bar:
