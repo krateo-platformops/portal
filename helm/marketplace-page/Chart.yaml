@@ -33,7 +33,7 @@ annotations:
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
   krateo.io/requires-frontend: ">= 1.8.215"
-  krateo.io/requires-frontend-reason: "the static on-screen text of this chart is named by catalog key (the app.marketplace.* entries, Italian for the person who picks it); a frontend before 1.8.215 (frontend #1220 and #1240: the install page, entry page and grid keys) shows the English text, or nothing where a computed key replaces it; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
+  krateo.io/requires-frontend-reason: "the blueprint page's \"What it creates\" card is worded by the app.shared.blueprint-contents.* entries, first shipped in frontend 1.8.215; the static on-screen text of this chart is named by catalog key (the app.marketplace.* entries, Italian for the person who picks it); a frontend before 1.8.192 (frontend #982, which also carries the search placeholder wording) shows the English text or an older wording; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
   # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
   # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.

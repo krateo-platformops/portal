@@ -143,6 +143,12 @@ spec:
     | { rows: [ $rows[] | . + { level: "ERROR", occ: ("×" + ((.occurrences // 0) | tostring)),
                                 seen: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso
                                        | if ($iso | fromdateiso8601? // null) == null then "" else "last seen {ago:" + $iso + "}" end) } ],
+        {{/* The page's health strip: the error lines in the window, opening the Telemetry tab. */}}
+        health: ({ title: ("Errors · " + $windowShort), titleKey: "app.observability.health.errors-title", titleParams: { range: $windowShort } }
+                 + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: ($x | obsHref({}; "Telemetry")) }
+                    else (({ value: ($total | tostring), tone: "error", route: ($x | obsHref({}; "Telemetry")) }
+                           + (if (($byService[0].name // "") != "") and $total > 0 then { detail: ("most from " + $byService[0].name), detailKey: "app.observability.health.errors-top", detailParams: { service: $byService[0].name } }
+                              else { detail: "none logged in the window", detailKey: "app.observability.health.errors-none" } end)) | tilePaint({ error: "red" }; {})) end)),
         total: $total,
         distinct: $distinct,
         matched: ($rows | length),
