@@ -378,6 +378,7 @@ def check_unmet_prerequisites_say_where_to_fix_them(chart):
     expect(f, 'the row shows label, the fact-and-fix sentence and the state, each as a catalog message',
            (tpl['subPrimaryText'], tpl['subPrimaryTextKeyField'], tpl['subPrimaryTextParamsField'], tpl.get('subSecondaryText'), tpl['primaryTextKeyField'], tpl['secondaryTextKeyField']),
            ('{detail}', 'detailKey', 'detailParams', None, 'labelKey', 'stateKey'))
+    expect(f, 'the label takes its params', tpl['primaryTextParamsField'], 'labelParams')
     expect(f, 'every prerequisite names its label, state and detail keys', all(p['labelKey'] and p['stateKey'] and p['detailKey'] for p in out['prerequisites']), True)
     return f
 
@@ -1090,6 +1091,7 @@ def check_every_text_on_the_page_is_a_catalog_message(chart):
     expect(f, 'header: down since, with the time as a token', (out['subtitleKey'], out['subtitleParams']['namespace'], out['subtitleParams']['since'].startswith('{moment:')),
            ('app.clusters.header.subtitle-down', 'krateo-system', True))
     by = {i['label']: i for i in out['overview']}
+    expect(f, 'the Kubernetes prerequisite names the floor as a value', [(p['labelKey'], p['labelParams']) for p in out['prerequisites']][0], ('app.clusters.prereq.label-version', {'floor': floor}))
     expect(f, 'overview: every label is a key', all(i.get('labelKey') for i in out['overview']), True)
     expect(f, 'overview: the secret and probe cadence are messages', (by['Kubeconfig Secret']['valueKey'], by['Kubeconfig Secret']['valueParams'], by['Probes']['valueKey']),
            ('app.clusters.overview-field.secret-value', {'secret': 'krateo-system/kc', 'key': 'kubeconfig'}, 'app.clusters.overview-field.probes-down'))

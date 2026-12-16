@@ -29,8 +29,6 @@ spec:
       expression: '${ if (.seedAlert.descriptionKey // "") != "" then .seedAlert.descriptionKey else "app.clusters.alert.seed-not-owned-description" end }'
     - forPath: descriptionParams
       expression: '${ .seedAlert.descriptionParams // {} }'
-    - forPath: rows
-      expression: '${ .seedAlert.rows // [] }'
     - forPath: rowItems
       expression: '${ .seedAlert.rowItems // [] }'
     - forPath: details

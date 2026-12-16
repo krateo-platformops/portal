@@ -29,8 +29,6 @@ spec:
       expression: '${ if (.retiringAlert.descriptionKey // "") != "" then .retiringAlert.descriptionKey else "app.clusters.alert.retiring-description" end }'
     - forPath: descriptionParams
       expression: '${ .retiringAlert.descriptionParams // {} }'
-    - forPath: rows
-      expression: '${ .retiringAlert.rows // [] }'
     - forPath: rowItems
       expression: '${ .retiringAlert.rowItems // [] }'
     - forPath: details

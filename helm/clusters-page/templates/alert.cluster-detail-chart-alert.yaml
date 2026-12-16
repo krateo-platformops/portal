@@ -29,8 +29,6 @@ spec:
       expression: '${ if (.chartAlert.descriptionKey // "") != "" then .chartAlert.descriptionKey else "app.clusters.alert.chart-description" end }'
     - forPath: descriptionParams
       expression: '${ .chartAlert.descriptionParams // {} }'
-    - forPath: rows
-      expression: '${ .chartAlert.rows // [] }'
     - forPath: rowItems
       expression: '${ .chartAlert.rowItems // [] }'
     - forPath: details

@@ -427,7 +427,8 @@ spec:
     # under the label. A met or unknown fact has nothing to fix yet. The version is the cluster's, so this page has nothing to change for it.
     | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label,
                               labelKey: ({ "Kubernetes 1.36 or later": "app.clusters.prereq.label-version", "API server reachable": "app.clusters.prereq.label-api", "Credential readable and accepted": "app.clusters.prereq.label-credential", "Blueprint charts reachable from the cluster": "app.clusters.prereq.label-charts" }[.label] // ""),
-                              stateKey: $st[.state].key })) as $prereqs
+                              stateKey: $st[.state].key,
+                              labelParams: (if .label == ("Kubernetes " + targetFloor.label + " or later") then { floor: targetFloor.label } else {} end) })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
     | (if $down then "Unknown" else null end) as $override

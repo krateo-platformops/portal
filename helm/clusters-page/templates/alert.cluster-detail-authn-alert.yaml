@@ -29,8 +29,6 @@ spec:
       expression: '${ if (.authnAlert.descriptionKey // "") != "" then .authnAlert.descriptionKey else "app.clusters.alert.authn-description" end }'
     - forPath: descriptionParams
       expression: '${ .authnAlert.descriptionParams // {} }'
-    - forPath: rows
-      expression: '${ .authnAlert.rows // [] }'
     - forPath: rowItems
       expression: '${ .authnAlert.rowItems // [] }'
     - forPath: details
