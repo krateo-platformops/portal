@@ -6,7 +6,7 @@ WHAT IT GUARDS. snowplow resolves every widget with NO request extras on its Pha
 (internal/handlers/dispatchers/phase1_walk.go, "extras=nil at prewarm"). A step whose path is
 built from the route params used to dial a half-built path then — `…/builderpublishes/review-`,
 `/apis/none.krateo.io/v1/none`, `/api/v1/namespaces//configmaps/-architecture` were measured on
-krateo-057 — and continueOnError hid every 404. Each of those steps is now GATED: a
+The demo cluster — and continueOnError hid every 404. Each of those steps is now GATED: a
 `dependsOn.iterator` that yields nothing when the input is absent, which snowplow turns into zero
 requests (resolvers/restactions/api/setup.go:43-62, resolve.go:467-472). See lint-ra-paths.py for
 the idiom; that lint checks every RESTAction statically. This checks the gated ones by resolving
@@ -474,7 +474,7 @@ GATES['dashboard-inbox'] = {
 
 # composition-detail and the three RESTActions shaped like it find the composition by listing every
 # composition kind. The fixture is what snowplow serves on a running portal: more than one kind, the
-# composition's own NOT first (on krateo-057 it is one of 46), a composition of the same name in
+# composition's own NOT first (on the demo cluster it is one of 46), a composition of the same name in
 # another namespace, and every list readable cluster-wide by an admin and per namespace by a tenant.
 # 1.8.56 listed each kind per namespace; the collapse turned that into one list of the first kind,
 # and the page found nothing while the requests this test checked were all generated.
@@ -796,7 +796,7 @@ def check_nav_discovery(charts):
         f.append(f'sidebar-nav, no namespace is readable: {out}')
 
     # THE PREVIEW SANDBOX IS NOT A PAGE SOURCE. 1.8.75 listed it and admins got ten scratch pages in
-    # the sidebar on krateo-057 — Demo Day, Pod sizing, Probe and SEVEN entries labelled `Event
+    # the sidebar on the demo cluster — Demo Day, Pod sizing, Probe and SEVEN entries labelled `Event
     # sites`, every one a `page-…-<hash>` preview CR in krateo-preview. Only admins saw them,
     # because only admins may list flexes there: discovery worked as designed and the design was
     # wrong. The fixture is shaped like what was actually there, duplicate label included, because
@@ -826,7 +826,7 @@ def check_nav_discovery(charts):
     # NO PREVIEW DRAFT IS A PAGE ROOT, WHEREVER IT IS LISTED FROM. The case above holds only for a
     # caller snowplow fans out for. An admin gets ONE cluster-scope list (the collapse), and that
     # list carries the sandbox's flexes, so the namespace exclusion never runs for them: a stale
-    # draft root, page-demoday-b2da9489 in krateo-preview, was in every admin's sidebar on krateo-057
+    # draft root, page-demoday-b2da9489 in krateo-preview, was in every admin's sidebar on the demo cluster
     # with that exclusion live. The fixture is that root, labelled as the builder preview labels
     # every CR it writes; a second draft sits in team-a, a namespace nothing excludes, so the case
     # fails for a fix keyed on a namespace name. A root whose purpose label says anything else is
