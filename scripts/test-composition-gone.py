@@ -148,11 +148,11 @@ def main():
     meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items'), present)
     check('present: the Metadata card carries Kind and Created (ago)',
           [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'ago')])
-    check('present: tags', jq(template(header, 'tags'), present), [{'label': 'Ready', 'color': 'green'}])
+    check('present: tags', jq(template(header, 'tags'), present), [{'label': 'Ready', 'labelKey': 'app.shared.composition-state.healthy', 'color': 'green'}])
     check('present: the actions stay', jq(template(header, 'items'), present), [{'resourceRefId': 'composition-detail-actions'}])
     walk = cases['no name or namespace asked for (the Phase-1 walk)']
     check('no extras: the title stays the old word', jq(template(header, 'title'), walk), 'composition')
-    check('no extras: the tag stays Unknown', jq(template(header, 'tags'), walk), [{'label': 'Unknown', 'color': 'gray'}])
+    check('no extras: the tag stays Unknown', jq(template(header, 'tags'), walk), [{'label': 'Unknown', 'labelKey': 'app.shared.composition-state.unknown', 'color': 'gray'}])
     check('no extras: the actions stay', jq(template(header, 'items'), walk), [{'resourceRefId': 'composition-detail-actions'}])
 
     # The page root.
@@ -208,8 +208,8 @@ def main():
           ('kubernetestargets', '.metadata.namespace', True, 'targetsError'))
     check('cluster: the crds stage carries the targetRef name', 'spec.deploy.targetRef.name' in steps['crds']['filter'], True)
     for label, out, tag in (('hub', hub, 'Ready'), ('Healthy', healthy, 'Ready')):
-        check(f'cluster {label}: the pill is the conditions\'', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'green'}])
-    check('cluster Down: the pill is Unknown, gray', jq(template(header, 'tags'), down), [{'label': 'Unknown', 'color': 'gray'}])
+        check(f'cluster {label}: the pill is the conditions\'', jq(template(header, 'tags'), out), [{'label': tag, 'labelKey': 'app.shared.composition-state.healthy', 'color': 'green'}])
+    check('cluster Down: the pill is Unknown, gray', jq(template(header, 'tags'), down), [{'label': 'Unknown', 'labelKey': 'app.shared.composition-state.unknown', 'color': 'gray'}])
     check('cluster: the page draws the warning only when Down',
           [items(o) for o in (hub, healthy, down)],
           [['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],
