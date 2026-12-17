@@ -167,10 +167,12 @@ def resolve(chart, name, responses, extras):
         if step_name not in responses:
             continue
         raw = responses[step_name]
-        if raw == 'ERROR':
+        # 'ERROR' is a refused read (a 403); 'ERROR:<text>' is a failure with that text, for a case that is not a refusal
+        # ('ERROR:context deadline exceeded' is a timeout).
+        if raw == 'ERROR' or (isinstance(raw, str) and raw.startswith('ERROR:')):
             if not step.get('continueOnError'):
                 raise RuntimeError(f'{name}: step {step_name} failed and does not continue on error')
-            data[step.get('errorKey', 'error')] = {'error': 'simulated 403 forbidden'}
+            data[step.get('errorKey', 'error')] = {'error': raw[len('ERROR:'):].strip() if raw != 'ERROR' else 'simulated 403 forbidden'}
             continue
         data[step_name] = jq(step['filter'], {step_name: raw}) if step.get('filter') else raw
     return jq(ra['spec']['filter'], data)

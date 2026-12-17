@@ -39,13 +39,14 @@ spec:
       - name: group
         options:
           - value: none
-            label: No group (portal access only)
+            label: None
             labelKey: app.settings.user-fields.group-option-none
           - value: devs
-            label: "devs: create compositions where allowed"
+            label: Developer (devs)
             labelKey: app.settings.user-fields.group-option-devs
           - value: admins
-            label: "admins: full cluster administrator"
+            label: Administrator (admins)
+            labelKey: app.settings.user-fields.group-option-admins
     schema:
       type: object
       required: [group]
@@ -129,12 +130,6 @@ spec:
            // "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” gives administrator access; we couldn’t check how far it reaches on this installation." }
     - forPath: schema.properties.group.descriptionKey
       expression: '${ .helpKey }'
-    - forPath: optionLabels[0].options[2].label
-      expression: >
-        ${ ({ bound: "admins: full cluster administrator",
-              notBound: "admins: not full administrator" }[.state]) // "admins: administrator access" }
-    - forPath: optionLabels[0].options[2].labelKey
-      expression: '${ .optionKey }'
   resourcesRefs:
     items:
       - id: patch-user

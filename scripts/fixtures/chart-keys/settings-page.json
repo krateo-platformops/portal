@@ -16,7 +16,6 @@
     "Form/settings-user-create schema.properties.group.description",
     "Form/settings-user-group actions.rest[1].confirmation.message",
     "Form/settings-user-group actions.rest[1].confirmation.title",
-    "Form/settings-user-group optionLabels[0].options[2].label",
     "Form/settings-user-group schema.properties.group.description",
     "Paragraph/registry-test-listed text",
     "Paragraph/settings-marketplace-fetching-note text"
@@ -73,10 +72,7 @@
       "app.settings.user-create.admin-confirm-title-platform",
       "app.settings.user-fields.group-description",
       "app.settings.user-fields.group-description-scoped",
-      "app.settings.user-fields.group-description-unknown",
-      "app.settings.user-fields.group-option-admins",
-      "app.settings.user-fields.group-option-admins-scoped",
-      "app.settings.user-fields.group-option-admins-unknown"
+      "app.settings.user-fields.group-description-unknown"
     ],
     "RESTAction/settings-user-account": [
       "app.settings.user-create.admin-confirm-title",
@@ -84,9 +80,6 @@
       "app.settings.user-fields.group-description",
       "app.settings.user-fields.group-description-scoped",
       "app.settings.user-fields.group-description-unknown",
-      "app.settings.user-fields.group-option-admins",
-      "app.settings.user-fields.group-option-admins-scoped",
-      "app.settings.user-fields.group-option-admins-unknown",
       "app.settings.user-group.admin-confirm-message",
       "app.settings.user-group.admin-confirm-message-scoped",
       "app.settings.user-group.admin-confirm-message-unknown"
@@ -320,7 +313,7 @@
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
       "optionLabels[0].options[0].label": "app.settings.user-fields.group-option-none",
       "optionLabels[0].options[1].label": "app.settings.user-fields.group-option-devs",
-      "optionLabels[0].options[2].label": [],
+      "optionLabels[0].options[2].label": "app.settings.user-fields.group-option-admins",
       "schema.properties.avatarURL.description": "app.settings.user-fields.avatar-description",
       "schema.properties.avatarURL.title": "app.settings.user-fields.avatar-title",
       "schema.properties.displayName.description": "app.settings.user-fields.display-name-description",
@@ -347,7 +340,7 @@
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
       "optionLabels[0].options[0].label": "app.settings.user-fields.group-option-none",
       "optionLabels[0].options[1].label": "app.settings.user-fields.group-option-devs",
-      "optionLabels[0].options[2].label": [],
+      "optionLabels[0].options[2].label": "app.settings.user-fields.group-option-admins",
       "schema.properties.group.description": [],
       "schema.properties.group.title": "app.settings.user-fields.group-title"
     },

@@ -1,0 +1,33 @@
+{{/* "Your drafts (n)" in the /alerts header (ALR-3): the alert create form's "Save draft" keeps the values in THIS browser (not in
+     the cluster), so no RESTAction can count them; the Button counts them client-side (frontend #1170) from the form's key,
+     shows the count in its label and is not drawn at 0. It opens the create form, which restores the draft when it opens.
+     The key is alert-formdef's `initialValues.__owner`, built here from the server-trusted username (identityContext), the same way (no read: it is a name, so no caller-dialled call). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-drafts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  identityContext:
+    - username
+  widgetData:
+    drafts:
+      owner: ""
+      label: 'Your drafts ({count})'
+      catalogKey: app.alerts.header.drafts
+    size: middle
+    type: default
+    clickActionId: open-drafts
+    actions:
+      navigate:
+        - id: open-drafts
+          type: navigate
+          path: /alerts/new
+  widgetDataTemplate:
+    - forPath: drafts.owner
+      expression: '${ ((((.username // "anon") | tostring) | gsub("[^a-zA-Z0-9_.-]"; "-")) + "__alert-create") }'
+  resourcesRefs:
+    items: []

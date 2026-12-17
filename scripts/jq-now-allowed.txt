@@ -13,6 +13,7 @@ Form/request-new	unique	a unique name suffix (seconds) for the ticket CR; never 
 LineChart/incidents-ttr	window	the weekly bucket axis ends this week; a series axis, not an age
 RESTAction/agents-cost	window	ClickHouse query range and bucket axis ending now
 RESTAction/agents-token-timeseries	window	ClickHouse query range and bucket axis ending now
+RESTAction/alert-signal	window	ClickHouse bucket axis for the last 24 hours, ending now
 RESTAction/audit-records	window	ClickHouse query range and bucket axis ending now (a server clock is preferred when ClickHouse returns one)
 RESTAction/blueprint-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
 RESTAction/controller-builder-overview	window	trend bucket axis and the range chip's "since" cut for the counts; the ages shown are browser tokens now
