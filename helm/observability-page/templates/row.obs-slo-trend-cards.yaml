@@ -1,0 +1,58 @@
+{{/* The trend charts that have data, and only those: the UI p95 over the full width, the four others two by two.
+     The state of each chart comes from obs-slo-series: ok, noSamples or error. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trend-cards
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-slo-series
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    alignment: stretch
+    items:
+    - resourceRefId: obs-slo-ui-p95-card
+      size: 24
+      xs: 24
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { k: "uiP95", id: "obs-slo-ui-p95-card", size: 24 }, { k: "apiP95", id: "obs-slo-api-p95-card", size: 12 }, { k: "apiFail", id: "obs-slo-api-fail-card", size: 12 }, { k: "wfFail", id: "obs-slo-wf-fail-card", size: 12 }, { k: "wf4xx", id: "obs-slo-wf-4xx-card", size: 12 } ] as $all | . as $d | [ $all[] | select((($d.charts // {})[.k].state // "noSamples") == "ok") | { resourceRefId: .id, size: .size, xs: 24, lg: .size } ] }'
+  resourcesRefs:
+    items:
+    - id: obs-slo-ui-p95-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-ui-p95-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-api-p95-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-api-p95-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-api-fail-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-api-fail-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-wf-fail-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-wf-fail-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-slo-wf-4xx-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-wf-4xx-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

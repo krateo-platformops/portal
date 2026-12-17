@@ -1,16 +1,185 @@
 {
+  "emitted": {
+    "Listy/reviews-today-toggle dataSource": [
+      "app.reviews.filters.new-today"
+    ],
+    "RESTAction/platform-reviews": [
+      "app.reviews.card.body-checks",
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.proposal-state.change-open",
+      "app.reviews.proposal-state.failed",
+      "app.reviews.proposal-state.merged",
+      "app.reviews.proposal-state.rejected",
+      "app.reviews.proposal-state.waiting",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running",
+      "app.reviews.runs.summary",
+      "app.reviews.state.all",
+      "app.reviews.state.change-open",
+      "app.reviews.state.failed",
+      "app.reviews.state.merged",
+      "app.reviews.state.rejected",
+      "app.reviews.state.waiting",
+      "app.reviews.stats.change-open",
+      "app.reviews.stats.decided-24h",
+      "app.reviews.stats.decided-30d",
+      "app.reviews.stats.decided-7d",
+      "app.reviews.stats.last-run",
+      "app.reviews.stats.last-run-detail",
+      "app.reviews.stats.merged",
+      "app.reviews.stats.new-today",
+      "app.reviews.stats.no-change",
+      "app.reviews.stats.no-run",
+      "app.reviews.stats.oldest",
+      "app.reviews.stats.rejected",
+      "app.reviews.stats.unread",
+      "app.reviews.stats.waiting",
+      "app.reviews.stats.waiting-merge"
+    ],
+    "RESTAction/review-proposal": [
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified",
+      "app.reviews.fact-change-request.label",
+      "app.reviews.fact-change-request.value",
+      "app.reviews.fact-decision.label",
+      "app.reviews.fact-decision.value",
+      "app.reviews.fact-error.label",
+      "app.reviews.fact-model-says.label",
+      "app.reviews.fact-model-says.value",
+      "app.reviews.fact-produced-by.label",
+      "app.reviews.fact-produced-by.value",
+      "app.reviews.fact-target-check.label",
+      "app.reviews.fact-target-check.value",
+      "app.reviews.fact-target.label",
+      "app.reviews.fact-target.value",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.proposal-state.change-open",
+      "app.reviews.proposal-state.failed",
+      "app.reviews.proposal-state.merged",
+      "app.reviews.proposal-state.rejected",
+      "app.reviews.proposal-state.waiting",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running"
+    ],
+    "RESTAction/review-run": [
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running"
+    ],
+    "RESTAction/review-run-state": [
+      "app.reviews.check.kind-check-na",
+      "app.reviews.check.kind-not-served",
+      "app.reviews.check.target-invalid",
+      "app.reviews.check.target-unverified",
+      "app.reviews.proposal-kind.alert",
+      "app.reviews.proposal-kind.documentation",
+      "app.reviews.proposal-kind.policy",
+      "app.reviews.proposal-kind.prompt",
+      "app.reviews.proposal-kind.widget",
+      "app.reviews.run-phase.completed",
+      "app.reviews.run-phase.failed",
+      "app.reviews.run-phase.partially-completed",
+      "app.reviews.run-phase.pending",
+      "app.reviews.run-phase.running"
+    ]
+  },
   "fields": {
     "Alert/review-proposal-kind": {
+      "description": "app.reviews.kind-alert.body",
       "title": "app.reviews.kind-alert.title"
     },
+    "Alert/review-proposal-lineage": {
+      "description": [
+        "app.reviews.lineage.superseded-by",
+        "app.reviews.lineage.superseded-by-missing"
+      ],
+      "title": [
+        "app.reviews.lineage.superseded-title"
+      ]
+    },
+    "Alert/review-proposal-missing": {
+      "description": [
+        "app.reviews.proposal-missing.denied-body",
+        "app.reviews.proposal-missing.not-found-body"
+      ],
+      "title": [
+        "app.reviews.proposal-missing.denied-title",
+        "app.reviews.proposal-missing.not-found-title"
+      ]
+    },
+    "Alert/review-proposal-target": {
+      "description": [
+        "app.reviews.target-invalid.body",
+        "app.reviews.target-unverified.body"
+      ],
+      "title": [
+        "app.reviews.target-invalid.title",
+        "app.reviews.target-unverified.title"
+      ]
+    },
+    "Alert/reviews-banner": {
+      "description": [
+        "app.reviews.banner-denied.body",
+        "app.reviews.banner-failed.body",
+        "app.reviews.banner-norun-ask.body",
+        "app.reviews.banner-norun.body",
+        "app.reviews.banner-notinstalled.body",
+        "app.reviews.banner-partial.body",
+        "app.reviews.banner-running-step.body",
+        "app.reviews.banner-running.body"
+      ],
+      "title": [
+        "app.reviews.banner-denied.title",
+        "app.reviews.banner-failed.title",
+        "app.reviews.banner-norun.title",
+        "app.reviews.banner-notinstalled.title",
+        "app.reviews.banner-partial.title",
+        "app.reviews.banner-running.title"
+      ]
+    },
     "BarChart/reviews-trend": {
-      "axis.y.title": "app.reviews.trend.axis"
+      "axis.y.title": "app.reviews.trend.axis",
+      "legendLabels[0].label": "app.reviews.trend.series-proposed",
+      "legendLabels[1].label": "app.reviews.trend.series-decided",
+      "legendLabels[2].label": "app.reviews.trend.series-runs-failed"
     },
     "Button/review-proposal-ask": {
       "label": "app.reviews.ask-agentiko.label"
     },
     "Button/review-proposal-open-pr": {
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
+      "disabledReason": "app.reviews.open-pr.blocked-target",
       "label": "app.reviews.open-pr.label"
     },
     "Button/review-proposal-record": {
@@ -24,22 +193,48 @@
     "Button/review-proposal-replacement": {
       "label": "app.reviews.replacement.label"
     },
+    "Button/review-proposal-run": {
+      "label": "app.reviews.run-link.view"
+    },
     "Button/review-run-ask-agentiko": {
       "label": "app.reviews.ask-agentiko.label"
     },
     "Button/reviews-ask-agentiko": {
       "label": "app.reviews.ask-agentiko.label"
     },
+    "Button/reviews-copy-request": {
+      "actions.copy[0].successMessage": "app.reviews.admin-request.copied",
+      "label": "app.reviews.admin-request.label"
+    },
+    "Button/reviews-docs-link": {
+      "label": "app.reviews.docs-link.label"
+    },
     "Button/reviews-run-now": {
-      "label": "app.reviews.run-now.label"
+      "disabledReason": [
+        "app.reviews.run-now.disabled-access",
+        "app.reviews.run-now.disabled-running"
+      ],
+      "label": [
+        "app.reviews.run-now.label",
+        "app.reviews.run-now.running"
+      ]
     },
     "Card/review-proposal-change": {
+      "extra": [
+        "app.reviews.proposal-change.meta"
+      ],
       "title": "app.reviews.proposal-change.title"
     },
     "Card/review-proposal-earlier": {
+      "extra": [
+        "app.reviews.proposal-earlier.count"
+      ],
       "title": "app.reviews.proposal-earlier.title"
     },
     "Card/review-proposal-evidence": {
+      "extra": [
+        "app.reviews.proposal-evidence.count"
+      ],
       "title": "app.reviews.proposal-evidence.title"
     },
     "Card/review-proposal-facts": {
@@ -74,7 +269,7 @@
       "title": "app.reviews.run-summary.title"
     },
     "Card/reviews-by-kind-card": {
-      "title": "app.reviews.by-kind.title"
+      "title": "app.reviews.by-kind.title-waiting"
     },
     "Card/reviews-by-state-card": {
       "title": "app.reviews.by-state.title"
@@ -111,21 +306,57 @@
     "Input/reviews-search": {
       "placeholder": "app.reviews.search.placeholder"
     },
+    "Listy/reviews-cards": {
+      "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
+      "actions.openDrawer[1].title": "app.reviews.reject.drawer-title",
+      "itemTemplate.cardCta": "app.reviews.card.cta",
+      "itemTemplate.rowActions[0].disabledReason": "app.reviews.open-pr.blocked-target",
+      "itemTemplate.rowActions[0].label": "app.reviews.open-pr.label",
+      "itemTemplate.rowActions[1].label": "app.reviews.reject.label"
+    },
+    "PageHeader/review-proposal-header": {
+      "subtitle": [
+        "app.reviews.proposal-missing.denied-body",
+        "app.reviews.proposal-missing.not-found-body",
+        "app.reviews.proposal.subtitle"
+      ]
+    },
     "PageHeader/reviews-page-header": {
-      "counterLabel": "app.reviews.header.counter",
+      "counterLabel": "app.reviews.header.counter-waiting",
+      "subtitle": [
+        "app.reviews.header.oldest"
+      ],
+      "title": "app.reviews.header.title"
+    },
+    "PageHeader/reviews-page-header-plain": {
       "title": "app.reviews.header.title"
     },
     "Paragraph/review-open-pr-intro": {
       "text": "app.reviews.open-pr.intro"
     },
+    "Paragraph/review-open-pr-preview": {
+      "text": "app.reviews.open-pr-preview.title"
+    },
     "Paragraph/review-reject-intro": {
-      "text": "app.reviews.reject.intro"
+      "text": "app.reviews.reject.intro-final"
     },
     "Paragraph/review-run-sources-empty": {
       "text": "app.reviews.run-sources.empty"
     },
     "Paragraph/reviews-range-label": {
       "text": "app.reviews.range.label"
+    },
+    "Paragraph/reviews-superseded": {
+      "text": [
+        "app.reviews.superseded.line"
+      ]
+    },
+    "PieChart/reviews-by-state": {
+      "legendLabels[0].label": "app.reviews.state.waiting",
+      "legendLabels[1].label": "app.reviews.state.change-open",
+      "legendLabels[2].label": "app.reviews.state.merged",
+      "legendLabels[3].label": "app.reviews.state.rejected",
+      "legendLabels[4].label": "app.reviews.state.failed"
     },
     "Segmented/reviews-range": {
       "ariaLabel": "app.reviews.range.aria"
@@ -148,15 +379,16 @@
       "prefix": "app.reviews.repo.prefix"
     },
     "Table/platform-proposals": {
+      "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
+      "actions.openDrawer[1].title": "app.reviews.reject.drawer-title",
       "columns[0].title": "app.reviews.columns.proposal",
-      "columns[1].title": "app.reviews.columns.subject",
-      "columns[2].title": "app.reviews.columns.kind",
-      "columns[3].title": "app.reviews.columns.evidence-sources",
-      "columns[4].title": "app.reviews.columns.checks",
-      "columns[5].title": "app.reviews.columns.status",
-      "columns[6].title": "app.reviews.columns.superseded",
-      "columns[7].title": "app.reviews.columns.proposed",
-      "columns[8].title": "app.reviews.columns.proposed-target"
+      "columns[1].title": "app.reviews.columns.kind",
+      "columns[2].title": "app.reviews.columns.checks",
+      "columns[3].title": "app.reviews.columns.status",
+      "columns[4].title": "app.reviews.columns.proposed",
+      "rowActions[0].disabledReason": "app.reviews.open-pr.blocked-target",
+      "rowActions[0].label": "app.reviews.open-pr.label",
+      "rowActions[1].label": "app.reviews.reject.label"
     },
     "Table/review-proposal-earlier-table": {
       "columns[0].title": "app.reviews.columns.proposal",

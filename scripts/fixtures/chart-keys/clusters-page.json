@@ -136,7 +136,18 @@
       "app.clusters.step.secret-rotated",
       "app.clusters.step.token-expired",
       "app.clusters.step.upgrade",
-      "app.clusters.why.below"
+      "app.clusters.why.below",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/cluster-register-formdef": [
       "app.clusters.register-note.cluster-needs",
@@ -145,13 +156,35 @@
       "app.clusters.register-note.none-allowed",
       "app.clusters.register-note.title",
       "app.clusters.register-note.unread-advice",
-      "app.clusters.register-note.unread-error"
+      "app.clusters.register-note.unread-error",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/clusters-list": [
       "app.clusters.pill.down",
       "app.clusters.pill.healthy",
       "app.clusters.pill.unknown",
-      "app.clusters.why.below"
+      "app.clusters.why.below",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "Table/cluster-detail-compositions dataSource": [
       "app.clusters.status.unknown"
@@ -340,14 +373,14 @@
     },
     "Steps/register-wizard": {
       "items[0].description": "app.clusters.register.step-connect-description",
-      "items[0].eyebrow": "app.clusters.register.step-1",
       "items[0].title": "app.clusters.register.step-connect-title",
+      "items[0].who": "app.shared.steps.who-you",
       "items[1].description": "app.clusters.register.step-review-description",
-      "items[1].eyebrow": "app.clusters.register.step-2",
       "items[1].title": "app.clusters.register.step-review-title",
+      "items[1].who": "app.shared.steps.who-you",
       "items[2].description": "app.clusters.register.step-verify-description",
-      "items[2].eyebrow": "app.clusters.register.step-3",
-      "items[2].title": "app.clusters.register.step-verify-title"
+      "items[2].title": "app.clusters.register.step-verify-title",
+      "items[2].who": "app.shared.steps.who-platform"
     },
     "Table/cluster-detail-compositions": {
       "columns[0].title": "app.clusters.column.name",
@@ -366,5 +399,8 @@
       "columns[6].title": "app.clusters.column.why"
     }
   },
-  "keyPrefix": "app.clusters."
+  "keyPrefix": "app.clusters.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

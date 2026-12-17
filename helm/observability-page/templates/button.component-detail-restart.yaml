@@ -28,6 +28,8 @@ spec:
     label: Restart
     labelKey: app.observability.component.restart
     icon: fa-rotate
+    disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
+    disabledReasonKey: app.observability.components.no-patch
     type: default
     size: middle
     clickActionId: restart
@@ -46,11 +48,18 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* Disabled, with its reason, for a caller who may not patch this Deployment (an access review as the caller in component-detail; fail closed). */}}
+    - forPath: disabled
+      expression: '${ (.canPatch // false) | not }'
     - forPath: actions
       expression: >
         ${ { rest: [ { id: "restart", type: "rest", resourceRefId: "restart-deployment",
                        headers: ["Content-Type: application/merge-patch+json"],
                        requireConfirmation: true,
+                       confirmation: { title: "Restart this component?", titleKey: "app.observability.component.restart-confirm-title-here",
+                                       message: "Its pods are replaced one by one (a rolling restart). The component can be briefly unavailable while that happens.",
+                                       messageKey: "app.observability.components.restart-confirm-message",
+                                       okLabel: "Restart", okLabelKey: "app.observability.component.restart" },
                        successMessage: "Rollout restarted — replacement pods are starting",
                        payload: { spec: { template: { metadata: { annotations: {
                          "kubectl.kubernetes.io/restartedAt": (now | todate) } } } } },

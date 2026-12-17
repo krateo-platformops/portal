@@ -1,0 +1,16 @@
+{{/* The pins (the Installer claim) could not be read: the Declared, Drift, Tier, Feature and Custom values columns show a dash, and the card says why once, not in every row. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-pins-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    text: "The component pins could not be read, so Declared, Drift, Tier, Feature and Custom values show a dash."
+    textKey: app.observability.pins.unread
+    type: secondary
+  resourcesRefs:
+    items: []

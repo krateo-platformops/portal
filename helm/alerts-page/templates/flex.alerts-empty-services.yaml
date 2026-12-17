@@ -1,0 +1,38 @@
+{{/* The empty state's list of services with telemetry (ALR-2): the caption and the names, or nothing when ClickHouse has none or
+     could not be read. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-services
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: alerts-services
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - paragraphs
+      - listies
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if ((.services // []) | length) > 0 then [ { resourceRefId: "alerts-empty-services-label" }, { resourceRefId: "alerts-empty-services-list" } ] else [] end }'
+  resourcesRefs:
+    items:
+      - id: alerts-empty-services-label
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alerts-empty-services-label
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: alerts-empty-services-list
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alerts-empty-service-names
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
