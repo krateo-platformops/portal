@@ -18,8 +18,8 @@ spec:
     - descriptions
     - paragraphs
     items:
-    - resourceRefId: settings-install-facts
     - resourceRefId: settings-signin-note
+    - resourceRefId: settings-install-facts
   resourcesRefs:
     items:
     - id: settings-install-facts

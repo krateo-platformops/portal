@@ -33,6 +33,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    alignment: top
     allowedResources:
       - flexes
     items:
@@ -116,15 +117,18 @@ metadata:
 spec:
   widgetData:
     brand: Platform
+    brandKey: app.settings.theme-preview.brand
     menuItems:
       - Dashboard
       - Compositions
       - Settings
     selectedIndex: 2
     heading: Compositions
+    headingKey: app.settings.theme-preview.heading
     body: Card content with body text.
     bodyKey: app.settings.theme-preview.body
     tag: Ready
+    tagKey: app.settings.theme-preview.tag
     buttonLabel: Primary button
     buttonLabelKey: app.settings.theme-preview.button
 ---

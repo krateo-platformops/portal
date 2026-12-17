@@ -510,7 +510,16 @@ def check_install_time_cards_are_marked_and_read_only():
     expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith(('app.settings.install.row-', 'app.settings.install.sign-in-page-'))], [])
     expect(f, 'the rows are the three groups together', len(items), sum(len(v) for v in out['install'].values()))
     note = CHART.get('Paragraph', 'settings-signin-note')['spec']['widgetData']['text']
-    expect(f, 'sign-in says why it is not editable', 'installer' in note and 'not editable here' in note, True)
+    expect(f, 'sign-in says why it is not editable', 'installer' in note and 'read-only here' in note, True)
+    card = CHART.get('Card', 'settings-install-card')['spec']['widgetData']['items']
+    expect(f, 'the explanation is the panel description, above the rows', [i['resourceRefId'] for i in card], ['settings-signin-note', 'settings-install-facts'])
+    # Every value that is not the operator's own words is keyed: the three states and the session length. The operator's names,
+    # URLs, headline and highlights stay as written.
+    bare = [i['label'] for i in items if i['value'] in ('On', 'Off', 'Not set', 'Not available') and not i.get('valueKey')]
+    expect(f, 'no stock value is left unkeyed', bare, [])
+    out2 = read({**ALL, 'frontend': None, 'portal': None, 'authnConfig': {'expiresIn': '90m'}})
+    expect(f, 'the session length carries its count', {k: out2['install']['signIn'][0].get(k) for k in ('valueKey', 'valueParams')},
+           {'valueKey': 'app.settings.install.value-session-minutes', 'valueParams': {'count': 90}})
     return f
 
 

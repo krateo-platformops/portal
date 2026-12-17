@@ -89,8 +89,10 @@ spec:
       errorKey: {{ $c.key }}Error
     {{- end }}
   filter: >
-    def na: "Not available";
-    def unset: "Not set";
+    def na: { value: "Not available", valueKey: "app.settings.install.value-not-available" };
+    def unset: { value: "Not set", valueKey: "app.settings.install.value-not-set" };
+    def onv: { value: "On", valueKey: "app.settings.install.value-on" };
+    def offv: { value: "Off", valueKey: "app.settings.install.value-off" };
     def isobj: type == "object";
     def errs($k): ((.[$k] // []) | if type == "array" then . else [.] end);
     def text: if . == null then "" elif type == "string" then . else tostring end;
@@ -102,13 +104,14 @@ spec:
       | if ($d | test("^([0-9]+(h|m|s))+$")) then
           ($d | seconds) as $s
           | if $s <= 0 then na
-            elif ($s % 3600) == 0 then "Sign-in lasts \(plural($s / 3600 | floor; "hour"))"
-            elif ($s % 60) == 0 then "Sign-in lasts \(plural($s / 60 | floor; "minute"))"
-            else "Sign-in lasts \(plural($s; "second"))" end
+            elif ($s % 3600) == 0 then { value: "Sign-in lasts \(plural($s / 3600 | floor; "hour"))", valueKey: "app.settings.install.value-session-hours", valueParams: { count: ($s / 3600 | floor) } }
+            elif ($s % 60) == 0 then { value: "Sign-in lasts \(plural($s / 60 | floor; "minute"))", valueKey: "app.settings.install.value-session-minutes", valueParams: { count: ($s / 60 | floor) } }
+            else { value: "Sign-in lasts \(plural($s; "second"))", valueKey: "app.settings.install.value-session-seconds", valueParams: { count: $s } } end
         else na end;
     def read($k): (.[$k] | objects) // null;
-    def row($label; $key; $value): { label: $label, labelKey: $key, value: $value };
-    def pageRow($label; $key; $value): { label: $label, labelKey: $key, value: $value };
+    def cell: if type == "object" then . else { value: . } end;
+    def row($label; $key; $value): { label: $label, labelKey: $key } + ($value | cell);
+    def pageRow($label; $key; $value): { label: $label, labelKey: $key } + ($value | cell);
     def section($key; $title; $rows): $rows | map(. + { section: $title, sectionKey: $key });
     def orunset: if . == "" then unset else . end;
     (.theme | if type == "object" and .kind == "Theme" then . else null end) as $t
@@ -171,10 +174,10 @@ spec:
             end),
           portal: [
             row("Platform name"; "app.settings.install.row-platform-name"; if $portal == null then na else ($portal.spec.platformName | v | orunset) end),
-            row("Agentiko"; "app.settings.install.row-agentiko"; if $fe == null then na elif (agk("AVAILABLE") | text) == "false" then "Off" elif (agk("API_BASE_URL") | text) != "" then "On" else "Off" end),
-            row("Voice input"; "app.settings.install.row-voice-input"; if $fe == null then na elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then "On" else "Off" end),
-            row("Live refresh"; "app.settings.install.row-live-refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; "On"; "Off")),
-            row("Change provenance"; "app.settings.install.row-change-provenance"; flag("PROVENANCE_ENABLED"; "On"; "Off"))
+            row("Agentiko"; "app.settings.install.row-agentiko"; if $fe == null then na elif (agk("AVAILABLE") | text) == "false" then offv elif (agk("API_BASE_URL") | text) != "" then onv else offv end),
+            row("Voice input"; "app.settings.install.row-voice-input"; if $fe == null then na elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then onv else offv end),
+            row("Live refresh"; "app.settings.install.row-live-refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; onv; offv)),
+            row("Change provenance"; "app.settings.install.row-change-provenance"; flag("PROVENANCE_ENABLED"; onv; offv))
           ]
         }
       }

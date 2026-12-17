@@ -71,7 +71,14 @@
       "app.settings.install.sign-in-page-installation-name",
       "app.settings.install.sign-in-page-logo",
       "app.settings.install.sign-in-page-request-account-link",
-      "app.settings.install.sign-in-page-subtitle"
+      "app.settings.install.sign-in-page-subtitle",
+      "app.settings.install.value-not-available",
+      "app.settings.install.value-not-set",
+      "app.settings.install.value-off",
+      "app.settings.install.value-on",
+      "app.settings.install.value-session-hours",
+      "app.settings.install.value-session-minutes",
+      "app.settings.install.value-session-seconds"
     ],
     "RESTAction/registry-probe": [
       "app.settings.registries.fail-address",
@@ -488,7 +495,7 @@
       "text": "app.settings.registries.outcomes-note"
     },
     "Paragraph/settings-signin-note": {
-      "text": "app.settings.signin.note"
+      "text": "app.settings.install.panel-description"
     },
     "Paragraph/settings-theme-intro": {
       "text": "app.settings.theme.intro"
@@ -617,7 +624,10 @@
     },
     "ThemePreview/settings-theme-preview": {
       "body": "app.settings.theme-preview.body",
-      "buttonLabel": "app.settings.theme-preview.button"
+      "brand": "app.settings.theme-preview.brand",
+      "buttonLabel": "app.settings.theme-preview.button",
+      "heading": "app.settings.theme-preview.heading",
+      "tag": "app.settings.theme-preview.tag"
     }
   },
   "keyPrefix": "app.settings."
