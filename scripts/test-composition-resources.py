@@ -737,7 +737,7 @@ PAUSED = [{'type': 'Ready', 'status': 'True', 'reason': 'ReconcilePaused', 'last
           {'type': 'Synced', 'status': 'False', 'reason': 'ReconcilePaused', 'lastTransitionTime': '2026-11-04T10:10:05Z'}]
 out, _ = one(unfetched('configmaps', 'core', conds_=PAUSED))
 check('the composition: Paused, since its pause', out.get('composition'), {'state': 'paused', 'stateLabel': 'Paused',
-      'pausedSince': '4 Nov 10:10 UTC', 'readySince': '', 'readyReason': 'ReconcilePaused', 'readyMessage': ''})
+      'pausedAt': '2026-11-04T10:10:00Z', 'pausedSince': '4 Nov 10:10 UTC', 'readySince': '', 'readyReason': 'ReconcilePaused', 'readyMessage': ''})
 out, _ = one(unfetched('configmaps', 'core', conds_=[{'type': 'Ready', 'status': 'True', 'reason': 'Available', 'lastTransitionTime': '2026-12-03T11:00:00Z'},
                                                        {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]))
 check('the composition: Ready says since when (the Ready condition\'s own time); a paused one does not', out.get('composition', {}).get('readySince'), '2026-12-03T11:00:00Z')
