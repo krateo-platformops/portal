@@ -60,6 +60,7 @@ import copy
 import datetime
 import importlib.util
 import json
+import re
 import os
 import sys
 from urllib.parse import parse_qs
@@ -342,9 +343,19 @@ def check_list_groups_by_finding_newest_first(chart):
     expect(f, 'table rows', len(ds), 4)
     expect(f, 'rows navigate by name', w['platform-proposals']['rowNavigateTo'], '/reviews/proposals/{name}')
     expect(f, 'every row carries its name cell', all(cells(r)['name']['stringValue'] for r in ds), True)
+    # The Status tag, the Kind tag and the Superseded count are named by key: a state, a kind, and "{count} earlier" with its count.
+    expect(f, 'a row\'s Status is named by the state key, its Kind by the kind key',
+           [(cells(r)['phase']['stringValue'], cells(r)['phase']['stringValueKey'], cells(r)['kind']['stringValueKey']) for r in ds][:1],
+           [(cells(ds[0])['phase']['stringValue'], 'app.reviews.proposal-state.' + {'Proposed': 'waiting', 'PrOpen': 'change-open', 'Merged': 'merged', 'Rejected': 'rejected', 'Failed': 'failed'}[out['rows'][0]['phase']],
+             cells(ds[0])['kind']['stringValueKey'])])
+    expect(f, 'a truncated Proposal title carries the full text as a tooltip (keyboard reachable)',
+           all(cells(r)['title']['tooltip'] == cells(r)['title']['stringValue'] for r in ds), True)
+    # Five columns, so the table fits the list card beside the side panels; the rest is on the cards and the proposal's page.
+    expect(f, 'the full table has the five columns that fit its card', [c['valueKey'] for c in w['platform-proposals']['columns']],
+           ['title', 'kind', 'checks', 'phase', 'created'])
     expect(f, 'header counter', w['reviews-page-header']['counter'], 4)
-    expect(f, 'the superseded line says Refused is not listed', w['reviews-superseded']['text'],
-           'Superseded: 2 proposals replaced by a newer one for the same finding. 1 historical Refused record is not listed.')
+    expect(f, 'the superseded line is one keyed message with both counts as plural values', (w['reviews-superseded']['textKey'], w['reviews-superseded']['textParams']),
+           ('app.reviews.superseded.line', {'superseded': 2, 'inView': 'no', 'refused': 1, 'both': 'yes'}))
     expect(f, 'page items (no banner on a Completed latest run)',
            [i['resourceRefId'] for i in w['page-reviews']['items']],
            ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
@@ -383,8 +394,12 @@ def check_recent_runs(chart):
     expect(f, 'sources not read', rows['rr-20260928-0849']['notRead'],
            'clickhouse: errorPatternsByService: Read timed out. (read timeout=120) · kagent-sessions: kagent returned an empty session list')
     expect(f, 'no ValidationNotes on the list', any('otes' in k for k in out['recentRuns'][0]), False)
-    expect(f, 'a row\'s caption: when, how long, what it wrote', rows['rr-20260929-1933']['caption'],
-           '2026-09-29 19:33 UTC · 1 min 19 s · 2 proposed')
+    expect(f, 'a row\'s caption: what it wrote first (it was the part cut off), then when; the duration is on the run\'s page', rows['rr-20260929-1933']['caption'],
+           '2 proposed · 2026-09-29 19:33 UTC')
+    cp = rows['rr-20260929-1933']
+    expect(f, 'the caption is a keyed message with each count a plural value, and the phase is keyed',
+           (cp['captionKey'], cp['captionParams']['state'], cp['captionParams']['created'], cp['captionParams']['when'], cp['phaseKey']),
+           ('app.reviews.runs.summary', 'done', 2, '{moment:2026-09-29T19:33:39Z}', 'app.reviews.run-phase.completed'))
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'recent-runs')
     tpl = w['reviews-runs']['itemTemplate']
     expect(f, 'a row opens its run', tpl['navigateTo'], '/reviews/runs/{name}')
@@ -458,10 +473,10 @@ def check_banner_and_empty_states(chart):
     out = resolved(chart, 'platform-reviews', list_responses(proposals='ERROR:dial tcp: i/o timeout'), {})
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'proposals-unread')
     expect(f, 'proposals unread: the figures are "—", in orange',
-           [(t['value'], t['caption'], t['tone']) for t in w['reviews-stats']['dataSource'][:4]], [('', 'could not be read', 'unread')] * 4)
+           [(t['value'], t['detail'], t['tone']) for t in w['reviews-stats']['dataSource'][:4]], [('', 'could not be read', 'unread')] * 4)
     expect(f, 'proposals unread: those figures orange and highlighted',
            [(t['color'], t['highlight']) for t in w['reviews-stats']['dataSource'][:4]], [('orange', True)] * 4)
-    expect(f, 'proposals unread: no figure is a link', {t['route'] for t in w['reviews-stats']['dataSource']}, {''})
+    expect(f, 'proposals unread: no proposal figure is a link', {t['route'] for t in w['reviews-stats']['dataSource'][:4]}, {''})
     expect(f, 'proposals unread: the card says why', (items(w, 'reviews-list-card'), w['reviews-empty']['text'], w['reviews-empty']['type']),
            (['reviews-state-chips', 'reviews-empty'], 'The proposals could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
     expect(f, 'proposals unread: no chart data', (w['reviews-trend']['data'], items(w, 'reviews-side')),
@@ -495,7 +510,7 @@ def check_run_review_now(chart):
     expect(f, 'header actions', [i['resourceRefId'] for i in w['reviews-header-actions']['items']],
            ['reviews-ask-agentiko', 'reviews-run-now'])
     expect(f, 'the last run is the last figure', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'value': 'Completed', 'caption': 'rr-20260929-1933 · 19:33 UTC', 'tone': 'Completed', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': 'Completed', 'valueKey': 'app.reviews.run-phase.completed', 'detail': 'rr-20260929-1933 · 2026-09-29 19:33 UTC', 'detailKey': 'app.reviews.stats.last-run-detail', 'detailParams': {'name': 'rr-20260929-1933', 'when': '{moment:2026-09-29T19:33:39Z}'}, 'tone': 'Completed', 'route': '/reviews/runs/rr-20260929-1933',
             'color': '', 'highlight': False})
     rs_out = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB), {})
     ws = resolve_widgets(chart, 'review-run-state', rs_out, {}, 'run-now-state')
@@ -524,17 +539,24 @@ def check_run_review_now(chart):
         cronjob='ERROR:cronjobs.batch "nightly-review" is forbidden: User "u" cannot get (403)'), {})
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'run-now-denied')
     # No CronJob, no "Run review now" — but Ask Agentiko stays, outside that condition.
-    expect(f, 'no CronJob, no button', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}])
-    expect(f, 'no CronJob, no ref', tbi.jq(expr(t['iterator']), resolved(chart, 'review-run-state', list_responses(
-        cronjob='ERROR:cronjobs.batch "nightly-review" is forbidden: User "u" cannot get (403)'), {})), [])
+    expect(f, 'no CronJob: the button is still drawn', w['reviews-header-actions']['items'],
+           [{'resourceRefId': 'reviews-ask-agentiko'}, {'resourceRefId': 'reviews-run-now'}])
+    # The button binds review-run-state: no CronJob, disabled with its reason named by key, and no ref to POST.
+    rs_denied = resolved(chart, 'review-run-state', list_responses(
+        cronjob='ERROR:cronjobs.batch "nightly-review" is forbidden: User "u" cannot get (403)'), {})
+    w_denied = resolve_widgets(chart, 'review-run-state', rs_denied, {}, 'run-now-denied-button')
+    expect(f, 'no CronJob: disabled, reason by key', (w_denied['reviews-run-now']['disabled'], w_denied['reviews-run-now']['disabledReasonKey']),
+           (True, 'app.reviews.run-now.disabled-access'))
+    expect(f, 'no CronJob, no ref', tbi.jq(expr(t['iterator']), rs_denied), [])
     # While a run is in progress: "Running...", disabled, and the banner says which step. Both bind to review-run-state.
     run = {'metadata': {'name': 'rr-now', 'creationTimestamp': '2026-09-30T02:00:00Z'},
            'status': {'phase': 'Running', 'startedAt': '2026-09-30T02:00:03Z', 'steps': [{'name': 'gather', 'phase': 'Completed'}, {'name': 'ask', 'phase': 'Running'}]}}
     rs_run = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB, runs={'items': [run]}), {})
     wr = resolve_widgets(chart, 'review-run-state', rs_run, {}, 'running')
     expect(f, 'running: the button says so and is off', (wr['reviews-run-now']['labelKey'], wr['reviews-run-now']['disabled']), ('app.reviews.run-now.running', True))
+    expect(f, 'running: the reason is that a run is in progress', wr['reviews-run-now']['disabledReasonKey'], 'app.reviews.run-now.disabled-running')
     expect(f, 'running: the banner names the step', (rs_run['running'], rs_run['banner']['kind'], rs_run['banner']['params']['step']), (True, 'running-step', 'ask'))
-    expect(f, 'not running: the button is on', (wr_ok := ws['reviews-run-now'])['disabled'], False)
+    expect(f, 'a readable CronJob, not running: the button is on', ws['reviews-run-now']['disabled'], False)
     return f
 
 
@@ -543,18 +565,19 @@ def check_proposal_detail(chart):
     ex = {'name': 'p-cccc000000000003'}
     out = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
     expect(f, 'found', out['found'], True)
-    expect(f, 'model count labelled and formatted', out['evidenceRows'][0]['counted'], 'the model counted 15,302')
+    expect(f, 'model count is the formatted number alone', out['evidenceRows'][0]['counted'], '15,302')
+    expect(f, 'the Count cell carries the plain number (the viewer\'s language groups it)', out['evidenceRows'][0]['countedNumber'], 15302)
     expect(f, 'no count invented', out['evidenceRows'][2]['counted'], '—')
     expect(f, 'evidence[].query never reaches the page', 'invented' in json.dumps(out), False)
     facts = {x['label']: x['value'] for x in out['facts']}
     expect(f, 'confidence is the model\'s', facts['Model says'], 'high (unverified)')
     expect(f, 'kind alert', out['kindAlert'].startswith('The change is a monitoring.coreos.com/v1 PrometheusRule.'), True)
-    expect(f, 'replaces two', out['lineageAlert'].startswith('Replaces 2 earlier proposals'), True)
+    expect(f, 'a replacing proposal has no notice (the Earlier proposals card says it)', out['lineageAlert'], '')
     expect(f, 'earlier rows', [r['name'] for r in out['earlierRows']], ['p-bbbb000000000002', 'p-aaaa000000000001'])
     expect(f, 'yaml renders fenced', out['changeMarkdown'].startswith('```yaml\n'), True)
     w = resolve_widgets(chart, 'review-proposal', out, ex, 'proposal')
     expect(f, 'page items', [i['resourceRefId'] for i in w['page-review-proposal']['items']],
-           ['review-proposal-header', 'review-proposal-kind', 'review-proposal-lineage', 'review-proposal-body'])
+           ['review-proposal-header', 'review-proposal-kind', 'review-proposal-body'])
     expect(f, 'actions', [i['resourceRefId'] for i in w['review-proposal-actions']['items']],
            ['review-proposal-ask', 'review-proposal-reject', 'review-proposal-open-pr', 'review-proposal-more'])
     expect(f, 'the run link sits under "⋯"', [i['resourceRefId'] for i in w['review-proposal-more']['items']],
@@ -575,6 +598,10 @@ def check_proposal_detail(chart):
     expect(f, 'markdown renders as markdown', out['changeMarkdown'].startswith('# Troubleshooting'), True)
     expect(f, 'markdown: no kind alert', out['kindAlert'], '')
     expect(f, 'target unverified alert', 'did not resolve' in out['targetAlert'], True)
+    expect(f, 'the notice says it, so no Target check row', 'Target check' in [x['label'] for x in out['facts']], False)
+    w_tu = resolve_widgets(chart, 'review-proposal', out, ex, 'target-unverified-alert')['review-proposal-target']
+    expect(f, 'the target alert is named by key, with the repository and the resolver message', (w_tu['titleKey'], w_tu['descriptionKey'], sorted(w_tu['descriptionParams'])),
+           ('app.reviews.target-unverified.title', 'app.reviews.target-unverified.body', ['message', 'repo']))
     resolve_widgets(chart, 'review-proposal', out, ex, 'markdown')
 
     ex = {'name': 'p-nope'}
@@ -634,7 +661,8 @@ def check_change_request_claim(chart):
     out = resolved(chart, 'review-proposal', detail_responses(ex['name'], claim=claim, prs={'items': [pr]}), ex)
     expect(f, 'claim exists: the action retires', out['canOpen'], False)
     facts = {x['label']: x['value'] for x in out['facts']}
-    expect(f, 'change request read back', facts.get('Change request', '').endswith('#12 open · https://github.com/krateo-platformops/observability/pull/12'), True)
+    expect(f, 'change request read back', (facts.get('Change request', '').startswith('Change request #12') and 'waiting for its merge' in facts.get('Change request', '')), True)
+    expect(f, 'change request is a link', [x.get('href') for x in out['facts'] if x['label'] == 'Change request'], ['https://github.com/krateo-platformops/observability/pull/12'])
     resolve_widgets(chart, 'review-proposal', out, ex, 'claimed')
     return f
 
@@ -694,9 +722,9 @@ def check_agentiko_asks(chart):
     href, prompt = ask(out['askHref'])
     expect(f, 'list: self page, no filter to keep', href, '/reviews')
     expect(f, 'list: the open proposals, newest first, with kind and phase', prompt,
-           'Help me work through the open nightly-review proposals: 4 are open — '
-           '1. "Doc for chart-inspector" (Documentation, Proposed) 2. "Policy" (Policy, Proposed) '
-           '3. "Legacy widget fix" (Widget, Proposed) 4. "SAR alert v3" (Alert, Proposed). '
+           'Help me work through the nightly-review proposals waiting for a decision: 4 are waiting for a decision — '
+           '1. "Doc for chart-inspector" (Documentation, Waiting for a decision) 2. "Policy" (Policy, Waiting for a decision) '
+           '3. "Legacy widget fix" (Widget, Waiting for a decision) 4. "SAR alert v3" (Alert, Waiting for a decision). '
            'The last review run is rr-20260929-1933 (Completed, started 2026-09-29 19:33 UTC). '
            'Check each against the platform\'s telemetry, and say which I should act on first, which to reject, and why.')
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'ask')
@@ -712,11 +740,11 @@ def check_agentiko_asks(chart):
 
     # Empty: no open proposal, and the last run named.
     _, prompt = ask(resolved(chart, 'platform-reviews', list_responses(proposals={'items': []}), {})['askHref'])
-    expect(f, 'list, empty', prompt, 'The nightly review has no open proposals. The last review run is rr-20260929-1933 '
+    expect(f, 'list, empty', prompt, 'No nightly-review proposal is waiting for a decision. The last review run is rr-20260929-1933 '
            '(Completed, started 2026-09-29 19:33 UTC). Check the platform\'s telemetry and tell me whether that matches '
            'what you see, or whether the review missed something.')
     _, prompt = ask(resolved(chart, 'platform-reviews', list_responses(proposals={'items': []}, runs={'items': []}), {})['askHref'])
-    expect(f, 'list, never run', prompt, 'The nightly review has no open proposals. No review run is recorded. '
+    expect(f, 'list, never run', prompt, 'No nightly-review proposal is waiting for a decision. No review run is recorded. '
            'Explain what the nightly review reads, and when its first proposals will appear.')
     _, prompt = ask(resolved(chart, 'platform-reviews', list_responses(runs='ERROR:dial tcp: i/o timeout'), {})['askHref'])
     expect(f, 'list, runs unread: said, not "no run"', 'The review runs could not be read (the read timed out).' in prompt, True)
@@ -734,9 +762,9 @@ def check_agentiko_asks(chart):
         out = resolved(chart, 'platform-reviews', list_responses(proposals=err), {})
         _, prompt = ask(out['askHref'])
         expect(f, f'list, {label}', prompt, want)
-        expect(f, f'list, {label}: no claim about proposals', 'no open proposals' in prompt, False)
+        expect(f, f'list, {label}: no claim about proposals', 'waiting for a decision' in prompt, False)
         w = resolve_widgets(chart, 'platform-reviews', out, {}, f'ask-{label}')
-        expect(f, f'list, {label}: the button is still drawn', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}])
+        expect(f, f'list, {label}: both buttons are still drawn', w['reviews-header-actions']['items'], [{'resourceRefId': 'reviews-ask-agentiko'}, {'resourceRefId': 'reviews-run-now'}])
 
     # The run page: what it did, what it did not read, what it wrote.
     for ex, run_doc, want in (
@@ -864,7 +892,7 @@ def check_decisions(chart):
         expect(f, f'{label}: effective phase', out['phase'], phase)
         # The pill says change request, whatever the provider calls it; the phase stays the identifier.
         expect(f, f'{label}: the pill', [t['label'] for t in w['review-proposal-header']['tags']][1],
-               'Change request open' if phase == 'PrOpen' else phase)
+               {'PrOpen': 'Change request open', 'Proposed': 'Waiting for a decision'}.get(phase, phase))
         expect(f, f'{label}: actions', got, want)
 
     # Decision row: from spec.decision first, then status.
@@ -886,10 +914,48 @@ def check_decisions(chart):
     expect(f, 'and out of Open', ex['name'] in [r['name'] for r in resolved(chart, 'platform-reviews', list_responses(proposals={'items': props}), {})['rows']], False)
     resolve_widgets(chart, 'platform-reviews', out, {'state': 'rejected'}, 'rejected-list')
     props = [with_decision(cases[1][1]) if x['metadata']['name'] == ex['name'] else x for x in PROPOSALS]
-    out = resolved(chart, 'platform-reviews', list_responses(proposals={'items': props}), {})
+    out = resolved(chart, 'platform-reviews', list_responses(proposals={'items': props}), {'state': 'propen'})
     row = [r for r in out['rows'] if r['name'] == ex['name']][0]
-    expect(f, 'PrOpen stays Open', (row['phase'], row['phaseColor']), ('PrOpen', 'blue'))
+    expect(f, 'PrOpen stays in its own state', (row['phase'], row['phaseColor']), ('PrOpen', 'blue'))
 
+    # An invalid target blocks Open change request (disabled, with its reason); unverified does not.
+    inv = copy.deepcopy(base); inv['spec']['target'] = {'repo': 'not a repo', 'path': 'values.yaml'}
+    inv.setdefault('status', {})['conditions'] = [{'type': 'TargetResolved', 'status': 'False', 'reason': 'InvalidRepo', 'message': 'not an owner/name repository'}]
+    _, w_inv, _ = actions_for(chart, detail_responses(ex['name'], proposal=inv), ex)
+    expect(f, 'invalid target: Open change request disabled with its reason', (w_inv['review-proposal-open-pr']['disabled'], w_inv['review-proposal-open-pr']['disabledReasonKey']),
+           (True, 'app.reviews.open-pr.blocked-target'))
+    out_inv = resolved(chart, 'review-proposal', detail_responses(ex['name'], proposal=inv), ex)
+    w_ti = resolve_widgets(chart, 'review-proposal', out_inv, ex, 'target-invalid-alert')['review-proposal-target']
+    expect(f, 'the target alert is a warning: it blocks the main action', w_ti['type'], 'warning')
+    expect(f, 'the invalid target alert is named by key', (w_ti['titleKey'], w_ti['descriptionKey'], w_ti['descriptionParams']['repo']),
+           ('app.reviews.target-invalid.title', 'app.reviews.target-invalid.body', 'not a repo'))
+    expect(f, 'invalid target: the page says in a sentence, not only in a tooltip, that no change request can be opened',
+           ('cannot be opened from this proposal' in out_inv['targetAlert'], 'Correct it in the change request dialog' in out_inv['targetAlert']), (True, False))
+    _, w_ok2, _ = actions_for(chart, detail_responses(ex['name']), ex)
+    expect(f, 'a valid target: enabled', w_ok2['review-proposal-open-pr']['disabled'], False)
+    mp = {p['label']: p for p in out_inv['facts']}['Model says']
+    expect(f, 'the model\'s confidence word is a select value, lower-cased, with the raw word beside it', (mp['valueKey'], mp['valueParams']), ('app.reviews.fact-model-says.value', {'confidence': mp['valueParams']['confidence'], 'level': mp['valueParams']['confidence'].lower()}))
+    # The same rule on the platform review list: the card's Open change request is disabled for an invalid target, with the reason.
+    first_row = resolved(chart, 'platform-reviews', list_responses(), {})['rows'][0]['name']
+    lst_inv = [copy.deepcopy(p) for p in PROPOSALS]
+    pick_i = [i for i, p in enumerate(lst_inv) if p['metadata']['name'] == first_row][0]
+    lst_inv[pick_i].setdefault('status', {})['conditions'] = [{'type': 'TargetResolved', 'status': 'False', 'reason': 'InvalidRepo', 'message': 'x'}]
+    o_lst = resolved(chart, 'platform-reviews', list_responses(proposals={'items': lst_inv}), {})
+    flags = {r['name']: r['targetBlocked'] for r in o_lst['rows']}
+    blocked = [r['name'] for r in o_lst['rows'] if r['targetBlocked'] == 'true']
+    expect(f, 'list: only the invalid-target proposal is blocked', (blocked, sorted(set(r['targetBlocked'] for r in o_lst['rows']))), ([first_row], ['false', 'true']))
+    act = [a2 for a2 in chart.get('Listy', 'reviews-cards')['spec']['widgetData']['itemTemplate']['rowActions'] if a2['actionId'] == 'open-pr'][0]
+    expect(f, 'list: the card actions are outlined, so Run review now stays the page\'s one primary', [a2.get('type') for a2 in chart.get('Listy', 'reviews-cards')['spec']['widgetData']['itemTemplate']['rowActions']], ['default', 'default'])
+    ta = chart.get('Table', 'platform-proposals')['spec']['widgetData']
+    expect(f, 'the full table offers the same two actions, on a row that can be decided; Open change request disabled for an invalid target',
+           ([(a2['actionId'], a2.get('visibleWhenKey'), a2.get('disabledWhenKey')) for a2 in ta['rowActions']], sorted(ta['actions']['openDrawer'][i]['resourceRefId'] for i in (0, 1))),
+           ([('open-pr', 'canDecide', 'targetBlocked'), ('reject', 'canDecide', None)], ['review-open-pr', 'review-reject']))
+    expect(f, 'list: the card action reads the flag and says why', (act['disabledWhenKey'], act['disabledReasonKey']), ('targetBlocked', 'app.reviews.open-pr.blocked-target'))
+    expect(f, 'earlier proposals say how long ago, as the list does', 'format:"ago"' in chart.get('Table', 'review-proposal-earlier-table')['spec']['widgetDataTemplate'][0]['expression'].replace(' ', ''), True)
+    expect(f, 'Reject says it is final', 'cannot be reopened' in chart.get('Paragraph', 'review-reject-intro')['spec']['widgetData']['text'], True)
+    wdrawer = resolve_widgets(chart, 'review-proposal', out_for_drawer := resolved(chart, 'review-proposal', detail_responses(ex['name']), ex), ex, 'open-pr-drawer')
+    expect(f, 'Open change request drawer previews the change it will commit', [i['resourceRefId'] for i in wdrawer['review-open-pr']['items']][:4],
+           ['review-open-pr-intro', 'review-open-pr-facts', 'review-open-pr-preview', 'review-proposal-change-content'])
     # Reject: the exact bodies, with and without a reason, and the target.
     out, w, _ = actions_for(chart, detail_responses(ex['name']), ex)
     act = w['review-reject-form']['actions']['rest'][0]
@@ -980,20 +1046,20 @@ def items(w, name):
 def check_overview_facets(chart):
     f = []
     out, w = ov(chart)
-    expect(f, 'kind counts', fcounts(out, 'kind'), {'Alert': 4, 'Documentation': 2, 'Widget': 1})
+    expect(f, 'kind counts', fcounts(out, 'kind'), {'Alert': 3, 'Documentation': 2, 'Widget': 1})
     expect(f, 'repo counts; a proposal naming none is "(no target repo)"', fcounts(out, 'repo'),
-           {'org/obs': 4, 'org/agent': 1, 'org/portal': 1, '(no target repo)': 1})
-    expect(f, 'new today counts', fcounts(out, 'today'), {'1': 2, '0': 5})
+           {'org/obs': 3, 'org/agent': 1, 'org/portal': 1, '(no target repo)': 1})
+    expect(f, 'new today counts', fcounts(out, 'today'), {'1': 2, '0': 4})
     expect(f, 'no Confidence facet (Q3)', [x['key'] for x in out['facets']], ['kind', 'repo', 'today'])
     expect(f, 'the bar: Kind, Target repo, New today, the range', items(w, 'reviews-filter-bar'),
            ['reviews-kind', 'reviews-repo', 'reviews-today-toggle', 'reviews-range-group'])
-    expect(f, 'the Kind Select', [(o['value'], o['count']) for o in w['reviews-kind']['options']], [('Alert', 4), ('Documentation', 2), ('Widget', 1)])
+    expect(f, 'the Kind Select', [(o['value'], o['count']) for o in w['reviews-kind']['options']], [('Alert', 3), ('Documentation', 2), ('Widget', 1)])
     expect(f, 'the Kind Select is URL-bound and multiple', (w['reviews-kind']['queryParam'], w['reviews-kind']['mode']), ('kind', 'multiple'))
     out, w = ov(chart, {'kind': 'Alert'})
-    expect(f, '?kind=Alert: the kind counts ignore their own filter', fcounts(out, 'kind'), {'Alert': 4, 'Documentation': 2, 'Widget': 1})
-    expect(f, '?kind=Alert: the repo counts apply it', fcounts(out, 'repo'), {'org/obs': 3, 'org/agent': 1, 'org/portal': 0, '(no target repo)': 0})
-    expect(f, '?kind=Alert: the today counts apply it', fcounts(out, 'today'), {'1': 1, '0': 3})
-    expect(f, '?kind=Alert: the rows', [r['name'] for r in out['rows']], ['p-a1', 'p-a2', 'p-a3', 'p-a4'])
+    expect(f, '?kind=Alert: the kind counts ignore their own filter', fcounts(out, 'kind'), {'Alert': 3, 'Documentation': 2, 'Widget': 1})
+    expect(f, '?kind=Alert: the repo counts apply it', fcounts(out, 'repo'), {'org/obs': 2, 'org/agent': 1, 'org/portal': 0, '(no target repo)': 0})
+    expect(f, '?kind=Alert: the today counts apply it', fcounts(out, 'today'), {'1': 1, '0': 2})
+    expect(f, '?kind=Alert: the rows', [r['name'] for r in out['rows']], ['p-a1', 'p-a2', 'p-a4'])
     # Hidden: one kind over every open proposal; every one new today.
     one = [proposal(f'p-o{i}', TODAY + f'T0{i}:00:00Z', f'Alert {i}', kind='Alert', repo=f'org/{i % 2}', subject=f's/o{i}') for i in range(4)]
     out, w = ov(chart, proposals={'items': one})
@@ -1012,8 +1078,8 @@ def check_overview_layout(chart):
     out, w = ov(chart)
     expect(f, 'the page', items(w, 'page-reviews'), ['reviews-page-header', 'reviews-status', 'reviews-toolbar', 'reviews-stats', 'reviews-main'])
     hdr = w['reviews-page-header']
-    expect(f, 'header: no subtitle, its buttons kept', ('subtitle' in hdr, items(w, 'reviews-header-actions')),
-           (False, ['reviews-ask-agentiko', 'reviews-run-now']))
+    expect(f, 'header: the subtitle is only the oldest waiting, its buttons kept', (hdr.get('subtitleKey'), items(w, 'reviews-header-actions')),
+           ('app.reviews.header.oldest', ['reviews-ask-agentiko', 'reviews-run-now']))
     expect(f, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in w['reviews-toolbar']['items']],
            [('reviews-filter-bar', 18, 24, 18), ('reviews-search-wrap', 6, 24, 6)])
@@ -1042,7 +1108,7 @@ def check_overview_layout(chart):
     expect(f, 'the charts', items(w, 'reviews-side'), ['reviews-trend-card', 'reviews-by-state-card', 'reviews-by-kind-card', 'reviews-runs-card'])
     expect(f, 'each chart in an eyebrow card', [(w[c]['title'], w[c]['titleVariant'], items(w, c)) for c in items(w, 'reviews-side')],
            [('Proposed vs decided', 'eyebrow', ['reviews-trend']), ('By state', 'eyebrow', ['reviews-by-state']),
-            ('Open by kind', 'eyebrow', ['reviews-by-kind']), ('Recent runs', 'eyebrow', ['reviews-runs'])])
+            ('Waiting, by kind', 'eyebrow', ['reviews-by-kind']), ('Recent runs', 'eyebrow', ['reviews-runs'])])
     tpl = w['reviews-state-chips']['itemTemplate']
     expect(f, 'reviews-state-chips: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
     out, w = ov(chart, {'view': 'table'})
@@ -1064,14 +1130,14 @@ RUN_COLOURS = {'Completed': 'gray', 'PartiallyCompleted': 'orange', 'Running': '
 def check_overview_figures(chart):
     f = []
     out, w = ov(chart)
-    expect(f, 'the five figures, no confidence (Q3)', [(t['title'], t['value'], t['caption'], t['tone']) for t in w['reviews-stats']['dataSource']], [
-        ('Waiting for a decision', '6', '2 new today', 'Proposed'), ('Change request open', '1', 'waiting for its merge', 'PrOpen'),
-        ('Merged', '1', 'in the last 7 days', 'Merged'), ('Rejected', '1', 'in the last 7 days', 'Rejected'),
-        ('Last run (all kinds)', 'Completed', 'rr-20260929-1933 · 19:33 UTC', 'Completed')])
+    expect(f, 'the five figures, no confidence (Q3)', [(t['title'], t['value'], re.sub(r'\{age:[^}]*\}', '{age}', t['detail']), t['tone']) for t in w['reviews-stats']['dataSource']], [
+        ('Waiting for a decision', '6', 'oldest waiting: {age}', 'Proposed'), ('Change request open', '1', 'waiting for its merge', 'PrOpen'),
+        ('Merged', '1', 'decided in the last 7 days', 'Merged'), ('Rejected', '1', 'decided in the last 7 days', 'Rejected'),
+        ('Last run (all kinds)', 'Completed', 'rr-20260929-1933 · 2026-09-29 19:33 UTC', 'Completed')])
     tpl = w['reviews-stats']['itemTemplate']
     cmap = w['reviews-cards']['itemTemplate']['color']['map']
     expect(f, 'statistic tiles', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText']),
-           ('statistic', '{title}', '{value}', '{caption}'))
+           ('statistic', '{title}', '{value}', '{detail}'))
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'a proposal waiting is work, not a fault: the four proposal figures neutral at any count; a completed run too',
@@ -1082,7 +1148,7 @@ def check_overview_figures(chart):
     out, w = ov(chart, {'kind': 'Alert'})
     expect(f, '?kind=Alert: the figures count the filtered set, the last run every kind\'s',
            [t['value'] for t in w['reviews-stats']['dataSource']], ['3', '1', '1', '0', 'Completed'])
-    expect(f, '?kind=Alert: the header counter stays every open proposal', w['reviews-page-header']['counter'], 7)
+    expect(f, '?kind=Alert: the header counter stays every proposal waiting for a decision', w['reviews-page-header']['counter'], 6)
     out, w = ov(chart, runs={'items': [RUNS[2]]})
     last = lambda w: (w['reviews-stats']['dataSource'][-1]['color'], w['reviews-stats']['dataSource'][-1]['highlight'])
     expect(f, 'a failed last run: red (its run row\'s colour), highlighted', last(w), (RUN_COLOURS['Failed'], True))
@@ -1090,28 +1156,28 @@ def check_overview_figures(chart):
     expect(f, 'a partial last run: orange (its run row\'s colour), highlighted', last(w), (RUN_COLOURS['PartiallyCompleted'], True))
     out, w = ov(chart, runs='ERROR:dial tcp: i/o timeout')
     expect(f, 'runs unread: "—", in orange, highlighted', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'value': '', 'caption': 'could not be read', 'tone': 'unread', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'detail': 'could not be read', 'detailKey': 'app.reviews.stats.unread', 'tone': 'unread', 'route': '',
             'color': 'orange', 'highlight': True})
     out, w = ov(chart, runs={'items': []})
     expect(f, 'no run yet: "—", said, neutral', w['reviews-stats']['dataSource'][-1],
-           {'title': 'Last run (all kinds)', 'value': '', 'caption': 'no review has run yet', 'tone': 'none', 'route': '',
+           {'title': 'Last run (all kinds)', 'titleKey': 'app.reviews.stats.last-run', 'value': '', 'detail': 'no review has run yet', 'detailKey': 'app.reviews.stats.no-run', 'tone': 'none', 'route': '',
             'color': '', 'highlight': False})
     expect(f, 'the tiles navigate to their route', tpl.get('navigateTo'), '{route}')
     ex = {'q': 'a', 'view': 'table', 'range': '30d', 'kind': 'Alert', 'today': '1', 'state': 'merged'}
     out, w = ov(chart, ex)
     chip = {c['label']: c['route'] for c in out['stateChips']}
-    expect(f, 'a state tile routes as its state chip (q, view, range, kind, today kept); the last run is no link',
+    expect(f, 'a state tile routes as its state chip (q, view, range, kind, today kept); the last run opens its run',
            [(t['title'], t['route']) for t in w['reviews-stats']['dataSource']],
-           [('Waiting for a decision', chip['Proposed']), ('Change request open', chip['Change request open']), ('Merged', chip['Merged']),
-            ('Rejected', chip['Rejected']), ('Last run (all kinds)', '')])
+           [('Waiting for a decision', chip['Waiting for a decision']), ('Change request open', chip['Change request open']), ('Merged', chip['Merged']),
+            ('Rejected', chip['Rejected']), ('Last run (all kinds)', '/reviews/runs/rr-20260929-1933')])
     expect(f, 'the routes keep every param', chip['Change request open'], '/reviews?kind=Alert&today=1&q=a&view=table&state=propen&range=30d')
     out, _ = ov(chart, {}, proposals={'items': []})
     expect(f, 'a state at 0 is still a link', [t['route'] for t in out['stats']][:4],
-           ['/reviews?state=proposed', '/reviews?state=propen', '/reviews?state=merged', '/reviews?state=rejected'])
+           ['/reviews', '/reviews?state=propen', '/reviews?state=merged', '/reviews?state=rejected'])
     for rng, merged, rejected in (('24h', '1', '0'), ('7d', '1', '1'), ('30d', '2', '2')):
         o, w = timed(chart, {'range': rng})
-        text = {'24h': 'in the last 24 hours', '7d': 'in the last 7 days', '30d': 'in the last 30 days'}[rng]
-        expect(f, f'{rng}: Merged and Rejected in the range', [(t['value'], t['caption']) for t in o['stats'][2:4]],
+        text = {'24h': 'decided in the last 24 hours', '7d': 'decided in the last 7 days', '30d': 'decided in the last 30 days'}[rng]
+        expect(f, f'{rng}: Merged and Rejected in the range', [(t['value'], t['detail']) for t in o['stats'][2:4]],
                [(merged, text), (rejected, text)])
         expect(f, f'{rng}: Waiting and Change request open are now', [t['value'] for t in o['stats'][:2]], ['3', '1'])
     # A tile, its chip and the list it opens agree: Merged and Rejected list only what was decided in
@@ -1121,7 +1187,7 @@ def check_overview_figures(chart):
     want = {'24h': {'merged': ['p-tm1'], 'rejected': []}, '7d': {'merged': ['p-tm1'], 'rejected': ['p-tr1']},
             '30d': {'merged': ['p-tm1', 'p-tm2'], 'rejected': ['p-tr1', 'p-tr2']}}
     tiles = {'proposed': 'Waiting for a decision', 'propen': 'Change request open', 'merged': 'Merged', 'rejected': 'Rejected'}
-    chips = {'proposed': 'Proposed', 'propen': 'Change request open', 'merged': 'Merged', 'rejected': 'Rejected'}
+    chips = {'proposed': 'Waiting for a decision', 'propen': 'Change request open', 'merged': 'Merged', 'rejected': 'Rejected'}
     for rng in ('24h', '7d', '30d'):
         for state in tiles:
             got = {}
@@ -1147,23 +1213,40 @@ def check_overview_figures(chart):
 def check_overview_states_and_cards(chart):
     f = []
     out, w = ov(chart, {'projects': 'team-a'})
-    expect(f, 'the state chips: Open first and active, each counting every proposal the filters match',
+    expect(f, 'the state chips: Waiting for a decision first and active (one state per chip), each counting every proposal the filters match',
            [(c['label'], c['count'], c['active'], c['route']) for c in w['reviews-state-chips']['dataSource']],
-           [('Open', 7, True, '/reviews?projects=team-a'), ('Proposed', 6, False, '/reviews?projects=team-a&state=proposed'),
+           [('Waiting for a decision', 6, True, '/reviews?projects=team-a'),
             ('Change request open', 1, False, '/reviews?projects=team-a&state=propen'), ('Merged', 1, False, '/reviews?projects=team-a&state=merged'),
             ('Rejected', 1, False, '/reviews?projects=team-a&state=rejected'), ('Failed', 0, False, '/reviews?projects=team-a&state=failed'),
             ('All', 9, False, '/reviews?projects=team-a&state=all')])
-    expect(f, 'Open: Proposed and Change request open, grouped by finding, newest first', [r['name'] for r in out['rows']],
-           ['p-d1', 'p-a1', 'p-w1', 'p-d2', 'p-a2', 'p-a3', 'p-a4'])
+    expect(f, 'Waiting for a decision: grouped by finding, newest first', [r['name'] for r in out['rows']],
+           ['p-d1', 'p-a1', 'p-w1', 'p-d2', 'p-a2', 'p-a4'])
     c = w['reviews-cards']['dataSource'][0]
     expect(f, 'a card: title, phase, kind, target, the finding, the day, what it replaces',
-           (c['title'], c['phaseLabel'], c['kind'], c['target'], c['body'], c['cta']),
-           ('Document the endpoint Secret', 'Proposed', 'Documentation', 'org/obs', f's/d1 · proposed {TODAY} · replaces 1 earlier', 'Decide'))
+           (c['title'], c['phaseLabel'], c['kind'], c['target'], c['body'].startswith('proposed {ago:' + TODAY) and c['body'].endswith('replaces 1 earlier · s/d1'), c['cta'], c['canDecide']),
+           ('Document the endpoint Secret', 'Waiting for a decision', 'Documentation', 'org/obs', True, 'Open proposal', 'true'))
+    expect(f, 'the card says its evidence count', c['evidenceCount'], 3)
+    # A card names what a person reads by catalog key: the kind, and each check that did not pass (as a value of the
+    # body message, since a param cannot be translated). A kind or phase outside the known ones carries no key and shows raw.
+    expect(f, 'a card names its kind, its line and its check pill by key', (c['kindKey'], c['bodyKey'], c['checkKey'], c['checkParams'], c['checkColor']),
+           ('app.reviews.proposal-kind.documentation', 'app.reviews.card.body-figures', 'app.reviews.card.checks', {'kindCheck': 'na', 'targetCheck': 'none'}, 'gray'))
+    expect(f, 'the check pill is the card\'s extraTag, its words by key', (w['reviews-cards']['itemTemplate']['extraTag'].get('textKeyField'), w['reviews-cards']['itemTemplate']['extraTag'].get('textParamsField')), ('checkKey', 'checkParams'))
+    expect(f, 'the check is out of the line, the figures come before the subject', c['body'].startswith('proposed {ago:') and 'Kind check' not in c['body'], True)
+    expect(f, 'every proposal kind the CRD allows has a key', sorted({x['kindKey'] for x in w['reviews-cards']['dataSource'] if x['kindKey']}),
+           sorted({'app.reviews.proposal-kind.' + x['kind'].lower() for x in w['reviews-cards']['dataSource'] if x['kind'] in ('Alert', 'Widget', 'Prompt', 'Policy', 'Documentation')}))
+    unk = copy.deepcopy(OVP[0]); unk['spec']['kind'] = 'Brandnew'; unk['metadata']['name'] = 'p-unk'
+    unk_cards = ov(chart, {'projects': 'team-a'}, proposals={'items': [unk]})[1]['reviews-cards']['dataSource']
+    expect(f, 'a kind the chart does not know shows as it is, with no key', [(x['kind'], x['kindKey']) for x in unk_cards], [('Brandnew', None)])
+    for ph, key in (('Pending', 'pending'), ('Running', 'running'), ('Completed', 'completed'), ('PartiallyCompleted', 'partially-completed'), ('Failed', 'failed')):
+        run = {'metadata': {'name': 'rr-x', 'creationTimestamp': '2026-09-30T02:00:00Z'}, 'status': {'phase': ph, 'startedAt': '2026-09-30T02:00:03Z'}}
+        last = ov(chart, {}, runs={'items': [run]})[1]['reviews-stats']['dataSource'][-1]
+        expect(f, f'last run {ph}: the value is named by key', (last['value'], last['valueKey']), (ph, 'app.reviews.run-phase.' + key))
     tpl = w['reviews-cards']['itemTemplate']
+    expect(f, 'the kind slot reads its words from the item\'s kindKey (kind is not a translatable stem, so the slot says it)', tpl.get('subPrimaryTextKeyField'), 'kindKey')
     expect(f, 'a card opens the proposal', (tpl['rowVariant'], tpl['navigateTo'], tpl['cardCta'], tpl['secondaryText'], tpl['color']['value']),
-           ('card', '/reviews/proposals/{name}', '{cta}', '{phaseLabel}', '{phase}'))
-    expect(f, 'a Change request open card says so, in blue', [(x['phaseLabel'], tpl['color']['map'][x['phase']]) for x in w['reviews-cards']['dataSource'] if x['name'] == 'p-a3'],
-           [('Change request open', 'blue')])
+           ('card', '/reviews/proposals/{name}', 'Open proposal', '{label}', '{phase}'))
+    expect(f, 'a Change request open card says so, in blue', [(x['phaseLabel'], tpl['color']['map'][x['phase']], x['canDecide']) for x in ov(chart, {'state': 'propen'})[1]['reviews-cards']['dataSource'] if x['name'] == 'p-a3'],
+           [('Change request open', 'blue', 'false')])
     expect(f, 'every row\'s phaseColor is its card colour', all(tpl['color']['map'][r['phase']] == r['phaseColor'] for r in out['rows']), True)
     expect(f, 'no confidence on a card (Q3)', 'onfidence' in json.dumps(w['reviews-cards']), False)
     for ex, want in (({'state': 'propen'}, ['p-a3']), ({'state': 'MERGED'}, ['p-m1']), ({'state': 'rejected'}, ['p-r1']),
@@ -1174,13 +1257,13 @@ def check_overview_states_and_cards(chart):
     out, w = ov(chart, {'state': 'bogus'})
     expect(f, 'an unknown state lists nothing, the chips still drawn, none active',
            (out['rows'], len(out['stateChips']), any(c['active'] for c in out['stateChips']), w['reviews-empty']['text']),
-           ([], 7, False, 'No proposal is in this state.'))
+           ([], 6, False, 'No proposal is in this state.'))
     out, w = ov(chart, {'state': 'failed'})
     expect(f, 'an empty state: said', (items(w, 'reviews-list-card')[:2], w['reviews-empty']['text']),
            (['reviews-state-chips', 'reviews-empty'], 'No proposal failed.'))
     out, w = ov(chart, {'kind': 'Alert'})
-    expect(f, 'superseded under the filter: the two Alert ones', (out['supersededInView'], w['reviews-superseded']['text']),
-           (2, 'Superseded: 2 proposals in this view replaced by a newer one for the same finding. 1 historical Refused record is not listed.'))
+    expect(f, 'superseded under the filter: the two Alert ones', (out['supersededInView'], w['reviews-superseded']['textParams']),
+           (2, {'superseded': 2, 'inView': 'yes', 'refused': 1, 'both': 'yes'}))
     many = [proposal(f'p-m{i:02d}', f'2026-10-{i + 1:02d}T00:00:00Z', f'Alert {i}', subject=f's/m{i}') for i in range(30)]
     out, w = ov(chart, proposals={'items': many})
     expect(f, 'past 24: the first 24 as cards, a line for the rest', (len(w['reviews-cards']['dataSource']), out['more'],
@@ -1197,12 +1280,12 @@ def check_overview_search(chart):
     expect(f, 'case-insensitive, trimmed: title, subject or kind', (out['q'], [r['name'] for r in out['rows']]), ('DOCUMENT', ['p-d1', 'p-d2']))
     expect(f, 'the facet counts follow it', fcounts(out, 'kind'), {'Alert': 0, 'Documentation': 2, 'Widget': 0})
     expect(f, 'the state counts follow it', [(c['label'], c['count']) for c in out['stateChips']],
-           [('Open', 2), ('Proposed', 2), ('Change request open', 0), ('Merged', 0), ('Rejected', 1), ('Failed', 0), ('All', 3)])
+           [('Waiting for a decision', 2), ('Change request open', 0), ('Merged', 0), ('Rejected', 1), ('Failed', 0), ('All', 3)])
     expect(f, 'the figures follow it', [t['value'] for t in out['stats'][:2]], ['2', '0'])
     expect(f, 'the charts follow it', (out['byState'], [k['name'] for k in out['byKind']]),
-           ([{'state': 'Proposed', 'count': 2}, {'state': 'Rejected', 'count': 1}], ['Documentation']))
+           ([{'state': 'Waiting for a decision', 'count': 2}, {'state': 'Rejected', 'count': 1}], ['Documentation']))
     expect(f, 'every route keeps it, trimmed', (out['stateChips'][1]['route'], out['byKind'][0]['href']),
-           ('/reviews?q=DOCUMENT&state=proposed', '/reviews?kind=Documentation&q=DOCUMENT'))
+           ('/reviews?q=DOCUMENT&state=propen', '/reviews?kind=Documentation&q=DOCUMENT'))
     expect(f, 'the range and the view are URL-bound switches: no routes built', ('viewChips' in out, 'rangeChips' in out), (False, False))
     href, prompt = ask(out['askHref'])
     expect(f, 'Ask Agentiko keeps it and says the view is searched', (href, '(search "DOCUMENT")' in prompt), ('/reviews?q=DOCUMENT', True))
@@ -1218,7 +1301,7 @@ def check_overview_search(chart):
     expect(f, 'nothing matches: said', (items(w, 'reviews-list-card')[:2], w['reviews-empty']['text']),
            (['reviews-state-chips', 'reviews-empty'], 'No proposal matches "zzz".'))
     expect(f, 'nothing matches: the prompt says so, not "no proposals"', ask(out['askHref'])[1].startswith(
-        'None of the 7 open nightly-review proposals is in the view on screen (search "zzz").'), True)
+        'None of the 6 nightly-review proposals waiting for a decision is in the view on screen (search "zzz").'), True)
     out, w = ov(chart, {'kind': 'Policy'})
     expect(f, 'a filter matching nothing: said', w['reviews-empty']['text'], 'No proposal matches these filters.')
     return f
@@ -1254,6 +1337,13 @@ def timed(chart, extras=None):
 
 def check_overview_trend_and_charts(chart):
     f = []
+    out0, w0 = ov(chart, {'state': 'all'})
+    expect(f, 'every state the pie draws and every series the trend draws has a legend entry by key (the data keeps the raw value)',
+           ({x['state'] for x in out0['byState']} <= {l['value'] for l in w0['reviews-by-state']['legendLabels']},
+            {x['series'] for x in out0['trend']} <= {l['value'] for l in w0['reviews-trend']['legendLabels']},
+            all(l['labelKey'] for l in w0['reviews-by-state']['legendLabels'] + w0['reviews-trend']['legendLabels'])), (True, True, True))
+    expect(f, 'the open-by-kind bars name each kind by key', [(x['name'], x['nameKey']) for x in out0['byKind']][:1],
+           [(out0['byKind'][0]['name'], 'app.reviews.proposal-kind.' + out0['byKind'][0]['name'].lower())])
     for rng, unit, n, want in (('24h', 'hour', 24, (1, 1, 1)), ('7d', 'day', 7, (3, 2, 2)), ('30d', 'day', 30, (4, 4, 2))):
         o, w = timed(chart, {'range': rng})
         by = {s: [p for p in o['trend'] if p['series'] == s] for s in ('Proposed', 'Decided', 'Runs failed')}
@@ -1266,7 +1356,7 @@ def check_overview_trend_and_charts(chart):
         lc = w['reviews-trend']
         expect(f, f'{rng}: the chart', (lc['xTimeUnit'], lc['xField'], lc['yField'], lc['colorField'], len(lc['data'])), (unit, 't', 'v', 'series', 3 * n))
         expect(f, f'{rng}: a bar chart', chart.get('BarChart', 'reviews-trend')['kind'], 'BarChart')
-        f += counts.problems(f'{rng}: Proposed vs decided', lc, title='change requests',
+        f += counts.problems(f'{rng}: Proposed vs decided', lc, title='count',
                              colors={'Proposed': CARD_COLOURS['Proposed'], 'Decided': 'blue', 'Runs failed': RUN_COLOURS['Failed']},
                              resolve_rows=lambda rows, o=o, rng=rng: tbi.resolved_widget(chart, 'BarChart', 'reviews-trend', dict(o, trend=rows), {'range': rng},
                                                                                        f'BarChart reviews-trend ({rng}, counts)')['spec']['widgetData'])
@@ -1278,17 +1368,17 @@ def check_overview_trend_and_charts(chart):
     out, w = ov(chart)
     pie = w['reviews-by-state']
     expect(f, 'by state: a slice per state with proposals', pie['data'],
-           [{'state': 'Proposed', 'count': 6}, {'state': 'Change request open', 'count': 1}, {'state': 'Merged', 'count': 1}, {'state': 'Rejected', 'count': 1}])
+           [{'state': 'Waiting for a decision', 'count': 6}, {'state': 'Change request open', 'count': 1}, {'state': 'Merged', 'count': 1}, {'state': 'Rejected', 'count': 1}])
     # A donut is read by telling its slices apart (audit finding 55): the cards and the table paint Proposed, Merged and
     # Rejected one gray, so each state has a hue of its own here, and no two states share one.
     expect(f, 'by state: a hue of its own per state', pie['colorMap'],
-           {'Proposed': 'violet', 'Change request open': 'blue', 'Merged': 'green', 'Rejected': 'gray', 'Failed': 'red'})
+           {'Waiting for a decision': 'violet', 'Change request open': 'blue', 'Merged': 'green', 'Rejected': 'gray', 'Failed': 'red'})
     expect(f, 'by state: no two states share a colour', len(set(pie['colorMap'].values())), len(pie['colorMap']))
     out, w = ov(chart, {'projects': 'team-a', 'kind': 'Alert', 'state': 'merged'})
     expect(f, 'open by kind: every filter but kind, a bar against the largest, a row opens that kind\'s open ones',
            [(k['name'], k['count'], k['percent'], k['href']) for k in w['reviews-by-kind']['dataSource']],
-           [('Alert', 4, 100, '/reviews?projects=team-a&kind=Alert'), ('Documentation', 2, 50, '/reviews?projects=team-a&kind=Documentation'),
-            ('Widget', 1, 25, '/reviews?projects=team-a&kind=Widget')])
+           [('Alert', 3, 100, '/reviews?projects=team-a&kind=Alert'), ('Documentation', 2, 66, '/reviews?projects=team-a&kind=Documentation'),
+            ('Widget', 1, 33, '/reviews?projects=team-a&kind=Widget')])
     tpl = w['reviews-by-kind']['itemTemplate']
     expect(f, 'open by kind: bars that navigate', (tpl['navigateTo'], tpl['bar']['percent'], tpl['bar']['label']), ('{href}', '{percent}', '{count}'))
     out, w = ov(chart, proposals={'items': [p for p in OVP if p['status']['phase'] not in ('Proposed', 'PrOpen')]})
@@ -1304,16 +1394,16 @@ def check_full_list_shows_all(chart):
     expect(f, 'Full list with no ?state shows every proposal', (out['state'], out['matched'], len(w['platform-proposals']['dataSource'])), ('all', allN, allN))
     expect(f, 'Full list with no ?state: All is the active chip', act(out), ['All'])
     out, w = ov(chart, {})
-    expect(f, 'Summary with no ?state still defaults to Open', (out['state'], act(out)), ('open', ['Open']))
+    expect(f, 'Summary with no ?state defaults to Waiting for a decision', (out['state'], act(out)), ('proposed', ['Waiting for a decision']))
     out, w = ov(chart, {'view': 'table', 'state': 'proposed'})
     expect(f, 'Full list with ?state=proposed: the picked state applies and is active',
-           (act(out), out['matched']), (['Proposed'], [c['count'] for c in out['stateChips'] if c['label'] == 'Proposed'][0]))
+           (act(out), out['matched']), (['Waiting for a decision'], [c['count'] for c in out['stateChips'] if c['label'] == 'Waiting for a decision'][0]))
     _, prompt = ask(ov(chart, {'view': 'table'})[0]['askHref'])
     expect(f, 'Ask Agentiko on the Full list names the state on screen (All), not the open ones', prompt.startswith(
         'Review the nightly-review proposals in the view on screen (state: All): '), True)
     chips = {c['label']: c['route'] for c in ov(chart, {'view': 'table'})[0]['stateChips']}
-    expect(f, 'Full list: the Open chip names its state, the All chip is the default and leaves it out',
-           (chips['Open'], chips['All']), ('/reviews?view=table&state=open', '/reviews?view=table'))
+    expect(f, 'Full list: the Waiting chip names its state, the All chip is the default and leaves it out',
+           (chips['Waiting for a decision'], chips['All']), ('/reviews?view=table&state=proposed', '/reviews?view=table'))
     return f
 
 
@@ -1321,11 +1411,11 @@ def check_overview_today_and_table(chart):
     f = []
     out, w = ov(chart, {'projects': 'team-a'})
     expect(f, 'New today: a chip with its count, writing ?today=1', w['reviews-today-toggle']['dataSource'],
-           [{'label': 'New today', 'count': 2, 'active': False, 'href': '/reviews?projects=team-a&today=1'}])
+           [{'label': 'New today', 'labelKey': 'app.reviews.filters.new-today', 'count': 2, 'active': False, 'href': '/reviews?projects=team-a&today=1'}])
     out, w = ov(chart, {'projects': 'team-a', 'today': '1'})
     expect(f, '?today=1: the proposals of today', [r['name'] for r in out['rows']], ['p-d1', 'p-a1'])
     expect(f, '?today=1: the chip active, removing it', w['reviews-today-toggle']['dataSource'][0],
-           {'label': 'New today', 'count': 2, 'active': True, 'href': '/reviews?projects=team-a'})
+           {'label': 'New today', 'labelKey': 'app.reviews.filters.new-today', 'count': 2, 'active': True, 'href': '/reviews?projects=team-a'})
     expect(f, '?today=1: an applied-filter chip too', [c['label'] for c in out['chips']], ['New today: yes', 'Clear all'])
     ex = {'projects': 'team-a', 'kind': 'Alert', 'view': 'table', 'range': '30d'}
     out, w = ov(chart, ex)
@@ -1334,18 +1424,21 @@ def check_overview_today_and_table(chart):
     href, prompt = ask(ov(chart, dict(ex, view='', range=''))[0]['askHref'])
     expect(f, 'Ask Agentiko keeps every filter param', href, '/reviews?projects=team-a&kind=Alert')
     expect(f, 'and the prompt names the view', prompt,
-           'Help me work through the open nightly-review proposals in the view on screen (Kind: Alert): 4 of 7 open — '
-           '1. "Alert on kagent upsert failures" (Alert, Proposed) 2. "Alert on pruned fields" (Alert, Proposed) '
-           '3. "Exclude cert-manager from expiry" (Alert, PrOpen) 4. "Alert on gateway timeouts" (Alert, Proposed). '
+           'Help me work through the nightly-review proposals waiting for a decision in the view on screen (Kind: Alert): 3 of 6 waiting for a decision — '
+           '1. "Alert on kagent upsert failures" (Alert, Waiting for a decision) 2. "Alert on pruned fields" (Alert, Waiting for a decision) '
+           '3. "Alert on gateway timeouts" (Alert, Waiting for a decision). '
            'The last review run is rr-20260929-1933 (Completed, started 2026-09-29 19:33 UTC). '
            'Check each against the platform\'s telemetry, and say which I should act on first, which to reject, and why.')
+    o_all, w_all = ov(chart, ex)
+    expect(f, 'the prompt counts what the page counts: its total is the header counter, the same proposals the first figure counts',
+           (f' of {w_all["reviews-page-header"]["counter"]} waiting for a decision' in prompt, 'open' in prompt.split('—')[0]), (True, False))
     href, prompt = ask(ov(chart, {'state': 'merged', 'range': '24h'})[0]['askHref'])
     expect(f, 'a decided state: kept, and the prompt reviews it', (href, prompt.startswith(
         'Review the nightly-review proposals in the view on screen (state: Merged in the last 24 hours): 1 of 9 — 1. "Merged alert" (Alert, Merged).')),
         ('/reviews?state=merged&range=24h', True))
     _, prompt = ask(ov(chart, {'kind': 'Policy', 'today': '1'})[0]['askHref'])
     expect(f, 'an empty view: said, with the filter', prompt,
-           'None of the 7 open nightly-review proposals is in the view on screen (Kind: Policy; new today). '
+           'None of the 6 nightly-review proposals waiting for a decision is in the view on screen (Kind: Policy; new today). '
            'The last review run is rr-20260929-1933 (Completed, started 2026-09-29 19:33 UTC). Tell me whether that filter hides anything I should look at.')
     names = []
     for d in chart.docs:

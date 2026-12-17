@@ -167,10 +167,12 @@ def resolve(chart, name, responses, extras):
         if step_name not in responses:
             continue
         raw = responses[step_name]
-        if raw == 'ERROR':
+        # 'ERROR' is a refused read (a 403); 'ERROR:<text>' is a failure with that text, for a case that is not a refusal
+        # ('ERROR:context deadline exceeded' is a timeout).
+        if raw == 'ERROR' or (isinstance(raw, str) and raw.startswith('ERROR:')):
             if not step.get('continueOnError'):
                 raise RuntimeError(f'{name}: step {step_name} failed and does not continue on error')
-            data[step.get('errorKey', 'error')] = {'error': 'simulated 403 forbidden'}
+            data[step.get('errorKey', 'error')] = {'error': raw[len('ERROR:'):].strip() if raw != 'ERROR' else 'simulated 403 forbidden'}
             continue
         data[step_name] = jq(step['filter'], {step_name: raw}) if step.get('filter') else raw
     return jq(ra['spec']['filter'], data)
@@ -411,12 +413,12 @@ def check_install_page_links_the_change_request(chart):
         got = widget(chart, 'Paragraph', note, 'text', out, extras)
         expect(f, f'note for {name}', got, want)
         items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, extras)]
-        expect(f, f'page items for {name}', items, [header, note, form] if want else [header, form])
+        expect(f, f'page items for {name}', items, [header, note, 'blueprint-install-prereq-block', form] if want else [header, 'blueprint-install-prereq-block', form])
     # Every step failing (a person who may read none of it) still renders the page, without a note.
     failing = {k: 'ERROR' for k in ('catalog', 'operators', 'builderCds', 'builderPrs')}
     out = resolve(chart, 'blueprint-install-origin', failing, {'name': 'my-bp'})
     items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, {'name': 'my-bp'})]
-    expect(f, 'page items when every origin step fails', items, [header, form])
+    expect(f, 'page items when every origin step fails', items, [header, 'blueprint-install-prereq-block', form])
     # And the rows keep leading there without a `merged` field: the Install step stays reachable.
     expect(f, 'builder-prs: closed, merge unreported -> install form',
            row(chart, 'builder-prs', CLOSED, 'name', 'publish-my-bp')['url'], '/marketplace/my-bp/install')
@@ -677,6 +679,9 @@ def check_live_index_ownership_ignores_owner_case(chart):
     return f
 
 
+K = 'app.marketplace.install.'
+
+
 def check_a_controller_is_registered(chart):
     """/marketplace/<name>/install is the Register step of a Controller Builder publish (the
     controller deliverables row sends it there). For that chart the header, the button, the
@@ -693,13 +698,13 @@ def check_a_controller_is_registered(chart):
                            registration_file('aws-ec2-instance', 'oci://ghcr.io/x/charts/aws-ec2-instance', '0.1.0'))]
     for key in ('builderPrs', 'prs'):
         resp[key] = {'items': resp[key]['items'] + [pull_request('publish-petstore', 9, 'closed', True)]}
-    controller = {'noun': 'controller', 'title': 'Register petstore', 'button': 'Register controller',
-                  'success': 'Controller registered',
+    controller = {'noun': 'controller', 'title': (K + 'title-register', 'petstore'), 'button': K + 'register-controller',
+                  'success': K + 'controller-registered',
                   'name': 'Name for the registered controller',
                   'namespace': 'Namespace to register the controller in',
                   'note': 'Published by ' + pr_url('petstore', 9) + ', which merged. Register it once its release is green.'}
     def blueprint(name, note):
-        return {'noun': 'blueprint', 'title': 'Install ' + name, 'button': 'Install blueprint', 'success': 'Blueprint installed',
+        return {'noun': 'blueprint', 'title': (K + 'title-install', name), 'button': K + 'install-blueprint', 'success': K + 'blueprint-installed',
                 'name': 'Name for the installed blueprint',
                 'namespace': 'Namespace to install the blueprint into', 'note': note}
     cases = [('petstore', controller),
@@ -714,15 +719,15 @@ def check_a_controller_is_registered(chart):
         header = resolved_widget(chart, 'PageHeader', 'blueprint-install-page-header', origin, extras, f'install header ({name})')
         form = resolved_widget(chart, 'Form', 'blueprint-install', formdef, extras, f'install form ({name})')['spec']['widgetData']
         props = formdef['schemaSpec']['properties']
-        got = {'noun': formdef['noun'], 'title': header['spec']['widgetData']['title'],
-               'button': form['buttonConfig']['primary']['label'], 'success': form['actions']['rest'][0]['successMessage'],
+        got = {'noun': formdef['noun'], 'title': (header['spec']['widgetData']['titleKey'], header['spec']['widgetData']['titleParams']['name']),
+               'button': form['buttonConfig']['primary']['labelKey'], 'success': form['actions']['rest'][0]['successMessageKey'],
                'name': props['name']['description'], 'namespace': props['namespace']['description'],
                'note': origin['note'] if want['note'] is not None else None}
         expect(f, f'install page copy for {name}', got, want)
         expect(f, f'origin and formdef agree on {name}', origin['noun'], formdef['noun'])
     # The prewarm (no name, no responses) is the blueprint page.
     origin = resolve(chart, 'blueprint-install-origin', {}, {})
-    expect(f, 'prewarm header', widget(chart, 'PageHeader', 'blueprint-install-page-header', 'title', origin, {}), 'Install blueprint')
+    expect(f, 'prewarm header', widget(chart, 'PageHeader', 'blueprint-install-page-header', 'titleKey', origin, {}), K + 'title-install')
     return f
 
 
@@ -828,10 +833,16 @@ def check_register_sets_the_upgrade_policy(chart):
     expect(f, 'controller: policy and resync are up front', [('upgradePolicy' in schema['required']), ('controller' in schema['required']),
                                                              schema['properties']['controller'].get('required')], [True, True, ['resyncInterval']])
     expect(f, 'controller: the policy field defaults to Manual', schema['properties']['upgradePolicy'].get('default'), 'Manual')
-    for needle in ('Manual', 'krateo.io/upgrade-to-version', 'Automatic would migrate every live instance',
-                   "leaves the previous version's controller running until every instance has been moved"):
+    for needle in ('Manual', 'approve the upgrade', 'moves all of them at once', 'Automatic moves every instance'):
         if needle not in schema['properties']['upgradePolicy'].get('description', ''):
             f.append(f'controller policy help lacks {needle!r}')
+    pol = schema['properties']['upgradePolicy']
+    expect(f, 'controller: the policy help is keyed and never tells a person to annotate an instance (the annotation is read on the DEFINITION)',
+           (pol.get('titleKey'), pol.get('descriptionKey'), 'annotate' in pol.get('description', '')),
+           ('app.marketplace.install.field-upgrade-policy', 'app.marketplace.install.field-upgrade-policy-description-controller', False))
+    expect(f, 'the three values of the policy are shown by catalog key, the posted value stays the raw one',
+           [(o['value'], o['labelKey']) for o in out['optionLabels'][0]['options']],
+           [('Automatic', 'app.marketplace.install.policy-automatic'), ('Manual', 'app.marketplace.install.policy-manual'), ('Paused', 'app.marketplace.install.policy-paused')])
     resync_help = schema['properties']['controller']['properties']['resyncInterval'].get('description', '')
     for needle in ('can stay for up to four hours', 'edited or deleted by hand'):
         if needle not in resync_help:
@@ -850,7 +861,7 @@ def check_register_sets_the_upgrade_policy(chart):
                ['Automatic', None, 'Automatic'])
         expect(f, f'{name}: no controller section required', 'controller' in out['schemaSpec']['required'], False)
         policy_help = out['schemaSpec']['properties']['upgradePolicy'].get('description', '')
-        if 'Automatic: every instance installed from this chart' not in policy_help:
+        if 'Automatic: every instance moves to a new version' not in policy_help:
             f.append(f'{name}: policy help does not explain Automatic')
         if 'this blueprint' in policy_help:
             f.append(f'{name}: policy help names a blueprint (page sets and index charts read it too)')

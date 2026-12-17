@@ -17,9 +17,25 @@
       "type": "object"
     },
     "adminGroupReadAccess": {
-      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING in the cluster, WITHOUT cluster-admin: get, list and watch on every resource of every API group, Secrets included. Decided 2026-12-11: admins read everything, so members of `admins` can read every Secret in the cluster. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). The rule is fixed (not generated) and enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the ClusterRole ships only where an install turns it on.",
+      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole is seeded empty and its rules are COMPUTED by a Kyverno ClusterPolicy from API discovery (every served API group and every core resource, minus adminReadDenyGroups and adminReadDenyCoreResources) and kept current as CRDs change (a new aggregated API group stays unreadable until the next CRD event), so Kyverno (kyverno.io/v1) must be installed. A credential written inline into any CR's spec or status stays readable. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
       "title": "adminGroupReadAccess",
       "type": "boolean"
+    },
+    "adminReadDenyGroups": {
+      "description": "API groups whose resources `admins` never read through adminGroupReadAccess (credential material: generators, identity-provider and authn configuration). Secret REFERENCES (external-secrets.io ExternalSecret, SecretStore) are not credentials and stay readable. Required, non-empty, when adminGroupReadAccess is on. No schema default on purpose.",
+      "items": {
+        "type": "string"
+      },
+      "title": "adminReadDenyGroups",
+      "type": "array"
+    },
+    "adminReadDenyCoreResources": {
+      "description": "Core-group (\"\") resources `admins` never read through adminGroupReadAccess. Must include `secrets`. Required when adminGroupReadAccess is on. No schema default on purpose.",
+      "items": {
+        "type": "string"
+      },
+      "title": "adminReadDenyCoreResources",
+      "type": "array"
     },
     "adminGroupWriteAccess": {
       "description": "Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
@@ -80,6 +96,101 @@
             "external"
           ],
           "type": "string"
+        },
+        "registries": {
+          "description": "Registries the Marketplace reads besides the built-in one. One MarketplaceRegistry object per registry (Settings > Marketplace), fetched by a Job that records the result. No schema default on any key: the installer applies schema defaults, so one here would re-assert itself over a value set through componentValues. The chart defaults live in values.yaml.",
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Render the MarketplaceRegistry and RegistryProbe kinds, the fetcher CronJob, its RBAC and the aggregated index ConfigMap."
+            },
+            "indexConfigMapName": {
+              "type": "string",
+              "description": "The ConfigMap the fetcher writes: one JSON key per enabled registry, in the shape of the built-in catalog's index. The catalog RESTActions read it as the caller."
+            },
+            "fetchSchedule": {
+              "type": "string",
+              "description": "Cron schedule of the backstop fetch of every enabled registry. A create or an edit of a registry is fetched at once by the Kyverno Job, whatever this says."
+            },
+            "fetcherImage": {
+              "type": "string",
+              "description": "The image the fetcher Job runs: kubectl, curl, jq and yq. Pin by digest, and a multi-arch image: the clusters mix amd64 and arm64."
+            },
+            "credentialsNamespace": {
+              "type": "string",
+              "description": "The namespace that holds registry credentials Secrets and nothing else. A Secret is sent to a registry only if it carries the label krateo.io/registry-credentials=true AND the annotation krateo.io/registry-url, whose scheme (https), host and port equal the registry's and whose path the registry's address is under; over https only. Any other Secret, or one for another address, is never sent: the registry or test fails with the reason CredentialsNotForThisAddress. Advice for administrators: the right that decides who may write the fetcher's own CronJob is listing Secrets in the credentials namespace (credentialsNamespace, the release namespace when empty), because whoever can list them can already read the registry credentials. In that namespace, do not give people other rights that let them act as the fetcher's service account: creating serviceaccounts/token, impersonating it, or opening a shell in (exec) or attaching to the fetcher's pods. Empty means no private registry: the chart then renders no Role that reads Secrets. A set value must be a namespace of its own, never the release namespace (the chart refuses to render otherwise), because the fetcher's Role may read every Secret in it. The identity that deploys this chart needs the right to list Secrets in the namespace (the release namespace when empty): that right decides who may change the fetcher's CronJob. Advice for administrators: the rules cover direct writes of the fetcher's Jobs, Pods and CronJob and nothing more. Exec into the fetcher's pods, ephemeral containers and service account tokens are not covered by them, so do not grant them in this namespace or the release namespace to anyone who should not act as the fetcher; the same goes for impersonation."
+            },
+            "listedAnnotation": {
+              "type": "string",
+              "description": "The chart annotation (on a chart's newest version) that makes the Marketplace list the chart when its value is listedValue. The fetcher uses it only to tell an admin, in the test fetch, how many charts a registry would list; the catalog readers apply the same predicate."
+            },
+            "blockedCidrs": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Address ranges (CIDR) the fetcher's pods may not reach, IPv4 and IPv6 mixed (each goes to its own family). Always blocked, whatever this says: 169.254.0.0/16 (cloud metadata), 100.100.100.200 (Alibaba metadata), fd00:ec2::254 (AWS IPv6 metadata) and fe80::/10. Empty by default because a registry may run inside the cluster. A listed range that holds the Kubernetes API server (or cluster DNS) would stop the fetcher writing its results: put the API server in apiServerCidrs, which is allowed whatever this says."
+            },
+            "apiServerCidrs": {
+              "type": "array",
+              "items": {"type": "string"},
+              "description": "Addresses (CIDR) of the Kubernetes API server, allowed even when blockedCidrs covers them. Empty means no special rule: the API server is reachable unless a blockedCidrs entry covers it."
+            },
+            "resources": {
+              "type": "object",
+              "description": "Requests and limits of the fetcher's container (the CronJob and the Jobs Kyverno generates). The index may be 50 MB and lives in a memory volume, which counts toward the memory limit.",
+              "properties": {
+                "requests": {"type": "object", "description": "Resource requests.", "properties": {"cpu": {"type": "string", "description": "CPU request."}, "memory": {"type": "string", "description": "Memory request."}}},
+                "limits": {"type": "object", "description": "Resource limits.", "properties": {"cpu": {"type": "string", "description": "CPU limit."}, "memory": {"type": "string", "description": "Memory limit."}}}
+              }
+            },
+            "tmpSizeLimit": {"type": "string", "description": "The size limit of the memory volume the fetcher downloads into."},
+            "jobDeadlineSeconds": {"type": "integer", "description": "Seconds after which a fetch run is stopped. With concurrencyPolicy Forbid a hung run would otherwise block every later one."},
+            "dns": {
+              "type": "object",
+              "description": "Where the fetcher's pods may send DNS, and only there: the cluster DNS pods (namespace + podLabels), the node-local DNS pods (nodeLocalPodLabels, same namespace) and the addresses in cidrs, on one port. The defaults cover kube-dns/CoreDNS and node-local-dns (169.254.20.10/32, on port 53 only: the metadata range stays blocked for everything else). On OpenShift set namespace openshift-dns, podLabels dns.operator.openshift.io/daemonset-dns=default and port 5353.",
+              "properties": {
+                "namespace": {"type": "string", "description": "The namespace of the cluster DNS pods."},
+                "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels of the cluster DNS pods.", "properties": {"k8s-app": {"type": "string", "description": "The label CoreDNS and kube-dns carry. Set it to null and add your own labels where the DNS pods carry others."}}},
+                "nodeLocalPodLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels of the node-local DNS cache pods.", "properties": {"k8s-app": {"type": "string", "description": "The label node-local-dns carries."}}},
+                "port": {"type": "integer", "description": "The port the DNS pods listen on (OpenShift's listen on 5353)."},
+                "cidrs": {"type": "array", "items": {"type": "string"}, "description": "Fixed DNS addresses, such as the node-local cache (169.254.20.10/32 by default)."}
+              }
+            },
+            "kyverno": {
+              "type": "object",
+              "description": "The Kyverno policies that start a fetch Job on a create or edit, and a test fetch.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Render the GeneratingPolicies. Needs Kyverno serving policies.kyverno.io/v1; the apiserver refuses the install without it. Off, a registry is fetched on the schedule only and the Add page's Test fetch cannot run. The installer must not enable it on a cluster without Kyverno. With Kyverno OFF nothing stamps or protects the annotation marketplace.krateo.io/created-by: whoever may create or edit a registry can type any name into it, so the Added here by line is then not evidence of who added it. With it ON the stamp is the requester's and a ValidatingPolicy denies any later change of it."
+                },
+                "serviceAccount": {
+                  "type": "object",
+                  "description": "The ServiceAccount of Kyverno's background controller, which is given create on Jobs in THIS namespace only (a Role and RoleBinding, not a ClusterRole). Change it where Kyverno is installed under another name.",
+                  "properties": {
+                    "namespace": {"type": "string"},
+                    "name": {"type": "string"}
+                  }
+                },
+                "fetcherGuard": {
+                  "type": "object",
+                  "description": "The ValidatingAdmissionPolicy (the API server's own, Kubernetes 1.30 or later) that lets only the fetcher's own controllers create or change a Job, Pod or CronJob that uses its service account (marketplace-registry-fetcher); the fetcher's own CronJob also needs the right to list Secrets in credentialsNamespace. `enabled` defaults to true. `allowedUsers` replaces the list of who may (default: the CronJob controller, the Job controller and Kyverno's background controller, named by serviceAccount above). failurePolicy is Fail, but the webhook is called only for a request that names the fetcher's service account.",
+                  "properties": {
+                    "enabled": {"type": "boolean", "description": "Render the guard policy."},
+                    "allowedUsers": {"type": "array", "items": {"type": "string"}, "description": "Usernames allowed to create a Job, Pod or CronJob with the fetcher service account; empty means the default list."}
+                  }
+                }
+              }
+            },
+            "credentialsListConfigMapName": {
+              "type": "string",
+              "description": "The ConfigMap the fetcher writes with the NAMES (never anything else) of the Secrets in credentialsNamespace labelled krateo.io/registry-credentials=true. The Add registry page offers them as its credentials choices."
+            },
+            "listedValue": {
+              "type": "string",
+              "description": "The value of listedAnnotation that makes the Marketplace list a chart."
+            }
+          }
         }
       },
       "type": "object"
@@ -131,6 +242,104 @@
           "minLength": 1,
           "title": "recordsNamespace",
           "description": "The namespace of the blueprint-record-<name> ConfigMaps."
+        }
+      }
+    },
+    "groups": {
+      "title": "groups",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The group names the portal's own role bindings grant to, each role a LIST of names, as the identity provider's `groups` claim spells them (a list so an install can carry the bare name and the full path at once while it moves from one to the other; one Group subject per name): `admins` (cluster-admin, the read and write bindings, and the basic `admin` user's groups), `devs` (the sample developer persona's bindings and its `cyberjoker` user's groups) and `sre` (the incident responder). An identity provider that sends full paths sets them here ([\"/admins\"]). No schema default: the default lives in values.yaml.",
+      "properties": {
+        "admins": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "admins",
+          "description": "The groups bound to cluster-admin (enableAdminUser), to the read role (adminGroupReadAccess) and to the write roles (adminGroupWriteAccess); the basic `admin` user belongs to all of them."
+        },
+        "devs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "devs",
+          "description": "The groups the sample developer persona's namespace-scoped bindings grant to; the `cyberjoker` user belongs to all of them."
+        },
+        "sre": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "sre",
+          "description": "The groups bound to the incident responder role."
+        }
+      }
+    },
+    "nav": {
+      "title": "nav",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The order of the sidebar's groups, top to bottom, by the group name a page root declares in krateo.io/nav-group. Within a group, entries follow their krateo.io/nav-order. A group a page declares that is not listed goes after the listed ones; a page with no group, after those. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "groupOrder": {
+          "type": "array",
+          "title": "groupOrder",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Group names, in the order the sidebar draws them."
+        }
+      }
+    },
+    "docs": {
+      "title": "docs",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the platform's documentation lives, as addresses a page may link to. Each is an http(s) URL; empty means the page draws no link. Rendered into the ConfigMap portal-docs-links, which every signed-in person may read by name. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "platformReviewUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "platformReviewUrl",
+          "description": "Docs for the Platform review page."
+        },
+        "installSettingsUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "installSettingsUrl",
+          "description": "Docs for installing and configuring the platform (Settings)."
+        },
+        "builderGuideUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s]+)?$",
+          "title": "builderGuideUrl",
+          "description": "The Builder guide."
+        }
+      }
+    },
+    "licence": {
+      "title": "licence",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The Agentiko licence: the frontend's config ConfigMap whose key AGENTIKO_AVAILABLE activates it; agentiko-licence-access asks, as the caller, whether they may patch it. Must match the frontend release. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "frontendConfigMap": {
+          "type": "string",
+          "minLength": 1,
+          "title": "frontendConfigMap",
+          "description": "Name of the frontend config ConfigMap, in the release namespace."
         }
       }
     }

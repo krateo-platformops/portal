@@ -1,0 +1,59 @@
+{{/* The platform health strip, above the tabs: four tiles (Components ready, Compositions needing attention, Errors in the range, API
+     availability), each opening its tab pre-filtered. Every number is one the page already reads: no new data source. Above the tabs so it
+     is the first thing an admin sees, whichever tab is open; the range scopes it like the page. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-health-strip
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - listies
+    alignment: top
+    items:
+    - resourceRefId: obs-health-components
+      size: 6
+      xs: 24
+      lg: 6
+    - resourceRefId: obs-health-compositions
+      size: 6
+      xs: 24
+      lg: 6
+    - resourceRefId: obs-health-errors
+      size: 6
+      xs: 24
+      lg: 6
+    - resourceRefId: obs-health-availability
+      size: 6
+      xs: 24
+      lg: 6
+  resourcesRefs:
+    items:
+    - id: obs-health-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-health-components
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: obs-health-compositions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-health-compositions
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: obs-health-errors
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-health-errors
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: obs-health-availability
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-health-availability
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

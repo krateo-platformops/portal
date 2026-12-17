@@ -1,0 +1,35 @@
+{{/* Is the group `admins` bound to ClusterRole cluster-admin on THIS cluster? The Add user form says what the admins group */}}
+{{/* means, and that is not the same everywhere: rbac.admin-rbac.yaml binds it to cluster-admin only with enableAdminUser on; */}}
+{{/* otherwise what the group may do is whatever the platform grants it (the portal chart's admin roles, a value this page cannot */}}
+{{/* see). So the form asks the cluster, as the person signed in, and for "not bound" says only what is always true. */}}
+{{/* */}}
+{{/* `.state`: bound | notBound | unread. unread when the bindings cannot be listed (the person may not read them) or came */}}
+{{/* back in a shape this does not recognise: the form then says nothing about how far the group reaches. The decision is */}}
+{{/* on the binding's roleRef (ClusterRole cluster-admin) and a Group subject named admins, never on a binding's name. */}}
+{{/* The `*Key` fields are catalog keys the form uses by data (fixture dataKeys). */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-admins-binding
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: bindings
+      path: /apis/rbac.authorization.k8s.io/v1/clusterrolebindings
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: bindingsError
+  filter: >
+    ((.bindings // null) | if type == "object" and ((.items // null) | type) == "array" then .items else null end) as $items
+    | (if $items == null then "unread"
+       elif any($items[]; ((.roleRef // {}) | .kind == "ClusterRole" and .name == "cluster-admin")
+                          and any((.subjects // [])[]; (.kind // "") == "Group" and {{ include "settings.groupIs" (dict "ctx" $ "role" "admins" "expr" "(.name // \"\")") }}))
+       then "bound" else "notBound" end) as $state
+    | { state: $state,
+        titleKey: ({ bound: "app.settings.user-create.admin-confirm-title" }[$state] // "app.settings.user-create.admin-confirm-title-platform"),
+        dialogKey: ({ bound: "app.settings.user-create.admin-confirm-message", notBound: "app.settings.user-create.admin-confirm-message-scoped" }[$state] // "app.settings.user-create.admin-confirm-message-unknown"),
+        cardKey: ({ bound: "app.settings.user-fields.group-option-admins-description", notBound: "app.settings.user-fields.group-option-admins-description-scoped" }[$state] // "app.settings.user-fields.group-option-admins-description-unknown") }

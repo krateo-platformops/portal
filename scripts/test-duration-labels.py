@@ -221,21 +221,24 @@ for q in ('p50', 'p95', 'p99'):
 
 
 def phases_card():
-    prog = template(named(obs, 'Card', 'obs-phases-card'), 'extra')
-    check('obs-phases-card extra', jq(prog, {'avg': 1189, 'n': 42}), 'avg 1.2 s · 42 reconciles')
-    check('obs-phases-card extra, sub-second', jq(prog, {'avg': 830, 'n': 42}), 'avg 830 ms · 42 reconciles')
+    # The sentence is the catalog's (app.observability.phases-extra.avg); the durations are its params and go through the same formatting.
+    prog = template(named(obs, 'Card', 'obs-phases-card'), 'extraParams')
+    check('obs-phases-card extra', jq(prog, {'avg': 1189, 'n': 42}), {'avg': '1.2 s', 'count': 42})
+    check('obs-phases-card extra, sub-second', jq(prog, {'avg': 830, 'n': 42}), {'avg': '830 ms', 'count': 42})
 
 
 def throughput_card():
-    prog = template(named(obs, 'Card', 'obs-throughput-card'), 'extra')
     # OBS-3: no p95 here. It was the newest 10-minute bucket's, beside the range's "Reconcile p95" in
-    # the card below, and the two disagreed; the failures are the range's, and say it is per 10 min.
+    # the card below, and the two disagreed; the failures are the range's.
+    card = named(obs, 'Card', 'obs-throughput-card')
+    prog, key = template(card, 'extraParams'), template(card, 'extraKey')
     check('obs-throughput-card extra',
-          jq(prog, {'current': {'p95_ms': 1189}, 'failures': 1, 'successes': 99}), 'per 10 min · 1 failed (1%)')
+          (jq(key, {'failures': 1, 'successes': 99}), jq(prog, {'current': {'p95_ms': 1189}, 'failures': 1, 'successes': 99})),
+          ('app.observability.throughput-extra.rate', {'failed': 1, 'total': 100, 'percent': 1}))
     check('obs-throughput-card extra, no failure',
-          jq(prog, {'current': {'p95_ms': 830}, 'failures': 0, 'successes': 10}), 'per 10 min · 0 failed (0%)')
+          jq(prog, {'current': {'p95_ms': 830}, 'failures': 0, 'successes': 10}), {'failed': 0, 'total': 10, 'percent': 0})
     check('obs-throughput-card extra, no data',
-          jq(prog, {'current': {}, 'failures': 0, 'successes': 0}), 'no reconcile-trace data')
+          jq(key, {'current': {}, 'failures': 0, 'successes': 0}), 'app.observability.throughput-extra.none')
 
 
 def phases_list():

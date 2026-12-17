@@ -1,31 +1,67 @@
 {
-  "fields": {
-    "Button/marketplace-ask-agentiko": {
-      "label": "app.marketplace.action.ask-agentiko"
-    },
-    "Button/marketplace-detail-ask-agentiko": {
-      "label": "app.marketplace.action.ask-agentiko"
-    },
-    "Card/card-marketplace-detail-about": {
-      "title": "app.marketplace.detail.about-title"
-    },
-    "Form/blueprint-install": {
-      "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
-      "buttonConfig.secondary.label": "app.marketplace.install.cancel"
-    },
-    "Input/marketplace-search": {
-      "placeholder": "app.marketplace.search.placeholder"
-    },
-    "PageHeader/marketplace-page-header": {
-      "subtitle": "app.marketplace.header.subtitle",
-      "title": "app.marketplace.header.title"
-    }
-  },
-  "keyPrefix": "app.marketplace.",
-  "sharedPrefixes": [
-    "app.shared."
-  ],
   "emitted": {
+    "Listy/blueprint-install-prereq-list dataSource": [
+      "app.marketplace.install.prereq-state-declared",
+      "app.marketplace.install.prereq-state-found",
+      "app.marketplace.install.prereq-state-met",
+      "app.marketplace.install.prereq-state-notfound",
+      "app.marketplace.install.prereq-state-notmet",
+      "app.marketplace.install.prereq-state-unreadable"
+    ],
+    "RESTAction/blueprint-install-formdef": [
+      "app.marketplace.install.creates",
+      "app.marketplace.install.field-chart-name",
+      "app.marketplace.install.field-chart-source",
+      "app.marketplace.install.field-chart-url",
+      "app.marketplace.install.field-chart-version",
+      "app.marketplace.install.field-deploy-cluster",
+      "app.marketplace.install.field-deploy-cluster-desc",
+      "app.marketplace.install.field-name",
+      "app.marketplace.install.field-name-blueprint",
+      "app.marketplace.install.field-name-controller",
+      "app.marketplace.install.field-namespace",
+      "app.marketplace.install.field-namespace-blueprint",
+      "app.marketplace.install.field-namespace-controller",
+      "app.marketplace.install.field-resync-interval",
+      "app.marketplace.install.field-resync-interval-description",
+      "app.marketplace.install.field-target-cluster",
+      "app.marketplace.install.field-upgrade-policy",
+      "app.marketplace.install.field-upgrade-policy-description",
+      "app.marketplace.install.field-upgrade-policy-description-controller",
+      "app.marketplace.install.policy-automatic",
+      "app.marketplace.install.policy-manual",
+      "app.marketplace.install.policy-paused",
+      "app.marketplace.install.summary-blueprint",
+      "app.marketplace.install.summary-controller",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-install-formdef api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-install-origin": [
+      "app.marketplace.install.title-install",
+      "app.marketplace.install.title-register"
+    ],
     "RESTAction/marketplace-detail": [
       "app.shared.blueprint-contents.empty-body",
       "app.shared.blueprint-contents.empty-title",
@@ -44,5 +80,57 @@
       "app.shared.blueprint-contents.unknown-hint",
       "app.shared.blueprint-contents.unknown-title"
     ]
-  }
+  },
+  "fields": {
+    "Alert/blueprint-install-prereq": {
+      "title": [
+        "app.marketplace.install.prereq-allmet",
+        "app.marketplace.install.prereq-declared",
+        "app.marketplace.install.prereq-notfound",
+        "app.marketplace.install.prereq-notmet",
+        "app.marketplace.install.prereq-title",
+        "app.marketplace.install.prereq-unreadable"
+      ]
+    },
+    "Button/blueprint-install-prereq-retry": {
+      "label": "app.marketplace.install.prereq-retry"
+    },
+    "Button/marketplace-ask-agentiko": {
+      "label": "app.marketplace.action.ask-agentiko"
+    },
+    "Button/marketplace-detail-ask-agentiko": {
+      "label": "app.marketplace.action.ask-agentiko"
+    },
+    "Card/card-marketplace-detail-about": {
+      "title": "app.marketplace.detail.about-title"
+    },
+    "Form/blueprint-install": {
+      "actions.rest[0].successMessage": [
+        "app.marketplace.install.blueprint-installed",
+        "app.marketplace.install.controller-registered"
+      ],
+      "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
+      "buttonConfig.primary.label": [
+        "app.marketplace.install.install-blueprint",
+        "app.marketplace.install.register-controller"
+      ],
+      "buttonConfig.secondary.label": "app.marketplace.install.cancel"
+    },
+    "Input/marketplace-search": {
+      "placeholder": "app.marketplace.search.placeholder"
+    },
+    "PageHeader/blueprint-install-page-header": {
+      "title": [
+        "app.marketplace.install.title-install"
+      ]
+    },
+    "PageHeader/marketplace-page-header": {
+      "subtitle": "app.marketplace.header.subtitle",
+      "title": "app.marketplace.header.title"
+    }
+  },
+  "keyPrefix": "app.marketplace.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

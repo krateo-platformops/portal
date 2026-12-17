@@ -165,7 +165,7 @@ filt = run_comps(status='failed', q='ORD', projects='team-alpha')
 href, prompt = ask(filt['askHref'])
 check('compositions: filtered -> keeps status, q and projects (in the page\'s param order)', href, '/compositions?projects=team-alpha&status=failed&q=ORD')
 check('compositions: filtered -> the filtered view', prompt.split(' The ones that need attention')[0],
-      'Review my compositions (State: NotReady; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
+      'Review my compositions (State: Not ready; workloads and platform components; namespace team-alpha; name or type matching "ORD"): '
       '1 in view — 0 healthy, 1 failed, 0 degraded, 0 drifted, 0 paused, 0 pending.')
 check('compositions: filtered -> only the filtered rows listed', 'web' in prompt.split('The ones that need attention are: ')[1], False)
 check('compositions: filtered -> the prompt counts what the table shows', len(filt['filtered']), 1)
@@ -344,9 +344,11 @@ check('grid: the row carries the tier, its tag and the mark', [(r.get('name'), r
       [('acme-feedback', 'blueprint', '', 'fa-circle-xmark'), ('frontend', 'platform', 'platform', '')])
 check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
       [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', '')])
-# 2026-12-04: the card's Create is PRIMARY again (it was secondary after UX review round 3).
-check('blueprints grid: Create is a primary button',
-      [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']], [('Create', 'primary')] + [('Not ready', 'default')] * 6)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
+# One filled button per page: the page header's Create is the filled one, so the cards' Create is the default style (it was
+# primary on 2026-12-04); no card action is filled.
+_acts = [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']]
+check('blueprints grid: Create is a default button, none of the card actions is filled', _acts, [('Create', 'default')] + [('Not ready', 'default')] * 6)
+check('blueprints grid: at most one filled action', sum(1 for _, t in _acts if t == 'primary') <= 1, True)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------
 detail_prog = named(bpage, 'RESTAction', 'blueprint-detail')['spec']['filter']
@@ -403,7 +405,7 @@ check('blueprint detail: the fixture reaches both pages', (len(rows), sorted(car
 check('blueprint detail: a running composition reads as on /compositions (label)',
       {n: rows[n]['readyLabel'] for n in rows}, {n: cards[n]['stateLabel'] for n in rows})
 check('blueprint detail: ChildrenForbidden reads NotReady/failed on both pages (portal#719)',
-      (rows['locked']['readyLabel'], rows['locked']['readyColor'], cards['locked']['stateLabel']), ('NotReady', 'failed', 'NotReady'))
+      (rows['locked']['readyLabel'], rows['locked']['readyColor'], cards['locked']['stateLabel']), ('Not ready', 'failed', 'Not ready'))
 check('blueprint detail: the paused one is Paused and gray, not Ready',
       (rows['paused']['readyLabel'], rows['paused']['readyColor']), ('Paused', 'paused'))
 bplist = named(bpage, 'Listy', 'blueprint-detail-compositions')['spec']['widgetData']['itemTemplate']['color']

@@ -10,6 +10,7 @@ spec:
   widgetData:
     title: 'Availability · target ≥ 99.9 %'
     titleVariant: eyebrow
+    tooltip: Availability is judged over 30 days.
     variant: outlined
     allowedResources:
     - rows
@@ -18,6 +19,15 @@ spec:
   widgetDataTemplate:
   - forPath: title
     expression: '${ .availTitle // "Availability · target ≥ 99.9 %" }'
+  - forPath: titleKey
+    expression: '${ .availTitleKey // "app.observability.slo-avail.title" }'
+  {{/* How the figure is judged (30 days, or the longest window until the daily rollup is enabled): in the (?) help. */}}
+  - forPath: tooltip
+    expression: '${ .note // "" }'
+  - forPath: tooltipKey
+    expression: '${ .noteKey // "app.observability.slo-note.range" }'
+  - forPath: tooltipParams
+    expression: '${ .noteParams // {} }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

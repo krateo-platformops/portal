@@ -20,6 +20,12 @@ previewSandbox:
   namespace: krateo-preview
 
 # @schema
+# description: The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), which the Blueprint Builder hub reads to say which registered blueprints were approved here. Must match the portal chart's `onboarding.recordsNamespace`.
+# type: string
+# @schema
+recordsNamespace: krateo-blueprint-records
+
+# @schema
 # description: Where these pages read the blueprint/operator catalog, read in the release namespace. MUST match the portal chart's marketplace.source.
 # type: object
 # @schema
@@ -27,3 +33,9 @@ marketplace:
   source: configmap
   configMapName: blueprints-catalog-index
   liveIndex: true
+
+# @schema
+# description: The namespace of the ConfigMap `portal-docs-links` (the portal's release namespace), whose key `builderGuideUrl` the Blueprint Builder's first-use state links when it starts with http:// or https://. Must match the portal chart's release namespace.
+# type: string
+# @schema
+docsNamespace: krateo-system

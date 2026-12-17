@@ -24,33 +24,41 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-blueprint-detail-contents
-      - resourceRefId: card-blueprint-detail-update
-  {{/* "What it creates" leads the column, for every reader (UX review round 3); the update card and */}}
-  {{/* the impact picker follow only for one who may update the blueprint. */}}
+      - resourceRefId: card-blueprint-detail-evidence
+      - resourceRefId: card-blueprint-detail-info
+      - resourceRefId: card-blueprint-detail-conditions
+  {{/* Evidence leads for a caller who may read it; Versions (the Details card, which carries the update actions);
+       then the conditions. A failed definition has its red notice, which says what is wrong; the conditions card would say it again, so it is left out then. About (BPD-2) is in the left column: the two columns end together. */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "card-blueprint-detail-contents" } ] + if .may.update == false then []
-        else [ { resourceRefId: "card-blueprint-detail-update" } ]
-        + (if (((.availableVersions // []) - [(.currentVersion // "")]) | length) > 0 then [ { resourceRefId: "card-blueprint-impact-picker" } ] else [] end) end }
+        ${ (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-info" } ]
+        + (if (.about.show // false) and ((.evidence.show // false) | not) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)
+        + (if (.definitionAlert // null) == null then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end) }
   resourcesRefs:
     items:
-      - id: card-blueprint-detail-contents
+      - id: card-blueprint-detail-about
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-contents
+        name: card-blueprint-detail-about
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-blueprint-detail-update
+      - id: card-blueprint-detail-conditions
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-update
+        name: card-blueprint-detail-conditions
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-blueprint-impact-picker
+      - id: card-blueprint-detail-info
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-impact-picker
+        name: card-blueprint-detail-info
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-evidence
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-evidence
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

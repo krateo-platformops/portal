@@ -121,7 +121,7 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
-      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), displayName: (.spec.displayName // ""), state: (.status.state // "")}]'
+      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), displayName: (.spec.displayName // ""), description: (.spec.description // ""), state: (.status.state // "")}]'
       continueOnError: true
       errorKey: alertsError
     {{/* Platform review: the phase the Reviews page reads (rv_phase in reviews-page/_review.tpl): a
@@ -341,7 +341,8 @@ spec:
     | { total: ($alertRows | length),
         firing: ($firingRows | length),
         ok: ([ $alertRows[] | select(.state == "OK") ] | length),
-        firingNames: [ $firingRows[] | (if .displayName != "" then .displayName else .name end) ] } as $alt
+        firingNames: [ $firingRows[] | (if .displayName != "" then .displayName else .name end) ],
+        firingWhat: (if ($firingRows | length) == 1 then ($firingRows[0].description // "") else "" end) } as $alt
     # ── agents and the gateway ─────────────────────────────────────────────────────────────────
     | errText(.routesError) as $rtErr
     | errText(.policiesError) as $polErr
@@ -353,7 +354,7 @@ spec:
     | ([ (.agents.items // [])[]
          | select(((.metadata.name // "") != "") and ((.metadata.namespace // "") != ""))
          | {name: .metadata.name, namespace: .metadata.namespace}
-         | . + {gap: agw_gap(.name + "." + .namespace; $hosts; $exprs; $gwKnown)} ]) as $agentRows
+         | . + {gapCode: agw_gap_code(.name + "." + .namespace; $hosts; $exprs; $gwKnown)} | . + {gap: agw_gap_text(.gapCode)} ]) as $agentRows
     | ([ $agentRows[] | select(.gap != "") ]) as $gaps
     | ([ (.servers.items // [])[]
          | ([ (.status.conditions // [])[] | select(.type == "Accepted") ] | .[0] // {}) as $c
@@ -364,6 +365,7 @@ spec:
         gatewayKnown: $gwKnown,
         gatewayInstalled: ($gwAbsent | not),
         gatewayUnknownWhy: (if $gwKnown then "" else agw_unknown_why($rtErr; $polErr) end),
+        gatewayUnknown: (if $gwKnown then {} else agw_unknown_parts($rtErr; $polErr) end),
         registered: (if $gwKnown then (($agentRows | length) - ($gaps | length)) else null end),
         servers: ((.servers.items // []) | length),
         serversError: $srvErr,
@@ -424,7 +426,9 @@ spec:
                  route: ("/compositions?" + $hc + "scope=all&status=" + .statuses) })) as $healthTiles
     | ($comps | map(select(.class == "paused")) | length) as $pausedN
     | { tiles: $healthTiles, paused: $pausedN, total: ($comps | length),
-        summary: ((if $pausedN > 0 then ($pausedN | tostring) + " paused · " else "" end) + ($comps | length | tostring) + " in all") } as $health
+        summary: ((if $pausedN > 0 then ($pausedN | tostring) + " paused · " else "" end) + ($comps | length | tostring) + " in all"),
+        summaryKey: "app.dashboard.health.summary",
+        summaryParams: { hasPaused: (if $pausedN > 0 then "yes" else "no" end), paused: $pausedN, total: ($comps | length) } } as $health
     # ── capacity in use (approved mockup C6, "One tenant chosen") ──────────────────────────────
     # Only with exactly one namespace in scope, the same test the quotas stage's iterator makes, so
     # the card is never drawn over a read that was not made. Per resource, across the namespace's
@@ -503,7 +507,9 @@ spec:
                        else (if $t.class == "down" then "Went down {ago:" + $since + "}" else "Became not ready {ago:" + $since + "}" end) end) ] | join(" · ")),
              body: ($t.msg | cut(220)),
              cta: "Open cluster",
-             href: ("/clusters/" + $t.namespace + "/" + $t.name) } ]) as $clusterRows
+             href: ("/clusters/" + $t.namespace + "/" + $t.name) }
+           {{/* A Down cluster can have its credentials changed from its card (the same form as on its page): the row names the target the form is for. */}}
+           + (if $t.class == "down" then { editNs: $t.namespace, editName: $t.name } else {} end) ]) as $clusterRows
     # THE BLUEPRINT SIDE (as cluster-detail reads it): a CompositionDefinition whose Ready is False with reason
     # RemoteChartUnreachable, the cluster cannot pull its chart. The label is the reason verbatim. One row
     # for a blueprint alone; several on one cluster are one row for that cluster.
@@ -606,7 +612,9 @@ spec:
          + " Tell me what to look at first and why, grounded in the evidence on those pages."
        end) as $prompt
     | {
-        sources: $src,
+        {{/* A STAT TILE FILTERS IN PLACE: each source says where its tile goes, this same page with ?source= set to it (the others' picks dropped), or cleared when
+             it is already the only one picked, so the tile is its own toggle. The Source select this replaces is gone; the active-filter chip still says what is filtered and clears it. */}}
+        sources: [ $src[] | . as $s | . + { active: (($flt.source // []) == [$s.key]), filterHref: fx_href("/dashboard"; fx_set($params; "source"; (if (($flt.source // []) == [$s.key]) then "" else $s.key end))) } ],
         incidents: (if ($by.incidents.on // false) then $inc else null end),
         alerts: (if ($by.alerts.on // false) then $alt else null end),
         agents: (if ($by.agents.on // false) then $agt else null end),
@@ -625,3 +633,4 @@ spec:
       }
     # ── Open issues, as every overview page's list (_needs.tpl): ?state= and ?view=table ─────────
     | . + { needs: needsBlock($params; $stateSel; $tableView) }
+    | . + { quiet: needsQuiet }
