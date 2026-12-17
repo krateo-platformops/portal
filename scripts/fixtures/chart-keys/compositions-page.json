@@ -90,7 +90,14 @@
       "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "RESTAction/composition-resources": [
       "app.compositions.failure.retried",
@@ -120,7 +127,14 @@
       "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Steps/composition-detail-rollout-steps items": [
       "app.compositions.rollout.stage-install",
@@ -132,8 +146,36 @@
       "app.compositions.detail.state-repository-only",
       "app.compositions.detail.state-seeding"
     ],
+    "Table/compositions-table columns": [
+      "app.compositions.reconcile.title",
+      "app.compositions.status.title",
+      "app.compositions.table.column-cluster",
+      "app.compositions.table.column-coverage",
+      "app.compositions.table.column-created",
+      "app.compositions.table.column-name",
+      "app.compositions.table.column-namespace",
+      "app.compositions.table.column-type"
+    ],
     "Table/compositions-table dataSource": [
-      "app.compositions.state.failed"
+      "app.compositions.cluster.this-platform",
+      "app.compositions.pill.condition-false",
+      "app.compositions.pill.condition-unknown",
+      "app.compositions.pill.converged",
+      "app.compositions.pill.failed",
+      "app.compositions.pill.not-synced",
+      "app.compositions.pill.synced",
+      "app.compositions.pill.synced-unknown",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.table.owner-not-recorded-cell",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Table/table-composition-detail-relations columns": [
       "app.compositions.status.title",
@@ -445,6 +487,14 @@
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
+    "Paragraph/compositions-empty": {
+      "text": [
+        "app.compositions.empty.attention",
+        "app.compositions.empty.none",
+        "app.compositions.empty.read-failed",
+        "app.compositions.empty.state"
+      ]
+    },
     "Paragraph/compositions-picker-note": {
       "text": [
         "app.compositions.picker.no-namespace",
@@ -497,10 +547,10 @@
     },
     "Table/compositions-table": {
       "columns[0].title": "app.compositions.table.column-name",
-      "columns[1].title": "app.compositions.table.column-type",
-      "columns[2].title": "app.compositions.table.column-namespace",
-      "columns[3].title": "app.compositions.table.column-cluster",
-      "columns[4].title": "app.compositions.status.title",
+      "columns[1].title": "app.compositions.status.title",
+      "columns[2].title": "app.compositions.table.column-type",
+      "columns[3].title": "app.compositions.table.column-namespace",
+      "columns[4].title": "app.compositions.table.column-cluster",
       "columns[5].title": "app.compositions.table.column-coverage",
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created"
@@ -530,5 +580,8 @@
       "label": "app.compositions.access-plan.ended"
     }
   },
-  "keyPrefix": "app.compositions."
+  "keyPrefix": "app.compositions.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

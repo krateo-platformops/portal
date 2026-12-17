@@ -34,8 +34,14 @@ AgentgatewayPolicy list); the callers pass in the two stages' error text ("" whe
                                    policy naming the same host is not an allowance.
   agw_allow_exprs                  their matchExpressions.
   agw_known($rtErr; $polErr)       both reads worked AND each returned something to judge by.
-  agw_unknown_why($rtErr; $polErr) why the verdict is withheld, as a clause ("" when it is not).
-  agw_gap($host; $hosts; $exprs; $known)
+  agw_unknown_parts($rtErr; $polErr) why the verdict is withheld, as codes: {routes, routeErr, policies, policyErr}
+                                   (routes/policies are "failed", "none" or ""; the *Err are the read's error text).
+  agw_unknown_why($rtErr; $polErr) the same, as one English clause ("" when it is not): for prose (prompts), not for a card.
+  agw_gap_code($host; $hosts; $exprs; $known)
+                                   a CODE: unroutedNoAllow, unrouted, noAllow, noCall, noCard ("" when registered or not
+                                   checked); the cards say it by catalog key (app.agents.gateway.gap), never as English.
+  agw_gap_text($code), agw_gap(...) the English words of a code, for prose and as the literal beside the key.
+  (agw_gap below is the English of the code:)
                                    the MISSING ARTEFACT for one agent's host, or "" (registered, or
                                    not checked). The two Allow clauses are told apart by the path
                                    they gate: the agent-card clause carries
@@ -60,24 +66,34 @@ def agw_allow_exprs:
 def agw_known($rtErr; $polErr):
   ( ($rtErr == "") and (((.routes.items // []) | length) > 0) )
   and ( ($polErr == "") and ((agw_allow_pols | length) > 0) );
+def agw_unknown_parts($rtErr; $polErr):
+  { routes: (if $rtErr != "" then "failed" elif ((.routes.items // []) | length) == 0 then "none" else "" end),
+    routeErr: $rtErr,
+    policies: (if $polErr != "" then "failed" elif (agw_allow_pols | length) == 0 then "none" else "" end),
+    policyErr: $polErr };
 def agw_unknown_why($rtErr; $polErr):
-  [ (if $rtErr != "" then ("the HTTPRoute read failed — " + $rtErr)
-     elif ((.routes.items // []) | length) == 0 then "no HTTPRoute is visible to you"
-     else empty end),
-    (if $polErr != "" then ("the AgentgatewayPolicy read failed — " + $polErr)
-     elif (agw_allow_pols | length) == 0 then "no gateway Allow policy is visible to you"
-     else empty end) ] | join("; ");
-def agw_gap($host; $hosts; $exprs; $known):
+  agw_unknown_parts($rtErr; $polErr) as $u
+  | [ (if $u.routes == "failed" then ("the HTTPRoute read failed — " + $u.routeErr)
+       elif $u.routes == "none" then "no HTTPRoute is visible to you" else empty end),
+      (if $u.policies == "failed" then ("the AgentgatewayPolicy read failed — " + $u.policyErr)
+       elif $u.policies == "none" then "no gateway Allow policy is visible to you" else empty end) ] | join("; ");
+def agw_gap_code($host; $hosts; $exprs; $known):
   ( any($hosts[]; . == $host) ) as $routed
   | ( ("'" + $host + "'") as $q
       | ( [ $exprs[] | select(contains($q)) ] ) as $mine
       | { card: ( ( [ $mine[] | select(contains("agent-card")) ] | length ) > 0 ),
           call: ( ( [ $mine[] | select(contains("agent-card") | not) ] | length ) > 0 ) } ) as $allow
   | if ($known | not) then ""
-    elif ($routed | not) and (($allow.card or $allow.call) | not) then "not routed · no Allow rule"
-    elif ($routed | not) then "not routed"
-    elif (($allow.card or $allow.call) | not) then "no Allow rule"
-    elif ($allow.call | not) then "calls not allowed"
-    elif ($allow.card | not) then "agent card refused"
+    elif ($routed | not) and (($allow.card or $allow.call) | not) then "unroutedNoAllow"
+    elif ($routed | not) then "unrouted"
+    elif (($allow.card or $allow.call) | not) then "noAllow"
+    elif ($allow.call | not) then "noCall"
+    elif ($allow.card | not) then "noCard"
     else "" end;
+
+# The catalog message app.agents.gateway.gap chooses its words by these codes; the English is the literal beside it.
+def agw_gap_text($code):
+  { unroutedNoAllow: "not routed · no Allow rule", unrouted: "not routed", noAllow: "no Allow rule", noCall: "calls not allowed", noCard: "agent card refused" }[$code] // "";
+def agw_gap($host; $hosts; $exprs; $known):
+  agw_gap_text(agw_gap_code($host; $hosts; $exprs; $known));
 {{- end -}}

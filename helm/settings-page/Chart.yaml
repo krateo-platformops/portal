@@ -22,6 +22,11 @@ annotations:
   # ThemePreview widgets, a Form that holds Rows, `confirmation.changes` (all 1.8.135) and the
   # ColorPicker's `placeholder` (1.8.137). Installer's check-chart-requires-floors refuses a pin below it;
   # lint-pinned-crds checks it still holds.
+  # The Add user result page's "Give access" asks the caller's own RBAC through an access stage (spec.api[].access, snowplow 1.12.92): a RESTAction
+  # CRD older than that prunes the field when the RESTAction is applied, and the button then stays off with "could not be checked".
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "settings-user-created declares access stages (spec.api[].access, snowplow 1.12.92) to know whether the caller may create roles and role bindings; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so Give access stays off with \"could not be checked\""
   # The Users row Delete asks for the person's name typed (`confirmation.typeToConfirm`) and fills the row's fields into its words (`${user}`): frontend-crds >= 1.8.214 (FE-S1, frontend #1106).
   # Row controls drawn disabled with a reason (`disabledWhenKey`, `disabledReason`) are frontend FE-S2 (frontend #1119), in 1.8.214.
   # Disable / Enable sign-in patch `spec.disabled` of the basic User, which is in authn and authn-crds 0.69.0 (authn#205). Installer's floors check
@@ -31,6 +36,7 @@ annotations:
   krateo.io/requires-authn-crd-reason: "the User CRD of authn-crds 0.69.0 has spec.disabled; an older one prunes it when the patch is applied, so Disable would report success with no effect"
   krateo.io/requires-authn-reason: "patches spec.disabled on users.basic.authn.krateo.io (authn 0.69.0, authn#205); on an older authn-crd the field is pruned silently and Disable would report success with no effect; Disable sends the person's next sign-in a 403 UserDisabled, and sessions already issued stay valid until they expire"
   # 1.8.216 adds `optionLabels` to the Form widget (the Add user form's group choices).
+  # 1.8.220: a described labelled choice is drawn as radio cards in a form with one section too (the Add user form's Group; frontend #1352).
   # 1.8.220 adds the Table column `sizeToContent` (the Users table's narrow columns; frontend #1350, after 1.8.219).
   krateo.io/requires-frontend-crd: ">= 1.8.220"
   # The Alert `messageKey` (the registry test result alert) is in frontend-crds 1.8.215.

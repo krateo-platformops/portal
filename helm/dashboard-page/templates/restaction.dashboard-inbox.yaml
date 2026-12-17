@@ -354,7 +354,7 @@ spec:
     | ([ (.agents.items // [])[]
          | select(((.metadata.name // "") != "") and ((.metadata.namespace // "") != ""))
          | {name: .metadata.name, namespace: .metadata.namespace}
-         | . + {gap: agw_gap(.name + "." + .namespace; $hosts; $exprs; $gwKnown)} ]) as $agentRows
+         | . + {gapCode: agw_gap_code(.name + "." + .namespace; $hosts; $exprs; $gwKnown)} | . + {gap: agw_gap_text(.gapCode)} ]) as $agentRows
     | ([ $agentRows[] | select(.gap != "") ]) as $gaps
     | ([ (.servers.items // [])[]
          | ([ (.status.conditions // [])[] | select(.type == "Accepted") ] | .[0] // {}) as $c
@@ -365,6 +365,7 @@ spec:
         gatewayKnown: $gwKnown,
         gatewayInstalled: ($gwAbsent | not),
         gatewayUnknownWhy: (if $gwKnown then "" else agw_unknown_why($rtErr; $polErr) end),
+        gatewayUnknown: (if $gwKnown then {} else agw_unknown_parts($rtErr; $polErr) end),
         registered: (if $gwKnown then (($agentRows | length) - ($gaps | length)) else null end),
         servers: ((.servers.items // []) | length),
         serversError: $srvErr,

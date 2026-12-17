@@ -22,13 +22,6 @@ spec:
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
-    # THE TAG is the state in the words every composition list uses (app.compositions.rollout.*, singular: this row is one composition).
-    def pinTag: {healthy: {label: "Ready", key: "app.compositions.rollout.ready"}, paused: {label: "Paused", key: "app.compositions.rollout.paused"},
-                 degraded: {label: "Ready, but a workload is not healthy", key: "app.compositions.rollout.ready-degraded"},
-                 drift: {label: "Ready, but out of sync", key: "app.compositions.rollout.ready-drift"},
-                 failed: {label: "Not ready", key: "app.compositions.rollout.not-ready"},
-                 unknown: {label: "Ready cannot be assessed", key: "app.compositions.rollout.unknown"},
-                 pending: {label: "Pending", key: "app.compositions.state.pending"}}[.] // {label: ., key: "app.compositions.rollout.unknown"};
     ((.layoutCm // null) | if type == "object" then ((.data // {})["layout.json"] // "") else "" end) as $raw
     | (if ($raw | type) == "string" and $raw != "" then (try ($raw | fromjson) catch null) else null end) as $doc
     | ((if ($doc | type) == "object" then ($doc.pinned // []) else [] end) | if type == "array" then . else [] end) as $pins
@@ -38,14 +31,13 @@ spec:
                 | . as $p
                 | ($all | map(select(.kind == $p.kind and .ns == $p.namespace and .name == $p.name)) | .[0]) as $c
                 | if $c == null then
-                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, state: "Not available", tone: "warn", href: "",
-                      tag: "Not available", tagKey: "app.dashboard.pinned.unavailable",
-                      detail: "No longer there, or not visible to you. Remove it with Manage pins.", detailKey: "app.dashboard.pinned.unavailable-hint" }
+                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, state: "Not available", stateKey: "app.dashboard.pinned.unavailable", tone: "warn", href: "",
+                      hint: "No longer there, or not visible to you. Remove it with Manage pins.", hintKey: "app.dashboard.pinned.unavailable-hint" }
                   else
                     ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
-                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name, detail: ($p.kind + " in " + $p.namespace), detailKey: "app.dashboard.pinned.meta", detailParams: { kind: $p.kind, namespace: $p.namespace },
+                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name,
                         state: ($v.state | compositionStateName),
-                        tag: ($v.state | pinTag).label, tagKey: ($v.state | pinTag).key,
-                        tone: (if ($v.state | compositionNeedsAttention) then "bad" elif $v.state == "healthy" then "ok" else "" end),
+                        stateKey: ($v.state | compositionStateKey),
+                        tone: (if ($v.state | compositionNeedsAttention) then "bad" else "" end),
                         href: ("/compositions/" + $p.namespace + "/" + $p.name + (if (($c.av // "") != "" and ($c.kind // "") != "") then "?apiVersion=" + ($c.av | @uri) + "&kind=" + ($c.kind | @uri) else "" end)) }
                   end ] }

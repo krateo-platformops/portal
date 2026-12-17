@@ -7,7 +7,7 @@
      Top to bottom, over the one cluster-detail read:
        - the header: name, health pill, its second line, Ask Agentiko, Edit credentials, and a menu with
          Retire (the last two only for a caller the authorizer lets write);
-       - the diagnosis, ONLY while there is something to say: what failed, who fixes it, the next steps,
+       - the diagnosis (an alert with its buttons inside it), ONLY while there is something to say: what failed, who fixes it, the next steps,
          the message verbatim as the detail. Up to three: the cluster's own, the blueprint side
          (RemoteChartUnreachable) and the authn hint;
        - Overview and Prerequisites, side by side;

@@ -627,15 +627,12 @@ def _():
     comps = [comp('App', 'team-a', 'ready'), comp('App', 'team-a', 'broken', ready='False', reason='Failed'), comp('App', 'team-b', 'other')]
     out = pinned_out(layout, comps)
     rows = {(r['kind'], r['name']): r for r in out['rows']}
-    check('a Ready one: its state, its page, green (as the compositions lists)', (rows[('App', 'ready')]['state'], rows[('App', 'ready')]['href'], rows[('App', 'ready')]['tone']), ('Ready', '/compositions/team-a/ready', 'ok'))
-    check('one that needs attention is red', (rows[('App', 'broken')]['state'], rows[('App', 'broken')]['tone']), ('NotReady', 'bad'))
+    check('a Ready one: its state, its page, no colour', (rows[('App', 'ready')]['state'], rows[('App', 'ready')]['href'], rows[('App', 'ready')]['tone']), ('Ready', '/compositions/team-a/ready', ''))
+    check('one that needs attention is red', (rows[('App', 'broken')]['state'], rows[('App', 'broken')]['tone']), ('Not ready', 'bad'))
     check('one that is gone, or the caller cannot list: only its name, a warning, no link', (rows[('App', 'gone')]['state'], rows[('App', 'gone')]['tone'], rows[('App', 'gone')]['href']), ('Not available', 'warn', ''))
-    check('each row\'s state is a tag in the words the compositions lists use (a key, its English beside it)',
-          [(rows[k]['tag'], rows[k]['tagKey']) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
-          [('Ready', 'app.compositions.rollout.ready'), ('Not ready', 'app.compositions.rollout.not-ready'), ('Not available', 'app.dashboard.pinned.unavailable')])
-    check('a row names its kind and its namespace together, so the namespace is not read as an owner ("App in team-a", a message)', (rows[('App', 'ready')]['detail'], rows[('App', 'ready')]['detailKey'], rows[('App', 'ready')]['detailParams']), ('App in team-a', 'app.dashboard.pinned.meta', {'kind': 'App', 'namespace': 'team-a'}))
-    check('only a pin that is gone says what to do about it (Manage pins is where the list is edited)',
-          [(k[1], rows[k].get('detailKey')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))], [('ready', 'app.dashboard.pinned.meta'), ('broken', 'app.dashboard.pinned.meta'), ('gone', 'app.dashboard.pinned.unavailable-hint')])
+    check('a gone pin says so in the catalog\'s words, and what to do about it (Manage pins is where the list is edited); the others carry no hint',
+          [(k[1], rows[k].get('stateKey'), rows[k].get('hintKey')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
+          [('ready', 'app.shared.composition-state.healthy', None), ('broken', 'app.shared.composition-state.failed', None), ('gone', 'app.dashboard.pinned.unavailable', 'app.dashboard.pinned.unavailable-hint')])
     check('the same name under another kind is another composition', rows[('Db', 'ready')]['state'], 'Not available')
     check('the pins keep the person\'s order', [(r['kind'], r['name']) for r in out['rows']], [('App', 'ready'), ('App', 'broken'), ('App', 'gone'), ('Db', 'ready')])
     check('nothing of a composition that is not pinned', 'other' in json.dumps(out), False)

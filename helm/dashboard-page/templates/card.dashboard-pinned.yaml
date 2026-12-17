@@ -1,7 +1,7 @@
 {{/* "PINNED": the compositions the person pinned, one row each (name, Namespace, state), under the header and
      only when something is pinned (the page root places it only then). Pins are changed in Customize.
      Each row opens the composition. A composition that is not available to the caller now is a row that
-     says so. "Manage pins" at the foot opens that same Customize drawer, so the way to change them is on the card. */}}
+     says so, and what to do about it. "Manage pins" at the foot opens that same Customize drawer, so the way to change them is on the card. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -59,17 +59,20 @@ spec:
     split: false
     itemLayout: horizontal
     itemTemplate:
+      ellipsis: true
       primaryText: '{name}'
-      subPrimaryText: '{detail}'
-      secondaryText: '{tag}'
+      subPrimaryText: '{namespace}'
+      secondaryText: '{state}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: stateKey
+      description: '{hint}'
+      descriptionKeyField: hintKey
       navigateTo: '{href}'
       color:
         value: '{tone}'
         map:
           bad: red
           warn: orange
-          ok: green
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
