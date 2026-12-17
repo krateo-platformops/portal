@@ -37,7 +37,7 @@ spec:
     {{/* BLANK UNLESS THE READING IS PARTIAL, which is what makes a column acceptable here at all.
          core-provider's rollup reports Ready=True with reason AvailablePartialCoverage when MOST
          CHILDREN COULD NOT BE HEALTH-EVALUATED — so the green pill beside this is correct and
-         carries far less evidence than an identical pill on a fully-read composition. On 057 that
+         carries far less evidence than an identical pill on a fully-read composition. On the demo cluster that
          was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
 
          A column reading 12/12 on every row would be noise and the portal's rule is that
