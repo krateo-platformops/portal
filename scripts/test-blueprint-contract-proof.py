@@ -98,8 +98,8 @@ def main():
     a4 = ap(ro(tc='v2'))
     gate = DOCS[('Alert', 'blueprint-approve-gate')]
     st = lambda **kw: A.state(record=A.rec(extra=OPT), **kw)  # noqa: E731
-    check('C4: opted in, passed, proven for this digest: Approve is available, and the alert says it proved contract v2', (a4['can'], a4['gate']['state'], tpl(gate, st(rollout=ro(tc='v2')), 'description')),
-          (True, 'open', 'Approve is available. The last sandbox test passed on this digest and proved contract v2.'))
+    check('C4: opted in, passed, proven for this digest: Approve is available, with no banner (the Contract fact says it)', (a4['can'], a4['gate']['state'], a4['gate']['alert']),
+          (True, 'open', None))
     check('C4: the facts say v2 proven for this digest', a4['contract'], PROVEN)
     a5 = ap(ro())
     check('C5: opted in, a plain pass: Approve is NOT available', (a5['can'], a5['gate']['state']), (False, 'contractNever'))
@@ -115,13 +115,13 @@ def main():
     card = DOCS[('Card', 'blueprint-onboard-approve')]
     ids = lambda s: [i['resourceRefId'] for i in tpl(card, {'approval': s}, 'items')]  # noqa: E731
     check('C5b: the card shows the failure alert and the explanation instead of the gate alert', [i for i in ids(a5b) if i in ('blueprint-approve-gate', 'blueprint-approve-contract-failed', 'blueprint-approve-explain')], ['blueprint-approve-contract-failed', 'blueprint-approve-explain'])
-    check('C5: the card shows the gate alert and Go to Sandbox test', [i for i in ids(a5) if i in ('blueprint-approve-gate', 'blueprint-approve-contract-failed', 'blueprint-approve-go-sandbox', 'blueprint-approve-disabled')], ['blueprint-approve-gate', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox'])
+    check('C5: the card shows the gate alert and Go to Sandbox test', [i for i in ids(a5) if i in ('blueprint-approve-gate', 'blueprint-approve-contract-failed', 'blueprint-approve-go-sandbox')], ['blueprint-approve-gate', 'blueprint-approve-go-sandbox'])
     check('C5b with a reason the platform has no sentence for: the raw reason only (no explanation widget)', (ids(ap(ro('Failed', tc='', reason='install:contract:brand-new-rule'))).count('blueprint-approve-explain'), (ap(ro('Failed', tc='', reason='install:contract:brand-new-rule'))['contractFail'] or {}).get('reason')), (0, 'install:contract:brand-new-rule'))
     ex = ap(ro('Failed', reason='install:helm-failed'))
     check('opted in, Failed with the key absent (no contract test): the plain "no passing test" case', (ex['gate']['state'], ex['contractFail']), ('none', None))
     # not opted in: unchanged
     check('not opted in: a plain pass opens Approve, whatever the key says (absent, empty or v2)', [ap(ro(tc=tc), opted=False)['can'] for tc in (None, '', 'v2')], [True, True, True])
-    check('not opted in: the alert is the one it was', tpl(gate, A.state(rollout=ro()), 'description'), 'Approve is available. The last sandbox test passed on the digest you are approving.')
+    check('not opted in: no banner when Approve is available', A.state(rollout=ro())['approval']['gate']['alert'], None)
     check('not opted in, Failed: unchanged (no passing test)', (ap(ro('Failed', tc='', reason='x'), opted=False)['gate']['state'], ap(ro('Failed', tc='', reason='x'), opted=False)['contractFail']), ('none', None))
     # the guard's refusals are shown from the prefix
     form = DOCS[('Form', 'blueprint-approve-form')]

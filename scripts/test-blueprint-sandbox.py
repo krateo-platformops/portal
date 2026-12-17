@@ -309,10 +309,9 @@ def main():
     passed = {f'{NAME}.last-test': f'Passed;{RUN};{FINISHED}', f'{NAME}.tested-digest': D1}
     a1 = gst(rollout=passed)
     check('A1: same digest, Passed: Approve is enabled', (a1['approval']['can'], a1['approval']['gate']['state']), (True, 'open'))
-    check('A1: the alert says so, in the mockup\'s words', (tpl(gate_alert, a1, 'type'), tpl(gate_alert, a1, 'description'), gate_alert['spec']['widgetData']['title']),
-          ('success', 'Approve is available. The last sandbox test passed on the digest you are approving.', 'Approval'))
-    check('A1: the card is the alert, the facts, the form (Approve), and no Go to Sandbox test', [i for i in aids(a1) if i in ('blueprint-approve-gate', 'blueprint-approve-form', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
-          ['blueprint-approve-gate', 'blueprint-approve-form'])
+    check('A1: no success banner (the ticks and an enabled Approve are the message)', a1['approval']['gate']['alert'], None)
+    check('A1: the card is the form (Approve), and no alert and no Go to Sandbox test', [i for i in aids(a1) if i in ('blueprint-approve-gate', 'blueprint-approve-form', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
+          ['blueprint-approve-form'])
     check('A1: Last sandbox test reads Passed on the digest, at the time (a browser token)', a1['approval']['test'], f'Passed on sha256:7f3c…7f3c at {{moment:{FINISHED}}}')
     check('install only passes the gate, as Passed does', gst(rollout={f'{NAME}.last-test': f'Passed (install-only);{RUN};{FINISHED}', f'{NAME}.tested-digest': D1})['approval']['can'], True)
     a2 = gst(rollout={})
@@ -320,8 +319,8 @@ def main():
     check('A2: the alert, the line under Approve, and Go to Sandbox test (default)', (tpl(gate_alert, a2, 'type'), tpl(gate_alert, a2, 'description'), tpl(DOCS[('Paragraph', 'blueprint-approve-beside')], a2, 'text'),
                                                                                   tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a2, 'type'), tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a2, 'actions.navigate[0].path')),
           ('warning', 'Approve is not available yet. This blueprint has no passing sandbox test.', 'Run a sandbox test that passes first.', 'default', f'/blueprints/onboard?name={NAME}&step=sandbox'))
-    check('A2: the card has the disabled Approve, its line and Go to Sandbox test', [i for i in aids(a2) if i in ('blueprint-approve-form', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
-          ['blueprint-approve-disabled', 'blueprint-approve-beside', 'blueprint-approve-go-sandbox'])
+    check('A2: the card has its line, the form (Approve disabled in it) and Go to Sandbox test', [i for i in aids(a2) if i in ('blueprint-approve-form', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
+          ['blueprint-approve-beside', 'blueprint-approve-form', 'blueprint-approve-go-sandbox'])
     a2f = gst(rollout={f'{NAME}.last-test': f'Failed;{RUN};{FINISHED};verdict:fail', f'{NAME}.tested-digest': D1})
     check('A2, last run failed: the same message, and the facts row reads Failed', (a2f['approval']['can'], tpl(gate_alert, a2f, 'description'), a2f['approval']['test']),
           (False, 'Approve is not available yet. This blueprint has no passing sandbox test.', f'Failed at {{moment:{FINISHED}}}, on sha256:7f3c…7f3c'))

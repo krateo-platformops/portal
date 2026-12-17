@@ -63,8 +63,10 @@ spec:
           okLabel: Approve
           okLabelKey: app.blueprint-onboarding.approve.title
   widgetDataTemplate:
+  - forPath: submitDisabled
+    expression: '${ (.approval.can // false) | not }'
   - forPath: actions.rest[0].payload
-    expression: '${ { data: .approval.payload } }'
+    expression: '${ { data: (.approval.payload // {}) } }'
   - forPath: actions.rest[0].confirmation.typeToConfirm
     expression: '${ { value: (.name // "") } }'
   - forPath: actions.rest[0].confirmation.alert

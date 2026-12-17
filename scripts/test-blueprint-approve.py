@@ -189,11 +189,13 @@ def main():
     # --- the widgets per view
     card = DOCS[('Card', 'blueprint-onboard-approve')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(card, st, 'items')]  # noqa: E731
-    check('card, all met: the gate (A1), facts, checks, the form (Check again is in its bar)', ids(state()), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form'])
+    check('card, all met: facts, the ticks and the form; no success banner (the ticks say it)', ids(state()), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form'])
     fbar = DOCS[('Form', 'blueprint-approve-form')]['spec']
     check('Check again is a referenced Button in the form bar, declared on the form', (fbar['widgetData']['buttonConfig'].get('extraRefIds'), [r['id'] for r in fbar['resourcesRefs']['items']]), (['blueprint-approve-again'], ['blueprint-approve-again']))
-    check('card, a check unmet but the gate open: no "Approve is available"; the disabled button, and no second line (the unmet check\'s line says it)', ids(state(username=SUBMITTER)),
-          ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-disabled', 'blueprint-approve-again'])
+    check('card, a check unmet but the gate open: no "Approve is available"; the same form, Approve disabled in it, and no second line (the unmet check\'s line says it)', ids(state(username=SUBMITTER)),
+          ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form'])
+    fw = DOCS[('Form', 'blueprint-approve-form')]
+    check('the form disables Approve when a check fails and enables it when all hold', (tpl(fw, state(username=SUBMITTER), 'submitDisabled'), tpl(fw, state(), 'submitDisabled')), (True, False))
     check('card, not an approver: the one line, no button of any kind', ids(state(groups=())), ['blueprint-approve-waiting'])
     check('card, groups unreadable: the one line', ids(state(settings=None, errors={'approverSettingsError': [{'code': 404}]})), ['blueprint-approve-waiting'])
     check('card titles', [tpl(card, st, 'title') for st in (state(), state(groups=()), state(settings=None))], ['Step 4 · Approve', 'Approval', 'Approval'])
@@ -213,8 +215,6 @@ def main():
     aref = again['spec']['resourcesRefs']['items'][0]
     check('Check again re-reads the state and writes nothing', (aref['verb'], aref['name'], aref['resource']), ('GET', 'blueprint-onboard-state', 'restactions'))
     check('the approve form has no Reset (it has no field)', DOCS[('Form', 'blueprint-approve-form')]['spec']['widgetData']['buttonConfig'].get('secondary'), {'hidden': True})
-    dis = DOCS[('Button', 'blueprint-approve-disabled')]
-    check('the disabled button is labelled Approve, as drawn, and is disabled', (dis['spec']['widgetData']['label'], dis['spec']['widgetData']['disabled']), ('Approve', True))
 
     # --- the payload: exactly five keys, the right values
     form = DOCS[('Form', 'blueprint-approve-form')]

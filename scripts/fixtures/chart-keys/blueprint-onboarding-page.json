@@ -71,9 +71,6 @@
     "Button/blueprint-approve-continue-expose": {
       "label": "app.blueprint-onboarding.approve.continue"
     },
-    "Button/blueprint-approve-disabled": {
-      "label": "app.blueprint-onboarding.approve.title"
-    },
     "Button/blueprint-approve-go-sandbox": {
       "label": "app.blueprint-onboarding.approve.go-sandbox"
     },

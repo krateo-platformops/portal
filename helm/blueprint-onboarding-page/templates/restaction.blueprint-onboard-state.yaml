@@ -401,8 +401,8 @@ spec:
                             else null end),
              contractInfo: (if $approved and $proof.opted and $proof.state == "never" then { text: ($name + " " + $cv + " is approved. Opting in to contract v2 changes nothing about that. A re-test on the same digest can prove the contract; it needs no new approval.") } else null end),
              gate: { state: $gate,
-                     alert: (if $gate == "open" and $unmet == null then { type: "success", text: (if $proof.opted then "Approve is available. The last sandbox test passed on this digest and proved contract v2." else "Approve is available. The last sandbox test passed on the digest you are approving." end) }
-                             elif $gate == "contractNever" and $unmet == null then { type: "warning", text: "Approve is not available. This blueprint has opted in to contract v2 and has never been tested with the contract. The last sandbox test passed without it. Run the sandbox test again." }
+                     alert: (if $gate == "open" and $unmet == null then null
+                            elif $gate == "contractNever" and $unmet == null then { type: "warning", text: "Approve is not available. This blueprint has opted in to contract v2 and has never been tested with the contract. The last sandbox test passed without it. Run the sandbox test again." }
                              elif $gate == "older" then { type: "warning", text: ("Approve is not available. The last sandbox test passed on another digest (" + ($td | shortDigest) + "), not on the digest you are approving (" + ($cd | shortDigest) + "). Run the sandbox test again.") }
                              elif $gate == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
                              elif $gate == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
