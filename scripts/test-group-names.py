@@ -8,9 +8,9 @@ An identity provider may send groups as full paths ("/admins", "/acme/dev"). Two
      defaulting to today's names. A list carries the bare name and the full path at once, for the window while an install moves from one to the other:
      one Group subject per name, every basic User in all of them, the settings comparisons true for either name, and the Users forms writing the
      whole list of the chosen role. No literal `admins`, `devs` or `sre` subject is left behind.
-  2. AN OBJECT NAMED FROM A GROUP (a Role, RoleBinding or ClusterRole: `<group>-read-reviews-pages`) never carries a "/" or any character an object
-     name cannot: `portal.groupObjectName` leaves a plain name as it was (so every default renders the same bytes) and turns anything else into its
-     words plus a short sha256 of the whole string, so "/a.b" and "/a/b" are two names. The subject keeps the raw string.
+  2. AN OBJECT NAMED FROM A GROUP (a Role, RoleBinding or ClusterRole: `<group>-read-reviews-pages`) never carries a "/": `portal.groupObjectName`
+     (keycloak-provider's sanitiser, byte for byte) leaves a string with no "/" as it was (so every default renders the same bytes) and turns one
+     with a "/" into its words plus a short sha256 of the whole string, so "/a-b" and "/a/b" are two names. The subject keeps the raw string.
 
 `scripts/render-diff.py` holds the other half: every chart at its defaults renders byte-identical to main.
 Usage: test-group-names.py. Exit code = failures.
@@ -31,7 +31,6 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELM = os.path.join(HERE, '..', 'helm')
 LEGAL = re.compile(r'^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$')
-PATHS = ['/admins', '/acme/dev', '/a.b', '/a/b', 'Dev_Team', 'a b']
 failures = []
 
 
@@ -87,12 +86,13 @@ def subjects(docs):
 
 
 def main():
-    # 1. The helper.
-    got = dict(zip(PATHS + ['admins', 'devs', 'a:b_c.d-e'], names_for(PATHS + ['admins', 'devs', 'a:b_c.d-e'])))
-    check('a plain group name is unchanged: admins, devs, a:b_c.d-e, Dev_Team', all(got[g] == g for g in ('admins', 'devs', 'a:b_c.d-e', 'Dev_Team')), got)
-    check('"/a.b" and "/a/b" are two names', got['/a.b'] != got['/a/b'], got)
-    check('no unsafe string keeps a character a name cannot hold', all(LEGAL.match(got[g]) for g in ('/admins', '/acme/dev', '/a.b', '/a/b', 'a b')), got)
-    check('"/acme/dev" reads as its words, then its hash', re.fullmatch(r'acme-dev-[0-9a-f]{8}', got['/acme/dev']) is not None, got['/acme/dev'])
+    # 1. The helper: keycloak-provider's sanitiser, byte for byte (one audit grep finds every owner of a path-derived binding).
+    vectors = {'admins': 'admins', '/admins': 'admins-40bbcd59', '/acme/dev': 'acme-dev-efbac2ff', '/a-b': 'a-b-590bb8f6', '/a/b': 'a-b-662b7b62',
+               '/Acme/Dev': 'acme-dev-3adbc4e4', '/äöü': 'g-b89339fa', 'Dev_Team': 'Dev_Team', 'a:b_c.d-e': 'a:b_c.d-e'}
+    got = dict(zip(vectors, names_for(list(vectors))))
+    check('the sanitiser answers its vectors: ' + ', '.join(f'{k}={v}' for k, v in vectors.items()), got == vectors, got)
+    check('"/a-b" and "/a/b" are two names', got['/a-b'] != got['/a/b'], got)
+    check('a string with a "/" always comes back a legal name', all(LEGAL.match(got[g]) for g in vectors if '/' in g), got)
     # 2. A page chart's RBAC, with paths as reader groups.
     out, docs = helm('reviews-page', ['readerGroups={/acme/dev,/a.b,/a/b,admins}'])
     names = [d['metadata']['name'] for d in docs if d.get('kind') in ('Role', 'RoleBinding')]
