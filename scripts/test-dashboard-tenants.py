@@ -99,6 +99,7 @@ MUTATIONS = [
     ('the section is under the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
      '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
      '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
+    ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: 110 }', '. + { }', ['click']),
     ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
     ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag', 'click']),
     ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
@@ -553,6 +554,7 @@ def _():
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
     check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
     check('click: a column in which every tenant has 0 is not drawn (Tenant and OK stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ok'])
+    check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [110] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
     qout = tenants(ns, comps('tenant-a1', healthy=1, failed=1, drift=1, unknown=1, paused=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
     table = resolved('dashboard-tenants-table', 'Table', qout)
     check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
