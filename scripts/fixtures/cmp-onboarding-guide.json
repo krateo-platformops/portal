@@ -24,13 +24,19 @@
       "id": "sign-in",
       "title": "Sign in",
       "actor": "tenant",
-      "description": "Sign in to the portal with GitHub.",
+      "description": "Sign in to the portal with the account created when an admin approved your access request.",
       "config": [
         "assembly/parent-auth/oauthconfig-github.yaml",
         "assembly/parent-auth/restaction-github-groups.yaml"
       ],
       "doneWhen": {
         "authenticated": true
+      },
+      "translations": {
+        "it": {
+          "title": "Accedi",
+          "description": "Accedi al portale con l'account creato quando un amministratore ha approvato la tua richiesta di accesso."
+        }
       }
     },
     {
@@ -47,6 +53,12 @@
           "group": "composition.krateo.io",
           "resource": "selfservicekrateoes",
           "namespace": "<user>"
+        }
+      },
+      "translations": {
+        "it": {
+          "title": "Il tuo spazio tenant è stato creato",
+          "description": "La piattaforma crea il namespace del tenant, il suo ruolo, la quota, i limiti e la network policy default-deny, al primo accesso."
         }
       }
     },
@@ -65,13 +77,19 @@
           "resource": "selfservicekrateoes",
           "namespace": "<user>"
         }
+      },
+      "translations": {
+        "it": {
+          "title": "Puoi leggere il tuo spazio tenant",
+          "description": "La piattaforma assegna il ruolo tenant-reader al tenant nel suo namespace: sola lettura, nessun Secret, mai a livello di cluster."
+        }
       }
     },
     {
       "id": "tenant-admin",
       "title": "You administer your tenant space",
       "actor": "platform",
-      "description": "The platform makes the tenant the tenant-admin of their own namespace, by default: their services, costs, alerts, audit trail and support tickets there, never cluster-wide. An admin can give one tenant another of the six roles instead, in the ConfigMap krateo-system/tenant-roles.",
+      "description": "The platform makes the tenant the tenant-admin of their own namespace, by default: their compositions, costs, alerts, audit trail and support tickets there, never cluster-wide. An admin can give one tenant another of the six roles instead, in the ConfigMap krateo-system/tenant-roles.",
       "config": [
         "assembly/onboarding/tenant-admin/tenant-admin-binding.yaml",
         "assembly/onboarding/tenant-admin/tenant-roles-resync.yaml",
@@ -84,6 +102,12 @@
           "group": "composition.krateo.io",
           "resource": "selfservicekrateoes",
           "namespace": "<user>"
+        }
+      },
+      "translations": {
+        "it": {
+          "title": "Amministri il tuo spazio tenant",
+          "description": "La piattaforma rende il tenant tenant-admin del proprio namespace, per impostazione predefinita: le sue composizioni, costi, avvisi, registro di audit e ticket di supporto lì, mai a livello di cluster. Un amministratore può assegnare invece a un tenant un altro dei sei ruoli, nel ConfigMap krateo-system/tenant-roles."
         }
       }
     },
@@ -109,6 +133,12 @@
         "resource": "selfservicekrateoes",
         "namespace": "<user>",
         "name": "<instance>"
+      },
+      "translations": {
+        "it": {
+          "title": "Richiedi il tuo Krateo",
+          "description": "Richiedi un tuo Krateo dalla scheda unica del portale, con i tag obbligatori della CMP."
+        }
       }
     },
     {
@@ -127,6 +157,12 @@
           "type": "Ready",
           "status": "True"
         }
+      },
+      "translations": {
+        "it": {
+          "title": "Il tuo Krateo è pronto",
+          "description": "La piattaforma predispone un Krateo isolato per il tenant e ne crea l’amministratore."
+        }
       }
     },
     {
@@ -136,13 +172,19 @@
       "description": "Sign in to your own Krateo as its admin, with the credentials you chose in the request.",
       "doneWhen": {
         "manual": true
+      },
+      "translations": {
+        "it": {
+          "title": "Accedi al tuo Krateo",
+          "description": "Accedi al tuo Krateo come suo amministratore, con le credenziali scelte nella richiesta."
+        }
       }
     },
     {
-      "id": "add-service",
-      "title": "Add a service",
+      "id": "add-blueprint",
+      "title": "Add a blueprint",
       "actor": "tenant",
-      "description": "Install a service from your Krateo's catalog. Today the catalog offers OpenStack.",
+      "description": "Install a blueprint from your Krateo's catalog. Today the catalog offers OpenStack.",
       "service": "openstack",
       "doneWhen": {
         "cluster": "child",
@@ -155,6 +197,13 @@
         },
         "checkable": false,
         "reason": "child cluster; can't be checked from the parent"
+      },
+      "translations": {
+        "it": {
+          "title": "Aggiungi un blueprint",
+          "description": "Installa un blueprint dal catalogo del tuo Krateo. Oggi il catalogo offre OpenStack.",
+          "reason": "cluster figlio; non si può verificare dal cluster padre"
+        }
       }
     }
   ]
