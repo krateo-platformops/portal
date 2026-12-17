@@ -1,0 +1,35 @@
+{{/* "YOUR COMPOSITIONS": the first five of the ones the caller may see, the ones that need them first (restaction.dashboard-returning), and the way to all of them. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-compositions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    title: Your compositions
+    titleKey: app.dashboard.returning.compositions-title
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: dashboard-returning-all
+    allowedResources:
+    - listies
+    - buttons
+    items:
+    - resourceRefId: dashboard-returning-list
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-all
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-all
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-returning-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

@@ -88,6 +88,11 @@ def template(doc, path):
 FORBIDDEN = {'message': 'namespaces is forbidden: User "tenant" cannot list resource "namespaces"', 'code': 403}
 
 
+def plain(tags):
+    """The tags without their catalog keys: the cases above are about the words and colours; the keys have their own cases."""
+    return [{k: v for k, v in t.items() if k not in ('labelKey', 'labelParams')} for t in tags]
+
+
 def main():
     docs = render()
     ra = named(docs, 'RESTAction', 'composition-detail')['spec']
@@ -140,7 +145,7 @@ def main():
     header = named(docs, 'PageHeader', 'composition-detail-page-header')
     for label, out, tag in (('deleted', deleted, 'Not found'), ('refused', refused, 'Not readable')):
         check(f'{label}: title is the name from the link', jq(template(header, 'title'), out), 'demo-1125')
-        check(f'{label}: one grey tag', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'gray'}])
+        check(f'{label}: one grey tag', plain(jq(template(header, 'tags'), out)), [{'label': tag, 'color': 'gray'}])
         check(f'{label}: no actions', jq(template(header, 'items'), out), [])
     check('present: title', jq(template(header, 'title'), present), 'demo-1125')
     check('no subtitle: kind and age are in the Metadata card', ('subtitle' in header['spec']['widgetData'],
@@ -148,11 +153,14 @@ def main():
     meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items'), present)
     check('present: the Metadata card carries Kind and Created (ago)',
           [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'ago')])
-    check('present: tags', jq(template(header, 'tags'), present), [{'label': 'Ready', 'color': 'green'}])
+    check('present: tags', plain(jq(template(header, 'tags'), present)), [{'label': 'Ready', 'color': 'green'}])
     check('present: the actions stay', jq(template(header, 'items'), present), [{'resourceRefId': 'composition-detail-actions'}])
     walk = cases['no name or namespace asked for (the Phase-1 walk)']
     check('no extras: the title stays the old word', jq(template(header, 'title'), walk), 'composition')
-    check('no extras: the tag stays Unknown', jq(template(header, 'tags'), walk), [{'label': 'Unknown', 'color': 'gray'}])
+    check('every pill word carries its catalog key, and Created by its name as a parameter',
+          ([t.get('labelKey') for t in jq(template(header, 'tags'), present)], [(t.get('labelKey'), t.get('labelParams')) for t in jq(template(header, 'tags'), dict(present, detail=dict(present['detail'], metadata=dict(present['detail'].get('metadata', {}), labels={'krateo.io/created-by': 'autopilot'}))))]),
+          (['app.compositions.rollout.ready'], [('app.compositions.rollout.ready', None), ('app.compositions.pill.created-by', {'name': 'autopilot'})]))
+    check('no extras: the tag stays Unknown', plain(jq(template(header, 'tags'), walk)), [{'label': 'Unknown', 'color': 'gray'}])
     check('no extras: the actions stay', jq(template(header, 'items'), walk), [{'resourceRefId': 'composition-detail-actions'}])
 
     # The page root.
@@ -208,8 +216,8 @@ def main():
           ('kubernetestargets', '.metadata.namespace', True, 'targetsError'))
     check('cluster: the crds stage carries the targetRef name', 'spec.deploy.targetRef.name' in steps['crds']['filter'], True)
     for label, out, tag in (('hub', hub, 'Ready'), ('Healthy', healthy, 'Ready')):
-        check(f'cluster {label}: the pill is the conditions\'', jq(template(header, 'tags'), out), [{'label': tag, 'color': 'green'}])
-    check('cluster Down: the pill is Unknown, gray', jq(template(header, 'tags'), down), [{'label': 'Unknown', 'color': 'gray'}])
+        check(f'cluster {label}: the pill is the conditions\'', plain(jq(template(header, 'tags'), out)), [{'label': tag, 'color': 'green'}])
+    check('cluster Down: the pill is Unknown, gray', plain(jq(template(header, 'tags'), down)), [{'label': 'Unknown', 'color': 'gray'}])
     check('cluster: the page draws the warning only when Down',
           [items(o) for o in (hub, healthy, down)],
           [['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],
@@ -240,6 +248,78 @@ def main():
           ('href' in rowof(open_bp, 'Blueprint'), rowof(open_bp, 'Blueprint').get('href'), 'href' in rowof(down, 'Blueprint')), (True, '/blueprints/krateo-system/bp', False))
     check('cluster: the Metadata row is a link when the caller lists the target, plain text when not',
           ('href' in rowof(open_bp, 'Cluster'), 'href' in rowof(unlisted, 'Cluster'), 'href' in rowof(hub, 'Cluster')), (True, False, False))
+    # DET-2: the upgrade signal, as core-provider decides it (MigrationApproved): the DEFINITION serves a version (the part after the slash of status.apiVersion,
+    # "v0-1-10", not the chart version "0.1.10"); a composition is behind when its krateo.io/composition-version label names another one; the approval is the
+    # definition's krateo.io/upgrade-to-version with the SERVED version, and is offered only when the definition has settled and is Ready.
+    def with_version(v, label='v0-1-9'):
+        obj = labelled()
+        return dict(obj, metadata=dict(obj['metadata'], labels=dict(obj['metadata'].get('labels') or {}, **({'krateo.io/composition-version': label} if label else {}))), status=dict(obj.get('status') or {}, helmChartVersion=v))
+    def cdrec(target='0.1.10', policy='Manual', to='', served='v0-1-10', generation=3, observed=3, ready=True):
+        return [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chartVersion': target, 'policy': policy, 'upgradeTo': to, 'served': served,
+                 'generation': generation, 'observedGeneration': observed, 'ready': ready, 'resourceVersion': '77'}]
+    up = lambda inst='0.1.9', cds_=None, label='v0-1-9', fleet=None: jq(program, dict({'crds': [dict(base, target='')], 'targets': [], 'found': [with_version(inst, label)], 'name': 'demo-1125', 'namespace': 'tenant-bob',
+                                                                                    'cds': cdrec() if cds_ is None else cds_}, **({'fleet': fleet} if fleet is not None else {})))['upgrade']  # noqa: E731
+    u = up()
+    check('upgrade: behind because the composition carries another version label than the one served', (u['behind'], u['served'], u['target'], u['policy'], u['installed']), (True, 'v0-1-10', '0.1.10', 'Manual', '0.1.9'))
+    check('upgrade: the label equal to the served version is not behind (whatever the chart versions say)', (up(label='v0-1-10')['behind'], up('0.1.9', label='v0-1-10')['behind']), (False, False))
+    check('upgrade: no label and no fleet is not behind (nothing says another version is out there)', up(label='')['behind'], False)
+    check('upgrade: no served version (status.apiVersion absent) is not behind, and says unknown', (up(cds_=cdrec(served=''))['behind'], up(cds_=cdrec(served=''))['definition']), (False, 'unknown'))
+    check('upgrade: another composition of the blueprint on another version makes it behind, and counts', (up(label='v0-1-10', fleet={'count': 3, 'versions': ['v0-1-10', 'v0-1-9', 'v0-1-9']})['behind'], up(label='v0-1-10', fleet={'count': 3, 'versions': ['v0-1-10', 'v0-1-9', 'v0-1-9']})['moves']), (True, 2))
+    fl = {'count': 4, 'versions': ['v0-1-10', 'v0-1-10', 'v0-1-9', 'v0-1-9']}
+    check('upgrade: after the approval, how many of the listable compositions are on the served version', (up(fleet=fl)['total'], up(fleet=fl)['onNew'], up()['total']), (4, 2, 0))
+    check('upgrade: the target is the definition', u['cd'], {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'krateo-system'})
+    check('upgrade: approved only when the annotation is the SERVED version; the chart version written by hand is NOT approval', (up(cds_=cdrec(to='v0-1-10'))['approved'], up(cds_=cdrec(to='0.1.10'))['approved'], up(cds_=cdrec(to='v0-1-9'))['approved'], u['approved']), (True, False, False, False))
+    check('upgrade: the write carries the resourceVersion that was read', u['resourceVersion'], '77')
+    check('upgrade: the definition is settled and Ready -> ready (the approval is offered)', u['definition'], 'ready')
+    check('upgrade: a stale generation with Ready still True is preparing, not ready', up(cds_=cdrec(generation=4, observed=3))['definition'], 'preparing')
+    check('upgrade: no observedGeneration at all is preparing', up(cds_=cdrec(observed=None))['definition'], 'preparing')
+    check('upgrade: settled but Ready=False is a problem', up(cds_=cdrec(ready=False))['definition'], 'problem')
+    check('upgrade: not settled and not Ready is still preparing', up(cds_=cdrec(generation=4, observed=3, ready=False))['definition'], 'preparing')
+    # The guards: the access review's answer (null when not evaluated) and the compositions that would move.
+    def guarded(access, fleet):
+        o = labelled()
+        data = {'crds': [dict(base, target='')], 'targets': [], 'found': [dict(o, status={'helmChartVersion': '0.1.9'})], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': cdrec()}
+        if access is not None:
+            data['mayApprove'] = access
+        if fleet is not None:
+            data['fleet'] = fleet
+        return jq(program, data)['upgrade']
+    check('guards: allowed, denied, not evaluated', [guarded(a, None)['mayApprove'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}, None)], [True, False, None, None])
+    check('guards: the one-item array a stage may hand back is read too', guarded([{'allowed': False, 'evaluated': True}], None)['mayApprove'], False)
+    check('guards: how many move (the compositions that carry another version than the one served)', (guarded(None, {'count': 4, 'versions': ['v0-1-9'] * 4})['moves'], guarded(None, [{'count': 4, 'versions': ['v0-1-9'] * 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
+    # The Marketplace entry: /marketplace/<chart> for a caller who may open the Marketplace (the access review's answer); plain text otherwise.
+    def mk(access, chart='web-chart'):
+        o = labelled()
+        data = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob',
+                'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': chart, 'chartVersion': '1', 'policy': '', 'upgradeTo': ''}]}
+        if access is not None:
+            data['mayMarketplace'] = access
+        return jq(program, data)
+    check('marketplace: a link only when the caller may open it and the chart is a repo name', [mk(a)['marketplace']['href'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, None)] + [mk({'allowed': True, 'evaluated': True}, chart='')['marketplace']['href']],
+          ['/marketplace/web-chart', '', '', ''])
+    meta2 = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    mrow = lambda a: next((r for r in jq(meta2, mk(a)) if r['label'] == 'Marketplace'), {})  # noqa: E731
+    check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow({'allowed': True, 'evaluated': True}), 'href' in mrow({'allowed': False, 'evaluated': True}), mrow(None).get('value')), (True, False, 'web-chart'))
+    stage = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'composition-detail')['spec']['api']
+    st = next(s for s in stage if s['name'] == 'mayMarketplace')
+    check('marketplace: a SelfSubjectAccessReview as the caller (no endpointRef) on the marketplace page namespace', ('endpointRef' in st, 'selfsubjectaccessreviews' in st['path'], 'krateo-marketplace' in st['payload']), (False, True, True))
+    # WHAT THE CHART CREATES: the annotation krateo.io/creates on the catalog entry of the version the composition runs, one "<count> <group>/<Kind>" per line.
+    def creates(ann, entries=None, installed='1.0.0'):
+        o = labelled()
+        o = dict(o, status={'helmChartVersion': installed, 'managedChildrenCount': 4})
+        cat = {'entries': {'web-chart': entries if entries is not None else [{'version': '1.0.0', 'annotations': ({'krateo.io/creates': ann} if ann is not None else {})}, {'version': '2.0.0', 'annotations': {'krateo.io/creates': '9 x/Never'}}]}}
+        d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': cat,
+             'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
+        return jq(program, d)['creates']
+    c = creates('1 apps/Deployment\n2 v1/Service\n1 sql.cnrm.cloud.google.com/SQLInstance')
+    check('creates: parsed from the entry of the version it RUNS (not the newest), with the total and how many exist now',
+          (c['known'], c['items'], c['total'], c['existing']), (True, [{'group': 'apps', 'kind': 'Deployment', 'count': 1}, {'group': 'v1', 'kind': 'Service', 'count': 2}, {'group': 'sql.cnrm.cloud.google.com', 'kind': 'SQLInstance', 'count': 1}], 4, 4))
+    c = creates('1 apps/Deployment\n1 core/ConfigMap\n1 core/Service')
+    check('creates: the core group is written `core` by the publisher (PUBLISHING.md rule 20) and is the group-less core kind here', [(i['group'], i['kind']) for i in c['items']], [('apps', 'Deployment'), ('', 'ConfigMap'), ('', 'Service')])
+    check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
+    check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
+    check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
+    check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin', 'composition-detail-sync',
            'composition-detail-pause', 'composition-detail-delete'])

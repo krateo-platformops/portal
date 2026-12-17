@@ -99,6 +99,14 @@ def sstate(req=None, jb=None, rollout=None, run='', groups=('admins',), settings
     return jq(RA['spec']['filter'], d)
 
 
+def sstate_pods(pl, **kw):
+    """sstate with the sbxPod stage's answer added (None = not listed: the caller's errors say why)."""
+    errors = dict(kw.pop('errors', None) or {})
+    if pl is not None:
+        errors['sbxPod'] = pl
+    return sstate(errors=errors, **kw)
+
+
 def sb(s):
     return s['sandbox']
 
@@ -142,20 +150,26 @@ def main():
     check('only the latest is shown: a new request over an old pass is queued', sb(sstate(req=request(), rollout=result(run=OTHER_RUN, at='2026-12-08T10:00:00Z')))['phase'], 'queued')
 
     # --- the three results, verbatim
+    al = lambda a: a and {k: v for k, v in a.items() if k not in ('id', 'params')}   # the alert's catalog key and params are checked on their own
+    nokey = lambda items: [{k: v for k, v in i.items() if k not in ('valueKey', 'valueParams', 'valueStyle')} for i in items]
     s = sb(sstate(req=request(), jb=job(), rollout=result('Passed')))
-    check('Passed: the alert, the facts, the tested digest as the mockup writes it', (s['kind'], s['alert'], s['facts']['title'], [(i['label'], i['value']) for i in s['facts']['items']]),
-          ('passed', {'type': 'success', 'text': 'openstack-vm 1.4.2 passed its sandbox test. The sandbox namespace was deleted when the result was written.'}, 'Result',
-           [('Result', 'Passed'), ('Run', RUN), ('Finished at', FINISHED), ('Tested digest', 'sha256:7f3c…7f3c')]))
-    check('the finish time is a browser token (format), never text built in jq', [i.get('format') for i in s['facts']['items']], [None, None, 'moment', None])
+    check('Passed: no banner (the Result row says Passed), the plain namespace line, the facts, the tested digest as the mockup writes it', (s['kind'], s['alert'], s['passedNote'], s['facts']['title'], [(i['label'], i['value']) for i in s['facts']['items']]),
+          ('passed', None, True, 'Result',
+           [('Result', 'Passed'), ('Run', RUN), ('Finished at', FINISHED), ('Cleaning up for', FINISHED), ('Tested digest', 'sha256:7f3c…7f3c')]))
+    check('every fact value of a result is a word with a catalog key, set as text; run id, digest and time stay code', [(i['label'], i.get('valueKey'), i.get('valueStyle')) for i in s['facts']['items']],
+          [('Result', 'app.blueprint-onboarding.sandbox.value-passed', 'text'), ('Run', None, None), ('Finished at', None, None), ('Cleaning up for', None, None), ('Tested digest', None, None)])
+    check('the buttons name their label and note by key', [(r['label'], r['labelId'], r.get('noteId')) for r in (sb(sstate())['run'], sb(sstate(req=request(), rollout=result()))['run'], sb(sstate(groups=('developers',), settings={'approverGroups': '["admins"]'}, username='dev'))['run'])],
+          [('Run in sandbox', 'run', ''), ('Run again', 'run-again', 'rerun'), ('Run in sandbox', 'run', 'need-approver')])
+    check('the finish time is a browser token (format), never text built in jq', [i.get('format') for i in s['facts']['items']], [None, None, 'moment', 'age', None])
     s = sb(sstate(req=request(), jb=job(), rollout=result('Passed (install-only)')))
     check('Passed (install-only): its own screen, a warning that says what was and was not tested', (s['kind'], s['alert']['type'], s['alert']['text'], s['facts']['items'][0]['value']),
           ('installOnly', 'warning', 'openstack-vm 1.4.2 passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.', 'Passed (install only)'))
     check('both passes offer the way on, and only they do', (sb(sstate(req=request(), rollout=result('Passed')))['next'], sb(sstate(req=request(), rollout=result('Passed (install-only)')))['next'], sb(sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))['next'], sb(sstate())['next']),
           (True, True, False, False))
     s = sb(sstate(req=request(), jb=job(), rollout=result('Failed', reason='install:not-ready:deployment/openstack-vm-api')))
-    check('Failed: the reason VERBATIM, the sentence, the facts under the failed label', (s['kind'], s['alert'], s['reason'], s['facts']['items'][-1]['label']),
-          ('failed', {'type': 'error', 'text': 'openstack-vm 1.4.2 failed its sandbox test. The sandbox namespace was deleted when the result was written.'}, 'install:not-ready:deployment/openstack-vm-api', 'Digest tested'))
-    check('a pass says Tested digest, a failure Digest tested (as drawn)', (sb(sstate(req=request(), rollout=result('Passed')))['facts']['items'][-1]['label'],), ('Tested digest',))
+    check('Failed: the reason VERBATIM, the sentence, the facts under the failed label', (s['kind'], al(s['alert']), s['reason'], s['facts']['items'][-1]['label']),
+          ('failed', {'type': 'error', 'text': 'openstack-vm 1.4.2 failed its sandbox test. The sandbox namespace was deleted when the result was written.'}, 'install:not-ready:deployment/openstack-vm-api', 'Tested digest'))
+    check('a pass and a failure both say Tested digest (one key)', (sb(sstate(req=request(), rollout=result('Passed')))['facts']['items'][-1]['label'],), ('Tested digest',))
     check('a reason with a semicolon is kept whole, as recorded', sb(sstate(req=request(), rollout=result('Failed', reason='a;b')))['reason'], 'a;b')
     check('markup in a reason is text: it is carried as a string and never interpreted', sb(sstate(req=request(), rollout=result('Failed', reason='<b>x</b>')))['reason'], '<b>x</b>')
     s = sb(sstate(req=request(), jb=job(), rollout=result('Failed', reason='deadline-exceeded')))
@@ -182,17 +196,57 @@ def main():
 
     # --- queued, running, expired
     s = sb(sstate(req=request()))
-    check('QUEUED: the sentence and the facts, who asked', (s['alert'], s['facts']['title'], [(i['label'], i['value']) for i in s['facts']['items']]),
+    check('QUEUED: the sentence and the facts, who asked', (al(s['alert']), s['facts']['title'], [(i['label'], i['value']) for i in s['facts']['items']]),
           ({'type': 'info', 'text': 'Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet.'}, 'Run', [('Status', 'Queued'), ('Run', RUN), ('Requested by', ADMIN)]))
     s = sb(sstate(req=request(), jb=job()))
-    check('RUNNING: the namespace, elapsed as an age the browser computes, the Job\'s deadline', (s['alert'], s['facts']['items']),
+    check('RUNNING: the namespace, elapsed as an age the browser computes, the Job\'s deadline', (al(s['alert']), nokey(s['facts']['items'])),
           ({'type': 'info', 'text': f'Running in namespace bp-sbx-{RUN}. This page updates when the result is written.'},
-           [{'label': 'Status', 'value': 'Running'}, {'label': 'Run', 'value': RUN}, {'label': 'Elapsed', 'value': STARTED, 'format': 'age'}, {'label': 'Deadline', 'value': '45 min (2700 s) after the Job starts'}]))
+           [{'label': 'Status', 'labelKey': 'app.blueprint-onboarding.label.status', 'value': 'Running'}, {'label': 'Run', 'labelKey': 'app.blueprint-onboarding.label.run', 'value': RUN}, {'label': 'Elapsed', 'labelKey': 'app.blueprint-onboarding.label.elapsed', 'value': STARTED, 'format': 'age'}, {'label': 'Deadline', 'labelKey': 'app.blueprint-onboarding.label.deadline', 'value': '45 min (2700 s) after the Job starts'}]))
     check('RUNNING: the deadline is the Job\'s own when it has one', [i['value'] for i in sb(sstate(req=request(), jb=job(deadline=600)))['facts']['items'] if i['label'] == 'Deadline'], ['10 min (600 s) after the Job starts'])
     s = sb(sstate(run=RUN, rollout=result(run=OTHER_RUN)))
-    check('EXPIRED: plainly nothing was recorded', (s['alert'], [(i['label'], i['value']) for i in s['facts']['items']]),
+    check('EXPIRED: plainly nothing was recorded', (al(s['alert']), [(i['label'], i['value']) for i in s['facts']['items']]),
           ({'type': 'warning', 'text': "No result was recorded for this run. The request has expired (the 2 h limit removed it) and the blueprint's last-test does not name it. Nothing is known about whether it passed. Run again to get a result."},
            [('Status', 'No result'), ('Run', RUN), ('Request', 'gone'), ('last-test', 'does not name this run')]))
+
+
+    # --- the phase the runner records on its pod (blueprint-sandbox, "The phase"): shown only when recorded, and only as recorded
+    PHASE_AT = '2026-12-09T14:43:10Z'
+
+    def pods(*items):
+        return {'kind': 'PodList', 'items': list(items)}
+
+    def pod(run=RUN, phase=None, at=PHASE_AT):
+        ann = {}
+        if phase is not None:
+            ann['krateo.io/sandbox-phase'] = phase
+        if at is not None:
+            ann['krateo.io/sandbox-phase-at'] = at
+        return {'kind': 'Pod', 'metadata': {'name': f'sandbox-runner-{run}-x', 'labels': {'krateo.io/sandbox-run-id': run}, 'annotations': ann}}
+
+    def with_pods(pl, **kw):
+        # sstate has no pod argument: read the filter with the list added (a list that could not be read is an error key, never a phase)
+        return sstate_pods(pl, **kw)
+
+    st = lambda x: (sb(x)['stage'], [(i['label'], i['value'], i.get('valueKey'), i.get('format')) for i in sb(x)['facts']['items'] if i['label'] in ('Status', 'In this phase')])  # noqa: E731
+    check('PHASE: installing, recorded: the status and since when it began', st(with_pods(pods(pod(phase='installing')), req=request(), jb=job())),
+          ({'name': 'installing', 'at': PHASE_AT, 'since': PHASE_AT}, [('Status', 'Installing', 'app.blueprint-onboarding.sandbox.status-installing', None), ('In this phase', PHASE_AT, None, 'age')]))
+    check('PHASE: testing, recorded', st(with_pods(pods(pod(phase='testing')), req=request(), jb=job()))[0]['name'], 'testing')
+    check('PHASE: nothing recorded (an older runner): Running with the elapsed time, no phase and no "In this phase" row', st(with_pods(pods(pod()), req=request(), jb=job())),
+          ({'name': 'running', 'since': STARTED}, [('Status', 'Running', 'app.blueprint-onboarding.sandbox.status-running', None)]))
+    check('PHASE: no pod listed yet: Running', st(with_pods(pods(), req=request(), jb=job()))[0]['name'], 'running')
+    check('PHASE: the pod of ANOTHER run is not this run\'s', st(with_pods(pods(pod(run=OTHER_RUN, phase='testing')), req=request(), jb=job()))[0]['name'], 'running')
+    check('PHASE: a word the runner does not write is never shown', st(with_pods(pods(pod(phase='cleaning-up')), req=request(), jb=job()))[0]['name'], 'running')
+    check('PHASE: a time that is not UTC RFC 3339 is never shown', st(with_pods(pods(pod(phase='testing', at='yesterday')), req=request(), jb=job()))[0]['name'], 'running')
+    check('PHASE: a phase with no time is never shown', st(with_pods(pods(pod(phase='testing', at=None)), req=request(), jb=job()))[0]['name'], 'running')
+    check('PHASE: the pods could not be read (403): Running, not a phase', st(with_pods(None, req=request(), jb=job(), errors={'sbxPodError': FORBIDDEN}))[0]['name'], 'running')
+    # the guard does not enforce the order (testing may be followed by installing): the page shows the phase as recorded and derives no duration between phases
+    check('PHASE: a phase recorded out of order is shown as recorded, with its own time and no derived duration', st(with_pods(pods(pod(phase='installing', at='2026-12-09T14:40:00Z')), req=request(), jb=job()))[0],
+          {'name': 'installing', 'at': '2026-12-09T14:40:00Z', 'since': '2026-12-09T14:40:00Z'})
+    check('PHASE: queued shows no phase even if a stale pod says one', st(with_pods(pods(pod(phase='testing')), req=request()))[0]['name'], 'queued')
+    done = with_pods(pods(), req=request(), jb=job(started=True, active=0), rollout=result())
+    check('CLEANING UP: the result names the run and the request still exists: since when the result was written', sb(done)['stage'], {'name': 'cleaning-up', 'since': FINISHED})
+    check('CLEANING UP: the request is gone: nothing is cleaning up', sb(with_pods(pods(), run=RUN, rollout=result()))['stage'], None)
+    check('CLEANING UP: the result has no time: no "since when" is made up', sb(with_pods(pods(), req=request(), jb=job(), rollout={f'{NAME}.last-test': f'Passed;{RUN}', f'{NAME}.tested-digest': D1}))['stage'], None)
 
     # --- the Run button: who, when, and what it says
     run = lambda s: (sb(s)['run']['label'], sb(s)['run']['primary'], sb(s)['run']['can'], sb(s)['run']['note'])  # noqa: E731
@@ -231,12 +285,12 @@ def main():
     check('after Run the page carries the run, from the created object\'s UID (the inner expression is resolved by the browser)', jq(expr(nav), {'response': {'metadata': {'uid': UID}}}), f'/blueprints/onboard?name={NAME}&step=sandbox&run={RUN}')
     check('the live button is primary on a first run, default after a pass, primary after a failure', (tpl(btn, sstate(), 'type'), tpl(btn, sstate(req=request(), rollout=result()), 'type'), tpl(btn, sstate(req=request(), rollout=result('Failed', reason='verdict:fail')), 'type')), ('primary', 'default', 'primary'))
     off = DOCS[('Button', 'blueprint-sandbox-run-off')]
-    check('the disabled one is the same button, with no action that writes', (off['spec']['widgetData']['disabled'], 'rest' in off['spec']['widgetData']['actions'], off['spec'].get('resourcesRefsTemplate'), tpl(off, sstate(req=request()), 'label')), (True, False, None, 'Run in sandbox'))
+    check('the disabled one is the same button, with no action that writes', (off['spec']['widgetData']['disabled'], 'rest' in off['spec']['widgetData']['actions'], off['spec'].get('resourcesRefsTemplate'), tpl(off, sstate(req=request()), 'labelKey')), (True, False, None, 'app.blueprint-onboarding.sandbox.run'))
     box = DOCS[('Flex', 'blueprint-sandbox-run-box')]
     ids = lambda w, st: [i['resourceRefId'] for i in tpl(w, st, 'items')]  # noqa: E731
     check('the box: the live button, or the disabled one, and the note when there is one', (ids(box, sstate()), ids(box, sstate(req=request())), ids(box, sstate(req=request(), rollout=result())), ids(box, sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))),
           (['blueprint-sandbox-run'], ['blueprint-sandbox-run-off', 'blueprint-sandbox-note'], ['blueprint-sandbox-run', 'blueprint-sandbox-note'], ['blueprint-sandbox-run']))
-    check('the note is the line under the button', tpl(DOCS[('Paragraph', 'blueprint-sandbox-note')], sstate(req=request(), rollout=result()), 'text'), AGAIN_LINE)
+    check('the note is the line under the button', tpl(DOCS[('Paragraph', 'blueprint-sandbox-note')], sstate(req=request(), rollout=result()), 'textKey'), 'app.blueprint-onboarding.sandbox.note-rerun')
 
     # --- a refusal is shown from its prefix on, never as "400 Bad Request"
     refuse = lambda body: jq(expr(btn['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': body})  # noqa: E731
@@ -250,12 +304,17 @@ def main():
 
     # --- the widgets per phase (the mockup's screens)
     card = DOCS[('Card', 'blueprint-onboard-sandbox')]
-    cid = lambda st: ([i['resourceRefId'] for i in tpl(card, st, 'items')], [i['resourceRefId'] for i in tpl(card, st, 'footer')])  # noqa: E731
+    acts = DOCS[('Flex', 'blueprint-sandbox-actions')]   # the buttons: the last item of the card body, a Flex that wraps (the card footer does not wrap: at 390px they were cut)
+    cid = lambda st: ([i['resourceRefId'] for i in tpl(card, st, 'items') if i['resourceRefId'] != 'blueprint-sandbox-actions'], [i['resourceRefId'] for i in tpl(acts, st, 'items')])  # noqa: E731
+    check('the buttons wrap: a Flex with wrap, last in the card body, and the card has no footer', (acts['spec']['widgetData'].get('vertical'), [i['resourceRefId'] for i in tpl(card, sstate(), 'items')][-1], 'footer' in card['spec']['widgetData'], 'footer' in [t['forPath'] for t in card['spec'].get('widgetDataTemplate', [])]), (True, 'blueprint-sandbox-actions', False, False))
+    cbox = DOCS[('Flex', 'blueprint-sandbox-continue-box')]['spec']['widgetData']
+    check('the run box starts at the left edge, Continue to Approve sits at the right under it', (acts['spec']['widgetData'].get('align'), cbox.get('justify'), [i['resourceRefId'] for i in cbox['items']]), ('stretch', 'flex-end', ['blueprint-onboard-continue-approve']))
     check('S1', cid(sstate()), (['blueprint-sandbox-intro', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
     check('S10', cid(sstate(**dev)), (['blueprint-sandbox-intro', 'blueprint-sandbox-notallowed', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
     check('S2 and S3', (cid(sstate(req=request())), cid(sstate(req=request(), jb=job()))), ((['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box']),) * 2)
     check('S4 and S5: the result, the facts; Run again and Continue to Approve', (cid(sstate(req=request(), rollout=result())), cid(sstate(req=request(), rollout=result('Passed (install-only)')))),
-          ((['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box', 'blueprint-onboard-continue-approve']),) * 2)
+          ((['blueprint-sandbox-deleted', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box', 'blueprint-sandbox-continue-box']),
+           (['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box', 'blueprint-sandbox-continue-box'])))
     check('S6: the failed alert with the reason, the gloss, the facts; Run again only', cid(sstate(req=request(), rollout=result('Failed', reason='install:helm-failed'))),
           (['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box']))
     check('a reason with no gloss: no gloss widget', cid(sstate(req=request(), rollout=result('Failed', reason='preflight:not-a-chart')))[0], ['blueprint-sandbox-failed', 'blueprint-sandbox-facts'])
@@ -268,14 +327,18 @@ def main():
           (tpl(DOCS[('Button', 'blueprint-sandbox-run')], sstate(req=request(), rollout=result()), 'type'), DOCS[('Button', 'blueprint-onboard-continue-approve')]['spec']['widgetData']['type']), ('default', 'primary'))
 
     # --- the widgets that carry the strings
-    check('the alert widget carries type and text from the state', (tpl(DOCS[('Alert', 'blueprint-sandbox-result')], sstate(req=request(), rollout=result()), 'type'), tpl(DOCS[('Alert', 'blueprint-sandbox-result')], sstate(req=request(), rollout=result()), 'description')),
-          ('success', 'openstack-vm 1.4.2 passed its sandbox test. The sandbox namespace was deleted when the result was written.'))
+    ro = sstate(req=request(), rollout=result('Passed (install-only)'))
+    check('the alert widget carries type, text, catalog key and params from the state', tuple(tpl(DOCS[('Alert', 'blueprint-sandbox-result')], ro, k) for k in ('type', 'descriptionKey', 'descriptionParams')),
+          ('warning', 'app.blueprint-onboarding.sandbox.alert-install-only', {'what': 'openstack-vm 1.4.2'}))
+    check('a pass has the plain line, not a banner', (tpl(DOCS[('Paragraph', 'blueprint-sandbox-deleted')], {}, 'text') if False else DOCS[('Paragraph', 'blueprint-sandbox-deleted')]['spec']['widgetData']['text'], DOCS[('Paragraph', 'blueprint-sandbox-deleted')]['spec']['widgetData']['textKey']), ('The sandbox namespace was deleted when the result was written.', 'app.blueprint-onboarding.sandbox.namespace-deleted'))
     fl = DOCS[('Alert', 'blueprint-sandbox-failed')]
     fs = sstate(req=request(), rollout=result('Failed', reason='install:not-ready:deployment/openstack-vm-api'))
     check('the failed alert: error, the reason in a labelled monospace box that is open', (tpl(fl, fs, 'type'), tpl(fl, fs, 'rows'), fl['spec']['widgetData']['rowsMonospace'], fl['spec']['widgetData']['rowsFold']),
           ('error', ['install:not-ready:deployment/openstack-vm-api'], True, {'label': 'Reason, as recorded', 'labelKey': 'app.blueprint-onboarding.sandbox.reason-label', 'open': True}))
-    check('the gloss widget', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'text'), 'The blueprint was installed in the sandbox, but a workload did not become ready.')
-    check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Digest tested']))
+    check('the gloss widget names its catalog key; its literal is the sentence (fallback)', (tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'textKey'), sb(fs)['gloss']), ('app.blueprint-onboarding.sandbox.gloss-not-ready', 'The blueprint was installed in the sandbox, but a workload did not become ready.'))
+    cg = sstate(req=request(), rollout=result('Failed', reason='install:contract:usage-metrics'))
+    check('a contract reason names its own gloss key', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], cg, 'textKey'), 'app.blueprint-onboarding.sandbox.gloss-contract-usage-metrics')
+    check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Cleaning up for', 'Tested digest']))
     sends = tpl(DOCS[('Descriptions', 'blueprint-sandbox-sends')], sstate(), 'items')
     check('What Run sends: the request, its one key, and that the rest is the validated record\'s', [(i['label'], i['value']) for i in sends],
           [('Request', f'ConfigMap run-{NAME} in namespace {SANDBOX}'), ('Its one key', f'blueprint: {NAME}'), ('Everything else', 'version 1.4.2, digest sha256:7f3c…7f3c and values come from the validated record. The page sends nothing else.')])
@@ -291,7 +354,23 @@ def main():
     check('rail: a pass finishes step 3', st(sstate(req=request(), rollout=result())), ['finish', 'finish', 'finish', 'wait', 'wait'])
     check('rail: a failure and an expired run are errors', (st(sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))[2], st(sstate(run=RUN))[2]), ('error', 'error'))
     check('rail: the current step is 3', tpl(rail, sstate(), 'current'), 2)
-    check('rail: the step is named as the mockup names it', [i['description'] for i in tpl(rail, sstate(), 'items')][2], 'Fresh namespace')
+    # who and when come only from what the platform recorded; a step nobody recorded shows no text at all, and a step not reached shows none
+    ri = lambda s: [{k: v for k, v in i.items() if k in ('description', 'time')} for i in tpl(rail, s, 'items')]  # noqa: E731
+    AP = {'approved.by': 'lin', 'approved.at': '2026-12-10T08:00:00Z', 'approved.version': '1.4.2', 'approved.digest': D1}
+    done = sstate(req=request(), jb=job(), rollout=result(), record=A.rec(approved=AP))
+    check('RAIL HISTORY: who and when of each finished step, the name, a middle dot and the date as a moment token (the name never runs into the date)', ri(done),
+          [{'description': A.SUBMITTER + ' · {moment:2026-12-05T09:12:00Z}'},
+           {'description': A.SUBMITTER + ' · {moment:2026-12-05T09:20:00Z}'},
+           {'time': {'value': FINISHED, 'format': 'moment'}},
+           {'description': 'lin · {moment:2026-12-10T08:00:00Z}'},
+           {}])
+    check('RAIL HISTORY: the test names no one (the platform does not record who asked once the request is gone)', 'description' in ri(done)[2], False)
+    fresh = ri(sstate(rollout={}, record=A.rec(validated=None)))
+    check('RAIL HISTORY: not reached shows no text: no validation, no test, no approval', fresh[1:], [{}, {}, {}, {}])
+    check('RAIL HISTORY: a test of ANOTHER digest is not this version\'s date', ri(sstate(req=request(), jb=job(), rollout=result(digest=D2)))[2], {})
+    check('RAIL HISTORY: a failed test shows no date as if it had passed', ri(sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))[2], {})
+    check('RAIL HISTORY: an approval of another digest is not this version\'s', ri(sstate(record=A.rec(approved={**AP, 'approved.digest': D2})))[3], {})
+    check('RAIL HISTORY: a time that is not a timestamp is never shown', ri(sstate(record=A.rec(extra={'validated.at': 'yesterday'})))[1].get('time'), None)
 
     # --- the way in
     vcard = DOCS[('Card', 'blueprint-onboard-validate')]
@@ -309,10 +388,9 @@ def main():
     passed = {f'{NAME}.last-test': f'Passed;{RUN};{FINISHED}', f'{NAME}.tested-digest': D1}
     a1 = gst(rollout=passed)
     check('A1: same digest, Passed: Approve is enabled', (a1['approval']['can'], a1['approval']['gate']['state']), (True, 'open'))
-    check('A1: the alert says so, in the mockup\'s words', (tpl(gate_alert, a1, 'type'), tpl(gate_alert, a1, 'description'), gate_alert['spec']['widgetData']['title']),
-          ('success', 'Approve is available. The last sandbox test passed on the digest you are approving.', 'Approval'))
-    check('A1: the card is the alert, the facts, the form (Approve), and no Go to Sandbox test', [i for i in aids(a1) if i in ('blueprint-approve-gate', 'blueprint-approve-form', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
-          ['blueprint-approve-gate', 'blueprint-approve-form'])
+    check('A1: no success banner (the ticks and an enabled Approve are the message)', a1['approval']['gate']['alert'], None)
+    check('A1: the card is the form (Approve), and no alert and no Go to Sandbox test', [i for i in aids(a1) if i in ('blueprint-approve-gate', 'blueprint-approve-form', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
+          ['blueprint-approve-form'])
     check('A1: Last sandbox test reads Passed on the digest, at the time (a browser token)', a1['approval']['test'], f'Passed on sha256:7f3c…7f3c at {{moment:{FINISHED}}}')
     check('install only passes the gate, as Passed does', gst(rollout={f'{NAME}.last-test': f'Passed (install-only);{RUN};{FINISHED}', f'{NAME}.tested-digest': D1})['approval']['can'], True)
     a2 = gst(rollout={})
@@ -320,8 +398,8 @@ def main():
     check('A2: the alert, the line under Approve, and Go to Sandbox test (default)', (tpl(gate_alert, a2, 'type'), tpl(gate_alert, a2, 'description'), tpl(DOCS[('Paragraph', 'blueprint-approve-beside')], a2, 'text'),
                                                                                   tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a2, 'type'), tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a2, 'actions.navigate[0].path')),
           ('warning', 'Approve is not available yet. This blueprint has no passing sandbox test.', 'Run a sandbox test that passes first.', 'default', f'/blueprints/onboard?name={NAME}&step=sandbox'))
-    check('A2: the card has the disabled Approve, its line and Go to Sandbox test', [i for i in aids(a2) if i in ('blueprint-approve-form', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
-          ['blueprint-approve-disabled', 'blueprint-approve-beside', 'blueprint-approve-go-sandbox'])
+    check('A2: the card has its line, the form (Approve disabled in it) and Go to Sandbox test', [i for i in aids(a2) if i in ('blueprint-approve-form', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
+          ['blueprint-approve-beside', 'blueprint-approve-form', 'blueprint-approve-go-sandbox'])
     a2f = gst(rollout={f'{NAME}.last-test': f'Failed;{RUN};{FINISHED};verdict:fail', f'{NAME}.tested-digest': D1})
     check('A2, last run failed: the same message, and the facts row reads Failed', (a2f['approval']['can'], tpl(gate_alert, a2f, 'description'), a2f['approval']['test']),
           (False, 'Approve is not available yet. This blueprint has no passing sandbox test.', f'Failed at {{moment:{FINISHED}}}, on sha256:7f3c…7f3c'))
@@ -334,7 +412,7 @@ def main():
     a5 = gst(rollout=None, errors={'rolloutError': [{'code': 500, 'message': 'boom'}]})
     check('a result that cannot be read is not a pass: disabled, and the line is the one the card already says', (a5['approval']['can'], tpl(gate_alert, a5, 'description'), 'blueprint-approve-go-sandbox' in aids(a5)),
           (False, 'The sandbox test result could not be read. Check again in a moment.', False))
-    check('the title and the buttons are the mockup\'s', (tpl(card4, a1, 'title'), card4['spec']['widgetData']['allowedResources'][-1]), ('Step 4 · Approve', 'paragraphs'))
+    check('no title of its own (the rail says it) and the last allowed kind', ('title' in card4['spec']['widgetData'], card4['spec']['widgetData']['allowedResources'][-1]), (False, 'paragraphs'))
     # the cluster's refusal (the record guard, rule 18) is shown from the prefix on, never as a 400
     form = DOCS[('Form', 'blueprint-approve-form')]
     refuse = lambda body: jq(expr(form['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': body})  # noqa: E731
@@ -349,7 +427,7 @@ def main():
     check('empty ConfigMap, no request: not run yet (S1), Run enabled', (sb(sstate())['phase'], sb(sstate())['run']['can']), ('none', True))
     check('empty ConfigMap, a ?run= that nothing names: expired, not unavailable', sb(sstate(run=RUN))['phase'], 'expired')
     nf = sstate(rollout=None, errors={'rolloutError': NOT_FOUND})
-    check('404 on the ConfigMap: unavailable, said plainly, never "not run yet"', (sb(nf)['phase'], sb(nf)['alert']), ('unavailable', {'type': 'warning', 'text': "The sandbox test can't be used here: the blueprint-rollout component isn't installed."}))
+    check('404 on the ConfigMap: unavailable, said plainly, never "not run yet"', (sb(nf)['phase'], al(sb(nf)['alert'])), ('unavailable', {'type': 'warning', 'text': "The sandbox test can't be used here: the blueprint-rollout component isn't installed."}))
     check('unavailable: Check again, no Run', cid(nf), (['blueprint-sandbox-result'], ['blueprint-approve-again']))
     empty = gst(rollout={})
     check('empty ConfigMap on Approve: A2, no passing run (not unavailable, not unread)', (empty['approval']['gate']['state'], tpl(gate_alert, empty, 'description'), empty['approval']['test']), ('none', 'Approve is not available yet. This blueprint has no passing sandbox test.', 'none yet'))
@@ -360,7 +438,7 @@ def main():
     # --- the Contract check is NOT built here: Validate is as it was
     vres = DOCS[('Descriptions', 'blueprint-validate-checks')]
     check('Validate is unchanged: the same checks, no Contract row (its carrier waits on selfservice#49)', [i['label'] for i in tpl(vres, A.jq(RA['spec']['filter'], {'name': NAME, 'step': 'validate', 'username': ADMIN, 'record': A.rec(), 'validate': {'digest': D1}}), 'items')],
-          ['digest pin', 'chart renders', 'values match values.schema.json', 'Validated against'])
+          ['Digest pin', 'Chart renders', 'Values match values.schema.json', 'Validated against'])
 
     for f in failures:
         print('FAIL', f)

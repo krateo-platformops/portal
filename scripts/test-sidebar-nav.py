@@ -40,6 +40,9 @@ _spec.loader.exec_module(tbi)
 _spec = importlib.util.spec_from_file_location('navhome', os.path.join(HERE, 'lint-nav-home.py'))
 navhome = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(navhome)
+_spec = importlib.util.spec_from_file_location('uniq', os.path.join(HERE, 'lint-nav-unique-path.py'))
+uniq = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(uniq)
 _spec = importlib.util.spec_from_file_location('pinned', os.path.join(HERE, 'lint-pinned-crds.py'))
 pinned = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pinned)
@@ -93,7 +96,7 @@ check('every root and alias is an item', paths == sorted(
 check('every item with a ref names the root its ref names', misplaced(out) == [], str(misplaced(out)))
 check('the link-only entry has neither a ref nor a namespace',
       [i for i in out['items'] if i.get('linkOnly')] == [
-          {'path': '/service-desk/team-a', 'page': 'desk-team-a', 'order': 100, 'linkOnly': True, 'label': 'Desk'}],
+          {'path': '/service-desk/team-a', 'page': 'desk-team-a', 'order': 6100, 'linkOnly': True, 'label': 'Desk'}],
       str([i for i in out['items'] if i.get('linkOnly')]))
 stripped = expr.replace('namespace: $rootNs, ', '')
 check('control: the filter without `namespace` is caught', stripped != expr and len(misplaced(run(stripped))) == 5,
@@ -134,6 +137,62 @@ check('the refs are untouched by home', run_on({'pages': [DASH]})['refs'] == [
 no_home = expr.replace('if ($a["krateo.io/nav-home"] // "") == "true"', 'if false')
 check('control: a filter that never sets it is caught',
       no_home != expr and homes_of([DASH], no_home) == [] and homes_of([DASH]) == ['/dashboard'], str(homes_of([DASH], no_home)))
+
+
+# --- one entry per path: the menu and the routes are the same items, so the choice is made once, here ---------------
+import itertools
+TEN = [f'tenant-{i}' for i in range(1, 10)]
+SHOW = {'metadata-ns': 'krateo-showback'}
+def showback(ns, order='30'):
+    return page('page-showback', ns, path='/showback', label='Cost showback', label_key='app.showback.header.title', order=order, group='Governance')
+NSS = [{'name': 'krateo-showback', 'tenant': False}] + [{'name': t, 'tenant': True} for t in TEN]
+OTHERS = [p for p in PAGES['pages']]
+def shown(pages, namespaces=NSS, filter_expr=expr):
+    answer = run_on({'pages': pages, 'namespaces': namespaces}, filter_expr)
+    return answer, [(i.get('namespace'), i['path']) for i in answer['items'] if i['path'] == '/showback']
+everything = [showback(t) for t in TEN] + [showback('krateo-showback')] + OTHERS
+answer, entries = shown(everything)
+check('an admin who reads the platform page and nine tenant copies sees ONE entry, the platform page', entries == [('krateo-showback', '/showback')], str(entries))
+check('and the refs name only that page, so the route and the menu entry cannot disagree',
+      [r for r in answer['refs'] if r['name'] == 'page-showback'] == [{'id': 'page-showback', 'name': 'page-showback', 'namespace': 'krateo-showback'}],
+      str(answer['refs']))
+check('the other entries are the same as without any copy',
+      sorted(i['path'] for i in answer['items'] if i['path'] != '/showback') == sorted(i['path'] for i in run_on({'pages': OTHERS})['items']), '')
+_, own = shown([showback('tenant-3')] + OTHERS)
+check("a tenant who reads only their own copy keeps it", own == [('tenant-3', '/showback')], str(own))
+_, own = shown([showback('tenant-3'), showback('tenant-5')] + OTHERS)
+check('two tenant copies and no platform page: one entry, by order then namespace (never the listing order)', own == [('tenant-3', '/showback')], str(own))
+orders = {tuple(map(tuple, ((n, p) for n, p in shown(list(perm) + OTHERS, list(nsperm))[1]))) for perm in itertools.islice(itertools.permutations(everything[:4] + [showback('krateo-showback')]), 120)
+          for nsperm in (NSS, list(reversed(NSS)))}
+check('the order of the pages and of the namespaces in the answer does not change the result', orders == {(('krateo-showback', '/showback'),)}, str(orders))
+_, unknown = shown([showback('tenant-3'), showback('somewhere')] + OTHERS, [])
+check("a namespace whose label this answer could not read is not taken for a tenant's, and is not the platform's either: the first by order and name",
+      unknown == [('somewhere', '/showback')], str(unknown))
+_, ranked = shown([showback('tenant-3'), showback('somewhere')] + OTHERS, [{'name': 'tenant-3', 'tenant': True}])
+check("an unknown namespace ranks above a tenant's copy", ranked == [('somewhere', '/showback')], str(ranked))
+_, two = shown([showback('platform-b', '40'), showback('platform-a', '40'), showback('platform-c', '20')], [{'name': n, 'tenant': False} for n in ('platform-a', 'platform-b', 'platform-c')])
+check('two platform pages on one path: the lower nav-order, then the name, decide', two == [('platform-c', '/showback')], str(two))
+_, two = shown([showback('platform-b', '40'), showback('platform-a', '40')], [{'name': n, 'tenant': False} for n in ('platform-a', 'platform-b')])
+check('equal nav-order: the namespace', two == [('platform-a', '/showback')], str(two))
+_, alias = shown([page('page-a', 'krateo-a', path='/one', label='One', alias='/showback'), showback('krateo-showback')], NSS)
+check("an alias is one path like any other: a page declaring it and the page owning it leave one", alias == [('krateo-showback', '/showback')], str(alias))
+check('the shipped charts pass lint-nav-unique-path', uniq.check(tbi.render_portal_and_pages()) == [], str(uniq.check(tbi.render_portal_and_pages())))
+check('control: two platform roots on one path (an alias counts) are refused, a link-only entry is not',
+      len(uniq.check([showback('a'), showback('b')])) == 1 and len(uniq.check([page('p', 'a', path='/x', label='X', alias='/showback'), showback('b')])) == 1
+      and uniq.check([showback('a'), page('page-showback', 'b', path='/showback', label='Y', link_only='true')]) == [], '')
+no_pick = expr.replace('map(min_by(._rank))', 'map(.[])')
+check('control: a filter that keeps every page is caught', no_pick != expr and len(shown(everything, NSS, no_pick)[1]) == 10 and len(entries) == 1, '')
+
+
+# One heading per group name: a page that names the group without its key takes the key another page of that group names.
+KEYED = page('page-keyed', 'krateo-a', path='/keyed', label='Keyed', order='20', group='Administration', group_key='app.portal.nav-group.administration')
+BARE = page('page-bare', 'krateo-b', path='/bare', label='Bare', order='30', group='Administration')
+OTHER_GROUP = page('page-other-group', 'krateo-c', path='/other-group', label='Other', order='40', group='Elsewhere')
+gk = {i['path']: i.get('groupKey') for i in run_on({'pages': [BARE, OTHER_GROUP, KEYED]})['items']}
+check('a page of a group without its key takes the key another page of the group names, whichever order they come in',
+      gk == {'/keyed': 'app.portal.nav-group.administration', '/bare': 'app.portal.nav-group.administration', '/other-group': None}, str(gk))
+gk = {i['path']: i.get('groupKey') for i in run_on({'pages': [KEYED, BARE, OTHER_GROUP]})['items']}
+check('and in the other order', gk['/bare'] == 'app.portal.nav-group.administration' and gk['/other-group'] is None, str(gk))
 
 shipped = [d for d in tbi.render_portal_and_pages()
            if navhome.HOME in ((d.get('metadata') or {}).get('annotations') or {})]
@@ -176,6 +235,72 @@ check('control: a filter that emits the key without a label is caught',
       unguarded != expr and label_keys([HIDDEN], unguarded) != {}, str(label_keys([HIDDEN], unguarded)))
 
 
+
+# --- the group order is stated, not an accident of nav-order numbers --------------------------------------------
+def g(name, order, group=None):
+    return page(f'page-{name}', f'krateo-{name}', path=f'/{name}', label=name, order=str(order), **({'group': group} if group else {}))
+
+
+ORDERED = [g('sup', 1, 'Support'), g('ops', 90, 'Operations'), g('new', 2, 'Brand new group'), g('adm', 5, 'Administration'), g('hidden', 3),
+           g('obs', 50, 'Observability'), g('ops2', 10, 'Operations')]
+def order_of(filter_expr=expr, pages=ORDERED):
+    return [i['page'] for i in run_on({'pages': pages}, filter_expr)['items']]
+
+
+check('the groups follow the stated order whatever the nav-order numbers; inside a group by nav-order',
+      order_of() == ['ops2', 'ops', 'obs', 'adm', 'sup', 'new', 'hidden'], str(order_of()))
+check('a group the list does not name comes after the named ones, and an ungrouped entry after that',
+      order_of()[-2:] == ['new', 'hidden'], str(order_of()))
+no_order = expr.replace('+ ($rank * 1000)', '+ 0')
+check('the emitted `order` itself carries the group position (the frontend Menu re-sorts the items by `order`)', [i['page'] for i in sorted(run_on({'pages': ORDERED})['items'], key=lambda i: i['order'])] == order_of(), str(order_of()))
+check('control: a filter that sorts by nav-order alone is caught', no_order != expr and order_of(no_order) != order_of(),
+      str(order_of(no_order)))
+shipped_order = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'sidebar-nav'][0]['spec']['filter']
+check('the shipped order names Support, the support group (not Platform)',
+      "[\"Operations\",\"Observability\",\"Builders\",\"Administration\",\"Support\"]" in shipped_order.replace(' ', '').replace('\n', ''),
+      shipped_order[shipped_order.find('groupOrder') - 80:shipped_order.find('groupOrder') + 120])
+
+
+# --- no two labelled entries share a nav-order (a tie is broken by chance, not by a decision) ---------------------
+_orders = {}
+for _d in tbi.render_portal_and_pages():
+    _a = (_d.get('metadata') or {}).get('annotations') or {}
+    if _a.get('krateo.io/nav-label') and _a.get('krateo.io/nav-path'):
+        _orders.setdefault(_a.get('krateo.io/nav-order'), []).append(_d['metadata']['name'])
+check('every labelled entry has a nav-order below 1000 (the group position is added as thousands)', all(int(n) < 1000 for n in _orders if n), str(sorted(n for n in _orders if n and int(n) >= 1000)))
+check('no two sidebar entries share a nav-order', {k: v for k, v in _orders.items() if len(v) > 1} == {}, str({k: v for k, v in _orders.items() if len(v) > 1}))
+
+
+# --- sidebar badges: nav-badge-ref names a RESTAction returning {count}; nav-badge is a fixed number ---------------------
+steps = {x['name']: x for x in ra['spec']['api']}
+check('the pages step keeps its own filter, and the RESTAction has exactly one top-level filter',
+      ('filter' in steps['pages'], isinstance(ra['spec']['filter'], str)), (True, True))
+badge_step = steps['badges']
+check('the badges step depends on pages, and is the caller\'s (no endpointRef, no userAccessFilter)',
+      (badge_step['dependsOn']['name'], 'endpointRef' in badge_step, 'userAccessFilter' in badge_step, badge_step['continueOnError']), ('pages', False, False, True))
+it = badge_step['dependsOn']['iterator']
+def iterate(pages):
+    return json.loads(subprocess.run([JQ, '-c', it], input=json.dumps({'pages': pages}), capture_output=True, text=True, check=True).stdout)
+ref = lambda v: {'metadata': {'annotations': {'krateo.io/nav-badge-ref': v}}}
+check('the iterator: one element per distinct well-formed reference, none for the rest',
+      iterate([ref('krateo-access/access-requests-badge'), ref('krateo-access/access-requests-badge'), ref('no-slash'), ref('A/b'), {'metadata': {}}, ref('')]),
+      [{'ns': 'krateo-access', 'name': 'access-requests-badge'}])
+def badges(roots, resolved):
+    out = run_on({'pages': roots, 'badges': resolved})
+    return {i['path']: i.get('badge') for i in out['items']}
+B = page('page-b', 'krateo-b', path='/b', label='B', badge_ref='krateo-access/access-requests-badge')
+S = page('page-s', 'krateo-s', path='/s', label='S', badge='3')
+N = page('page-n', 'krateo-n', path='/n', label='N')
+env = lambda n, c: {'metadata': {'name': 'access-requests-badge', 'namespace': 'krateo-access'}, 'status': ({'count': c} if c is not None else {})}
+check('a referenced RESTAction\'s count becomes the item\'s badge', badges([B, N], [env(0, 5)]), {'/b': 5, '/n': None})
+check('a single resolved object (one iteration) works as a list does', badges([B], env(0, 2)), {'/b': 2})
+check('a refused or failed read (nothing resolved) means no badge, not an error', badges([B], []), {'/b': None})
+check('a result with no count, or a count that is not a number, means no badge', (badges([B], [env(0, None)]), badges([B], [{'metadata': env(0, 1)['metadata'], 'status': {'count': 'many'}}])), ({'/b': None}, {'/b': None}))
+check('a fixed number is the static annotation', badges([S], []), {'/s': 3})
+check('a zero is a badge too (the frontend decides to hide it)', badges([B], [env(0, 0)]), {'/b': 0})
+check('control: a filter that drops the badge is caught', badges([B], [env(0, 5)]) == {'/b': 5} and
+      run_on({'pages': [B], 'badges': [env(0, 5)]}, expr.replace('{ badge: $b }', '{}'))['items'][0].get('badge') is None, '')
+
 # --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
 def group_keys(roots, filter_expr=expr):
     """path -> groupKey, for the items that carry one."""
@@ -192,10 +317,11 @@ check('a group with no key and a root with no group carry none',
       str(group_keys([GROUPED])))
 check('a group key on a root with no group is NOT emitted (it would invent a heading)',
       group_keys([NO_GROUP]) == {} and all('group' not in i for i in run_on({'pages': [NO_GROUP]})['items']), str(run_on({'pages': [NO_GROUP]})))
-no_gkey = expr.replace('groupKey: $a["krateo.io/nav-group-key"]', 'groupKeyX: 0')
+no_gkey = expr.replace('{ groupKey: $groupKeys[($a["krateo.io/nav-group"] // "")] }', '{ groupKeyX: 0 }')
 check('control: a filter that drops the group key is caught',
       no_gkey != expr and group_keys(PAGES['pages'], no_gkey) == {} and group_keys(PAGES['pages']) != {}, str(group_keys(PAGES['pages'], no_gkey)))
-ungrouped = expr.replace('if $a["krateo.io/nav-group"] and $a["krateo.io/nav-group-key"]', 'if $a["krateo.io/nav-group-key"]')
+ungrouped = (expr.replace('select(($a["krateo.io/nav-group"] // "") != "" and ($a["krateo.io/nav-group-key"] // "") != "")', 'select(($a["krateo.io/nav-group-key"] // "") != "")')
+             .replace('if $a["krateo.io/nav-group"] and (', 'if ('))
 check('control: a filter that emits the group key without a group is caught',
       ungrouped != expr and group_keys([NO_GROUP], ungrouped) != {}, str(group_keys([NO_GROUP], ungrouped)))
 

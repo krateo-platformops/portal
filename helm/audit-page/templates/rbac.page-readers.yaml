@@ -13,7 +13,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-audit-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-audit-pages
   namespace: {{ $.Values.namespace }}
 rules:
 - apiGroups:
@@ -33,12 +33,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-audit-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-audit-pages
   namespace: {{ $.Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-audit-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-audit-pages
 subjects:
 - kind: Group
   name: {{ $g }}

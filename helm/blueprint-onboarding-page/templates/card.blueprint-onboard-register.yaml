@@ -24,6 +24,7 @@ spec:
     allowedResources:
     - forms
     - alerts
+    - paragraphs
     - descriptions
     - buttons
     - flexes
@@ -37,7 +38,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-onboard-registered
       namespace: {{ $.Values.namespace }}
-      resource: alerts
+      resource: paragraphs
       verb: GET
     - id: blueprint-onboard-pin
       apiVersion: widgets.templates.krateo.io/v1beta1

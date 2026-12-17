@@ -1,0 +1,35 @@
+{{/* "Retry" under the chart that could not be read: reads this alert's signal again (a GET on the page's own RESTAction, nothing
+     written), and the engine refetches the widgets, as the Observability page's Retry does. Shown only when the read failed (the card lists it
+     then); a refused read is a different state and has no retry. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-signal-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-signal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.alerts.detail.retry
+    type: default
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: alert-signal
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET
