@@ -28,6 +28,7 @@ spec:
     - valueKey: counted
       title: Count
       titleKey: app.reviews.columns.count
+      numberFormat: grouped
       minWidth: 150
     dataSource: []
   widgetDataTemplate:
@@ -36,6 +37,6 @@ spec:
       ${ [ (.evidenceRows // [])[] | [
         {valueKey:"source",kind:"tag",stringValue:.source,color:"gray"},
         {valueKey:"summary",kind:"jsonSchemaType",type:"string",stringValue:.summary},
-        {valueKey:"counted",kind:"jsonSchemaType",type:"string",stringValue:.counted} ] ] }
+        (if (.countedNumber | type) == "number" then {valueKey:"counted",kind:"jsonSchemaType",type:"number",numberValue:.countedNumber} else {valueKey:"counted",kind:"jsonSchemaType",type:"string",stringValue:.counted} end) ] ] }
   resourcesRefs:
     items: []

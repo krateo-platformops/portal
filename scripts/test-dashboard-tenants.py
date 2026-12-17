@@ -316,20 +316,20 @@ def case(label):
 def _():
     root = named(DASH, 'Flex', 'page-dashboard')['spec']
     program = query(next(e for e in root['widgetDataTemplate'] if e['forPath'] == 'items')['expression'])
-    ids = ('guide', 'welcome', 'stats', 'tenants', 'health', 'capacity', 'recent')
+    ids = ('guide', 'stats', 'tenants', 'health', 'capacity', 'recent')
     default = {'available': True, 'hidden': 0, 'pinned': [], 'sections': [{'id': i, 'visible': True} for i in ids]}
     for label, layout in (('a person\'s layout', default), ('personalization not enabled', {'available': False})):
         items = [i['resourceRefId'] for i in jq(program, layout)]
         at = items.index('dashboard-strip') if 'dashboard-strip' in items else -1
         check(f'placement, {label}: Tenants is right under the stat cards, full width', items[at + 1:at + 2], ['dashboard-tenants'])
     hidden = copy.deepcopy(default)
-    hidden['sections'][3]['visible'] = False
+    hidden['sections'][2]['visible'] = False
     check('placement: a section a person hid is not placed',
           'dashboard-tenants' in [i['resourceRefId'] for i in jq(program, hidden)], False)
     # A layout saved before the section existed has no entry for it: the layout RESTAction shows it.
     layout = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
     saved = {'username': 'u', 'layoutCm': {'metadata': {'name': 'x'}, 'data': {'layout.json': json.dumps({'version': 1, 'sections': [
-        {'id': i, 'visible': True, 'order': n} for n, i in enumerate(('guide', 'welcome', 'stats', 'health', 'capacity', 'recent'))]})}}}
+        {'id': i, 'visible': True, 'order': n} for n, i in enumerate(('guide', 'stats', 'health', 'capacity', 'recent'))]})}}}
     got = jq('def sha256: "0123456789abcdef"; ' + layout, saved)['sections']
     check('placement: a layout saved before the section existed shows it, in its place',
           ([s['id'] for s in got], [s['visible'] for s in got if s['id'] == 'tenants']), (list(ids), [True]))

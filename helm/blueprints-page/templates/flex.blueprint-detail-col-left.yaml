@@ -19,8 +19,7 @@ spec:
       - cards
       - alerts
     items:
-      - resourceRefId: card-blueprint-detail-info
-      - resourceRefId: card-blueprint-detail-metadata
+      - resourceRefId: card-blueprint-detail-contents
       - resourceRefId: card-blueprint-detail-compositions
   apiRef:
     name: blueprint-detail
@@ -29,9 +28,8 @@ spec:
     - forPath: items
       expression: >-
         ${ (if (.migratedValues.alert // null) != null then [ { resourceRefId: "alert-blueprint-detail-migrated" } ] else [] end)
-        + [ { resourceRefId: "card-blueprint-detail-info" } ]
-        + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end)
-        + [ { resourceRefId: "card-blueprint-detail-metadata" }, { resourceRefId: "card-blueprint-detail-compositions" } ] }
+        + [ { resourceRefId: "card-blueprint-detail-contents" }, { resourceRefId: "card-blueprint-detail-compositions" } ]
+        + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end) }
   resourcesRefs:
     items:
       - id: alert-blueprint-detail-migrated
@@ -40,21 +38,15 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET
-      - id: card-blueprint-detail-info
+      - id: card-blueprint-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-info
+        name: card-blueprint-detail-contents
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
       - id: card-blueprint-detail-deployed-on
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-deployed-on
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
-      - id: card-blueprint-detail-metadata
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-metadata
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

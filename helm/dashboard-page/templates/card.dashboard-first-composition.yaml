@@ -1,0 +1,73 @@
+{{/* The first composition's card: its name, its status, and the parts of its phase (restaction.dashboard-guide: first, from P1 and P2). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Composition
+    titleKey: app.dashboard.fc.title
+    variant: outlined
+    extra: Status
+    extraVariant: badge
+    extraStatus: processing
+    allowedResources:
+    - paragraphs
+    - steps
+    - flexes
+    items: []
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { name: (.first.name // ""), kind: (.first.kind // ""), namespace: (.first.ns // "") } }'
+  - forPath: extraKey
+    expression: '${ if .first.card == "failed" then "app.dashboard.fc.badge-not-ready" elif .first.card == "ready" then "app.dashboard.fc.badge-ready" else "app.dashboard.fc.badge-creating" end }'
+  - forPath: extraStatus
+    expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
+  - forPath: items
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + [ { resourceRefId: "dashboard-fc-foot" } ] }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-stages
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-stages
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET
+    - id: dashboard-fc-failure
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-failure
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-failure-fallback
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-failure-fallback
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-said-title
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-said-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-said
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-said
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-foot
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-foot
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
