@@ -28,7 +28,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "dashboard-first-visit-header" }, { resourceRefId: "dashboard-trial" }{{ if include "dashboard.announcementsOn" . }}, { resourceRefId: "dashboard-announcements" }{{ end }}, { resourceRefId: "dashboard-first-visit-body" } ] }'
+    expression: '${ [ { resourceRefId: "dashboard-first-visit-header" }, { resourceRefId: "dashboard-trial" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }}, { resourceRefId: "dashboard-first-visit-body" } ] }'
   resourcesRefs:
     items:
     - id: dashboard-first-visit-header
@@ -37,7 +37,7 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
-{{- if include "dashboard.announcementsOn" . }}
+{{- if include "announcements.on" . }}
     - id: dashboard-announcements
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-announcements

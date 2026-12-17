@@ -27,3 +27,10 @@ marketplace:
   source: configmap
   configMapName: blueprints-catalog-index
   liveIndex: true
+
+# @schema
+# description: The announcements slot: the RESTAction that serves the platform team's notices (an outage, a maintenance, a new blueprint). Its answer is `{count, items[], announcementsError}`, each item with `severity` (info, warning, error), `title` and `text` (literals), optionally `titleKey`/`titleParams` and `textKey`/`textParams` (catalog messages that replace them), already ordered by severity then start. Unset (the default), the page draws no announcements and is unchanged. No default on purpose: an install says who serves them.
+# type: object
+# @schema
+announcements:
+  apiRef: {}

@@ -107,7 +107,7 @@ for root, header in (('page-dashboard', 'dashboard-page-header'), ('dashboard-re
     spec = named(ON, 'Flex', root)['spec']
     expr = unwrap(next(t['expression'] for t in spec['widgetDataTemplate'] if t['forPath'] == 'items'))
     refs = {r['id'] for r in spec['resourcesRefs']['items']}
-    check(f'on: the {root} root places the strip under its header and declares it', ('dashboard-announcements' in refs, header in expr and expr.index('dashboard-announcements') > expr.index(header)), (True, True))
+    check(f'on: the {root} root places the strip under its header and declares it', ('dashboard-announcements' in refs, header in expr and expr.find('dashboard-announcements') > expr.find(header) >= 0), (True, True))
     off_spec = named(OFF, 'Flex', root)['spec']
     check(f'off: the {root} root does not mention it', 'dashboard-announcements' in json.dumps(off_spec), False)
 check('on: the strip draws only Alerts', named(ON, 'Flex', 'dashboard-announcements')['spec']['widgetData']['allowedResources'], ['alerts'])
@@ -150,6 +150,34 @@ check('the fold\'s rows are the rest\'s titles, each with its own key when it ha
       [{'text': 'Four', 'textKey': '', 'textParams': {}}, {'text': 'Five', 'textKey': 'app.x.five', 'textParams': {'a': 1}}, {'text': 'Six', 'textKey': '', 'textParams': {}}])
 check('the fold is keyed: title and button', (more['titleKey'], more['rowsFold']['labelKey']), ('app.dashboard.announcements.more-title', 'app.dashboard.announcements.show-more'))
 check('the chart does not sort: the order is the RESTAction\'s', [alert(i + 1, list(reversed(three)))['title'] for i in range(3)], ['New blueprint', 'Maintenance', 'Registry outage'])
+
+
+# --- 4. the composition page ---------------------------------------------------------------------------------------
+check('the shared widgets file is byte-identical in both charts', open(os.path.join(REPO, 'helm', 'dashboard-page', 'templates', '_announcements.tpl'), 'rb').read() ==
+      open(os.path.join(REPO, 'helm', 'compositions-page', 'templates', '_announcements.tpl'), 'rb').read(), True)
+CP_OFF = render('compositions-page')
+CP_ON = render('compositions-page', *SET)
+CPN = ['composition-detail-announcements', 'composition-detail-announcement-1', 'composition-detail-announcement-2', 'composition-detail-announcement-3', 'composition-detail-announcement-more']
+check('composition page, off: no announcements widget and no mention in any widget', ([n for n in CPN if named(CP_OFF, 'Flex', n) or named(CP_OFF, 'Alert', n)], 'announcements' in json.dumps(named(CP_OFF, 'Flex', 'page-composition-detail'))), ([], False))
+check('composition page, on: the strip and its four alerts', [bool(named(CP_ON, 'Flex', CPN[0]))] + [bool(named(CP_ON, 'Alert', n)) for n in CPN[1:]], [True] * 5)
+pg = named(CP_ON, 'Flex', 'page-composition-detail')['spec']
+refs = {r['id'] for r in pg['resourcesRefs']['items']}
+items_expr = next(t['expression'] for t in pg['widgetDataTemplate'] if t['forPath'] == 'items')
+check('composition page, on: the page declares the strip, allows Flex children, and places it right after the header (the static default too)',
+      ('composition-detail-announcements' in refs, 'flexes' in pg['widgetData']['allowedResources'],
+       items_expr.find('composition-detail-announcements') > items_expr.find('composition-detail-page-header') >= 0,
+       [i['resourceRefId'] for i in pg['widgetData']['items']][:2]), (True, True, True, ['composition-detail-page-header', 'composition-detail-announcements']))
+spec_all = [named(CP_ON, 'Flex', CPN[0])['spec']] + [named(CP_ON, 'Alert', n)['spec'] for n in CPN[1:]]
+check('composition page: every widget is partitioned by the page\'s identity and `blueprint`, and by the caller', {(json.dumps(sp['keyExtras']), json.dumps(sp['identityContext'])) for sp in spec_all},
+      {('["name", "namespace", "apiVersion", "kind", "blueprint"]', '["username"]')})
+check('dashboard: every widget is partitioned by the caller', {json.dumps(named(ON, 'Flex', 'dashboard-announcements')['spec']['identityContext'])} | {json.dumps(named(ON, 'Alert', n)['spec']['identityContext']) for n in ANN[1:]}, {'["username"]'})
+check('composition page: bound to the RESTAction the install named', {sp['apiRef']['name'] for sp in spec_all}, {'announcements'})
+# ANNOUNCEMENTS MUST NEVER BLOCK A PAGE: an answer that says it could not read, or no answer at all, draws nothing and no error reaches the page.
+for label, data in (('the RESTAction answered with announcementsError', {'count': 0, 'items': [], 'announcementsError': [{'code': 503, 'message': 'unreachable'}]}),
+                    ('the RESTAction gave nothing at all', {}), ('items is null', {'items': None})):
+    check(f'composition page, {label}: no alert is placed', resolved('Flex', 'composition-detail-announcements', data, CP_ON)['items'], [])
+    check(f'dashboard, {label}: no alert is placed', resolved('Flex', 'dashboard-announcements', data)['items'], [])
+    check(f'{label}: an alert that is placed anyway is empty, never an error text', (resolved('Alert', 'composition-detail-announcement-1', data, CP_ON)['title'], resolved('Alert', 'composition-detail-announcement-1', data, CP_ON)['description']), ('', ''))
 
 if failures:
     print(f'FAILED: announcements ({len(failures)} failure(s))')
