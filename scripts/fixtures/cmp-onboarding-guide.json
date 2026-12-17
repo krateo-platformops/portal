@@ -139,10 +139,10 @@
       }
     },
     {
-      "id": "add-service",
-      "title": "Add a service",
+      "id": "add-blueprint",
+      "title": "Add a blueprint",
       "actor": "tenant",
-      "description": "Install a service from your Krateo's catalog. Today the catalog offers OpenStack.",
+      "description": "Install a blueprint from your Krateo's catalog. Today the catalog offers OpenStack.",
       "service": "openstack",
       "doneWhen": {
         "cluster": "child",
