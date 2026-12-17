@@ -1,0 +1,16 @@
+{{/* Said in the Console card instead of the card disappearing (ALR-3, audit issue 4). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-console-no-id
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: HyperDX has not accepted this alert yet, so there is no console link.
+    textKey: app.alerts.detail.console-no-id
+    type: secondary
+  resourcesRefs:
+    items: []
