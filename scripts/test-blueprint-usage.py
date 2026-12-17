@@ -199,7 +199,7 @@ def main():
     # --- the Usage row of the card (frontend Descriptions `lines`, `foldAfter`, item `note`: frontend#951)
     items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
-    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'value': 'None declared'}])
+    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'valueStyle': 'text', 'value': 'None declared'}])
     check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
     r = row(st(usage=U, metering='adapter'))
     check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,

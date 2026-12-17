@@ -21,7 +21,8 @@ spec:
     itemLayout: horizontal
     split: false
     itemTemplate:
-      iconVariant: tile
+      iconVariant: inline
+      primaryTextStrong: false
       icon: '{icon}'
       color:
         value: '{color}'
