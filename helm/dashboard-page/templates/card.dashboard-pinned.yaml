@@ -59,7 +59,6 @@ spec:
     split: false
     itemLayout: horizontal
     itemTemplate:
-      ellipsis: true
       primaryText: '{name}'
       subPrimaryText: '{sub}'
       subPrimaryTextKeyField: subKey
