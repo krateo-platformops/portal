@@ -427,10 +427,15 @@ spec:
       - flexes
     alignment: top
     items:
+      {{/* Two columns from `lg` up (as the blueprint page); below it one column each, full width: at 390px two columns left every card a few words wide. */}}
       - resourceRefId: marketplace-detail-col-left
         size: 15
+        xs: 24
+        lg: 15
       - resourceRefId: marketplace-detail-col-right
         size: 9
+        xs: 24
+        lg: 9
   resourcesRefs:
     items:
       - id: marketplace-detail-col-right
