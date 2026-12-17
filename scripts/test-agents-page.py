@@ -237,6 +237,9 @@ out = jq(lst, {'agents': {'items': [shipped('authn-agent', 'authn-agent'), shipp
 cards = {c['title']: c for c in out['cards']}
 check('card, owner is the agent itself -> not said', cards['authn-agent']['foot'], '')
 check('card, owner is another composition -> said', cards['helper']['foot'], 'owner agents-bundle')
+unowned = jq(lst, {'agents': {'items': [agent('k8s-agent', READY)]}, 'models': MODELS, 'servers': {'items': []}, 'group': 'all', **GATEWAY})
+uc = {c['title']: c for c in unowned['cards']}['k8s-agent']
+check('card, no owner label (the "—" placeholder) -> no "owner" clause, in the English or the key\'s parameters', (uc['foot'], uc['footParams']['hasOwner']), ('Gateway: not routed · no Allow rule', 'no'))
 check('card, body -> the whole description (the card clamps it)', cards['authn-agent']['body'], LONG)
 check('table, role -> still cut for the column', out['rows'][0]['role'].endswith('…'), True)
 

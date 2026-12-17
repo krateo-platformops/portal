@@ -421,13 +421,13 @@ spec:
             kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
             body: (if (.description // "") == "" then "No description." else .description end),
             # "owner <x>" only when it says something: an agent shipped by the composition of its
-            # own name read "owner authn-agent" on authn-agent (UX audit AGT-5).
-            foot: ((if .shipper == .name then "" else "owner " + .shipper end) as $own
+            # own name read "owner authn-agent" on authn-agent (UX audit AGT-5); an agent with no owner says nothing, never "owner —".
+            foot: ((if (.shipper // "") == .name or (.shipper // "") == "" or .shipper == "—" then "" else "owner " + .shipper end) as $own
                    | if (.gateway // "") != "" then "Gateway: " + .gateway + (if $own != "" then " · " + $own else "" end)
                      elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
                      else $own end),
             footKey: (if (.gateway // "") != "" then "app.agents.gateway.foot" else "" end),
-            footParams: { gap: (.gatewayCode // ""), hasOwner: (if .shipper == .name then "no" else "yes" end), owner: (.shipper // "") },
+            footParams: { gap: (.gatewayCode // ""), hasOwner: (if (.shipper // "") == .name or (.shipper // "") == "" or .shipper == "—" then "no" else "yes" end), owner: (.shipper // "") },
             cta: "Open agent", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
       # A tool server has no page (the Tool servers tab is its list), so its card is inert.
       def servercard:
