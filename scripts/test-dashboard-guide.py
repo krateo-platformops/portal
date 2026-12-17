@@ -305,6 +305,15 @@ def main():
     check('steps: an object step names the object', pr(4, 'note', 'from', 'object'), ['checked', 'object', 'SelfserviceKrateo krateo-a in tenant-a'])
     check('steps: a converging reason is a part, not a sentence', pr(5, 'rf', 'reason', 'hasMessage', 'message'), ['converging', 'Creating', 'yes', 'creating the helm release'])
     check('steps: an uncheckable step carries only the parts it has (a manual one no reason, a child one its reason)', [pr(i, 'note', 'whyKind', 'rf') for i in (6, 7)], [['uncheckable', 'none', 'none'], ['uncheckable', 'reason', 'none']])
+    # A guide step may name catalog keys for the operator's own wording; the written text stays the fallback.
+    kg = json.loads(json.dumps(GUIDE))
+    kg['steps'][0].update({'titleKey': 'app.guide.sign-in.title', 'titleParams': {'n': 3, 'who': 'GitHub'}, 'descriptionKey': 'app.guide.sign-in.description', 'descriptionParams': {'provider': 'GitHub'}})
+    kg['steps'][6].update({'titleKey': 'app.guide.child-sign-in.title', 'descriptionKey': 'app.guide.child-sign-in.description'})
+    kit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(kg)}}), access=FULL))[0]
+    check('steps: a keyed title passes through, with its params as strings, beside the written title', (kit[0]['title'], kit[0]['titleKey'], kit[0]['titleParams']), ('Sign in', 'app.guide.sign-in.title', {'n': '3', 'who': 'GitHub'}))
+    check('steps: an unkeyed step has no title key', ['titleKey' in i for i in kit[1:6]], [False] * 5)
+    check('steps: a keyed description is not used yet (the chart sentences share the one description line; it needs the widget\'s second line)', [i['descriptionKey'] for i in kit], ['app.dashboard.guide-steps.description'] * 8)
+    check('steps: an unkeyed step keeps the chart message and its written text', (its[1]['descriptionKey'], its[1]['descriptionParams']['text']), ('app.dashboard.guide-steps.description', GUIDE['steps'][1]['description']))
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
     its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
     check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'Now: not ready (install failing): helm install failed: timed out' in its[5]['description']), ('error', True))

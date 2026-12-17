@@ -62,7 +62,11 @@ spec:
         ((.guide.data["onboarding.json"] // "") | if type == "string" and . != "" then (try fromjson catch null) else null end) as $g
         | if ($g | type) == "object" and (($g.steps // null) | type) == "array"
           then { steps: [ $g.steps[] | select(type == "object" and ((.id // "") | type) == "string")
-                          | { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
+                          | def keyOf($k): if (.[$k] | type) == "string" and .[$k] != "" then .[$k] else null end;
+                            def paramsOf($k): if (.[$k] | type) == "object" then (.[$k] | with_entries(select((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean") | .value |= tostring)) else {} end;
+                            {{/* The guide's own texts may name catalog keys (titleKey, with its string params; descriptionKey follows when the Steps widget has a second line): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
+                            { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
+                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"),
                               doneWhen: (.doneWhen // {}) } ] }
           else null end
     {{/* THE SERVED VERSION OF EACH KIND, resolved, because a doneWhen names a group and a kind and NO version (a pinned version
@@ -217,7 +221,7 @@ spec:
               | ([ $acc[] | select(.verb == $w.access.verb and .group == $w.access.group and .resource == $w.access.resource and (.namespace // "") == $ns and .allowed == true) ] | length > 0) as $ok
               | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
-         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, kind: $k,
+         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, kind: $k,
              done: $r.done, found: $r.found,
              checkedFrom: (if $k == "signin" then "you are signed in now"
                            elif $k == "parent" then
