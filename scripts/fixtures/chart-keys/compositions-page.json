@@ -306,6 +306,9 @@
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
     },
+    "Listy/compositions-picker-list": {
+      "itemTemplate.linkText": "app.compositions.picker.use"
+    },
     "Listy/list-composition-detail-problems": {
       "footer": [
         "app.compositions.status.more-on-resources"
