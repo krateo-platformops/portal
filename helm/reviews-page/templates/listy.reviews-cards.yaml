@@ -32,6 +32,8 @@ spec:
       {{/* The check pill beside the state and kind tags: drawn only when a check says something. Its words are a catalog message, its tone the check's own. */}}
       extraTag:
         text: '{checkText}'
+        textKeyField: checkKey
+        textParamsField: checkParams
         color:
           value: '{checkColor}'
           map:
