@@ -573,6 +573,9 @@ def check_onboarding_and_the_next_step():
     expect(f, 'to onboard is its own state: orange and counted as one, and not as registered (the figure and the chip count the same set)',
            (known['kafka-topic']['color'], run({'items': []})['counts']['onboard'], [s['value'] for s in run({'items': []})['stats'] if s['title'] == 'Registered']), ('orange', 1, ['0']))
     expect(f, 'the path of a blueprint to onboard', known['kafka-topic']['path'], 'Onboarding')
+    cards_ = {r['name']: r for r in rows(run({'items': [rec('kafka-topic', True)]}))}
+    cards_['to-onboard'] = {r['name']: r for r in rows(run({'items': []}))}['kafka-topic']
+    expect(f, 'a card\'s call to action names its catalog key (the English word stays the fallback)', [(cards_[n]['cta'], cards_[n]['ctaKey']) for n in ('to-onboard', 'kafka-topic')], [('Onboard', 'app.builders.step.onboard'), ('Open blueprint', 'app.builders.step.open-blueprint')])
     approved = by_name(run({'items': [rec('kafka-topic', True)]}))
     expect(f, 'approved here: still registered, green, path says so, one button to open it',
            (approved['kafka-topic']['label'], approved['kafka-topic']['color'], approved['kafka-topic']['cta'], approved['kafka-topic']['path'], approved['kafka-topic']['ns']),
