@@ -321,8 +321,14 @@ def _():
     check('nothing hidden', layout_out()['hidden'], 0)
     note = lambda n: resolved('dashboard-hidden-note', 'Paragraph', {'hidden': n})['text']  # noqa: E731
     check('the note says it', (note(0), note(1), note(2)), (
-        '', '1 section is hidden. It is still kept up to date. Customize shows it again.',
-        '2 sections are hidden. They are still kept up to date. Customize shows them again.'))
+        '', '1 section is hidden. It is still kept up to date.',
+        '2 sections are hidden. They are still kept up to date.'))
+    flex_hidden = lambda n: [i['resourceRefId'] for i in resolved('dashboard-hidden', 'Flex', {'hidden': n})['items']]  # noqa: E731
+    check('the line links to Customize: note and link when something is hidden, nothing when not', (flex_hidden(0), flex_hidden(2)),
+          ([], ['dashboard-hidden-note', 'dashboard-hidden-customize']))
+    link = resolved('dashboard-hidden-customize', 'Button', {'available': True})
+    check('the link opens the Customize drawer, the same one as the header button',
+          (link['clickActionId'], link['actions']['openDrawer'][0]['resourceRefId'], link['disabled']), ('customize', 'dashboard-customize-body', False))
 
 
 # --- 3. the page root -----------------------------------------------------------------------------------
@@ -337,7 +343,7 @@ def placed_from(ds):
     return [i['resourceRefId'] for i in root['items']], root, ds
 
 
-DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-strip', 'dashboard-tenants', 'dashboard-main', 'dashboard-footer']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer']
 SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity', 'dashboard-recent']
 
 
@@ -385,14 +391,14 @@ def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-tenants', 'dashboard-main', 'dashboard-footer', 'dashboard-hidden-note'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
     check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
     items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
     check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
           ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
-    check('Pinned under the guide, above the toolbar, only when something is pinned', items[:6],
-          ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-pinned', 'dashboard-controls'])
+    check('Pinned under the guide, above the stat cards, only when something is pinned', items[:6],
+          ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-pinned', 'dashboard-strip'])
     check('no pins, no Pinned', 'dashboard-pinned' in placed()[0], False)
     _items, root, _out = placed(doc(namespaces=['team-b', 'team-a']))
     check('the default Namespaces are the root\'s queryDefaults', root['queryDefaults'], [{'name': 'projects', 'value': 'team-a,team-b'}])
@@ -475,7 +481,7 @@ def _():
                and d['spec'].get('apiRef', {}).get('name') == 'dashboard-layout']
     check('the readers are the root, the side column, the Customize button, the writers and the note',
           sorted(d['metadata']['name'] for d in readers),
-          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden-note', 'dashboard-returning', 'dashboard-side', 'page-dashboard'])
+          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden', 'dashboard-hidden-customize', 'dashboard-hidden-note', 'dashboard-returning', 'dashboard-side', 'page-dashboard'])
     for d in readers:
         check(f'{d["kind"]} {d["metadata"]["name"]} asks for the template to run on a failed apiRef',
               d['metadata'].get('annotations', {}).get('krateo.io/api-ref-on-error'), 'template')
@@ -652,7 +658,7 @@ def _():
             api = d['spec'].get('apiRef', {}).get('name')
             check(f'{d["metadata"]["name"]}: reads no layout without a declared identity', api in ('dashboard-layout', 'dashboard-pinned', 'createable-blueprints'), False)
     FC = ('dashboard-fc-stages', 'dashboard-fc-note', 'dashboard-fc-failure', 'dashboard-fc-foot', 'dashboard-fc-failure-fallback', 'dashboard-fc-said-title', 'dashboard-fc-said', 'dashboard-fc-retry', 'dashboard-fc-address', 'dashboard-fc-actions', 'dashboard-fc-open', 'dashboard-fc-ask-creating', 'dashboard-fc-ask-failed')
-    guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps', 'dashboard-guide-default-steps', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-first-composition', 'dashboard-fc-card') + tuple(n for n in FC) + ('dashboard-returning-all', 'dashboard-returning-ask', 'dashboard-returning-attention', 'dashboard-returning-attention-card', 'dashboard-returning-attention-detail', 'dashboard-returning-header', 'dashboard-returning-open', 'dashboard-returning-recent', 'dashboard-returning-recent-list', 'dashboard-returning-table')
+    guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps', 'dashboard-guide-default-steps', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-first-composition', 'dashboard-fc-card') + tuple(n for n in FC) + ('dashboard-returning-all', 'dashboard-returning-ask', 'dashboard-returning-attention', 'dashboard-returning-attention-card', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-sentence', 'dashboard-returning-header', 'dashboard-returning-open', 'dashboard-returning-recent', 'dashboard-returning-recent-list', 'dashboard-returning-list')
     declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'] and d['metadata']['name'] not in guide)
     reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned', 'createable-blueprints'))
     check('every widget that reads the layout declares identityContext: [username], and no other does', declared, reads)

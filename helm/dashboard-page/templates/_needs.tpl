@@ -35,15 +35,24 @@
 {{- define "dashboard.needsDefs" -}}
 def nd_n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
 def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and " + ((($l | length) - 3) | tostring) + " more" else "" end);
+def nd_cta($s; $cta; $count):
+  if $cta != "Open" and $cta != "Triage" and $cta != "Review" then { cardCta: $cta }
+  elif $s.failed then { cardCta: "Open", cardCtaKey: "app.dashboard.needs.cta-open" }
+  elif $s.key == "incidents" then { cardCta: ("Open " + nd_n($count; "incident"; "incidents")), cardCtaKey: "app.dashboard.needs.cta-incidents", cardCtaParams: { count: $count } }
+  elif $s.key == "alerts" then { cardCta: ("Open " + nd_n($count; "alert"; "alerts")), cardCtaKey: "app.dashboard.needs.cta-alerts", cardCtaParams: { count: $count } }
+  elif $s.key == "reviews" then { cardCta: ("Review " + nd_n($count; "proposal"; "proposals")), cardCtaKey: "app.dashboard.needs.cta-reviews", cardCtaParams: { count: $count } }
+  elif $s.key == "compositions" then { cardCta: (if $count == 1 then "Open composition" else "Open " + nd_n($count; "composition"; "compositions") end), cardCtaKey: "app.dashboard.needs.cta-compositions", cardCtaParams: { count: $count } }
+  elif $s.key == "agents" then { cardCta: "Open agents", cardCtaKey: "app.dashboard.needs.cta-agents" }
+  else { cardCta: $cta } end;
 def nd_card($t; $tag; $tone; $meta; $body; $s; $cta; $count):
-  { title: $t, tag: $tag, tone: $tone, meta: $meta, body: $body, source: $s.key, page: $s.label, cta: $cta, href: $s.href, count: $count };
+  { title: $t, tag: $tag, tone: $tone, meta: $meta, body: $body, source: $s.key, page: $s.label, href: $s.href, count: $count } + nd_cta($s; $cta; $count);
 def nd_cards($r; $s):
   if $s.failed then nd_card($s.label + " could not be read"; "Not read"; "warn"; ""; $s.err; $s; "Open"; 1)
   elif $s.key == "incidents" then
     ($r.incidents) as $i
     | (if $i.open == 0 then empty
        else nd_card(nd_n($i.open; "open incident"; "open incidents"); "Open"; "bad";
-                    ("from " + nd_n($i.alerts; "alert"; "alerts") + (if $i.oldestOpenedAt != "" then " · oldest opened " + $i.oldestOpenedAt[0:10] else "" end));
+                    ("from " + nd_n($i.alerts; "alert"; "alerts") + (if $i.oldestOpenedAt != "" then " · oldest opened {moment:" + $i.oldestOpenedAt + "}" else "" end));
                     (if $i.open == 1 then "It comes from " + $i.topAlert + "."
                      elif $i.alerts == 1 then "All of them come from " + $i.topAlert + "."
                      elif $i.topAlertCount > 1 then ($i.topAlertCount | tostring) + " of them come from one alert, " + $i.topAlert + "."
@@ -77,7 +86,7 @@ def nd_cards($r; $s):
   elif $s.key == "clusters" then
     ($r.clusters) as $k
     | ((if ($k.rows | length) == 0 then empty
-        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href) end),
+        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { label: "Edit credentials", labelKey: "app.dashboard.needs.edit-credentials", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
        (if ($k.rows | length) > 5 then
           nd_card(nd_n(($k.rows | length) - 5; "more remote-deploy problem"; "more remote-deploy problems"); ""; ""; ""; ""; $s; "Open"; (($k.rows | length) - 5))
         else empty end))
