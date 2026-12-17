@@ -197,7 +197,8 @@ def main():
     check('a meter with a non-string field shows that field as empty text, never a number or object', U_(st(usage='[{"name":"a.b","unit":5,"kind":{"x":1}}]'))['shown'], ['a.b ·  · '])
 
     # --- the Usage row of the card (frontend Descriptions `lines`, `foldAfter`, item `note`: frontend#951)
-    items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
+    _nk = lambda l: [{k: v for k, v in i.items() if k not in ('labelKey', 'labelParams')} for i in l]  # the catalog keys are checked by test-onboarding-label-keys
+    items = lambda s: _nk(A.tpl(facts, s, 'items'))  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
     check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'valueStyle': 'text', 'value': 'None declared', 'valueKey': 'app.blueprint-onboarding.value.usage-none', 'valueParams': {}}])
     full = {i['label']: i for i in items(st(usage=U))}
@@ -225,7 +226,7 @@ def main():
 
     # --- the difference box, drawn (frontend Descriptions `lines`, `foldAfter`, `note`, `section`)
     box = D[('Descriptions', 'blueprint-usage-diff')]
-    bitems = lambda s: A.tpl(box, s, 'items')  # noqa: E731
+    bitems = lambda s: _nk(A.tpl(box, s, 'items'))  # noqa: E731
     sdb = bitems(sd)
     check('box: one item, titled by its own label with the approved version, closing with the full-list note, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
           [{'label': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'note': 'You are approving the full list in the Usage row, not only the changes.', 'lines': [

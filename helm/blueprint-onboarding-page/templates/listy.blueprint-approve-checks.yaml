@@ -27,9 +27,11 @@ spec:
       color:
         value: '{color}'
       primaryText: '{text}'
+      primaryTextKeyField: textKey
+      primaryTextParamsField: textParams
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.approval.rows // [])[] | { text: .label, icon: (if .ok then "fa-check" else "fa-xmark" end), color: (if .ok then "green" else "red" end) } ] + (if (.approval.stays // "") != "" then [ { text: .approval.stays, icon: "", color: "gray" } ] else [] end) }'
+    expression: '${ [ (.approval.rows // [])[] | { text: .label, textKey: (.labelKey // ""), textParams: (.labelParams // {}), icon: (if .ok then "fa-check" else "fa-xmark" end), color: (if .ok then "green" else "red" end) } ] + (if (.approval.stays // "") != "" then [ { text: .approval.stays, textKey: "", textParams: {}, icon: "", color: "gray" } ] else [] end) }'
   resourcesRefs:
     items: []

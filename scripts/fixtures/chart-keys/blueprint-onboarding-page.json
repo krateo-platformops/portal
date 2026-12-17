@@ -8,10 +8,46 @@
   ],
   "emitted": {
     "Descriptions/blueprint-approve-facts items": [
+      "app.blueprint-onboarding.label.blueprint",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.last-sandbox-test",
+      "app.blueprint-onboarding.label.metering",
+      "app.blueprint-onboarding.label.submitted",
+      "app.blueprint-onboarding.label.usage",
+      "app.blueprint-onboarding.label.validated",
+      "app.blueprint-onboarding.label.version",
       "app.blueprint-onboarding.value.by",
       "app.blueprint-onboarding.value.by-at",
       "app.blueprint-onboarding.value.usage-new-meter",
       "app.blueprint-onboarding.value.usage-none"
+    ],
+    "Descriptions/blueprint-approve-summary items": [
+      "app.blueprint-onboarding.label.approved-at",
+      "app.blueprint-onboarding.label.approved-by",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.last-sandbox-test",
+      "app.blueprint-onboarding.label.metering",
+      "app.blueprint-onboarding.label.version"
+    ],
+    "Descriptions/blueprint-onboard-pin items": [
+      "app.blueprint-onboarding.label.chart",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.version"
+    ],
+    "Descriptions/blueprint-sandbox-sends items": [
+      "app.blueprint-onboarding.label.everything-else",
+      "app.blueprint-onboarding.label.its-one-key",
+      "app.blueprint-onboarding.label.request"
+    ],
+    "Descriptions/blueprint-usage-diff items": [
+      "app.blueprint-onboarding.approve.usage-changed-title"
+    ],
+    "Descriptions/blueprint-validate-checks items": [
+      "app.blueprint-onboarding.label.validated-against",
+      "app.blueprint-onboarding.validate.value-pinned-digest"
     ],
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"
@@ -26,6 +62,13 @@
       "app.blueprint-onboarding.expose.stage-2-current"
     ],
     "RESTAction/blueprint-onboard-state": [
+      "app.blueprint-onboarding.approve.check-ok-approver",
+      "app.blueprint-onboarding.approve.check-ok-validated",
+      "app.blueprint-onboarding.approve.check-submitter",
+      "app.blueprint-onboarding.approve.check-submitter-none",
+      "app.blueprint-onboarding.approve.check-submitter-self",
+      "app.blueprint-onboarding.approve.check-validated",
+      "app.blueprint-onboarding.approve.check-validated-reason",
       "app.blueprint-onboarding.contract.note-generic",
       "app.blueprint-onboarding.contract.note-other",
       "app.blueprint-onboarding.contract.opt-in",
@@ -34,11 +77,37 @@
       "app.blueprint-onboarding.contract.state-v2",
       "app.blueprint-onboarding.contract.state-v2-unproven",
       "app.blueprint-onboarding.contract.switch-off",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.deadline",
+      "app.blueprint-onboarding.label.elapsed",
+      "app.blueprint-onboarding.label.finished-at",
+      "app.blueprint-onboarding.label.request",
+      "app.blueprint-onboarding.label.requested-by",
+      "app.blueprint-onboarding.label.result",
+      "app.blueprint-onboarding.label.run",
+      "app.blueprint-onboarding.label.status",
+      "app.blueprint-onboarding.label.tested-digest",
       "app.blueprint-onboarding.sandbox.cleaning-up-for",
       "app.blueprint-onboarding.sandbox.in-phase",
       "app.blueprint-onboarding.sandbox.status-installing",
       "app.blueprint-onboarding.sandbox.status-running",
       "app.blueprint-onboarding.sandbox.status-testing",
+      "app.blueprint-onboarding.sandbox.value-deadline",
+      "app.blueprint-onboarding.sandbox.value-does-not-name",
+      "app.blueprint-onboarding.sandbox.value-failed",
+      "app.blueprint-onboarding.sandbox.value-gone",
+      "app.blueprint-onboarding.sandbox.value-no-result",
+      "app.blueprint-onboarding.sandbox.value-passed",
+      "app.blueprint-onboarding.sandbox.value-passed-install-only",
+      "app.blueprint-onboarding.sandbox.value-queued",
+      "app.blueprint-onboarding.validate.check-chart-renders",
+      "app.blueprint-onboarding.validate.check-digest-pin",
+      "app.blueprint-onboarding.validate.check-values-match-schema",
+      "app.blueprint-onboarding.validate.result-error",
+      "app.blueprint-onboarding.validate.result-errors",
+      "app.blueprint-onboarding.validate.result-moved",
+      "app.blueprint-onboarding.validate.result-not-checked",
+      "app.blueprint-onboarding.validate.result-pass",
       "app.blueprint-onboarding.value.metering-adapter",
       "app.blueprint-onboarding.value.metering-host",
       "app.blueprint-onboarding.value.test-failed",
@@ -102,6 +171,17 @@
       "title": "app.blueprint-onboarding.expose.withdraw-title"
     },
     "Alert/blueprint-sandbox-failed": {
+      "description": [
+        "app.blueprint-onboarding.sandbox.alert-expired",
+        "app.blueprint-onboarding.sandbox.alert-failed",
+        "app.blueprint-onboarding.sandbox.alert-failed-late",
+        "app.blueprint-onboarding.sandbox.alert-install-only",
+        "app.blueprint-onboarding.sandbox.alert-queued",
+        "app.blueprint-onboarding.sandbox.alert-running",
+        "app.blueprint-onboarding.sandbox.alert-unavailable",
+        "app.blueprint-onboarding.sandbox.alert-unproven",
+        "app.blueprint-onboarding.sandbox.alert-unread"
+      ],
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
       "title": "app.blueprint-onboarding.sandbox.title"
     },
@@ -113,7 +193,32 @@
       "title": "app.blueprint-onboarding.sandbox.not-allowed"
     },
     "Alert/blueprint-sandbox-result": {
+      "description": [
+        "app.blueprint-onboarding.sandbox.alert-expired",
+        "app.blueprint-onboarding.sandbox.alert-failed",
+        "app.blueprint-onboarding.sandbox.alert-failed-late",
+        "app.blueprint-onboarding.sandbox.alert-install-only",
+        "app.blueprint-onboarding.sandbox.alert-queued",
+        "app.blueprint-onboarding.sandbox.alert-running",
+        "app.blueprint-onboarding.sandbox.alert-unavailable",
+        "app.blueprint-onboarding.sandbox.alert-unproven",
+        "app.blueprint-onboarding.sandbox.alert-unread"
+      ],
       "title": "app.blueprint-onboarding.sandbox.title"
+    },
+    "Alert/blueprint-validate-result": {
+      "description": [
+        "app.blueprint-onboarding.validate.alert-invalid",
+        "app.blueprint-onboarding.validate.alert-moved",
+        "app.blueprint-onboarding.validate.alert-valid"
+      ],
+      "title": [
+        "app.blueprint-onboarding.validate.alert-invalid-title",
+        "app.blueprint-onboarding.validate.alert-invalid-title-one",
+        "app.blueprint-onboarding.validate.alert-valid-title",
+        "app.blueprint-onboarding.validate.result-moved",
+        "app.blueprint-onboarding.validate.validated"
+      ]
     },
     "Alert/blueprint-validate-sandbox": {
       "description": [
@@ -172,6 +277,18 @@
     },
     "Button/blueprint-onboard-continue-validate": {
       "label": "app.blueprint-onboarding.register.continue"
+    },
+    "Button/blueprint-sandbox-run": {
+      "label": [
+        "app.blueprint-onboarding.sandbox.run",
+        "app.blueprint-onboarding.sandbox.run-again"
+      ]
+    },
+    "Button/blueprint-sandbox-run-off": {
+      "label": [
+        "app.blueprint-onboarding.sandbox.run",
+        "app.blueprint-onboarding.sandbox.run-again"
+      ]
     },
     "Button/blueprint-validate-again": {
       "label": "app.blueprint-onboarding.validate.again"
@@ -261,6 +378,40 @@
     },
     "Paragraph/blueprint-onboard-registered": {
       "text": "app.blueprint-onboarding.register.pinned-next"
+    },
+    "Paragraph/blueprint-sandbox-deleted": {
+      "text": "app.blueprint-onboarding.sandbox.namespace-deleted"
+    },
+    "Paragraph/blueprint-sandbox-gloss": {
+      "text": [
+        "app.blueprint-onboarding.sandbox.gloss-contract-capabilities",
+        "app.blueprint-onboarding.sandbox.gloss-contract-descriptor-count",
+        "app.blueprint-onboarding.sandbox.gloss-contract-descriptor-missing",
+        "app.blueprint-onboarding.sandbox.gloss-contract-health-https",
+        "app.blueprint-onboarding.sandbox.gloss-contract-parse",
+        "app.blueprint-onboarding.sandbox.gloss-contract-rolemapping",
+        "app.blueprint-onboarding.sandbox.gloss-contract-sections-missing",
+        "app.blueprint-onboarding.sandbox.gloss-contract-ticketing-queue",
+        "app.blueprint-onboarding.sandbox.gloss-contract-unknown",
+        "app.blueprint-onboarding.sandbox.gloss-contract-usage-metrics",
+        "app.blueprint-onboarding.sandbox.gloss-contract-version-v2",
+        "app.blueprint-onboarding.sandbox.gloss-deadline",
+        "app.blueprint-onboarding.sandbox.gloss-digest-moved",
+        "app.blueprint-onboarding.sandbox.gloss-helm-failed",
+        "app.blueprint-onboarding.sandbox.gloss-not-ready",
+        "app.blueprint-onboarding.sandbox.gloss-reason-malformed",
+        "app.blueprint-onboarding.sandbox.gloss-runner-failed",
+        "app.blueprint-onboarding.sandbox.gloss-verdict-negative",
+        "app.blueprint-onboarding.sandbox.gloss-verdict-unavailable"
+      ]
+    },
+    "Paragraph/blueprint-sandbox-note": {
+      "text": [
+        "app.blueprint-onboarding.sandbox.note-in-progress",
+        "app.blueprint-onboarding.sandbox.note-need-approver",
+        "app.blueprint-onboarding.sandbox.note-requested",
+        "app.blueprint-onboarding.sandbox.note-rerun"
+      ]
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",

@@ -16,7 +16,7 @@ spec:
   widgetData:
     title: Result
     variant: form
-    column: 2
+    column: 4
     items: []
   widgetDataTemplate:
   - forPath: title

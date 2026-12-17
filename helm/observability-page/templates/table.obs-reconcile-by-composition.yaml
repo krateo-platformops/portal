@@ -31,6 +31,18 @@ spec:
     {{/* Row click → the composition's detail page ({ns}/{name} from a hidden ns cell + the */}}
     {{/* name cell). Rows whose ns/name don't resolve simply don't navigate (buildRowPath guard). */}}
     rowNavigateTo: /compositions/{ns}/{name}
+    {{/* The explicit link: an "Open" button in each row (keyboard reachable), beside the whole-row click. It opens the composition. */}}
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: open-row
+      label: Open
+      labelKey: app.observability.open.composition-row
+      type: default
+    actions:
+      navigate:
+      - id: open-row
+        type: navigate
+        path: /compositions/${ns}/${name}
     pagination:
       defaultPageSize: 10
     columns:
