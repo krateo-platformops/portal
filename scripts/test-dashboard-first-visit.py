@@ -276,7 +276,10 @@ check('the stages go across (the widget takes them down on a phone)', named('Ste
 tt = resolved('Card', 'dashboard-fc-card', {'first': FIRST})
 check('the title is one line, a catalog message: name, kind and namespace (the age waits for a Card title that carries time tokens: only `extra` does)', (tt['titleKey'], tt['titleParams']),
       ('app.dashboard.fc.title', {'name': 'web', 'kind': 'WebApp', 'namespace': 'alex'}))
-check('ready: the card body is only the foot (the address sits on it)', (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready'))), (['foot'], ['foot']))
+check('ready: the card body is only the foot when there is an address; with none the button stands in the header and the card has no body',
+      (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready')),
+       [fc('ready', ro={'address': {'url': 'https://a.example.com'}}).get('extraRefId'), fc('ready').get('extraRefId'), fc('creating').get('extraRefId')]),
+      (['foot'], [], ['', 'dashboard-fc-actions', '']))
 check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
       [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
 check('its English fallback is true for every state (a literal cannot follow the state: lint-chart-keys keeps a keyed literal static)', [fc(c)['extra'] for c in ('creating', 'failed', 'ready')], ['Status'] * 3)

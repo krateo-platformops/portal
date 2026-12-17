@@ -1,0 +1,31 @@
+{{/* A secondary Agentiko button (locked where Agentiko is off): a plain navigate that seeds a question naming the composition. The platform's own words are on the banner whatever Agentiko is. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko why
+    labelKey: app.dashboard.returning.ask-why
+    type: default
+    intent: agentiko
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: ("/dashboard?ask=" + ((.attention.ask // "Which of my compositions needs attention, and why?") | @uri)) } ] } }'
+  resourcesRefs:
+    items: []

@@ -245,7 +245,10 @@ def check_audit_trail_is_on_audit_page():
     expect(f, 'settings objects that read AuditRecords or name the retired panel',
            sorted(f"{d['kind']}/{d['metadata']['name']}" for d in mine
                   if 'auditrecords' in json.dumps(d) or 'audit.krateo.io' in json.dumps(d)
-                  or any(f'"{n}"' in json.dumps(d) for n in RETIRED)), [])
+                  or any(f'"{n}"' in json.dumps(d) for n in RETIRED)),
+           # Form/access-grant is the one allowed name: its operator and editor presets GRANT `get` and `list` on auditrecords (the dashboard's Recent
+           # changes for a person who owns compositions reads the audit trail of their namespaces). It grants a read to someone else; it reads nothing.
+           ['Form/access-grant'])
     # The page is the header over the tabs; the Users tab is today's content, unchanged: the Users panel,
     # then the audit link.
     expect(f, 'the page stacks the header, then the tabs',
