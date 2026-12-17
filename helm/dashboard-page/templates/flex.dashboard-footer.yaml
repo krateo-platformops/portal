@@ -24,7 +24,7 @@ spec:
     - resourceRefId: dashboard-quiet
   widgetDataTemplate:
   - forPath: items
-    expression: '${ . as $r | ([ (.sources // [])[] | select(.inView) ]) as $v | (if ((.sources // []) | length) == 0 then [] elif ($v | length) == 0 or any($v[]; (.failed | not) and ((.key == "compositions") or (.key == "alerts" and ($r.alerts.total // 0) > 0) or (.key == "agents" and ($r.agents.gatewayKnown // false) and ($r.agents.total // 0) > 0) or (.key == "incidents" and ($r.incidents.open // 0) == 0) or (.key == "reviews" and ($r.reviews.waiting // 0) == 0))) then [ { resourceRefId: "dashboard-quiet" } ] else [] end) }'
+    expression: '${ . as $r | ([ (.sources // [])[] | select(.inView) ]) as $v | (if ((.sources // []) | length) == 0 then [] elif (.needs.count // 0) == 0 and ($v | length) > 0 then [] elif ($v | length) == 0 or any($v[]; (.failed | not) and ((.key == "compositions") or (.key == "alerts" and ($r.alerts.total // 0) > 0) or (.key == "agents" and ($r.agents.gatewayKnown // false) and ($r.agents.total // 0) > 0) or (.key == "incidents" and ($r.incidents.open // 0) == 0) or (.key == "reviews" and ($r.reviews.waiting // 0) == 0))) then [ { resourceRefId: "dashboard-quiet" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: dashboard-quiet
