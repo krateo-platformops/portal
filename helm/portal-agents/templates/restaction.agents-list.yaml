@@ -290,6 +290,10 @@ spec:
             awaiting:     ( $gw == "not routed · no Allow rule" and ($exc | length) == 0 ),
             gatewayColor: ( if $gw == "not routed · no Allow rule" then "gray" elif $gw == "agent card refused" then "orange" elif $gw != "" then "red" else "" end ),
             statusLabel: ( [ $exc[].label ] | join(" · ") ),
+            {{/* The same condition states in words (the tag on the card reads these; statusLabel stays the raw codes the filters and counts use), and the first two as parameters of one catalog message. */}}
+            statusWords: ( [ $exc[].label | ({ NotReady: "Not ready", NotAccepted: "Not accepted", ReadyUnknown: "Readiness unknown", AcceptedUnknown: "Acceptance unknown" }[.] // .) ] | join(" · ") ),
+            statusFirst: ( $exc[0].label // "" ),
+            statusSecond: ( $exc[1].label // "none" ),
             statusColor: ( if ( [ $exc[] | select(.bad) ] | length ) > 0 then "red"
                            elif ( $exc | length ) > 0 then "orange"
                            else "" end ),
@@ -416,7 +420,7 @@ spec:
       def agentcard:
         ( if .awaiting then { tag: "Awaiting registration", tagKey: "app.agents.chip.awaiting", tone: "wait" }
           elif (.gateway // "") != "" then { tag: "Not registered at the gateway", tagKey: "app.agents.chip.not-registered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
-          elif (.statusLabel // "") != "" then { tag: .statusLabel, tagKey: "", tone: (if .statusColor == "red" then "bad" else "warn" end) }
+          elif (.statusLabel // "") != "" then { tag: .statusWords, tagKey: "app.agents.status.words", tagParams: { first: .statusFirst, second: .statusSecond }, tone: (if .statusColor == "red" then "bad" else "warn" end) }
           else { tag: (if $gatewayKnown then "Registered" else "Ready" end), tagKey: (if $gatewayKnown then "app.agents.chip.registered" else "app.agents.chip.ready" end), tone: "ok" } end ) as $s
         | ( { "not routed · no Allow rule": { t: "Waiting for registration. A platform admin still has to add its route and an Allow rule at the gateway before anything can call it.", k: "app.agents.card.fix-waiting" },
               "not routed": { t: "Not routed at the gateway: a platform admin has to add its route.", k: "app.agents.card.fix-not-routed" },
@@ -424,7 +428,7 @@ spec:
               "calls not allowed": { t: "The gateway only lets callers read its card: a platform admin has to allow calls to it.", k: "app.agents.card.fix-calls-not-allowed" },
               "agent card refused": { t: "The gateway allows calls but refuses its card, so an orchestrator cannot discover it: a platform admin has to allow the card.", k: "app.agents.card.fix-card-refused" } }[.gateway // ""] ) as $fix
         | ( (if .shipper == .name then "" else .shipper end) ) as $own
-        | { title: .name, tag: $s.tag, tagKey: $s.tagKey, tone: $s.tone,
+        | { title: .name, tag: $s.tag, tagKey: $s.tagKey, tagParams: ($s.tagParams // {}), tone: $s.tone,
             label: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
             labelKey: ( if .orchestrator then (if .bench then "app.agents.card.kind-orchestrator-bench" else "app.agents.card.kind-orchestrator" end) else (if .bench then "app.agents.card.kind-specialist-bench" else "app.agents.card.kind-specialist" end) end ),
             # What is wrong and what to do, in words, when the gateway is the problem; the agent's own page is one
@@ -443,7 +447,7 @@ spec:
             cta: "Open agent", ctaKey: "app.agents.card.open", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
       # A tool server has no page (the Tool servers tab is its list), so its card is inert.
       def servercard:
-        { title: .name, tag: (if .accepted then "Accepted" else "NotAccepted" end), tagKey: "", tone: (if .accepted then "ok" else "bad" end),
+        { title: .name, tag: (if .accepted then "Accepted" else "Not accepted" end), tagKey: (if .accepted then "app.agents.card.tag-accepted" else "app.agents.card.tag-not-accepted" end), tagParams: {}, tone: (if .accepted then "ok" else "bad" end),
           label: "Tool server", labelKey: "app.agents.card.kind-server",
           body: (if .accepted then (if (.description // "") != "" then .description else n(.tools; "tool"; "tools") + " discovered" end)
                  elif .message != "" then .message else "Accepted is not True, and no message was given." end),

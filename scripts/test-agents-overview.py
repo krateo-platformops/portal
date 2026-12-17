@@ -290,8 +290,13 @@ def check_chips_and_cards():
         ('Specialists', 2, False, '/agents?group=specialists'), ('All', 9, False, '/agents?group=all')])
     cards = w('Listy', 'agents-cards', out)['dataSource']
     expect(f, 'Needs attention: the agents (by name), then the tool servers', [(c['title'], c['tag'], c['tone'], c['href']) for c in cards],
-           [('broken-agent', 'NotReady', 'bad', f'/agents/{NS}/broken-agent'),
-            ('cujbench-evidence', 'NotAccepted', 'bad', '')])
+           [('broken-agent', 'Not ready', 'bad', f'/agents/{NS}/broken-agent'),
+            ('cujbench-evidence', 'Not accepted', 'bad', '')])
+    cards_ = w('Listy', 'agents-cards', out)['dataSource']
+    expect(f, 'the state tags are plain words with a catalog message and its parts',
+           [(c['title'], c['tag'], c['tagKey'], c['tagParams']) for c in cards_ if c['title'] in ('broken-agent', 'cujbench-evidence')],
+           [('broken-agent', 'Not ready', 'app.agents.status.words', {'first': 'NotReady', 'second': 'none'}),
+            ('cujbench-evidence', 'Not accepted', 'app.agents.card.tag-not-accepted', {})])
     waiting = resolve({'group': 'awaiting'})['cards']
     # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1).
     expect(f, 'Awaiting registration: its own group, in words that say what to do', [(c['title'], c['tag'], c['tone'], c['bodyKey']) for c in waiting],

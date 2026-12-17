@@ -18,7 +18,6 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{title}'
-      ellipsis: true
       bar:
         percent: '{percent}'
         label: '{label}'

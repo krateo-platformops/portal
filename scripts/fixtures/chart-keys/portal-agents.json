@@ -57,6 +57,8 @@
       "app.agents.card.server-foot-reason",
       "app.agents.card.server-foot-reason-none",
       "app.agents.card.server-no-message",
+      "app.agents.card.tag-accepted",
+      "app.agents.card.tag-not-accepted",
       "app.agents.chip.all",
       "app.agents.chip.awaiting",
       "app.agents.chip.full-list",
@@ -80,7 +82,8 @@
       "app.agents.stat.not-checked",
       "app.agents.stat.ready-detail",
       "app.agents.stat.ready-detail-unchecked",
-      "app.agents.stat.unread"
+      "app.agents.stat.unread",
+      "app.agents.status.words"
     ],
     "RESTAction/agents-policies": [
       "app.agents.policy-chip.all",
