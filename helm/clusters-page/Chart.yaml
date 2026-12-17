@@ -23,6 +23,7 @@ annotations:
   # The Key fields this chart now carries (`<field>Key`, X2 step 3) are admitted by frontend-crds from 1.8.133; the CRDs are strict, so a
   # floor below it would let the apiserver prune them. Raised from >= 1.8.125; lint-pinned-crds checks the floor admits what the chart ships.
   # 1.8.218: the Form notices (`paragraphs`, `titleParams`) and `optionLabels` the shared cluster picker writes (frontend #1250, #1256); the CRD prunes them below it.
+  # 1.8.215: the Alert `actions` the diagnosis buttons sit in (frontend #1200); the CLU-1 texts (app.clusters.diagnosis.*, app.clusters.empty.*) are in the catalog from 1.8.219 (lint-chart-keys-floor: lowest release with all this chart's keys).
   # 1.8.219: the Steps item `who` / `whoKey` (frontend #1297) the register wizard names who acts with; the strict CRD refuses them below it.
   krateo.io/requires-frontend-crd: ">= 1.8.219"
   # The frontend release that carries the catalog entries this chart names (its own app.clusters.* and the shared app.shared.target-health.* texts of the cluster picker).
