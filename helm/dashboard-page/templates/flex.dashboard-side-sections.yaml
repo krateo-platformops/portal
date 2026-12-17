@@ -1,11 +1,11 @@
 {{/* The side cards that have something to draw only on some data, each in a Flex that places its card
      then and nothing otherwise (a Flex with no item draws nothing), on dashboard-inbox:
-       by-source  something needs someone (the donut of "Open issues" by the page it comes from)
+       by-source  things from two or more pages need someone (the donut of "Open issues" by the page it comes from; with one page it would show nothing the card does not)
        health     the compositions source is in view and its read worked
        capacity   ?projects names exactly one Namespace (dashboard-inbox's `capacity` is null otherwise) */}}
 {{- $ns := $.Values.namespace }}
 {{- $wraps := list
-  (dict "name" "dashboard-side-by-source" "card" "dashboard-needs-by-source-card" "cond" "((.needs.count // 0) > 0)")
+  (dict "name" "dashboard-side-by-source" "card" "dashboard-needs-by-source-card" "cond" "(((.needs.bySource // []) | length) >= 2)")
   (dict "name" "dashboard-side-health" "card" "dashboard-health" "cond" "(.health != null and any((.sources // [])[]; .inView and .key == \"compositions\"))")
   (dict "name" "dashboard-side-capacity" "card" "dashboard-capacity" "cond" "(.capacity != null)") }}
 {{- range $w := $wraps }}

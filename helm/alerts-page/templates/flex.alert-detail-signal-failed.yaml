@@ -1,0 +1,89 @@
+{{/* The chart that could not be read, as one line in its card (ALR-3): what happened, why, and Retry, side by side. Not an Alert box: the card
+     is already the box, and a warning box inside it was a box in a box. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-signal-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    vertical: false
+    wrap: true
+    gap: middle
+    align: center
+    allowedResources:
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: alert-detail-signal-failed-title
+      - resourceRefId: alert-detail-signal-failed-text
+      - resourceRefId: alert-detail-signal-retry
+  resourcesRefs:
+    items:
+      - id: alert-detail-signal-failed-title
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-signal-failed-title
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: alert-detail-signal-failed-text
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-signal-failed-text
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: alert-detail-signal-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-signal-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-signal-failed-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-signal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The chart can’t be shown right now
+    type: warning
+    strong: true
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .noteTitle }'
+  - forPath: textKey
+    expression: '${ .noteTitleKey }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-signal-failed-text
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-signal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The signal could not be read.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .noteText }'
+  - forPath: textKey
+    expression: '${ .noteTextKey }'
+  resourcesRefs:
+    items: []

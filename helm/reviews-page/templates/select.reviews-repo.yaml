@@ -19,7 +19,7 @@ spec:
     labelKey: app.reviews.repo.label
     queryParam: repo
     mode: multiple
-    prefix: Target repo
+    prefix: Repository
     prefixKey: app.reviews.repo.prefix
     placeholder: All
     placeholderKey: app.reviews.filters.all

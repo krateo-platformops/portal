@@ -13,16 +13,26 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
       - dropdowns
     vertical: false
+    {{/* Wraps on a narrow screen: a row that cannot wrap runs off the left edge at 390px and cuts its first button. */}}
+    wrap: true
     gap: small
     items:
       - resourceRefId: blueprint-detail-ask-agentiko
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
+  widgetDataTemplate:
+    {{/* A definition the platform cannot serve has its notice on the page, which says why nothing can be created: the button is not drawn
+         then, instead of a greyed one with no reason beside it. */}}
+    - forPath: items
+      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "blueprint-detail-create" } ] end) + [ { resourceRefId: "blueprint-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko

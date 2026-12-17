@@ -1,0 +1,61 @@
+{{/* The one account the /settings/users/{username}/group and /password pages are about. */}}
+{{/* Reads the same User CR list restaction.settings-users does (continueOnError, so a denied read */}}
+{{/* is an empty account, not an error page) and keeps the person it was asked for: their display */}}
+{{/* name for the page title, their current group for the Change group form, and the password */}}
+{{/* Secret their User CR points at, so Reset password writes THAT Secret and never guesses a name. */}}
+{{/* It reads no Secret. `.username` is the route's own username, echoed back as an extra. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-user-account
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: basicUsers
+      path: /apis/basic.authn.krateo.io/v1alpha1/users
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: basicUsersError
+      filter: >
+        [ .basicUsers.items[]?
+          | { name: (.metadata.name // ""),
+              displayName: (.spec.displayName // ""),
+              groups: (.spec.groups // []),
+              secretName: (.spec.passwordRef.name // ""),
+              secretKey: (.spec.passwordRef.key // "password") } ]
+    {{/* Is the admins group bound to cluster-admin on THIS cluster? The same read and decision as settings-admins-binding (the Add user form), so the Change group form says the same thing about what admins means. */}}
+    - name: bindings
+      path: /apis/rbac.authorization.k8s.io/v1/clusterrolebindings
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: bindingsError
+  filter: >
+    ((.bindings // null) | if type == "object" and ((.items // null) | type) == "array" then .items else null end) as $items
+    | (if $items == null then "unread"
+       elif any($items[]; ((.roleRef // {}) | .kind == "ClusterRole" and .name == "cluster-admin")
+                          and any((.subjects // [])[]; (.kind // "") == "Group" and (.name // "") == "admins"))
+       then "bound" else "notBound" end) as $state
+    | (.username // "") as $u
+    | ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
+    | (([ $users[] | select(.name == $u) ] | first) // {}) as $a
+    | {
+      username: $u,
+      found: ($a.name != null),
+      displayName: (if ($a.displayName // "") != "" then $a.displayName else $u end),
+      {{/* The Krateo group the form edits (admins wins over devs), and every OTHER group the account has, which a
+           change must keep: the groups array is written whole. */}}
+      group: (if (($a.groups // []) | index("admins")) != null then "admins" elif (($a.groups // []) | index("devs")) != null then "devs" else "none" end),
+      otherGroups: [ ($a.groups // [])[] | select(. != "admins" and . != "devs") ],
+      secretName: ($a.secretName // ""),
+      secretKey: ($a.secretKey // "password"),
+      state: $state,
+      titleKey: ({ bound: "app.settings.user-create.admin-confirm-title" }[$state] // "app.settings.user-create.admin-confirm-title-platform"),
+      dialogKey: ({ bound: "app.settings.user-group.admin-confirm-message", notBound: "app.settings.user-group.admin-confirm-message-scoped" }[$state] // "app.settings.user-group.admin-confirm-message-unknown"),
+      helpKey: ({ bound: "app.settings.user-fields.group-description", notBound: "app.settings.user-fields.group-description-scoped" }[$state] // "app.settings.user-fields.group-description-unknown")
+    }

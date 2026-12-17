@@ -39,7 +39,6 @@ def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and 
 # reads (`<field>`, `<field>Key`, `<field>Params`); a plain string stays a literal (a platform's own words, a Clusters row's text).
 def nd_k($l; $k; $p): { l: $l, k: $k, p: $p };
 def nd_f($n; $v): if ($v | type) == "object" and ($v | has("k")) then { ($n): $v.l, ($n + "Key"): $v.k, ($n + "Params"): $v.p } else { ($n): $v } end;
-def nd_gapcode($t): {"not routed · no Allow rule": "unroutedNoAllow", "not routed": "unrouted", "no Allow rule": "noAllow", "calls not allowed": "noCall", "agent card refused": "noCard"}[$t] // "";
 def nd_yn($b): if $b then "yes" else "no" end;
 def nd_namesk($l): nd_k(nd_names($l); "app.dashboard.needs.names"; { names: ($l | .[0:3] | join(", ")), more: (if ($l | length) > 3 then ($l | length) - 3 else 0 end) });
 def nd_cta($s; $cta; $count):
@@ -76,25 +75,26 @@ def nd_cards($r; $s):
     | (if $a.firing == 0 then empty
        else nd_card(nd_k(nd_n($a.firing; "alert firing"; "alerts firing"); "app.dashboard.needs.alerts-title"; { count: $a.firing });
                     nd_k("Firing"; "app.dashboard.needs.tag-firing"; {}); "bad"; nd_namesk($a.firingNames);
-                    nd_k(("Firing now, of " + nd_n($a.total; "alert"; "alerts") + "."); "app.dashboard.needs.alerts-body"; { total: $a.total }); $s; "Open"; $a.firing) end)
+                    # What the stat card cannot say: for one alert what it watches (the chip names it); for several, the first and how many more.
+                    nd_k((if $a.firing > 1 then $a.firingNames[0] + " and " + (($a.firing - 1) | tostring) + " more" else ($a.firingWhat // "") end);
+                         "app.dashboard.needs.alerts-firing-body";
+                         { name: $a.firingNames[0], hasMore: nd_yn($a.firing > 1), more: ($a.firing - 1), what: ($a.firingWhat // "") });
+                    $s; "Open"; $a.firing) end)
   elif $s.key == "agents" then
     ($r.agents) as $g
     | ((if ($g.gaps | length) > 0 then
-          ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
-          | ($g.gaps[0:3] | map(nd_gapcode(.gap))) as $codes
-          | (($g.notAccepted | length) > 0) as $hasNa
+          # The gap is said by the catalog: the helper's words are mapped to the codes the message chooses among (never English passed through as a parameter).
+          ({ "not routed · no Allow rule": "unroutedNoAllow", "not routed": "unrouted", "no Allow rule": "noAllow", "calls not allowed": "noCall", "agent card refused": "noCard" }) as $code
+          | ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
+          | ($g.gaps[0:3] | map($code[.gap] // "")) as $c
           | nd_card(nd_k(nd_n($g.gaps | length; "agent not reachable through the gateway"; "agents not reachable through the gateway"); "app.dashboard.needs.agents-gaps-title"; { count: ($g.gaps | length) }); ""; "bad";
                   nd_namesk([ $g.gaps[] | .name ]);
-                  (nd_k(("Gateway: " + $gapText + ".")
-                        + (if $hasNa then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " NotAccepted." else "" end);
-                        "app.dashboard.needs.agents-gaps-body"; { gaps: $gapText, hasNa: nd_yn($hasNa), na: ($g.notAccepted | length) }) as $plain
-                   # A gap phrase is one of five, so each is sent as a CODE the message words (one agent, or up to three with their names); a phrase the chart does not know keeps the plain message.
-                   | if any($codes[]; . == "") then $plain
-                     elif ($g.gaps | length) == 1 then nd_k($plain.l; "app.dashboard.needs.agents-gaps-body-one"; { gap: $codes[0], hasNa: nd_yn($hasNa), na: ($g.notAccepted | length) })
-                     else nd_k($plain.l; "app.dashboard.needs.agents-gaps-body-many";
-                               { name1: $g.gaps[0].name, gap1: $codes[0], name2: $g.gaps[1].name, gap2: $codes[1],
-                                 hasThird: nd_yn(($g.gaps | length) > 2), name3: ($g.gaps[2].name // ""), gap3: ($codes[2] // "none"),
-                                 hasNa: nd_yn($hasNa), na: ($g.notAccepted | length) }) end);
+                  nd_k(("Gateway: " + $gapText + ".")
+                       + (if ($g.notAccepted | length) > 0 then " Also " + nd_n($g.notAccepted | length; "tool server"; "tool servers") + " not accepted." else "" end);
+                       (if ($g.gaps | length) == 1 then "app.dashboard.needs.agents-gaps-body-one" else "app.dashboard.needs.agents-gaps-body-many" end);
+                       (if ($g.gaps | length) == 1
+                        then { gap: $c[0], hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) }
+                        else { name1: $g.gaps[0].name, gap1: $c[0], name2: $g.gaps[1].name, gap2: $c[1], hasThird: nd_yn(($g.gaps | length) > 2), name3: ($g.gaps[2].name // ""), gap3: ($c[2] // ""), hasNa: nd_yn(($g.notAccepted | length) > 0), na: ($g.notAccepted | length) } end));
                   $s; "Open"; (($g.gaps | length) + ($g.notAccepted | length)))
         elif ($g.notAccepted | length) > 0 then
           ([ $g.notAccepted[] | .reason | select(. != "") ] | unique | join(", ")) as $reasons
@@ -119,7 +119,7 @@ def nd_cards($r; $s):
     ($r.reviews) as $p
     | (if $p.waiting == 0 then empty
        else nd_card(nd_k(nd_n($p.waiting; "proposal waiting for a decision"; "proposals waiting for a decision"); "app.dashboard.needs.reviews-title"; { count: $p.waiting }); ""; "";
-                    nd_k(("{count:today:" + $p.createdAt + "} new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " more with a change request open" else "" end));
+                    nd_k(("{count:today:" + $p.createdAt + "} new today" + (if $p.prOpen > 0 then " · " + ($p.prOpen | tostring) + " with a change request" else "" end));
                          "app.dashboard.needs.reviews-detail"; { today: ("{count:today:" + $p.createdAt + "}"), hasPr: nd_yn($p.prOpen > 0), pr: $p.prOpen });
                     (if $p.decided == 0 then nd_k("Nothing has been merged or rejected yet."; "app.dashboard.needs.reviews-body-none"; {})
                      else nd_k(nd_n($p.decided; "proposal"; "proposals") + " decided so far."; "app.dashboard.needs.reviews-body"; { decided: $p.decided }) end);
@@ -152,9 +152,12 @@ def needsQuiet:
   | ([ (.sources // [])[] | select(.inView) ]) as $view
   | ([ $view[] | { key: .key, value: . } ] | from_entries) as $v
   | def ok($k): ($v[$k] != null) and ($v[$k].failed | not);
-    ([ (if ok("compositions") and $r.compositions.total > 0 then { id: "Ready", lit: nd_n($r.compositions.ready; "composition Ready"; "compositions Ready"), p: { ready: $r.compositions.ready } } else empty end),
-       (if ok("compositions") and $r.compositions.drift > 0 then { id: "Drift", lit: (($r.compositions.drift | tostring) + " drifting"), p: { drift: $r.compositions.drift } } else empty end),
-       (if ok("compositions") and $r.compositions.paused > 0 then { id: "Paused", lit: nd_n($r.compositions.paused; "composition paused"; "compositions paused"), p: { paused: $r.compositions.paused } } else empty end),
+    # Health of compositions (the card beside) already says how many are Ready, drifting or paused: said once.
+    (($r.health != null) and ok("compositions")) as $healthShown
+    |
+    ([ (if ok("compositions") and ($healthShown | not) and $r.compositions.total > 0 then { id: "Ready", lit: nd_n($r.compositions.ready; "composition Ready"; "compositions Ready"), p: { ready: $r.compositions.ready } } else empty end),
+       (if ok("compositions") and ($healthShown | not) and $r.compositions.drift > 0 then { id: "Drift", lit: (($r.compositions.drift | tostring) + " drifting"), p: { drift: $r.compositions.drift } } else empty end),
+       (if ok("compositions") and ($healthShown | not) and $r.compositions.paused > 0 then { id: "Paused", lit: nd_n($r.compositions.paused; "composition paused"; "compositions paused"), p: { paused: $r.compositions.paused } } else empty end),
        (if ok("alerts") and $r.alerts.total > 0 then { id: "AlertsOk", lit: nd_n($r.alerts.ok; "alert OK"; "alerts OK"), p: { alertsOk: $r.alerts.ok } } else empty end),
        (if ok("compositions") and (($r.compositions.blueprintsReady // 0) > 0) then { id: "Blueprints", lit: nd_n($r.compositions.blueprintsReady; "blueprint Ready"; "blueprints Ready"), p: { blueprints: $r.compositions.blueprintsReady } } else empty end),
        (if ok("agents") and $r.agents.gatewayKnown and $r.agents.total > 0 then { id: "Agents", lit: (($r.agents.registered | tostring) + " of " + nd_n($r.agents.total; "agent"; "agents") + " registered at the gateway"), p: { registered: $r.agents.registered, agentsTotal: $r.agents.total } } else empty end),
