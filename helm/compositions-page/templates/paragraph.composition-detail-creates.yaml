@@ -1,0 +1,24 @@
+{{/* What the blueprint will create, on a failed composition (A2): the chart's own krateo.io/creates annotation (catalog entry of the version this composition runs),
+     and how many resources exist now. Absent is "not known", never "nothing": no chart carries the annotation until it is published with one. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-creates
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.creates.known // false) then "app.compositions.creates.known" else "app.compositions.creates.unknown" end }'
+    - forPath: textParams
+      expression: '${ if (.creates.known // false) then { total: .creates.total, existing: .creates.existing, list: ([ .creates.items[] | (.count | tostring) + " " + (if .group == "" then "" else .group + "/" end) + .kind ] | join(", ")) } else {} end }'
+  resourcesRefs:
+    items: []
