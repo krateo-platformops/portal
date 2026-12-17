@@ -1,0 +1,22 @@
+{{/* Under the resource graph: where it comes from, or why there is none. A declared topology that was refused says so (no half-true graph). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-resources-graph-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* The literal is only the fallback for a catalog that lacks the key (every reading has a key); it is one sentence true of all of them. */}}
+    text: "The graph shows how this composition's resources relate."
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.graph.notice // "") == "invalid" then ({ "missing": "app.compositions.resources-graph.invalid-missing", "not-json": "app.compositions.resources-graph.invalid-not-json", "shape": "app.compositions.resources-graph.invalid-shape", "repeated-id": "app.compositions.resources-graph.invalid-repeated-id", "too-big": "app.compositions.resources-graph.invalid-too-big", "unknown-node": "app.compositions.resources-graph.invalid-unknown-node" }[.graph.why // "shape"] // "app.compositions.resources-graph.invalid-shape") elif (.graph.source // "") == "topology" then "app.compositions.resources-graph.declared" else "app.compositions.resources-graph.references" end }'
+  resourcesRefs:
+    items: []

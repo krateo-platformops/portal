@@ -30,6 +30,10 @@ spec:
   widgetDataTemplate:
   - forPath: extra
     expression: '${ .health.summary // "" }'
+  - forPath: extraKey
+    expression: '${ .health.summaryKey // "" }'
+  - forPath: extraParams
+    expression: '${ .health.summaryParams // {} }'
   resourcesRefs:
     items:
     - id: dashboard-health-tiles
@@ -53,7 +57,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     itemTemplate:
-      rowVariant: statistic
       icon: '{icon}'
       primaryText: '{title}'
       secondaryText: '{value}'
@@ -61,7 +64,6 @@ spec:
       navigateTo: '{route}'
       color:
         value: '{color}'
-      highlight: 'false'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
