@@ -296,12 +296,14 @@ STAGE_OF = {'incidents': 'incidents', 'alerts': 'alerts', 'agents': 'agents', 'r
 
 # --- the chart ----------------------------------------------------------------------------------------
 DASH = []
+CLUSTERS = []
 RA = {}
 STAGES = {}
 
 
 def load():
     DASH[:] = render('dashboard-page')
+    CLUSTERS[:] = render('clusters-page')
     RA.update(named(DASH, 'RESTAction', 'dashboard-inbox')['spec'])
     STAGES.update({s['name']: s for s in RA['api']})
 
@@ -360,7 +362,7 @@ def page(out):
     count = ((out.get('needs') or {}).get('count') or 0)
     # What the page draws from this answer, top to bottom: the toolbar, the stat cards (a Listy with no
     # tile draws nothing), the side column's health and capacity, "Open issues" when it has an item, the calm line.
-    body = (kids('dashboard-controls') + (['dashboard-strip'] if strip_w['dataSource'] else [])
+    body = ((['dashboard-strip'] if strip_w['dataSource'] else []) + kids('dashboard-controls')
             + kids('dashboard-side-health') + kids('dashboard-side-capacity')
             + (['dashboard-needs-list'] if count > 0 else []) + kids('dashboard-footer'))
     strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
@@ -381,7 +383,7 @@ def page(out):
         'titles': [c['primaryText'] for c in cards],
         'quiet': resolved('dashboard-quiet', 'Paragraph', out)['text'],
         'chips': [(r['primaryText'], r['navigateTo'], r['removable']) for r in rows(chips_w['itemTemplate'], chips_w['dataSource'])],
-        'options': [(o['label'], o['value'], o.get('count')) for o in resolved('dashboard-source', 'Select', out)['options']],
+        'options': [(o['label'], o['value'], o['count']) for o in out['facets'][0]['values']],
         'ask': (href, params.get('ask', ''), {k: v for k, v in params.items() if k != 'ask'}),
     }
 
@@ -414,7 +416,7 @@ def _():
 def _():
     out = inbox()
     got = page(out)
-    check('present: the body', got['body'], ['dashboard-filter-bar', 'dashboard-strip', 'dashboard-health', 'dashboard-needs-list', 'dashboard-quiet'])
+    check('present: the body', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-needs-list', 'dashboard-quiet'])
     # Health of compositions (mockup C6): the four states from the Ready verdict, paused apart.
     health = out['health']
     states = {t['key']: (t['value'], t['color'], t['highlight']) for t in health['tiles']}
@@ -449,7 +451,7 @@ def _():
         '4 proposals waiting for a decision'])
     inc = got['cards'][0]
     check('present: the incidents card', (inc['secondaryText'], inc['subPrimaryText'], inc['description'], inc['subSecondaryText'], inc['cardCta'], inc['navigateTo'], inc['color']),
-          ('Open', 'from 2 alerts · oldest opened 2026-10-02', '3 of them come from one alert, probe.', 'Incidents', 'Triage', '/incidents?status=open', 'red'))
+          ('Open', 'from 2 alerts · oldest opened {moment:2026-10-02T21:00:09Z}', '3 of them come from one alert, probe.', 'Incidents', 'Open 5 incidents', '/incidents?status=open', 'red'))
     agt = got['cards'][2]
     check('present: the agents card names the gap and the tool servers', (agt['subPrimaryText'], agt['description'], agt['navigateTo']),
           ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server NotAccepted.', '/agents'))
@@ -863,7 +865,8 @@ def _():
 def _():
     out = inbox(extras={'source': 'incidents'})
     got = page(out)
-    check('?source=incidents: the strip shows its tile only', [t[0] for t in got['strip']], ['Open incidents'])
+    check('?source=incidents: every tile stays, so each is a toggle (a tile filters in place)', [t[0] for t in got['strip']],
+          ['Open incidents', 'Alerts firing', 'Compositions not Ready', 'Agent gateway gaps', 'Waiting for a decision'])
     check('?source=incidents: its card only', got['titles'], ['5 open incidents'])
     check('?source=incidents: nothing else is called fine', got['quiet'], '')
     check('?source=incidents: no calm line in the body', 'dashboard-quiet' in got['body'], False)
@@ -880,7 +883,7 @@ def _():
     out = inbox(extras={'source': 'alerts,compositions', 'projects': 'krateo-system'},
                 raw={'allCompositions': {'items': COMPS057 + [unknown('broken', 'ApplyFailed', 'False')]}})
     got = page(out)
-    check('two sources: their tiles', [t[0] for t in got['strip']], ['Alerts firing', 'Compositions not Ready'])
+    check('two sources: every tile stays', len(got['strip']), 5)
     check('two sources: a chip each, removing only itself, keeping ?projects', got['chips'], [
         ('Source: Alerts', '/dashboard?projects=krateo-system&source=compositions', True),
         ('Source: Compositions', '/dashboard?projects=krateo-system&source=alerts', True),
@@ -894,7 +897,7 @@ def _():
     out = inbox(extras={'source': 'nonsense'})
     got = page(out)
     check('?source=nonsense: nothing in view, said', (got['body'], got['quiet']),
-          (['dashboard-filter-bar', 'dashboard-active-filters', 'dashboard-quiet'], 'No source in this filter is in your inbox.'))
+          (['dashboard-strip', 'dashboard-active-filters', 'dashboard-quiet'], 'No source in this filter is in your inbox.'))
     check('?source=nonsense: the value is offered at 0 so it can be removed', ('nonsense', 'nonsense', 0) in got['options'], True)
 
 
@@ -908,16 +911,26 @@ QUIET_RAW = {'incidents': {'items': []}, 'alerts': {'items': [alert('a', 'OK'), 
 def _():
     out = inbox(raw=dict(QUIET_RAW, proposals={'items': [proposal('w1'), proposal('w2')]}))
     got = page(out)
-    check('one source with items: the facet hides', ('dashboard-filter-bar' in got['body'], out['facets'][0]['show']), (False, False))
-    check('one source with items: distinct over the base set', out['facets'][0]['distinct'], 1)
-    out = inbox(raw=dict(QUIET_RAW, proposals={'items': [proposal('w1'), proposal('w2')]}), extras={'source': 'reviews'})
-    check('one source, picked: the facet shows while active', page(out)['body'][0], 'dashboard-filter-bar')
+    check('one source with items: counted over the base set', (out['facets'][0]['show'], out['facets'][0]['distinct']), (False, 1))
+    check('the Select is gone: no Source control anywhere in the chart', [d['metadata']['name'] for d in DASH if d.get('kind') == 'Select' and d['metadata']['name'] == 'dashboard-source'], [])
     out = inbox(raw=dict(QUIET_RAW, proposals={'items': [proposal('w1')]}, incidents={'items': [incident('i', 'Open', 'a', '2026-11-01T00:00:00Z')]}))
     got = page(out)
-    check('two sources with items: the facet shows', got['body'][0], 'dashboard-filter-bar')
     check('two sources with items: one option each, with its count', got['options'], [('Incidents', 'incidents', 1), ('Platform review', 'reviews', 1)])
-    sel = resolved('dashboard-source', 'Select', out)
-    check('the Select is a URL-bound multi facet', (sel['queryParam'], sel['mode'], sel['prefix']), ('source', 'multiple', 'Source'))
+    # A STAT TILE FILTERS IN PLACE: its link is this page with ?source= the tile's own source; the toggle clears it.
+    src = {s['key']: s for s in out['sources']}
+    check('a tile filters in place: its link is /dashboard?source=<key>', (src['incidents']['filterHref'], src['reviews']['filterHref']),
+          ('/dashboard?source=incidents', '/dashboard?source=reviews'))
+    check('no tile is active until picked', [s['active'] for s in out['sources']], [False] * len(out['sources']))
+    picked = inbox(raw=dict(QUIET_RAW, proposals={'items': [proposal('w1')]}, incidents={'items': [incident('i', 'Open', 'a', '2026-11-01T00:00:00Z')]}), extras={'source': 'incidents'})
+    psrc = {s['key']: s for s in picked['sources']}
+    check('the picked tile is active and its link clears the filter; the other still picks itself', (psrc['incidents']['active'], psrc['incidents']['filterHref'], psrc['reviews']['filterHref']),
+          (True, '/dashboard', '/dashboard?source=reviews'))
+    keep = inbox(raw=dict(QUIET_RAW, proposals={'items': [proposal('w1')]}, incidents={'items': [incident('i', 'Open', 'a', '2026-11-01T00:00:00Z')]}), extras={'source': 'incidents', 'projects': 'team-a'})
+    check('another filter on the page is kept', {s['key']: s['filterHref'] for s in keep['sources']}['reviews'], '/dashboard?projects=team-a&source=reviews')
+    ra = named(DASH, 'RESTAction', 'dashboard-inbox')
+    strip = resolved('dashboard-strip', 'Listy', out)['dataSource']
+    check('the stat cards open the filtered page, not the source page', [c['href'] for c in strip if c['title'] in ('Open incidents', 'Waiting for a decision')],
+          ['/dashboard?source=incidents', '/dashboard?source=reviews'])
 
 
 # --- 8. the cap --------------------------------------------------------------------------------------------
@@ -1127,7 +1140,7 @@ def _():
         check(f'{label}: a ClickHouse query', path.startswith('/?query='), True)
         once = urllib.parse.unquote(path[len('/?query='):])
         check(f'{label}: no escape survives one decode (not encoded twice)', re.search(r'%[0-9A-Fa-f]{2}', once), None)
-        check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + access + SUCCESS + NOT_AUDIT + NOT_REVIEWS + tail)
+        check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + access + SUCCESS + NOT_AUDIT + NOT_REVIEWS + NOT_READS + tail)
 
 
 # --- 10c. capacity in use (mockup C6, "One tenant chosen") ---------------------------------------
@@ -1336,6 +1349,20 @@ def _():
     cards = cluster_cards(out)
     check('down: one red card to the cluster, listed among the others', [(c['primaryText'], c['navigateTo'], c['color'], c['cardCta']) for c in cards],
           [('Cluster prod-us is Down: Unreachable', f'/clusters/{NS}/prod-us', 'red', 'Open cluster')])
+    check('down: the card offers Edit credentials for the target the row names, in the cluster page\'s own form',
+          ([(r.get('label'), r.get('editNs'), r.get('editName'), r.get('labelKey')) for r in out['needs']['rows'] if r['source'] == 'clusters']),
+          [('Edit credentials', NS, 'prod-us', 'app.dashboard.needs.edit-credentials')])
+    check('only the Down cluster\'s card carries Edit credentials: every other row has no label (the frontend resolves a *Key beside a translatable name, so a static labelKey on the action would draw it on every card)',
+          sorted(r['source'] for r in out['needs']['rows'] if r.get('label')), ['clusters'])
+    check('the action has no static labelKey', 'labelKey' in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['widgetData']['itemTemplate']['rowActions'][0], False)
+    nc = resolved('dashboard-needs-cards', 'Listy', out)
+    drawer = nc['actions']['openDrawer'][0]
+    check('down: the action opens the cluster form with the row\'s namespace and name as extras',
+          (nc['itemTemplate']['rowActions'][0]['actionId'], nc['itemTemplate']['rowActions'][0]['label'], drawer['id'], drawer['extras'],
+           [(r['id'], r['name'], r['namespace'], r['resource']) for r in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['resourcesRefs']['items']]),
+          ('edit-credentials', '{label}', 'edit-credentials', {'namespace': 'editNs', 'name': 'editName'}, [('edit-credentials-form', 'cluster-detail-edit-form', 'krateo-clusters', 'forms')]))
+    check('the form it opens exists in the clusters-page chart, bound to namespace and name',
+          (named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['spec']['keyExtras'], named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['metadata']['namespace']), (['namespace', 'name'], 'krateo-clusters'))
     tile = [t for t in page(out)['strip'] if t[0] == 'Clusters needing attention']
     check('down: the tile', tile, [('Clusters needing attention', '1', 'of 3 clusters', 'red')])
     check('down: the prompt names it', 'Cluster prod-us is Down' in page(out)['ask'][1], True)
@@ -1373,6 +1400,19 @@ def _():
                     extras={'projects': 'team-a'})
     check('?projects narrows the compositions, as the compositions source does', [r['href'] for r in scoped['clusters']['rows']], ['/compositions/team-a/a?apiVersion=composition.krateo.io%2Fv0-1-0&kind=Synthetic'])
     check('the scope is carried to the cluster tile\'s page', [s['href'] for s in scoped['sources'] if s['key'] == 'clusters'], ['/clusters?projects=team-a'])
+
+
+@case('a card names its action')
+def _():
+    out = inbox(raw={'incidents': {'items': [incident('i1', 'Open', 'a', '2026-11-01T00:00:00Z'), incident('i2', 'Open', 'b', '2026-11-02T00:00:00Z')]},
+                     'alerts': {'items': [alert('a1', 'ALERT')]}, 'proposals': {'items': [proposal('w1'), proposal('w2'), proposal('w3')]}})
+    rows_ = {r['source']: r for r in out['needs']['rows']}
+    check('the cards say what the button opens, with a count', [(k, rows_[k]['cardCta'], rows_[k]['cardCtaKey'], rows_[k]['cardCtaParams']) for k in ('incidents', 'alerts', 'reviews')],
+          [('incidents', 'Open 2 incidents', 'app.dashboard.needs.cta-incidents', {'count': 2}),
+           ('alerts', 'Open 1 alert', 'app.dashboard.needs.cta-alerts', {'count': 1}),
+           ('reviews', 'Review 3 proposals', 'app.dashboard.needs.cta-reviews', {'count': 3})])
+    check('a card whose read failed keeps the plain Open', [(r['cardCta'], r['cardCtaKey']) for r in inbox(raw={'incidents': {'items': []}}, errors={'alertsError': {'code': 500}})['needs']['rows'] if r['source'] == 'alerts'],
+          [('Open', 'app.dashboard.needs.cta-open')])
 
 
 @case('remote deploy: healthy says nothing')
@@ -1565,10 +1605,13 @@ def crd_case(crds_dir):
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--crds')
+parser.add_argument('--only', action='append', help='run only the cases whose label contains this text (repeatable); CI runs them all')
 args = parser.parse_args()
 
 run('render the chart', load)
 for label, fn in CASES.items():
+    if args.only and not any(o in label for o in args.only):
+        continue
     run(label, fn)
 crd_checks = 0
 if args.crds:

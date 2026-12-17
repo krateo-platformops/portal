@@ -1,4 +1,5 @@
-kind: Alert
+{{/* The one plain line on the registered card: what is pinned and what comes next. Who registered and when is in the rail's step 1, not here. */}}
+kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: blueprint-onboard-registered
@@ -12,12 +13,10 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    type: success
-    showIcon: true
-    title: Registered
-    titleKey: app.blueprint-onboarding.register.registered
+    text: 'Pinned. Next: validate.'
+    textKey: app.blueprint-onboarding.register.pinned-next
   widgetDataTemplate:
-  - forPath: description
-    expression: '${ (.name + " " + (.pin.version // "") + " is pinned. Nothing is validated, tested or exposed yet.") }'
+  - forPath: textParams
+    expression: '${ { name: .name, version: (.pin.version // "") } }'
   resourcesRefs:
     items: []

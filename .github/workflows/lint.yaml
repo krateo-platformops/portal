@@ -1250,6 +1250,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
 
+      # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
+      # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
+      - name: dashboard returning page, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-returning.py
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
