@@ -2,10 +2,11 @@
 {{/* The steps before the current one are finished, the current one is in process, the rest wait; a */}}
 {{/* composition that is all ready shows every step it uses finished. This replaces the mockup's header */}}
 {{/* pill ("S3 · committing · 7 of 9"), which said the same thing a second time on every composition. */}}
+{{/* Each step is named in words: the four states a chart's machine has are keyed, any other state shows as the chart wrote it. The widget writes the "Step N" above it. */}}
 {{/* One step per level THIS composition uses. A level whose every node is absent (its `when` is false: */}}
 {{/* pullRequest.create=false stops at the pushed branch) was never entered, and ticking its state */}}
-{{/* would claim a change request that does not exist. Each step keeps its level's own number, as */}}
-{{/* "Where it is" does, and `current` indexes the steps drawn, not the states. */}}
+{{/* would claim a change request that does not exist. The steps are numbered as drawn (so a skipped level */}}
+{{/* leaves no gap), and `current` indexes the steps drawn, not the states. */}}
 kind: Steps
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,7 +25,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ . as $r | if $r.readable != true then [] else ([ $r.nodes[]? | select(.present == true) | .level ] | unique) as $lv | [ $lv[] as $l | { title: ("S" + (($l + 1) | tostring) + " " + ($r.states[$l] // "")), status: (if $r.allReady == true or $l < $r.level then "finish" elif $l == $r.level then "process" else "wait" end) } ] end }'
+      expression: '${ . as $r | if $r.readable != true then [] else ([ $r.nodes[]? | select(.present == true) | .level ] | unique) as $lv | [ $lv[] as $l | ({ "repository-only": "Repository only", "seeding": "Seeding the repository", "committing": "Committing", "change-request-open": "Change request open" }[$r.states[$l] // ""] // $r.states[$l] // "") as $w | ({ "repository-only": "app.compositions.detail.state-repository-only", "seeding": "app.compositions.detail.state-seeding", "committing": "app.compositions.detail.state-committing", "change-request-open": "app.compositions.detail.state-change-request-open" }[$r.states[$l] // ""]) as $k | { title: $w, status: (if $r.allReady == true or $l < $r.level then "finish" elif $l == $r.level then "process" else "wait" end) } + (if $k != null then { titleKey: $k } else {} end) ] end }'
     - forPath: current
       {{/* antd marks the step at `current` as active, and a filled-variant step that is finished AND active */}}
       {{/* paints its check in colorTextLightSolid (white) on colorPrimary. The frontend's Steps CSS swaps that */}}

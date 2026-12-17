@@ -120,6 +120,8 @@ def main():
         case('{until:}/{from:} tokens, with an {ago:} inside, pass', False, 'ok:')
         open(plant, 'w').write(paragraph('"{count:today:" + (.created // "") + "} new, " + (.age | tostring) + "m ago"'))
         case('a planted age beside a {count:} token still fails', True, 'a jq-formatted age')
+        open(plant, 'w').write(paragraph('"app.cards.opened-ago"'))
+        case('a catalog key that ends in -ago is a name, not an age', False, 'ok:')
         open(plant, 'w').write(paragraph('(now - (.t | fromdateiso8601)) | floor | tostring'))
         case('a planted new reader of `now` fails', True, 'Paragraph/planted reads jq `now`')
         os.unlink(plant)

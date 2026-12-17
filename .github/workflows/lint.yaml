@@ -913,6 +913,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+          python3 scripts/test-onboarding-label-keys.py
       - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
         run: |
           set -euo pipefail
@@ -1249,6 +1250,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
 
+      # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
+      # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
+      - name: dashboard returning page, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-returning.py
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
@@ -1324,6 +1333,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The composition Values tab's typed list (composition-values) and the upgrade signal's widgets (composition detail redesign A1).
+      - name: Composition detail values list and upgrade signal, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-values.py
+          python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-graph.py
+          python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).
       - name: Compositions empty state and picker, over the chart's own jq
         run: |
@@ -1536,6 +1554,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-create-cancel.py
+
+      # The blueprint page's inputs table, About rows and certification evidence (BPD-2): the schema's properties, a row that says
+      # "not declared" in its own label, and Approved here as the record and the rollout ConfigMap show it, Krateo certified
+      # "not available yet". Runs the chart's own jq with a control.
+      - name: Blueprint detail inputs, About and certification evidence, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-detail-inputs-evidence.py
 
       # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
       # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace
@@ -1885,7 +1912,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
           python3 scripts/test-alerts-empty-state.py
+          python3 scripts/test-alerts-create-preview.py
+          python3 scripts/test-alert-detail-facts.py
+          python3 scripts/test-alert-signal.py
           python3 scripts/test-alerts-list-keys.py
+          python3 scripts/test-alert-crd-fields.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.

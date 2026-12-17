@@ -1,0 +1,23 @@
+{{/* "5 of 9 differ from the default": the Values card's one-line summary, from composition-values' own counts. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-values-differ
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ "app.compositions.values.differ" }'
+    - forPath: textParams
+      expression: '${ { changed: (.changed // 0), total: (.total // 0) } }'
+  resourcesRefs:
+    items: []
