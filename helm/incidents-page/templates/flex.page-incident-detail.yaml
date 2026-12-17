@@ -28,6 +28,7 @@ spec:
     - markdowns
     - cards
     - alerts
+    - collapses
     vertical: true
     gap: middle
     items:
@@ -44,7 +45,7 @@ spec:
         + (if ($s.reasoning // false) then [ { resourceRefId: "incident-why-card" } ] else [] end)
         + [ { resourceRefId: "incident-tickets-slot" } ]
         + (if ($s.fix // false) then [ { resourceRefId: "incident-sec-remediation-card" } ] else [] end)
-        + (if ($s.manifests // false) then [ { resourceRefId: "incident-detail-tabs-card" } ] else [] end)
+        + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end)
         + (if ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end) }
   resourcesRefs:
     items:
@@ -96,11 +97,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: incident-detail-tabs-card
+    - id: incident-manifests
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-detail-tabs-card
+      name: incident-manifests
       namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: collapses
       verb: GET
     - id: incident-prose
       apiVersion: widgets.templates.krateo.io/v1beta1

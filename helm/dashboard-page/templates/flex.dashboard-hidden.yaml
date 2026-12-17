@@ -1,0 +1,41 @@
+{{/* THE HIDDEN-SECTIONS LINE: "2 sections are hidden. They are still kept up to date." and, beside it, a link into Customize where they are shown again.
+     Empty (no items, nothing drawn) while nothing the caller hid would be here. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-hidden
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    align: center
+    gap: small
+    wrap: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.hidden // 0) == 0 then [] else [ { resourceRefId: "dashboard-hidden-note" }, { resourceRefId: "dashboard-hidden-customize" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-hidden-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-hidden-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-hidden-customize
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-hidden-customize
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

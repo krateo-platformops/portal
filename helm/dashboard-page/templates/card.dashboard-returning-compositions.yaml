@@ -15,10 +15,10 @@ spec:
     variant: outlined
     extraRefId: dashboard-returning-all
     allowedResources:
-    - tables
+    - listies
     - buttons
     items:
-    - resourceRefId: dashboard-returning-table
+    - resourceRefId: dashboard-returning-list
   resourcesRefs:
     items:
     - id: dashboard-returning-all
@@ -27,9 +27,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
-    - id: dashboard-returning-table
+    - id: dashboard-returning-list
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-returning-table
+      name: dashboard-returning-list
       namespace: {{ $.Values.namespace }}
-      resource: tables
+      resource: listies
       verb: GET

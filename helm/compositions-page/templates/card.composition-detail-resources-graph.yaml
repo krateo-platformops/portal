@@ -1,0 +1,42 @@
+{{/* The resource graph's card (compositions.graphDefs): a declared topology, else the references among the resources, drawn only when there is one. The chart scrolls inside its own box with a fade when it is taller than the box
+     (at most 60 nodes). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-resources-graph
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Resources
+    titleKey: app.compositions.resources-graph.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - flowcharts
+      - paragraphs
+    items:
+      - resourceRefId: flowchart-composition-detail-resources-graph
+      - resourceRefId: composition-detail-resources-graph-note
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "flowchart-composition-detail-resources-graph" } ] else [] end) + [ { resourceRefId: "composition-detail-resources-graph-note" } ] }'
+  resourcesRefs:
+    items:
+      - id: flowchart-composition-detail-resources-graph
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: flowchart-composition-detail-resources-graph
+        namespace: {{ $.Values.namespace }}
+        resource: flowcharts
+        verb: GET
+      - id: composition-detail-resources-graph-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-resources-graph-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

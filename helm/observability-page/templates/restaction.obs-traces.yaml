@@ -68,7 +68,7 @@ spec:
        red, the Error pill's colour — services and users, neutral; a failed read is "" captioned
        "could not be read", orange; `route`: Errors opens the Error status chip's route, the metrics and a
        failed read ""), one card per span (`cards`, the first 24), Summary | Full list
-       (`viewChips`), the spans by status, by service and the slowest (`byStatus`, `byService`,
+       (the Summary | Full list switch is a Segmented), the spans by status, by service and the slowest (`byStatus`, `byService`,
        `slowest`), and `emptyText`. THE SEARCH (?q=, case-insensitive, trimmed) keeps the spans whose
        service, name, user, status or trace id contains it, among the 200 read: it narrows the rows,
        it never reaches the SQL. Every route keeps every other page param (obs.traces.route). */}}
@@ -78,6 +78,7 @@ spec:
     {{ include "obs.traces.route" . }}
     {{ include "obs.traces.format" . }}
     {{ include "obs.search" . }}
+    def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end) + (if (.captionKey // null) != null then { detailKey: .captionKey, detailParams: (.captionParams // {}) } else {} end);
     . as $x
     | qRaw as $qRaw
     | ($qRaw | ascii_downcase) as $q
@@ -104,29 +105,32 @@ spec:
         matched: ($rows | length),
         more: (if ($rows | length) > 24 then ($rows | length) - 24 else 0 end),
         view: (if $tableView then "table" else "" end),
-        stats: ([ { title: "Spans", value: ($rows | length),
-                    caption: (if $q != "" then "matching the search, of " + (($read | length) | tostring) + " read" elif ($read | length) >= 200 then "the newest 200 in the time range" else "in the time range" end), tone: "spans", route: "" },
-                  { title: "Errors", value: $errors, caption: "spans with StatusCode Error", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
-                  { title: "Services", value: ($svcN | length), caption: (if ($svcN | length) > 0 then "most: " + $svcN[0].name else "none" end), tone: "services", route: "" },
-                  { title: "Users", value: $users, caption: "with a jwt.sub (AI calls)", tone: "users", route: "" } ]
+        stats: (([ { title: "Errors", value: $errors, caption: "spans that failed", tone: "error", route: ($x | tracesRoute({ traceStatus: "Error" })) },
+                  { title: "Services", value: ($svcN | length), caption: (if ($svcN | length) > 0 then "most: " + $svcN[0].name else "none" end), captionKey: (if ($svcN | length) > 0 then "app.observability.traces-tile.services-top" else null end), captionParams: { service: (($svcN[0].name) // "") }, tone: "services", route: "" },
+                  { title: "Users", value: $users, caption: "who made AI calls", tone: "users", route: "" } ]
                 | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread", route: "" }
                       elif ($rejected | length) > 0 then { title, value: "", caption: "a filter was refused", tone: "unread", route: "" }
                       else . + { value: (.value | tostring) } end)
                 {{- /* Colour marks an exception (portal.tileDefs): Errors red and highlighted above
                      0 only; Spans, Services and Users are neutral. */}}
-                | map(tilePaint({ error: "red" }; {}))),
+                | map(tilePaint({ error: "red" }; {}))) | map(keyTile({ "Spans": "app.observability.traces-tile.spans", "Errors": "app.observability.traces-tile.errors", "Services": "app.observability.traces-tile.services", "Users": "app.observability.traces-tile.users" }; { "the newest 200 in the time range": "app.observability.traces-tile.spans-newest", "in the time range": "app.observability.traces-tile.spans-range", "spans that failed": "app.observability.traces-tile.errors-detail", "none": "app.observability.traces-tile.services-none", "who made AI calls": "app.observability.traces-tile.users-detail", "could not be read": "app.observability.health.unread", "a filter was refused": "app.observability.traces-tile.refused" }))),
         cards: [ $rows[0:24][] | (.status | traceStatusTag) as $st
-                 | { span: (if .span == "" then "—" else .span end), tone: (if .status == "" then "Unset" else .status end), stateLabel: $st.label,
+                 | { span: (if .span == "" then "—" else .span end), tone: (if .status == "" then "Unset" else .status end), stateLabel: $st.label, label: $st.label, labelKey: ({ "Error": "app.observability.traces-state-tag.error", "OK": "app.observability.traces-state-tag.ok", "Unset": "app.observability.traces-state-tag.unset" }[$st.label]),
                      service: (if .service == "" then "—" else .service end),
-                     foot: ((.tsMs | traceUtc) + " UTC · " + (.durationNs | traceDuration)),
+                     foot: ("{moment:" + ((.tsMs / 1000 | floor) | todate) + "} · " + (.durationNs | traceDuration)),
                      description: ((if .user != "" then "User " + .user + " · " else "" end) + "trace " + (.traceId | traceShort)),
                      traceId } ],
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: ($x | tracesRoute({ q: $qRaw, view: "" })) },
-                     { label: "Full list", active: $tableView, route: ($x | tracesRoute({ q: $qRaw, view: "table" })) } ],
+        chips: (((.traceStatus // "") | tostring) as $sel
+                | [ { key: "", label: "All", labelKey: "app.observability.traces-chip.all", n: ($read | length) },
+                    { key: "Error", label: "Error", labelKey: "app.observability.traces-state-tag.error", n: ($read | map(select(.status == "Error")) | length) },
+                    { key: "Ok", label: "OK", labelKey: "app.observability.traces-state-tag.ok", n: ($read | map(select(.status == "Ok")) | length) },
+                    { key: "Unset", label: "No status", labelKey: "app.observability.traces-state-tag.unset", n: ($read | map(select(.status != "Ok" and .status != "Error")) | length) } ]
+                | map(. as $c | { label, labelKey, active: ($c.key == $sel), route: ($x | tracesRoute({ traceStatus: $c.key })) }
+                      + (if $unread or ($sel != "" and $c.key != $sel) then {} else { count: $c.n } end))),
         byStatus: (if $unread then [] else [ { status: "Error", count: $errors }, { status: "OK", count: ($rows | map(select(.status == "Ok")) | length) },
                                              { status: "Unset", count: ($rows | map(select(.status != "Ok" and .status != "Error")) | length) } ] | map(select(.count > 0)) end),
         byService: (if $unread then [] else ($svcN[0:8] | (.[0].n // 1) as $max
-                    | map(. as $s | { name, count: ((.n | tostring) + (([ $rows[] | select(.service == $s.name and .status == "Error") ] | length) as $e | if $e > 0 then " · " + ($e | tostring) + " in error" else "" end)),
+                    | map(. as $s | ([ $rows[] | select(.service == $s.name and .status == "Error") ] | length) as $e | { name, count: ((.n | tostring) + (if $e > 0 then " · " + ($e | tostring) + " in error" else "" end)),
                                       percent: (.n * 100 / $max | floor),
                                       tone: (if any($rows[]; .service == $s.name and .status == "Error") then "bad" else "ok" end),
                                       route: ($x | tracesRoute({ traceService: $s.name, q: $qRaw })) })) end),

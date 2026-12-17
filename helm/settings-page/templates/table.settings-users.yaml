@@ -115,7 +115,8 @@ spec:
     - valueKey: person
       title: User
       titleKey: app.settings.users-columns.user
-      minWidth: 60
+      minWidth: 110
+      wrap: true
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups

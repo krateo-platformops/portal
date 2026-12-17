@@ -1,7 +1,7 @@
 {{/*
   The parts of /dashboard a person can show or hide, in the order the page draws them. The page is laid out
   as every root page is (flex.dashboard-flex.yaml), so a section has a fixed place, not an order of its own:
-  `where` says which column holds it (`top`, above the main row, or `side`, the right third beside "Needs
+  `where` says which column holds it (`top`, above the main row, or `main`, the left column under "Open issues", or `side`, the right third beside "Needs
   you"), `widget` is what is placed. "Open issues" itself is not here: it is the page, and is never hidden.
   `labelKey` is the catalog key of its `label` (the Customize form shows it in the person's language); `id` is what the saved layout names; a saved id this list does not hold is ignored (the retired `needs`,
   and the order and folding the earlier layouts carried), and a section new to this list is shown.
@@ -15,7 +15,7 @@
   {"id": "tenants",  "label": "Tenants", "labelKey": "app.dashboard.tenants.title",                "where": "top",  "widget": "dashboard-tenants",       "kind": "flexes",  "always": false},
   {"id": "health",   "label": "Health of compositions", "labelKey": "app.dashboard.health.title", "where": "side", "widget": "dashboard-side-health",   "kind": "flexes",  "always": true},
   {"id": "capacity", "label": "Capacity in use", "labelKey": "app.dashboard.capacity.title",        "where": "side", "widget": "dashboard-side-capacity", "kind": "flexes",  "always": false},
-  {"id": "recent",   "label": "Recent changes", "labelKey": "app.dashboard.recent.title",         "where": "side", "widget": "dashboard-recent",        "kind": "cards",   "always": true}
+  {"id": "recent",   "label": "Recent changes", "labelKey": "app.dashboard.recent.title",         "where": "main", "widget": "dashboard-recent",        "kind": "cards",   "always": true}
 ]
 {{- end -}}
 
