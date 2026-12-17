@@ -49,7 +49,11 @@ spec:
        fact the page root needs: whether this is a FIRST VISIT, the caller owning no composition yet, so it shows the first-visit page
        (flex.dashboard-first-visit.yaml) instead of the inbox with its zero figures. A failed read is never a first visit. */}}
   {{- include "dashboard.compositionStages" . | nindent 2 }}
+  {{/* WHO THE PAGE IS FOR: a platform admin keeps the operator dashboard, everyone else gets the page that is about their own compositions (the root
+       places it). The same shared gate as the Tenants card and the guide (portal.adminAccessStage); a failed check reads as not an admin. */}}
+  {{- include "portal.adminAccessStage" . | nindent 2 }}
   filter: |
+    {{- include "portal.adminAccessDefs" . | nindent 4 }}
     def ids: [{{ range $i, $s := $sections }}{{ if $i }}, {{ end }}{{ $s.id | quote }}{{ end }}];
     def always: [{{ $alwaysIds }}];
     (.username // "") as $u
@@ -79,6 +83,7 @@ spec:
     | ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
     | { state: $state,
         owned: $owned,
+        isAdmin: isAdmin,
         firstVisit: (($owned == 0) and ($readFailed | not) and ($u != "")),
         available: ($state == "ready"),
         cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),

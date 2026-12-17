@@ -11,6 +11,7 @@
       "app.compositions.card.foot",
       "app.compositions.cluster.all",
       "app.compositions.cluster.this-platform",
+      "app.compositions.failure.retried",
       "app.compositions.filter.cluster-down-description-only",
       "app.compositions.filter.cluster-down-description-some",
       "app.compositions.filter.cluster-down-title-only",
