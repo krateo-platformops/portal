@@ -10,6 +10,7 @@ placeholder such as <cluster>, never a real cluster name.
 The control (run first, every time): a file that holds the name is refused, and one that does not is not. A lint that cannot
 see the name would pass on a tree full of it.
 """
+import os
 import re
 import subprocess
 import sys
@@ -48,4 +49,7 @@ def main():
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _args
+    _args.check()
     sys.exit(main())
