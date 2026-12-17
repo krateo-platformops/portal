@@ -15,6 +15,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import itertools
+import re
 import json
 import os
 import subprocess
@@ -124,9 +125,12 @@ def main():
         f.append('a tag param holds a hyphen: it is a select key')
     if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or r3['tagParams'] != {'state': 'pending', 'paused': 'true'}:
         f.append(f'card state: {r1["tagParams"]}, {r3["tagParams"]}')
-    if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != '5m' or r1['detailParams']['sep'] != 'yes':
+    if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != 'none' or r1['detailParams']['sep'] != 'no':
         f.append(f'card footer: {r1["detailParams"]}')
-    if r3['detailParams']['since_kind'] != 'none' or r3['detailParams']['sep'] != 'no' or r3['detailParams']['interval'] != '1h':
+    # The date reaches the browser as a time token, so it is written as a date in the viewer's zone, never as the ISO string.
+    if not re.fullmatch(r'\{moment:\d{4}-\d\d-\d\dT[0-9:]+Z\}', str(r1['detailParams'].get('since', ''))):
+        f.append(f'the footer date is not a moment token: {r1["detailParams"].get("since")!r}')
+    if r3['detailParams']['since_kind'] != 'none' or r3['detailParams']['sep'] != 'no' or r3['detailParams']['interval'] != 'none':
         f.append(f'a footer with no state time: {r3["detailParams"]}')
     if r1.get('tooltipKey') != 'app.alerts.cards.unresolved' or r1['tooltipParams'] != {'count': 2}:
         f.append(f'card tooltip: {r1.get("tooltipKey")}')

@@ -15,9 +15,10 @@ spec:
     title: Checks
     titleKey: app.blueprint-onboarding.validate.checks-title
     variant: form
+    column: 4
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.validation.checks // [])[] | { label: .check, value: .result } ] + [ { label: "Validated against", value: "the pinned digest, so the same chart gives the same answer" } ] }'
+    expression: '${ [ (.validation.checks // [])[] | { label: .check, labelKey: .checkKey, value: .result, valueKey: .resultKey, valueParams: .resultParams, valueStyle: "text" } ] + (if (.validation.state // "") == "moved" then [] else [ { label: "Validated against", labelKey: "app.blueprint-onboarding.label.validated-against", value: "the pinned digest, so the same chart gives the same answer", valueKey: "app.blueprint-onboarding.validate.value-pinned-digest", valueStyle: "text" } ] end) }'
   resourcesRefs:
     items: []

@@ -1,0 +1,21 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-recent-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-recent-changes
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No changes in the last 7 days.
+    textKey: app.dashboard.recent.note-empty
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ if .scope == "none" then "app.dashboard.returning.recent-no-access" elif .failed then "app.dashboard.recent.note-failed" else "app.dashboard.recent.note-empty" end }'
+  resourcesRefs:
+    items: []

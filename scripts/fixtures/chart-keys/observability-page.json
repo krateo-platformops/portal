@@ -3,7 +3,32 @@
   "renders": [
     {
       "emitted": {
+        "Button/component-detail-restart actions": [
+          "app.observability.component.restart",
+          "app.observability.component.restart-confirm-title-here",
+          "app.observability.components.restart-confirm-message"
+        ],
         "RESTAction/obs-components": [
+          "app.observability.components-card.drift",
+          "app.observability.components-card.ready",
+          "app.observability.components-card.replicas",
+          "app.observability.components-card.scaled",
+          "app.observability.components-card.waiting",
+          "app.observability.components-chip.all",
+          "app.observability.components-chip.not-ready",
+          "app.observability.components-chip.ready",
+          "app.observability.components-chip.scaled",
+          "app.observability.components-state.not-ready",
+          "app.observability.components-state.ready",
+          "app.observability.components-state.scaled",
+          "app.observability.components-tile.deployments",
+          "app.observability.components-tile.deployments-detail",
+          "app.observability.components-tile.not-ready",
+          "app.observability.components-tile.not-ready-detail",
+          "app.observability.components-tile.ready",
+          "app.observability.components-tile.ready-detail",
+          "app.observability.components-tile.scaled",
+          "app.observability.components-tile.scaled-detail",
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
           "app.observability.health.components-title",
@@ -13,12 +38,49 @@
           "app.observability.health.errors-none",
           "app.observability.health.errors-title",
           "app.observability.health.errors-top",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.observability.tel-tile.distinct",
+          "app.observability.tel-tile.distinct-detail",
+          "app.observability.tel-tile.lines",
+          "app.observability.tel-tile.services",
+          "app.observability.tel-tile.services-frequent",
+          "app.observability.tel-tile.services-matching",
+          "app.observability.tel-tile.window",
+          "app.observability.tel-tile.window-note",
+          "app.observability.tel-tile.window-range"
         ],
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-title",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.observability.recon-chip.all",
+          "app.observability.recon-chip.attention",
+          "app.observability.recon-chip.degraded",
+          "app.observability.recon-chip.drift",
+          "app.observability.recon-chip.not-ready",
+          "app.observability.recon-chip.overdue",
+          "app.observability.recon-chip.paused",
+          "app.observability.recon-chip.pending",
+          "app.observability.recon-chip.ready",
+          "app.observability.recon-chip.unknown",
+          "app.observability.recon-state.degraded",
+          "app.observability.recon-state.drift",
+          "app.observability.recon-state.not-ready",
+          "app.observability.recon-state.paused",
+          "app.observability.recon-state.pending",
+          "app.observability.recon-state.ready",
+          "app.observability.recon-state.unknown",
+          "app.observability.recon-tile.attention",
+          "app.observability.recon-tile.attention-none",
+          "app.observability.recon-tile.compositions",
+          "app.observability.recon-tile.healthy",
+          "app.observability.recon-tile.healthy-detail",
+          "app.observability.recon-tile.overdue",
+          "app.observability.recon-tile.overdue-none",
+          "app.observability.recon-tile.overdue-some",
+          "app.observability.recon-tile.pending",
+          "app.observability.recon-tile.pending-detail",
+          "app.observability.recon-tile.traces-unread"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -26,9 +88,27 @@
           "app.observability.health.availability-title",
           "app.observability.health.unread"
         ],
+        "RESTAction/obs-traces": [
+          "app.observability.health.unread",
+          "app.observability.traces-state-tag.error",
+          "app.observability.traces-state-tag.ok",
+          "app.observability.traces-state-tag.unset",
+          "app.observability.traces-tile.errors",
+          "app.observability.traces-tile.errors-detail",
+          "app.observability.traces-tile.refused",
+          "app.observability.traces-tile.services",
+          "app.observability.traces-tile.services-none",
+          "app.observability.traces-tile.spans",
+          "app.observability.traces-tile.spans-newest",
+          "app.observability.traces-tile.spans-range",
+          "app.observability.traces-tile.users",
+          "app.observability.traces-tile.users-detail"
+        ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
-          "app.observability.drift.sync"
+          "app.observability.drift.sync",
+          "app.observability.pins.custom-no",
+          "app.observability.pins.custom-yes"
         ]
       },
       "fields": {
@@ -40,6 +120,7 @@
           "label": "app.observability.ask-agentiko.label"
         },
         "Button/component-detail-restart": {
+          "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },
         "Button/observability-ask-agentiko": {
@@ -76,7 +157,8 @@
           "title": "app.observability.by-state.title"
         },
         "Card/obs-components-list-card": {
-          "title": "app.observability.components.title"
+          "title": "app.observability.components.title",
+          "tooltip": "app.observability.pins.how-to-change"
         },
         "Card/obs-components-readiness-card": {
           "title": "app.observability.components.readiness"
@@ -234,6 +316,9 @@
         "Paragraph/obs-limit-label": {
           "text": "app.observability.limit.label"
         },
+        "Paragraph/obs-pins-unread": {
+          "text": "app.observability.pins.unread"
+        },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
         },
@@ -257,12 +342,6 @@
         },
         "Paragraph/obs-sec-logs-desc": {
           "text": "app.observability.logs.description"
-        },
-        "Paragraph/obs-sec-pins-desc": {
-          "text": "app.observability.pins.description"
-        },
-        "Paragraph/obs-sec-pins-label": {
-          "text": "app.observability.pins.label"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -293,8 +372,47 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "PieChart/obs-components-by-state": {
+          "legendLabels[0].label": "app.observability.components-chip.ready",
+          "legendLabels[1].label": "app.observability.components-chip.not-ready",
+          "legendLabels[2].label": "app.observability.components-chip.scaled"
+        },
+        "PieChart/obs-recon-by-state": {
+          "legendLabels[0].label": "app.observability.recon-chip.not-ready",
+          "legendLabels[1].label": "app.observability.recon-chip.degraded",
+          "legendLabels[2].label": "app.observability.recon-chip.drift",
+          "legendLabels[3].label": "app.observability.recon-chip.paused",
+          "legendLabels[4].label": "app.observability.recon-chip.unknown",
+          "legendLabels[5].label": "app.observability.recon-chip.pending",
+          "legendLabels[6].label": "app.observability.recon-chip.ready"
+        },
+        "PieChart/obs-traces-by-status": {
+          "legendLabels[0].label": "app.observability.traces-state-tag.error",
+          "legendLabels[1].label": "app.observability.traces-state-tag.ok",
+          "legendLabels[2].label": "app.observability.traces-state-tag.unset"
+        },
+        "Segmented/obs-components-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"
+        },
+        "Segmented/obs-recon-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-tel-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-traces-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
         },
         "Table/component-detail-pods": {
           "columns[0].title": "app.observability.columns.pod",
@@ -305,18 +423,48 @@
           "columns[5].title": "app.observability.columns.image"
         },
         "Table/obs-components": {
+          "actions.openModal[0].title": "app.observability.components.scale-title",
+          "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
+          "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
+          "actions.rest[0].successMessage": "app.observability.component.restarted",
+          "actions.rest[1].confirmation.message": "app.observability.components.scale-zero-confirm-message",
+          "actions.rest[1].confirmation.okLabel": "app.observability.components.scale-zero",
+          "actions.rest[1].confirmation.title": "app.observability.components.scale-zero-confirm-title",
+          "actions.rest[1].successMessage": "app.observability.component.scaled",
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
-          "rowActions[0].label": "app.observability.components.open"
+          "columns[5].title": "app.observability.columns.tier",
+          "columns[6].title": "app.observability.columns.feature",
+          "columns[7].title": "app.observability.columns.custom-values",
+          "rowActions[0].label": "app.observability.components.open",
+          "rowActions[1].label": "app.observability.component.restart",
+          "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[2].label": "app.observability.component.restart",
+          "rowActions[3].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[3].label": "app.observability.component.restart",
+          "rowActions[4].label": "app.observability.components.scale",
+          "rowActions[5].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[5].label": "app.observability.components.scale",
+          "rowActions[6].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[6].label": "app.observability.components.scale",
+          "rowActions[7].label": "app.observability.components.scale-zero",
+          "rowActions[8].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[8].label": "app.observability.components.scale-zero",
+          "rowActions[9].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[9].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
           "columns[1].title": "app.observability.columns.service",
           "columns[2].title": "app.observability.columns.level",
           "columns[3].title": "app.observability.columns.message"
+        },
+        "Table/obs-recon-table": {
+          "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-slo-latency": {
           "columns[0].title": "app.observability.columns.objective",
@@ -331,14 +479,8 @@
           "columns[3].title": "app.observability.columns.duration",
           "columns[4].title": "app.observability.columns.user",
           "columns[5].title": "app.observability.columns.status",
-          "columns[6].title": "app.observability.columns.trace"
-        },
-        "Table/platform-pins": {
-          "columns[0].title": "app.observability.columns.component",
-          "columns[1].title": "app.observability.columns.pinned-version",
-          "columns[2].title": "app.observability.columns.tier",
-          "columns[3].title": "app.observability.columns.feature",
-          "columns[4].title": "app.observability.columns.custom-values"
+          "columns[6].title": "app.observability.columns.trace",
+          "rowActions[0].label": "app.observability.open.trace-row"
         },
         "Tabs/obs-main": {
           "items[0].label": "app.observability.tabs.reconciliation",
@@ -353,7 +495,32 @@
     },
     {
       "emitted": {
+        "Button/component-detail-restart actions": [
+          "app.observability.component.restart",
+          "app.observability.component.restart-confirm-title-here",
+          "app.observability.components.restart-confirm-message"
+        ],
         "RESTAction/obs-components": [
+          "app.observability.components-card.drift",
+          "app.observability.components-card.ready",
+          "app.observability.components-card.replicas",
+          "app.observability.components-card.scaled",
+          "app.observability.components-card.waiting",
+          "app.observability.components-chip.all",
+          "app.observability.components-chip.not-ready",
+          "app.observability.components-chip.ready",
+          "app.observability.components-chip.scaled",
+          "app.observability.components-state.not-ready",
+          "app.observability.components-state.ready",
+          "app.observability.components-state.scaled",
+          "app.observability.components-tile.deployments",
+          "app.observability.components-tile.deployments-detail",
+          "app.observability.components-tile.not-ready",
+          "app.observability.components-tile.not-ready-detail",
+          "app.observability.components-tile.ready",
+          "app.observability.components-tile.ready-detail",
+          "app.observability.components-tile.scaled",
+          "app.observability.components-tile.scaled-detail",
           "app.observability.health.components-not-ready",
           "app.observability.health.components-ok",
           "app.observability.health.components-title",
@@ -363,12 +530,49 @@
           "app.observability.health.errors-none",
           "app.observability.health.errors-title",
           "app.observability.health.errors-top",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.observability.tel-tile.distinct",
+          "app.observability.tel-tile.distinct-detail",
+          "app.observability.tel-tile.lines",
+          "app.observability.tel-tile.services",
+          "app.observability.tel-tile.services-frequent",
+          "app.observability.tel-tile.services-matching",
+          "app.observability.tel-tile.window",
+          "app.observability.tel-tile.window-note",
+          "app.observability.tel-tile.window-range"
         ],
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-title",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.observability.recon-chip.all",
+          "app.observability.recon-chip.attention",
+          "app.observability.recon-chip.degraded",
+          "app.observability.recon-chip.drift",
+          "app.observability.recon-chip.not-ready",
+          "app.observability.recon-chip.overdue",
+          "app.observability.recon-chip.paused",
+          "app.observability.recon-chip.pending",
+          "app.observability.recon-chip.ready",
+          "app.observability.recon-chip.unknown",
+          "app.observability.recon-state.degraded",
+          "app.observability.recon-state.drift",
+          "app.observability.recon-state.not-ready",
+          "app.observability.recon-state.paused",
+          "app.observability.recon-state.pending",
+          "app.observability.recon-state.ready",
+          "app.observability.recon-state.unknown",
+          "app.observability.recon-tile.attention",
+          "app.observability.recon-tile.attention-none",
+          "app.observability.recon-tile.compositions",
+          "app.observability.recon-tile.healthy",
+          "app.observability.recon-tile.healthy-detail",
+          "app.observability.recon-tile.overdue",
+          "app.observability.recon-tile.overdue-none",
+          "app.observability.recon-tile.overdue-some",
+          "app.observability.recon-tile.pending",
+          "app.observability.recon-tile.pending-detail",
+          "app.observability.recon-tile.traces-unread"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -376,9 +580,27 @@
           "app.observability.health.availability-title",
           "app.observability.health.unread"
         ],
+        "RESTAction/obs-traces": [
+          "app.observability.health.unread",
+          "app.observability.traces-state-tag.error",
+          "app.observability.traces-state-tag.ok",
+          "app.observability.traces-state-tag.unset",
+          "app.observability.traces-tile.errors",
+          "app.observability.traces-tile.errors-detail",
+          "app.observability.traces-tile.refused",
+          "app.observability.traces-tile.services",
+          "app.observability.traces-tile.services-none",
+          "app.observability.traces-tile.spans",
+          "app.observability.traces-tile.spans-newest",
+          "app.observability.traces-tile.spans-range",
+          "app.observability.traces-tile.users",
+          "app.observability.traces-tile.users-detail"
+        ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
-          "app.observability.drift.sync"
+          "app.observability.drift.sync",
+          "app.observability.pins.custom-no",
+          "app.observability.pins.custom-yes"
         ]
       },
       "fields": {
@@ -390,6 +612,7 @@
           "label": "app.observability.ask-agentiko.label"
         },
         "Button/component-detail-restart": {
+          "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },
         "Button/obs-console-link": {
@@ -435,7 +658,8 @@
           "title": "app.observability.by-state.title"
         },
         "Card/obs-components-list-card": {
-          "title": "app.observability.components.title"
+          "title": "app.observability.components.title",
+          "tooltip": "app.observability.pins.how-to-change"
         },
         "Card/obs-components-readiness-card": {
           "title": "app.observability.components.readiness"
@@ -717,6 +941,9 @@
         "Paragraph/obs-limit-label": {
           "text": "app.observability.limit.label"
         },
+        "Paragraph/obs-pins-unread": {
+          "text": "app.observability.pins.unread"
+        },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
         },
@@ -740,12 +967,6 @@
         },
         "Paragraph/obs-sec-logs-desc": {
           "text": "app.observability.logs.description"
-        },
-        "Paragraph/obs-sec-pins-desc": {
-          "text": "app.observability.pins.description"
-        },
-        "Paragraph/obs-sec-pins-label": {
-          "text": "app.observability.pins.label"
         },
         "Paragraph/obs-sec-traces-desc": {
           "text": "app.observability.traces.description"
@@ -776,6 +997,25 @@
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"
         },
+        "PieChart/obs-components-by-state": {
+          "legendLabels[0].label": "app.observability.components-chip.ready",
+          "legendLabels[1].label": "app.observability.components-chip.not-ready",
+          "legendLabels[2].label": "app.observability.components-chip.scaled"
+        },
+        "PieChart/obs-recon-by-state": {
+          "legendLabels[0].label": "app.observability.recon-chip.not-ready",
+          "legendLabels[1].label": "app.observability.recon-chip.degraded",
+          "legendLabels[2].label": "app.observability.recon-chip.drift",
+          "legendLabels[3].label": "app.observability.recon-chip.paused",
+          "legendLabels[4].label": "app.observability.recon-chip.unknown",
+          "legendLabels[5].label": "app.observability.recon-chip.pending",
+          "legendLabels[6].label": "app.observability.recon-chip.ready"
+        },
+        "PieChart/obs-traces-by-status": {
+          "legendLabels[0].label": "app.observability.traces-state-tag.error",
+          "legendLabels[1].label": "app.observability.traces-state-tag.ok",
+          "legendLabels[2].label": "app.observability.traces-state-tag.unset"
+        },
         "Result/obs-latency-controller-message": {
           "subTitle": [
             "app.observability.latency-controller.message-failed-denied",
@@ -790,8 +1030,28 @@
             "app.observability.latency-controller.title-untagged"
           ]
         },
+        "Segmented/obs-components-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
         "Segmented/obs-range": {
           "ariaLabel": "app.observability.range.label"
+        },
+        "Segmented/obs-recon-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-tel-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
+        },
+        "Segmented/obs-traces-view": {
+          "ariaLabel": "app.observability.view.aria",
+          "options[0].label": "app.observability.view.summary",
+          "options[1].label": "app.observability.view.full-list"
         },
         "Statistic/obs-perf-p50": {
           "title": "app.observability.perf.p50"
@@ -835,12 +1095,39 @@
           "columns[5].title": "app.observability.columns.image"
         },
         "Table/obs-components": {
+          "actions.openModal[0].title": "app.observability.components.scale-title",
+          "actions.rest[0].confirmation.message": "app.observability.components.restart-confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.observability.component.restart",
+          "actions.rest[0].confirmation.title": "app.observability.components.restart-confirm-title",
+          "actions.rest[0].successMessage": "app.observability.component.restarted",
+          "actions.rest[1].confirmation.message": "app.observability.components.scale-zero-confirm-message",
+          "actions.rest[1].confirmation.okLabel": "app.observability.components.scale-zero",
+          "actions.rest[1].confirmation.title": "app.observability.components.scale-zero-confirm-title",
+          "actions.rest[1].successMessage": "app.observability.component.scaled",
           "columns[0].title": "app.observability.columns.component",
           "columns[1].title": "app.observability.columns.ready",
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
-          "rowActions[0].label": "app.observability.components.open"
+          "columns[5].title": "app.observability.columns.tier",
+          "columns[6].title": "app.observability.columns.feature",
+          "columns[7].title": "app.observability.columns.custom-values",
+          "rowActions[0].label": "app.observability.components.open",
+          "rowActions[1].label": "app.observability.component.restart",
+          "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[2].label": "app.observability.component.restart",
+          "rowActions[3].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[3].label": "app.observability.component.restart",
+          "rowActions[4].label": "app.observability.components.scale",
+          "rowActions[5].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[5].label": "app.observability.components.scale",
+          "rowActions[6].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[6].label": "app.observability.components.scale",
+          "rowActions[7].label": "app.observability.components.scale-zero",
+          "rowActions[8].disabledReason": "app.observability.components.no-patch-denied",
+          "rowActions[8].label": "app.observability.components.scale-zero",
+          "rowActions[9].disabledReason": "app.observability.components.no-patch-unknown",
+          "rowActions[9].label": "app.observability.components.scale-zero"
         },
         "Table/obs-log-stream": {
           "columns[0].title": "app.observability.columns.time",
@@ -848,12 +1135,16 @@
           "columns[2].title": "app.observability.columns.level",
           "columns[3].title": "app.observability.columns.message"
         },
+        "Table/obs-recon-table": {
+          "rowActions[0].label": "app.observability.open.composition-row"
+        },
         "Table/obs-reconcile-by-composition": {
           "columns[0].title": "app.observability.columns.composition",
           "columns[1].title": "app.observability.columns.type",
           "columns[2].title": "app.observability.columns.reconciles",
           "columns[3].title": "app.observability.columns.p95",
-          "columns[4].title": "app.observability.columns.avg"
+          "columns[4].title": "app.observability.columns.avg",
+          "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-reconcile-by-controller": {
           "columns[0].title": "app.observability.columns.controller",
@@ -875,14 +1166,8 @@
           "columns[3].title": "app.observability.columns.duration",
           "columns[4].title": "app.observability.columns.user",
           "columns[5].title": "app.observability.columns.status",
-          "columns[6].title": "app.observability.columns.trace"
-        },
-        "Table/platform-pins": {
-          "columns[0].title": "app.observability.columns.component",
-          "columns[1].title": "app.observability.columns.pinned-version",
-          "columns[2].title": "app.observability.columns.tier",
-          "columns[3].title": "app.observability.columns.feature",
-          "columns[4].title": "app.observability.columns.custom-values"
+          "columns[6].title": "app.observability.columns.trace",
+          "rowActions[0].label": "app.observability.open.trace-row"
         },
         "Table/sp-fallthrough-reasons": {
           "columns[0].title": "app.observability.columns.reason",

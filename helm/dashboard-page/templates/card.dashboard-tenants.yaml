@@ -13,7 +13,7 @@
      and orange when ANY one of the tenant's Namespaces has passed 90% of its limit, red when one is at it (the card's info tooltip says so). A resource with no
      quota, or whose quota could not be read, is plain muted text: there is nothing to fill a bar to.
      THE SELECTED ROW is the tenant whose Namespaces are exactly the picker's ?projects= (`rowSelectedKey`, frontend 1.8.181). */}}
-kind: Card
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: dashboard-tenants-body
@@ -26,7 +26,8 @@ spec:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
   widgetData:
-    variant: borderless
+    vertical: true
+    gap: small
     allowedResources:
     - tables
     - buttons
@@ -96,7 +97,8 @@ spec:
     - valueKey: paused
       title: Paused
       titleKey: app.dashboard.tenants.column-paused
-    {{/* CPU and Memory have a width of their own: the table shares what the sized columns leave among the text columns by
+    {{/* A quota column no tenant has a reading for (every cell a dash) is not drawn: the template below keeps only the quota columns that have a value.
+         CPU and Memory have a width of their own: the table shares what the sized columns leave among the text columns by
          what their cells ask for, a meter asks for almost nothing (its reading is `label`, not the value), and the Tenant column
          took nearly all the room, squeezing the readings to "12.3" and "19.4 o". */}}
     - valueKey: cpu
@@ -109,6 +111,21 @@ spec:
       width: 176
     dataSource: []
   widgetDataTemplate:
+  - forPath: columns
+    expression: >-
+      ${ (.rows // []) as $rows
+         | def has($k): any($rows[]; (.[$k].state // "") as $st | $st == "used" or $st == "zero" or $st == "unreadable");
+         def some($k): any($rows[]; (.[$k] // 0) > 0);
+         [ { valueKey: "tenant", title: "Tenant", titleKey: "app.dashboard.tenants.column-tenant" },
+           { valueKey: "ok", title: "OK", titleKey: "app.dashboard.tenants.column-ok" },
+           { valueKey: "warning", title: "Warning", titleKey: "app.dashboard.tenants.column-warning" },
+           { valueKey: "critical", title: "Critical", titleKey: "app.dashboard.tenants.column-critical" },
+           { valueKey: "unknown", title: "Unknown", titleKey: "app.dashboard.tenants.column-unknown" },
+           { valueKey: "paused", title: "Paused", titleKey: "app.dashboard.tenants.column-paused" } ]
+         | map(select(.valueKey == "tenant" or .valueKey == "ok" or some(.valueKey)))
+         | map(if .valueKey == "tenant" then . else . + { minWidth: 110 } end)
+         + (if has("cpu") then [ { valueKey: "cpu", title: "CPU (cores)", titleKey: "app.dashboard.tenants.column-cpu", width: 176 } ] else [] end)
+         + (if has("memory") then [ { valueKey: "memory", title: "Memory (GiB)", titleKey: "app.dashboard.tenants.column-memory", width: 176 } ] else [] end) }
   - forPath: dataSource
     expression: >-
       ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }
@@ -238,12 +255,12 @@ spec:
     titleKey: app.dashboard.tenants.title
     titleVariant: eyebrow
     variant: outlined
-    extra: "Tenants · quota now, not over time"
+    extra: "Tenants"
     extraKey: app.dashboard.tenants.summary
-    tooltip: "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces: orange when any one of them has passed 90%, red when a tenant is at its limit. Tenants only: other Namespaces are in the totals above."
+    tooltip: "Sorted by Critical, then Warning. Counts are the tenant’s compositions; paused ones are counted apart. Quota is the tightest ResourceQuota on each resource, summed over the tenant’s Namespaces: orange when any one of them has passed 90%, red when a tenant is at its limit. Tenants only: other Namespaces are in the totals above. Quota is a reading of now, not over time."
     tooltipKey: app.dashboard.tenants.footnote
     allowedResources:
-    - cards
+    - flexes
     items:
     - resourceRefId: dashboard-tenants-body
   widgetDataTemplate:
@@ -255,5 +272,5 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-tenants-body
       namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: flexes
       verb: GET
