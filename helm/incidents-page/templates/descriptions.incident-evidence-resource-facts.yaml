@@ -1,0 +1,25 @@
+{{/* The single resource the analysis read, as a facts line (Name, Type, Namespace) in the same look as the other detail facts: a
+     one-row table would spread three short values over the whole card. With two or more resources the evidence stays a table
+     (incident-evidence-resources); incident-evidence picks one by sections.evidenceResourceFacts. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-evidence-resource-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 3
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ .resourceFacts // [] }'
+  resourcesRefs:
+    items: []

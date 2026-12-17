@@ -1,0 +1,95 @@
+{{/* Change an existing grant (SET-3): patches the Role the grant created, in place, instead of the
+     "revoke it first and re-grant" the grant form's 409 asks for. The RoleBinding (who) is untouched;
+     only the Role's rules change. The Role is named by the RESTAction's own read of the live objects
+     (.current), never re-derived. The preset fields are the grant form's, so the two never offer
+     different choices. A merge-patch replaces the whole `rules` array, which is what a preset is. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-change
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "patch-role"
+    krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-grants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    propertiesToHide: [roleName, roleNamespace]
+    stringSchema: |-
+      {"type":"object","required":["preset"],"properties":{"preset":{"type":"string","title":"Capability preset","titleKey":"app.settings.access-grant-fields.preset-title","enum":["viewer","operator","editor","custom"],"oneOf":[{"const":"viewer","title":"viewer","titleKey":"app.settings.access-grant-fields.preset-viewer-title","description":"Read compositions and blueprints in this namespace. Nothing can be changed.","descriptionKey":"app.settings.access-grant-fields.preset-viewer-description"},{"const":"operator","title":"operator","titleKey":"app.settings.access-grant-fields.preset-operator-title","description":"Everything viewer can do, and create and update compositions. Nothing can be deleted.","descriptionKey":"app.settings.access-grant-fields.preset-operator-description"},{"const":"editor","title":"editor","titleKey":"app.settings.access-grant-fields.preset-editor-title","description":"Every action on compositions and blueprints in this namespace, deleting included.","descriptionKey":"app.settings.access-grant-fields.preset-editor-description"},{"const":"custom","title":"custom","titleKey":"app.settings.access-grant-fields.preset-custom-title","description":"Choose the API groups, resources and verbs yourself.","descriptionKey":"app.settings.access-grant-fields.preset-custom-description"}],"default":"viewer"},"apiGroups":{"type":"array","title":"API groups","titleKey":"app.settings.access-grant-fields.api-groups-title","description":"For example composition.krateo.io; an empty string means the core group","descriptionKey":"app.settings.access-grant-fields.api-groups-description","items":{"type":"string"}},"resources":{"type":"array","title":"Resources","titleKey":"app.settings.access-grant-fields.resources-title","description":"Resource plurals, for example compositiondefinitions","descriptionKey":"app.settings.access-grant-fields.resources-description","items":{"type":"string"}},"verbs":{"type":"array","title":"Verbs","titleKey":"app.settings.access-grant-fields.verbs-title","items":{"type":"string","enum":["get","list","watch","create","update","patch","delete"]}},"roleName":{"type":"string"},"roleNamespace":{"type":"string"}}}
+    displayingDependencies:
+      - name: apiGroups
+        dependsOn:
+          name: preset
+          conditionType: value
+          value:
+            type: string
+            stringValue: custom
+      - name: resources
+        dependsOn:
+          name: preset
+          conditionType: value
+          value:
+            type: string
+            stringValue: custom
+      - name: verbs
+        dependsOn:
+          name: preset
+          conditionType: value
+          value:
+            type: string
+            stringValue: custom
+    buttonConfig:
+      primary:
+        label: Save change
+        labelKey: app.settings.access-change.submit
+      secondary:
+        label: Cancel
+        labelKey: app.settings.user-create.cancel
+        navigateTo: /settings
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: patch-role
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          confirmation:
+            title: Change this access?
+            titleKey: app.settings.access-change.confirm-title
+            message: The person's permissions in this namespace are replaced by the preset you chose. It takes effect within a few seconds. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.access-change.confirm-message
+            okLabel: Save change
+            okLabelKey: app.settings.access-change.submit
+          successMessage: Access changed. It takes effect within a few seconds.
+          successMessageKey: app.settings.access-change.success
+          errorMessage: The access could not be changed. It may have been revoked or changed elsewhere; open the person's page again and retry.
+          errorMessageKey: app.settings.access-change.error
+          loading:
+            display: true
+          ops:
+            - resourceRefId: patch-role
+              payload:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: Role
+              payloadToOverride:
+                - { name: metadata.name,      value: '${ .json.roleName }' }
+                - { name: metadata.namespace, value: '${ .json.roleNamespace }' }
+                - name: rules
+                  value: '${ if .json.preset == "viewer" then [{"apiGroups":["composition.krateo.io","core.krateo.io"],"resources":["*"],"verbs":["get","list","watch"]}] elif .json.preset == "operator" then [{"apiGroups":["composition.krateo.io"],"resources":["*"],"verbs":["get","list","watch","create","update","patch"]},{"apiGroups":["core.krateo.io"],"resources":["*"],"verbs":["get","list","watch"]}] elif .json.preset == "editor" then [{"apiGroups":["composition.krateo.io","core.krateo.io"],"resources":["*"],"verbs":["*"]}] else [{"apiGroups":(.json.apiGroups // []),"resources":(.json.resources // []),"verbs":(.json.verbs // [])}] end }'
+  widgetDataTemplate:
+    - forPath: initialValues
+      expression: '${ { roleName: (.current.roleName // ""), roleNamespace: (.current.namespace // ""), preset: (.currentPreset // "viewer") } }'
+  resourcesRefs:
+    items:
+      - id: patch-role
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: roles
+        name: select-a-role
+        verb: PATCH

@@ -9,6 +9,19 @@
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ],
     "RESTAction/blueprint-onboard-state": [
+      "app.blueprint-onboarding.contract.note-generic",
+      "app.blueprint-onboarding.contract.note-other",
+      "app.blueprint-onboarding.contract.opt-in",
+      "app.blueprint-onboarding.contract.state-none",
+      "app.blueprint-onboarding.contract.state-other",
+      "app.blueprint-onboarding.contract.state-v2",
+      "app.blueprint-onboarding.contract.state-v2-unproven",
+      "app.blueprint-onboarding.contract.switch-off",
+      "app.blueprint-onboarding.sandbox.cleaning-up-for",
+      "app.blueprint-onboarding.sandbox.in-phase",
+      "app.blueprint-onboarding.sandbox.status-installing",
+      "app.blueprint-onboarding.sandbox.status-running",
+      "app.blueprint-onboarding.sandbox.status-testing",
       "app.blueprint-onboarding.start.crit-sandbox",
       "app.blueprint-onboarding.start.crit-sandbox-detail",
       "app.blueprint-onboarding.start.crit-second",
@@ -22,21 +35,15 @@
     ],
     "Steps/blueprint-onboard-rail items": [
       "app.blueprint-onboarding.approve.title",
-      "app.blueprint-onboarding.rail.approve-description",
       "app.blueprint-onboarding.rail.expose",
-      "app.blueprint-onboarding.rail.expose-description",
       "app.blueprint-onboarding.rail.register",
-      "app.blueprint-onboarding.rail.register-description",
       "app.blueprint-onboarding.rail.register-failed",
-      "app.blueprint-onboarding.rail.register-input",
-      "app.blueprint-onboarding.rail.sandbox-description",
       "app.blueprint-onboarding.rail.step-1",
       "app.blueprint-onboarding.rail.step-2",
       "app.blueprint-onboarding.rail.step-3",
       "app.blueprint-onboarding.rail.step-4",
       "app.blueprint-onboarding.rail.step-5",
       "app.blueprint-onboarding.rail.validate",
-      "app.blueprint-onboarding.rail.validate-description",
       "app.blueprint-onboarding.sandbox.title"
     ]
   },
@@ -49,6 +56,8 @@
       "title": "app.blueprint-onboarding.approve.alert-title"
     },
     "Alert/blueprint-approve-done": {
+      "description": "app.blueprint-onboarding.approve.done-description",
+      "tag": "app.blueprint-onboarding.approve.level",
       "title": "app.blueprint-onboarding.approve.approved"
     },
     "Alert/blueprint-approve-gate": {
@@ -60,15 +69,20 @@
     "Alert/blueprint-expose-gone": {
       "title": "app.blueprint-onboarding.expose.gone-title"
     },
+    "Alert/blueprint-expose-level": {
+      "description": [
+        "app.blueprint-onboarding.expose.level-description",
+        "app.blueprint-onboarding.expose.level-description-by"
+      ],
+      "tag": "app.blueprint-onboarding.expose.level-title",
+      "title": "app.blueprint-onboarding.expose.level-title"
+    },
     "Alert/blueprint-expose-why": {
       "title": "app.blueprint-onboarding.expose.why-title"
     },
     "Alert/blueprint-expose-withdraw-note": {
       "description": "app.blueprint-onboarding.expose.withdraw-description",
       "title": "app.blueprint-onboarding.expose.withdraw-title"
-    },
-    "Alert/blueprint-onboard-registered": {
-      "title": "app.blueprint-onboarding.register.registered"
     },
     "Alert/blueprint-sandbox-failed": {
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
@@ -94,6 +108,20 @@
     "Alert/blueprint-start-read-failed": {
       "title": "app.blueprint-onboarding.start.read-failed"
     },
+    "Alert/blueprint-validate-sandbox": {
+      "description": [
+        "app.blueprint-onboarding.validate.sandbox-needed",
+        "app.blueprint-onboarding.validate.sandbox-not-a-map",
+        "app.blueprint-onboarding.validate.sandbox-not-yaml",
+        "app.blueprint-onboarding.validate.sandbox-oversize"
+      ],
+      "title": [
+        "app.blueprint-onboarding.validate.sandbox-needed-title",
+        "app.blueprint-onboarding.validate.sandbox-not-a-map-title",
+        "app.blueprint-onboarding.validate.sandbox-not-yaml-title",
+        "app.blueprint-onboarding.validate.sandbox-oversize-title"
+      ]
+    },
     "Button/blueprint-approve-again": {
       "label": "app.blueprint-onboarding.approve.check-again"
     },
@@ -105,6 +133,12 @@
     },
     "Button/blueprint-approve-go-sandbox": {
       "label": "app.blueprint-onboarding.approve.go-sandbox"
+    },
+    "Button/blueprint-contract-disabled": {
+      "label": "app.blueprint-onboarding.contract.opt-in"
+    },
+    "Button/blueprint-contract-disabled-off": {
+      "label": "app.blueprint-onboarding.contract.switch-off"
     },
     "Button/blueprint-contract-off": {
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.switch-off",
@@ -221,6 +255,15 @@
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
     },
+    "Paragraph/blueprint-contract-note": {
+      "text": [
+        "app.blueprint-onboarding.contract.note-generic",
+        "app.blueprint-onboarding.contract.note-other"
+      ]
+    },
+    "Paragraph/blueprint-onboard-registered": {
+      "text": "app.blueprint-onboarding.register.pinned-next"
+    },
     "Paragraph/blueprint-start-gives-note": {
       "text": "app.blueprint-onboarding.start.gives-note"
     },
@@ -228,19 +271,14 @@
       "text": "app.blueprint-onboarding.start.register-title"
     },
     "Steps/blueprint-onboard-rail": {
-      "items[0].description": "app.blueprint-onboarding.rail.register-description",
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",
       "items[0].title": "app.blueprint-onboarding.rail.register",
-      "items[1].description": "app.blueprint-onboarding.rail.validate-description",
       "items[1].eyebrow": "app.blueprint-onboarding.rail.step-2",
       "items[1].title": "app.blueprint-onboarding.rail.validate",
-      "items[2].description": "app.blueprint-onboarding.rail.sandbox-description",
       "items[2].eyebrow": "app.blueprint-onboarding.rail.step-3",
       "items[2].title": "app.blueprint-onboarding.sandbox.title",
-      "items[3].description": "app.blueprint-onboarding.rail.approve-description",
       "items[3].eyebrow": "app.blueprint-onboarding.rail.step-4",
       "items[3].title": "app.blueprint-onboarding.approve.title",
-      "items[4].description": "app.blueprint-onboarding.rail.expose-description",
       "items[4].eyebrow": "app.blueprint-onboarding.rail.step-5",
       "items[4].title": "app.blueprint-onboarding.rail.expose"
     }

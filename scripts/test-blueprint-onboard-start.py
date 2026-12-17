@@ -130,8 +130,12 @@ def main():
     check('validate: the same archive digest is valid, a changed one is "moved"', (validating('sha256:' + HEX), validating('sha256:' + 'cd' * 32)), ('valid', 'moved'))
     reg_rec = jq(ra['spec']['filter'], {'name': 'web', 'username': 'a', 'record': rec})
     check('a registered repo record shows its archive digest where the OCI digest shows', reg_rec['pin'], {'url': URL, 'version': '1.0.0', 'digest': 'sha256:' + HEX})
+    vi = stages['validateInspect']['dependsOn']['iterator']
     vs = stages['validate']['dependsOn']['iterator']
-    check('the pinned repo chart is rendered with its repo base and chart name for step 2', json.loads(jq(stages['validate']['payload'][2:-1], jq(vs, {'step': 'validate', 'record': {'data': {'chart.url': URL, 'chart.version': '1.0.0'}}})[0])), {'chart': {'url': 'https://charts.example/blueprints', 'repo': 'web', 'version': '1.0.0'}})
+    base = {'step': 'validate', 'record': {'data': {'chart.url': URL, 'chart.version': '1.0.0'}}}
+    repo_chart = {'url': 'https://charts.example/blueprints', 'repo': 'web', 'version': '1.0.0'}
+    check('the pinned repo chart is inspected with its repo base and chart name for step 2', json.loads(jq(stages['validateInspect']['payload'][2:-1], jq(vi, base)[0])), {'chart': repo_chart})
+    check('the pinned repo chart is rendered with its repo base and chart name, and the sandbox values, for step 2', json.loads(jq(stages['validate']['payload'][2:-1], jq(vs, {**base, 'validateInspect': {'sandboxValuesStatus': 'none'}})[0])), {'chart': repo_chart, 'values': {}})
     fm = docs[('Form', 'blueprint-register-form')]
     def record_data(pin):
         s = jq(expr(fm, 'actions.rest[0].payloadToOverride[0].value'), {'pin': pin, 'username': 'a'})
