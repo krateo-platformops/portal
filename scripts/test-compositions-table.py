@@ -399,6 +399,10 @@ check('the NotReady reason line is its first clause, short enough for a narrow c
 _cols = {c['valueKey']: c for c in table['spec']['widgetData']['columns']}
 check('the Status column is sized to its content, with no width of its own', (_cols['status'].get('sizeToContent'), _cols['status'].get('width')), (True, None))
 check('the Name column is pinned to the left edge', _cols['name'].get('fixed'), 'left')
+# Every column but Name is as wide as its widest cell and header measure in the viewer's language (the rule of the Settings users table), so no
+# column holds slack while another truncates: Name is the one flexible column and takes what is left, truncating with the tooltip.
+check('every column but Name is sized to its content, Name alone is flexible', {k: bool(c.get('sizeToContent')) for k, c in _cols.items()},
+      {'name': False, 'status': True, 'kind': True, 'ns': True, 'cluster': True, 'coverage': True, 'reconcile': True, 'age': True})
 check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
