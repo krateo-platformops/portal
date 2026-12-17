@@ -64,8 +64,8 @@ spec:
     - valueKey: cluster
       title: Cluster
       titleKey: app.compositions.table.column-cluster
-      minWidth: 80
-      sizeToContent: true
+      minWidth: 110
+      wrap: true
     - valueKey: coverage
       title: Coverage
       titleKey: app.compositions.table.column-coverage
@@ -90,7 +90,7 @@ spec:
   {{/* THE COLUMNS, computed so the Coverage column exists only when some row of the list has a reading to show (it is blank on a fully-read composition by design, so a
        column of dashes on every row is empty space). The static `columns` above are the same list with Coverage in, the fallback. */}}
   - forPath: columns
-    expression: '${ [ {valueKey:"name",title:"Name",titleKey:"app.compositions.table.column-name",minWidth:70,fixed:"left"}, {valueKey:"status",title:"Status",titleKey:"app.compositions.status.title",sizeToContent:true}, {valueKey:"kind",title:"Type",titleKey:"app.compositions.table.column-type",minWidth:70,sizeToContent:true}, {valueKey:"ns",title:"Namespace",titleKey:"app.compositions.table.column-namespace",minWidth:96,sizeToContent:true}, {valueKey:"cluster",title:"Cluster",titleKey:"app.compositions.table.column-cluster",minWidth:80,sizeToContent:true}, (if ((.filtered // []) | any((.coverage // "") != "")) then {valueKey:"coverage",title:"Coverage",titleKey:"app.compositions.table.column-coverage",minWidth:96,sizeToContent:true} else empty end), {valueKey:"reconcile",title:"Reconcile",titleKey:"app.compositions.reconcile.title",minWidth:100,sizeToContent:true}, {valueKey:"age",title:"Created",titleKey:"app.compositions.table.column-created",minWidth:100,sizeToContent:true} ] }'
+    expression: '${ [ {valueKey:"name",title:"Name",titleKey:"app.compositions.table.column-name",minWidth:70,fixed:"left"}, {valueKey:"status",title:"Status",titleKey:"app.compositions.status.title",sizeToContent:true}, {valueKey:"kind",title:"Type",titleKey:"app.compositions.table.column-type",minWidth:70,sizeToContent:true}, {valueKey:"ns",title:"Namespace",titleKey:"app.compositions.table.column-namespace",minWidth:96,sizeToContent:true}, {valueKey:"cluster",title:"Cluster",titleKey:"app.compositions.table.column-cluster",minWidth:110,wrap:true}, (if ((.filtered // []) | any((.coverage // "") != "")) then {valueKey:"coverage",title:"Coverage",titleKey:"app.compositions.table.column-coverage",minWidth:96,sizeToContent:true} else empty end), {valueKey:"reconcile",title:"Reconcile",titleKey:"app.compositions.reconcile.title",minWidth:100,sizeToContent:true}, {valueKey:"age",title:"Created",titleKey:"app.compositions.table.column-created",minWidth:100,sizeToContent:true} ] }'
   {{/* Rows come from `.filtered` (compositions-list applies the toolbar's status + time */}}
   {{/* filters server-side via ?status/?range/?from/?to); `.list` stays the dashboard's */}}
   {{/* full set. */}}
