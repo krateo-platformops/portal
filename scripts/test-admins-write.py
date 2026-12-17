@@ -69,16 +69,26 @@ def check(docs, derived, nsderived):
     f += check_rules(cr, 'ClusterRole') + check_rules(nr, 'Role')
     if any(r['resources'] == ['configmaps'] or 'deployments' in r['resources'] for r in cr):
         f.append('ConfigMap/Deployment writes belong in the krateo-system Role, never the ClusterRole')
+    for rules, what in ((cr, 'ClusterRole'), (nr, 'Role')):
+        if any(set(r['resources']) & {'jobs', 'cronjobs', 'pods', 'statefulsets', 'daemonsets', 'replicasets'} and set(r['verbs']) & {'create', 'patch', 'update', 'delete'} for r in rules):
+            f.append(f'{what}: no rule of this chart may give create, patch, update or delete on jobs, cronjobs, pods, statefulsets, daemonsets or replicasets')
     if cr != aw.rules(derived):
         f.append('ClusterRole rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')
     if nr != aw.rules(nsderived.get('krateo-system', {})):
         f.append('Role rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')
+    for v in ('create', 'patch', 'delete'):
+        if not aw.allows(cr, 'marketplace.krateo.io', 'marketplaceregistries', v):
+            f.append(f'the registries page needs {v} on marketplaceregistries')
+    if any(r['resources'] == ['marketplaceregistries'] and r.get('resourceNames') for r in cr):
+        f.append('marketplaceregistries rule must not be limited by resourceNames (a new registry has no name yet)')
     if not aw.allows(cr, 'authorization.k8s.io', 'subjectaccessreviews', 'create'):
         f.append('the access preview needs create on subjectaccessreviews')
     if not any('secrets' in r['resources'] for r in cr):
-        f.append('no Secret create rule although two actions create a Secret')
+        f.append('no Secret create rule in the ClusterRole although the controller builder creates a Secret in a namespace chosen at click time')
+    if not any('secrets' in r['resources'] for r in nr):
+        f.append('no Secret create rule in the krateo-system Role although user-create creates its Secret there')
     return f
 
 

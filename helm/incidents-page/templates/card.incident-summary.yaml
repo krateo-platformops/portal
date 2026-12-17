@@ -16,9 +16,6 @@ spec:
     titleKey: app.incidents.view.summary
     titleVariant: eyebrow
     variant: outlined
-    icon:
-      name: fa-clipboard-list
-      color: cyan
     items:
     - resourceRefId: incident-summary-desc
   resourcesRefs:

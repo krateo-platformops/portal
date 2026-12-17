@@ -1,0 +1,20 @@
+{{/* The last failed install attempt, the chart’s own words, once the install is InstallFailing (_install-recovery.tpl). The Status card lists it only then. */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-install-error
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    markdown: ""
+  widgetDataTemplate:
+    - forPath: markdown
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installErrorLine | verbatimBlock }'
+  resourcesRefs:
+    items: []

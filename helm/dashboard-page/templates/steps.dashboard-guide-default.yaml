@@ -1,0 +1,27 @@
+{{/* The default guide's four steps (portal.guideSteps, P3), drawn as the Create composition wizard's header is: the steps as columns, each
+     under a bar coloured by its state, with who acts (who, whoKey: the widget writes "Step N", "Now" and the tick itself). Every text is a catalog message with its English beside it. A
+     step is Done only when what it says has happened; the platform's step reads "Usually 1-3 minutes", a hint, never a measured time. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide-default-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: bars
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ (.defaultGuide.items // [])[] | { who: .who, whoKey: .whoKey, title: .title, titleKey: .titleKey, description: .description, descriptionKey: .descriptionKey, status: .status } ] }'
+  - forPath: current
+    expression: '${ ((.defaultGuide.items // []) | to_entries | map(select(.value.status != "finish")) | .[0].key) // ((.defaultGuide.items // []) | length) }'
+  resourcesRefs:
+    items: []

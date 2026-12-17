@@ -1,0 +1,34 @@
+{{/* "YOUR COMPOSITIONS", the first five (restaction.dashboard-returning): a row each, the name and its kind on the left, its status as the list's own tag and when it was created on the right, a click opening the composition. A LIST, not a table, so it reads the same at any width: on a phone the rows stack and nothing is cut off at the right (a four-column table scrolled sideways and lost "Created"). */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Listy
+metadata:
+  name: dashboard-returning-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: true
+    itemTemplate:
+      primaryText: '{name}'
+      subPrimaryText: '{kind}'
+      subPrimaryTextMono: true
+      secondaryText: '{label}'
+      secondaryTextAsTag: true
+      subSecondaryText: '{when}'
+      color:
+        value: '{color}'
+        default: gray
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.rows // [])[] | { name: .name, kind: .kind, route: .route, color: .status.color, label: .status.label, labelKey: .status.key, labelParams: (.status.params // {}), when: (if (.ts // "") == "" then "" else "{moment:" + .ts + "}" end) } ] }'
+  resourcesRefs:
+    items: []

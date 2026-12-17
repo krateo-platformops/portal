@@ -1,0 +1,134 @@
+{
+ "_source": "krateo-platformops/alert-provider helm/alert-provider-crds/templates/crd.alert.yaml at tag 0.2.94 (Alert, observability.krateo.io/v1alpha1), the spec schema with the descriptions left out",
+ "spec": {
+  "type": "object",
+  "required": [
+   "interval",
+   "threshold",
+   "thresholdType"
+  ],
+  "properties": {
+   "displayName": {
+    "type": "string"
+   },
+   "source": {
+    "type": "string",
+    "enum": [
+     "logs",
+     "traces"
+    ]
+   },
+   "where": {
+    "type": "string",
+    "default": ""
+   },
+   "metricRef": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   },
+   "aggregation": {
+    "type": "string",
+    "enum": [
+     "avg",
+     "max",
+     "min",
+     "sum",
+     "p95",
+     "increase"
+    ]
+   },
+   "value": {
+    "type": "string"
+   },
+   "labels": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string"
+    }
+   },
+   "ratio": {
+    "type": "object",
+    "properties": {
+     "labels": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "interval": {
+    "type": "string",
+    "enum": [
+     "1m",
+     "5m",
+     "15m",
+     "30m",
+     "1h",
+     "6h",
+     "12h",
+     "1d"
+    ],
+    "default": "5m"
+   },
+   "threshold": {
+    "type": "number"
+   },
+   "thresholdType": {
+    "type": "string",
+    "enum": [
+     "above",
+     "below",
+     "above_exclusive",
+     "below_or_equal",
+     "equal",
+     "not_equal",
+     "between",
+     "not_between"
+    ],
+    "default": "above"
+   },
+   "thresholdMax": {
+    "type": "number"
+   },
+   "runbook": {
+    "type": "string",
+    "maxLength": 3072
+   },
+   "groupBy": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 5,
+    "x-kubernetes-list-type": "set",
+    "items": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256,
+     "pattern": "^[A-Za-z0-9_./-]+$"
+    }
+   },
+   "severity": {
+    "type": "string",
+    "enum": [
+     "Critical",
+     "High",
+     "Medium",
+     "Low"
+    ]
+   },
+   "consecutiveWindows": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 60
+   }
+  }
+ }
+}
