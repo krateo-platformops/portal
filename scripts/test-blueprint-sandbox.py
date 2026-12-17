@@ -160,8 +160,8 @@ def main():
           (True, True, False, False))
     s = sb(sstate(req=request(), jb=job(), rollout=result('Failed', reason='install:not-ready:deployment/openstack-vm-api')))
     check('Failed: the reason VERBATIM, the sentence, the facts under the failed label', (s['kind'], al(s['alert']), s['reason'], s['facts']['items'][-1]['label']),
-          ('failed', {'type': 'error', 'text': 'openstack-vm 1.4.2 failed its sandbox test. The sandbox namespace was deleted when the result was written.'}, 'install:not-ready:deployment/openstack-vm-api', 'Digest tested'))
-    check('a pass says Tested digest, a failure Digest tested (as drawn)', (sb(sstate(req=request(), rollout=result('Passed')))['facts']['items'][-1]['label'],), ('Tested digest',))
+          ('failed', {'type': 'error', 'text': 'openstack-vm 1.4.2 failed its sandbox test. The sandbox namespace was deleted when the result was written.'}, 'install:not-ready:deployment/openstack-vm-api', 'Tested digest'))
+    check('a pass and a failure both say Tested digest (one key)', (sb(sstate(req=request(), rollout=result('Passed')))['facts']['items'][-1]['label'],), ('Tested digest',))
     check('a reason with a semicolon is kept whole, as recorded', sb(sstate(req=request(), rollout=result('Failed', reason='a;b')))['reason'], 'a;b')
     check('markup in a reason is text: it is carried as a string and never interpreted', sb(sstate(req=request(), rollout=result('Failed', reason='<b>x</b>')))['reason'], '<b>x</b>')
     s = sb(sstate(req=request(), jb=job(), rollout=result('Failed', reason='deadline-exceeded')))
@@ -288,7 +288,7 @@ def main():
     check('the failed alert: error, the reason in a labelled monospace box that is open', (tpl(fl, fs, 'type'), tpl(fl, fs, 'rows'), fl['spec']['widgetData']['rowsMonospace'], fl['spec']['widgetData']['rowsFold']),
           ('error', ['install:not-ready:deployment/openstack-vm-api'], True, {'label': 'Reason, as recorded', 'labelKey': 'app.blueprint-onboarding.sandbox.reason-label', 'open': True}))
     check('the gloss widget', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'text'), 'The blueprint was installed in the sandbox, but a workload did not become ready.')
-    check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Digest tested']))
+    check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Tested digest']))
     sends = tpl(DOCS[('Descriptions', 'blueprint-sandbox-sends')], sstate(), 'items')
     check('What Run sends: the request, its one key, and that the rest is the validated record\'s', [(i['label'], i['value']) for i in sends],
           [('Request', f'ConfigMap run-{NAME} in namespace {SANDBOX}'), ('Its one key', f'blueprint: {NAME}'), ('Everything else', 'version 1.4.2, digest sha256:7f3c…7f3c and values come from the validated record. The page sends nothing else.')])
