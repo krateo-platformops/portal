@@ -53,15 +53,20 @@ spec:
           - value: none
             label: None
             labelKey: app.settings.user-fields.group-option-none
+            description: Can sign in to the portal. No permissions on the cluster.
+            descriptionKey: app.settings.user-fields.group-option-none-description
           - value: devs
             label: Developer (devs)
             labelKey: app.settings.user-fields.group-option-devs
+            description: Can create compositions where the devs group is allowed to.
+            descriptionKey: app.settings.user-fields.group-option-devs-description
           - value: admins
             label: Administrator (admins)
             labelKey: app.settings.user-fields.group-option-admins
+            description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.
     schema:
       type: object
-      required: [username, displayName, password]
+      required: [username, displayName, password, group]
       properties:
         username:
           type: string
@@ -101,7 +106,8 @@ spec:
           title: Group
           titleKey: app.settings.user-fields.group-title
           {{/* Each option states its actual effect, traced to a live ClusterRoleBinding. */}}
-          description: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
+          description: "Groups decide what this person can do."
+          descriptionKey: app.settings.user-fields.group-description
           {{/* The enum holds the bare group names. 'devs' and 'admins' are not read-only choices: admins is bound to
                ClusterRole cluster-admin, and what devs may do is whatever the install binds that group to (the
                help text says so without naming a namespace).
@@ -122,6 +128,7 @@ spec:
           successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
           errorMessageKey: app.settings.user-create.error
+          onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
           loading:
             display: true
           ops: &createOps
@@ -162,7 +169,7 @@ spec:
                      `kubectl auth can-i` = no. Only the leading token of the enum label is
                      sent, so the explanatory text never reaches the CR. */}}
                 - name: spec.groups
-                  value: '${ (.json.group // "none") as $g | if $g == "none" or $g == "" then null else [$g] end }'
+                  value: '${ (.json.group // "none") as $g | if $g == "none" or $g == "" then null else {{ include "settings.groupsFor" $ }} end }'
         - id: submit-admin
           type: rest
           resourceRefId: create-secret
@@ -172,6 +179,7 @@ spec:
           successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
           errorMessageKey: app.settings.user-create.error
+          onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
           loading:
             display: true
           confirmation:
@@ -201,13 +209,13 @@ spec:
            // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it." }
     - forPath: actions.rest[1].confirmation.messageKey
       expression: '${ .dialogKey }'
-    - forPath: schema.properties.group.description
+    - forPath: optionLabels[0].options[2].description
       expression: >
-        ${ ({ bound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster.",
-              notBound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. On this platform “admins” isn’t full administrator: its members get only the rights the platform gives that group." }[.state])
-           // "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” gives administrator access; we couldn’t check how far it reaches on this installation." }
-    - forPath: schema.properties.group.descriptionKey
-      expression: '${ .helpKey }'
+        ${ ({ bound: "Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.",
+              notBound: "Not full administrator on this platform: only the rights the platform gives this group." }[.state])
+           // "Administrator access. How far it reaches could not be checked on this installation." }
+    - forPath: optionLabels[0].options[2].descriptionKey
+      expression: '${ .cardKey }'
   resourcesRefs:
     items:
       - id: create-secret

@@ -780,6 +780,9 @@ def _():
     caveat = next(c for c in got['cards'] if c['primaryText'] == 'Gateway registration not checked')
     check('no route visible: the card says why', caveat['description'],
           'Whether the gateway can reach your agents could not be checked: no HTTPRoute is visible to you.')
+    unk = [r for r in out['needs']['rows'] if r['source'] == 'agents' and r['title'] == 'Gateway registration not checked'][0]
+    check('no route visible: the reason is codes the catalog words (a read error stays the error text)', (unk['bodyKey'], unk['bodyParams']),
+          ('app.dashboard.needs.agents-unchecked-reason', {'routes': 'none', 'routeErr': '', 'both': 'no', 'policies': '', 'policyErr': ''}))
     check('no route visible: nobody is flagged', [c['primaryText'] for c in got['cards'] if 'reachable' in c['primaryText']], [])
     check('no route visible: no "registered" claim', 'registered' in got['quiet'], False)
     out = inbox(raw={'policies': None}, errors={'policiesError': ['boom']})

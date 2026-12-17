@@ -23,8 +23,14 @@ spec:
     maxWidth: 560
     allowedResources:
       - forms
+      - markdowns
     items:
       - resourceRefId: request-access
+      - resourceRefId: request-access-sign-in
+    {{/* The sign-in line is the card's own slot, just after it: on a phone the branded card is the screen's whole height (frontend Card), and a
+         sibling of the card in the page was pushed below the first screen. In the slot it is the card's last row, as the sign-in card's "Need access?" line is. */}}
+    afterCard:
+      - resourceRefId: request-access-sign-in
   resourcesRefs:
     items:
       - id: request-access
@@ -32,4 +38,10 @@ spec:
         name: request-access
         namespace: {{ .Values.namespace }}
         resource: forms
+        verb: GET
+      - id: request-access-sign-in
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-access-sign-in
+        namespace: {{ .Values.namespace }}
+        resource: markdowns
         verb: GET

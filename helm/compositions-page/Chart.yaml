@@ -31,6 +31,7 @@ annotations:
   # 1.8.211: a Table meter cell takes labelKey and labelParams (the list Status cell's compact in-progress label); the CRD prunes them below it.
   # 1.8.218: the Form notices (`paragraphs`, `titleParams`) and `optionLabels` the shared cluster picker writes (frontend #1250, #1256); the CRD prunes them below it.
   # 1.8.220: a Paragraph takes `size` (frontend #1346), the failure sentence of the composition page is drawn small; the CRD prunes it below.
+  # 1.8.220: a Table column takes `fixed` (pinned to an edge) and `sizeToContent` (frontend #1350 and the fixed-column change); the CRD prunes them below it.
   krateo.io/requires-frontend-crd: ">= 1.8.220"
   # 1.8.220 is the first frontend whose catalog holds every app.compositions.* entry this chart names; a frontend without them shows the
   # English literal for the missing ones.

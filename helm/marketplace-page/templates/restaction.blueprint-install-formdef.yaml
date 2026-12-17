@@ -42,6 +42,41 @@ spec:
     {{/* The live blueprints index (marketplace.liveIndex): the pre-fill for a card the marketplace */}}
     {{/* grid shows from it (withLive, _catalog.tpl), which neither index above carries yet. */}}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* COMPONENT RANGES (krateo.io/requires-<component>), checked AS THE CALLER against the Deployments a Helm install leaves (label */}}
+    {{/* app.kubernetes.io/name=<component>, version from helm.sh/chart): _required-components.tpl, the entry page's read. */}}
+    - name: components
+      dependsOn:
+        name: namespaces
+        iterator: >-
+          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceComponentDefs" . | nindent 10 }}
+          requiredComponents
+      path: ${ "/apis/apps/v1/deployments?labelSelector=app.kubernetes.io%2Fname%3D" + .component }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: componentsError
+      userAccessFilter:
+        verb: list
+        group: apps
+        resource: deployments
+        namespaceFrom: .metadata.namespace
+    {{/* PREREQUISITE CHECK: the CRDs the chart declares in krateo.io/requires-crd (see _required-crds.tpl), one GET each AS THE */}}
+    {{/* CALLER, present only when Established; the same read as the entry page's. No name or no declaration, no call. */}}
+    - name: crds
+      dependsOn:
+        name: namespaces
+        iterator: >-
+          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceRequiredCrds" . | nindent 10 }}
+          requiredCrds
+      path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crd }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: crdsError
     {{/* The builder's registration files — the pre-fill for a chart published from the Portal or */}}
     {{/* Blueprint builder, which is in no helm index. The step, and the rule for which file */}}
     {{/* applies, are shared with the change-request note (_builder.tpl). */}}
@@ -91,6 +126,7 @@ spec:
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # Drop statusDataTemplate — it's a blueprint-author field (status projection), not something
     # the installer sets; remove it from the fetched CRD schema so it doesn't render in the form.
@@ -148,13 +184,64 @@ spec:
     # HOW THE DEFINITION UPGRADES, SET EXPLICITLY. core-provider's upgradePolicy defaults to
     # Automatic: every live instance is migrated onto a new chart version the moment the definition
     # serves it, with no approval. A controller's instances are external resources a person
-    # depends on, so a controller registers Manual (new versions are served beside the old; an
-    # instance moves when annotated krateo.io/upgrade-to-version). A blueprint or page set keeps
+    # depends on, so a controller registers Manual (new versions are served beside the old; the instances
+    # move when the upgrade is approved, which annotates the DEFINITION krateo.io/upgrade-to-version and moves all of them). A blueprint or page set keeps
     # Automatic — but written out, so the choice is visible in the form and in the object rather
     # than inherited from a default that could change.
     # A controller's CDC also resyncs every 4h instead of the chart-global 3m: its instances change
     # rarely, so a full re-list every three minutes is near-idle churn. The cost, said in the help:
     # drift in what it renders (a hand-edited RestDefinition) waits for the resync. Each key only when the served CRD has it (an older core-provider does not).
+    # WHAT INSTALLING DOES, said before the click (MKT-2). The summary is the same for every chart: it
+    # says what the write is. How many resources of how many kinds the blueprint will create is NOT
+    # said: the index carries no such list, and core-provider records it only once the blueprint is
+    # installed, so the sentence names that instead of guessing. The prerequisites are the chart's own
+    # declaration, krateo.io/requires-<component>: <range> (with an optional ...-reason), read from the
+    # index entry and listed as declared. Nothing here checks them against the platform. A chart with
+    # no index entry (a builder publish) has no declaration to read, so it says nothing about them.
+    | ($entry.annotations // {}) as $ann
+    | ([ $ann | to_entries[]
+         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crd"))
+         | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
+       | sort_by(.name)) as $reqs0
+    | ((.components // []) | if type == "array" then . else [.] end | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
+    | (((.componentsError // null) | . != null and . != [] and . != "")) as $componentsFailed
+    | (componentRows([ $reqs0[] | select((.name | endswith("-crd") | not)) ]; $deployments; $componentsFailed)) as $checked
+    | ($reqs0 | map(. as $r | (([ $checked[] | select(.name == $r.name) ] | first) // ($r + { state: "declared", found: [] })))) as $reqs
+    # WHAT ONE COMPOSITION CREATES, from krateo.io/creates (charts PUBLISHING.md rule 20): one line per kind,
+    # `<count> <group>/<Kind>`, stamped at publish and never authored. ABSENT is UNKNOWN, never zero: with no
+    # annotation the notice above keeps saying it is known once installed.
+    | ([ ((($ann["krateo.io/creates"] // "") | tostring | split("\n"))[] | select(test("^[0-9]+ [^ ]+$")) | capture("^(?<n>[0-9]+) (?<kind>[^ ]+)$") | { n: (.n | tonumber), kind: .kind }) ]) as $creates
+    | ([ ((($entry.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames
+    | ([ ((.crds // []) | if type == "array" then . else [.] end | flatten | .[] | objects
+          | select(any(.status.conditions[]?; .type == "Established" and .status == "True")) | .metadata.name) ]) as $crdsFound
+    | ([ $crdNames[] | . as $c | (($crdsFound | index($c)) != null) as $ok | { name: ("CRD " + $c), range: (if $ok then "found and Established" else "not found here" end), why: "" } ]) as $crdRows
+    | ([ (if $noun == "controller"
+          then { type: "info", title: "Registering deploys this controller here. What it creates is known once it is registered.", titleKey: "app.marketplace.install.summary-controller" }
+          else { type: "info", title: "Installing registers this blueprint here. It creates no cloud resource; what it will create is known once it is installed.", titleKey: "app.marketplace.install.summary-blueprint" } end) ]
+       + (if $noun == "controller" or ($creates | length) == 0 then []
+          else [ { type: "info",
+                   title: ("A composition of it creates " + ($creates | map(.n) | add | tostring) + " resources of " + ($creates | length | tostring) + " kinds."),
+                   titleKey: "app.marketplace.install.creates",
+                   titleParams: { count: ($creates | map(.n) | add), kinds: ($creates | length) },
+                   description: [ $creates[] | (.n | tostring) + " " + .kind ] } ] end)) as $intro
+    # THE PREREQUISITES are not a notice of this form: they are `prereq`, read by the page's own Alert (one sentence for the worst state) and list below it (one row per
+    # requirement: what it needs, then its state as a catalog message with the version found as a parameter). Nothing is said when the chart declares none, or when no index entry
+    # was read (no declaration, so "none" would be a claim). A read that failed says so in one sentence and no number.
+    | ([ $reqs[] | { name: .name, need: .range, state: .state, found: (.found | join(", ")) } ]
+       + [ $crdRows[] | { name: .name, need: "", state: (if .range == "not found here" then "notfound" else "crdfound" end), found: "" } ]) as $prereqRows
+    | ([ $prereqRows[] | select(.state == "notmet") ] | length) as $pNotmet
+    | ([ $prereqRows[] | select(.state == "notfound") ] | length) as $pNotfound
+    | ([ $prereqRows[] | select(.state == "unreadable") ] | length) as $pUnread
+    | ([ $prereqRows[] | select(.state == "declared" or .state == "unparsed") ] | length) as $pDeclared
+    | (if $bUrl != "" or $entry == null or ($prereqRows | length) == 0 then null
+       else (if $pNotmet > 0 then { state: "notmet", count: $pNotmet, tone: "warning" }
+             elif $pNotfound > 0 then { state: "notfound", count: $pNotfound, tone: "warning" }
+             elif $pUnread > 0 then { state: "unreadable", count: $pUnread, tone: "info" }
+             elif $pDeclared > 0 then { state: "declared", count: $pDeclared, tone: "info" }
+             else { state: "allmet", count: 0, tone: "success" } end)
+            + { retry: ($pUnread > 0 or $pNotmet > 0 or $pNotfound > 0),
+                rows: [ $prereqRows[] | { name: (if .need == "" then .name else .name + " " + .need end), state: .state, found: .found,
+                                          tone: ({ met: "green", crdfound: "green", notmet: "orange", notfound: "orange" }[.state] // "gray") } ] } end) as $prereq
     | ($spec.properties.upgradePolicy != null) as $hasPolicy
     | (($spec.properties.controller.properties.resyncInterval? // null) != null) as $hasResync
     | (($spec.properties.deploy.properties.targetRef.properties.name? // null) != null and ($allTargets | length) > 0) as $hasTargetField
@@ -164,21 +251,21 @@ spec:
     | {
         schemaSpec: ($spec
           | .properties = ({
-              name: { type: "string", title: "Name", description: (if $noun == "controller" then "Name for the registered controller" else "Name for the installed blueprint" end) },
-              namespace: { type: "string", title: "Namespace", description: (if $noun == "controller" then "Namespace to register the controller in" else "Namespace to install the blueprint into" end), enum: $namespaces }
+              name: { type: "string", title: "Name", titleKey: "app.marketplace.install.field-name", description: (if $noun == "controller" then "Name for the registered controller" else "Name for the installed blueprint" end), descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-name-controller" else "app.marketplace.install.field-name-blueprint" end) },
+              namespace: { type: "string", title: "Namespace", titleKey: "app.marketplace.install.field-namespace", description: (if $noun == "controller" then "Namespace to register the controller in" else "Namespace to install the blueprint into" end), descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-namespace-controller" else "app.marketplace.install.field-namespace-blueprint" end), enum: $namespaces }
             } + (.properties // {}))
           | .required = (["name", "namespace"] + (.required // []))
           # The CRD's own property names are not words a person uses: "Repo", "Url" and "Target Ref" are what the
           # form drew from them. Where the property exists, say what each is in the person's terms (audit #88).
           | (if (.properties.chart.properties? // null) != null then
-               (.properties.chart.title = "Chart source")
-               | (if (.properties.chart.properties.url? // null) != null then .properties.chart.properties.url.title = "Chart URL" else . end)
-               | (if (.properties.chart.properties.repo? // null) != null then .properties.chart.properties.repo.title = "Chart name" else . end)
-               | (if (.properties.chart.properties.version? // null) != null then .properties.chart.properties.version.title = "Chart version" else . end)
+               (.properties.chart.title = "Chart source") | (.properties.chart.titleKey = "app.marketplace.install.field-chart-source")
+               | (if (.properties.chart.properties.url? // null) != null then (.properties.chart.properties.url.title = "Chart URL") | (.properties.chart.properties.url.titleKey = "app.marketplace.install.field-chart-url") else . end)
+               | (if (.properties.chart.properties.repo? // null) != null then (.properties.chart.properties.repo.title = "Chart name") | (.properties.chart.properties.repo.titleKey = "app.marketplace.install.field-chart-name") else . end)
+               | (if (.properties.chart.properties.version? // null) != null then (.properties.chart.properties.version.title = "Chart version") | (.properties.chart.properties.version.titleKey = "app.marketplace.install.field-chart-version") else . end)
              else . end)
-          | (if (.properties.deploy.properties.targetRef? // null) != null then .properties.deploy.properties.targetRef.title = "Target cluster" else . end)
+          | (if (.properties.deploy.properties.targetRef? // null) != null then (.properties.deploy.properties.targetRef.title = "Target cluster") | (.properties.deploy.properties.targetRef.titleKey = "app.marketplace.install.field-target-cluster") else . end)
           | (if (($allTargets | length) > 0) and ((.properties.deploy.properties.targetRef.properties.name? // null) != null)
-             then (.properties.deploy.properties.targetRef.properties.name |= (. + { title: "Deploy to cluster", default: hubLabel, description: "This platform (hub) runs it here. A cluster runs it there; only clusters in {{ $.Release.Namespace }} that can take a deployment are listed, and a cluster must be in the same namespace as the blueprint.", enum: ([hubLabel] + $targetNames) }))
+             then (.properties.deploy.properties.targetRef.properties.name |= (. + { title: "Deploy to cluster", titleKey: "app.marketplace.install.field-deploy-cluster", descriptionKey: "app.marketplace.install.field-deploy-cluster-desc", descriptionParams: { namespace: "{{ $.Release.Namespace }}" }, default: hubLabel, description: "This platform (hub) runs it here. A cluster runs it there; only clusters in {{ $.Release.Namespace }} that can take a deployment are listed, and a cluster must be in the same namespace as the blueprint.", enum: ([hubLabel] + $targetNames) }))
              else . end)
           # A builder chart is OCI, and for OCI the version is not optional (the CRD: "needed for
           # oci charts"). The strip above made every chart field optional, which in the sectioned
@@ -199,14 +286,16 @@ spec:
              else . end)
           # Up front, with the reason, beside the fields the person reviews.
           | (if $hasPolicy
-             then (.properties.upgradePolicy |= (. + { default: $policy, description:
+             then (.properties.upgradePolicy |= (. + { default: $policy, title: "Upgrade policy", titleKey: "app.marketplace.install.field-upgrade-policy",
+                    description:
                     (if $noun == "controller"
-                     then "Manual: a new version of this controller is served beside the old one, and an existing instance moves to it only when you annotate it krateo.io/upgrade-to-version. Each republish therefore leaves the previous version's controller running until every instance has been moved that way. Automatic would migrate every live instance as soon as the chart version moves, with no approval."
-                     else "Automatic: every instance installed from this chart moves to a new chart version as soon as it is registered. Choose Manual to keep instances on their version until you annotate one krateo.io/upgrade-to-version, or Paused to never migrate them." end) }))
+                     then "Manual: a new version is served beside the old one, and the instances move only when you approve the upgrade, which moves all of them at once. Until then the previous version keeps running. Automatic moves every instance as soon as a new version is registered."
+                     else "Automatic: every instance moves to a new version as soon as it is registered. Choose Manual to approve the upgrade yourself, which moves all its instances at once, or Paused to never move them." end),
+                    descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-upgrade-policy-description-controller" else "app.marketplace.install.field-upgrade-policy-description" end) }))
                   | .required = ((.required // []) + ["upgradePolicy"])
              else . end)
           | (if $hasResync and $noun == "controller"
-             then (.properties.controller.properties.resyncInterval |= (. + { description:
+             then (.properties.controller.properties.resyncInterval |= (. + { title: "Resync interval", titleKey: "app.marketplace.install.field-resync-interval", descriptionKey: "app.marketplace.install.field-resync-interval-description", description:
                     "4h: how often this controller re-reads every instance and the resources it renders, to correct drift. A change to an instance is picked up when it is made, but a manual change to what it renders (a RestDefinition or Configuration edited or deleted by hand) can stay for up to four hours before it is corrected. The default is three minutes." }))
                   | .properties.controller.required = ["resyncInterval"]
                   | .required = ((.required // []) + ["controller"])
@@ -224,7 +313,10 @@ spec:
         # The hub's wording (the Form drops the deploy block when it is chosen) and the notices: the
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
-        notices: (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end),
+        prereq: $prereq,
+        # What the closed choice of the upgrade policy shows for its values (the posted value stays the raw one).
+        optionLabels: (if $hasPolicy then [ { name: "upgradePolicy", options: [ { value: "Automatic", label: "Automatic", labelKey: "app.marketplace.install.policy-automatic" }, { value: "Manual", label: "Manual", labelKey: "app.marketplace.install.policy-manual" }, { value: "Paused", label: "Paused", labelKey: "app.marketplace.install.policy-paused" } ] } ] else [] end),
+        notices: ($intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",
