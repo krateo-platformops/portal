@@ -17,9 +17,13 @@ policy's own discovery queries (the jmesPath of its two apiCalls) over a fixture
   3b. the whole computation, run on a served API (DISCOVERY): EVERY kind of a group is covered although each kind is
      served at its own version and discovery prefers a version that holds only one of them (composition.krateo.io: every
      blueprint has its own version), and nothing of the deny-list is;
-  4. the policy fires on CustomResourceDefinition events (no `operations` key: Kyverno's re-run on policy change evaluates the match with none) and nothing else (an APIService trigger would be inert: Kyverno's default resourceFilters exclude APIService), re-runs when the
-     policy changes (mutateExistingOnPolicyUpdate), targets only the one ClusterRole, and never blocks a CRD write
-     (failurePolicy Ignore);
+  4. two rules compute the same role from one shared helper and differ only in their trigger: the CRD-events rule
+     matches every CRD (no `operations`: a policy-change re-run evaluates the match with none) except the policy's own
+     CRD and NEVER re-runs on a policy change; the policy-change rule matches exactly ONE CRD (clusterpolicies.kyverno.io)
+     and is the only one that re-runs, so a policy change queues one request, not one per CRD; webhookConfiguration.
+     matchConditions drops a CRD write that changes nothing before Kyverno is called and lets a policy-change re-run
+     through; nothing else triggers (an APIService trigger would be inert: Kyverno's default resourceFilters exclude
+     APIService); one ClusterRole is the target; a CRD write is never blocked (failurePolicy Ignore);
   5. Kyverno's grant: read the triggers, and on clusterroles ONLY the one role by resourceNames
      (get, update, patch, escalate); no other write verb on anything;
   6. the ClusterRoleBinding targets only Group `admins` (the group rbac.admin-rbac.yaml and rbac.admins-write.yaml
@@ -82,6 +86,11 @@ GROUP_RES = {'kind': 'APIResourceList', 'groupVersion': 'late.example.com/v1', '
     {'name': 'approvals', 'verbs': ['create']},
 ]}
 KEEP_GROUP_RES = ['widgets']
+
+POLICY_CRD = 'clusterpolicies.kyverno.io'
+# The apiserver evaluates it before it calls Kyverno; Kyverno evaluates it again on a policy-change re-run, where there is
+# no operation and no old object. `!= 'UPDATE'` is what lets that re-run through (and a create).
+MATCH_EXPR = "request.operation != 'UPDATE' || object.spec != oldObject.spec"
 
 RW = ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']
 
@@ -183,12 +192,17 @@ def check(docs, name):
         return f + [f'no ClusterPolicy {name} rendered: nothing computes the role']
     spec = pol['spec']
     rules = spec.get('rules') or []
-    if len(rules) != 1:
-        return f + [f'the policy must have exactly one rule, got {len(rules)}']
-    rule = rules[0]
+    by = {r.get('name'): r for r in rules}
+    if len(rules) != 2 or set(by) != {'admins-read-rules', 'admins-read-on-policy-change'}:
+        return f + [f'the policy must have exactly two rules, admins-read-rules (CRD events) and admins-read-on-policy-change, got {[r.get("name") for r in rules]}']
+    rule, rerun = by['admins-read-rules'], by['admins-read-on-policy-change']
     # (4) triggers, target, failure policy
+    # (4a) CRD events: every CRD, except the one the second rule owns; NO re-run on a policy change (that would queue one
+    #      request per CRD on the cluster, each computing the same role).
     trig = {}
     for a in (rule.get('match') or {}).get('any') or []:
+        if a['resources'].get('names'):
+            f.append(f'the CRD-events rule must match every CRD (no `names`), got {a["resources"]["names"]}')
         for k in a['resources'].get('kinds') or []:
             trig[k] = set(a['resources'].get('operations') or [])
     if trig.get('CustomResourceDefinition') != set():
@@ -196,8 +210,35 @@ def check(docs, name):
     if set(trig) - {'CustomResourceDefinition'}:
         f.append(f'the policy fires on more than CRD events (an APIService trigger is inert under Kyverno\'s default resourceFilters): {sorted(trig)}')
     mu = rule.get('mutate') or {}
-    if mu.get('mutateExistingOnPolicyUpdate') is not True:
-        f.append('mutateExistingOnPolicyUpdate must be true (a deny-list change re-runs the policy)')
+    if mu.get('mutateExistingOnPolicyUpdate') is not False:
+        f.append(f'the CRD-events rule must set mutateExistingOnPolicyUpdate: false (a re-run on policy change would queue one request for every CRD), got {mu.get("mutateExistingOnPolicyUpdate")}')
+    excl = [n for a in (rule.get('exclude') or {}).get('any') or [] for n in a['resources'].get('names') or []]
+    if excl != [POLICY_CRD]:
+        f.append(f'the CRD-events rule must exclude only {POLICY_CRD} (the second rule owns it, so one change queues once), got {excl}')
+    # (4b) policy changes: exactly ONE rule re-runs, and it matches exactly ONE CRD (one request per policy change).
+    rtrig = [(k, tuple(a['resources'].get('names') or []), tuple(a['resources'].get('operations') or []))
+             for a in (rerun.get('match') or {}).get('any') or [] for k in a['resources'].get('kinds') or []]
+    if rtrig != [('CustomResourceDefinition', (POLICY_CRD,), ())]:
+        f.append(f'the policy-change rule must match exactly CustomResourceDefinition {POLICY_CRD} with no `operations`, got {rtrig}')
+    rmu = rerun.get('mutate') or {}
+    if rmu.get('mutateExistingOnPolicyUpdate') is not True:
+        f.append('the policy-change rule must set mutateExistingOnPolicyUpdate: true (a deny-list change re-runs the policy)')
+    if [r['name'] for r in rules if (r.get('mutate') or {}).get('mutateExistingOnPolicyUpdate') is True] != ['admins-read-on-policy-change']:
+        f.append('exactly one rule may re-run on a policy change')
+    if (rerun.get('match') or {}).get('all') or (rule.get('match') or {}).get('all') or (rerun.get('exclude') or {}):
+        f.append('the rules\' match may only be `any`, and the policy-change rule has no exclude')
+    # (4c) the two rules compute the same thing: everything but the trigger is identical (one shared helper).
+    same = lambda r: {k: v for k, v in r.items() if k not in ('name', 'match', 'exclude')}  # noqa: E731
+    a, b = copy.deepcopy(same(rule)), copy.deepcopy(same(rerun))
+    a['mutate'].pop('mutateExistingOnPolicyUpdate', None)
+    b['mutate'].pop('mutateExistingOnPolicyUpdate', None)
+    if a != b:
+        f.append('the two rules must compute the same role: context, targets and foreach must be identical')
+    # (4d) the apiserver drops a CRD write that changes nothing before Kyverno is called (webhook matchConditions); a
+    #      policy-change re-run, which has no operation and no old object, must still pass it.
+    mc = (spec.get('webhookConfiguration') or {}).get('matchConditions') or []
+    if [c.get('expression') for c in mc] != [MATCH_EXPR]:
+        f.append(f'webhookConfiguration.matchConditions must be exactly one condition, `{MATCH_EXPR}` (created, or spec changed; passes with no operation), got {[c.get("expression") for c in mc]}')
     tg = [(t.get('kind'), t.get('name')) for t in mu.get('targets') or []]
     if tg != [('ClusterRole', name)]:
         f.append(f'the policy must target only ClusterRole {name}, got {tg}')
@@ -329,8 +370,8 @@ def main():
         def get(d, kind, nm=NAME):
             return next(x for x in d if x['kind'] == kind and x['metadata']['name'] == nm)
 
-        def pol_rule(d):
-            return get(d, 'ClusterPolicy')['spec']['rules'][0]
+        def pol_rule(d, i=0):
+            return get(d, 'ClusterPolicy')['spec']['rules'][i]
 
         def fe(d, i):
             return pol_rule(d)['mutate']['foreach'][i]
@@ -383,12 +424,36 @@ def main():
             'deny a group that must stay readable': lambda d: ctx(d, 'servedGroupVersions').update(
                 jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace('"k8s.keycloak.org"', '"k8s.keycloak.org","external-secrets.io"')),
             'drop the CRD trigger': lambda d: pol_rule(d)['match']['any'].pop(0),
+            'drop the CRD trigger of the policy-change rule': lambda d: pol_rule(d, 1)['match']['any'].pop(0),
             'add an inert APIService trigger': lambda d: pol_rule(d)['match']['any'].append(
                 {'resources': {'kinds': ['APIService']}}),
             'pin the trigger to operations (skipped on a policy-change re-run)': lambda d: pol_rule(d)['match']['any'][0]['resources'].update(operations=['CREATE', 'UPDATE']),
             'trigger on every Namespace too': lambda d: pol_rule(d)['match']['any'].append(
                 {'resources': {'kinds': ['Namespace']}}),
-            'no re-run on policy update': lambda d: pol_rule(d)['mutate'].update(mutateExistingOnPolicyUpdate=False),
+            'no re-run on policy update': lambda d: pol_rule(d, 1)['mutate'].update(mutateExistingOnPolicyUpdate=False),
+            'the CRD-events rule re-runs on a policy change too (one request per CRD)': lambda d: pol_rule(d)['mutate'].update(mutateExistingOnPolicyUpdate=True),
+            'the CRD-events rule leaves the flag unset': lambda d: pol_rule(d)['mutate'].pop('mutateExistingOnPolicyUpdate'),
+            'the policy-change rule matches every CRD': lambda d: pol_rule(d, 1)['match']['any'][0]['resources'].pop('names'),
+            'the policy-change rule matches two CRDs': lambda d: pol_rule(d, 1)['match']['any'][0]['resources']['names'].append('gateways.gateway.networking.k8s.io'),
+            'the policy-change rule matches a CRD by wildcard': lambda d: pol_rule(d, 1)['match']['any'][0]['resources'].update(names=['*.kyverno.io']),
+            'the policy-change rule names operations': lambda d: pol_rule(d, 1)['match']['any'][0]['resources'].update(operations=['CREATE']),
+            'a third rule re-runs on a policy change': lambda d: get(d, 'ClusterPolicy')['spec']['rules'].append(copy.deepcopy(pol_rule(d, 1))),
+            'the CRD-events rule matches only one CRD': lambda d: pol_rule(d)['match']['any'][0]['resources'].update(names=['x.example.com']),
+            'the CRD-events rule does not exclude the policy CRD (queues twice)': lambda d: pol_rule(d).pop('exclude'),
+            'the CRD-events rule excludes another CRD': lambda d: pol_rule(d)['exclude']['any'][0]['resources'].update(names=['x.example.com']),
+            'the second rule computes something else (drift)': lambda d: pol_rule(d, 1)['mutate']['foreach'][1].update(list='coreResources'),
+            'the second rule targets another role': lambda d: pol_rule(d, 1)['mutate']['targets'][0].update(name='cluster-admin'),
+            'the second rule drops a context entry': lambda d: pol_rule(d, 1)['context'].pop(0),
+            'no matchConditions (an unchanged CRD write queues a request)': lambda d: get(d, 'ClusterPolicy')['spec'].pop('webhookConfiguration'),
+            'matchConditions empty': lambda d: get(d, 'ClusterPolicy')['spec']['webhookConfiguration'].update(matchConditions=[]),
+            'matchConditions that also drops a policy-change re-run (needs an UPDATE)': lambda d: get(d, 'ClusterPolicy')['spec']['webhookConfiguration']['matchConditions'][0].update(
+                expression="request.operation == 'UPDATE' && object.spec != oldObject.spec"),
+            'matchConditions that ignores a spec change': lambda d: get(d, 'ClusterPolicy')['spec']['webhookConfiguration']['matchConditions'][0].update(
+                expression="request.operation != 'UPDATE'"),
+            'matchConditions that compares the whole object (every status write passes)': lambda d: get(d, 'ClusterPolicy')['spec']['webhookConfiguration']['matchConditions'][0].update(
+                expression="request.operation != 'UPDATE' || object != oldObject"),
+            'a second matchCondition': lambda d: get(d, 'ClusterPolicy')['spec']['webhookConfiguration']['matchConditions'].append(
+                {'name': 'x', 'expression': 'true'}),
             'target another ClusterRole': lambda d: pol_rule(d)['mutate']['targets'][0].update(name='cluster-admin'),
             'failurePolicy Fail': lambda d: get(d, 'ClusterPolicy')['spec'].update(failurePolicy='Fail'),
             'Kyverno may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2].pop('resourceNames'),
