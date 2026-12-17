@@ -387,7 +387,7 @@ spec:
     # THE PREREQUISITES (frame 5): four facts, each met, not met, or not known; never a guess. A fact that
     # cannot be told from what core-provider records is "not known".
     | (($cause == "CredentialsUnreadable") or ($cause == "AuthFailed")) as $credBad
-    | ({ met: { color: "green", label: "Met", key: "app.clusters.prereq.state-met" }, unmet: { color: "red", label: "Not met", key: "app.clusters.prereq.state-unmet" }, unknown: { color: "gray", label: "Not known", key: "app.clusters.prereq.state-unknown" }, warn: { color: "orange", label: "Warning", key: "" } }) as $st
+    | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" }, warn: { color: "orange", label: "Warning" } }) as $st
     | ([
         (if $ver == "" then { label: ("Kubernetes " + targetFloor.label + " or later"), detail: "Not probed yet", dk: "app.clusters.prereq.detail-not-probed", dp: {}, state: "unknown" }
          elif $below then { label: ("Kubernetes " + targetFloor.label + " or later"), detail: ($ver + " is below " + targetFloor.label), dk: "app.clusters.prereq.detail-version-below", dp: { version: $ver, floor: targetFloor.label }, state: "unmet" }

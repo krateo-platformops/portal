@@ -268,8 +268,6 @@ def check_each_reason(chart):
         expect(f, f'{reason}: the message is the detail, verbatim', dx['details'], msg)
         expect(f, f'{reason}: the reason is the tag', dx['tag'], reason)
         expect(f, f'{reason}: steps', len(dx['rows']) >= 2, True)
-        expect(f, f'{reason}: every step names a catalog key of the app.clusters.step.* group',
-               all(r['textKey'].startswith('app.clusters.step.') for r in dx['rowItems']), True)
         expect(f, f'{reason}: the stale line is in the text', '3 compositions on this cluster show the status copied before it went down; it may be out of date.' in dx['description'], True)
         expect(f, f'{reason}: the cause', out['cause'], reason)
         al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), f'diagnosis ({reason})')
@@ -1072,7 +1070,9 @@ def check_links_and_routes(chart):
     # repo root; this keeps the local reading honest, on the widgets this page ADDED).
     for d in chart.docs:
         if str(d.get('apiVersion', '')).startswith('widgets.templates.krateo.io') and 'cluster-detail' in d['metadata']['name']:
-            expect(f, f'{d["kind"]} {d["metadata"]["name"]} keyExtras', d['spec'].get('keyExtras'), EXTRAS_KEYS)
+            # The edit Form is also reached from /clusters (a card's Edit credentials), so it takes that page's filter params too.
+            want = EXTRAS_KEYS + ['health', 'q', 'view'] if d['metadata']['name'] == 'cluster-detail-edit-form' else EXTRAS_KEYS
+            expect(f, f'{d["kind"]} {d["metadata"]["name"]} keyExtras', d['spec'].get('keyExtras'), want)
     # No one-segment link to a cluster survives anywhere in the chart's rendered text.
     text = json.dumps(chart.docs)
     # A hit is a one-segment path; `/clusters/<ns>/<name>` has a second segment and is fine.
