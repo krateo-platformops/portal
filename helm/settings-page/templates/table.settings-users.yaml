@@ -253,7 +253,10 @@ spec:
       ${ (.deniedPatchUser // false) as $deniedPatch | (.deniedDeleteUser // false) as $deniedDelete | (.deniedSetPassword // false) as $deniedReset
         | [ (.personas // [])[] | [
           {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.username // "")},
-          {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:(if ((.groups // [])|length) > 0 then (.groups|join(", ")) else "—" end)},
+          (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:(.groups|join(", "))}
+           elif ((.source // "") | contains("User CR")) and ((.grants // 0) == 0)
+             then {valueKey:"groups",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
+           else {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
           (if (.disabled // false) then {valueKey:"source",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
            else {valueKey:"source",kind:"jsonSchemaType",type:"string",stringValue:(.source // "")} end),

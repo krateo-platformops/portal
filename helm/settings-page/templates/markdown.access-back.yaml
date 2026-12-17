@@ -1,0 +1,16 @@
+{{/* The Access page's way back: a link to the Users list, above the title. The page has no PageHeader
+     (flex.page-access-detail says why), so it carries its own. A path of this app: Markdown routes it
+     in the same tab. */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "[← Settings / Users](/settings)"
+    markdownKey: app.settings.access.back
+  resourcesRefs:
+    items: []
