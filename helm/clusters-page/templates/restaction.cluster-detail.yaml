@@ -441,15 +441,15 @@ spec:
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
     | (if $down then "Unknown" else null end) as $override
     | ([ $cms[] | . as $c
-         | (if $override != null then { readyLabel: "Unknown", readyColor: "gray" }
-            elif ($c.ready == "True" and ($c.reason == "ReconcilePaused" or $c.reason == "ReconcileGracefullyPaused")) then { readyLabel: "Paused", readyColor: "slate" }
-            elif $c.ready == "True" then { readyLabel: "Ready", readyColor: "green" }
-            elif ($c.ready == "False" and ($c.reason | isConvergingFalse)) then { readyLabel: readyFalseConverging[$c.reason], readyColor: "blue" }
-            elif $c.ready == "False" then { readyLabel: "NotReady", readyColor: "red" }
-            else { readyLabel: "Unknown", readyColor: "gray" } end) as $s
+         | (if $override != null then { readyLabel: "Unknown", readyLabelKey: "app.shared.composition-state.unknown", readyColor: "gray" }
+            elif ($c.ready == "True" and ($c.reason == "ReconcilePaused" or $c.reason == "ReconcileGracefullyPaused")) then { readyLabel: "Paused", readyLabelKey: "app.shared.composition-state.paused", readyColor: "slate" }
+            elif $c.ready == "True" then { readyLabel: "Ready", readyLabelKey: "app.shared.composition-state.healthy", readyColor: "green" }
+            elif ($c.ready == "False" and ($c.reason | isConvergingFalse)) then { readyLabel: readyFalseConverging[$c.reason], readyLabelKey: ({"Pending": "app.shared.composition-state.pending", "Degraded": "app.shared.composition-state.degraded", "Creating": "app.shared.composition-state.creating", "Deleting": "app.shared.composition-state.deleting"}[readyFalseConverging[$c.reason]] // ""), readyColor: "blue" }
+            elif $c.ready == "False" then { readyLabel: "Not ready", readyLabelKey: "app.shared.composition-state.failed", readyColor: "red" }
+            else { readyLabel: "Unknown", readyLabelKey: "app.shared.composition-state.unknown", readyColor: "gray" } end) as $s
          | { name: $c.name, namespace: $c.ns, kind: $c.kind,
              route: ("/compositions/" + $c.ns + "/" + $c.name + (if ($c.av != "" and $c.kind != "") then "?apiVersion=" + ($c.av | @uri) + "&kind=" + ($c.kind | @uri) else "" end)),
-             created: $c.created, readyLabel: $s.readyLabel, readyKey: ({ "Ready": "app.clusters.status.ready", "Paused": "app.clusters.status.paused", "Unknown": "app.clusters.status.unknown", "NotReady": "app.clusters.status.not-ready", "Pending": "app.clusters.status.pending", "Creating": "app.clusters.status.creating", "Degraded": "app.clusters.status.degraded", "Deleting": "app.clusters.status.deleting" }[$s.readyLabel] // ""), readyColor: $s.readyColor } ]
+             created: $c.created, readyLabel: $s.readyLabel, readyLabelKey: $s.readyLabelKey, readyColor: $s.readyColor } ]
        | sort_by(.created) | reverse) as $cmRows
     | ($refs | map(.name + " (" + .namespace + ")")) as $bpNames
     | ([ $cmRows[] | .name ] | sample) as $cmSample

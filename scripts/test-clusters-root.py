@@ -506,6 +506,11 @@ def check_empty_registry(chart):
     # The page root: header, then the checklist card. No toolbar, no figures.
     page = widget_data(chart, 'Flex', 'page-clusters', out, {}, 'page (nothing registered)')
     expect(f, 'page: header, then the checklist', ids(page['items']), ['clusters-page-header', 'clusters-empty-checklist'])
+    hdr = widget_data(chart, 'PageHeader', 'clusters-page-header', out, {}, 'header (nothing registered)')
+    expect(f, 'nothing registered: the header has no Register cluster, the checklist has its own button', (ids(hdr['items']), 'register-cluster' in ids(widget_data(chart, 'Card', 'clusters-empty-checklist', out, {}, 'checklist (header)')['items'])), (['clusters-ask-agentiko'], True))
+    targets, cds, comps = fleet()
+    out2, _ = run(chart, targets, cds, comps)
+    expect(f, 'something registered: the header keeps Register cluster', ids(widget_data(chart, 'PageHeader', 'clusters-page-header', out2, {}, 'header (registered)')['items']), ['clusters-ask-agentiko', 'register-cluster'])
     res = widget_data(chart, 'Result', 'clusters-empty', out, {}, 'empty')
     expect(f, 'result (the one built in jq): info, titled, with the text', (res['status'], res['title'], res['subTitle'] == out['emptyText']), ('info', 'No cluster is registered yet.', True))
     intro = widget_data(chart, 'Result', 'clusters-empty-intro', out, {}, 'empty intro')

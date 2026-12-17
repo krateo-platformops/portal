@@ -126,14 +126,6 @@
       "app.clusters.retire.in-use-title",
       "app.clusters.retire.title",
       "app.clusters.status.chart-unreachable",
-      "app.clusters.status.creating",
-      "app.clusters.status.degraded",
-      "app.clusters.status.deleting",
-      "app.clusters.status.not-ready",
-      "app.clusters.status.paused",
-      "app.clusters.status.pending",
-      "app.clusters.status.ready",
-      "app.clusters.status.unknown",
       "app.clusters.step.api-address",
       "app.clusters.step.authorized-networks",
       "app.clusters.step.credential-not-expired",
@@ -148,6 +140,14 @@
       "app.clusters.step.token-expired",
       "app.clusters.step.upgrade",
       "app.clusters.why.below",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -241,9 +241,6 @@
       "app.shared.target-health.why-notready",
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
-    ],
-    "Table/cluster-detail-compositions dataSource": [
-      "app.clusters.status.unknown"
     ]
   },
   "fields": {

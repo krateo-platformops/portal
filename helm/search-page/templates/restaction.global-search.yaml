@@ -150,8 +150,9 @@ spec:
               title: (.name // ""),
               place: $ns,
               subtitle: ("Composition · " + $ns + (if $state == "healthy" then "" else " · " + ($state | compositionStateName) end)),
-              subtitleKey: (if $state == "healthy" then "app.search.hit.composition" else "app.search.hit.composition-state" end),
-              subtitleParams: (if $state == "healthy" then { place: $ns } else { place: $ns, state: ($state | compositionStateName) } end),
+              {{/* One catalog key per state, the state word inside its own sentence: a word passed as a parameter value would reach the Italian page in English. */}}
+              subtitleKey: ({ failed: "app.search.hit.composition-failed", degraded: "app.search.hit.composition-degraded", drift: "app.search.hit.composition-drift", paused: "app.search.hit.composition-paused", unknown: "app.search.hit.composition-unknown", pending: "app.search.hit.composition-pending" }[$state] // "app.search.hit.composition"),
+              subtitleParams: { place: $ns },
               type: "composition",
               tone: $state,
               link: ("/compositions/" + $ns + "/" + (.name // "") + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end))

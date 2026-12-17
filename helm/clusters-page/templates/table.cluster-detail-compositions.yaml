@@ -44,6 +44,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ .compositions[]? | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")}, {valueKey:"status",kind:"tag",stringValue:(.readyLabel // "Unknown"),stringValueKey:(.readyKey // "app.clusters.status.unknown"),color:(.readyColor // "gray")}, {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"} ] ] }'
+    expression: '${ [ .compositions[]? | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")}, {valueKey:"status",kind:"tag",stringValue:(.readyLabel // "Unknown"),stringValueKey:(.readyLabelKey // ""),color:(.readyColor // "gray")}, {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"} ] ] }'
   resourcesRefs:
     items: []
