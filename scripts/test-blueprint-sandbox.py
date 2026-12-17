@@ -343,11 +343,11 @@ def main():
     ri = lambda s: [{k: v for k, v in i.items() if k in ('description', 'time')} for i in tpl(rail, s, 'items')]  # noqa: E731
     AP = {'approved.by': 'lin', 'approved.at': '2026-12-10T08:00:00Z', 'approved.version': '1.4.2', 'approved.digest': D1}
     done = sstate(req=request(), jb=job(), rollout=result(), record=A.rec(approved=AP))
-    check('RAIL HISTORY: who and when of each finished step, the name once and the date as a moment token', ri(done),
-          [{'description': A.SUBMITTER, 'time': {'value': '2026-12-05T09:12:00Z', 'format': 'moment'}},
-           {'description': A.SUBMITTER, 'time': {'value': '2026-12-05T09:20:00Z', 'format': 'moment'}},
+    check('RAIL HISTORY: who and when of each finished step, the name, a middle dot and the date as a moment token (the name never runs into the date)', ri(done),
+          [{'description': A.SUBMITTER + ' · {moment:2026-12-05T09:12:00Z}'},
+           {'description': A.SUBMITTER + ' · {moment:2026-12-05T09:20:00Z}'},
            {'time': {'value': FINISHED, 'format': 'moment'}},
-           {'description': 'lin', 'time': {'value': '2026-12-10T08:00:00Z', 'format': 'moment'}},
+           {'description': 'lin · {moment:2026-12-10T08:00:00Z}'},
            {}])
     check('RAIL HISTORY: the test names no one (the platform does not record who asked once the request is gone)', 'description' in ri(done)[2], False)
     fresh = ri(sstate(rollout={}, record=A.rec(validated=None)))

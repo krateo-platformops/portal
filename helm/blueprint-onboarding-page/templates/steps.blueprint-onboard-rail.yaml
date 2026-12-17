@@ -27,8 +27,9 @@ spec:
     expression: '${ if .step == "sandbox" then 2 elif .step == "approve" then 3 else 0 end }'
   - forPath: items
     expression: >-
-      ${ def rec($h): (if ($h.by // "") != "" then { description: $h.by } else {} end)
-                      + (if ($h.at // "") != "" then { time: { value: $h.at, format: "moment" } } else {} end);
+      ${ def rec($h): (if ($h.by // "") != "" and ($h.at // "") != "" then { description: ($h.by + " · {moment:" + $h.at + "}") }
+                      elif ($h.by // "") != "" then { description: $h.by }
+                      elif ($h.at // "") != "" then { time: { value: $h.at, format: "moment" } } else {} end);
          (.history // {}) as $h
          | [ ({ eyebrow: "Step 1", eyebrowKey: "app.blueprint-onboarding.rail.step-1", title: "Register", titleKey: "app.blueprint-onboarding.rail.register",
                 status: (if .state == "registered" then "finish" elif .state == "failed" then "error" else "process" end) }
