@@ -31,7 +31,7 @@ spec:
     - valueKey: kind
       title: Type
       titleKey: app.compositions.table.column-type
-      minWidth: 80
+      minWidth: 70
     - valueKey: ns
       title: Namespace
       titleKey: app.compositions.table.column-namespace
@@ -44,11 +44,11 @@ spec:
     - valueKey: cluster
       title: Cluster
       titleKey: app.compositions.table.column-cluster
-      minWidth: 90
+      minWidth: 80
     - valueKey: status
       title: Status
       titleKey: app.compositions.status.title
-      width: 120
+      width: 150
     {{/* BLANK UNLESS THE READING IS PARTIAL, which is what makes a column acceptable here at all.
          core-provider's rollup reports Ready=True with reason AvailablePartialCoverage when MOST
          CHILDREN COULD NOT BE HEALTH-EVALUATED — so the green pill beside this is correct and
@@ -65,7 +65,7 @@ spec:
     - valueKey: coverage
       title: Coverage
       titleKey: app.compositions.table.column-coverage
-      minWidth: 90
+      minWidth: 80
     - valueKey: reconcile
       title: Reconcile
       titleKey: app.compositions.reconcile.title
@@ -73,7 +73,7 @@ spec:
     - valueKey: age
       title: Created
       titleKey: app.compositions.table.column-created
-      minWidth: 90
+      minWidth: 80
     dataSource: []
     {{/* Live-refresh: watch the composition kinds this table lists. Computed from the */}}
     {{/* data (the distinct apiVersion/kind in .list) — NOT a hardcoded kind list — so it */}}
@@ -83,7 +83,7 @@ spec:
   {{/* THE COLUMNS, computed so the Coverage column exists only when some row of the list has a reading to show (it is blank on a fully-read composition by design, so a
        column of dashes on every row is empty space). The static `columns` above are the same list with Coverage in, the fallback. */}}
   - forPath: columns
-    expression: '${ [ {valueKey:"name",title:"Name",titleKey:"app.compositions.table.column-name",minWidth:70}, {valueKey:"kind",title:"Type",titleKey:"app.compositions.table.column-type",minWidth:80}, {valueKey:"ns",title:"Namespace",titleKey:"app.compositions.table.column-namespace",minWidth:80}, {valueKey:"cluster",title:"Cluster",titleKey:"app.compositions.table.column-cluster",minWidth:90}, {valueKey:"status",title:"Status",titleKey:"app.compositions.status.title",width:120}, (if ((.filtered // []) | any((.coverage // "") != "")) then {valueKey:"coverage",title:"Coverage",titleKey:"app.compositions.table.column-coverage",minWidth:90} else empty end), {valueKey:"reconcile",title:"Reconcile",titleKey:"app.compositions.reconcile.title",minWidth:100}, {valueKey:"age",title:"Created",titleKey:"app.compositions.table.column-created",minWidth:90} ] }'
+    expression: '${ [ {valueKey:"name",title:"Name",titleKey:"app.compositions.table.column-name",minWidth:70}, {valueKey:"kind",title:"Type",titleKey:"app.compositions.table.column-type",minWidth:70}, {valueKey:"ns",title:"Namespace",titleKey:"app.compositions.table.column-namespace",minWidth:80}, {valueKey:"cluster",title:"Cluster",titleKey:"app.compositions.table.column-cluster",minWidth:80}, {valueKey:"status",title:"Status",titleKey:"app.compositions.status.title",width:150}, (if ((.filtered // []) | any((.coverage // "") != "")) then {valueKey:"coverage",title:"Coverage",titleKey:"app.compositions.table.column-coverage",minWidth:80} else empty end), {valueKey:"reconcile",title:"Reconcile",titleKey:"app.compositions.reconcile.title",minWidth:100}, {valueKey:"age",title:"Created",titleKey:"app.compositions.table.column-created",minWidth:80} ] }'
   {{/* Rows come from `.filtered` (compositions-list applies the toolbar's status + time */}}
   {{/* filters server-side via ?status/?range/?from/?to); `.list` stays the dashboard's */}}
   {{/* full set. */}}

@@ -377,7 +377,10 @@ check('failed: a red NotReady tag, the reason table sentence under it', (_cell['
       ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
-check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
+# MEASURED, from the 1240 sheets (Italian, the widest words): the Status cell holds the Ready and Synced pills, Pronta + Allineata, about 131 px side by
+# side, plus 16 px of cell padding = 147, so 150. The column is that wide and no wider: the Name, Type and Cluster columns give way first (they
+# truncate with the full text on hover), and with the Coverage column present the table still fits its card in EN and IT (260 pushed it past).
+check('the Status column is as wide as an Italian Ready and Synced pair needs (147 px measured), no more', [c.get('width') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
 check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
