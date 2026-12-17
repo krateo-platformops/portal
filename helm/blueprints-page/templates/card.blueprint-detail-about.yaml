@@ -1,0 +1,32 @@
+{{/* About this blueprint (BPD-2, approved board): the catalog entry of the installed version as the Marketplace reads it. A row the entry
+     does not declare says so in its own label, never vanishes. Replaces the Metadata card (namespace is in the header; the internal labels and the uid are not
+     for a reader). Mounted only when the blueprint has a catalog entry at its installed version. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-about
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: About this blueprint
+    titleKey: app.blueprints.detail.about-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - descriptions
+    items:
+      - resourceRefId: descriptions-blueprint-detail-about
+  resourcesRefs:
+    items:
+      - id: descriptions-blueprint-detail-about
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: descriptions-blueprint-detail-about
+        namespace: {{ $.Values.namespace }}
+        resource: descriptions
+        verb: GET

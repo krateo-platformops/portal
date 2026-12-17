@@ -439,7 +439,7 @@ spec:
             elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "older" else "none" end) as $gate
          | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
-         | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
+         | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Krateo meters its containers" else . end) as $meteringText
          | ([ { id: "submitter", ok: ($cby != "" and $me != "" and $cby != $me),
                 label: "You didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-submitter",
                 reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end),
@@ -479,6 +479,7 @@ spec:
                                        more: $df[5:],
                                        moreLabel: (if ($df | length) > 5 then "and " + (($df | length) - 5 | tostring) + " more" else "" end) } end end),
              meteringText: $meteringText,
+             meteringKey: ($cm | if . == "adapter" then "app.blueprint-onboarding.value.metering-adapter" elif . == "host" then "app.blueprint-onboarding.value.metering-host" else "" end),
              approvers: $approvers,
              can: ($unmet == null and $gate == "open"),
              reason: ($unmet.reason // ""),
@@ -492,19 +493,24 @@ spec:
                     elif ($ltRaw | startswith("Passed")) and $td == $cd then ("Passed on " + ($cd | shortDigest) + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end))
                     elif ($ltRaw | startswith("Passed")) then ("Passed on " + ($td | shortDigest))
                     else ("Failed" + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end) + (if $td != "" then ", on " + ($td | shortDigest) else "" end)) end),
+             testKey: (if $ltRaw == "" then "app.blueprint-onboarding.value.test-none"
+                       elif ($ltRaw | startswith("Passed")) and $td == $cd then (if ($lt[2] // "") != "" then "app.blueprint-onboarding.value.test-passed-at" else "app.blueprint-onboarding.value.test-passed" end)
+                       elif ($ltRaw | startswith("Passed")) then "app.blueprint-onboarding.value.test-passed"
+                       else (if ($lt[2] // "") != "" then (if $td != "" then "app.blueprint-onboarding.value.test-failed-at-on" else "app.blueprint-onboarding.value.test-failed-at" end) else (if $td != "" then "app.blueprint-onboarding.value.test-failed-on" else "app.blueprint-onboarding.value.test-failed" end) end) end),
+             testParams: ({ digest: (if $td == $cd then ($cd | shortDigest) else ($td | shortDigest) end) } + (if ($lt[2] // "") != "" then { when: ("{moment:" + $lt[2] + "}") } else {} end)),
              contractFail: (if $approved and $proof.state == "failed" then { text: ($name + " " + $cv + " is still approved. The re-test failed on the contract; this does not change the approval or what tenants can use."), reason: $ltReason, explain: sbxGloss($ltReason) }
                             elif $gate == "contractFailed" and $unmet == null then { text: "Approve is not available. This blueprint has opted in to contract v2 and the last contract test failed. Fix the contract in a new version, then run the sandbox test again.", reason: $ltReason, explain: sbxGloss($ltReason) }
                             else null end),
              contractInfo: (if $approved and $proof.opted and $proof.state == "never" then { text: ($name + " " + $cv + " is approved. Opting in to contract v2 changes nothing about that. A re-test on the same digest can prove the contract; it needs no new approval.") } else null end),
              gate: { state: $gate,
-                     alert: (if $gate == "open" and $unmet == null then { type: "success", text: (if $proof.opted then "Approve is available. The last sandbox test passed on this digest and proved contract v2." else "Approve is available. The last sandbox test passed on the digest you are approving." end) }
-                             elif $gate == "contractNever" and $unmet == null then { type: "warning", text: "Approve is not available. This blueprint has opted in to contract v2 and has never been tested with the contract. The last sandbox test passed without it. Run the sandbox test again." }
+                     alert: (if $gate == "open" and $unmet == null then null
+                            elif $gate == "contractNever" and $unmet == null then { type: "warning", text: "Approve is not available. This blueprint has opted in to contract v2 and has never been tested with the contract. The last sandbox test passed without it. Run the sandbox test again." }
                              elif $gate == "older" then { type: "warning", text: ("Approve is not available. The last sandbox test passed on another digest (" + ($td | shortDigest) + "), not on the digest you are approving (" + ($cd | shortDigest) + "). Run the sandbox test again.") }
                              elif $gate == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
                              elif $gate == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
                              elif $gate == "none" then { type: "warning", text: "Approve is not available yet. This blueprint has no passing sandbox test." }
                              else null end),
-                     beside: (if $unmet != null then $unmet.reason elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." elif $gate == "contractNever" then "The contract is not proven for this digest." elif $gate == "contractFailed" then "The last test did not pass." else "" end),
+                     beside: (if $unmet != null then "" elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." elif $gate == "contractNever" then "The contract is not proven for this digest." elif $gate == "contractFailed" then "The last test did not pass." else "" end),
                      toSandbox: ($gate == "none" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed"),
                      primary: ($gate == "older" or $gate == "contractNever" or $gate == "contractFailed") },
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },

@@ -28,7 +28,7 @@ spec:
       label: OK
       labelKey: app.observability.traces-state-tag.ok
     - value: Unset
-      label: Unset
+      label: No status
       labelKey: app.observability.traces-state-tag.unset
     height: 180
     data: []
