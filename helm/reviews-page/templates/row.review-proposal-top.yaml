@@ -1,0 +1,35 @@
+{{/* Why and the facts side by side: both short, so the row is as high as the taller of the two. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-proposal-top
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    alignment: stretch
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: review-proposal-why
+      xs: 24
+      lg: 12
+    - resourceRefId: review-proposal-facts
+      xs: 24
+      lg: 12
+  resourcesRefs:
+    items:
+    - id: review-proposal-why
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-why
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: review-proposal-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-facts
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

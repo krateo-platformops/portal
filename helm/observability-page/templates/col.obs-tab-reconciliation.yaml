@@ -27,6 +27,7 @@ spec:
     - resourceRefId: obs-sec-reconciliation-desc
     - resourceRefId: obs-recon-stats
     - resourceRefId: obs-recon-main
+    - resourceRefId: obs-recon-side
     {{- if (.Values.observability | default dict).reconcileTracing }}
     - resourceRefId: obs-latency-row
     {{- end }}
@@ -51,6 +52,12 @@ spec:
     - id: obs-recon-main
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-recon-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: obs-recon-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-recon-side
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET

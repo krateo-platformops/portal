@@ -1,0 +1,41 @@
+{{/* The object's conditions as a table (RES-3, board Resource): Type, Status, Reason, Message and Since, from status.conditions. */}}
+{{/* The message is what the controller said; Since is lastTransitionTime, relative with the full date on hover. The Conditions card */}}
+{{/* wraps it and carries the title; the page mounts the card only when the object has conditions. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-conditions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources: []
+    bordered: false
+    size: small
+    columns:
+    - valueKey: type
+      title: Type
+      titleKey: app.resources.conditions.type
+    - valueKey: status
+      title: Status
+      titleKey: app.resources.conditions.status
+    - valueKey: reason
+      title: Reason
+      titleKey: app.resources.conditions.reason
+    - valueKey: message
+      title: Message
+      titleKey: app.resources.conditions.message
+    - valueKey: since
+      title: Since
+      titleKey: app.resources.conditions.since
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.conditions // [])[] | [ {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"status",kind:"tag",stringValue:(.status // ""),color:(if .state == "healthy" then "green" elif .state == "failed" then "red" else "gray" end)}, {valueKey:"reason",kind:"jsonSchemaType",type:"string",stringValue:(.reason // "")}, {valueKey:"message",kind:"jsonSchemaType",type:"string",stringValue:(.message // "")}, {valueKey:"since",kind:"jsonSchemaType",type:"string",stringValue:(.since // ""),format:"relative"} ] ] }'
+  resourcesRefs:
+    items: []

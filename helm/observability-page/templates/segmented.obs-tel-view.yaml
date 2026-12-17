@@ -1,0 +1,25 @@
+{{/* "Summary | Full list", top right of the Telemetry card: the same rows as cards or as the full list (?view=table). Summary is the default, so picking it removes ?view; every other page param stays. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-tel-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    queryParam: view
+    ariaLabel: View
+    ariaLabelKey: app.observability.view.aria
+    defaultValue: summary
+    size: small
+    options:
+    - value: summary
+      label: Summary
+      labelKey: app.observability.view.summary
+    - value: table
+      label: Full list
+      labelKey: app.observability.view.full-list
+  resourcesRefs:
+    items: []

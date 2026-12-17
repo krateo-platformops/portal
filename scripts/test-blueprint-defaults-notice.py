@@ -138,7 +138,7 @@ def main():
     out, mounted, al, _ = page(None)
     check('absent: the key is null', out.get('schemaDefaults'), None)
     check('absent: no notice is mounted', (ID in mounted, IDF in mounted), (False, False))
-    check('absent: the page keeps its header and grid', mounted, ['blueprint-detail-page-header', 'blueprint-detail-grid'])
+    check('absent: the page keeps its header and grid', mounted, ['blueprint-detail-page-header', 'card-blueprint-detail-verdict', 'blueprint-detail-grid'])
     check('absent: the Alert draws nothing', (al['title'], al['rows'], al['description']), ('', [], ''))
     out, mounted, _, _ = page({'differ': [], 'dropped': 0})
     check('present but empty (nothing differs, nothing dropped): nothing', (out.get('schemaDefaults'), ID in mounted or IDF in mounted), (None, False))
@@ -149,7 +149,7 @@ def main():
             ('schemaDefaultWithoutValuesKey', NOVALUE, 'ingress.enabled: form default false · no chart value'),
             ('valuesValueInvalid', INVALID, 'image.pullPolicy: chart value "Sometimes" isn\'t valid for the form')):
         out, mounted, al, _ = page({'differ': [row], 'dropped': 0})
-        check(f'{label}: mounted between the header and the grid', mounted, ['blueprint-detail-page-header', ID, 'blueprint-detail-grid'])
+        check(f'{label}: mounted between the header and the grid', mounted, ['blueprint-detail-page-header', ID, 'card-blueprint-detail-verdict', 'blueprint-detail-grid'])
         check(f'{label}: the row, inside the Alert', al['rows'], [line])
         check(f'{label}: neutral title and the generated action', (al['title'], al['description']), (TITLE, want_action))
         check(f'{label}: open, no rowsFold key (not null)', fold(al), NOFOLD)

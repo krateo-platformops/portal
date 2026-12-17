@@ -12,7 +12,8 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Run
+    label: View run
+    labelKey: app.reviews.run-link.view
     type: link
     icon: fa-clock-rotate-left
     clickActionId: open-run
@@ -22,8 +23,6 @@ spec:
           type: navigate
           path: /reviews
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ "Run " + (.run // "") }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "open-run", type: "navigate", path: (if (.runPath // "") != "" then .runPath else "/reviews" end) } ] } }'
   resourcesRefs:

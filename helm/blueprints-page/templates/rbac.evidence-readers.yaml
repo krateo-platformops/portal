@@ -1,0 +1,38 @@
+{{/* WHO MAY SEE A BLUEPRINT'S CERTIFICATION EVIDENCE (decided: everyone who can see a blueprint sees its evidence, with a narrow read and no other admin data).
+
+     The evidence panel reads, as the caller, the blueprint's own onboarding record (`blueprint-record-<name>`, in the records namespace). This grants the
+     page's reader groups `get` on configmaps in that namespace and nothing else: no `list` (a reader cannot enumerate the records, only read the one whose
+     name the page asks for), no write verb, and NOT acmp's `blueprint-rollout` ConfigMap, which carries every blueprint's rollout stage and tenants: that is
+     admin data. A reader who cannot read it sees the sandbox criterion as "visible to platform admins", never as a failure. RBAC cannot name a record by a
+     pattern, so `get` covers the namespace, which holds the onboarding records only (acmp's blueprint-rollout chart creates it for them).
+
+     Off until the records namespace exists (a Role in a namespace that does not exist fails the install): the installer turns it on with blueprint-rollout.
+     The groups are `readerGroups`, the same ones that see /blueprints. */}}
+{{- if .Values.onboarding.grantEvidenceRead }}
+{{- range $g := .Values.readerGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $g }}-read-blueprint-records
+  namespace: {{ $.Values.onboarding.recordsNamespace }}
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $g }}-read-blueprint-records
+  namespace: {{ $.Values.onboarding.recordsNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $g }}-read-blueprint-records
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- end }}

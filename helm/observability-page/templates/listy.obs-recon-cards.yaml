@@ -31,10 +31,14 @@ spec:
       icon: fa-cubes
       iconVariant: tile
       primaryText: '{name}'
-      secondaryText: '{stateLabel}'
+      secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{description}'
+      descriptionKeyField: descriptionKey
       cardCta: Open composition
       cardCtaKey: app.observability.open.composition
       navigateTo: '{route}'
@@ -49,10 +53,6 @@ spec:
           pending: blue
           healthy: green
         default: gray
-      status:
-        icon: '{statusIcon}'
-        color: '{statusColor}'
-        tooltip: '{statusTooltip}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

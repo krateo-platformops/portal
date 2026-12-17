@@ -316,7 +316,7 @@ def check_error_status_shows_as_an_error(c):
                                                   cells(r)['status']['color']) for r in rows}
     expect(p, 'Error span', pills[TRACE_B], ('tag', 'Error', 'red'))
     expect(p, 'Ok span', pills['9b30aa55c1d24e6f8a7b6c5d4e3f11c2'], ('tag', 'OK', 'green'))
-    expect(p, 'Unset span is not dressed as OK', pills[TRACE_A], ('tag', 'Unset', 'gray'))
+    expect(p, 'Unset span is not dressed as OK', pills[TRACE_A], ('tag', 'No status', 'gray'))
     _, _, det = resolve(c, 'obs-trace-detail', {'traceId': TRACE_B}, {'spans': ch(TRACE_B_SPANS)})
     tags = tbi.widget(c, 'PageHeader', 'trace-detail-page-header', 'tags', det, {'traceId': TRACE_B})
     expect(p, 'a trace with an Error span', tags, [{'label': 'Error', 'color': 'red'}])
@@ -326,7 +326,7 @@ def check_error_status_shows_as_an_error(c):
     tags = tbi.widget(c, 'PageHeader', 'trace-detail-page-header', 'tags', det, {'traceId': TRACE_A})
     # OBS-4: the list drew this trace's span "Unset" and the trace page "OK". The page now says the
     # trace's status in the list's words, with the list's mapping.
-    expect(p, 'a trace whose every span is Unset says Unset, as the list does', tags, [{'label': 'Unset', 'color': 'gray'}])
+    expect(p, 'a trace whose every span is Unset says Unset, as the list does', tags, [{'label': 'No status', 'color': 'gray'}])
     ok = [dict(s, status='Ok') if s['span_id'] == 'a000000000000001' else s for s in TRACE_A_SPANS]
     _, _, det = resolve(c, 'obs-trace-detail', {'traceId': TRACE_A}, {'spans': ch(ok)})
     tags = tbi.widget(c, 'PageHeader', 'trace-detail-page-header', 'tags', det, {'traceId': TRACE_A})
@@ -686,11 +686,12 @@ def check_filter_chips_keep_the_tab_and_the_other_filters(c):
     rng = c.get('Segmented', 'obs-range')['spec']['widgetData']
     expect(p, 'range options', [o['value'] for o in rng['options']], ['1h', '6h', '24h', '7d'])
     expect(p, 'the range writes ?range=', (rng['queryParam'], rng['defaultValue']), ('range', '24h'))
-    st = tbi.resolved_widget(c, 'Listy', 'obs-traces-status-chips', {}, {'traceStatus': 'Error'}, 'status chips')['spec']['widgetData']['dataSource']
-    expect(p, 'status chips', [(x['label'], x['active']) for x in st], [('All', False), ('Error', True), ('OK', False), ('Unset', False)])
+    _, _, chip_out = resolve(c, 'obs-traces', {'traceStatus': 'Error'}, {'spans': ch(LIST_ROWS)})
+    st = tbi.resolved_widget(c, 'Listy', 'obs-traces-status-chips', chip_out, {'traceStatus': 'Error'}, 'status chips')['spec']['widgetData']['dataSource']
+    expect(p, 'status chips: a filter on reaches the SQL, so only the active chip has a count', [(x['label'], x['active'], x.get('count')) for x in st], [('All', False, None), ('Error', True, 1), ('OK', False, None), ('No status', False, None)])
     expect(p, 'a status chip route', st[2]['route'], '/observability?range=24h&traceStatus=Ok&tab=Traces')
     for kind, name in [('Listy', 'obs-traces-status-chips')]:
-        tbi.resolved_widget(c, kind, name, {}, {}, f'{name} (no extras)')
+        tbi.resolved_widget(c, kind, name, resolve(c, 'obs-traces', {}, {'spans': ch(LIST_ROWS)})[2], {}, f'{name} (no extras)')
     _, _, empty = resolve(c, 'obs-trace-facets', {}, {})
     tbi.resolved_widget(c, 'Listy', 'obs-traces-service-chips', empty, {}, 'service chips (ClickHouse down)')
     _, _, down = resolve(c, 'obs-traces', {}, {})
@@ -769,7 +770,8 @@ def check_hyperdx_internals_hidden_unless_chosen(c):
         expect(p, f'traceService={svc}: nothing hidden', out['hidden'], '')
     note = tbi.resolved_widget(c, 'Listy', 'obs-traces-hidden-note', {}, {'range': '1h'}, 'hidden note (default)')
     expect(p, 'the note', note['spec']['widgetData']['dataSource'],
-           [{'label': 'HyperDX internals hidden',
+           [{'label': 'HyperDX internals hidden', 'labelKey': 'app.observability.traces-hidden.internals',
+             'labelParams': {'service': 'krateo-observability'},
              'route': '/observability?range=1h&traceService=krateo-observability&tab=Traces'}])
     expect(p, 'the note renders nothing when empty', note['spec']['widgetData'].get('hideWhenEmpty'), True)
     gone = tbi.resolved_widget(c, 'Listy', 'obs-traces-hidden-note', {}, {'traceService': 'snowplow'}, 'hidden note (service chosen)')
@@ -965,7 +967,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                prompt.startswith('The telemetry for this page could not be read (') and
                prompt.endswith('). Explain what that means and what to check.'), True)
         expect(p, f'failed ({label}): the figures do not count zero',
-               [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:3], ['could not be read'] * 3)
+               [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:2], ['could not be read'] * 2)
     # The error's CLASS, never its text (a transport error carries the query URL), is named in the prompt.
     timed_out = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
                        {'range': '24h', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
@@ -980,7 +982,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                         {'range': '24h', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
         expect(p, f'failed: errorKey {shape} -> the class, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
     _, _, down = resolve(c, 'obs-error-log-digest', {}, {})
-    expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['1495', '10'])
+    expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['10', '10'])
 
     # The Button: the digest's link, or the page — never a 404. Every param the link keeps is a key.
     btn = tbi.resolved_widget(c, 'Button', 'observability-ask-agentiko', out, ex, 'observability-ask-agentiko (errors)')

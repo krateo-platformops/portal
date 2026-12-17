@@ -1,0 +1,31 @@
+{{/* As the creating one: secondary, locked where Agentiko is off, a plain navigate that seeds the question. The platform's own message is on the card whatever Agentiko is. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-ask-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko to explain
+    labelKey: app.dashboard.first-composition.ask-failed
+    type: default
+    intent: agentiko
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: ("/dashboard?ask=" + (("Explain what is happening with the composition " + .first.name + " in the namespace " + .first.ns + ". Is it healthy, and what is it waiting for?") | @uri)) } ] } }'
+  resourcesRefs:
+    items: []

@@ -388,19 +388,18 @@ def check_widgets(c):
     col = rw('Collapse', 'obs-slo-diagnostics', day_diag, 'collapse')
     panel = col['items'][0]
     expect(p, 'diagnostics: folded, the header says all is quiet', (col['defaultActiveKey'], panel['label'], panel['extra'].split(' · ')[0], 'status' in panel, panel['resourceRefId']),
-           ([], 'Diagnostics · not SLIs', 'All quiet', False, 'obs-slo-diag-body'))
+           ([], 'Diagnostics', 'All quiet', False, 'obs-slo-diag-body'))
     hot = copy.deepcopy(day_diag)
     hot['summary'] = {'attention': True, 'text': 'Needs a look · 3 spans dropped for their name, a naming mistake'}
     expect(p, 'diagnostics: a warning tint, and still folded', (rw('Collapse', 'obs-slo-diagnostics', hot, 'collapse hot')['items'][0].get('status'),
            rw('Collapse', 'obs-slo-diagnostics', hot, 'collapse hot')['defaultActiveKey']), ('warning', []))
     expect(p, 'the trend heading names the window', rw('Paragraph', 'obs-slo-trend-head', day_series, 'head')['text'], 'TRENDS · last 24 hours · one point per 30 minutes')
-    for kind, name in [('Row', 'obs-slo-trend-api'), ('Row', 'obs-slo-trend-widgets'), ('Row', 'obs-slo-diag-counters'), ('Row', 'obs-slo-diag-traffic'),
-                       ('Col', 'obs-slo-diag-body'), ('Paragraph', 'obs-slo-trend-note')]:
+    for kind, name in [('Row', 'obs-slo-trend-cards'), ('Col', 'obs-slo-trends'), ('Paragraph', 'obs-slo-trend-none'), ('Row', 'obs-slo-diag-counters'), ('Row', 'obs-slo-diag-traffic'),
+                       ('Col', 'obs-slo-diag-body')]:
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     # the tab, in order: the figures stay, the trends follow, Diagnostics last
     tab = [i['resourceRefId'] for i in c.get('Col', 'obs-tab-slos')['spec']['widgetData']['items']]
-    expect(p, 'the SLOs tab', tab, ['obs-slos-state', 'obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
-                                    'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
+    expect(p, 'the SLOs tab', tab, ['obs-slos-state', 'obs-slo-desc', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
     return p
 
 

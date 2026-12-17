@@ -43,6 +43,20 @@ spec:
       continueOnError: true
       errorKey: depError
       filter: '.dep | del(.metadata.managedFields)'
+    {{/* Whether the caller may PATCH this Deployment (an access review as the caller), so Restart and Scale are shown to
+         someone who can use them and disabled, with the reason, to someone who cannot. Fail closed. */}}
+    - name: patchAccess
+      dependsOn:
+        name: dep
+        iterator: '[ { name: (.dep.metadata.name // ""), namespace: (.dep.metadata.namespace // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: patchAccessError
+      access:
+        verb: patch
+        group: apps
+        resource: deployments
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: pods
       path: /api/v1/namespaces/{{ $.Release.Namespace }}/pods
       verb: GET
@@ -80,6 +94,7 @@ spec:
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n
     | (.dep // {}) as $d
+    | (([ ((.patchAccess // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | .name) ] | index($n)) != null) as $canPatch
     | ((($d.metadata.name // "") == $n) and ($n != "")) as $found
     | ($d.spec.selector.matchLabels // {}) as $sel
     | ([ (.pods // [])[]
@@ -103,6 +118,7 @@ spec:
         name: (if $found then $d.metadata.name else $n end),
         {{/* What the page says in place of itself: the Deployment could not be read (and why, by class), or it does not exist. */}}
         state: (if $found then "" elif (.depError != null and .depError != [] and .depError != "") then (if (.depError | readCauseKind) == "notfound" then "missing" else "failed-" + (.depError | readCauseSlug) end) else "missing" end),
+        canPatch: $canPatch,
         dep: {
           replicas: ($d.spec.replicas // 0),
           ready: ($d.status.readyReplicas // 0),

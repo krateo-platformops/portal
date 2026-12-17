@@ -20,9 +20,10 @@ spec:
     titleKey: app.observability.spans.title
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: obs-traces-view-chips
+    extraRefId: obs-traces-view
     allowedResources:
     - alerts
+    - segmenteds
     - listies
     - tables
     - paragraphs
@@ -34,16 +35,16 @@ spec:
   widgetDataTemplate:
   {{/* Nothing was counted when the read failed: no filter chips (above) and no Summary | Full list switch, there is nothing to filter or switch. */}}
   - forPath: extraRefId
-    expression: '${ if .failed then "" else "obs-traces-view-chips" end }'
+    expression: '${ if .failed then "" else "obs-traces-view" end }'
   - forPath: items
     expression: '${ (if .failed then [] else [ { resourceRefId: "obs-traces-status-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-traces-unavailable" } ] elif ((.rejected // []) | length) > 0 or (.matched // 0) == 0 then [ { resourceRefId: "obs-traces-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-traces" else "obs-state-actions-empty" end) } ] elif .view == "table" then [ { resourceRefId: "obs-traces" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-traces-cards" }, { resourceRefId: "obs-traces-more" } ] else [ { resourceRefId: "obs-traces-cards" } ] end) }'
   resourcesRefs:
     items:
-    - id: obs-traces-view-chips
+    - id: obs-traces-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-traces-view-chips
+      name: obs-traces-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: obs-traces-status-chips
       apiVersion: widgets.templates.krateo.io/v1beta1
