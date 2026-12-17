@@ -2,7 +2,9 @@
   "Descriptions descriptions-composition-detail-architecture-where items": [
     {
       "label": "State",
-      "value": "S4 · change-request-open"
+      "labelKey": "app.compositions.topology.where-state",
+      "value": "Change request open",
+      "valueKey": "app.compositions.detail.state-change-request-open"
     }
   ],
   "FlowChart flowchart-composition-detail-architecture data": [
@@ -234,19 +236,23 @@
   "Steps steps-composition-detail-architecture items": [
     {
       "status": "finish",
-      "title": "S1 repository-only"
+      "title": "Repository only",
+      "titleKey": "app.compositions.detail.state-repository-only"
     },
     {
       "status": "finish",
-      "title": "S2 seeding"
+      "title": "Seeding the repository",
+      "titleKey": "app.compositions.detail.state-seeding"
     },
     {
       "status": "finish",
-      "title": "S3 committing"
+      "title": "Committing",
+      "titleKey": "app.compositions.detail.state-committing"
     },
     {
       "status": "finish",
-      "title": "S4 change-request-open"
+      "title": "Change request open",
+      "titleKey": "app.compositions.detail.state-change-request-open"
     }
   ]
 }
