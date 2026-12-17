@@ -312,17 +312,17 @@ def main():
     kit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(kg)}}), access=FULL))[0]
     check('steps: a keyed title passes through, with its params as strings, beside the written title', (kit[0]['title'], kit[0]['titleKey'], kit[0]['titleParams']), ('Sign in', 'app.guide.sign-in.title', {'n': '3', 'who': 'GitHub'}))
     # The operator's own languages: `translations.it` beside the default text. The viewer's catalog picks the parameter (en.json {en}, it.json {it}).
-    check('steps: an unkeyed, untranslated step sends its written title as both languages', (kit[1]['titleKey'], kit[1]['titleParams']), ('app.shared.operator-text.localized', {'en': GUIDE['steps'][1]['title'], 'it': GUIDE['steps'][1]['title']}))
+    check('steps: an unkeyed, untranslated step sends its written title as both (text, text_it)', (kit[1]['titleKey'], kit[1]['titleParams']), ('app.shared.operator-text.localized', {'text': GUIDE['steps'][1]['title'], 'text_it': GUIDE['steps'][1]['title']}))
     check('steps: an untranslated description gives the chart message the written text for both languages', (kit[1]['descriptionParams']['text'], kit[1]['descriptionParams']['text_it']), (GUIDE['steps'][1]['description'],) * 2)
     tg = json.loads(json.dumps(GUIDE))
     tg['steps'][1]['translations'] = {'it': {'title': 'Titolo', 'description': 'Descrizione {con} graffe'}}
     tg['steps'][2]['translations'] = {'it': {'title': 'Solo titolo'}}
     tg['steps'][3]['translations'] = {'fr': {'title': 'Titre'}, 'it': 'not an object'}
     tit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(tg)}}), access=FULL))[0]
-    check('steps: a translated title is the Italian value, the default stays the English one', (tit[1]['titleParams'], tit[1]['title']), ({'en': GUIDE['steps'][1]['title'], 'it': 'Titolo'}, GUIDE['steps'][1]['title']))
+    check('steps: a translated title is the Italian value, the default stays the English one', (tit[1]['titleParams'], tit[1]['title']), ({'text': GUIDE['steps'][1]['title'], 'text_it': 'Titolo'}, GUIDE['steps'][1]['title']))
     check('steps: a translated description is plain text beside the default, braces and all', (tit[1]['descriptionParams']['text'], tit[1]['descriptionParams']['text_it']), (GUIDE['steps'][1]['description'], 'Descrizione {con} graffe'))
-    check('steps: a step with only an Italian title keeps its default description', (tit[2]['titleParams']['it'], tit[2]['descriptionParams']['text_it']), ('Solo titolo', GUIDE['steps'][2]['description']))
-    check('steps: another language or a malformed translation is ignored', (tit[3]['titleParams'], tit[3]['descriptionParams']['text_it']), ({'en': GUIDE['steps'][3]['title'], 'it': GUIDE['steps'][3]['title']}, GUIDE['steps'][3]['description']))
+    check('steps: a step with only an Italian title keeps its default description', (tit[2]['titleParams']['text_it'], tit[2]['descriptionParams']['text_it']), ('Solo titolo', GUIDE['steps'][2]['description']))
+    check('steps: another language or a malformed translation is ignored', (tit[3]['titleParams'], tit[3]['descriptionParams']['text_it']), ({'text': GUIDE['steps'][3]['title'], 'text_it': GUIDE['steps'][3]['title']}, GUIDE['steps'][3]['description']))
     check('steps: a keyed description is not used yet (the chart sentences share the one description line; it needs the widget\'s second line)', [i['descriptionKey'] for i in kit], ['app.dashboard.guide-steps.description'] * 8)
     check('steps: an unkeyed step keeps the chart message and its written text', (its[1]['descriptionKey'], its[1]['descriptionParams']['text']), ('app.dashboard.guide-steps.description', GUIDE['steps'][1]['description']))
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
