@@ -482,6 +482,16 @@
       "app.compositions.detail.state-repository-only",
       "app.compositions.detail.state-seeding"
     ],
+    "Table/compositions-table columns": [
+      "app.compositions.reconcile.title",
+      "app.compositions.status.title",
+      "app.compositions.table.column-cluster",
+      "app.compositions.table.column-coverage",
+      "app.compositions.table.column-created",
+      "app.compositions.table.column-name",
+      "app.compositions.table.column-namespace",
+      "app.compositions.table.column-type"
+    ],
     "Table/compositions-table dataSource": [
       "app.compositions.cluster.this-platform",
       "app.compositions.pill.condition-false",
@@ -860,10 +870,10 @@
     },
     "Table/compositions-table": {
       "columns[0].title": "app.compositions.table.column-name",
-      "columns[1].title": "app.compositions.table.column-type",
-      "columns[2].title": "app.compositions.table.column-namespace",
-      "columns[3].title": "app.compositions.table.column-cluster",
-      "columns[4].title": "app.compositions.status.title",
+      "columns[1].title": "app.compositions.status.title",
+      "columns[2].title": "app.compositions.table.column-type",
+      "columns[3].title": "app.compositions.table.column-namespace",
+      "columns[4].title": "app.compositions.table.column-cluster",
       "columns[5].title": "app.compositions.table.column-coverage",
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created"

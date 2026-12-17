@@ -90,6 +90,8 @@ spec:
     | (((withLive | indexEntry($bp)) // {}) | if type == "object" then . else {} end) as $latest
     | { noun: $noun,
         title: ($verb + " " + (if $bp != "" then $bp else $noun end)),
+        titleKey: (if $noun == "controller" then "app.marketplace.install.title-register" else "app.marketplace.install.title-install" end),
+        titleParams: { name: (if $bp != "" then $bp else $noun end) },
         subtitle: ([ (($latest.annotations // {})["krateo.io/maturity"] // empty),
                      ($latest.version // "" | if . == "" then empty else "v" + . end) ]
                    | map(select(. != null and . != "")) | join("  ·  ")),
