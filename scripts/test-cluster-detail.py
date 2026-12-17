@@ -1231,7 +1231,25 @@ def check_every_text_on_the_page_is_a_catalog_message(chart):
     return f
 
 
-CHECKS = [check_every_text_on_the_page_is_a_catalog_message, check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+def check_the_header_does_not_repeat_the_alert_s_edit_credentials(chart):
+    """While the diagnosis alert offers Edit credentials (the credential is the cause), the header does not: one button, where the cause is read."""
+    f = []
+    out, _ = run(chart, *down_fleet(reason='CredentialsUnreadable', msg=CREDENTIALS))
+    expect(f, 'credential cause: the alert has Edit credentials, the header has Ask and the menu only',
+           (out['diagnosis']['actions']['edit'], ids(widget_data(chart, 'Flex', 'cluster-detail-actions', out, ex(), 'header (credential cause)')['items'])),
+           (True, ['cluster-detail-ask-agentiko', 'cluster-detail-more']))
+    out, _ = run(chart, *down_fleet(reason='Unreachable', msg=DISCOVERY))
+    expect(f, 'another cause: the alert has none, so the header keeps Edit credentials',
+           (out['diagnosis']['actions']['edit'], ids(widget_data(chart, 'Flex', 'cluster-detail-actions', out, ex(), 'header (unreachable)')['items'])),
+           (False, ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more']))
+    out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
+    expect(f, 'a healthy cluster: the header keeps Edit credentials',
+           ids(widget_data(chart, 'Flex', 'cluster-detail-actions', out, ex(name='prod-eu'), 'header (healthy)')['items']),
+           ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more'])
+    return f
+
+
+CHECKS = [check_the_header_does_not_repeat_the_alert_s_edit_credentials, check_every_text_on_the_page_is_a_catalog_message, check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

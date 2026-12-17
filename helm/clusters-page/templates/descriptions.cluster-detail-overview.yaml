@@ -17,7 +17,7 @@ spec:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    column: 1
+    column: 2
     variant: form
     bordered: false
     size: small

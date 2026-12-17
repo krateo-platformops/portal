@@ -1,0 +1,26 @@
+{{/* Stage 2: the tenants already on the list, as plain words above the picker. They stay on it (the form raises the list, never lowers it), so they are not
+     chips to take off: the picker below holds only the tenants being added. Drawn only when someone is on the list. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-stage-2-current
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ "Already on the list: " + ((.tenants // []) | join(", ")) + ". They stay on it." }'
+  - forPath: textKey
+    expression: '${ .tenantsLineKey // "" }'
+  - forPath: textParams
+    expression: '${ { tenants: ((.tenants // []) | join(", ")) } }'
+  resourcesRefs:
+    items: []
