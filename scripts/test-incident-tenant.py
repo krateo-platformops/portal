@@ -101,6 +101,11 @@ def check_composition_link(chart):
     part = {k: v for k, v in LABELS.items() if not k.endswith('-resource')}
     out, _ = resolve(chart, incident(part), label='partial')
     expect(f, 'all or none: four of the five is none', out['compRoute'], '')
+    three = {k: v for k, v in LABELS.items() if k.rsplit('-', 1)[1] in ('namespace', 'name', 'kind')}
+    out, _ = resolve(chart, incident(three), label='3 of 5, no alert labels')
+    expect(f, 'an incident opened by 0.2.95 carries only -namespace, -name and -kind: that is not enough, and with no alert labels there is no link', out['compRoute'], '')
+    out, _ = resolve(chart, incident(three), alert_obj=alert(LABELS), label='3 of 5, alert labels')
+    expect(f, 'a 3-of-5 incident falls back to its alert (same namespace) and links from the alert\'s five', out['compRoute'], route)
     old = {k.replace('-group', '-apigroup'): v for k, v in LABELS.items()}
     out, _ = resolve(chart, incident(old), label='apigroup')
     expect(f, '-apigroup is never read', out['compRoute'], '')
