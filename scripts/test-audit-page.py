@@ -311,7 +311,7 @@ MEMBERSHIP = [
     rec(14 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'POST', '', '', 'success', 201, scope=IDENT, action='membership.join',
         extra={'krateo.audit.object_ref.api_group': 'keycloak.ogen.krateo.io', 'krateo.audit.object_ref.resource': 'keycloakusergroupmemberships',
                'krateo.audit.object_ref.kind': 'KeycloakUserGroupMembership', 'krateo.audit.object_ref.name': 'ada-devs',
-               'krateo.audit.affected_user.name': 'ada'}),
+               'krateo.audit.membership.group': '/org/devs', 'krateo.audit.affected_user.name': 'ada'}),
     rec(15 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'DELETE', 'keycloakusergroupmemberships', 'bob-devs', 'success', 200,
         group='keycloak.ogen.krateo.io', kind='KeycloakUserGroupMembership', scope=IDENT, action='membership.leave',
         extra={'krateo.audit.affected_user.name': 'bob'}),
@@ -521,6 +521,7 @@ ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sco
             + OBJ_GROUP + " AS grp, " + OBJ_NAME + " AS name, "
             "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
+            "LogAttributes['krateo.audit.membership.group'] AS mgroup, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
             "LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
@@ -1106,14 +1107,17 @@ def check_object_ref_shapes(c):
     for row in table(c, out, {'view': 'table'}, 'membership rows'):
         text = {x['valueKey']: (x.get('stringValue') or '') for x in row}
         texts[text.get('name', '').split(' · ')[0]] = text        # the Name cell is "<person> · <object name>"
-    expect(p, 'the table says the new and the fallback shapes\' target without "on <host>"',
+    expect(p, 'the table says the target of a record with the group (new shape) as resource and group path, and without it (fallback only) as resource and API group, never "on <host>"',
            (texts['ada']['resource'], texts['bob']['resource']),
-           ('keycloakusergroupmemberships · keycloak.ogen.krateo.io',) * 2)
+           ('keycloakusergroupmemberships · /org/devs', 'keycloakusergroupmemberships · keycloak.ogen.krateo.io'))
     expect(p, 'the old shape keeps "on <host>"', texts['cy']['resource'], 'on keycloak.example.test')
     expect(p, 'the drawer is given the target as the table words it (base and server apart)',
            [(texts[u]['resourceBase'], texts[u]['resourceServer']) for u in ('ada', 'bob', 'cy')],
-           [('keycloakusergroupmemberships · keycloak.ogen.krateo.io', ''), ('keycloakusergroupmemberships · keycloak.ogen.krateo.io', ''),
+           [('keycloakusergroupmemberships · /org/devs', ''), ('keycloakusergroupmemberships · keycloak.ogen.krateo.io', ''),
             ('', 'keycloak.example.test')])
+    expect(p, 'the group path is read as written; absent on the old shape and on a record that has none',
+           (new['mgroup'], fallback['mgroup'], old['mgroup']), ('/org/devs', '', ''))
+    expect(p, 'the read asks for the group key', 'krateo.audit.membership.group' in split_request(records_all(c, {'view': 'table'}, ADMIN, ch)[0]['rows'])[0], True)
     # The query reads object_ref first, with the deprecated attribute as the fallback, in every place the object is named.
     reqs = records_all(c, {'view': 'table', 'auditKind': 'KeycloakUserGroupMembership', 'auditName': 'ada-devs', 'q': 'ada'}, ADMIN, ch)[0]
     for stage in ('rows', 'summary'):
