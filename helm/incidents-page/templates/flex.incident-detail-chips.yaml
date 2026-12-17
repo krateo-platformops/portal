@@ -1,9 +1,10 @@
-{{/* The alert chip under the incident title, all from incident-detail: */}}
+{{/* The facts line under the incident title (plain text like the Next step line, separated by " · "), all from incident-detail: */}}
 {{/* · the alert that opened the incident, a link to /alerts/{ns}/{name} (spec.alertRef, exact), */}}
 {{/*   or inert text when the Alert no longer exists; */}}
-{{/* · its live state (OK / ALERT / PENDING, or "not found"); */}}
+{{/* · its live state (OK / ALERT / PENDING; none when the alert is gone, which the text chip says); */}}
 {{/* · how long it has been OK (Alert.status.okSince), only while OK; */}}
-{{/* · which incident of that alert this is ("3rd incident from this alert"). */}}
+{{/* · which incident of that alert this is ("3rd incident from this alert"); */}}
+{{/* · when it started. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -21,6 +22,7 @@ spec:
     allowedResources:
     - tags
     - buttons
+    - paragraphs
     gap: small
     align: center
     wrap: true
@@ -29,12 +31,18 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ (if (.alertName // "") == "" then []
-            elif (.alertRoute // "") != "" then [ { resourceRefId: "incident-alert-link" } ]
-            else [ { resourceRefId: "incident-alert-text" } ] end)
-        + (if (.alertStateLabel // "") != "" then [ { resourceRefId: "incident-alert-state" } ] else [] end)
-        + (if (.alertOkFor // "") != "" then [ { resourceRefId: "incident-alert-oksince" } ] else [] end)
-        + (if (.ordinalLabel // "") != "" then [ { resourceRefId: "incident-alert-ordinal" } ] else [] end) }
+        ${ [ (if (.alertName // "") == "" then empty
+              elif (.alertRoute // "") != "" then "incident-alert-link"
+              else "incident-alert-text" end),
+             (if (.alertOkFor // "") != "" then "incident-alert-oksince" else empty end),
+             (if (.ordinalLabel // "") != "" then "incident-alert-ordinal" else empty end),
+             (if (.startedLabel // "") != "" then "incident-started" else empty end) ] as $facts
+        | (if (.alertStateLabel // "") != "" then [ { resourceRefId: "incident-alert-state" } ] else [] end) as $state
+        | [ $facts | to_entries[]
+            | (if .key > 0 then [ { resourceRefId: ("incident-fact-sep-" + ((.key - 1) | tostring)) } ] else [] end)
+              + [ { resourceRefId: .value } ]
+              + (if .key == 0 then $state else [] end) ]
+        | add // [] }
   resourcesRefs:
     items:
     - id: incident-alert-link
@@ -43,11 +51,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
+    - id: incident-started
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-started
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: incident-alert-text
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-alert-text
       namespace: {{ $.Values.namespace }}
-      resource: tags
+      resource: paragraphs
       verb: GET
     - id: incident-alert-state
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -59,11 +73,35 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-alert-oksince
       namespace: {{ $.Values.namespace }}
-      resource: tags
+      resource: paragraphs
       verb: GET
     - id: incident-alert-ordinal
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-alert-ordinal
       namespace: {{ $.Values.namespace }}
-      resource: tags
+      resource: paragraphs
+      verb: GET
+    - id: incident-fact-sep-0
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-fact-sep-0
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: incident-fact-sep-1
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-fact-sep-1
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: incident-fact-sep-2
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-fact-sep-2
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: incident-fact-sep-3
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-fact-sep-3
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET

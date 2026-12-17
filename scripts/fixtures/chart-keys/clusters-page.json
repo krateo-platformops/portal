@@ -127,14 +127,14 @@
     },
     "Steps/register-wizard": {
       "items[0].description": "app.clusters.register.step-connect-description",
-      "items[0].eyebrow": "app.clusters.register.step-1",
       "items[0].title": "app.clusters.register.step-connect-title",
+      "items[0].who": "app.shared.steps.who-you",
       "items[1].description": "app.clusters.register.step-review-description",
-      "items[1].eyebrow": "app.clusters.register.step-2",
       "items[1].title": "app.clusters.register.step-review-title",
+      "items[1].who": "app.shared.steps.who-you",
       "items[2].description": "app.clusters.register.step-verify-description",
-      "items[2].eyebrow": "app.clusters.register.step-3",
-      "items[2].title": "app.clusters.register.step-verify-title"
+      "items[2].title": "app.clusters.register.step-verify-title",
+      "items[2].who": "app.shared.steps.who-platform"
     },
     "Table/cluster-detail-compositions": {
       "columns[0].title": "app.clusters.column.name",

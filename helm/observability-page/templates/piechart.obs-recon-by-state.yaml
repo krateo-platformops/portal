@@ -1,6 +1,6 @@
 {{/* The searched compositions by state, every state (not the picked one alone), a slice per state that
      has any. Coloured as the state's own pill in the list beside it (listy.obs-recon-cards): NotReady red,
-     Degraded and Drift orange (one family, "needs attention"), Pending blue, Ready green; Unknown
+     Degraded orange and Drift olive (one family, "needs attention", two tones so two slices can be told apart), Pending blue, Ready green; Unknown
      gray and Paused violet, the two neutrals the pills draw alike, kept apart here because a donut is
      read by telling its slices apart. */}}
 kind: PieChart
@@ -18,21 +18,42 @@ spec:
   widgetData:
     angleField: count
     colorField: state
-    colorMap:
-      Not ready: red
-      Degraded: orange
-      Drift: orange
-      Paused: violet
-      Unknown: gray
-      Pending: blue
-      Ready: green
+    colorMap: {}
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: NotReady
+      label: NotReady
+      labelKey: app.observability.recon-chip.not-ready
+    - value: Degraded
+      label: Degraded
+      labelKey: app.observability.recon-chip.degraded
+    - value: Drift
+      label: Drift
+      labelKey: app.observability.recon-chip.drift
+    - value: Paused
+      label: Paused
+      labelKey: app.observability.recon-chip.paused
+    - value: Unknown
+      label: Unknown
+      labelKey: app.observability.recon-chip.unknown
+    - value: Pending
+      label: Pending
+      labelKey: app.observability.recon-chip.pending
+    - value: Ready
+      label: Ready
+      labelKey: app.observability.recon-chip.ready
     height: 180
     data: []
   widgetDataTemplate:
   - forPath: data
     expression: '${ .byState // [] }'
+  {{/* The legend lists every colour it is given, a slice or not, so the map is cut to the states that have a slice (ten entries beside a one-slice donut said nothing but the vocabulary). */}}
+  - forPath: colorMap
+    expression: >
+      ${ ((.byState // []) | map(.state)) as $present
+         | { "NotReady": "red", "Degraded": "orange", "Drift": "olive", "Paused": "violet", "Unknown": "gray", "Pending": "blue", "Ready": "green" }
+         | with_entries(select(.key as $k | $present | index($k) != null)) }
   resourcesRefs:
     items: []

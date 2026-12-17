@@ -4,7 +4,7 @@
 WHAT IT PINS
   - The Approve payload carries `approved.usage` equal to the record's chart.usage, byte for byte (the string the card shows), and omits the key when the record has none.
   - The Usage row's DATA (the card does not draw it yet: a TODO in descriptions.blueprint-approve-facts.yaml, waiting for a Descriptions list value with an inline fold): one meter per line as `name · unit · kind`, the first 5, then "and N more" (a fold that opens in place), "None declared" when there is none; shown
-    whatever the metering. The Metering row says "Host: Krateo meters its containers" or "Blueprint reports its own usage"; a host-metered blueprint with usage gets the reference line.
+    whatever the metering. The Metering row says "Krateo meters its containers" or "Blueprint reports its own usage"; a host-metered blueprint with usage gets the reference line.
   - The difference box (Added / Removed / Changed against the approved version, by name; a rename is Removed plus Added), with the note under each Added line, folded beyond 5 lines, on
     the Approve card and in the waiting view, never on a first submission. A changed usage is not "approved".
   - Everything is plain text: a meter's text is carried through unchanged and never put in a markup template.
@@ -117,8 +117,8 @@ def main():
 
     # --- the metering rows
     meter = lambda s: dict((i['label'], i['value']) for i in A.tpl(facts, s, 'items'))['Metering']  # noqa: E731
-    check('metering row: host (annotation absent)', meter(st()), 'Host: Krateo meters its containers')
-    check('metering row: host (explicit)', meter(st(metering='host')), 'Host: Krateo meters its containers')
+    check('metering row: host (annotation absent)', meter(st()), 'Krateo meters its containers')
+    check('metering row: host (explicit)', meter(st(metering='host')), 'Krateo meters its containers')
     check('metering row: adapter', meter(st(metering='adapter')), 'Blueprint reports its own usage')
 
     # --- the Usage row's data (drawn once the Descriptions list value exists: see the TODO in descriptions.blueprint-approve-facts.yaml)
@@ -197,9 +197,15 @@ def main():
     check('a meter with a non-string field shows that field as empty text, never a number or object', U_(st(usage='[{"name":"a.b","unit":5,"kind":{"x":1}}]'))['shown'], ['a.b ·  · '])
 
     # --- the Usage row of the card (frontend Descriptions `lines`, `foldAfter`, item `note`: frontend#951)
-    items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
+    _nk = lambda l: [{k: v for k, v in i.items() if k not in ('labelKey', 'labelParams')} for i in l]  # the catalog keys are checked by test-onboarding-label-keys
+    items = lambda s: _nk(A.tpl(facts, s, 'items'))  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
-    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'value': 'None declared'}])
+    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'valueStyle': 'text', 'value': 'None declared', 'valueKey': 'app.blueprint-onboarding.value.usage-none', 'valueParams': {}}])
+    full = {i['label']: i for i in items(st(usage=U))}
+    check('the values that carry a message key: metering, who and when, the last test (the English value stays the fallback)',
+          [(full[l].get('valueKey'), full[l].get('valueParams')) for l in ('Metering', 'Submitted', 'Validated', 'Last sandbox test')],
+          [('app.blueprint-onboarding.value.metering-host', {}), ('app.blueprint-onboarding.value.by-at', {'who': 'ada', 'when': '{moment:2026-12-05T09:12:00Z}'}),
+           ('app.blueprint-onboarding.value.by-at', {'who': 'ada', 'when': '{moment:2026-12-05T09:20:00Z}'}), ('app.blueprint-onboarding.value.test-passed-at', {'digest': 'sha256:7f3c…7f3c', 'when': '{moment:2026-12-05T09:41:00Z}'})])
     check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
     r = row(st(usage=U, metering='adapter'))
     check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,
@@ -220,7 +226,7 @@ def main():
 
     # --- the difference box, drawn (frontend Descriptions `lines`, `foldAfter`, `note`, `section`)
     box = D[('Descriptions', 'blueprint-usage-diff')]
-    bitems = lambda s: A.tpl(box, s, 'items')  # noqa: E731
+    bitems = lambda s: _nk(A.tpl(box, s, 'items'))  # noqa: E731
     sdb = bitems(sd)
     check('box: one item, titled by its own label with the approved version, closing with the full-list note, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
           [{'label': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'note': 'You are approving the full list in the Usage row, not only the changes.', 'lines': [
@@ -245,7 +251,7 @@ def main():
     check('box: first submission and unchanged usage give no items', (bitems(st(usage=U)), bitems(st(usage=U, approved=ok_approval(usage=U)))), ([], []))
     check('box: markup in a unit is a line\'s text, unchanged', [l['text'] for l in bitems(st(usage=canon(mk), approved=ok_approval(usage=canon([m('a.b', 'GiB')]))))[0]['lines']],
           ['Added: c.d · **bold** [x](javascript:alert(1)) · gauge', 'Changed: a.b: unit was GiB, now <img src=x onerror=alert(1)>; kind was gauge, now counter'])
-    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
+    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-form'])
     check('the box is in the waiting view, after the line', ids(st(usage=new, approved=ok_approval(usage=old), groups=('devs',))), ['blueprint-approve-waiting', 'blueprint-usage-diff'])
     check('waiting view, first submission: only the line', ids(st(usage=U, groups=('devs',))), ['blueprint-approve-waiting'])
     check('no box on the card when nothing differs', 'blueprint-usage-diff' in ids(st(usage=U, approved=ok_approval(usage=U))), False)
@@ -350,7 +356,7 @@ def main():
     s_, d_ = reg(bc(mt('a.b')), {'krateo.io/metering': 'adapter'})
     check('metering and usage are both written, with the pin\'s keys', (d_.get('chart.metering'), d_.get('chart.usage')), ('adapter', '[{"name":"a.b","unit":"GiB","kind":"gauge"}]'))
     check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, annotations={'krateo.io/metering': 'x'}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
-    check('the frontend-crd floor is 1.8.218 (the Steps item time; the Descriptions item valueKey/valueParams and the Alert descriptionParams); lines, foldAfter and note need only 1.8.184', meta['krateo.io/requires-frontend-crd'], '>= 1.8.218')
+    check('the frontend-crd floor is 1.8.220 (the Steps item time; the Descriptions item valueKey/valueParams and the Alert descriptionParams); lines, foldAfter and note need only 1.8.184', meta['krateo.io/requires-frontend-crd'], '>= 1.8.220')
     check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
 
     for f in failures:
@@ -405,7 +411,7 @@ MUTATIONS = {
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
-    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.218"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
+    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.220"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
 }
 
 

@@ -1,3 +1,4 @@
+{{/* COPIED FROM helm/portal/templates/_composition-pick.tpl so this chart can include its define (a define lives in the chart that declares it; the dashboard's first-composition card and the compositions page share it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
 {{/*
   compositions.pickComposition — the jq defs that choose WHICH composition a page of `?extras` name/namespace means.
 

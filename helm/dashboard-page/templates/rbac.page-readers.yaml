@@ -11,7 +11,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-dashboard-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-dashboard-pages
   namespace: {{ $.Values.namespace }}
 rules:
 - apiGroups:
@@ -31,12 +31,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-dashboard-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-dashboard-pages
   namespace: {{ $.Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-dashboard-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-dashboard-pages
 subjects:
 - kind: Group
   name: {{ $g }}
@@ -57,7 +57,7 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-tenant-trial
+  name: {{ include "portal.groupObjectName" $g }}-read-tenant-trial
   namespace: {{ $.Release.Namespace }}
 rules:
 - apiGroups:
@@ -73,12 +73,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-tenant-trial
+  name: {{ include "portal.groupObjectName" $g }}-read-tenant-trial
   namespace: {{ $.Release.Namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-tenant-trial
+  name: {{ include "portal.groupObjectName" $g }}-read-tenant-trial
 subjects:
 - kind: Group
   name: {{ $g }}

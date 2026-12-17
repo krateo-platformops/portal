@@ -186,6 +186,9 @@ def check_page(c, on):
     hdr = c.get('PageHeader', 'observability-page-header')['spec']['widgetData']
     expect(f, 'the header: no subtitle', 'subtitle' in hdr, False)
     tabs = [i['label'] for i in on.get('Tabs', 'obs-main')['spec']['widgetData']['items']]
+    its = on.get('Tabs', 'obs-main')['spec']['widgetData']['items']
+    expect(f, 'each tab has a stable `key`, its English label in lower case (a link with ?tab=Traces opens the same tab in every language)', [i.get('key') for i in its], [i['label'].lower() for i in its])
+    expect(f, 'the keys are distinct', len({i.get('key') for i in its}), len(its))
     expect(f, 'the tabs', tabs, ['Reconciliation', 'Telemetry', 'Components', 'Traces', 'SLOs',
                                  'SP · Cache', 'SP · Invalidation', 'SP · Informers', 'SP · HTTP & logs'])
     # The range is the same Segmented /alerts, /incidents, /audit and /reviews draw, not a Listy of chips: it writes
@@ -216,7 +219,9 @@ def check_filter_keys(c, on):
             seen.add(n)
             if by[n]['spec'].get('keyExtras') != KX:
                 f.append(f'{by[n]["kind"]} {n}: keyExtras {by[n]["spec"].get("keyExtras")}')
-            todo += [r['name'] for r in (by[n]['spec'].get('resourcesRefs') or {}).get('items') or []]
+            # a ref that is not a page widget is not followed: a RESTAction a button re-reads, the PATCH target a row action names (a sentinel), and the
+            # scale form a row action opens in a modal (it receives only the extras the row passes, so it declares [name])
+            todo += [r['name'] for r in (by[n]['spec'].get('resourcesRefs') or {}).get('items') or [] if r.get('resource') != 'restactions' and r.get('id') != 'scale-form' and r.get('apiVersion', '').startswith('widgets.')]
         if chart is on and len(seen) < 170:
             f.append(f'only {len(seen)} widgets reached with every flag on')
     return f
@@ -232,7 +237,7 @@ def check_recon_figures(c, on):
     expect(f, 'the five figures, with tracing',
            [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Compositions', '6', '2 kinds', 'total'), ('Healthy', '2', 'Ready and in sync', 'healthy'),
-            ('Needs attention', '3', '1 Not ready · 1 Degraded · 1 Drift', 'attention'),
+            ('Needs attention', '3', '1 NotReady · 1 Degraded · 1 Drift', 'attention'),
             ('Pending', '1', 'converging, no verdict yet', 'pending'),
             ('Reconcile overdue', '2', '1 with none in the trace window', 'overdue')])
     _, _, off = recon_out(c, spans=None)
@@ -245,7 +250,7 @@ def check_recon_figures(c, on):
            (stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')), ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, Needs attention, Pending and Overdue wear their card colour, highlighted; Compositions and Healthy neutral',
            looks(out), [('', False), ('', False), (cmap['failed'], True), (cmap['pending'], True),
-                        (wd(on, 'Listy', 'obs-recon-cards', out)['dataSource'][0]['statusColor'], True)])
+                        ('orange', True)])
     calm = {FW: {'items': [LISTS[FW]['items'][0]]}, PT: LISTS[PT]}
     _, _, quiet = recon_out(on, spans=SPANS[:2], lists=calm)
     expect(f, 'a quiet scope: every 0 neutral and plain, never red or orange; Healthy too',
@@ -260,8 +265,7 @@ def check_recon_figures(c, on):
         s = o['stats'][4]
         expect(f, f'{label}: the overdue figure says why', (s['value'], s['caption'], s['tone']), want)
         expect(f, f'{label}: with no count to show, the overdue figure stays orange and highlighted', looks(o)[4], ('orange', True))
-        expect(f, f'{label}: nothing dated, nothing overdue', (o['counts']['overdue'], [r['statusIcon'] for r in o['rows']]),
-               (0, [''] * 6))
+        expect(f, f'{label}: nothing dated, nothing overdue', o['counts']['overdue'], 0)
         expect(f, f'{label}: the note says it', 'The compositions themselves are not affected.' in o['note'], True)
         expect(f, f'{label}: the note shows', 'obs-recon-note' in items(on, 'Card', 'obs-recon-list-card', o), True)
     _, _, bad = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'compositiondefinitions is forbidden'}}, lists={})
@@ -280,37 +284,42 @@ def check_recon_figures(c, on):
 def check_recon_layout(c, on):
     f = []
     expect(f, 'the tab, without tracing', static_items(c, 'Col', 'obs-tab-reconciliation'),
-           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main'])
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side'])
     expect(f, 'the tab, with tracing: the latency card closes it', static_items(on, 'Col', 'obs-tab-reconciliation'),
-           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-latency-row'])
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side', 'obs-latency-row'])
     row = c.get('Row', 'obs-recon-main')['spec']['widgetData']
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('obs-recon-list-card', 16, 24), ('obs-recon-side', 8, 24)])
+    expect(f, 'the list over the full width, the charts in a row of their own', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
+           [('obs-recon-list-card', 24, 24)])
     _, _, out = recon_out(on)
     card = wd(on, 'Card', 'obs-recon-list-card', out)
     expect(f, 'the list card: chips, then the cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title'], card['titleVariant']),
-           (['obs-recon-state-chips', 'obs-recon-cards'], 'obs-recon-view-chips', 'Compositions', 'eyebrow'))
+           (['obs-recon-state-chips', 'obs-recon-cards'], 'obs-recon-view', 'Compositions', 'eyebrow'))
     _, _, tbl = recon_out(on, {'view': 'table'})
     expect(f, '?view=table: the full list', items(on, 'Card', 'obs-recon-list-card', tbl, {'view': 'table'}),
            ['obs-recon-state-chips', 'obs-recon-table'])
-    expect(f, 'the view chips', [(v['label'], v['active'], v['route']) for v in tbl['viewChips']],
-           [('Summary', False, '/observability?tab=Reconciliation'), ('Full list', True, '/observability?view=table&tab=Reconciliation')])
-    expect(f, 'the side, with tracing', items(on, 'Flex', 'obs-recon-side', out),
+    expect(f, 'the side, with tracing', items(on, 'Row', 'obs-recon-side', out),
            ['obs-recon-by-state-card', 'obs-throughput-card', 'obs-phases-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
     _, _, off = recon_out(c, spans=None)
-    expect(f, 'the side, without tracing', items(c, 'Flex', 'obs-recon-side', off),
+    expect(f, 'the side, without tracing', items(c, 'Row', 'obs-recon-side', off),
            ['obs-recon-by-state-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
     expect(f, 'where reconcile time goes: p50/p95/p99 over the phases', static_items(on, 'Card', 'obs-phases-card'),
            ['obs-perf-stat-row', 'obs-reconcile-phases'])
+    # The strip's tile counts the whole platform, NotReady only; on the Reconciliation tab it links nowhere (it would open the page you are on).
+    _, _, here = recon_out(on, extras={'tab': 'Reconciliation'})
+    _, _, first = recon_out(on)
+    _, _, elsewhere = recon_out(on, extras={'tab': 'Telemetry'})
+    expect(f, 'the health tile links to Reconciliation from other tabs only',
+           (here['health']['route'], first['health']['route'], here['health']['detailKey'], elsewhere['health']['route'] != '', elsewhere['health']['detailKey']),
+           ('', '', 'app.observability.health.compositions-detail-here', True, 'app.observability.health.compositions-detail'))
     expect(f, 'by state, as /compositions\' donut', wd(on, 'PieChart', 'obs-recon-by-state', out)['data'],
-           [{'state': 'Not ready', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
+           [{'state': 'NotReady', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
             {'state': 'Pending', 'count': 1}, {'state': 'Ready', 'count': 2}])
     kinds = wd(on, 'Listy', 'obs-by-kind-list', out)['dataSource']
     expect(f, 'by kind: largest first, attention counted, a row searches for it',
-           [(k['name'], k['count'], k['tone'], k['route']) for k in kinds],
+           [(k['name'], k['count'] + ' · ' + k['note'], k['tone'], k['route']) for k in kinds],
            [('FireworksApp', '5 · 3 need attention', 'bad', '/observability?q=FireworksApp&tab=Reconciliation'),
-            ('Portal', '1', 'ok', '/observability?q=Portal&tab=Reconciliation')])
+            ('Portal', '1 · ', 'ok', '/observability?q=Portal&tab=Reconciliation')])
     expect(f, 'by namespace', [(k['name'], k['percent']) for k in wd(on, 'Listy', 'obs-by-namespace-list', out)['dataSource']],
            [('team-b', 100), ('team-a', 66), ('krateo-system', 33)])
     many = {FW: {'items': [comp('FireworksApp', 'team-a', f'c{i:02d}', '2026-11-01T09:00:00Z', READY) for i in range(30)]}, PT: {'items': []}}
@@ -330,13 +339,12 @@ def check_recon_cards_and_table(c, on):
     expect(f, 'attention first (triage order), then overdue, then pending, then healthy',
            [r['name'] for r in out['rows']], ['broken', 'sick', 'drifted', 'creating', 'portal', 'ok-1'])
     rows = {r['name']: r for r in wd(on, 'Listy', 'obs-recon-cards', out)['dataSource']}
-    expect(f, 'a NotReady card: the reason, the reconcile health, the clock',
-           (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot'], rows['broken']['statusIcon']),
-           ('Not ready', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s', 'fa-clock'))
-    expect(f, 'a composition with no span in the window', (rows['creating']['foot'], rows['creating']['statusTooltip']),
-           ('team-b · no reconcile in the trace window', 'No reconcile in the trace window'))
-    expect(f, 'a healthy one: no clock', (rows['portal']['foot'], rows['portal']['statusIcon'], rows['portal']['description']),
-           ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', '', 'Ready and in sync.'))
+    expect(f, 'a NotReady card: the reason, the reconcile health',
+           (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot']),
+           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s'))
+    expect(f, 'a composition with no span in the window', rows['creating']['foot'], 'team-b · no reconcile in the trace window')
+    expect(f, 'a healthy one', (rows['portal']['foot'], rows['portal']['description']),
+           ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', 'Ready and in sync'))
     tpl = wd(on, 'Listy', 'obs-recon-cards', out)['itemTemplate']
     expect(f, 'a card opens the composition', (tpl['rowVariant'], tpl['navigateTo']), ('card', '{route}'))
     _, _, off = recon_out(c, spans=None)
@@ -347,7 +355,7 @@ def check_recon_cards_and_table(c, on):
     first = {x['valueKey']: x for x in t['dataSource'][0]}
     expect(f, 'its first row', (first['composition']['stringValue'], first['state']['stringValue'], first['state']['color'],
                                 first['last']['stringValue'], first['p95']['stringValue']),
-           ('team-a/broken', 'Not ready', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
+           ('team-a/broken', 'NotReady', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
     for row in t['dataSource']:
         # Two cells are not columns: the namespace and name (hidden) and, since the link names the kind, the row's whole route.
         if len(row) - 3 != len(t['columns']):
@@ -365,7 +373,7 @@ def check_recon_chips_and_search(c, on):
     _, _, out = recon_out(on, {'projects': 'team-a,team-b,krateo-system'})
     expect(f, 'the chips: All, Needs attention, Overdue, then the states some composition is in',
            [(x['label'], x['count'], x['active']) for x in out['chips']],
-           [('All', 6, True), ('Needs attention', 3, False), ('Overdue', 2, False), ('Not ready', 1, False),
+           [('All', 6, True), ('Needs attention', 3, False), ('Overdue', 2, False), ('NotReady', 1, False),
             ('Degraded', 1, False), ('Drift', 1, False), ('Pending', 1, False), ('Ready', 2, False)])
     expect(f, 'a chip keeps the scope', out['chips'][1]['route'],
            '/observability?projects=team-a%2Cteam-b%2Ckrateo-system&status=attention&tab=Reconciliation')
@@ -381,15 +389,15 @@ def check_recon_chips_and_search(c, on):
     expect(f, '?projects= scopes the tab', scoped['live'], 2)
     _, _, q = recon_out(on, {'q': ' TEAM-B ', 'status': 'attention'})
     expect(f, 'the search: case-insensitive, trimmed, over the namespace too', (q['q'], [r['name'] for r in q['rows']]), ('TEAM-B', ['sick', 'drifted']))
-    expect(f, 'the counts and figures follow it', (q['counts']['all'], [s['value'] for s in q['stats'][:4]]), (3, ['3', '0', '2', '1']))
-    expect(f, 'every route keeps it', (q['chips'][0]['route'], q['viewChips'][1]['route']),
-           ('/observability?q=TEAM-B&tab=Reconciliation', '/observability?status=attention&q=TEAM-B&view=table&tab=Reconciliation'))
+    expect(f, 'the chips follow the search, the figures count the platform', (q['counts']['all'], [s['value'] for s in q['stats'][:4]]), (3, ['6', '2', '3', '1']))
+    expect(f, 'every route keeps it', (q['chips'][0]['route'], 'viewChips' in q),
+           ('/observability?q=TEAM-B&tab=Reconciliation', False))
     _, _, why = recon_out(on, {'q': 'values rejected'})
     expect(f, 'the search reads the reason', [r['name'] for r in why['rows']], ['drifted'])
     _, _, none = recon_out(on, {'q': 'zzz'})
     expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-1], (none)['emptyText']),
            ('obs-recon-empty', 'No composition matches "zzz".'))
-    expect(f, 'nothing matches: no chart', items(on, 'Flex', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
+    expect(f, 'nothing matches: no chart', items(on, 'Row', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
     return f
 
 
@@ -417,8 +425,8 @@ def check_recon_query(on):
     _, _, quoted = recon_out(on, spans=[{k: (str(v) if isinstance(v, int) else v) for k, v in r.items()} for r in SPANS])
     _, _, plain = recon_out(on)
     expect(f, 'quoted 64-bit integers read the same', quoted['rows'], plain['rows'])
-    expect(f, 'the trace window, in the caption', (plain['extra'], wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)['text'].split(' Reconcile ')[-1]),
-           ('trace window: since 3 Nov, 14:02 (24 hours)', 'trace window: since 3 Nov, 14:02 (24 hours).'))
+    expect(f, 'the trace window, in the caption', plain['extra'], 'trace window: since 3 Nov, 14:02 (24 hours)')
+    expect(f, 'the intro does not carry the window: the overdue tile names it', wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)['text'], 'Every composition and whether it matches what was asked for.')
     # OBS-1: the caption named a 7-day window while the 24h chip was on and every other card on the
     # tab read 24 hours. The spans are read over the range the chip names, and the caption says it.
     for rng, iv, words in (('1h', '1 HOUR', '1 hour'), ('6h', '6 HOUR', '6 hours'), ('24h', '24 HOUR', '24 hours'),
@@ -491,30 +499,27 @@ def digest(c, extras=None, rows=DIGEST, tot=TOT):
 
 def check_telemetry(c, on):
     f = []
-    expect(f, 'the tab', static_items(on, 'Col', 'obs-tab-telemetry'), ['obs-sec-logs-desc', 'obs-tel-stats', 'obs-tel-main'])
+    expect(f, 'the tab', static_items(on, 'Col', 'obs-tab-telemetry'), ['obs-sec-logs-desc', 'obs-tel-stats', 'obs-tel-main', 'obs-tel-side'])
     row = c.get('Row', 'obs-tel-main')['spec']['widgetData']
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('obs-errors-card', 16, 24), ('obs-tel-side', 8, 24)])
+    expect(f, 'the list over the full width', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
+           [('obs-errors-card', 24, 24)])
     out = digest(c, {'range': '7d'})
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Error lines', '1495', 'in the last 7 days', 'error'), ('Distinct problems', '15', 'grouped by service and message', 'error'),
-            ('Services erroring', '2', 'among the 40 most frequent problems', 'error'), ('Window read', '7 d', 'the time range', 'window')])
+           [('Distinct problems', '15', 'grouped by service and message', 'error'),
+            ('Services erroring', '2', 'among the 40 most frequent problems', 'error')])
     tpl = wd(c, 'Listy', 'obs-tel-stats', out)['itemTemplate']
     cmap = wd(c, 'Listy', 'obs-error-log-list', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, an error figure wears the error cards\' colour, highlighted; the window is neutral', looks(out),
-           [(cmap['ERROR'], True)] * 3 + [('', False)])
+           [(cmap['ERROR'], True)] * 2)
     none = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
     expect(f, 'no error logged: every 0 neutral and plain, never red', [(s['value'],) + l for s, l in zip(none['stats'], looks(none))][:3],
-           [('0', '', False)] * 3)
-    six = digest(c, {'range': '6h'})
-    expect(f, '6h: the window the SQL read, said', (six['stats'][3]['value'], six['stats'][3]['caption']),
-           ('24 h', 'the logs are read per 1 h, 24 h or 7 d'))
+           [('0', '', False)] * 2)
     down = digest(c, rows=None, tot=None)
     expect(f, 'a failed read: "could not be read", never 0',
-           [(s['value'], s['tone']) for s in down['stats']], [('', 'unread')] * 3 + [('24 h', 'window')])
-    expect(f, 'a failed read: orange and highlighted; the window still neutral', looks(down), [('orange', True)] * 3 + [('', False)])
+           [(s['value'], s['tone']) for s in down['stats']], [('', 'unread')] * 2)
+    expect(f, 'a failed read: orange and highlighted', looks(down), [('orange', True)] * 2)
     expect(f, 'a failed read: the line, as a warning', (items(c, 'Card', 'obs-errors-card', down), wd(c, 'Paragraph', 'obs-tel-empty', down)['type']),
            (['obs-tel-empty'], 'warning'))
     expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
@@ -523,14 +528,12 @@ def check_telemetry(c, on):
     card = wd(c, 'Card', 'obs-errors-card', out)
     expect(f, 'the list card: the error cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
-           (['obs-error-log-list'], 'obs-tel-view-chips', 'Recurring errors'))
+           (['obs-error-log-list'], 'obs-tel-view', 'Recurring errors'))
     tbl = digest(c, {'view': 'table'})
     card = wd(c, 'Card', 'obs-errors-card', tbl, {'view': 'table'})
-    expect(f, '?view=table: the chronological stream, its service filter and row limit',
-           ([i['resourceRefId'] for i in card['items']], card['title']),
-           (['obs-svc-filter-note', 'obs-limit-group', 'obs-log-stream'], 'Error & warning stream'))
-    expect(f, 'the view chips', [(v['label'], v['active'], v['route']) for v in tbl['viewChips']],
-           [('Summary', False, '/observability?tab=Telemetry'), ('Full list', True, '/observability?view=table&tab=Telemetry')])
+    expect(f, '?view=table: the chronological stream, its service filter and row limit, titled by its key',
+           ([i['resourceRefId'] for i in card['items']], card['titleKey']),
+           (['obs-svc-filter-note', 'obs-limit-group', 'obs-log-stream'], 'app.observability.errors-card.title-stream'))
     cards = wd(c, 'Listy', 'obs-error-log-list', out)
     first = cards['dataSource'][0]
     expect(f, 'an error card: service, count, last seen, message; it opens the stream for its service',
@@ -538,18 +541,18 @@ def check_telemetry(c, on):
            ('snowplow', '×120', True, 'context deadline exceeded', '/observability?range=7d&serviceName=snowplow&view=table&tab=Telemetry', 'card'))
     expect(f, 'a group with no service: named so, inert', (cards['dataSource'][3]['title'], cards['dataSource'][3]['route']), ('unknown service', ''))
     expect(f, 'errors by service', [(s['name'], s['count'], s['percent']) for s in out['byService']],
-           [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30)])
-    expect(f, 'the side', items(c, 'Flex', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-resource-trend-card', 'obs-resource-card'])
+           [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30), ('unknown service', '5 lines', 3)])
+    expect(f, 'the side', items(c, 'Row', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-tel-usage'])
     clean = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
-    expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Flex', 'obs-tel-side', clean)),
-           ('No error was logged in the last 24 hours.', ['obs-resource-trend-card', 'obs-resource-card']))
+    expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Row', 'obs-tel-side', clean)),
+           ('No error was logged in the last 24 hours.', ['obs-tel-usage']))
     # The search.
     q = digest(c, {'q': ' SNOWPLOW '})
     expect(f, 'the search: the matching groups', [r['msg'] for r in q['rows']], ['context deadline exceeded', 'informer resync slow'])
-    expect(f, 'the figures follow it, and say so', [(s['value'], s['caption']) for s in q['stats'][:2]],
-           [('130', 'matching the search, in the 40 most frequent'), ('2', 'grouped by service and message')])
-    expect(f, 'the routes keep it', (q['viewChips'][1]['route'], q['rows'][0]['route']),
-           ('/observability?q=SNOWPLOW&view=table&tab=Telemetry', '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
+    expect(f, 'the figures count the platform, not the search', [(s['value'], s['caption']) for s in q['stats'][:2]],
+           [('15', 'grouped by service and message'), ('2', 'among the 40 most frequent problems')])
+    expect(f, 'the routes keep it', ('viewChips' in q, q['rows'][0]['route']),
+           (False, '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
     href, prompt = traces.ask_of(q['askHref'])
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith('these are only the errors that match it, among the 40 most frequent.')),
            ('/observability?q=%20SNOWPLOW%20', True))
@@ -573,7 +576,7 @@ def check_telemetry(c, on):
     narrowed = gates.resolve(c.get('RESTAction', 'obs-resource-usage'), {'q': 'other'}, {'pods': ch([{'ns': 'other', 'pod': 'x-1', 'cpu_m': 1, 'mem_mib': 1},
                                                                                                     {'ns': 'k', 'pod': 'y', 'cpu_m': 1, 'mem_mib': 1}])})[2]
     expect(f, 'the pods follow the search', [p['name'] for p in narrowed['top']], ['x-1'])
-    for kind, name in (('Card', 'obs-errors-by-service-card'), ('Listy', 'obs-errors-by-service'), ('Listy', 'obs-tel-view-chips'),
+    for kind, name in (('Card', 'obs-errors-by-service-card'), ('Listy', 'obs-errors-by-service'), ('Segmented', 'obs-tel-view'),
                        ('Paragraph', 'obs-sec-logs-desc'), ('Col', 'obs-tab-telemetry')):
         wd(c, kind, name, out)
     return f
@@ -626,9 +629,9 @@ def check_components(c):
            ({('', 'unread')}, {('orange', True)}))
     card = wd(c, 'Card', 'obs-components-list-card', out)
     expect(f, 'the list card', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
-           (['obs-components-state-chips', 'obs-components-cards'], 'obs-components-view-chips'))
-    expect(f, '?view=table: the runtime table, then the declared versions', items(c, 'Card', 'obs-components-list-card', comps(c, {'view': 'table'}), {'view': 'table'}),
-           ['obs-components-state-chips', 'obs-components', 'obs-sec-pins-label', 'obs-sec-pins-desc', 'platform-pins'])
+           (['obs-components-state-chips', 'obs-components-cards'], 'obs-components-view'))
+    expect(f, '?view=table: the one table (and, with no Installer claim in this read, the unread-pins note)', items(c, 'Card', 'obs-components-list-card', comps(c, {'view': 'table'}), {'view': 'table'}),
+           ['obs-components-state-chips', 'obs-components', 'obs-pins-unread'])
     cards = wd(c, 'Listy', 'obs-components-cards', out)
     expect(f, 'Not ready first; each card its state, image, replicas, reason',
            [(x['name'], x['stateLabel'], x['image'], x['foot']) for x in cards['dataSource']],
@@ -641,17 +644,39 @@ def check_components(c):
     nr = comps(c, {'componentStatus': 'notready', 'q': 'f'})
     expect(f, 'a state and a search together, and the table follows', ([x['name'] for x in nr['cards']], [d['metadata']['name'] for d in nr['list']]),
            (['frontend'], ['frontend']))
-    expect(f, 'routes keep both', (nr['chips'][0]['route'], nr['viewChips'][1]['route']),
-           ('/observability?q=f&tab=Components', '/observability?componentStatus=notready&q=f&view=table&tab=Components'))
+    expect(f, 'routes keep both', (nr['chips'][0]['route'], 'viewChips' in nr),
+           ('/observability?q=f&tab=Components', False))
     expect(f, 'the table rows follow the picked state', [r[0]['stringValue'] for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['frontend'])
     expect(f, 'nothing matches: said', (comps(c, {'q': 'zzz'}))['emptyText'], 'No component matches "zzz".')
     nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
     expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])
-    expect(f, 'replicas ready', [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
-           [('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready'), ('frontend', '0/1', 0, 'notready')])
+    # One table: the pins' tier, feature and custom values are columns of the runtime table, not a second table; the sentence about changing
+    # versions is the card title's tooltip; a pins read that failed is said once.
+    ot = c.get('Table', 'obs-components')['spec']['widgetData']
+    expect(f, 'one table: runtime and pin columns', [x['valueKey'] for x in ot['columns']], ['name', 'ready', 'declared', 'running', 'drift', 'tier', 'feature', 'tuned'])
+    expect(f, 'no second pins table', [n for n in ('platform-pins', 'obs-sec-pins-label', 'obs-sec-pins-desc') if any(d['metadata']['name'] == n for d in c.docs)], [])
+    expect(f, 'the card title explains how versions change', c.get('Card', 'obs-components-list-card')['spec']['widgetData']['tooltipKey'], 'app.observability.pins.how-to-change')
+    claim = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74', 'tier': 'core', 'feature': 'portal'}, {'name': 'frontend', 'version': '1.8.0', 'tier': 'core', 'feature': 'portal'},
+                                     {'name': 'core-provider', 'version': '0.43.2', 'tier': 'core', 'feature': 'platform'}], 'componentValues': {'frontend': {'a': 1}}}}
+    withpins = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': DEPS, 'cd': {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}, 'installer': claim})[2]
+    cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in wd(c, 'Table', 'obs-components', withpins)['dataSource']}
+    expect(f, 'tier, feature and custom values from the pin; a dash without one', {n: (v['tier']['stringValue'], v['feature']['stringValue'], v['tuned']['stringValue']) for n, v in cells.items()},
+           {'snowplow': ('core', 'portal', 'no'), 'frontend': ('core', 'portal', 'yes'), 'core-provider': ('core', 'platform', 'no'), 'old-thing': ('—', '—', '—')})
+    nopins = comps(c, {})  # no Installer claim read
+    expect(f, 'pins not read: said once, and the columns dash', (nopins['pinsRead'], [x['tier'] for x in nopins['rows']]), (False, [''] * len(nopins['rows'])))
+    card = wd(c, 'Card', 'obs-components-list-card', dict(nopins, view='table'))
+    expect(f, 'the unread note is one widget under the table', [x['resourceRefId'] for x in card['items'] if 'unread' in x['resourceRefId']], ['obs-pins-unread'])
+    # Degraded and Drift are two slices of one family: two tones, so they can be told apart; the legend lists only what has a slice.
+    rec = recon_out(c)[2]
+    cm = wd(c, 'PieChart', 'obs-recon-by-state', rec)['colorMap']
+    expect(f, 'recon donut: Degraded and Drift have different tones', cm['Degraded'] != cm['Drift'], True)
+    expect(f, 'recon donut: the colour map is cut to the states with a slice', set(cm), {x['state'] for x in rec['byState']})
+    expect(f, 'replicas ready: the ones short of replicas first, then the bigger ones',
+           [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
+           [('frontend', '0/1', 0, 'notready'), ('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready')])
     for kind, name in (('Card', 'obs-components-by-state-card'), ('Card', 'obs-components-readiness-card'), ('Listy', 'obs-components-readiness'),
-                       ('Listy', 'obs-components-state-chips'), ('Listy', 'obs-components-view-chips'), ('Paragraph', 'obs-sec-components-desc')):
+                       ('Listy', 'obs-components-state-chips'), ('Segmented', 'obs-components-view'), ('Paragraph', 'obs-sec-components-desc')):
         wd(c, kind, name, out)
     return f
 
@@ -667,27 +692,27 @@ def spans(c, extras=None, rows=None):
 
 def check_traces(c):
     f = []
-    expect(f, 'the tab', static_items(c, 'Col', 'obs-tab-traces'), ['obs-sec-traces-desc', 'obs-traces-filters', 'obs-traces-stats', 'obs-traces-main'])
+    expect(f, 'the tab', static_items(c, 'Col', 'obs-tab-traces'), ['obs-sec-traces-desc', 'obs-traces-filters', 'obs-traces-stats', 'obs-traces-main', 'obs-traces-side'])
     expect(f, 'the filter bar: service, user, the hidden note (the range is the page\'s, the status chips the card\'s)',
            static_items(c, 'Flex', 'obs-traces-filters'), ['obs-traces-service-group', 'obs-traces-user-group', 'obs-traces-hidden-note'])
     row = c.get('Row', 'obs-traces-main')['spec']['widgetData']
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('obs-traces-list-card', 16, 24), ('obs-traces-side', 8, 24)])
+    expect(f, 'the list over the full width', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
+           [('obs-traces-list-card', 24, 24)])
     out = spans(c)
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Spans', '6', 'in the time range', 'spans'), ('Errors', '1', 'spans with StatusCode Error', 'error'),
-            ('Services', '2', 'most: agentgateway', 'services'), ('Users', '2', 'with a jwt.sub (AI calls)', 'users')])
+           [('Errors', '1', 'spans that failed', 'error'),
+            ('Services', '2', 'most: agentgateway', 'services'), ('Users', '2', 'who made AI calls', 'users')])
     tpl = wd(c, 'Listy', 'obs-traces-stats', out)['itemTemplate']
     cmap = wd(c, 'Listy', 'obs-traces-cards', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, Errors wears the Error cards\' colour, highlighted; the rest neutral', looks(out),
-           [('', False), (cmap['Error'], True), ('', False), ('', False)])
+           [(cmap['Error'], True), ('', False), ('', False)])
     clean = spans(c, rows=[r for r in traces.LIST_ROWS if r['status'] != 'Error'])
-    expect(f, 'no error span: Errors at 0 neutral and plain, never red', (clean['stats'][1]['value'],) + looks(clean)[1], ('0', '', False))
+    expect(f, 'no error span: Errors at 0 neutral and plain, never red', (clean['stats'][0]['value'],) + looks(clean)[0], ('0', '', False))
     errs = [dict(r, status='Error') for r in traces.LIST_ROWS[:3]]
     three = spans(c, rows=errs)
-    expect(f, 'Errors at 3: red and highlighted', (three['stats'][1]['value'],) + looks(three)[1], ('3', 'red', True))
+    expect(f, 'Errors at 3: red and highlighted', (three['stats'][0]['value'],) + looks(three)[0], ('3', 'red', True))
     expect(f, 'the donut colours the statuses as the cards', wd(c, 'PieChart', 'obs-traces-by-status', out)['colorMap'],
            {'Error': cmap['Error'], 'OK': cmap['Ok'], 'Unset': cmap['Unset']})
     down = spans(c, rows=False)
@@ -700,29 +725,27 @@ def check_traces(c):
     card = wd(c, 'Card', 'obs-traces-list-card', out)
     expect(f, 'the list card: the status chips, then the cards',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
-           (['obs-traces-status-chips', 'obs-traces-cards'], 'obs-traces-view-chips', 'Spans'))
+           (['obs-traces-status-chips', 'obs-traces-cards'], 'obs-traces-view', 'Spans'))
     expect(f, '?view=table: the span table', items(c, 'Card', 'obs-traces-list-card', spans(c, {'view': 'table'}), {'view': 'table'}),
            ['obs-traces-status-chips', 'obs-traces'])
     cards = wd(c, 'Listy', 'obs-traces-cards', out)
     first = cards['dataSource'][3]
     expect(f, 'a span card', (first['span'], first['stateLabel'], first['tone'], first['service'], first['foot'], first['description']),
-           ('GET /call restactions/obs-log-stream', 'Error', 'Error', 'snowplow', '2026-11-08 20:50:12.118 UTC · 1.94 s',
+           ('GET /call restactions/obs-log-stream', 'Error', 'Error', 'snowplow', '{moment:2026-11-08T20:50:12Z} · 1.94 s',
             'User cyberjoker · trace 2a88…c3f0'))
     expect(f, 'a card opens the trace', cards['itemTemplate']['navigateTo'], '/observability/traces/{traceId}')
-    expect(f, 'the view chips keep the filters', [v['route'] for v in spans(c, {'traceUser': 'admin'})['viewChips']],
-           ['/observability?range=24h&traceUser=admin&tab=Traces', '/observability?range=24h&traceUser=admin&view=table&tab=Traces'])
-    expect(f, 'the side', items(c, 'Flex', 'obs-traces-side', out), ['obs-traces-by-status-card', 'obs-traces-by-service-card', 'obs-traces-slowest-card'])
+    expect(f, 'the side', items(c, 'Row', 'obs-traces-side', out), ['obs-traces-by-status-card', 'obs-traces-by-service-card', 'obs-traces-slowest-card'])
     expect(f, 'by service: a row sets the Service filter', [(s['name'], s['count'], s['tone'], s['route']) for s in out['byService']],
            [('agentgateway', '3', 'ok', '/observability?range=24h&traceService=agentgateway&tab=Traces'),
             ('snowplow', '3 · 1 in error', 'bad', '/observability?range=24h&traceService=snowplow&tab=Traces')])
     expect(f, 'the slowest, each opening its trace', [(s['count'], s['route'].split('/')[-1][:4]) for s in out['slowest']][:2],
            [('11.2 s', '71b5'), ('5.81 s', '4f1c')])
     q = spans(c, {'q': ' CYBERJOKER '})
-    expect(f, 'the search: over user, and the figures follow', ([r['traceId'][:4] for r in q['rows']], q['stats'][0]['caption'], q['stats'][1]['value']),
-           (['2a88'], 'matching the search, of 6 read', '1'))
-    expect(f, 'the routes keep it', (q['viewChips'][0]['route'], q['byService'][0]['route']),
-           ('/observability?range=24h&q=CYBERJOKER&tab=Traces', '/observability?range=24h&traceService=snowplow&q=CYBERJOKER&tab=Traces'))
-    st = wd(c, 'Listy', 'obs-traces-status-chips', {}, {'q': 'x', 'view': 'table'})['dataSource']
+    expect(f, 'the search: over user, and the figures follow', ([r['traceId'][:4] for r in q['rows']], q['stats'][0]['caption'], q['stats'][0]['value']),
+           (['2a88'], 'spans that failed', '1'))
+    expect(f, 'the routes keep it', ('viewChips' in q, q['byService'][0]['route']),
+           (False, '/observability?range=24h&traceService=snowplow&q=CYBERJOKER&tab=Traces'))
+    st = wd(c, 'Listy', 'obs-traces-status-chips', spans(c, {'q': 'x', 'view': 'table'}), {'q': 'x', 'view': 'table'})['dataSource']
     expect(f, 'the status chips keep the search and the view', st[1]['route'], '/observability?range=24h&traceStatus=Error&q=x&view=table&tab=Traces')
     none = spans(c, {'q': 'zzz'})
     expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-traces-empty', none)['text'], 'No span matches "zzz".')
@@ -731,7 +754,7 @@ def check_traces(c):
     expect(f, 'more than 24', (len(big['cards']), items(c, 'Card', 'obs-traces-list-card', big)[-1], wd(c, 'Paragraph', 'obs-traces-more', big)['text']),
            (24, 'obs-traces-more', '24 of 30 shown here. Full list has all 30.'))
     for kind, name in (('Card', 'obs-traces-by-status-card'), ('Card', 'obs-traces-by-service-card'), ('Card', 'obs-traces-slowest-card'),
-                       ('Listy', 'obs-traces-by-service'), ('Listy', 'obs-traces-slowest'), ('Listy', 'obs-traces-view-chips')):
+                       ('Listy', 'obs-traces-by-service'), ('Listy', 'obs-traces-slowest'), ('Segmented', 'obs-traces-view')):
         wd(c, kind, name, out)
     return f
 
@@ -753,11 +776,11 @@ def check_recon_paused(on):
     expect(f, 'Paused, and not overdue although it has no reconcile in the window', (row['state'], row['overdue']), ('Paused', False))
     expect(f, 'the overdue count leaves it out', out['counts']['overdue'], 2)
     kinds = wd(on, 'Listy', 'obs-by-kind-list', out)['dataSource']
-    expect(f, 'by kind: named apart, neutral', [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] == 'Portal'],
+    expect(f, 'by kind: named apart, neutral', [(k['name'], k['count'] + ' · ' + k['note'], k['tone']) for k in kinds if k['name'] == 'Portal'],
            [('Portal', '2 · 1 paused', 'ok')])
     expect(f, 'not one that needs attention: the count, the figure and its caption are as without it',
            (out['counts']['attention'], out['counts']['paused'], [(s['value'], s['caption']) for s in out['stats'] if s['title'] == 'Needs attention']),
-           (3, 1, [('3', '1 Not ready · 1 Degraded · 1 Drift')]))
+           (3, 1, [('3', '1 NotReady · 1 Degraded · 1 Drift')]))
     _, _, att = recon_out(on, {'status': 'attention'}, lists=lists)
     expect(f, 'the Needs attention chip does not hold it', 'held' in [r['name'] for r in att['table']], False)
     only = {FW: {'items': []}, PT: {'items': [paused]}}
@@ -766,7 +789,7 @@ def check_recon_paused(on):
            (out['counts']['attention'], out['counts']['paused'], out['matched'], out['emptyText'],
             [s['caption'] for s in out['stats'] if s['title'] == 'Needs attention']),
            (0, 1, 0, 'No composition needs attention. 1 paused composition is under the Paused chip.',
-            ['nothing not ready, degraded or drifted']))
+            ['nothing NotReady, degraded or drifted']))
     expect(f, 'paused only: the Paused chip is there to point to', [(c['label'], c['count']) for c in out['chips'] if c['key'] == 'paused'], [('Paused', 1)])
     held2 = comp('Portal', 'krateo-system', 'held-2', '2026-09-01T10:00:00Z',
                  [cond('Ready', 'True', 'ReconcileGracefullyPaused'), cond('Synced', 'True', 'ReconcileSuccess')])
@@ -807,7 +830,7 @@ def check_state_tiles(c, on):
     bad = recon_out(on, kx, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]
     expect(f, 'Reconciliation, a failed read: no tile routes', {s['route'] for s in bad['stats']}, {''})
     # Telemetry: metrics of an error-only tab, none clickable
-    expect(f, 'Telemetry: every tile is a metric', [s['route'] for s in digest(c, kx)['stats']], [''] * 4)
+    expect(f, 'Telemetry: every tile is a metric', [s['route'] for s in digest(c, kx)['stats']], [''] * 2)
     expect(f, 'Telemetry, a failed read: no tile routes', {s['route'] for s in digest(c, kx, rows=None, tot=None)['stats']}, {''})
     # Components (?componentStatus=)
     kc = dict(kx, q='x')
@@ -820,13 +843,31 @@ def check_state_tiles(c, on):
            '/observability?range=6h&componentStatus=notready&q=x&view=table&tab=Components')
     expect(f, 'Components, a failed read: no tile routes', {s['route'] for s in comps(c, kc, deps=None)['stats']}, {''})
     # Traces (?traceStatus=): Errors is the Error chip; spans, services, users are metrics
-    st = wd(c, 'Listy', 'obs-traces-status-chips', {}, kx)['dataSource']
+    st = wd(c, 'Listy', 'obs-traces-status-chips', spans(c, kx), kx)['dataSource']
     expect(f, 'Traces: Errors opens the Error chip, q, view and range kept; the rest are metrics',
            [(s['title'], s['route']) for s in spans(c, kx)['stats']],
-           [('Spans', ''), ('Errors', st[1]['route']), ('Services', ''), ('Users', '')])
+           [('Errors', st[1]['route']), ('Services', ''), ('Users', '')])
     expect(f, 'Traces: the Error chip', (st[1]['label'], st[1]['route']), ('Error', '/observability?range=6h&traceStatus=Error&q=FireworksApp&view=table&tab=Traces'))
     expect(f, 'Traces, a failed read: no tile routes', {s['route'] for s in spans(c, kx, rows=False)['stats']}, {''})
     expect(f, 'Traces, a refused filter: no tile routes', {s['route'] for s in spans(c, dict(kx, traceUser="x' OR 1=1"), rows=[])['stats']}, {''})
+    return f
+
+
+def check_view_switches(c):
+    """Summary | Full list is the Segmented the other pages have, on each of the four tabs: it writes ?view, Summary the default, and every page
+    key is declared (the cache guard); the card mounts it as its extra, and the RESTActions no longer build routes for it."""
+    f = []
+    keys = ['projects', 'range', 'tab', 'serviceName', 'limit', 'traceService', 'traceUser', 'traceStatus', 'latencyBy', 'status', 'componentStatus', 'q', 'view']
+    for k, card in (('recon', 'obs-recon-list-card'), ('tel', 'obs-errors-card'), ('components', 'obs-components-list-card'), ('traces', 'obs-traces-list-card')):
+        seg = c.get('Segmented', f'obs-{k}-view')['spec']
+        w = seg['widgetData']
+        expect(f, f'{k}: writes ?view, Summary is the default', (w['queryParam'], w['defaultValue'], [(o['value'], o['labelKey']) for o in w['options']]),
+               ('view', 'summary', [('summary', 'app.observability.view.summary'), ('table', 'app.observability.view.full-list')]))
+        expect(f, f'{k}: declares every page key', seg['keyExtras'], keys)
+        cw = c.get('Card', card)['spec']['widgetData']
+        expect(f, f'{k}: the card mounts it as its extra', (cw['extraRefId'], 'segmenteds' in cw['allowedResources'],
+                                                          [(r['name'], r['resource']) for r in c.get('Card', card)['spec']['resourcesRefs']['items'] if r['id'] == f'obs-{k}-view']),
+               (f'obs-{k}-view', True, [(f'obs-{k}-view', 'segmenteds')]))
     return f
 
 
@@ -850,18 +891,18 @@ def check_health_strip_and_drift(c, on):
     expect(f, 'components tile: ready of the running, red when one is not', (h['value'], h['detail'], h['color'], h['highlight'], h['route']),
            ('3 / 4', 'frontend is not ready', 'red', True, '/observability?componentStatus=notready&tab=Components'))
     tbl = wd(c, 'Table', 'obs-components', out)
-    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']], ['name', 'ready', 'declared', 'running', 'drift'])
+    expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']][:5], ['name', 'ready', 'declared', 'running', 'drift'])
     cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
     expect(f, 'a drift is an orange tag, in sync a green one, unknown a dash',
            (cells['frontend']['drift']['color'], cells['snowplow']['drift']['color'], cells['chart-inspector']['drift']['stringValue']), ('orange', 'green', '—'))
-    expect(f, 'the link column: one Open action, navigating to the component', ([a['actionId'] for a in tbl['rowActions']], tbl['actions']['navigate'][0]['path']),
-           (['open-component'], '/observability/components/${name}'))
+    expect(f, 'the link: the first row action is Open, navigating to the component', (tbl['rowActions'][0]['actionId'], tbl['actions']['navigate'][0]['path']),
+           ('open-component', '/observability/components/${name}'))
     ok = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': {'items': [dep('a', 1, 1)]}})[2]['health']
     expect(f, 'all ready: neutral and plain', (ok['value'], ok['color'], ok['highlight']), ('1 / 1', '', False))
     bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {})[2]['health']
     expect(f, 'unread components: orange, never 0 / 0', (bad['value'], bad['color'], bad['highlight']), ('', 'orange', True))
-    r = recon_out(on)[2]['health']
-    expect(f, 'compositions tile: needing attention of all, opening that state', (r['value'], r['route'], r['color']), ('3', '/observability?status=attention&tab=Reconciliation', 'red'))
+    r = recon_out(on, extras={'tab': 'Telemetry'})[2]['health']
+    expect(f, 'compositions tile: NotReady of all, opening that state', (r['value'], r['route'], r['color']), ('1', '/observability?status=failed&tab=Reconciliation', 'red'))
     rb = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]['health']
     expect(f, 'unread compositions: orange, no figure', (rb['value'], rb['color']), ('', 'orange'))
     e = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {'range': '1h'}, {'digest': ch([{'service': 'snowplow', 'msg': 'x', 'occurrences': '9', 'last_ts': '2026-11-10T13:00:00Z'}]),
@@ -877,12 +918,62 @@ def check_health_strip_and_drift(c, on):
     return f
 
 
+def check_row_menu_access(c):
+    """OBS-1: Restart and Scale are in each row's menu, drawn DISABLED with a reason where the caller may not patch the Deployment
+    (an access review as the caller, failing closed), and scale-to-zero asks for the name. The detail page follows the same review."""
+    f = []
+    deps = {'items': [dep('snowplow', 2, 2), dep('frontend', 1, 1), dep('authn', 1, 1)]}
+    review = lambda **allowed: [{'verb': 'patch', 'group': 'apps', 'resource': 'deployments', 'namespace': 'krateo-system', 'name': n, 'allowed': a} for n, a in allowed.items()]
+    reqs, _, out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'patchAccess': review(snowplow=True, frontend=False)})
+    stage = c.get('RESTAction', 'obs-components')['spec']['api']
+    pa = next(s_ for s_ in stage if s_['name'] == 'patchAccess')
+    expect(f, 'the review asks patch on apps/deployments, per Deployment, as the caller',
+           ({k: pa['access'][k] for k in ('verb', 'group', 'resource')}, 'name' in pa['access'], 'path' in pa, 'endpointRef' in pa), ({'verb': 'patch', 'group': 'apps', 'resource': 'deployments'}, True, False, False))
+    expect(f, 'allowed: enabled; refused: denied; not asked (no answer): unknown, which also disables (fail closed)',
+           {r['name']: r['patch'] for r in out['rows']}, {'snowplow': 'allowed', 'frontend': 'denied', 'authn': 'unknown'})
+    _, _, none = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps})
+    expect(f, 'no review answered at all: every row is unknown, never allowed', {r['patch'] for r in none['rows']}, {'unknown'})
+    tbl = wd(c, 'Table', 'obs-components', out)
+    acts = {a['actionId']: a for a in tbl['rowActions']}
+    expect(f, 'the row menu', (tbl['rowActionsDisplay'], list(acts)), ('menu', ['open-component', 'restart-component', 'scale-component', 'scale-component-zero']))
+    for a in ('restart-component', 'scale-component', 'scale-component-zero'):
+        # One entry per case, shown by the row's cell: allowed is enabled; a refusal and an unanswered review each say their own reason.
+        cases = [e for e in tbl['rowActions'] if e['actionId'] == a]
+        expect(f, f'{a}: allowed / refused / not answered are three entries with their own reason',
+               [(e['visibleWhenKey'], e.get('disabledWhenKey'), e.get('disabledReasonKey')) for e in cases],
+               [('mayPatch', None, None), ('deniedPatch', 'deniedPatch', 'app.observability.components.no-patch-denied'), ('unknownPatch', 'unknownPatch', 'app.observability.components.no-patch-unknown')])
+        expect(f, f'{a}: the two reasons differ and have text', len({e.get('disabledReason') for e in cases[1:]}) == 2 and all(e.get('disabledReason') for e in cases[1:]), True)
+    expect(f, 'Open is never disabled', 'disabledWhenKey' in acts['open-component'], False)
+    cells = {r[0]['stringValue']: {x['valueKey']: x['stringValue'] for x in r if 'stringValue' in x} for r in tbl['dataSource']}
+    expect(f, 'the row carries which case it is as cells', {n: (v['mayPatch'], v['deniedPatch'], v['unknownPatch']) for n, v in cells.items()},
+           {'snowplow': ('true', 'false', 'false'), 'frontend': ('false', 'true', 'false'), 'authn': ('false', 'false', 'true')})
+    rest = {a['id']: a for a in tbl['actions']['rest']}
+    zero, restart = rest['scale-component-zero'], rest['restart-component']
+    expect(f, 'scale to zero asks for the name and patches replicas to 0', (zero['confirmation']['typeToConfirm']['value'], zero['payload']), ('${name}', {'spec': {'replicas': 0}}))
+    expect(f, 'restart states its impact and patches a restart annotation',
+           (bool(restart['confirmation']['message']), list(restart['payload']['spec']['template']['metadata']['annotations'])), (True, ['kubectl.kubernetes.io/restartedAt']))
+    for a in rest.values():
+        expect(f, f'{a["id"]}: the target is a sentinel the row\'s name replaces',
+               ([o['name'] for o in a['payloadToOverride']], [r['name'] for r in c.get('Table', 'obs-components')['spec']['resourcesRefs']['items'] if r['id'] == a['resourceRefId']]),
+               (['metadata.name', 'metadata.namespace'], ['select-a-deployment']))
+    expect(f, 'Scale… opens the existing scale form with the row\'s name', (tbl['actions']['openModal'][0]['resourceRefId'], tbl['actions']['openModal'][0]['extras']), ('scale-form', {'name': 'name'}))
+    # the detail page
+    one = {'name': 'snowplow', 'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}
+    for allowed in (True, False):
+        _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=allowed)})
+        expect(f, f'detail: canPatch is the review ({allowed})', d['canPatch'], allowed)
+        expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
+               (['component-detail-scale'] if allowed else []) + ['component-detail-restart'])
+        b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
+        expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
+    return f
+
+
 def check_unchanged_tabs(c, on):
     """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
-           ['obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-note', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head',
-            'obs-slo-trend-note', 'obs-slo-ui-p95-card', 'obs-slo-trend-api', 'obs-slo-trend-widgets', 'obs-slo-diagnostics'])
+           ['obs-slo-desc', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
     for name in ('sp-tab-cache', 'sp-tab-invalidation', 'sp-tab-informers', 'sp-tab-http'):
         kinds = {r['resource'] for r in on.get('Col', name)['spec']['resourcesRefs']['items']}
         expect(f, f'{name}: cards only', kinds, {'cards'})
@@ -1196,6 +1287,65 @@ def check_sp_current_slot(on):
     return f
 
 
+def check_slo_keys(c, on):
+    """The SLO tab's computed sentences (window, note, detail, budget) name a catalog key and its params beside the English they fall back to."""
+    f = []
+    row = lambda svc, a, errs, calls, left: {'sli_service': svc, 'availability': str(a), 'sli_errors': str(errs), 'calls': str(calls), 'budget_remaining': str(left), 'days_with_data': '30'}
+    resp = {'avail30': ch([row('snowplow', 0.9995, 5, 10000, 0.5), row('krateo-frontend', 0.99, 100, 10000, -1)]), 'burn1h': ch([{'sli_service': 'snowplow', 'burn_rate': '15'}])}
+    _, _, out = gates.resolve(c.get('RESTAction', 'obs-slo'), {'range': '7d'}, resp)
+    av = {a['key']: a for a in out['availability']}
+    expect(f, '30 days: window, note and title by key', (out['window']['labelKey'], out['window']['labelParams']['range'], out['noteKey'], out['availTitleKey']),
+           ('app.observability.slo-window.latency', '7d', 'app.observability.slo-note.30d', 'app.observability.slo-avail.title-30d'))
+    expect(f, '30 days: the detail, with the burn above the paging line', (av['snowplow']['detailKey'], av['snowplow']['detailParams']['verdict'], av['snowplow']['detailParams']['hot'], av['snowplow']['detailParams']['burn'], av['snowplow']['detailParams']['unit']),
+           ('app.observability.slo-line.30d', 'meets', 'yes', '15', 'calls'))
+    expect(f, '30 days: the budget, left and spent', (av['snowplow']['budgetKey'], av['snowplow']['budgetParams']['left'], av['krateo-frontend']['budgetKey'], av['krateo-frontend']['detailParams']['burn']),
+           ('app.observability.slo-budget.left', '50', 'app.observability.slo-budget.spent', 'none'))
+    return f
+
+
+def check_slo_trends(c, on):
+    """The trend charts: only those with data, and one line for the rest (none, some, or a failed read)."""
+    f = []
+    def one(states):
+        out = {'charts': {k: {'state': v} for k, v in zip(['uiP95', 'apiP95', 'apiFail', 'wfFail', 'wf4xx'], states)}}
+        return out
+    for label, states, ids, key in [
+            ('none has data', ['noSamples'] * 5, [], 'app.observability.slo-trend.none'),
+            ('some have', ['ok', 'noSamples', 'ok', 'noSamples', 'noSamples'], ['obs-slo-ui-p95-card', 'obs-slo-api-fail-card'], 'app.observability.slo-trend.some-none'),
+            ('a read failed', ['ok', 'error', 'ok', 'noSamples', 'ok'], ['obs-slo-ui-p95-card', 'obs-slo-api-fail-card', 'obs-slo-wf-4xx-card'], 'app.observability.slo-trend.none-error')]:
+        out = one(states)
+        expect(f, f'{label}: the charts shown', items(on, 'Row', 'obs-slo-trend-cards', out), ids)
+        expect(f, f'{label}: the line', wd(on, 'Paragraph', 'obs-slo-trend-none', out)['textKey'], key)
+    expect(f, 'every chart has data: no line', items(on, 'Col', 'obs-slo-trends', one(['ok'] * 5)), ['obs-slo-trend-cards'])
+    expect(f, 'no chart has data: only the line', items(on, 'Col', 'obs-slo-trends', one(['noSamples'] * 5)), ['obs-slo-trend-none'])
+    return f
+
+
+def check_traces_keys(c, on):
+    f = []
+    out = spans(c)
+    st = {x['title']: x for x in out['stats']}
+    expect(f, 'the tiles keep their captions keyed', (st['Errors']['detailKey'], st['Users']['detailKey']),
+           ('app.observability.traces-tile.errors-detail', 'app.observability.traces-tile.users-detail'))
+    return f
+
+
+def check_wired_keys(c, on):
+    """Computed text on the Reconciliation, Telemetry and Traces tabs names its catalog key and params next to the English it falls back to."""
+    f = []
+    _, _, rec = recon_out(on)
+    st = {x['title']: x for x in rec['stats']}
+    expect(f, 'tiles: kinds (plural) and the attention breakdown by key', (st['Compositions']['detailKey'], st['Compositions']['detailParams'], st['Needs attention']['detailKey'], st['Needs attention']['detailParams']),
+           ('app.observability.recon-tile.kinds', {'count': 2}, 'app.observability.recon-tile.attention-failed-degraded-drift', {'failed': 1, 'degraded': 1, 'drift': 1}))
+    expect(f, 'tiles: overdue with none in the window', (st['Reconcile overdue']['detailKey'], st['Reconcile overdue']['detailParams']), ('app.observability.recon-tile.overdue-never', {'count': 1}))
+    foots = {r['name']: r['footKey'] for r in rec['rows']}
+    expect(f, 'cards: footers by key (reconciled with p95, never)', (foots['broken'], foots['creating']),
+           ('app.observability.recon-card.foot-reconciled-p95', 'app.observability.recon-card.foot-never'))
+    expect(f, 'cards: the healthy sentence and a reason with no message are keyed', {r['name']: r['descriptionKey'] for r in rec['rows'] if r['name'] in ('portal', 'creating')},
+           {'portal': 'app.observability.recon-card.healthy', 'creating': 'app.observability.recon-reason.creating'})
+    return f
+
+
 def check_authored(c, on):
     for chart, label in ((c, 'default'), (on, 'every flag')):
         for d in chart.docs:
@@ -1230,7 +1380,13 @@ def main():
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
+        ('Summary | Full list is the Segmented on each tab', lambda: check_view_switches(c)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
+        ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
+        ('The SLO trend charts: only those with data, one line for the rest', lambda: check_slo_trends(c, on)),
+        ('The Traces tiles keep their keys', lambda: check_traces_keys(c, on)),
+        ('The SLO sentences name their catalog keys and params', lambda: check_slo_keys(c, on)),
+        ('Computed text names its catalog key and params (Reconciliation tiles, bars, cards)', lambda: check_wired_keys(c, on)),
         ('Reconciliation: a paused composition is neutral and never overdue', lambda: check_recon_paused(on)),
         ('SLOs and the SP tabs keep their layout', lambda: check_unchanged_tabs(c, on)),
         ('Resource usage: CPU and Memory apart, a replaced pod counted once, the window aligned', lambda: check_resource_usage(c)),
