@@ -1,6 +1,7 @@
 {{/* The Reconciliation charts, in one row under the list: the compositions by state; with
      reconcile tracing, the reconcile throughput and where reconcile time goes (p50/p95/p99 and the
-     phases); the largest kinds and namespaces. A card whose data is empty is left out. */}}
+     phases); the largest kinds and namespaces. A card whose data is empty is left out. Each card is as tall as its own
+     content (alignment top): the kind and namespace lists have two or three rows and no band of empty card below them. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,7 +17,7 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    alignment: stretch
+    alignment: top
     items:
     - resourceRefId: obs-recon-by-state-card
       size: 8
