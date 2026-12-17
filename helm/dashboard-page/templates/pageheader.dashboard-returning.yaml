@@ -1,0 +1,49 @@
+{{/* THE RETURNING PAGE'S HEADER: the greeting, and one line that says how their compositions are (restaction.dashboard-returning): how many, where, how many are ready and how many need them, or are on their way. Ask Agentiko is the secondary and Create composition the one primary. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "{greeting}, {displayName}"
+    subtitle: Here is how your compositions are doing.
+    subtitleKey: app.dashboard.returning.subtitle
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: dashboard-customize
+    - resourceRefId: dashboard-ask-agentiko
+    - resourceRefId: new-composition
+  widgetDataTemplate:
+  - forPath: subtitleKey
+    expression: '${ if (.readFailed // false) or ((.total // 0) == 0) then "app.dashboard.returning.subtitle" elif (.needs // 0) > 0 then "app.dashboard.returning.subtitle-needs" elif (.progress // 0) > 0 then "app.dashboard.returning.subtitle-progress" else "app.dashboard.returning.subtitle-ready" end }'
+  - forPath: subtitleParams
+    expression: '${ { total: (.total // 0), ready: (.ready // 0), needs: (.needs // 0), progress: (.progress // 0), namespaces: ((.namespaces // []) | join(", ")) } }'
+  resourcesRefs:
+    items:
+    - id: dashboard-customize
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: new-composition
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: new-composition
+      namespace: {{ $.Release.Namespace }}
+      resource: buttons
+      verb: GET

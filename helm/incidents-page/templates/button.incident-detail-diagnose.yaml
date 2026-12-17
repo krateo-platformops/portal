@@ -9,8 +9,9 @@
 {{/* A4: every agent entry point is the same object — "Ask Agentiko →" with `intent: agentiko`, */}}
 {{/* which the frontend draws filled with the Agentiko gradient (outlined with a lock when the */}}
 {{/* agent is not licensed). This one was "Diagnose", outlined, and the design lint could not see it: */}}
-{{/* its ?ask= link is built in the RESTAction as `diagnoseHref`, not `askHref`. Being filled does */}}
-{{/* not take the container's one primary (P6, decided 2026-10-13): it sits beside it. */}}
+{{/* its ?ask= link is built in the RESTAction as `diagnoseHref`, not `askHref`. On this page it is the */}}
+{{/* secondary, outlined one (`type: default`, frontend after 1.8.212), so nothing in the header competes */}}
+{{/* with the page's primary, the step inside How to fix. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -28,6 +29,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.incidents.detail.ask-agentiko
     intent: agentiko
+    type: default
     size: middle
     clickActionId: diagnose
     actions:

@@ -1,6 +1,7 @@
 {{- $sections := include "dashboard.sections" . | fromJsonArray }}
 {{- $labels := list }}
-{{- range $s := $sections }}{{ $labels = append $labels (printf "%q: %q" $s.id $s.label) }}{{ end }}
+{{- $labelKeys := list }}
+{{- range $s := $sections }}{{ $labels = append $labels (printf "%q: %q" $s.id $s.label) }}{{ $labelKeys = append $labelKeys (printf "%q: %q" $s.id $s.labelKey) }}{{ end }}
 {{/* THE CUSTOMIZE FORM: every personal setting of the dashboard, on one form. Saved as one write: a merge
      PATCH of the caller's own ConfigMap, `data["layout.json"]`, built by the server's jq from the values.
 
@@ -78,7 +79,7 @@ spec:
           value: '${ { version: 1, sections: [ .json.sections | to_entries[] | { id: .value.id, visible: (.value.visible // false), order: .key } ], pinned: [ (.json.pinned // [])[] | split("/") | select(length >= 3) | { kind: .[0], namespace: .[1], name: (.[2:] | join("/")) } ], scope: { namespaces: (.json.scope // []) } } | tojson }'
   widgetDataTemplate:
   - forPath: initialValues
-    expression: '${ (.sections = (.sections // []) | .pinned = (.pinned // []) | .scope = (.scope // { namespaces: [] })) as $l | { {{ join ", " $labels }} } as $names | { sections: [ $l.sections[] | { id: .id, label: $names[.id], visible: .visible } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
+    expression: '${ (.sections = (.sections // []) | .pinned = (.pinned // []) | .scope = (.scope // { namespaces: [] })) as $l | { {{ join ", " $labels }} } as $names | { {{ join ", " $labelKeys }} } as $nameKeys | { sections: [ $l.sections[] | { id: .id, label: $names[.id], labelKey: $nameKeys[.id], visible: .visible } ], pinned: [ $l.pinned[] | .kind + "/" + .namespace + "/" + .name ], scope: $l.scope.namespaces } }'
   - forPath: actions.rest[0].undo
     expression: '${ { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } }'
   resourcesRefs:

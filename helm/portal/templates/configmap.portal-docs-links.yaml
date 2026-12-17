@@ -1,0 +1,14 @@
+{{/* THE PLATFORM'S DOCS LINKS: ConfigMap portal-docs-links in the release namespace, keys `platformReviewUrl`,
+     `installSettingsUrl` and `builderGuideUrl`, from values `docs.*`. A page that offers a "Docs" link reads the key as the
+     caller (a continue-on-error step) and draws the link only when the value is an http(s) address; an empty value, a missing
+     key or a refused read means no link, never a broken one. Every signed-in person may read it by name
+     (rbac.portal-docs-links-read.yaml); it holds three public addresses and nothing sensitive. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-docs-links
+  namespace: {{ .Release.Namespace }}
+data:
+  platformReviewUrl: {{ .Values.docs.platformReviewUrl | default "" | quote }}
+  installSettingsUrl: {{ .Values.docs.installSettingsUrl | default "" | quote }}
+  builderGuideUrl: {{ .Values.docs.builderGuideUrl | default "" | quote }}
