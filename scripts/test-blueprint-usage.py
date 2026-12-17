@@ -406,7 +406,7 @@ MUTATIONS = {
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
-    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.214"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
+    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.215"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
 }
 
 
