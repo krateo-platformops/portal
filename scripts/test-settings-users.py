@@ -286,7 +286,7 @@ def check_user_account_and_forms():
     admins to its own confirmation, and the password form writes the Secret the CR points at."""
     f = []
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
-    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'helpKey', 'cardKey')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
+    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'cardKey')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
                                'secretName': 'cyberjoker-password', 'secretKey': 'password'})
     many = {'items': [user('multi', ['tenants', 'devs'])]}
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': many}, {'username': 'multi'})
@@ -308,7 +308,7 @@ def check_user_account_and_forms():
         cm = {a['id']: a for a in gw['actions']['rest']}['submit-admin']['confirmation']
         expect(f, f'group form ({st}): the words follow the cluster, claiming cluster-admin only when bound',
                (acct['state'], 'cluster-admin' in cm['message'], gw['schema']['properties']['group']['descriptionKey'], cm['messageKey']),
-               (st, st == 'bound', {'bound': 'app.settings.user-fields.group-description', 'notBound': 'app.settings.user-fields.group-description-scoped', 'unread': 'app.settings.user-fields.group-description-unknown'}[st],
+               (st, st == 'bound', 'app.settings.user-fields.group-description',
                 {'bound': 'app.settings.user-group.admin-confirm-message', 'notBound': 'app.settings.user-group.admin-confirm-message-scoped', 'unread': 'app.settings.user-group.admin-confirm-message-unknown'}[st]))
     expect(f, 'the admins confirmation has no alert box; the reassurance is a plain sentence of the message', ('alert' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation'], 'take the access back later' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation']['message']), (False, True))
     acts = {a['id']: a for a in group['actions']['rest']}
@@ -351,21 +351,21 @@ def check_admins_words_follow_the_cluster():
            ['bound', 'notBound', 'notBound', 'unread', 'unread'])
     want = {
         'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Full cluster administrator, bound to ClusterRole cluster-admin.',
-                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins-description', 'app.settings.user-fields.group-description'),
+                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins-description'),
         'notBound': ('Make this person an administrator?', 'On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group.',
                      'Not full administrator on this platform', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
-                     'app.settings.user-fields.group-option-admins-description-scoped', 'app.settings.user-fields.group-description-scoped'),
+                     'app.settings.user-fields.group-option-admins-description-scoped'),
         'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'Administrator access. How far it reaches could not be checked', 'app.settings.user-create.admin-confirm-title-platform',
-                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins-description-unknown', 'app.settings.user-fields.group-description-unknown')}
+                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins-description-unknown')}
     for state, out in (cases[0], cases[1], cases[3]):
         w = form_for(out)['spec']['widgetData']
         c = {a['id']: a for a in w['actions']['rest']}['submit-admin']['confirmation']
         opt = {o['name']: o['options'] for o in w['optionLabels']}['group'][2]
         g = w['schema']['properties']['group']
-        t, m, o, tk, mk, ok, hk = want[state]
+        t, m, o, tk, mk, ok = want[state]
         expect(f, f'{state}: the dialog title, message and keys', (c['title'], m in c['message'], c['titleKey'], c['messageKey']), (t, True, tk, mk))
         expect(f, f'{state}: the admins card keeps its name and its description follows the answer', (opt['label'], opt['description'].startswith(o), opt['descriptionKey']), ('Administrator (admins)', True, ok))
-        expect(f, f'{state}: the Group help follows, and claims cluster-admin only when bound', (g['descriptionKey'], ('cluster-admin' in g['description'])), (hk, state == 'bound'))
+        expect(f, f'{state}: the Group help is one sentence and no more; the cards say the rest', (g['descriptionKey'], g['description']), ('app.settings.user-fields.group-description', 'Groups decide what this person can do.'))
         expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster-admin' in opt['description']), (state == 'bound', state == 'bound'))
     return f
 
