@@ -1,6 +1,7 @@
 {{/* The alerts, two thirds of the row: "Summary | Full list" top right, then the state
      chips (the page's filter, Firing by default), then one card per alert in that state, or with
-     ?view=table the full table. When there is nothing to list, or the read failed, a line says so. */}}
+     ?view=table the full table. When there is nothing to list, a line says so. A failed read shows that line alone: no chips (their counts
+     would count what nobody could read) and no Summary / Full list switch. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,7 +16,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Alerts
-    titleKey: app.alerts.cards.list
     titleVariant: eyebrow
     variant: outlined
     extraRefId: alerts-view
@@ -29,8 +29,15 @@ spec:
     - resourceRefId: alerts-status-chips
     - resourceRefId: alerts-cards
   widgetDataTemplate:
+  {{/* A failed read: the card holds one sentence, and its heading would repeat the page's title right above it, so the heading goes. */}}
+  - forPath: title
+    expression: '${ .cardTitle // "Alerts" }'
+  - forPath: titleKey
+    expression: '${ .cardTitleKey // "app.alerts.cards.list" }'
   - forPath: items
-    expression: '${ [ { resourceRefId: "alerts-status-chips" } ] + (if .failed or (.matched // 0) == 0 then (if (.failed | not) and (.total // 0) == 0 and (.q // "") == "" then [ { resourceRefId: "alerts-empty-intro" }, { resourceRefId: "alerts-empty-actions" }, { resourceRefId: "alerts-empty-services" } ] else [ { resourceRefId: "alerts-empty" } ] end) elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
+    expression: '${ (if .failed or (.total // 0) == 0 then [] else [ { resourceRefId: "alerts-status-chips" } ] end) + (if .failed or (.matched // 0) == 0 then (if (.failed | not) and (.total // 0) == 0 and (.q // "") == "" then [ { resourceRefId: "alerts-empty-intro" }, { resourceRefId: "alerts-empty-actions" }, { resourceRefId: "alerts-empty-services" } ] else [ { resourceRefId: "alerts-empty" } ] end) elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
+  - forPath: extraRefId
+    expression: '${ if .failed or (.total // 0) == 0 then "" else "alerts-view" end }'
   resourcesRefs:
     items:
     - id: alerts-view

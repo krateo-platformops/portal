@@ -3,7 +3,7 @@
      cards, health, recent changes), never one that hides itself for want of data (no Namespace
      picked, no source in view), so it never claims a hidden section that would have been empty anyway.
      "Still kept up to date": a hidden section is not drawn and is not skipped; the person finds it again
-     in Customize. */}}
+     in Customize: the link beside this line (flex.dashboard-hidden.yaml) opens it. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -23,6 +23,6 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ if (.hidden // 0) == 0 then "" else (.hidden | tostring) + (if .hidden == 1 then " section is hidden." else " sections are hidden." end) + " " + (if .hidden == 1 then "It is" else "They are" end) + " still kept up to date. Customize shows " + (if .hidden == 1 then "it" else "them" end) + " again." end }'
+    expression: '${ if (.hidden // 0) == 0 then "" else (.hidden | tostring) + (if .hidden == 1 then " section is hidden." else " sections are hidden." end) + " " + (if .hidden == 1 then "It is" else "They are" end) + " still kept up to date." end }'
   resourcesRefs:
     items: []

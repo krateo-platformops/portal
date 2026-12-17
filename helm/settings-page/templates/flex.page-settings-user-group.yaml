@@ -1,0 +1,36 @@
+{{/* Route-only page /settings/users/{username}/group — reached from the Users row menu, like
+     /settings/users/new (page-<slug> convention). A header naming the person, then the form. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-settings-user-group
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "920"
+    "krateo.io/nav-path": "/settings/users/{username}/group"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username]
+  widgetData:
+    allowedResources:
+      - pageheaders
+      - forms
+    vertical: true
+    gap: middle
+    items:
+      - resourceRefId: settings-user-group-page-header
+      - resourceRefId: settings-user-group-form
+  resourcesRefs:
+    items:
+      - id: settings-user-group-page-header
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-user-group-page-header
+        namespace: {{ $.Values.namespace }}
+        resource: pageheaders
+        verb: GET
+      - id: settings-user-group-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-user-group
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

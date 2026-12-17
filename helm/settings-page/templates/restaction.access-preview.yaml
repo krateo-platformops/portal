@@ -25,15 +25,15 @@
      e.g. a genuinely cluster-scoped resource). resource "*" matches only rules
      that grant the whole group (the portal preset shape) — label says "all types". */}}
 {{- $caps := list
-  (dict "key" "viewCompositions"   "label" "View compositions (all types)"    "group" "composition.krateo.io"        "resource" "*"                      "verb" "list"   "cluster" false)
+  (dict "key" "viewCompositions"   "label" "Read compositions"    "group" "composition.krateo.io"        "resource" "*"                      "verb" "list"   "cluster" false)
   (dict "key" "createCompositions" "label" "Create compositions"              "group" "composition.krateo.io"        "resource" "*"                      "verb" "create" "cluster" false)
   (dict "key" "deleteCompositions" "label" "Delete compositions"              "group" "composition.krateo.io"        "resource" "*"                      "verb" "delete" "cluster" false)
-  (dict "key" "viewBlueprints"     "label" "View installed blueprints"        "group" "core.krateo.io"               "resource" "compositiondefinitions" "verb" "list"   "cluster" false)
-  (dict "key" "installBlueprints"  "label" "Install marketplace blueprints"   "group" "core.krateo.io"               "resource" "compositiondefinitions" "verb" "create" "cluster" false)
-  (dict "key" "viewSecrets"        "label" "View Secrets"                     "group" ""                             "resource" "secrets"                "verb" "list"   "cluster" false)
-  (dict "key" "viewEvents"         "label" "View events"                      "group" ""                             "resource" "events"                 "verb" "list"   "cluster" false)
+  (dict "key" "viewBlueprints"     "label" "Read blueprints"        "group" "core.krateo.io"               "resource" "compositiondefinitions" "verb" "list"   "cluster" false)
+  (dict "key" "installBlueprints"  "label" "Install blueprints"   "group" "core.krateo.io"               "resource" "compositiondefinitions" "verb" "create" "cluster" false)
+  (dict "key" "viewSecrets"        "label" "Read Secrets"                     "group" ""                             "resource" "secrets"                "verb" "list"   "cluster" false)
+  (dict "key" "viewEvents"         "label" "Read events"                      "group" ""                             "resource" "events"                 "verb" "list"   "cluster" false)
   (dict "key" "registerClusters"   "label" "Register clusters"                "group" "core.krateo.io"               "resource" "kubernetestargets"      "verb" "create" "cluster" false)
-  (dict "key" "viewRbac"           "label" "View access grants"               "group" "rbac.authorization.k8s.io"    "resource" "rolebindings"           "verb" "list"   "cluster" false)
+  (dict "key" "viewRbac"           "label" "Read access grants"               "group" "rbac.authorization.k8s.io"    "resource" "rolebindings"           "verb" "list"   "cluster" false)
   (dict "key" "grantAccess"        "label" "Grant access"                     "group" "rbac.authorization.k8s.io"    "resource" "rolebindings"           "verb" "create" "cluster" false)
 }}
 apiVersion: templates.krateo.io/v1
@@ -62,6 +62,7 @@ spec:
         ((.extras.username) // "") as $n
         | ([ .userinfo.items[]? | select((.metadata.name // "") == $n) ] | first) as $u
         | { groups: (($u | .spec.groups) // []),
+            displayName: (($u | .spec.displayName) // ""),
             strategy: (if $u != null then "basic" else "unknown" end) }
     {{- range $caps }}
     - name: sar_{{ .key }}
@@ -90,6 +91,7 @@ spec:
     (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
     | {
       username: (.username // ""),
+      displayName: (if ((.userinfo.displayName) // "") != "" then .userinfo.displayName else (.username // "") end),
       ns: $ns,
       groups: ((.userinfo.groups) // []),
       strategy: ((.userinfo.strategy) // "unknown"),
@@ -98,6 +100,7 @@ spec:
         {{- range $i, $c := $caps }}
         {{- if $i }},{{ end }}
         { capability: {{ $c.label | quote }},
+          capabilityKey: {{ printf "app.settings.preview.cap-%s" ($c.key | kebabcase) | quote }},
           scope: {{ if $c.cluster }}"cluster"{{ else }}$ns{{ end }},
           allowed: ((.sar_{{ $c.key }}.allowed) // false) }
         {{- end }}

@@ -1249,6 +1249,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
 
+      # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
+      # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
+      - name: dashboard returning page, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-returning.py
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
@@ -1324,6 +1332,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The composition Values tab's typed list (composition-values) and the upgrade signal's widgets (composition detail redesign A1).
+      - name: Composition detail values list and upgrade signal, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-values.py
+          python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-graph.py
+          python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).
       - name: Compositions empty state and picker, over the chart's own jq
         run: |
@@ -1910,7 +1927,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
           python3 scripts/test-alerts-empty-state.py
+          python3 scripts/test-alerts-create-preview.py
+          python3 scripts/test-alert-detail-facts.py
+          python3 scripts/test-alert-signal.py
           python3 scripts/test-alerts-list-keys.py
+          python3 scripts/test-alert-crd-fields.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
