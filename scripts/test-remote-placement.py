@@ -553,6 +553,22 @@ def strip_comments(text):
     return re.sub(r'\{\{/\*.*?\*/\}\}', '', text, flags=re.S)
 
 
+def check_a_down_row_says_it_once(chart):
+    """When the notice over the list already names the Down cluster the page is filtered to, a row on it does not repeat the same
+    sentence (the card would be a line taller for nothing). The row keeps the sentence when it says more than the notice (the controller's
+    own message), and when no filter names a cluster at all (no notice does). A row on a cluster outside the filter is not listed, so that case does not arise."""
+    f = []
+    items = [item('quiet', 'eu-bp', placement('TargetUnreachable')), item('said', 'eu-bp', placement('TargetUnreachable', 'dial tcp: i/o timeout')),
+             item('healthy-eu', 'eu-bp', placement('Placed', mirrored_ago=60))]
+    desc = lambda out: {r['name']: r['description'] for r in out['rows']}
+    filtered = listing(chart, items, {'status': 'all', 'cluster': 'prod-eu'})
+    expect(f, 'the notice names the cluster: the row with nothing more to say is quiet', (filtered['clusterNotice']['show'], desc(filtered)['quiet']), (True, ''))
+    expect(f, 'the controller message is more than the notice says: kept', desc(filtered)['said'] != '', True)
+    unfiltered = listing(chart, items)
+    expect(f, 'no filter, no notice: the row keeps its sentence', (unfiltered['clusterNotice']['show'], desc(unfiltered)['quiet'] != ''), (False, True))
+    return f
+
+
 def check_no_time_is_formatted_in_jq_or_derived_from_now(chart):
     """snowplow caches a RESTAction's output (a lazy L1 TTL of 3600 s, no resync), so anything a jq `now` computes is frozen
     at the moment it was resolved, and when mirroring stops the Composition stops changing, so a "fresh" verdict would
@@ -620,7 +636,7 @@ def iso_of(seconds):
     return ts(seconds)
 
 
-CHECKS = [check_each_state_in_the_list, check_no_time_is_formatted_in_jq_or_derived_from_now, check_the_age_is_passed_through_as_iso, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
+CHECKS = [check_a_down_row_says_it_once, check_each_state_in_the_list, check_no_time_is_formatted_in_jq_or_derived_from_now, check_the_age_is_passed_through_as_iso, check_placement_wins_over_the_connection, check_the_table_cell_and_the_status_pill,
           check_the_detail_says_the_same, check_the_detail_names_the_definition_the_composition_names, check_a_remote_composition_draws_no_figures_derived_from_its_resources, check_deployed_on_lists_the_definitions_of_this_chart, check_deployed_on_degrades_honestly,
           check_the_card_is_mounted_and_drawn, check_deploy_copy_names_deployed_on]
 
