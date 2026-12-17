@@ -1,0 +1,40 @@
+{{/* "HIDE THIS GUIDE": the guide stays until the person presses it. It writes the `guide` section of THEIR OWN layout hidden (a merge
+     patch of the one ConfigMap `layout.json` they may write, as Reset does; the toast's Undo puts the previous layout back), so
+     the dashboard keeps nothing but the choice, and Customize can bring the guide back. Where personalization is not enabled
+     (the layout cannot be read) it is disabled, with the reason, as Customize is. The person's own click writes at once
+     (`confirmAgentOnly`); Agentiko's press asks first. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide-hide
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Hide this guide
+    labelKey: app.dashboard.guide.hide
+    type: default
+    size: middle
+    disabled: true
+    clickActionId: hide
+    actions:
+      rest:
+      - id: hide
+        type: rest
+        resourceRefId: layout-cm
+        headers: []
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .available | not }'
+  - forPath: actions
+    expression: '${ ((.raw // "") | if type == "string" and . != "" then (try fromjson catch {}) else {} end | if type == "object" then . else {} end) as $d | { rest: [ { id: "hide", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to hide your guide", message: "Hide the Get started guide on your dashboard. You can bring it back from Customize.", okLabel: "Allow" }, successMessage: "Guide hidden. Customize brings it back.", payload: { data: { "layout.json": (($d + { version: 1, sections: ((($d.sections // []) | map(select(type == "object" and .id != "guide"))) + [ { id: "guide", visible: false } ]) }) | tojson) } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: (.raw // "") } ] } } ] } }'
+  resourcesRefs:
+    items: []
+  {{- include "dashboard.layoutRef" $ | nindent 2 }}

@@ -13,6 +13,13 @@ on:
   push:
     branches: [main]
 
+# A new push to a pull request cancels the checks still running or queued for its older commit, and ONLY those: the group is
+# per workflow and per PR number. Every other event (the merge queue, main, a tag, a schedule, a manual run) gets a group of its
+# own, keyed by the run, so it never shares one with a PR and is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -62,6 +69,34 @@ jobs:
           done
           exit $fail
 
+  # A Flex a PageHeader mounts that holds buttons or dropdowns must set `wrap: true`: without it the row cannot wrap, and at 390px
+  # it runs off the left edge and cuts its first button. scripts/lint-header-actions-wrap.py renders every chart in every flag state.
+  header-actions-wrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Header action rows wrap
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-header-actions-wrap.py
+
+  # Every catalog key a page chart pins (scripts/fixtures/chart-keys) is in en.json AND it.json of the frontend release the chart
+  # declares as its floor (requires-frontend), read AT THAT TAG. The other lints let a missing plain `<field>Key` fall back to its
+  # English literal, so an Italian page could ship in English unseen. Its own job: a PR waiting for the frontend tag is red for this reason alone.
+  chart-keys-floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: The rule's controls (an in-memory release history)
+        run: python3 scripts/test-chart-keys-floor.py
+      - name: Every pinned key exists in the chart's floor release
+        run: python3 scripts/lint-chart-keys-floor.py
+
   # F6 cache-key declaration gate (issues #26/#27): every widget reachable from a
   # parameterized nav route must declare that route's params in spec.keyExtras,
   # else snowplow's post-F6 guard declines every cache Put for it (permanently
@@ -92,6 +127,19 @@ jobs:
 
       - name: marketplace spotlight probe
         run: python3 scripts/test-marketplace-spotlight.py
+
+      # The Marketplace registry fetcher script, run for real against a local registry with kubectl stubbed.
+      # It needs sh, curl, jq and yq (all on the runner image).
+      - name: registry fetcher script
+        run: python3 scripts/test-registry-fetch.py
+
+      # The fetcher's Kyverno policies, network fence and grants, rendered with helm (the CEL itself is proved on kind in the PR).
+      - name: registry fetcher Kyverno parts
+        run: python3 scripts/test-registry-kyverno.py
+
+      # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
+      - name: registries catalog read
+        run: python3 scripts/test-registries-catalog.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -211,12 +259,13 @@ jobs:
   # cluster-wide grant. The two ClusterRoles this chart used to ship existed for exactly that and
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
-  # adminGroupReadAccess: the platform owner decided 2026-12-11 that admins read everything, Secrets included (members of `admins`
-  # can read every Secret in the cluster). The `admins` ClusterRole must therefore be EXACTLY get/list/watch on every
-  # resource of every API group, no write verb may ever appear in it, and its binding may target only the group
-  # `admins` (scripts/test-admins-read.py, which then proves its own checks fail on thirteen mutations: a write verb,
-  # narrowed resources or groups, a dropped verb, an extra rule, nonResourceURLs, a changed or added subject, a
-  # redirected roleRef). The WRITE role stays least-privilege and generated (scripts/test-admins-write.py).
+  # adminGroupReadAccess: the platform owner decided 2026-12-14 (reversing 2026-12-11) that admins read everything the cluster
+  # serves EXCEPT credentials (core Secrets and the credential groups in the values deny-list). RBAC has no deny rule, so a
+  # Kyverno ClusterPolicy computes the role's rules from API discovery. scripts/test-admins-read.py checks the render (the role
+  # is seeded without rules, the policy writes only get/list/watch, its discovery queries drop secrets, subresources and every
+  # denied group over a fixture, it fires on CRD and APIService events, Kyverno's grant is scoped to that one role, the binding
+  # targets only the group `admins`) and then proves its own checks fail on 36 mutations. The WRITE role stays
+  # least-privilege and generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
     steps:
@@ -233,10 +282,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: The admins read role is exactly get/list/watch on everything; the write role covers every admin write and grants nothing else
+      - name: The admins read role is computed read-only and never reaches credentials; the write role covers every admin write and grants nothing else
         run: |
           set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath
           python3 scripts/test-admins-read.py
           python3 scripts/test-admins-write.py
 
@@ -320,7 +369,7 @@ jobs:
       - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
         run: |
           set -euo pipefail
-          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 -c "import yaml, jsonschema, jmespath" 2>/dev/null || pip3 install --user pyyaml jsonschema jmespath
           jq --version
           python3 scripts/lint-pinned-crds.py
 
@@ -418,6 +467,17 @@ jobs:
           for fixture in scripts/fixtures/chart-keys/*.json; do
             python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
+
+      # A `<field>Key` is resolved by the frontend only beside a field on its translatable list; a key beside `caption`, `who` or `cta` is
+      # silently ignored (Italian shows English). Every chart is checked, not only those with a fixture; the list is vendored from the frontend
+      # (scripts/_translatable_fields.py) and compared with the frontend's own file.
+      - name: Keys sit only beside translatable fields
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          mkdir -p "$RUNNER_TEMP/stems"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/stems/translatableFields.generated.ts" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/translatableFields.generated.ts"
+          python3 scripts/lint-key-stems.py --catalog "$RUNNER_TEMP/stems"
 
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
@@ -596,6 +656,9 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
+          # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
+          python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Platform: the Theme form (create or update, reset, the failed state), the
           # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
@@ -850,6 +913,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+      - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-onboarding-alerts-schema.py
       - name: Blueprint onboarding, the contract v2 opt-in, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
@@ -877,7 +945,7 @@ jobs:
       - name: Blueprint onboarding, step 5, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath
           jq --version
           python3 scripts/test-blueprint-expose.py
 
@@ -1079,6 +1147,28 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-incident-reanalyze.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+  incident-next-step:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Incident Next step and Delete incident, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
+          grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
+          python3 scripts/test-incident-next-step.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
   # A composition's topology on its detail page is one builder-publish template, one RESTAction of
   # nine jq programs and five widgets of jq, run by CDC's Helm, snowplow's resolver and snowplow's
   # widget resolver — and `helm template` evaluates none of it. Drafts of it read correctly and were
@@ -1150,6 +1240,22 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-rollout.py
+
+      # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
+      # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
+      - name: dashboard first visit and default guide, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-first-visit.py
+
+      # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
+      # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
+      - name: dashboard returning page, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-returning.py
 
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
@@ -1226,6 +1332,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The Compositions page's empty state actions and blueprint picker (CMP-2).
+      - name: Compositions empty state and picker, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-compositions-picker.py
+
       # A composition's conditions are coloured by what they mean (a pause is gray on both rows, a
       # converging Ready=False orange), and a paused composition's Conditions card leads with the
       # pause note. Over the chart's own jq; a control colours by raw status again and must fail.
@@ -1295,6 +1408,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
 
+      # The shell's docs links ConfigMap and the Agentiko licence access RESTAction.
+      - name: Shell docs links and licence access, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-shell-docs-licence.py
+
       # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
       # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
       - name: forPath parents exist
@@ -1309,6 +1429,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-home.py
+
+      # No two page roots declare the same nav path: the sidebar shows one entry per path and picks one page for it, which is a rule for
+      # copies in tenants' namespaces, not for two platform pages (an order and a name nobody decided).
+      - name: One page per nav path
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-nav-unique-path.py
 
       # A sidebar entry's name (krateo.io/nav-label) is a catalog key (krateo.io/nav-label-key), and the key is in the
       # frontend catalog (the frontend's main: the catalog change merges first, which is also the roll order).
@@ -1391,6 +1519,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
+
+      # The blueprint page's top (BPD-1): one verdict, four facts, the conditions as a checklist and the
+      # compositions' health roll-up. Runs the chart's own jq; only a controller that is not running
+      # disables Create, and a False that core-provider writes on a healthy definition is no problem.
+      - name: Blueprint detail verdict, facts, checklist and roll-up, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-detail-verdict.py
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
       # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
@@ -1500,6 +1637,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-audit-copy.py
+
+      # The actions on the agent page (AGT-2): Edit, Duplicate and Delete drawn from the caller's own access reviews,
+      # the typed-name delete naming who delegates to the agent, and the one agent form in its edit and duplicate modes.
+      - name: Agent page actions, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agent-actions.py
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
@@ -1740,12 +1885,19 @@ jobs:
 
       # The alert page draws Edit, Pause, Resume and Delete disabled, with the reason, for a caller who may not use them
       # (ALR-1): each access review is the request its control makes, the flags are off only on an explicit no, and Delete's
-      # confirmation carries the number of incidents that stay. Runs the chart's own jq.
-      - name: Alert page controls follow the caller's access, over the chart's own jq
+      # confirmation carries the number of incidents that stay (ALR-1); the /alerts empty state offers New alert and Ask Agentiko, and New
+      # alert is disabled with a reason when the caller may create in no namespace (ALR-2). Runs the chart's own jq.
+      - name: Alert page controls and empty state follow the caller's access, over the chart's own jq
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
+          python3 scripts/test-alerts-empty-state.py
+          python3 scripts/test-alerts-create-preview.py
+          python3 scripts/test-alert-detail-facts.py
+          python3 scripts/test-alert-signal.py
+          python3 scripts/test-alerts-list-keys.py
+          python3 scripts/test-alert-crd-fields.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
@@ -2006,12 +2158,31 @@ jobs:
   # even when one of them fails or is cancelled, and is red unless each finished `success` or `skipped`
   # (a job skipped by its own `if:` is a pass). Its log lists every job's result, so a red run names the
   # job. Add a job to this workflow and it MUST be added to `needs:` below: scripts/lint-ci-wiring.py fails otherwise.
+  # The Marketplace registries feature installs with the rights of a fresh installation: the ClusterRole of the published core-provider chart
+  # (version in scripts/test-registry-install-rights.sh) is applied on a throwaway kind cluster and the feature's Roles and bindings are created
+  # as the controller's service account, with an empty and with a set credentialsNamespace.
+  registry-install-rights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: The chart installs with the rights of a fresh installation
+        run: bash scripts/test-registry-install-rights.sh
+
   lint-result:
     if: always()
     needs:
       - pinned-uses
       - lint
       - keyextras
+      - chart-keys-floor
+      - header-actions-wrap
       - blueprints-contract
       - values-schema
       - dashboard-guide
@@ -2042,6 +2213,7 @@ jobs:
       - jq-time
       - no-personal-names
       - incident-reanalyze
+      - incident-next-step
       - composition-architecture
       - ra-paths
       - duration-labels
@@ -2051,6 +2223,7 @@ jobs:
       - controller-render-draft
       - public-pages
       - access-requests-page
+      - registry-install-rights
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

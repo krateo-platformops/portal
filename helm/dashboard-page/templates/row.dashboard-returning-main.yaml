@@ -1,0 +1,38 @@
+{{/* The returning page's columns: their compositions on the left two thirds, their recent changes and the blueprints to create from on the right third. Full width at narrow widths. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-main
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    allowedResources:
+    - cards
+    - flexes
+    alignment: top
+    items:
+    - resourceRefId: dashboard-returning-compositions
+      size: 16
+      xs: 24
+      lg: 16
+    - resourceRefId: dashboard-returning-side
+      size: 8
+      xs: 24
+      lg: 8
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-compositions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-compositions
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: dashboard-returning-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-side
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
