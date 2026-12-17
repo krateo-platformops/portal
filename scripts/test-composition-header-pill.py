@@ -60,16 +60,16 @@ CASES = [
     ('True', 'ReconcilePaused', True, 'Paused', 'gray'),
     ('True', 'ReconcileGracefullyPaused', None, 'Paused', 'gray'),
     ('True', 'ReconcilePaused', False, 'Paused', 'gray'),
-    ('False', 'Unavailable', None, 'NotReady', 'red'),
+    ('False', 'Unavailable', None, 'Not ready', 'red'),
     # The management-policy reasons (core-provider#598). A create or a recovery the policy withholds will
     # not happen by itself, so it is failed, never Creating or Pending; an update it withholds leaves a
     # healthy composition at its installed chart, so it reads Ready.
-    ('False', 'CreateWithheldByPolicy', None, 'NotReady', 'red'),
-    ('False', 'RecoveryWithheldByPolicy', None, 'NotReady', 'red'),
+    ('False', 'CreateWithheldByPolicy', None, 'Not ready', 'red'),
+    ('False', 'RecoveryWithheldByPolicy', None, 'Not ready', 'red'),
     ('True', 'UpdateWithheldByPolicy', None, 'Ready', 'green'),
     ('False', 'Unavailable', False, 'Unhealthy', 'red'),
     ('Unknown', 'ZeroEvidence', None, 'Unknown', 'gray'),
-    ('Unknown', 'ChildrenForbidden', None, 'NotReady', 'red'),
+    ('Unknown', 'ChildrenForbidden', None, 'Not ready', 'red'),
     # core-provider #821: the RBAC grant is not in place (COMPOSITION_CONTROLLER_RBAC_GRANT=wait). Gray Unknown, never red, never Creating;
     # the release keeps running, so a healthy or an unhealthy workload does not turn it into NotReady either.
     ('Unknown', 'GrantNotSettled', None, 'Unknown', 'gray'),
@@ -195,18 +195,18 @@ def main():
                   f'got {got["label"]}/{got["color"]}, want {label}/{color}')
     # An unrecognised Unknown whose reconcile fails is NotReady, not Unknown (decided 2026-11-14).
     for status, reason, synced, label, color in [
-            ('Unknown', 'ObserveFailed', ('False', 'ReconcileError'), 'NotReady', 'red'),
-            ('Unknown', 'SomeNewReason', ('False', 'ReconcileError'), 'NotReady', 'red'),
+            ('Unknown', 'ObserveFailed', ('False', 'ReconcileError'), 'Not ready', 'red'),
+            ('Unknown', 'SomeNewReason', ('False', 'ReconcileError'), 'Not ready', 'red'),
             ('Unknown', 'ObserveFailed', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
             # core-provider #835: its Synced=False is always an unrelated fault on the composition, so failed; with Synced=True it waits.
-            ('Unknown', 'ChildrenNotObserved', ('False', 'ReconcileError'), 'NotReady', 'red'),
+            ('Unknown', 'ChildrenNotObserved', ('False', 'ReconcileError'), 'Not ready', 'red'),
             # the header pill prints Unknown for a waiting Unknown, as for ObserveFailed; the list state is pending (test-compositions-assessable)
             ('Unknown', 'ChildrenNotObserved', ('True', 'ReconcileSuccess'), 'Unknown', 'gray'),
             # core-provider #836: Paused wins over the Synced=False that pausing writes.
             ('Unknown', 'ReconcileGracefullyPaused', ('False', 'SyncedGracefullyPaused'), 'Paused', 'gray'),
             ('Unknown', 'ZeroEvidence', ('False', 'ReconcileError'), 'Unknown', 'gray'),
-            ('Unknown', 'ChildrenForbidden', ('False', 'ReconcileError'), 'NotReady', 'red'),
-            ('Unknown', 'ChildrenForbidden', ('True', 'ReconcileSuccess'), 'NotReady', 'red')]:
+            ('Unknown', 'ChildrenForbidden', ('False', 'ReconcileError'), 'Not ready', 'red'),
+            ('Unknown', 'ChildrenForbidden', ('True', 'ReconcileSuccess'), 'Not ready', 'red')]:
         got = pill(program, status, reason, None, synced)
         if (got['label'], got['color']) != (label, color):
             failures += 1
@@ -216,7 +216,7 @@ def main():
         r, v = row['reason'], row['verdict']
         for synced in (('True', 'ReconcileSuccess'), ('False', 'ReconcileError')):
             got = pill(program, 'Unknown', r, None, synced)
-            failed_label = got['label'] == 'NotReady'
+            failed_label = got['label'] == 'Not ready'
             if v == 'failed':
                 ok = failed_label
             elif r == 'ZeroEvidence':
