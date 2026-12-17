@@ -204,14 +204,6 @@
       "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/dashboard-pinned": [
-      "app.compositions.rollout.not-ready",
-      "app.compositions.rollout.paused",
-      "app.compositions.rollout.ready",
-      "app.compositions.rollout.ready-degraded",
-      "app.compositions.rollout.ready-drift",
-      "app.compositions.rollout.unknown",
-      "app.compositions.state.pending",
-      "app.dashboard.pinned.meta",
       "app.dashboard.pinned.unavailable",
       "app.dashboard.pinned.unavailable-hint",
       "app.shared.composition-state.degraded",

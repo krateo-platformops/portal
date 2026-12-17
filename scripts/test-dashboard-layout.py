@@ -631,7 +631,7 @@ def _():
     check('one that needs attention is red', (rows[('App', 'broken')]['state'], rows[('App', 'broken')]['tone']), ('Not ready', 'bad'))
     check('one that is gone, or the caller cannot list: only its name, a warning, no link', (rows[('App', 'gone')]['state'], rows[('App', 'gone')]['tone'], rows[('App', 'gone')]['href']), ('Not available', 'warn', ''))
     check('a gone pin says so in the catalog\'s words, and what to do about it (Manage pins is where the list is edited); the others carry no hint',
-          [(k[1], rows[k].get('stateKey'), rows[k].get('hintKey')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
+          [(k[1], rows[k].get('stateKey'), rows[k].get('subKey')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
           [('ready', 'app.shared.composition-state.healthy', None), ('broken', 'app.shared.composition-state.failed', None), ('gone', 'app.dashboard.pinned.unavailable', 'app.dashboard.pinned.unavailable-hint')])
     check('the same name under another kind is another composition', rows[('Db', 'ready')]['state'], 'Not available')
     check('the pins keep the person\'s order', [(r['kind'], r['name']) for r in out['rows']], [('App', 'ready'), ('App', 'broken'), ('App', 'gone'), ('Db', 'ready')])

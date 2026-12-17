@@ -61,12 +61,11 @@ spec:
     itemTemplate:
       ellipsis: true
       primaryText: '{name}'
-      subPrimaryText: '{namespace}'
+      subPrimaryText: '{sub}'
+      subPrimaryTextKeyField: subKey
       secondaryText: '{state}'
       secondaryTextAsTag: true
       secondaryTextKeyField: stateKey
-      description: '{hint}'
-      descriptionKeyField: hintKey
       navigateTo: '{href}'
       color:
         value: '{tone}'
