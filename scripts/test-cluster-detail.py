@@ -491,7 +491,7 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
     expect(f, 'the Secret version is the one the target records', out['prerequisites'][2]['detail'], 'Used for the last probe (Secret version 48213)')
     expect(f, 'subtitle: the namespace and the last probe, as a token', out['subtitle'], f'krateo-system · last probe {{ago:{ts(40)}}}')
     expect(f, 'the real statuses, newest first', [(c['name'], c['readyLabel'], c['readyColor']) for c in out['compositions']],
-           [('w1', 'Ready', 'green'), ('w2', 'NotReady', 'red'), ('w3', 'Creating', 'blue'), ('w4', 'Unknown', 'gray'), ('w5', 'Paused', 'slate')])
+           [('w1', 'Ready', 'green'), ('w2', 'Not ready', 'red'), ('w3', 'Creating', 'blue'), ('w4', 'Unknown', 'gray'), ('w5', 'Paused', 'slate')])
     expect(f, 'no stale tag on a healthy cluster', out['stale'], False)
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out, ex(name='prod-eu'), 'compositions card (healthy)')
     expect(f, 'card: no tag, a count line (a message with the count)', (card['extraKey'], card['headerLeftKey'], card['headerLeftParams']['count']), ('', 'app.clusters.detail.compositions-head-count', 5))
@@ -1096,8 +1096,8 @@ def check_every_text_on_the_page_is_a_catalog_message(chart):
     expect(f, 'missing: the widget carries them', (res['titleKey'], res['subTitleKey']), ('app.clusters.missing.title', 'app.clusters.missing.not-found'))
     t, cds, comps = down_fleet()
     out, _ = run(chart, t, cds, comps)
-    expect(f, 'the blueprint and composition rows carry state keys', ([b['stateKey'] for b in out['blueprints']], sorted({c['readyKey'] for c in out['compositions']})),
-           (['app.clusters.pill.down', 'app.clusters.pill.down'], ['app.clusters.status.unknown']))
+    expect(f, 'the blueprint and composition rows carry state keys', ([b['stateKey'] for b in out['blueprints']], sorted({c['readyLabelKey'] for c in out['compositions']})),
+           (['app.clusters.pill.down', 'app.clusters.pill.down'], ['app.shared.composition-state.unknown']))
     # the floor, ONE value, in every message that names it
     out, _ = run(chart, [target('lab-35', 'Healthy', 'v1.35.1', probed_ago=40, reason='VersionTooOld', ready='False')], name='lab-35')
     dx = out['diagnosis']
