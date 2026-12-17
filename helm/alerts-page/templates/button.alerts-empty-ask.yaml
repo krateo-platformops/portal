@@ -16,6 +16,7 @@ spec:
     label: Ask Agentiko to suggest alerts
     labelKey: app.alerts.empty.ask
     intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:

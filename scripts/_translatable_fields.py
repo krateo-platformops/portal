@@ -41,6 +41,7 @@ TRANSLATABLE_FIELD_NAMES = (
     'markdown',
     'message',
     'missingLabel',
+    'note',
     'notice',
     'okLabel',
     'panelFooter',

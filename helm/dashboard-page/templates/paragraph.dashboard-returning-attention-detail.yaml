@@ -1,0 +1,21 @@
+{{/* What the platform said about the composition that needs the person, verbatim and on its own line as body text (it is the platform's own sentence, not a code value): the Ready message, the chart's last install error, the reason table's sentence or the workload's message. Never inside a translated sentence. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-attention-detail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .attention.text // "" }'
+  resourcesRefs:
+    items: []

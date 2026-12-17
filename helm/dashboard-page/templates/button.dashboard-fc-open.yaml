@@ -1,0 +1,30 @@
+{{/* The composition's own page (its route names the kind, so two kinds of one name never mix). A secondary action: the page's one primary is Create composition. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open composition
+    labelKey: app.dashboard.first-composition.open
+    type: default
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: (.first.href // "/compositions") } ] } }'
+  resourcesRefs:
+    items: []
