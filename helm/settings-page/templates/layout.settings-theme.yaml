@@ -122,6 +122,10 @@ spec:
       - Dashboard
       - Compositions
       - Settings
+    menuItemKeys:
+      - app.dashboard.nav.label
+      - app.compositions.header.title
+      - app.settings.header.title
     selectedIndex: 2
     heading: Compositions
     headingKey: app.settings.theme-preview.heading
