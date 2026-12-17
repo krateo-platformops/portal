@@ -72,27 +72,26 @@ def ap(rollout, opted=True, approved=None, **kw):
 def main():
     # --- C1, C8, C2, C3: the sandbox card
     p = sb(ro(tc='v2'))
-    check('C1: a pass with tested-contract v2 for this digest: the alert and the Contract row', (p['alert'], p['facts']['items'][-1]), (
-        {'type': 'success', 'text': 'openstack-vm 1.4.2 passed its sandbox test, and the test proved contract v2 for this digest.'}, {'label': 'Contract', 'value': PROVEN}))
+    check('C1: a pass with tested-contract v2 for this digest: no banner, the Contract row says it', (p['alert'], {k: v for k, v in p['facts']['items'][-1].items() if k not in ('labelKey',)}), (None, {'label': 'Contract', 'value': PROVEN}))
     check('C1: Run again is the default button and Continue to Approve is primary', (p['run']['primary'], p['contractUnproven']), (False, False))
     for label, rollout in (('key absent', ro()), ('v2 for ANOTHER digest', ro(tc='v2', td=D2)), ('an empty key next to a pass', ro(tc=''))):
         q = sb(rollout)
-        check(f'C8 ({label}): the pass says the contract is not proven, with the Contract row', (q['alert'], q['facts']['items'][-1]['value'] if q['facts']['items'][-1]['label'] == 'Contract' else None),
+        check(f'C8 ({label}): the pass says the contract is not proven, with the Contract row', ({k: v for k, v in q['alert'].items() if k not in ('key', 'id', 'params')}, q['facts']['items'][-1]['value'] if q['facts']['items'][-1]['label'] == 'Contract' else None),
               ({'type': 'warning', 'text': 'openstack-vm 1.4.2 passed its sandbox test. Contract v2 not proven by the last test; run the test again.'}, NEVER))
         check(f'C8 ({label}): Run again is primary, Continue to Approve is not', (q['run']['label'], q['run']['primary'], q['contractUnproven']), ('Run again', True, True))
     check('C8: Continue to Approve is the default button there, the primary one otherwise', (tpl(DOCS[('Button', 'blueprint-onboard-continue-approve')], {'sandbox': sb(ro())}, 'type'), tpl(DOCS[('Button', 'blueprint-onboard-continue-approve')], {'sandbox': p}, 'type')), ('default', 'primary'))
     n = sb(ro(), opted=False)
-    check('not opted in: a pass is the plain pass, no Contract row, nothing unproven', (n['alert']['text'], [i['label'] for i in n['facts']['items']], n['contractUnproven'], n['run']['primary']),
-          ('openstack-vm 1.4.2 passed its sandbox test. The sandbox namespace was deleted when the result was written.', ['Result', 'Run', 'Finished at', 'Tested digest'], False, False))
+    check('not opted in: a pass is the plain pass, no Contract row, nothing unproven', (n['alert'], n['passedNote'], [i['label'] for i in n['facts']['items']], n['contractUnproven'], n['run']['primary']),
+          (None, True, ['Result', 'Run', 'Finished at', 'Tested digest'], False, False))
     check('not opted in, a stale tested-contract key changes nothing', [i['label'] for i in sb(ro(tc='v2'), opted=False)['facts']['items']], ['Result', 'Run', 'Finished at', 'Tested digest'])
     f = sb(ro('Failed', tc='', reason='install:contract:usage-metrics'))
-    check('C2: the raw reason verbatim, the platform sentence verbatim and labelled, the Contract row', (f['reason'], f['gloss'], f['facts']['items'][-1]),
+    check('C2: the raw reason verbatim, the platform sentence verbatim and labelled, the Contract row', (f['reason'], f['gloss'], {k: v for k, v in f['facts']['items'][-1].items() if k != 'labelKey'}),
           ('install:contract:usage-metrics', "Platform's explanation: " + SAYS['usage-metrics'], {'label': 'Contract', 'value': 'Not proven · the last contract test failed (tested-contract is empty)'}))
     for k, v in SAYS.items():
         check(f'C3: install:contract:{k}: the platform sentence, verbatim', sb(ro('Failed', tc='', reason=f'install:contract:{k}'))['gloss'], "Platform's explanation: " + v)
     u = sb(ro('Failed', tc='', reason='install:contract:brand-new-rule'))
     check('a contract id the platform has no sentence for: the raw reason only', (u['reason'], u['gloss']), ('install:contract:brand-new-rule', ''))
-    check('the explanation sits under the failed alert, then the facts', [i['resourceRefId'] for i in tpl(DOCS[('Card', 'blueprint-onboard-sandbox')], {'sandbox': f}, 'items')], ['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts'])
+    check('the explanation sits under the failed alert, then the facts', [i['resourceRefId'] for i in tpl(DOCS[('Card', 'blueprint-onboard-sandbox')], {'sandbox': f}, 'items')], ['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts', 'blueprint-sandbox-actions'])
 
     # --- C4, C5, C5b: the Approve gate
     a4 = ap(ro(tc='v2'))

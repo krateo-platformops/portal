@@ -70,7 +70,16 @@
       "app.blueprint-onboarding.label.run",
       "app.blueprint-onboarding.label.status",
       "app.blueprint-onboarding.label.tested-digest",
-      "app.blueprint-onboarding.label.values-match-schema"
+      "app.blueprint-onboarding.label.values-match-schema",
+      "app.blueprint-onboarding.sandbox.status-running",
+      "app.blueprint-onboarding.sandbox.value-deadline",
+      "app.blueprint-onboarding.sandbox.value-does-not-name",
+      "app.blueprint-onboarding.sandbox.value-failed",
+      "app.blueprint-onboarding.sandbox.value-gone",
+      "app.blueprint-onboarding.sandbox.value-no-result",
+      "app.blueprint-onboarding.sandbox.value-passed",
+      "app.blueprint-onboarding.sandbox.value-passed-install-only",
+      "app.blueprint-onboarding.sandbox.value-queued"
     ]
   },
   "fields": {
@@ -115,6 +124,17 @@
       "title": "app.blueprint-onboarding.sandbox.not-allowed"
     },
     "Alert/blueprint-sandbox-result": {
+      "description": [
+        "app.blueprint-onboarding.sandbox.alert-expired",
+        "app.blueprint-onboarding.sandbox.alert-failed",
+        "app.blueprint-onboarding.sandbox.alert-failed-late",
+        "app.blueprint-onboarding.sandbox.alert-install-only",
+        "app.blueprint-onboarding.sandbox.alert-queued",
+        "app.blueprint-onboarding.sandbox.alert-running",
+        "app.blueprint-onboarding.sandbox.alert-unavailable",
+        "app.blueprint-onboarding.sandbox.alert-unproven",
+        "app.blueprint-onboarding.sandbox.alert-unread"
+      ],
       "title": "app.blueprint-onboarding.sandbox.title"
     },
     "Button/blueprint-approve-again": {
@@ -157,6 +177,18 @@
     },
     "Button/blueprint-onboard-continue-validate": {
       "label": "app.blueprint-onboarding.register.continue"
+    },
+    "Button/blueprint-sandbox-run": {
+      "label": [
+        "app.blueprint-onboarding.sandbox.run",
+        "app.blueprint-onboarding.sandbox.run-again"
+      ]
+    },
+    "Button/blueprint-sandbox-run-off": {
+      "label": [
+        "app.blueprint-onboarding.sandbox.run",
+        "app.blueprint-onboarding.sandbox.run-again"
+      ]
     },
     "Button/blueprint-validate-again": {
       "label": "app.blueprint-onboarding.validate.again"
@@ -228,6 +260,17 @@
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
+    },
+    "Paragraph/blueprint-sandbox-deleted": {
+      "text": "app.blueprint-onboarding.sandbox.namespace-deleted"
+    },
+    "Paragraph/blueprint-sandbox-note": {
+      "text": [
+        "app.blueprint-onboarding.sandbox.note-in-progress",
+        "app.blueprint-onboarding.sandbox.note-need-approver",
+        "app.blueprint-onboarding.sandbox.note-requested",
+        "app.blueprint-onboarding.sandbox.note-rerun"
+      ]
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].description": "app.blueprint-onboarding.rail.register-description",

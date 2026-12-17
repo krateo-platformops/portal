@@ -197,7 +197,8 @@ def main():
     check('a meter with a non-string field shows that field as empty text, never a number or object', U_(st(usage='[{"name":"a.b","unit":5,"kind":{"x":1}}]'))['shown'], ['a.b ·  · '])
 
     # --- the Usage row of the card (frontend Descriptions `lines`, `foldAfter`, item `note`: frontend#951)
-    items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
+    _nk = lambda l: [{k: v for k, v in i.items() if k not in ('labelKey', 'labelParams')} for i in l]  # the catalog keys are checked by test-onboarding-label-keys
+    items = lambda s: _nk(A.tpl(facts, s, 'items'))  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
     check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'value': 'None declared'}])
     check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
@@ -220,7 +221,7 @@ def main():
 
     # --- the difference box, drawn (frontend Descriptions `lines`, `foldAfter`, `note`, `section`)
     box = D[('Descriptions', 'blueprint-usage-diff')]
-    bitems = lambda s: A.tpl(box, s, 'items')  # noqa: E731
+    bitems = lambda s: _nk(A.tpl(box, s, 'items'))  # noqa: E731
     sdb = bitems(sd)
     check('box: one item, titled by its own label with the approved version, closing with the full-list note, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
           [{'label': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'note': 'You are approving the full list in the Usage row, not only the changes.', 'lines': [
@@ -350,7 +351,7 @@ def main():
     s_, d_ = reg(bc(mt('a.b')), {'krateo.io/metering': 'adapter'})
     check('metering and usage are both written, with the pin\'s keys', (d_.get('chart.metering'), d_.get('chart.usage')), ('adapter', '[{"name":"a.b","unit":"GiB","kind":"gauge"}]'))
     check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, annotations={'krateo.io/metering': 'x'}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
-    check('the frontend-crd floor is 1.8.184, the first whose Descriptions item declares lines, foldAfter and note (the Usage row and the usage-changed box use them)', meta['krateo.io/requires-frontend-crd'], '>= 1.8.184')
+    check('the frontend-crd floor is 1.8.215, the first whose Descriptions item declares valueStyle (lines, foldAfter and note came at 1.8.184)', meta['krateo.io/requires-frontend-crd'], '>= 1.8.215')
     check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
 
     for f in failures:
@@ -405,7 +406,7 @@ MUTATIONS = {
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
-    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.184"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
+    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.215"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
 }
 
 

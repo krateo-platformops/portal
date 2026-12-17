@@ -33,7 +33,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (((.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else [ { resourceRefId: "blueprint-sandbox-result" }, { resourceRefId: "blueprint-sandbox-facts" } ] end)) + [ { resourceRefId: "blueprint-sandbox-actions" } ] }'
+    expression: '${ (((.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else (if .sandbox.alert == null then [] else [ { resourceRefId: "blueprint-sandbox-result" } ] end) + (if .sandbox.passedNote == true then [ { resourceRefId: "blueprint-sandbox-deleted" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] end)) + [ { resourceRefId: "blueprint-sandbox-actions" } ] }'
   resourcesRefs:
     items:
     - id: blueprint-sandbox-intro
@@ -77,6 +77,12 @@ spec:
       name: blueprint-sandbox-facts
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: blueprint-sandbox-deleted
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-deleted
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: blueprint-sandbox-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
