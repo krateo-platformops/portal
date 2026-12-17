@@ -1230,6 +1230,7 @@ def check_overview_states_and_cards(chart):
     # body message, since a param cannot be translated). A kind or phase outside the known ones carries no key and shows raw.
     expect(f, 'a card names its kind, its line and its check pill by key', (c['kindKey'], c['bodyKey'], c['checkKey'], c['checkParams'], c['checkColor']),
            ('app.reviews.proposal-kind.documentation', 'app.reviews.card.body-figures', 'app.reviews.card.checks', {'kindCheck': 'na', 'targetCheck': 'none'}, 'gray'))
+    expect(f, 'the check pill is the card\'s extraTag, its words by key', (w['reviews-cards']['itemTemplate']['extraTag'].get('textKeyField'), w['reviews-cards']['itemTemplate']['extraTag'].get('textParamsField')), ('checkKey', 'checkParams'))
     expect(f, 'the check is out of the line, the figures come before the subject', c['body'].startswith('proposed {ago:') and 'Kind check' not in c['body'], True)
     expect(f, 'every proposal kind the CRD allows has a key', sorted({x['kindKey'] for x in w['reviews-cards']['dataSource'] if x['kindKey']}),
            sorted({'app.reviews.proposal-kind.' + x['kind'].lower() for x in w['reviews-cards']['dataSource'] if x['kind'] in ('Alert', 'Widget', 'Prompt', 'Policy', 'Documentation')}))

@@ -40,15 +40,6 @@ spec:
             orange: orange
             gray: gray
           default: gray
-      secondaryTextAsTag: true
-      extraTag:
-        text: '{checkText}'
-        color:
-          value: '{checkColor}'
-          map:
-            orange: orange
-            gray: gray
-          default: gray
       subPrimaryText: '{kind}'
       subPrimaryTextKeyField: kindKey
       subSecondaryText: '{target}'
