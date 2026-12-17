@@ -1,0 +1,31 @@
+{{/* Step 5 · Expose to tenants: the level the blueprint stands at, first on the card. "Approved here" is an installation's fact (the record's approved.* for
+     the pinned digest), read from the same record the Approve step wrote. "Krateo certified" is a catalog fact the catalog rebuild writes (krateo-blueprints/charts PUBLISHING.md rule 22):
+     this page does not read the catalog, so it never claims it, and says nothing rather than "not certified". */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-expose-level
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  apiRef:
+    name: blueprint-expose-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: success
+    showIcon: true
+    title: Approved here
+    titleKey: app.blueprint-onboarding.expose.level-title
+    tag: Approved here
+    tagKey: app.blueprint-onboarding.expose.level-title
+    description: This version can be installed on this platform.
+    descriptionKey: app.blueprint-onboarding.expose.level-description
+  widgetDataTemplate:
+  - forPath: descriptionKey
+    expression: '${ if (.approvedBy // "") != "" then "app.blueprint-onboarding.expose.level-description-by" else "app.blueprint-onboarding.expose.level-description" end }'
+  - forPath: descriptionParams
+    expression: '${ { by: (.approvedBy // "") } }'
+  resourcesRefs:
+    items: []
