@@ -16,8 +16,8 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryKey }'
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryParts | if . == null then "" else "app.compositions.failure.retried" end }'
     - forPath: textParams
-      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryParams }'
+      expression: '${ {{ include "portal.installRecoveryDefs" . }} (.detail // {}) | installRetryParts // {} }'
   resourcesRefs:
     items: []

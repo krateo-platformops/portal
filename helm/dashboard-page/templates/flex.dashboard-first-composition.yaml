@@ -1,0 +1,35 @@
+{{/* THE FIRST COMPOSITION, as the guide follows it (P1, P2): under the guide, the composition it is about, as it is NOW. Creating: the stages and,
+     when core-provider writes the counts (status.healthyChildrenCount), how many resources are ready. Failed: what the platform did about it, in
+     its own words and the table's sentence (P2), never a guess. Ready: its address when it publishes one, and what to do next. The card is the
+     newest composition the caller may see, or the newest Ready one once any is; it shows while the guide does (the person has not hidden it, the
+     guide is the default four, not a platform admin) and the compositions could be read. Every Agentiko button is secondary and stays locked
+     where Agentiko is off; the page has one primary, Create composition. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-composition
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.isAdmin // false) or .source != "default" or (.compositionsFailed // false) or ((.first.card // null) == null) then [] else [ { resourceRefId: "dashboard-fc-card" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

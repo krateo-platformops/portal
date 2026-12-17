@@ -80,12 +80,12 @@ def want(extra=(), retry_text='', error_text=''):
     return {'extra': list(extra), 'base': True, 'first': BASE[0], 'retry': retry_text, 'error': error_text}
 
 
-FIVE = 'Install retried 5 times; the last retry, on 23 Nov 21:59 UTC, after a failed attempt.'
+FIVE = 'Install retried 5 times, last on 23 Nov 21:59 UTC. The attempt before it failed.'
 check('failing: the retry line, then the chart’s own error', shown(comp('False', 'InstallFailing', RECOVERY, FAILS)),
       want([ERRL, ERROR, RETRY], FIVE, fb(ERR)))
 check('creating, first retry, interrupted: the line alone',
       shown(comp('False', 'Creating', {**RECOVERY, 'count': 1, 'reason': 'Interrupted', 'lastAt': '2026-11-23T21:57:00Z'}, {**FAILS, 'count': 1})),
-      want([RETRY], 'Install retried once, on 23 Nov 21:57 UTC, after an interrupted attempt.'))
+      want([RETRY], 'Install retried once, on 23 Nov 21:57 UTC. The attempt before it was interrupted.'))
 check('recovered (Ready): nothing, though the count is kept', shown(comp('True', 'Available', {**RECOVERY, 'count': 6})), want())
 check('InventoryNotRecorded for a moment before Ready: the line, no error', shown(comp('Unknown', 'InventoryNotRecorded', RECOVERY)), want([RETRY], FIVE))
 check('never retried: nothing', shown(comp('False', 'Creating')), want())
@@ -105,13 +105,13 @@ print(f'install recovery: {failures} failure(s)')
 # The same line as a catalog key + parameters: the date is a {date:ISO} the browser writes in the viewer's language, never an English month in text.
 check('failing: the retry line is keyed with count and a {moment:} parameter (the viewer\'s zone and language)',
       (jq(RETRY_KEY, comp('False', 'InstallFailing', RECOVERY, FAILS)), jq(RETRY_PARAMS, comp('False', 'InstallFailing', RECOVERY, FAILS))),
-      ('app.compositions.install-retry.line-failed', {'count': 5, 'at': '{moment:2026-11-23T21:59:13Z}'}))
+      ('app.compositions.failure.retried', {'count': 5, 'hasAt': 'yes', 'at': '{moment:2026-11-23T21:59:13Z}', 'reason': 'failed'}))
 check('the last error is the chart\'s own text, verbatim', jq(error, comp('False', 'InstallFailing', RECOVERY, FAILS)), fb(ERR))
 check('a leading \"Last error: \" in it is left out, only exactly that prefix', (jq(error, comp('False', 'InstallFailing', RECOVERY, dict(FAILS, lastError='Last error: ' + ERR))), jq(error, comp('False', 'InstallFailing', RECOVERY, dict(FAILS, lastError='Last errors: x')))), (fb(ERR), fb('Last errors: x')))
-check('interrupted: its own key', jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, count=1, reason='Interrupted'))), 'app.compositions.install-retry.line-interrupted')
-check('another reason: the plain key', jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, reason='Other'))), 'app.compositions.install-retry.line')
-check('no usable date: the -nodate key and an empty parameter', (jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, lastAt='soon'))), jq(RETRY_PARAMS, comp('False', 'Creating', dict(RECOVERY, lastAt='soon')))),
-      ('app.compositions.install-retry.line-nodate-failed', {'count': 5, 'at': ''}))
+check('interrupted: the same key, the reason is a parameter', jq(RETRY_PARAMS, comp('False', 'Creating', dict(RECOVERY, count=1, reason='Interrupted')))['reason'], 'interrupted')
+check('another reason: the same key, reason other', jq(RETRY_PARAMS, comp('False', 'Creating', dict(RECOVERY, reason='Other')))['reason'], 'other')
+check('no usable date: hasAt no and an empty parameter', (jq(RETRY_KEY, comp('False', 'Creating', dict(RECOVERY, lastAt='soon'))), jq(RETRY_PARAMS, comp('False', 'Creating', dict(RECOVERY, lastAt='soon')))),
+      ('app.compositions.failure.retried', {'count': 5, 'hasAt': 'no', 'at': '', 'reason': 'failed'}))
 check('Ready: no key and no error at all', (jq(RETRY_KEY, comp('True', 'Available', RECOVERY, FAILS)), jq(error, comp('True', 'Available', RECOVERY, FAILS))), ('', ''))
 
 sys.exit(failures)

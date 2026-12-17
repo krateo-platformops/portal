@@ -1,39 +1,38 @@
-{{/* The /alerts body: the alerts on the left two thirds, the charts on the right third. At narrow
-     widths, or with the Agentiko rail open, both take the full width and the charts go below. */}}
+{{/* The returning page's columns: their compositions on the left two thirds, their recent changes and the blueprints to create from on the right third. Full width at narrow widths. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: alerts-main
+  name: dashboard-returning-main
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, status, range, view, q]
+  keyExtras: [projects, source, state, view]
   widgetData:
     allowedResources:
     - cards
     - flexes
     alignment: top
     items:
-    - resourceRefId: alerts-list-card
+    - resourceRefId: dashboard-returning-compositions
       size: 16
       xs: 24
       lg: 16
-    - resourceRefId: alerts-side
+    - resourceRefId: dashboard-returning-side
       size: 8
       xs: 24
       lg: 8
   resourcesRefs:
     items:
-    - id: alerts-list-card
+    - id: dashboard-returning-compositions
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: alerts-list-card
+      name: dashboard-returning-compositions
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: alerts-side
+    - id: dashboard-returning-side
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: alerts-side
+      name: dashboard-returning-side
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
