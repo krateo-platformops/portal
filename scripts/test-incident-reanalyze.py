@@ -138,8 +138,8 @@ def check_no_analysis_agent(chart):
 
     out, w = resolve(chart, no_agent('na-1'), 'no agent')
     expect(f, 'no Re-run', (out['canReanalyze'], 'incident-detail-reanalyze' in actions(w)), (False, False))
-    expect(f, 'its own notice, in alert-provider\'s words; no failure and no empty-report sentence',
-           (out['sections']['noAnalysis'], out['noAnalysisText'], out['sections']['error'], out['sections']['prose']), (True, msg, False, False))
+    expect(f, 'its own notice, a catalog sentence per known reason; no failure and no empty-report sentence',
+           (out['sections']['noAnalysis'], out['noAnalysisText'], out['sections']['error'], out['sections']['prose']), (True, 'No analysis agent is installed on this platform, so a person looks into this incident.', False, False))
     expect(f, 'the notice is information, titled as such (the English title in the page data, the catalog key on the widget)',
            (w['incident-no-analysis']['type'], out['noAnalysisTitle'], w['incident-no-analysis']['titleKey']),
            ('info', 'No analysis on this platform', 'app.incidents.no-analysis.title-agent'))
@@ -184,7 +184,7 @@ def check_analysed_by_a_person(chart):
     out, w = resolve(chart, person('hp-1'), 'by a person')
     expect(f, 'no failure banner and no empty-report sentence', (out['sections']['error'], out['sections']['prose']), (False, False))
     expect(f, 'a notice, information, in the page\'s words',
-           (out['sections']['noAnalysis'], w['incident-no-analysis']['type'], out['noAnalysisTitle'], w['incident-no-analysis']['description']),
+           (out['sections']['noAnalysis'], w['incident-no-analysis']['type'], out['noAnalysisTitle'], out['noAnalysisText']),
            (True, 'info', 'Analyzed by a person',
             'This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here.'))
     expect(f, 'no Re-run: alert-provider drops the request', (out['canReanalyze'], 'incident-detail-reanalyze' in actions(w)), (False, False))

@@ -152,12 +152,21 @@
       "title": "app.incidents.detail.analysis-failed"
     },
     "Alert/incident-no-analysis": {
+      "description": [
+        "app.incidents.no-analysis.text-agent",
+        "app.incidents.no-analysis.text-available",
+        "app.incidents.no-analysis.text-not-confined",
+        "app.incidents.no-analysis.text-person"
+      ],
       "title": [
         "app.incidents.no-analysis.title-agent",
         "app.incidents.no-analysis.title-available",
         "app.incidents.no-analysis.title-not-confined",
         "app.incidents.no-analysis.title-person"
       ]
+    },
+    "Alert/incident-no-analysis-other": {
+      "title": "app.incidents.no-analysis.title-not-confined"
     },
     "BarChart/incidents-trend": {
       "axis.y.title": "app.incidents.chart.incidents",

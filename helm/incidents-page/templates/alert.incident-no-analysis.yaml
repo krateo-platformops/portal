@@ -3,7 +3,7 @@
 {{/*     alert-provider copies to the incident): "Analyzed by a person"; */}}
 {{/*   - no analysis agent is installed (AnalysisUnavailable=True/NoAnalysisAgent, alert-provider */}}
 {{/*     >= 0.2.88): "No analysis on this platform", in alert-provider's own words. */}}
-{{/* incident-detail decides which (noAnalysisTitle, noAnalysisText). Re-run is not offered: */}}
+{{/* incident-detail decides which (noAnalysisTitleKind: a title and a sentence per known reason, both catalog messages; a reason this chart does not know is incident-no-analysis-other, in the condition's own words). Re-run is not offered: */}}
 {{/* nothing would answer it. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -21,10 +21,10 @@ spec:
     title: No analysis for this incident
     type: info
     showIcon: true
-    description: ''
+    description: The analysis was not run for this incident.
   widgetDataTemplate:
-  - forPath: description
-    expression: '${ .noAnalysisText // "" }'
+  - forPath: descriptionKey
+    expression: '${ { "person": "app.incidents.no-analysis.text-person", "not-confined": "app.incidents.no-analysis.text-not-confined", "agent": "app.incidents.no-analysis.text-agent", "available": "app.incidents.no-analysis.text-available" }[.noAnalysisTitleKind // ""] // "" }'
   - forPath: titleKey
     expression: '${ { "person": "app.incidents.no-analysis.title-person", "not-confined": "app.incidents.no-analysis.title-not-confined", "agent": "app.incidents.no-analysis.title-agent", "available": "app.incidents.no-analysis.title-available" }[.noAnalysisTitleKind // ""] // "" }'
   resourcesRefs:

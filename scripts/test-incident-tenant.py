@@ -123,7 +123,30 @@ def check_composition_link(chart):
     return f
 
 
-CHECKS = [check_viewer_sees_no_action, check_composition_link]
+
+def check_analysis_notice_per_reason(chart):
+    f = []
+    def notice(reason, status='True', msg='the condition says this'):
+        inc = incident()
+        inc['status'] = {'state': 'Open', 'conditions': [{'type': 'AnalysisUnavailable', 'status': status, 'reason': reason, 'message': msg}]}
+        ex = {'name': inc['metadata']['name'], 'namespace': TENANT}
+        resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': 'ERROR:x', 'alert': 'ERROR:x'} | tre.OWNER
+        out = tpr.resolved(chart, 'incident-detail', resp, ex)
+        page = [i['resourceRefId'] for i in tbi.resolved_widget(chart, 'Flex', 'page-incident-detail', out, ex, 'page')['spec']['widgetData']['items']]
+        keyed = tbi.resolved_widget(chart, 'Alert', 'incident-no-analysis', out, ex, 'known')['spec']['widgetData']
+        return out, page, keyed
+    for reason, status, kind in (('NoAnalysisAgent', 'True', 'agent'), ('AnalysisNotConfined', 'True', 'not-confined'), ('AnalysisAgentAvailable', 'False', 'available')):
+        out, page, keyed = notice(reason, status)
+        expect(f, f'{reason}: a title and a sentence of its own, both catalog messages, never the condition\'s English message',
+               (out['noAnalysisTitleKind'], keyed['titleKey'], keyed['descriptionKey'], 'the condition says this' in out['noAnalysisText'],
+                'incident-no-analysis' in page, 'incident-no-analysis-other' in page),
+               (kind, f'app.incidents.no-analysis.title-{kind}', f'app.incidents.no-analysis.text-{kind}', False, True, False))
+    out, page, _ = notice('SomethingNew')
+    expect(f, 'a reason this chart does not know: the condition\'s own message, in its own widget',
+           (out['noAnalysisTitleKind'], out['noAnalysisText'], 'incident-no-analysis-other' in page, 'incident-no-analysis' in page), ('other', 'the condition says this', True, False))
+    return f
+
+CHECKS = [check_viewer_sees_no_action, check_composition_link, check_analysis_notice_per_reason]
 
 
 def main():

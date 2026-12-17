@@ -626,11 +626,16 @@ spec:
         errorText: $err,
         # The notice for an incident no model analyses. A person's incident is said in the page's words,
         # not status.error's: that field is the provider's error slot, never put on screen raw.
-        noAnalysisTitle: (if $byPerson then "Analyzed by a person" elif $noAgent and ($unavailable.reason // "") == "AnalysisNotConfined" then "No analysis for this incident" elif $noAgent then "No analysis on this platform" elif $analysisPossible then "Analysis can be requested" else "" end),
-        noAnalysisTitleKind: (if $byPerson then "person" elif $noAgent and ($unavailable.reason // "") == "AnalysisNotConfined" then "not-confined" elif $noAgent then "agent" elif $analysisPossible then "available" else "" end),
+        {{/* The reasons of AnalysisUnavailable are a closed vocabulary (NoAnalysisAgent, AnalysisNotConfined, AnalysisAgentAvailable): each has its own title and sentence in the catalog. A reason this chart does not know ("other") is shown in the condition's own words, the one place that message is read. */}}
+        noAnalysisTitleKind: (if $byPerson then "person"
+                              elif $noAgent then (if ($unavailable.reason // "") == "AnalysisNotConfined" then "not-confined" elif ($unavailable.reason // "") == "NoAnalysisAgent" then "agent" else "other" end)
+                              elif $analysisPossible then "available" else "" end),
+        noAnalysisTitle: (if $byPerson then "Analyzed by a person" elif $noAgent and ($unavailable.reason // "") == "AnalysisNotConfined" then "No analysis for this incident" elif $noAgent and ($unavailable.reason // "") == "NoAnalysisAgent" then "No analysis on this platform" elif $noAgent then "No analysis for this incident" elif $analysisPossible then "Analysis can be requested" else "" end),
         noAnalysisText: (if $byPerson then "This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here."
-                         elif $noAgent then (($unavailable.message // "") | if . == "" then (if ($unavailable.reason // "") == "AnalysisNotConfined" then "The analysis could not be confined to this namespace, so none was run." else "No analysis agent is installed here: a person looks into this incident." end) else . end)
-                         elif $analysisPossible then (($agentNow.message // "") | if . == "" then "There was no analysis when this incident opened, and an agent is available now." else . end)
+                         elif $noAgent and ($unavailable.reason // "") == "AnalysisNotConfined" then "The analysis could not be confined to your namespace, so none was run."
+                         elif $noAgent and ($unavailable.reason // "") == "NoAnalysisAgent" then "No analysis agent is installed on this platform, so a person looks into this incident."
+                         elif $noAgent then (($unavailable.message // "") | if . == "" then "No analysis was run for this incident." else . end)
+                         elif $analysisPossible then "There was no analysis when this incident opened, and an agent is available now. You can request one."
                          else "" end),
         # Shown only for an incident with no structured analysis: the report text, a provider error that stands in for one, or where the analysis is.
         proseMd: (
@@ -659,6 +664,7 @@ spec:
           fix: $hasFix,
           error: ($err != ""),
           noAnalysis: ($noAnalysis or $analysisPossible),
+          noAnalysisOther: (($noAnalysis or $analysisPossible) and (($noAgent and ($unavailable.reason // "") != "AnalysisNotConfined" and ($unavailable.reason // "") != "NoAnalysisAgent"))),
           applyRuns: (($runRows | length) > 0),
           similar: (($similar | length) > 0),
           manifests: ($incidentObj != null or $alertObj != null),
