@@ -18,14 +18,14 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: No analysis on this platform
+    title: No analysis for this incident
     type: info
     showIcon: true
     description: ''
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ .noAnalysisTitle // "No analysis on this platform" }'
   - forPath: description
     expression: '${ .noAnalysisText // "" }'
+  - forPath: titleKey
+    expression: '${ { "person": "app.incidents.no-analysis.title-person", "not-confined": "app.incidents.no-analysis.title-not-confined", "agent": "app.incidents.no-analysis.title-agent", "available": "app.incidents.no-analysis.title-available" }[.noAnalysisTitleKind // ""] // "" }'
   resourcesRefs:
     items: []

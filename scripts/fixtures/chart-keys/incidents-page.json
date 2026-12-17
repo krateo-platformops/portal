@@ -151,6 +151,14 @@
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
     },
+    "Alert/incident-no-analysis": {
+      "title": [
+        "app.incidents.no-analysis.title-agent",
+        "app.incidents.no-analysis.title-available",
+        "app.incidents.no-analysis.title-not-confined",
+        "app.incidents.no-analysis.title-person"
+      ]
+    },
     "BarChart/incidents-trend": {
       "axis.y.title": "app.incidents.chart.incidents",
       "legendLabels[0].label": "app.incidents.chart.opened",
@@ -160,6 +168,9 @@
       "label": [
         "app.incidents.detail.alert-label"
       ]
+    },
+    "Button/incident-composition-link": {
+      "label": "app.incidents.detail.composition-link"
     },
     "Button/incident-detail-close": {
       "actions.rest[0].successMessage": "app.incidents.detail.closed",

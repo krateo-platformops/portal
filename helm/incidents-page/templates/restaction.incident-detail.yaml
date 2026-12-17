@@ -46,6 +46,61 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: alertError
+    {{/* WHAT THE CALLER MAY DO TO THIS INCIDENT: one access review as the caller per verb (the `access` stage: no apiserver call of ours,
+         no audit record), so a person who may only VIEW it is shown none of the buttons that change it (Re-analyse, Close, Discard,
+         Run apply). Fail closed: an unanswered review leaves the button out, never in. RBAC decides, not a role name. */}}
+    - name: accessPatch
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: accessPatchError
+      access:
+        verb: patch
+        group: observability.krateo.io
+        resource: incidents
+        namespace: ${ .namespace }
+        name: ${ .name }
+    - name: accessDelete
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: accessDeleteError
+      access:
+        verb: delete
+        group: observability.krateo.io
+        resource: incidents
+        namespace: ${ .namespace }
+        name: ${ .name }
+    - name: accessRun
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: accessRunError
+      access:
+        verb: create
+        group: observability.krateo.io
+        resource: incidentapplies
+        namespace: ${ .namespace }
+    {{/* THE COMPOSITION THIS INCIDENT IS ABOUT: the incident's own krateo.io/composition-{namespace,name,kind,group,resource} labels
+         (alert-provider >= 0.2.96, all present or all absent, set when it opens), else the Alert's (the same five, read from the alert the
+         incident names, in its namespace). The served version of the group is read from the API's own discovery document, which every
+         authenticated caller may read (/apis/<group>), the way the composition page resolves a link's kind. No call when no labels. */}}
+    - name: compgroup
+      dependsOn:
+        name: alert
+        iterator: >-
+          [ ( ((.incident.metadata.labels // {}) | .["krateo.io/composition-group"] // "") as $gi
+              | ((.alert.metadata.labels // {}) | .["krateo.io/composition-group"] // "") as $ga
+              | (if $gi != "" then $gi else $ga end) ) as $g
+            | select($g | test("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"))
+            | { group: $g } ]
+      path: ${ "/apis/" + .group }
+      verb: GET
+      continueOnError: true
+      errorKey: compgroupError
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
@@ -111,6 +166,16 @@ spec:
     | ($r | incidentAlert) as $alertName
     | ($sp.alertRef.namespace // $ns) as $alertNs
     | ((.alert // {}) | if type == "object" and ((.metadata.name // "") != "") and (.metadata.name == $alertName) then . else null end) as $alert
+    | def allowed($k): ([ (.[$k] // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) ] | length) > 0;
+      (allowed("accessPatch")) as $mayPatch
+    | (allowed("accessDelete")) as $mayDelete
+    | (allowed("accessRun")) as $mayRun
+    | def complabels($o): ($o.metadata.labels // {}) as $l | (["namespace", "name", "kind", "group", "resource"] | map($l["krateo.io/composition-" + .] // "")) as $v
+        | if all($v[]; . != "") then { namespace: $v[0], name: $v[1], kind: $v[2], group: $v[3], resource: $v[4] } else null end;
+      (complabels($r) // (if $alert != null then complabels($alert) else null end)) as $cl0
+    # A tenant's incident links only to a composition in its own namespace: no cross-namespace link is built.
+    | (if $cl0 != null and $cl0.namespace == $ns then $cl0 else null end) as $cl
+    | (((.compgroup // null) | if type == "object" then (.preferredVersion.version // "") else "" end)) as $cver
     | ($st.state // "Analyzing") as $state
     | ([ ($st.conditions // [])[] | select(.type == "Reproduced" and .status == "False") ] | length > 0) as $flagged
     # Who resolved it, in the header's words: the verify script proves the fix (incident-controller),
@@ -134,8 +199,17 @@ spec:
     # NO ANALYSIS AGENT (alert-provider >= 0.2.88): AnalysisUnavailable=True/NoAnalysisAgent on an open
     # incident means nothing was analysed and nothing failed; a person looks into it. It turns False when
     # an agent arrives, and a closed incident keeps what it had, so it is read on Open and Verifying only.
-    | ([ ($st.conditions // [])[]? | select(.type == "AnalysisUnavailable" and .status == "True") ][0]) as $unavailable
+    # THE ANALYSIS STATE is one condition on the incident, type AnalysisUnavailable (alert-provider >= 0.2.95), present only
+    # when there was no analysis at opening. By status and reason: True/NoAnalysisAgent (no agent on this install),
+    # True/AnalysisNotConfined (a tenant-namespace incident whose analysis could not be confined: the expected state of
+    # every tenant incident, so information, not an error), False/AnalysisAgentAvailable (there was none at opening and
+    # an agent exists now: a new analysis can be requested). The wording is the condition's own message. A failed
+    # analysis lives in status.state and status.error, never here.
+    | ([ ($st.conditions // [])[]? | select(.type == "AnalysisUnavailable") ][0]) as $acond
+    | (if $acond != null and $acond.status == "True" then $acond else null end) as $unavailable
+    | (if $acond != null and $acond.status == "False" and ($acond.reason // "") == "AnalysisAgentAvailable" then $acond else null end) as $agentNow
     | (($state == "Open" or $state == "Verifying") and $unavailable != null) as $noAgent
+    | (($state == "Open" or $state == "Verifying") and $agentNow != null) as $analysisPossible
     # ANALYSED BY A PERSON (alert-provider LabelAnalysis=human, copied from the Alert to its incidents):
     # no model reads what the alert matched, by design, so there is no analysis to fail or to re-run
     # (alert-provider drops a reanalysis request on such an incident). alert-provider writes its reason
@@ -419,6 +493,10 @@ spec:
         alertRoute: (if $alert != null then ("/alerts/" + $alertNs + "/" + $alertName) else "" end),
         # The alert that is gone is one statement ("The alert X no longer exists"), not a name beside a "not found" tag.
         alertGone: ($alert == null and $alertName != ""),
+        # The composition link: its label and route, "" with no labels. The route carries the group/version and the kind (two kinds may share a name), as the composition page reads them.
+        compLabel: (if $cl == null then "" else $cl.kind + " " + $cl.name end),
+        compRoute: (if $cl == null then "" else ("/compositions/" + $cl.namespace + "/" + $cl.name + (if $cver != "" then "?apiVersion=" + (($cl.group + "/" + $cver) | @uri) + "&kind=" + ($cl.kind | @uri) else "" end)) end),
+        compParams: (if $cl == null then { kind: "", name: "" } else { kind: $cl.kind, name: $cl.name } end),
         alertTextKey: (if $alert == null and $alertName != "" then "app.incidents.detail.alert-gone" else "app.incidents.detail.alert-label" end),
         alertTextLabel: (if $alert == null and $alertName != "" then ("The alert " + (if $alertDisplay != "" then $alertDisplay else $alertName end) + " no longer exists") else ("Alert: " + (if $alertDisplay != "" then $alertDisplay else $alertName end)) end),
         alertTextParams: { name: (if $alertDisplay != "" then $alertDisplay else $alertName end) },
@@ -443,18 +521,18 @@ spec:
         incidentGvr: { apiVersion: "observability.krateo.io/v1alpha1", resource: "incidents", name: $n, namespace: $ns },
         # Close is offered on every incident that is not Closed yet: on a Resolved one it is the board's "Verified: Close" (the
         # fix was proven, the person closes the loop).
-        canClose: ($exists and $state != "Closed"),
+        canClose: ($exists and $state != "Closed" and $mayPatch),
         # Delete incident: any incident that exists, except an Open one whose alert still fires. Deleting that one
         # only makes the alert open the next, so the menu does not offer it; Close is the ending for it.
-        canDiscard: ($exists and (($state == "Open" and ($alert != null and ($alert.status.state // "") == "ALERT")) | not)),
+        canDiscard: ($exists and $mayDelete and (($state == "Open" and ($alert != null and ($alert.status.state // "") == "ALERT")) | not)),
         # The header's "Next step" line: which one of the incident-next-step-<key> widgets says what to do in this
         # state ("" for a state with nothing to say).
         nextStepKey: $nextKey,
         # Re-run analysis: an Open or Verifying incident, while no request waits for alert-provider.
-        canReanalyze: ($exists and ($state == "Open" or $state == "Verifying") and ($reanalysisPending | not) and ($noAnalysis | not)),
+        canReanalyze: ($exists and $mayPatch and ($state == "Open" or $state == "Verifying") and ($reanalysisPending | not) and ($noAnalysis | not)),
         canApply: $canApply,
         # Run apply: the same incidents as "I applied it", while no run of this incident is unfinished.
-        canRunApply: $canRunApply,
+        canRunApply: ($canRunApply and $mayRun),
         # Apply: status.howToFix.applyAction, normalized (verb as the HTTP method), for the button that sends it.
         canApplyAction: $canApplyAction,
         # Copy fix: what goes on the clipboard while the fix is still to be applied. The apply script when there is one,
@@ -548,9 +626,11 @@ spec:
         errorText: $err,
         # The notice for an incident no model analyses. A person's incident is said in the page's words,
         # not status.error's: that field is the provider's error slot, never put on screen raw.
-        noAnalysisTitle: (if $byPerson then "Analyzed by a person" elif $noAgent then "No analysis on this platform" else "" end),
+        noAnalysisTitle: (if $byPerson then "Analyzed by a person" elif $noAgent and ($unavailable.reason // "") == "AnalysisNotConfined" then "No analysis for this incident" elif $noAgent then "No analysis on this platform" elif $analysisPossible then "Analysis can be requested" else "" end),
+        noAnalysisTitleKind: (if $byPerson then "person" elif $noAgent and ($unavailable.reason // "") == "AnalysisNotConfined" then "not-confined" elif $noAgent then "agent" elif $analysisPossible then "available" else "" end),
         noAnalysisText: (if $byPerson then "This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here."
-                         elif $noAgent then (($unavailable.message // "") | if . == "" then "No analysis agent is installed here: a person looks into this incident." else . end)
+                         elif $noAgent then (($unavailable.message // "") | if . == "" then (if ($unavailable.reason // "") == "AnalysisNotConfined" then "The analysis could not be confined to this namespace, so none was run." else "No analysis agent is installed here: a person looks into this incident." end) else . end)
+                         elif $analysisPossible then (($agentNow.message // "") | if . == "" then "There was no analysis when this incident opened, and an agent is available now." else . end)
                          else "" end),
         # Shown only for an incident with no structured analysis: the report text, a provider error that stands in for one, or where the analysis is.
         proseMd: (
@@ -578,11 +658,11 @@ spec:
           reasoning: ((($trace | length) > 0) or (($logRows | length) > 0) or (($resourceRows | length) > 0) or (($gaps | length) > 0) or (($assump | length) > 0)),
           fix: $hasFix,
           error: ($err != ""),
-          noAnalysis: $noAnalysis,
+          noAnalysis: ($noAnalysis or $analysisPossible),
           applyRuns: (($runRows | length) > 0),
           similar: (($similar | length) > 0),
           manifests: ($incidentObj != null or $alertObj != null),
           alertManifest: ($alertObj != null),
-          prose: (($exists | not) or (($structured | not) and (($rpt != "") or ($err == "" and ($noAnalysis | not)))))
+          prose: (($exists | not) or (($structured | not) and (($rpt != "") or ($err == "" and ($noAnalysis | not) and ($analysisPossible | not)))))
         }
       }
