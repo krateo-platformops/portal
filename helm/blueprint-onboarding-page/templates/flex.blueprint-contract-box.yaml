@@ -22,7 +22,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .contract.can == true then [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-off" else "blueprint-contract-optin" end) } ] else [ { resourceRefId: "blueprint-contract-disabled" }, { resourceRefId: "blueprint-contract-note" } ] end }'
+    expression: '${ if .contract.can == true then [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-off" else "blueprint-contract-optin" end) } ] else [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-disabled-off" else "blueprint-contract-disabled" end) }, { resourceRefId: "blueprint-contract-note" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-contract-optin
@@ -40,6 +40,12 @@ spec:
     - id: blueprint-contract-disabled
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-contract-disabled
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-contract-disabled-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-disabled-off
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

@@ -4,9 +4,11 @@
        - the time range (24h, 7d, 30d): the window of the incidents-opened chart and of "Most
          incidents"; the search on the same row, which narrows the whole page;
        - the five figures: Firing, Not evaluated, Pending, OK, With unresolved incidents;
-       - one row: the alerts on the left two thirds (the state chips, Firing by default, then one
-         card per alert, or with ?view=table the full table), the charts on the right third (by
-         state, by signal, incidents opened, the alerts that opened the most).
+       - one row of cards: by state, by signal, incidents opened, the alerts that opened the most;
+       - the alerts (the state chips, Firing by default, then one card per alert, or with ?view=table
+         the full table), at the full width.
+       When the alerts could not be read, or there is no alert at all (not a filter that finds none), the page is the header and the one
+       card that says so (the figures, the time range and the charts have nothing to say).
 
      krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
      fails any widget reachable from here whose keyExtras misses one, because snowplow declines to
@@ -28,12 +30,16 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: obs-alerts
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
     - flexes
     - listies
     - rows
+    - cards
     vertical: true
     gap: middle
     items:
@@ -41,7 +47,11 @@ spec:
     - resourceRefId: alerts-toolbar
     - resourceRefId: alerts-active-search
     - resourceRefId: alerts-stats
-    - resourceRefId: alerts-main
+    - resourceRefId: alerts-list-card
+    - resourceRefId: alerts-charts
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .failed or (.total // 0) == 0 then [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + [ { resourceRefId: "alerts-list-card" }, { resourceRefId: "alerts-charts" } ] end }'
   resourcesRefs:
     items:
     - id: alerts-page-header
@@ -68,9 +78,15 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
-    - id: alerts-main
+    - id: alerts-charts
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: alerts-main
+      name: alerts-charts
       namespace: {{ $.Values.namespace }}
       resource: rows
+      verb: GET
+    - id: alerts-list-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alerts-list-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
       verb: GET

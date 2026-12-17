@@ -1,0 +1,30 @@
+{{/* Opens the composition that needs the person: a secondary action. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open
+    labelKey: app.dashboard.returning.open
+    type: default
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: (.attention.route // "/compositions") } ] } }'
+  resourcesRefs:
+    items: []

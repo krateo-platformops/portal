@@ -16,7 +16,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
-    strong: true
+    size: small
   widgetDataTemplate:
     - forPath: text
       expression: '${ .failure.sentence // "" }'
