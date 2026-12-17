@@ -4,7 +4,8 @@
       "app.reviews.filters.new-today"
     ],
     "RESTAction/platform-reviews": [
-      "app.reviews.card.body-checks",
+      "app.reviews.card.body-figures",
+      "app.reviews.card.checks",
       "app.reviews.check.kind-check-na",
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",

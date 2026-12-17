@@ -1,9 +1,9 @@
-{{/* The Traces charts, one third of the row, top to bottom: the spans by status, by service, and the
-     slowest five. A card whose data is empty is left out. */}}
-kind: Flex
+{{/* The pod resource usage on the Telemetry tab: the trend and the top pods when the usage was read, else
+     one card with one line (card.obs-resource-none). */}}
+kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: obs-traces-side
+  name: obs-tel-usage
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
@@ -11,35 +11,36 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   apiRef:
-    name: obs-traces
+    name: obs-resource-usage
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
-    vertical: true
-    gap: middle
+    alignment: stretch
     items:
-    - resourceRefId: obs-traces-by-status-card
+    - resourceRefId: obs-resource-none-card
+      size: 24
+      xs: 24
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ((.byStatus // []) | length) > 0 then [ { resourceRefId: "obs-traces-by-status-card" } ] else [] end) + (if ((.byService // []) | length) > 0 then [ { resourceRefId: "obs-traces-by-service-card" } ] else [] end) + (if ((.slowest // []) | length) > 0 then [ { resourceRefId: "obs-traces-slowest-card" } ] else [] end) }'
+    expression: '${ if ((.pods // 0) > 0) or ((.rows // []) | length) > 0 then [ { resourceRefId: "obs-resource-trend-card", size: 12, xs: 24, lg: 12 }, { resourceRefId: "obs-resource-card", size: 12, xs: 24, lg: 12 } ] else [ { resourceRefId: "obs-resource-none-card", size: 24, xs: 24 } ] end }'
   resourcesRefs:
     items:
-    - id: obs-traces-by-status-card
+    - id: obs-resource-none-card
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-traces-by-status-card
+      name: obs-resource-none-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: obs-traces-by-service-card
+    - id: obs-resource-trend-card
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-traces-by-service-card
+      name: obs-resource-trend-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: obs-traces-slowest-card
+    - id: obs-resource-card
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-traces-slowest-card
+      name: obs-resource-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

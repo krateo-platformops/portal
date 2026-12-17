@@ -15,7 +15,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-settings-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-settings-pages
   namespace: {{ $.Values.namespace }}
 rules:
 - apiGroups:
@@ -35,12 +35,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-settings-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-settings-pages
   namespace: {{ $.Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-settings-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-settings-pages
 subjects:
 - kind: Group
   name: {{ $g }}

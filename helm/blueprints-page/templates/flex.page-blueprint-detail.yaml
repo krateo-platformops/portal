@@ -35,6 +35,7 @@ spec:
     allowedResources:
       - pageheaders
       - alerts
+      - paragraphs
       - rows
       - cards
     items:
@@ -54,10 +55,17 @@ spec:
         + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
         + (if (.chartImagesAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-chart-images" } ] else [] end)
         + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
-        + [ { resourceRefId: "card-blueprint-detail-verdict" }, { resourceRefId: "blueprint-detail-grid" } ]
+        + (if (.definitionAlert // null) != null then (if (.failedLine.show // false) then [ { resourceRefId: "blueprint-detail-failed-line" } ] else [] end) else [ { resourceRefId: "card-blueprint-detail-verdict" } ] end)
+        + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
   resourcesRefs:
     items:
+      - id: blueprint-detail-failed-line
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-failed-line
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: blueprint-detail-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-page-header

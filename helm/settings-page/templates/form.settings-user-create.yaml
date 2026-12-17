@@ -162,7 +162,7 @@ spec:
                      `kubectl auth can-i` = no. Only the leading token of the enum label is
                      sent, so the explanatory text never reaches the CR. */}}
                 - name: spec.groups
-                  value: '${ (.json.group // "none") as $g | if $g == "none" or $g == "" then null else [$g] end }'
+                  value: '${ (.json.group // "none") as $g | if $g == "none" or $g == "" then null else {{ include "settings.groupsFor" $ }} end }'
         - id: submit-admin
           type: rest
           resourceRefId: create-secret
