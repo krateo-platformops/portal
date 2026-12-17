@@ -287,7 +287,9 @@ def main():
     fs = sstate(req=request(), rollout=result('Failed', reason='install:not-ready:deployment/openstack-vm-api'))
     check('the failed alert: error, the reason in a labelled monospace box that is open', (tpl(fl, fs, 'type'), tpl(fl, fs, 'rows'), fl['spec']['widgetData']['rowsMonospace'], fl['spec']['widgetData']['rowsFold']),
           ('error', ['install:not-ready:deployment/openstack-vm-api'], True, {'label': 'Reason, as recorded', 'labelKey': 'app.blueprint-onboarding.sandbox.reason-label', 'open': True}))
-    check('the gloss widget', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'text'), 'The blueprint was installed in the sandbox, but a workload did not become ready.')
+    check('the gloss widget names its catalog key; its literal is the sentence (fallback)', (tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'textKey'), sb(fs)['gloss']), ('app.blueprint-onboarding.sandbox.gloss-not-ready', 'The blueprint was installed in the sandbox, but a workload did not become ready.'))
+    cg = sstate(req=request(), rollout=result('Failed', reason='install:contract:usage-metrics'))
+    check('a contract reason names its own gloss key', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], cg, 'textKey'), 'app.blueprint-onboarding.sandbox.gloss-contract-usage-metrics')
     check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Tested digest']))
     sends = tpl(DOCS[('Descriptions', 'blueprint-sandbox-sends')], sstate(), 'items')
     check('What Run sends: the request, its one key, and that the rest is the validated record\'s', [(i['label'], i['value']) for i in sends],

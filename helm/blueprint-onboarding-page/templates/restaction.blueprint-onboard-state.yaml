@@ -174,6 +174,20 @@ spec:
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
     {{/* STEP 3, THE GLOSS: one plain line per reason the mockup draws (the approved mockup's S6 to S8), keyed by the code or its fixed prefix. A code it does not draw has NO gloss: the
          recorded reason is always shown beside it, as plain text (a runner's text, never markup), and the line is optional. */}}
+    {{/* The catalog key of a check's result, and the count a "{n} errors" result carries. */}}
+    def vresKey($r): if $r == "Pass" then "app.blueprint-onboarding.validate.result-pass" elif $r == "Not checked" then "app.blueprint-onboarding.validate.result-not-checked" elif $r == "1 error" then "app.blueprint-onboarding.validate.result-error" elif ($r | test("^[0-9]+ errors$")) then "app.blueprint-onboarding.validate.result-errors" elif $r == "The tag now points to another chart" then "app.blueprint-onboarding.validate.result-moved" else "" end;
+    def vres: . + { resultKey: vresKey(.result), resultParams: { n: ((try (.result | capture("^(?<n>[0-9]+) errors?$") | .n) catch "") // "") } };
+    def sbxGlossId($t):
+      if $t == "deadline-exceeded" then "gloss-deadline"
+      elif $t == "install:helm-failed" then "gloss-helm-failed"
+      elif ($t | startswith("install:not-ready:")) then "gloss-not-ready"
+      elif $t == "preflight:digest-moved" then "gloss-digest-moved"
+      elif $t == "runner-failed" then "gloss-runner-failed"
+      elif $t == "reason-malformed" then "gloss-reason-malformed"
+      elif $t == "verdict-unavailable" then "gloss-verdict-unavailable"
+      elif ($t | startswith("verdict:")) then "gloss-verdict-negative"
+      elif ($t | startswith("install:contract:")) then (($t | ltrimstr("install:contract:")) as $id | if ($id | IN("parse","version-v2","sections-missing","rolemapping","capabilities","ticketing-queue","usage-metrics","health-https","descriptor-missing","descriptor-count","unknown")) then "gloss-contract-" + $id else "" end)
+      else "" end;
     def sbxGloss($t):
       if $t == "deadline-exceeded" then "The run took longer than its deadline and was stopped."
       elif $t == "install:helm-failed" then "The blueprint could not be installed in the sandbox."
@@ -304,9 +318,9 @@ spec:
            errors: (if $verr == "" then []
                     elif $schemaErr then (if ($schemaLines | length) > 0 then $schemaLines else [ $verr ] end)
                     else [ $verr ] end),
-           checks: [ { check: "digest pin", checkKey: "app.blueprint-onboarding.label.digest-pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
+           checks: ([ { check: "digest pin", checkKey: "app.blueprint-onboarding.label.digest-pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
                      { check: "chart renders", checkKey: "app.blueprint-onboarding.label.chart-renders", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
-                     { check: "values match values.schema.json", checkKey: "app.blueprint-onboarding.label.values-match-schema", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ],
+                     { check: "values match values.schema.json", checkKey: "app.blueprint-onboarding.label.values-match-schema", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ] | map(vres)),
            objects: (($v.objects // []) | length),
            digest: $vdig,
            pinned: $pinned,
@@ -471,6 +485,7 @@ spec:
              passedNote: ($phase == "done" and $kind == "passed"),
              reason: (if $failed and $reason != "" then $reason else "" end),
              gloss: (if $failed then sbxGloss($reason) else "" end),
+             glossId: (if $failed then sbxGlossId($reason) else "" end),
              facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "Queued", valueKey: "app.blueprint-onboarding.sandbox.value-queued", valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId }, { label: "Requested by", labelKey: "app.blueprint-onboarding.label.requested-by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
                      elif $phase == "running" then { title: "Run", items: ([ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "Running", valueKey: "app.blueprint-onboarding.sandbox.status-running", valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId } ]
                                                       + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", labelKey: "app.blueprint-onboarding.label.elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)

@@ -40,7 +40,8 @@
       "app.blueprint-onboarding.approve.usage-changed-title"
     ],
     "Descriptions/blueprint-validate-checks items": [
-      "app.blueprint-onboarding.label.validated-against"
+      "app.blueprint-onboarding.label.validated-against",
+      "app.blueprint-onboarding.validate.value-pinned-digest"
     ],
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"
@@ -78,7 +79,12 @@
       "app.blueprint-onboarding.sandbox.value-no-result",
       "app.blueprint-onboarding.sandbox.value-passed",
       "app.blueprint-onboarding.sandbox.value-passed-install-only",
-      "app.blueprint-onboarding.sandbox.value-queued"
+      "app.blueprint-onboarding.sandbox.value-queued",
+      "app.blueprint-onboarding.validate.result-error",
+      "app.blueprint-onboarding.validate.result-errors",
+      "app.blueprint-onboarding.validate.result-moved",
+      "app.blueprint-onboarding.validate.result-not-checked",
+      "app.blueprint-onboarding.validate.result-pass"
     ]
   },
   "fields": {
@@ -273,6 +279,29 @@
     },
     "Paragraph/blueprint-sandbox-deleted": {
       "text": "app.blueprint-onboarding.sandbox.namespace-deleted"
+    },
+    "Paragraph/blueprint-sandbox-gloss": {
+      "text": [
+        "app.blueprint-onboarding.sandbox.gloss-contract-capabilities",
+        "app.blueprint-onboarding.sandbox.gloss-contract-descriptor-count",
+        "app.blueprint-onboarding.sandbox.gloss-contract-descriptor-missing",
+        "app.blueprint-onboarding.sandbox.gloss-contract-health-https",
+        "app.blueprint-onboarding.sandbox.gloss-contract-parse",
+        "app.blueprint-onboarding.sandbox.gloss-contract-rolemapping",
+        "app.blueprint-onboarding.sandbox.gloss-contract-sections-missing",
+        "app.blueprint-onboarding.sandbox.gloss-contract-ticketing-queue",
+        "app.blueprint-onboarding.sandbox.gloss-contract-unknown",
+        "app.blueprint-onboarding.sandbox.gloss-contract-usage-metrics",
+        "app.blueprint-onboarding.sandbox.gloss-contract-version-v2",
+        "app.blueprint-onboarding.sandbox.gloss-deadline",
+        "app.blueprint-onboarding.sandbox.gloss-digest-moved",
+        "app.blueprint-onboarding.sandbox.gloss-helm-failed",
+        "app.blueprint-onboarding.sandbox.gloss-not-ready",
+        "app.blueprint-onboarding.sandbox.gloss-reason-malformed",
+        "app.blueprint-onboarding.sandbox.gloss-runner-failed",
+        "app.blueprint-onboarding.sandbox.gloss-verdict-negative",
+        "app.blueprint-onboarding.sandbox.gloss-verdict-unavailable"
+      ]
     },
     "Paragraph/blueprint-sandbox-note": {
       "text": [

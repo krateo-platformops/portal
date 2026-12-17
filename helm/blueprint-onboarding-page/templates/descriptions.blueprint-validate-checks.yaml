@@ -18,6 +18,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.validation.checks // [])[] | { label: .check, labelKey: .checkKey, value: .result } ] + [ { label: "Validated against", labelKey: "app.blueprint-onboarding.label.validated-against", value: "the pinned digest, so the same chart gives the same answer" } ] }'
+    expression: '${ [ (.validation.checks // [])[] | { label: .check, labelKey: .checkKey, value: .result, valueKey: .resultKey, valueParams: .resultParams, valueStyle: "text" } ] + [ { label: "Validated against", labelKey: "app.blueprint-onboarding.label.validated-against", value: "the pinned digest, so the same chart gives the same answer", valueKey: "app.blueprint-onboarding.validate.value-pinned-digest", valueStyle: "text" } ] }'
   resourcesRefs:
     items: []
