@@ -80,8 +80,8 @@ spec:
             - 'Content-Type: application/json'
           successMessage: Access granted. It takes effect within a few seconds.
           successMessageKey: app.settings.access-grant.success
-          errorMessage: Grant failed — if this persona already has a managed grant in that namespace (409), revoke it first and re-grant
-          errorMessageKey: app.settings.access-grant.error
+          errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
+          errorMessageKey: app.settings.access-grant.error-exists
           loading:
             display: true
           ops:

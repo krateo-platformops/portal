@@ -1,0 +1,31 @@
+{{/* "Open blueprint", under the sentence that says the blueprint has a problem (upgrade.definition is "problem"): the definition is where it can be looked at. The default button, never the
+     primary. Mounted only for a caller who can open the blueprint (blueprintOpenable); the link is the blueprint's own page, as the page already computed it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-open-blueprint
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open blueprint
+    labelKey: app.compositions.upgrade.open-blueprint
+    type: default
+    size: middle
+    icon: fa-arrow-up-right-from-square
+    clickActionId: open-blueprint
+    actions:
+      navigate:
+        - id: open-blueprint
+          type: navigate
+          path: '#'
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open-blueprint", type: "navigate", path: (.blueprintHref // "#") } ] } }'
+  resourcesRefs:
+    items: []

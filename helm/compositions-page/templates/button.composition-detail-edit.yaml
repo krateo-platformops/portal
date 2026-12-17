@@ -20,7 +20,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetDataTemplate:
     - forPath: type
-      expression: '${ if (.rollout.address.open // false) then "default" else "primary" end }'
+    {{/* ONE PRIMARY PER PAGE: while an upgrade waits for this caller's approval (the card's "Approve the upgrade" button is drawn and enabled), the approval is the
+         page's main action, so this button is the outlined one. */}}
+      expression: '${ if (.rollout.address.open // false) or ((.upgrade.behind // false) and ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" and .upgrade.mayApprove != false and (.upgrade.definition // "") == "ready") then "default" else "primary" end }'
   widgetData:
     {{/* The one primary action (approved redesign): what changing a composition means here. */}}
     label: Edit values

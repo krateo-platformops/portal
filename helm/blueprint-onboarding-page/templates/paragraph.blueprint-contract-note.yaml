@@ -13,10 +13,13 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Only approvers can change this.
+    textKey: app.blueprint-onboarding.contract.note-generic
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .contract.note // "" }'
+  - forPath: textKey
+    expression: '${ if .contract.who == "other" then "app.blueprint-onboarding.contract.note-other" else "app.blueprint-onboarding.contract.note-generic" end }'
+  - forPath: textParams
+    expression: '${ { user: (.username // "") } }'
   resourcesRefs:
     items: []
