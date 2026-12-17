@@ -361,11 +361,31 @@
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"
     },
+    "Paragraph/agents-empty": {
+      "text": [
+        "app.agents.empty.failed",
+        "app.agents.empty.filters",
+        "app.agents.empty.group-all",
+        "app.agents.empty.group-attention",
+        "app.agents.empty.group-orchestrators",
+        "app.agents.empty.group-ready",
+        "app.agents.empty.group-specialists",
+        "app.agents.empty.none",
+        "app.agents.empty.search",
+        "app.agents.empty.table-agents-only"
+      ]
+    },
     "Paragraph/agents-flow-subtitle": {
       "text": "app.agents.flow.subtitle"
     },
     "Paragraph/agents-flow-title": {
       "text": "app.agents.flow.title"
+    },
+    "Paragraph/agents-more": {
+      "text": [
+        "app.agents.more.agents",
+        "app.agents.more.all"
+      ]
     },
     "Paragraph/agents-policies-standalone": {
       "text": "app.agents.policies.standalone"

@@ -469,6 +469,10 @@ spec:
                     | ($cap | tostring) + " of " + ($m | tostring) + " shown here. "
                       + (if $ma == $m then "Full list has all " + ($m | tostring) + "."
                          else "Full list has the " + n($ma; "agent"; "agents") + "; the tool servers are on the Tool servers tab." end) ),
+        {{/* The same sentence as a catalog message: moreKind names it, moreParams fills it (cap shown of total; the agents among them). */}}
+        moreKind: ( ($members | length) as $m | ([ $members[] | select(.item == "agent") ] | length) as $ma
+                    | if $ma == $m then "all" else "agents" end ),
+        moreParams: ( ($members | length) as $m | ([ $members[] | select(.item == "agent") ] | length) as $ma | { cap: $cap, total: $m, agents: $ma } ),
         # Ready and registered (named as its tile) sits before the two halves it is made of.
         groupChips: ( [ { k: "attention", l: "Needs attention", lk: "app.agents.chip.needs-attention" },
                         { k: "awaiting", l: "Awaiting registration", lk: "app.agents.chip.awaiting" },
@@ -528,6 +532,13 @@ spec:
         # not installed is a fact about the platform, not a fault: info, not a warning
         gatewayNoticeType: (if $gwAbsent then "info" else "warning" end),
         emptyType: (if $agFailed then "warning" else "secondary" end),
+        emptyKind: ( if $agFailed then "failed"
+                     elif .matched == 0 and $q != "" then "search"
+                     elif .matched == 0 and .filteredAny then "filters"
+                     elif .matched == 0 then "none"
+                     elif $tableView and ($tableRows | length) == 0 and ($members | length) > 0 then "table-agents-only"
+                     else ($grp | if . == "attention" or . == "orchestrators" or . == "ready" or . == "specialists" or . == "all" then "group-" + . else "" end) end ),
+        emptyParams: { err: $agErr, q: (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) },
         emptyText: ( if $agFailed then "The agents could not be read (" + $agErr + "), so nothing on this tab counts them."
                      elif .matched == 0 and $q != "" then "No agent or tool server matches \"" + (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) + "\"."
                      elif .matched == 0 and .filteredAny then "No agent or tool server matches these filters."

@@ -320,8 +320,9 @@ def check_chips_and_cards():
     card = items('Card', 'agents-list-card', out, {'projects': 'p'})
     expect(f, 'past 24: the cards, then a line', (len(w('Listy', 'agents-cards', out)['dataSource']), card),
            (24, ['agents-group-chips', 'agents-cards', 'agents-more']))
-    expect(f, 'the line says where the rest are', w('Paragraph', 'agents-more', out)['text'],
-           '24 of 32 shown here. Full list has the 31 agents; the tool servers are on the Tool servers tab.')
+    expect(f, 'the line says where the rest are, as a catalog message with its parts',
+           (out['moreText'], w('Paragraph', 'agents-more', out)['textKey'], w('Paragraph', 'agents-more', out)['textParams']),
+           ('24 of 32 shown here. Full list has the 31 agents; the tool servers are on the Tool servers tab.', 'app.agents.more.agents', {'cap': 24, 'total': 32, 'agents': 31}))
     expect(f, 'every route keeps the project scope', [c['route'] for c in out['viewChips']], ['/agents?projects=p', '/agents?projects=p&view=table'])
     return f
 
@@ -385,7 +386,7 @@ def check_layout():
     expect(f, 'a failed Agent read: a warning line, and only the token chart', (items('Card', 'agents-list-card', failed), items('Flex', 'agents-side', failed)),
            (['agents-group-chips', 'agents-empty'], ['agents-token-trend-card']))
     empty = w('Paragraph', 'agents-empty', failed)
-    expect(f, 'the warning says why', (empty['text'].startswith('The agents could not be read ('), empty['type']), (True, 'warning'))
+    expect(f, 'the warning says why, as a catalog message', (failed['emptyText'].startswith('The agents could not be read ('), empty['textKey'], 'err' in empty['textParams'], empty['type']), (True, 'app.agents.empty.failed', True, 'warning'))
     for kind, name in (('Card', 'agents-health-card'), ('Card', 'agents-pattern-card'), ('Card', 'agents-models-card')):
         static(kind, name)
     hdr = CH.get('PageHeader', 'agents-page-header')['spec']['widgetData']
@@ -415,8 +416,8 @@ def check_search():
            ([{'state': 'Healthy', 'count': 1}], [('Specialists', 1), ('Bench (no composition)', 1)]))
     ex = {'q': 'nothing-like-this'}
     out = resolve(ex)
-    expect(f, 'no match: said, with the search', (items('Card', 'agents-list-card', out, ex), w('Paragraph', 'agents-empty', out, ex)['text']),
-           (['agents-group-chips', 'agents-empty'], 'No agent or tool server matches "nothing-like-this".'))
+    expect(f, 'no match: said, with the search', (items('Card', 'agents-list-card', out, ex), out['emptyText'], w('Paragraph', 'agents-empty', out, ex)['textKey'], w('Paragraph', 'agents-empty', out, ex)['textParams']['q']),
+           (['agents-group-chips', 'agents-empty'], 'No agent or tool server matches "nothing-like-this".', 'app.agents.empty.search', 'nothing-like-this'))
     path = w('Button', 'agents-ask-agentiko', out, ex)['actions']['navigate'][0]['path']
     expect(f, 'Ask says the view is searched', 'search "nothing-like-this"' in parse_qs(path.partition('?')[2])['ask'][0], True)
     return f
