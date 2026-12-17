@@ -20,7 +20,7 @@ THE RULE, checked on the SQL each request sends for every range the page offers 
 snowplow's own path renderer through test-ra-input-gates' resolver, decoded exactly once):
   - the series identity is in the grouping or window partition: the resource identity, the point
     Attributes, and StartTimeUnix (OTel's start of a cumulative series; observability measured one
-    StartTimeUnix per pod per series on 057 over 24h);
+    StartTimeUnix per pod per series on the demo cluster over 24h);
   - a series that STARTED inside the window counts from 0, against the same interval as the WHERE;
   - snowplow's per-bucket mean uses point-to-point increments (lagInFrame), so nothing between two
     buckets is lost, and no max-min is left.

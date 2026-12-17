@@ -481,7 +481,7 @@
         "publish-pod-sizing-demo-008",
         "publish-pod-sizing-demo-009"
       ],
-      "proves": "Eight sibling LocalResources (the shape of 057's publish-bp-v2-20261002-1): eight nodes, one per file, each with its full name and its own targetCommitId, each drawn from the Repository and the Repo, and the PullRequest drawn from all eight. Never one LOCALRESOURCE x8 node, never a prefix-trimmed name."
+      "proves": "Eight sibling LocalResources (the shape of the demo cluster's publish-bp-v2-20261002-1): eight nodes, one per file, each with its full name and its own targetCommitId, each drawn from the Repository and the Repo, and the PullRequest drawn from all eight. Never one LOCALRESOURCE x8 node, never a prefix-trimmed name."
     },
     {
       "name": "v1b-no-source",
@@ -615,7 +615,7 @@
       "composition": "v1b",
       "rendered": false,
       "items": [],
-      "proves": "Before the chart ships architecture.yaml (057 today): nothing renders, composition-architecture is never called."
+      "proves": "Before the chart ships architecture.yaml (the demo cluster today): nothing renders, composition-architecture is never called."
     },
     {
       "name": "no-architecture",

@@ -101,7 +101,7 @@ CROSS_CHART = {
     # with the portal" -- which was never true. That Statistic moved to dashboard-page/
     # krateo-dashboard with the Dashboard, so the exemption REQUIRED the refs to name the release
     # namespace and thereby ENFORCED two permanently dangling refs: obs-stat-card-healthy and
-    # obs-stat-card-failed were broken live on 057 for the whole 1.8.78-1.8.81 window. An exemption
+    # obs-stat-card-failed were broken live on the demo cluster for the whole 1.8.78-1.8.81 window. An exemption
     # written from belief rather than measurement does not merely fail to catch a bug, it protects
     # it from the rule that would have caught it. The page owns its own obs-stat-healthy /
     # obs-stat-failed now, exactly as it always owned obs-stat-pending and obs-stat-total.

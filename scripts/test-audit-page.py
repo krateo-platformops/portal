@@ -1178,7 +1178,7 @@ def check_records_with_no_user(c):
     # A controller writing to an external system acts for no person: its blank user is expected
     # (installer#415). On the demo cluster's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
     # rows with no user — the note says nothing about missing fields, and the check passes.
-    shape057 = [
+    shape_demo = [
         rec(10 * 60 * 1000, 'team-a', 'admin', 'PATCH', 'alerts', 'a1', 'success', 200, group='observability.krateo.io',
             trace=TRACE_KEPT_SYS),
         rec(20 * 60 * 1000, 'team-a', 'admin', 'POST', 'githubrepos', 'r1', 'success', 201, group='github.krateo.io'),
@@ -1187,15 +1187,15 @@ def check_records_with_no_user(c):
         rec(40 * 60 * 1000, 'team-a', '', 'PATCH', '', 'r1', 'success', 200, group='github.krateo.io', kind='Repo',
             action='rest.write', scope=RDC, extra={'server.address': 'api.github.com'}),
     ]
-    _, out057, _ = records(c, {}, ADMIN, FakeClickHouse(rows=shape057))
-    expect(p, "057's shape: nothing counted incomplete", (out057['counts']['unread'], out057['counts']['classifiedUnread'],
-                                                         out057['check']), (0, 0, True))
-    if 'lack' in out057['noteDetail'] or 'Row-count check' in out057['noteDetail'] or 'incomplete' in out057['note']:
-        p.append(f"057's shape: the note speaks of the rest-dynamic-controller rows: {out057['note']!r} {out057['noteDetail']!r}")
-    expect(p, "057's shape: their User cells", col(table(c, out057, {}, 'audit-records (057 shape)'), 'user'),
+    _, out_demo, _ = records(c, {}, ADMIN, FakeClickHouse(rows=shape_demo))
+    expect(p, "the demo cluster's shape: nothing counted incomplete", (out_demo['counts']['unread'], out_demo['counts']['classifiedUnread'],
+                                                         out_demo['check']), (0, 0, True))
+    if 'lack' in out_demo['noteDetail'] or 'Row-count check' in out_demo['noteDetail'] or 'incomplete' in out_demo['note']:
+        p.append(f"the demo cluster's shape: the note speaks of the rest-dynamic-controller rows: {out_demo['note']!r} {out_demo['noteDetail']!r}")
+    expect(p, "the demo cluster's shape: their User cells", col(table(c, out_demo, {}, 'audit-records (demo-cluster shape)'), 'user'),
            ['admin', 'admin', '—', '—'])
     # A blank user on a SNOWPLOW record is a real gap: a caller always exists there.
-    gap = shape057 + [rec(50 * 60 * 1000, 'team-a', '', 'PATCH', 'alerts', 'a2', 'success', 200,
+    gap = shape_demo + [rec(50 * 60 * 1000, 'team-a', '', 'PATCH', 'alerts', 'a2', 'success', 200,
                           group='observability.krateo.io')]
     _, outgap, _ = records(c, {}, ADMIN, FakeClickHouse(rows=gap))
     expect(p, 'a snowplow record with no user: counted', (outgap['counts']['unread'], outgap['counts']['classifiedUnread'],

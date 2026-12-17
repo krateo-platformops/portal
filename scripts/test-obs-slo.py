@@ -58,7 +58,7 @@ def fx(name):
 # The demo cluster today: krateo_slo_daily does not exist, and ClickHouse answers 404 with this body (read by
 # observability, 2026-11-16). snowplow records it as a Failure envelope under the errorKey.
 UNKNOWN_TABLE = {'__status__': {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'code': 404,
-                                'message': open(os.path.join(FIX, '057-unknown-table.body.txt'), encoding='utf-8').read()}}
+                                'message': open(os.path.join(FIX, 'demo-unknown-table.body.txt'), encoding='utf-8').read()}}
 WEEK = {'avail': fx('stmt1-7d'), 'apiLat': fx('stmt2-7d'), 'uiLat': fx('stmt3-7d'), 'fetch': fx('stmt4-7d'), 'burn': fx('stmt5-7d'),
         'avail30': UNKNOWN_TABLE, 'burn1h': fx('stmt5-7d')}
 

@@ -637,7 +637,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'demo: node names', sorted(v['name'] for v in nodes('demo').values()),
            sorted([f'publish-pod-sizing-demo-{i:03d}' for i in range(10)]
                   + ['publish-pod-sizing-demo-pr', 'publish-pod-sizing-demo-repo', 'publish-pod-sizing-demo-source']))
-    # Eight siblings (057's publish-bp-v2-20261002-1 has eight files): eight nodes, each with its full
+    # Eight siblings (the demo cluster's publish-bp-v2-20261002-1 has eight files): eight nodes, each with its full
     # name and its own value, each drawn from both parents, and the PullRequest drawn from all eight.
     eight = nodes('demo-eight-files')
     lr = [f'arch:localresources/publish-pod-sizing-demo-{i:03d}' for i in range(8)]

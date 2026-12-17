@@ -41,7 +41,7 @@ spec:
     {{/* (`.compdef.metadata.namespace`), as the CALLER. #66 said core-provider writes it there; for */}}
     {{/* a LOCAL CD that was never true. core-provider (internal/tools/deploy, controllerObjectName) */}}
     {{/* puts every per-CD object, this CM included, in the CONTROLLER namespace: the CD's own for a */}}
-    {{/* remote deploy, ManagementNamespace (krateo-system) otherwise. On 057 every CD lives in */}}
+    {{/* remote deploy, ManagementNamespace (krateo-system) otherwise. On the demo cluster every CD lives in */}}
     {{/* krateo-system, so the two coincide. On demo a blueprint outside it 404s here, and a tenant */}}
     {{/* (no CRD read) gets the "still being registered" state: acmp, 2026-11-16. */}}
     {{/* Decided the same day: core-provider writes the CM NEXT TO its CD (it is the CD's */}}
@@ -87,7 +87,7 @@ spec:
     {{/* `dict.compdef` stays unset, so a bare `[.compdef.status.resource]` evaluates to `[null]`. */}}
     {{/* snowplow treats a non-string element as fail-closed: it warns, drops every namespace, and */}}
     {{/* `.namespaces` arrives empty — which the filter below silently catches with `[$blueprintNs]`, */}}
-    {{/* i.e. exactly the pre-#66 behaviour this userAccessFilter exists to replace. Measured on 057 */}}
+    {{/* i.e. exactly the pre-#66 behaviour this userAccessFilter exists to replace. Measured on the demo cluster */}}
     {{/* over 7 days: 8,401 such pairs, 19 per burst on the 45-minute keep-warm cycle, every one with */}}
     {{/* an empty traceId. With `// empty` the same call yields `[]` — a legitimate "no resources" */}}
     {{/* answer — and the named-and-ready case is unchanged at `["<plural>"]`. */}}

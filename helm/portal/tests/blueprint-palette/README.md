@@ -34,9 +34,9 @@ Every jq program in the RA is extracted here verbatim from the helm-rendered
 The `step-input.*.json` files hold what snowplow puts under the step's own key before the
 step filter runs. The `iterator-input.*.json` files hold the dict the iterator reads. The
 `input.*.json` files hold the dict the top-level filter sees: each step's output under its
-name, plus any `errorKey` lists. The `*.057` step inputs and
+name, plus any `errorKey` lists. The `*.demo` step inputs and
 `input.admin.json` are slices of the demo cluster, taken on 2026-09-26 and reduced to the fields
-the filters read. The `*.synthetic` inputs cover shapes 057 does not have, and say so
+the filters read. The `*.synthetic` inputs cover shapes the demo cluster does not have, and say so
 below.
 
 ## Run
@@ -48,7 +48,7 @@ for c in admin crds-403 crds-string-error compdefs-403 compdefs-refused probe-fa
     && echo "$c OK" || echo "$c FAIL"
 done
 
-for c in crds.057 crds.synthetic compdefs.057 compdefs.synthetic running.057 \
+for c in crds.demo crds.synthetic compdefs.demo compdefs.synthetic running.demo \
          mayListCrds.allowed mayListCompdefs.allowed mayListCompdefs.denied; do
   diff <(jq -S -f "step.${c%%.*}.jq" "step-input.$c.json") <(jq -S . "step-expected.$c.json") \
     && echo "step $c OK" || echo "step $c FAIL"
@@ -64,11 +64,11 @@ done
 
 | case | proves |
 |------|--------|
-| `step crds.057` | Krateo's four groups are dropped. `agents.kagent.dev` resolves to its served-and-stored `v1alpha2`. `capacityrequests` skips an unserved, unstored version. `owner` comes from the KOG annotation (`krateo-system/github-provider-kog-repository`), else from the `krateo.io/composition-name` label (`kagent-crds`, `portal`), else `null`. A kind with no status schema gets `statusFields: []`. A Cluster-scoped kind stays in the list, marked with its `scope`. |
+| `step crds.demo` | Krateo's four groups are dropped. `agents.kagent.dev` resolves to its served-and-stored `v1alpha2`. `capacityrequests` skips an unserved, unstored version. `owner` comes from the KOG annotation (`krateo-system/github-provider-kog-repository`), else from the `krateo.io/composition-name` label (`kagent-crds`, `portal`), else `null`. A kind with no status schema gets `statusFields: []`. A Cluster-scoped kind stays in the list, marked with its `scope`. |
 | `step crds.synthetic` | *(synthetic)* A kind that stores an unserved version gets its served one (`vacuum` is skipped for `v1-2-0`). A kind that serves nothing is dropped. |
-| `step compdefs.057` | `apiVersion` is the version the definition **serves** (`v1-8-40`), not the CRD's storage version. `chartVersion` and `projects` are included. |
-| `step compdefs.synthetic` | *(synthetic)* A definition whose CRD is not generated yet is dropped. `projects` lists `statusDataTemplate[].forPath`, which none of 057's 46 definitions set. |
-| `step running.057` | 23 real BuilderPublish instances become 23 `{cd, cdNs}` label pairs. |
+| `step compdefs.demo` | `apiVersion` is the version the definition **serves** (`v1-8-40`), not the CRD's storage version. `chartVersion` and `projects` are included. |
+| `step compdefs.synthetic` | *(synthetic)* A definition whose CRD is not generated yet is dropped. `projects` lists `statusDataTemplate[].forPath`, which none of the demo cluster's 46 definitions set. |
+| `step running.demo` | 23 real BuilderPublish instances become 23 `{cd, cdNs}` label pairs. |
 | `iterator running.shared-crd` | *(synthetic)* A second definition, `builder-publish-next`, serves `v1-9-0` of the same `builderpublishes` CRD, which core-provider allows (docs/design/composition-version-management.md §3). The iterator still lists that CRD once. Listing it once per definition would return the same 23 instances twice, and `builder-publish` would count 46. |
 | `step mayList*` | A SelfSubjectAccessReview answer becomes `{allowed, evaluated: true}`. |
 | `admin` | Both classes are lists. Counts are joined by label: `builder-publish` has 23 running, `mongodb` 2, `portal` 1. |

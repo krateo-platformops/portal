@@ -546,7 +546,7 @@ def check_configure_credentials():
            [('rd', '/apis/ogen.krateo.io/v1alpha1/namespaces/team-a/restdefinitions/pets-pet'),
             ('crd', '/apis/apiextensions.k8s.io/v1/customresourcedefinitions/petconfigurations.petstore.example.io')])
     schema = json.loads(out['stringSchema'])
-    # The token reference is DERIVED from the Secret's fields, not shown: on every 057 kind the
+    # The token reference is DERIVED from the Secret's fields, not shown: on every demo-cluster kind the
     # form is the configuration's name and the Secret.
     expect(f, 'field order: the configuration, then the Secret; the reference is not a field', list(schema['properties']),
            ['__configuration_name__', '__secret_name__', '__secret_key__', '__secret_value__'])

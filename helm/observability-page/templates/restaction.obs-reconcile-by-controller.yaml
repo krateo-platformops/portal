@@ -11,10 +11,10 @@
 
      THE CONTROLLER is SpanAttributes['krateo.composition.gvr'] (group/version/plural), set by cdc
      2.13.100 and later. Rows group by group + plural, so the versions a range spans (installers ran 8
-     in 6h on 057) are one row; `versions` says how many. The Kind is the span's own
-     k8s.object.kind: on 057 every group/plural carries exactly one Kind (70 of 70 over 7 days), so
+     in 6h on the demo cluster) are one row; `versions` says how many. The Kind is the span's own
+     k8s.object.kind: on the demo cluster every group/plural carries exactly one Kind (70 of 70 over 7 days), so
      no CompositionDefinition lookup is needed. No ParentSpanId filter, deliberately: today every
-     reconcile span is a tagged root (4987 of 4987 in an hour on 057), and if a reconcile were ever
+     reconcile span is a tagged root (4987 of 4987 in an hour on the demo cluster), and if a reconcile were ever
      recorded as a child span, a root-only filter would drop reconciles By composition counts.
 
      COVERAGE (step `cov`): spans from a cdc older than 2.13.100 carry no controller, so a window

@@ -17,7 +17,7 @@ as "Children unreadable" from 2026-11-10 to 2026-12-06.)
 THE RULE, and the one that is easy to get wrong: the bucket is matched on the REASON, exactly as
 core-provider spells it. Unknown also comes with `InventoryNotRecorded` (transient by design), and
 the set of reasons is open. So an Unknown with any other reason must stay Pending. A match on
-`status == "Unknown"` alone passes the 057 case and fails the defect case below.
+`status == "Unknown"` alone passes the demo-cluster case and fails the defect case below.
 
 This was test-dashboard-assessable.py. The Dashboard's stat cards, coverage list and rail that drew
 these fields are gone (the Dashboard is the platform inbox now, and test-dashboard-inbox.py holds
@@ -50,7 +50,7 @@ _gen = _ilu.module_from_spec(_gspec)
 _gspec.loader.exec_module(_gen)
 # Every Ready=Unknown row of core-provider's table at the pin (the generated readyUnknown* lists and readyUnevaluated are made of them).
 UNKNOWN_ROWS = [e for e in _gen.ready_entries(_gen.load_tables()[_gen.COMPOSITION]) if e['status'] == 'Unknown' and e.get('reason')]
-FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-057.json')
+FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-demo.json')
 
 failures = []
 
@@ -159,7 +159,7 @@ DEFECTS = [unknown('inventory-not-recorded', 'InventoryNotRecorded'), unknown('s
 CREATING = unknown('creating', 'Creating')
 CREATING['status']['conditions'][0]['status'] = 'False'
 
-check('the fixture is the 057 mix', sorted({r: [ready_reason(i) for i in LIVE].count(r)
+check('the fixture is the demo-cluster mix', sorted({r: [ready_reason(i) for i in LIVE].count(r)
                                             for r in map(ready_reason, LIVE)}.items()),
       [('Available', 65), ('AvailablePartialCoverage', 14), ('ReconcilePaused', 1), ('ZeroEvidence', 2)])
 SILENT = {'event-health', 'model-configs'}
@@ -174,21 +174,21 @@ check('the fixture\'s ZeroEvidence pair', sorted(i['metadata']['name'] for i in 
 out = compositions_list(LIVE)
 # 79 of 80 healthy: the ReconcilePaused composition is Paused, not healthy (it reports Ready=True on
 # purpose, and was counted healthy until root-pages slice 3a).
-check('057: assessment', out['assessment'],
+check('the demo cluster: assessment', out['assessment'],
       {'total': 82, 'assessable': 80, 'notAssessable': 2, 'pending': 0, 'healthyPercent': 98, 'pendingPercent': 0})
-check('057: the ReconcilePaused composition is paused, not healthy',
+check('the demo cluster: the ReconcilePaused composition is paused, not healthy',
       sorted({(i['state'], i['railState']) for i in out['list'] if ready_reason_of(i) == 'ReconcilePaused'}), [('paused', 'paused')])
-check('057: coverage Ready counts the assessable, and says how many it left out',
+check('the demo cluster: coverage Ready counts the assessable, and says how many it left out',
       coverage(out), ('80/80', 100, '+ 2 not assessable (no readiness signal)'))
-check('057: no other coverage row carries a note', sorted(r['type'] for r in out['conditionCoverage'] if r['type'] != 'Ready' and r['note']), [])
+check('the demo cluster: no other coverage row carries a note', sorted(r['type'] for r in out['conditionCoverage'] if r['type'] != 'Ready' and r['note']), [])
 REASONS = {n: f'Ready=Unknown · ZeroEvidence: none of its {k} managed children could be health-evaluated '
               '(no readiness semantics this controller knows how to read)'
            for n, k in [('event-health', 5), ('model-configs', 3)]}
 for name in sorted(SILENT):
-    check(f'057: {name} rail is No signal, with its reason', rail(out)[name],
+    check(f'the demo cluster: {name} rail is No signal, with its reason', rail(out)[name],
           {'percent': 0, 'state': 'notAssessable', 'label': 'No signal', 'reason': REASONS[name]})
-check('057: only the not assessable rows carry rail.reason', sorted(n for n, r in rail(out).items() if r.get('reason')), sorted(SILENT))
-check('057: .state and .railState are unknown for them, as the composition page says',
+check('the demo cluster: only the not assessable rows carry rail.reason', sorted(n for n, r in rail(out).items() if r.get('reason')), sorted(SILENT))
+check('the demo cluster: .state and .railState are unknown for them, as the composition page says',
       sorted({(i['state'], i['railState']) for i in out['list'] if i['name'] in SILENT}), [('unknown', 'unknown')])
 
 # --- 2. ChildrenForbidden is failed, not set aside; other Unknowns stay Pending ------------------

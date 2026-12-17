@@ -226,7 +226,7 @@ spec:
       continueOnError: true
       errorKey: breakdownError
   {{/* ClickHouse FORMAT JSON => {meta, data: [...], rows}. 64-bit integers (ts_ms, counts) arrive
-       as JSON strings on a default server and as numbers on 057, so both are read. The trend and
+       as JSON strings on a default server and as numbers on the demo cluster, so both are read. The trend and
        breakdown stages are read on their own: one failing leaves the table and its note standing,
        and only the figures and charts it feeds say "could not be read" (or are left out). */}}
   filter: >

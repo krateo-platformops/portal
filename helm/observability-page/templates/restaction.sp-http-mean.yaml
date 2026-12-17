@@ -9,7 +9,7 @@
 {{/* mixed every method/status series of a route and both pods across a restart: on the demo cluster */}}
 {{/* over 24h with one restart it read 2603073 /call requests at 61 ms; per series, 5651 at 6.7 ms */}}
 {{/* (sampled server spans: 8.7 ms). No clamp: within one series a counter cannot fall, and a */}}
-{{/* negative increment must show, not be hidden (none on 057). */}}
+{{/* negative increment must show, not be hidden (none on the demo cluster). */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:

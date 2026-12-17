@@ -35,7 +35,7 @@
      how many changes the week holds while it shows eight. Previews (dry runs) are not changes and are
      left out, as the /audit table leaves them out.
 
-     ONLY WRITES THAT HAPPENED (live check on 057, 2026-11-14, and the decisions taken then). The panel is "what
+     ONLY WRITES THAT HAPPENED (live check on the demo cluster, 2026-11-14, and the decisions taken then). The panel is "what
      changed", so:
        - a READ is not a change: GET and HEAD are left out (a person opening a page read as "GET compositions/x"); /audit, behind See all,
          keeps them;

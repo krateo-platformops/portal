@@ -1053,12 +1053,12 @@ def check_raised_from_an_incident(chart):
     return f
 
 
-SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-057.json')
+SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-demo.json')
 
 
 def check_against_the_served_crds(chart):
     """What the page writes and reads, against the CRDs the demo cluster serves (zendesk-kog 0.2.2, captured
-    verbatim in fixtures/zendesk-crds-served-057.json). A request body the served schema refuses, a
+    verbatim in fixtures/zendesk-crds-served-demo.json). A request body the served schema refuses, a
     status field it does not declare, or a version it does not serve is a finding here, not on the
     cluster."""
     import jsonschema
