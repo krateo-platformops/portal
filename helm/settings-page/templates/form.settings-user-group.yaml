@@ -1,0 +1,152 @@
+{{/* Change a user's group (SET-1). Patches the one `spec.groups` of the User CR; nothing else of the
+     account is touched. GROUPS IS THE DANGEROUS FIELD (see form.settings-user-create): Group/admins
+     is bound to ClusterRole/cluster-admin, so choosing it submits through `submit-admin`, the same
+     PATCH behind a confirmation that spells that out. Every other choice keeps `submit`, which has
+     its own plain confirmation (a group change is not silent either). The options are the add-user
+     form's, so the two never offer different things. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-group
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "patch-user"
+    krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else (the Users row controls are drawn disabled with a reason from an access review)"
+spec:
+  keyExtras: [username]
+  apiRef:
+    name: settings-user-account
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    submitActionSelector:
+      field: group
+      default: submit
+      map:
+        admins: submit-admin
+    propertiesToHide: [username, otherGroups]
+    buttonConfig:
+      primary:
+        label: Change group
+        labelKey: app.settings.user-group.submit
+      secondary:
+        label: Cancel
+        labelKey: app.settings.user-create.cancel
+        navigateTo: /settings
+    optionLabels:
+      - name: group
+        options:
+          - value: none
+            label: None
+            labelKey: app.settings.user-fields.group-option-none
+            description: Can sign in to the portal. No permissions on the cluster.
+            descriptionKey: app.settings.user-fields.group-option-none-description
+          - value: devs
+            label: Developer (devs)
+            labelKey: app.settings.user-fields.group-option-devs
+            description: Can create compositions where the devs group is allowed to.
+            descriptionKey: app.settings.user-fields.group-option-devs-description
+          - value: admins
+            label: Administrator (admins)
+            labelKey: app.settings.user-fields.group-option-admins
+            description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.
+    schema:
+      type: object
+      required: [group]
+      properties:
+        username:
+          type: string
+        otherGroups:
+          type: array
+          items:
+            type: string
+        group:
+          type: string
+          title: Group
+          titleKey: app.settings.user-fields.group-title
+          description: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
+          enum:
+            - none
+            - devs
+            - admins
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: patch-user
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          confirmation:
+            title: Change this person's group?
+            titleKey: app.settings.user-group.confirm-title
+            message: The new group applies the next time they sign in. What they can do changes with it.
+            messageKey: app.settings.user-group.confirm-message
+            okLabel: Change group
+            okLabelKey: app.settings.user-group.submit
+          successMessage: Group changed. It applies the next time they sign in.
+          successMessageKey: app.settings.user-group.success
+          errorMessage: The group could not be changed. Check that the account still exists, then try again.
+          errorMessageKey: app.settings.user-group.error
+          loading:
+            display: true
+          ops:
+{{ include "settings.userGroup.ops" . | indent 12 }}
+        - id: submit-admin
+          type: rest
+          resourceRefId: patch-user
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          confirmation:
+            title: Make this person a cluster administrator?
+            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people's access. Give it only to someone who should administer the whole cluster. You can take the access back later by removing the group from the user.
+            okLabel: Make administrator
+            okLabelKey: app.settings.user-group.admins-confirm-ok
+          successMessage: Group changed. It applies the next time they sign in.
+          successMessageKey: app.settings.user-group.success
+          errorMessage: The group could not be changed. Check that the account still exists, then try again.
+          errorMessageKey: app.settings.user-group.error
+          loading:
+            display: true
+          ops:
+{{ include "settings.userGroup.ops" . | indent 12 }}
+  widgetDataTemplate:
+    - forPath: initialValues
+      expression: '${ { username: .username, otherGroups: (.otherGroups // []), group: (.group // "none") } }'
+    {{/* What the admins group means is read from the cluster (settings-admins-binding), not claimed: three states, bound to */}}
+    {{/* cluster-admin / not bound / could not be read. The literal beside each key is the English the catalog lacks. */}}
+    - forPath: actions.rest[1].confirmation.title
+      expression: >
+        ${ ({ bound: "Make this person a cluster administrator?" }[.state]) // "Make this person an administrator?" }
+    - forPath: actions.rest[1].confirmation.titleKey
+      expression: '${ .titleKey }'
+    - forPath: actions.rest[1].confirmation.message
+      expression: >
+        ${ ({ bound: "The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster. You can take the access back later by removing the group from the user.",
+              notBound: "On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group. You can take the access back later by removing the group from the user." }[.state])
+           // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it. You can take the access back later by removing the group from the user." }
+    - forPath: actions.rest[1].confirmation.messageKey
+      expression: '${ .dialogKey }'
+    - forPath: schema.properties.group.description
+      expression: >
+        ${ ({ bound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster.",
+              notBound: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. On this platform “admins” isn’t full administrator: its members get only the rights the platform gives that group." }[.state])
+           // "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” gives administrator access; we couldn’t check how far it reaches on this installation." }
+    - forPath: schema.properties.group.descriptionKey
+      expression: '${ .helpKey }'
+    - forPath: optionLabels[0].options[2].description
+      expression: >
+        ${ ({ bound: "Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.",
+              notBound: "Not full administrator on this platform: only the rights the platform gives this group." }[.state])
+           // "Administrator access. How far it reaches could not be checked on this installation." }
+    - forPath: optionLabels[0].options[2].descriptionKey
+      expression: '${ .cardKey }'
+  resourcesRefs:
+    items:
+      - id: patch-user
+        apiVersion: basic.authn.krateo.io/v1alpha1
+        resource: users
+        name: select-a-user
+        namespace: {{ $.Release.Namespace }}
+        verb: PATCH
