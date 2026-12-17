@@ -189,6 +189,22 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: sbxJobError
+    {{/* The run's phase (installing, testing) and when it began: the runner records them as annotations of its own pod (blueprint-sandbox, "The phase"). The approver groups read pods of the sandbox
+         namespace by the blueprint-sandbox Role krateo-sandbox-requester; the list is narrowed to the run in jq (a ?labelSelector= is not relied on). A runner of an older platform records
+         nothing, and the page then says "Running" with the elapsed time, never a phase nobody recorded. */}}
+    - name: sbxPod
+      dependsOn:
+        name: sbxRequest
+        iterator: >-
+          [ . as $d | (($d.sbxRequest.metadata.uid // "") | tostring | gsub("-"; "")) as $u
+            | select(($d.sbxRequest.kind // "") == "ConfigMap" and ($u | test("^[0-9a-f]{12,}$")))
+            | { runId: ("r" + $u[0:12]) } ]
+      path: /api/v1/namespaces/{{ .Values.sandboxNamespace }}/pods
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: sbxPodError
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
@@ -234,7 +250,9 @@ spec:
     {{/* A step that did not answer says its CLASS (portal.readFailureDefs), never the message: a transport error carries the whole request. */}}
     def failedSay($e; $what): ($e | errCause) as $c | if $c == "" then "" else $what + " did not answer (" + $c + ")" end;
     {{/* THE CONTRACT OPT-IN as text, one wording for the Register card and the Approve facts. */}}
-    def contractText($v): if $v == "v2" then "v2 · contract.version: \"v2\"" elif $v == "" then "Not opted in · no contract.version key on the record" else "Not opted in · contract.version is \"" + $v + "\"" end;
+    def contractText($v): if $v == "v2" then "Opted in to v2" elif $v == "" then "Not opted in" else "Not opted in · the record says \"" + $v + "\"" end;
+    {{/* The same states as message keys (a message for the person, no field names): [key, params]. */}}
+    def contractKey($v; $never): if $v == "v2" then (if $never then ["app.blueprint-onboarding.contract.state-v2-unproven", {}] else ["app.blueprint-onboarding.contract.state-v2", {}] end) elif $v == "" then ["app.blueprint-onboarding.contract.state-none", {}] else ["app.blueprint-onboarding.contract.state-other", { value: $v }] end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
          copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
@@ -392,6 +410,8 @@ spec:
              approved: $approved,
              name: $name,
              contract: (proofText($proof) // contractText(($d["contract.version"] // "") | str)),
+             contractKey: (if proofText($proof) == null then contractKey(($d["contract.version"] // "" | str); false)[0] else "" end),
+             contractParams: (if proofText($proof) == null then contractKey(($d["contract.version"] // "" | str); false)[1] else {} end),
              proof: $proof.state,
              opted: $proof.opted,
              version: $cv,
@@ -456,8 +476,13 @@ spec:
          | (kindOf("sbxRequest"; "ConfigMap")) as $req0
          | (if $req0 != null and (($req0.metadata.name // "") == ("run-" + $name)) then $req0 else null end) as $req
          | (kindOf("sbxJob"; "Job")) as $job
+         | (kindOf("sbxPod"; "PodList")) as $pods
          | (((.run // "") | tostring) | if test("^r[0-9a-f]{12}$") then . else "" end) as $urlRun
          | (if $req != null and (($req.metadata.uid // "") | str) != "" then "r" + (($req.metadata.uid | str | gsub("-"; "")) | .[0:12]) else $urlRun end) as $runId
+         | ([ (($pods.items // [])[]? | select(((.metadata.labels // {})["krateo.io/sandbox-run-id"] // "") == $runId)) ] | first // null) as $pod
+         | ((($pod.metadata.annotations // {})["krateo.io/sandbox-phase"] // "") | str) as $ph0
+         | ((($pod.metadata.annotations // {})["krateo.io/sandbox-phase-at"] // "") | str) as $phAt
+         | (if $runId != "" and ($ph0 == "installing" or $ph0 == "testing") and ($phAt | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")) then { name: $ph0, at: $phAt } else null end) as $rphase
          | (errmsg(.rolloutError) != "" and ((codes(.rolloutError) | map(select(. == 404 or . == 403)) | length) == 0)) as $unread
          | (($ro[$name + ".last-test"] // "") | str) as $ltRaw
          | (($ro[$name + ".tested-digest"] // "") | str) as $td
@@ -500,11 +525,13 @@ spec:
              reason: (if $failed and $reason != "" then $reason else "" end),
              gloss: (if $failed then sbxGloss($reason) else "" end),
              facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", value: "Queued" }, { label: "Run", value: $runId }, { label: "Requested by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
-                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", value: "Running" }, { label: "Run", value: $runId } ]
+                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", value: (if $rphase == null then "Running" elif $rphase.name == "installing" then "Installing" else "Testing" end), valueKey: (if $rphase == null then "app.blueprint-onboarding.sandbox.status-running" elif $rphase.name == "installing" then "app.blueprint-onboarding.sandbox.status-installing" else "app.blueprint-onboarding.sandbox.status-testing" end) }, { label: "Run", value: $runId } ]
                                                       + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
+                                                      + (if $rphase != null then [ { label: "In this phase", labelKey: "app.blueprint-onboarding.sandbox.in-phase", value: $rphase.at, format: "age" } ] else [] end)
                                                       + [ { label: "Deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts") } ]) }
                      elif $phase == "done" then { title: "Result", items: ([ { label: "Result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end) }, { label: "Run", value: $ltRun } ]
                                                       + (if $ltAt != "" then [ { label: "Finished at", value: $ltAt, format: "moment" } ] else [] end)
+                                                      + (if $req != null and $ltAt != "" then [ { label: "Cleaning up for", labelKey: "app.blueprint-onboarding.sandbox.cleaning-up-for", value: $ltAt, format: "age" } ] else [] end)
                                                       + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), value: ($td | shortDigest) } ]
                                                       + (if $proof.opted and $proof.state == "failed" and $kind == "failed" then [ { label: "Contract", value: "Not proven · the last contract test failed (tested-contract is empty)" } ]
                                                          elif $proof.opted and ($proof.state == "proven" or $proof.state == "never" or $proof.state == "failed") then [ { label: "Contract", value: (if $proof.state == "proven" then proofText($proof) else proofText({ state: "never" }) end) } ] else [] end)) }
@@ -516,6 +543,10 @@ spec:
                    elif $phase == "done" and ($kind == "passed" or $kind == "installOnly") then { label: "Run again", primary: $unproven, can: ($who == "approver"), note: (if $who == "approver" then "A new run replaces this result; if it fails, Approve turns off." else "Needs membership of an approver group." end) }
                    elif $phase == "done" or $phase == "expired" then { label: "Run again", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
                    else null end),
+             stage: (if $phase == "queued" then { name: "queued", since: "" }
+                     elif $phase == "running" then (if $rphase == null then { name: "running", since: (($job.status.startTime // "") | str) } else $rphase + { since: $rphase.at } end)
+                     elif $phase == "done" and $req != null and $ltAt != "" then { name: "cleaning-up", since: $ltAt }
+                     else null end),
              next: ($phase == "done" and ($kind == "passed" or $kind == "installOnly")),
              contractUnproven: $unproven,
              railStatus: (if $phase == "done" and ($kind == "passed" or $kind == "installOnly") then "finish" elif $failed or $phase == "expired" then "error" else "process" end),
@@ -529,12 +560,17 @@ spec:
          | { value: $cv0,
              optedIn: ($cv0 == "v2"),
              proof: $pr.state,
-             text: (contractText($cv0) + (if $pr.state == "never" then " · Declared, not proven yet: the sandbox test proves it." else "" end)),
+             text: (if $cv0 == "v2" and $pr.state == "never" then "Opted in to v2 · not proven yet, the sandbox test proves it" else contractText($cv0) end),
+             textKey: contractKey($cv0; ($pr.state == "never"))[0],
+             textParams: contractKey($cv0; ($pr.state == "never"))[1],
              retest: { can: ($who == "approver"), payload: { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("run-" + $name), namespace: "{{ .Values.sandboxNamespace }}" }, data: { blueprint: $name } } },
              who: $who,
              can: ($who == "approver"),
              note: (if $who == "approver" then "" elif $who == "other" then "Only approvers can change this. You are signed in as " + ((.username // "") | str) + "." else "Only approvers can change this." end),
+             noteKey: (if $who == "approver" then "" elif $who == "other" then "app.blueprint-onboarding.contract.note-other" else "app.blueprint-onboarding.contract.note-generic" end),
+             noteParams: { user: ((.username // "") | str) },
              label: (if $cv0 == "v2" then "Switch off" else "Opt in to v2" end),
+             labelKey: (if $cv0 == "v2" then "app.blueprint-onboarding.contract.switch-off" else "app.blueprint-onboarding.contract.opt-in" end),
              optInPatch: { data: { "contract.version": "v2" } },
              offPatch: { data: { "contract.version": null } } }) end) as $contract
     | { state: $state,
@@ -558,6 +594,17 @@ spec:
               elif $state == "registered" then { url: (($rec.data["chart.url"] // "") | str), version: (($rec.data["chart.version"] // "") | str), digest: (($rec.data["chart.digest"] // "") | str) }
               else null end),
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
+        history: (($rec.data // {}) as $h
+                  | (cm("rollout") | (.data // {})) as $hro
+                  | ((($h["chart.digest"] // "") | str)) as $hd
+                  | (($hro[$name + ".last-test"] // "") | str | split(";")) as $hlt
+                  | (($hro[$name + ".tested-digest"] // "") | str) as $htd
+                  | def who($k): (($h[$k + ".by"] // "") | str);
+                    def when($k): (($h[$k + ".at"] // "") | str | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") then . else "" end);
+                    { registered: { by: who("registered"), at: when("registered") },
+                      validated: { by: (if ($h["validated.digest"] // "") != "" and ($h["validated.digest"] // "") == $hd then who("validated") else "" end), at: (if ($h["validated.digest"] // "") != "" and ($h["validated.digest"] // "") == $hd then when("validated") else "" end) },
+                      tested: { by: "", at: (if $hd != "" and $htd == $hd and ($hlt[0] // "" | startswith("Passed")) then (($hlt[2] // "") | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") then . else "" end) else "" end) },
+                      approved: { by: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then who("approved") else "" end), at: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then when("approved") else "" end) } }),
         approval: $approval,
         sandbox: $sandbox,
         contract: $contract,
