@@ -199,7 +199,12 @@ def main():
     # --- the Usage row of the card (frontend Descriptions `lines`, `foldAfter`, item `note`: frontend#951)
     items = lambda s: A.tpl(facts, s, 'items')  # noqa: E731
     row = lambda s: [i for i in items(s) if i['label'] == 'Usage']  # noqa: E731
-    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'valueStyle': 'text', 'value': 'None declared'}])
+    check('no usage: one Usage row, "None declared", no lines', row(st()), [{'label': 'Usage', 'valueStyle': 'text', 'value': 'None declared', 'valueKey': 'app.blueprint-onboarding.value.usage-none', 'valueParams': {}}])
+    full = {i['label']: i for i in items(st(usage=U))}
+    check('the values that carry a message key: metering, who and when, the last test (the English value stays the fallback)',
+          [(full[l].get('valueKey'), full[l].get('valueParams')) for l in ('Metering', 'Submitted', 'Validated', 'Last sandbox test')],
+          [('app.blueprint-onboarding.value.metering-host', {}), ('app.blueprint-onboarding.value.by-at', {'who': 'ada', 'when': '{moment:2026-12-05T09:12:00Z}'}),
+           ('app.blueprint-onboarding.value.by-at', {'who': 'ada', 'when': '{moment:2026-12-05T09:20:00Z}'}), ('app.blueprint-onboarding.value.test-passed-at', {'digest': 'sha256:7f3c…7f3c', 'when': '{moment:2026-12-05T09:41:00Z}'})])
     check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
     r = row(st(usage=U, metering='adapter'))
     check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,
@@ -265,7 +270,7 @@ def main():
         if values is not None:
             res['values'] = values
         if annotations is not None:
-            res['annotations'] = annotations
+            res['metadata'] = dict(res.get('metadata', {}), annotations=annotations)   # POST /inspect carries them under metadata
         res.update(extra or {})
         s = O.state({'url': O.URL, 'version': '0.3.1'}, resolve=res)
         data = O.built_register(regform, s, False)['data'] if s['state'] == 'resolved' else None
@@ -350,7 +355,7 @@ def main():
     s_, d_ = reg(bc(mt('a.b')), {'krateo.io/metering': 'adapter'})
     check('metering and usage are both written, with the pin\'s keys', (d_.get('chart.metering'), d_.get('chart.usage')), ('adapter', '[{"name":"a.b","unit":"GiB","kind":"gauge"}]'))
     check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, annotations={'krateo.io/metering': 'x'}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
-    check('the frontend-crd floor is 1.8.214: Descriptions lines, foldAfter and note come from 1.8.184 (the Usage row and the usage-changed box use them), and the confirmation\'s typeToConfirm (the Approve dialog) from the release that carries FE-S1', meta['krateo.io/requires-frontend-crd'], '>= 1.8.214')
+    check('the frontend-crd floor is 1.8.220 (the Steps item time; the Descriptions item valueKey/valueParams and the Alert descriptionParams); lines, foldAfter and note need only 1.8.184', meta['krateo.io/requires-frontend-crd'], '>= 1.8.220')
     check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
 
     for f in failures:
@@ -405,7 +410,7 @@ MUTATIONS = {
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
-    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.214"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
+    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.220"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
 }
 
 

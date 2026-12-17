@@ -217,8 +217,11 @@ def main():
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(body, st, 'items')]  # noqa: E731
-    check('stage 1: the three stages one under the other, each full width', ids(state(rollout=PASSED)), ['blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
-    check('a reason is drawn first', ids(state(rollout={}))[0], 'blueprint-expose-why')
+    check('stage 1: the level it stands at, then the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-level', 'blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
+    check('a reason is drawn after the level', ids(state(rollout={}))[:2], ['blueprint-expose-level', 'blueprint-expose-why'])
+    lvl = DOCS[('Alert', 'blueprint-expose-level')]
+    check('the level is "Approved here" with who approved it; Krateo certified is never claimed here', (lvl['spec']['widgetData']['tagKey'], tpl(lvl, state(rollout=PASSED), 'descriptionParams')['by'] != '', 'certified' in json.dumps(lvl)), ('app.blueprint-onboarding.expose.level-title', True, False))
+    check('no approval, no level', 'blueprint-expose-level' in ids(state(record=rec(approved=None), rollout=PASSED)), False)
     check('past stage 1: the withdraw note, and no control for it', ids(state(rollout={**PASSED, f'{NAME}.stage': 'selected'}))[-1], 'blueprint-expose-withdraw-note')
     st = lambda n: DOCS[('Card', f'blueprint-expose-stage-{n}')]  # noqa: E731
     s2 = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'a'}, namespaces=[tenant_ns('tenant-a', 'a')])

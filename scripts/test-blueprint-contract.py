@@ -38,7 +38,7 @@ failures = []
 ADMIN = 'platform-admin@acme.example'
 DEV = 'app-developer@acme.example'
 URL = 'oci://ghcr.io/acme/charts/' + NAME
-ROW_V2 = 'v2 · contract.version: "v2" · Declared, not proven yet: the sandbox test proves it.'
+ROW_V2 = 'Opted in to v2 · not proven yet, the sandbox test proves it'
 ROW_NOT = 'Not opted in'
 HELP = ("Contract v2 means the blueprint declares what the platform needs to run it (identity, roles, usage, health, ticketing) in one descriptor. The descriptor comes from the chart's own "
         "blueprintContract values and is published by the platform when the blueprint is registered, so you write nothing extra.")
@@ -96,8 +96,8 @@ def main():
     row = lambda s: [(i['label'], i['value']) for i in tpl(pin, s, 'items') if i['label'] == 'Contract']  # noqa: E731
     check('R3: opted in: the row says v2', row(cstate('v2')), [('Contract', ROW_V2)])
     check('R4: absent: the row says Not opted in, never blank', row(cstate()), [('Contract', ROW_NOT)])
-    check('a value that is not v2 is shown as recorded, not as opted in', row(cstate('v1')), [('Contract', 'Not opted in · contract.version is "v1"')])
-    check('the Contract row follows Registered on the card', [i['label'] for i in tpl(pin, cstate('v2'), 'items')], ['Chart', 'Version', 'Digest', 'Registered', 'Contract'])
+    check('a value that is not v2 is shown as recorded, not as opted in', row(cstate('v1')), [('Contract', 'Not opted in · the record says "v1"')])
+    check('the Contract row closes the pin list (who registered and when is the rail step)', [i['label'] for i in tpl(pin, cstate('v2'), 'items')], ['Chart', 'Version', 'Digest', 'Contract'])
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     arow = lambda s: [i['value'] for i in tpl(facts, s, 'items') if i['label'] == 'Contract']  # noqa: E731
     check('the Approve facts show the Contract row too', (arow(A.state(record=A.rec(extra={'contract.version': 'v2'}))), arow(A.state())), (['v2 declared, not proven · Never tested with the contract.'], [ROW_NOT]))
@@ -141,9 +141,12 @@ def main():
     # --- R6: not an approver
     dev = dict(groups=('developers',), username=DEV)
     sd = cstate('v2', **dev)
-    check('R6: not an approver: disabled, with the reason, never hidden', (sd['contract']['can'], ids(sd), tpl(DOCS[('Paragraph', 'blueprint-contract-note')], sd, 'text'), DOCS[('Button', 'blueprint-contract-disabled')]['spec']['widgetData']['disabled']),
-          (False, ['blueprint-contract-disabled', 'blueprint-contract-note'], NOT_ALLOWED, True))
-    check('R6: the disabled button keeps the live one\'s label', (tpl(DOCS[('Button', 'blueprint-contract-disabled')], sd, 'label'), tpl(DOCS[('Button', 'blueprint-contract-disabled')], cstate(**dev), 'label')), ('Switch off', 'Opt in to v2'))
+    note = DOCS[('Paragraph', 'blueprint-contract-note')]
+    check('R6: not an approver: disabled, with the reason, never hidden', (sd['contract']['can'], ids(sd), sd['contract']['note'], DOCS[('Button', 'blueprint-contract-disabled-off')]['spec']['widgetData']['disabled'], DOCS[('Button', 'blueprint-contract-disabled')]['spec']['widgetData']['disabled']),
+          (False, ['blueprint-contract-disabled-off', 'blueprint-contract-note'], NOT_ALLOWED, True, True))
+    check('R6: the reason is a message with the viewer as its value, and a literal for when the key is missing', (tpl(note, sd, 'textKey'), tpl(note, sd, 'textParams'), note['spec']['widgetData']['text'], tpl(note, cstate('v2', settings={}), 'textKey')),
+          ('app.blueprint-onboarding.contract.note-other', {'user': DEV}, 'Only approvers can change this.', 'app.blueprint-onboarding.contract.note-generic'))
+    check('R6: the disabled button is the live one\'s label, keyed', (DOCS[('Button', 'blueprint-contract-disabled-off')]['spec']['widgetData']['label'], DOCS[('Button', 'blueprint-contract-disabled')]['spec']['widgetData']['label'], ids(cstate(**dev))), ('Switch off', 'Opt in to v2', ['blueprint-contract-disabled', 'blueprint-contract-note']))
     s403 = cstate('v2', groups=('developers',), settings=None, username=DEV)
     check('a 403 on the approver settings is "not an approver" (only approvers may read them)', (s403['contract']['can'], s403['contract']['note']), (False, NOT_ALLOWED))
     sx = cstate('v2', settings={})

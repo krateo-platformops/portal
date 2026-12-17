@@ -16,8 +16,12 @@ spec:
     showIcon: true
     title: Approved
     titleKey: app.blueprint-onboarding.approve.approved
+    tag: Approved here
+    tagKey: app.blueprint-onboarding.approve.level
+    description: Approved. Next, expose it to tenants.
+    descriptionKey: app.blueprint-onboarding.approve.done-description
   widgetDataTemplate:
-  - forPath: description
-    expression: '${ (.approval.approvedRecord // {}) as $r | "Approved by " + ($r.by // "") + ": version " + ($r.version // "") + ", " + ($r.digest // "") + ", metering: " + ($r.metering // "") + ". Next: expose it to tenants." }'
+  - forPath: descriptionParams
+    expression: '${ (.approval.approvedRecord // {}) as $r | { by: ($r.by // ""), version: ($r.version // ""), digest: ($r.digest // ""), metering: ($r.metering // "") } }'
   resourcesRefs:
     items: []

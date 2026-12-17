@@ -21,6 +21,12 @@ spec:
     title: Conditions
     titleVariant: eyebrow
     variant: outlined
+    {{/* The three conditions that matter lead (Ready, Synced, Workload); the rest are one click away (frontend Card collapsedHeight) */}}
+    collapsedHeight: 170
+    expandLabel: Show all conditions
+    expandLabelKey: app.compositions.conditions.expand
+    collapseLabel: Show fewer conditions
+    collapseLabelKey: app.compositions.conditions.collapse
     items:
       - resourceRefId: list-composition-detail-conditions
   widgetDataTemplate:

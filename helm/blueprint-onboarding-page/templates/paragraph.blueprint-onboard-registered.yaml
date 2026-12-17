@@ -1,0 +1,22 @@
+{{/* The one plain line on the registered card: what is pinned and what comes next. Who registered and when is in the rail's step 1, not here. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-registered
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: 'Pinned. Next: validate.'
+    textKey: app.blueprint-onboarding.register.pinned-next
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { name: .name, version: (.pin.version // "") } }'
+  resourcesRefs:
+    items: []
