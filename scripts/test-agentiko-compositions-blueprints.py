@@ -517,6 +517,7 @@ check('tile, an OCI chart of another name -> not installed', (other['kafka']['in
 grid = named(mpage, 'Listy', 'marketplace-grid')['spec']
 check('grid, the card has Install and Open, each by catalog key and shown row by row', [(a['actionId'], a['label'], a['labelKey'], a['visibleWhenKey']) for a in grid['widgetData']['itemTemplate']['rowActions']],
       [('install', 'Install', 'app.shared.action.install', 'installVisible'), ('open', 'Open', 'app.marketplace.grid.action-open', 'openVisible')])
+check('grid, Install is the primary button and Open (installed) the outlined one', [(a['actionId'], a['type']) for a in grid['widgetData']['itemTemplate']['rowActions']], [('install', 'primary'), ('open', 'default')])
 check('grid, the tag and the certification footer are named by key fields', [grid['widgetData']['itemTemplate'][k] for k in ('secondaryTextKeyField', 'subSecondaryTextKeyField')], ['needKey', 'certKey'])
 check('grid, the route is the row\'s (a leading "${" would be jq over the widget)',
       [a['path'] for a in grid['widgetData']['actions']['navigate'] if a['id'] == 'install'], ['/${actionPath}'])

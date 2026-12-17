@@ -112,11 +112,13 @@ spec:
           label: Install
           labelKey: app.shared.action.install
           icon: fa-download
+          type: primary
           visibleWhenKey: installVisible
         - actionId: open
           label: Open
           labelKey: app.marketplace.grid.action-open
           icon: fa-arrow-up-right-from-square
+          type: default
           visibleWhenKey: openVisible
     actions:
       navigate:
