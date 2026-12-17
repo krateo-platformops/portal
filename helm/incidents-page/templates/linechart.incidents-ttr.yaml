@@ -36,11 +36,12 @@ spec:
       "y":
         tickCount: 4
         title: minutes
+        titleKey: app.incidents.chart.minutes
     data: []
   widgetDataTemplate:
   - forPath: data
     expression: '${ if .failed then [] else ((((now / 604800) | floor) - 7) * 604800) as $w0 | (reduce (.ttrWeekly // [])[] as $r ({}; .[$r.t | tostring] = $r)) as $at | [ range(0; 8) as $i | ($w0 + $i * 604800) as $t | ($at[$t | tostring] // null) as $r | if $r == null then { t: $t, v: null, slot: "missing" } else $r + (if $i == 7 then { slot: "partial" } else {} end) end ] end }'
   - forPath: axis
-    expression: '${ { x: { tickCount: 4 }, "y": { tickCount: 4, title: (.ttrUnit // "minutes") } } }'
+    expression: '${ { x: { tickCount: 4 }, "y": { tickCount: 4, title: (.ttrUnit // "minutes"), titleKey: ({ minutes: "app.incidents.chart.minutes", hours: "app.incidents.chart.hours", days: "app.incidents.chart.days" }[.ttrUnit // "minutes"] // "app.incidents.chart.minutes") } } }'
   resourcesRefs:
     items: []

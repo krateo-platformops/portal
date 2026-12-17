@@ -169,7 +169,9 @@ conf = jq(template(dele, 'actions.rest[0].confirmation'), {'name': 'k8s-agent', 
 check('delete: nobody delegates, so there is no alert', 'alert' in conf, False)
 check('delete: disabled without the delete grant', jq(template(dele, 'disabled'), cans(delete=False)), True)
 check('delete: the DELETE targets the agent by its own name', [r for r in dele['spec']['resourcesRefsTemplate']][0]['template']['verb'], 'DELETE')
-head = named(docs, 'PageHeader', 'agent-detail-page-header')
+head = named(docs, 'Flex', 'agent-detail-actions')
+check('header: the actions sit in one Flex the PageHeader mounts', [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agent-detail-page-header')['spec']['widgetData']['items']], ['agent-detail-actions'])
+check('header: the actions wrap, or a phone cuts the first button', head['spec']['widgetData'].get('wrap'), True)
 check('header: actions only for an agent that resolved',
       ([i['resourceRefId'] for i in jq(template(head, 'items'), {'sections': {'found': True}})], [i['resourceRefId'] for i in jq(template(head, 'items'), {'sections': {'found': False}})]),
       (['agent-detail-ask-agentiko', 'agent-detail-duplicate', 'agent-detail-edit', 'agent-detail-more'], ['agent-detail-ask-agentiko']))

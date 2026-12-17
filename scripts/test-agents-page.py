@@ -253,9 +253,9 @@ for name, ra, ke in (('agents-ask-agentiko', 'agents-list', ['projects', 'kind',
 check('/agents header -> Ask, New agent (Add policy is on the Policies tab)',
       [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agents-page-header')['spec']['widgetData']['items']],
       ['agents-ask-agentiko', 'agents-new'])
-check('agent header -> the button',
-      [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agent-detail-page-header')['spec']['widgetData']['items']],
-      ['agent-detail-ask-agentiko'])
+check('agent header -> the actions, which lead with the button',
+      ([i['resourceRefId'] for i in named(docs, 'PageHeader', 'agent-detail-page-header')['spec']['widgetData']['items']], [i['resourceRefId'] for i in named(docs, 'Flex', 'agent-detail-actions')['spec']['widgetData']['items']]),
+      (['agent-detail-actions'], ['agent-detail-ask-agentiko']))
 
 for f in failures:
     print(f'FAIL  {f}')

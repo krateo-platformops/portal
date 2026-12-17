@@ -24,6 +24,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.blueprints.detail.ask-agentiko
     intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:

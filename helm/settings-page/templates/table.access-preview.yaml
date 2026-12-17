@@ -32,25 +32,27 @@ spec:
     - valueKey: scope
       title: Scope
       titleKey: app.settings.preview-columns.scope
+      minWidth: 110
     - valueKey: allowed
       title: Access
       titleKey: app.settings.preview-columns.access
+      minWidth: 140
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
       ${ if (.available // false) then
           [ (.rows // [])[] | [
-            {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:(.capability // "")},
+            {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:(.capability // ""),stringValueKey:(.capabilityKey // "")},
             {valueKey:"scope",kind:"jsonSchemaType",type:"string",stringValue:(.scope // "")},
-            (if (.allowed // false) then {valueKey:"allowed",kind:"jsonSchemaType",type:"string",stringValue:"Allowed"}
-             else {valueKey:"allowed",kind:"tag",stringValue:"No access",color:"red"} end)
+            (if (.allowed // false) then {valueKey:"allowed",kind:"jsonSchemaType",type:"string",stringValue:"Allowed",stringValueKey:"app.settings.preview.allowed"}
+             else {valueKey:"allowed",kind:"tag",stringValue:"No access",stringValueKey:"app.settings.preview.no-access",color:"red"} end)
           ] ]
         else
           [ [
-            {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:"Preview unavailable — checking another account’s access needs a cluster-wide permission your account lacks"},
+            {valueKey:"capability",kind:"jsonSchemaType",type:"string",stringValue:"Preview unavailable: checking another account’s access needs a permission your account does not have.",stringValueKey:"app.settings.preview.unavailable"},
             {valueKey:"scope",kind:"jsonSchemaType",type:"string",stringValue:"—"},
-            {valueKey:"allowed",kind:"tag",stringValue:"Unavailable",color:"default"}
+            {valueKey:"allowed",kind:"tag",stringValue:"Unavailable",stringValueKey:"app.settings.preview.unavailable-tag",color:"default"}
           ] ]
         end }
   apiRef:
