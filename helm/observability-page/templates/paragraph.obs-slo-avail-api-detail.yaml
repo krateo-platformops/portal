@@ -12,6 +12,10 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ ([ (.availability // [])[] | select(.key == "snowplow") ][0] // {}).detail // "" }'
+  - forPath: textKey
+    expression: '${ ([ (.availability // [])[] | select(.key == "snowplow") ][0] // {}).detailKey }'
+  - forPath: textParams
+    expression: '${ ([ (.availability // [])[] | select(.key == "snowplow") ][0] // {}).detailParams }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

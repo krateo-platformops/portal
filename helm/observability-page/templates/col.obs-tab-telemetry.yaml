@@ -24,6 +24,7 @@ spec:
     - resourceRefId: obs-sec-logs-desc
     - resourceRefId: obs-tel-stats
     - resourceRefId: obs-tel-main
+    - resourceRefId: obs-tel-side
   resourcesRefs:
     items:
     - id: obs-sec-logs-desc
@@ -41,6 +42,12 @@ spec:
     - id: obs-tel-main
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-tel-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: obs-tel-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-tel-side
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET

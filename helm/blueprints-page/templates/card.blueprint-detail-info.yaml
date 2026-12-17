@@ -17,20 +17,42 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Details
-    titleKey: app.blueprints.detail.details-title
+    title: Versions
+    titleKey: app.blueprints.detail.versions-title
+    titleVariant: eyebrow
     extra: ""
     extraVariant: tag
     extraStatus: green
+    allowedResources:
+      - descriptions
+      - flexes
+      - paragraphs
     items:
       - resourceRefId: descriptions-blueprint-detail-info
   widgetDataTemplate:
-    - forPath: extra
-      expression: '${ if .updateAvailable then ("Update available → " + .latestVersion) elif (.latestVersion // "") != "" then "Up to date" else "" end }'
+    {{/* The update actions (BPD-2) under the rows, only for a caller who may update while the catalog lists a newer version. */}}
+    - forPath: items
+      expression: '${ [ { resourceRefId: "descriptions-blueprint-detail-info" } ] + (if (.updateAvailable // false) and (.may.update != false) then [ { resourceRefId: "blueprint-detail-update-actions" }, { resourceRefId: "blueprint-detail-update-note" } ] else [] end) }'
+    - forPath: extraKey
+      expression: '${ if (.definitionAlert // null) != null then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
+    - forPath: extraParams
+      expression: '${ { latest: (.latestVersion // "") } }'
     - forPath: extraStatus
       expression: '${ if .updateAvailable then "orange" else "green" end }'
   resourcesRefs:
     items:
+      - id: blueprint-detail-update-actions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-update-actions
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+      - id: blueprint-detail-update-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-update-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: descriptions-blueprint-detail-info
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: descriptions-blueprint-detail-info

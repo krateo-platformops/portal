@@ -19,7 +19,10 @@ spec:
   widgetData:
     grid:
       gutter: 12
-      column: 1
+      column: 2
+      xs: 1
+      sm: 1
+      md: 1
     split: false
     pagination:
       pageSize: 8
@@ -29,9 +32,13 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{description}'
+      descriptionKeyField: descriptionKey
       cardCta: Open composition
       cardCtaKey: app.observability.open.composition
       navigateTo: '{route}'
@@ -46,10 +53,6 @@ spec:
           pending: blue
           healthy: green
         default: gray
-      status:
-        icon: '{statusIcon}'
-        color: '{statusColor}'
-        tooltip: '{statusTooltip}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
