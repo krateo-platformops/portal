@@ -1,0 +1,24 @@
+{{/* Continue to Approve, at the right edge of the card's content: the only job of this Flex. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-continue-box
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    allowedResources:
+    - buttons
+    justify: flex-end
+    items:
+    - resourceRefId: blueprint-onboard-continue-approve
+  resourcesRefs:
+    items:
+    - id: blueprint-onboard-continue-approve
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-continue-approve
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

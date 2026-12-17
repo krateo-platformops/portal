@@ -1,0 +1,15 @@
+{{/* Under the update actions (BPD-2): what Update changes and what it does not. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-update-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Update changes the blueprint only; each composition still upgrades on its own.
+    textKey: app.blueprints.update.note
+    type: secondary
+  resourcesRefs:
+    items: []
