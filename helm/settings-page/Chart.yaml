@@ -31,7 +31,8 @@ annotations:
   krateo.io/requires-authn-crd-reason: "the User CRD of authn-crds 0.69.0 has spec.disabled; an older one prunes it when the patch is applied, so Disable would report success with no effect"
   krateo.io/requires-authn-reason: "patches spec.disabled on users.basic.authn.krateo.io (authn 0.69.0, authn#205); on an older authn-crd the field is pruned silently and Disable would report success with no effect; Disable sends the person's next sign-in a 403 UserDisabled, and sessions already issued stay valid until they expire"
   # 1.8.216 adds `optionLabels` to the Form widget (the Add user form's group choices).
-  krateo.io/requires-frontend-crd: ">= 1.8.219"
+  # 1.8.220 adds the Table column `sizeToContent` (the Users table's narrow columns; frontend #1350, after 1.8.219).
+  krateo.io/requires-frontend-crd: ">= 1.8.220"
   # The Alert `messageKey` (the registry test result alert) is in frontend-crds 1.8.215.
   # 1.8.191 is the frontend that ships the app.settings.* catalog entries (frontend PR feat/i18n-batch-a-catalog): the `*Key` siblings
   # this chart carries name them, and a frontend without them shows the English literal. It also draws a labelled `oneOf` whose options
@@ -39,6 +40,14 @@ annotations:
   # and custom each allow beside the choice; before it the same field is the Select of the titles and the descriptions are not shown.
   # No requires-frontend-crd change: the schema is a JSON string, not a CRD field.
   # The add-user admins confirmation reads app.settings.user-create.admin-confirm-* (frontend PR feat/set-2-admin-confirm-keys), in 1.8.214 or later.
+  # The Users table's Last sign-in column reads the audit record of the sign-in (portal#875, authn#203): a ClickHouse stage through
+  # clickhouse-portal-endpoint (krateo-observability creates it from 0.1.57) behind an `access` stage (snowplow 1.12.92, as the Dashboard's Tenants
+  # card). Applied to a RESTAction CRD older than that, the field is pruned and the gate never answers: the column stays empty.
+  krateo.io/requires-krateo-observability: ">= 0.1.57"
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "settings-users declares an access stage (spec.api[].access, snowplow 1.12.92) as the admin gate of the Last sign-in read; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so the gate never gets an answer and the column stays empty"
+  # The Last sign-in column header is app.settings.users-columns.last-signin (1.8.215); its "none in the last year" sentence is app.settings.users.last-signin-none (a later release: until then the English literal shows).
   # The Marketplace tab's catalog entries (app.settings.registries.*, app.settings.tabs.marketplace) are in frontend 1.8.215.
-  krateo.io/requires-frontend: ">= 1.8.219"
+  krateo.io/requires-frontend: ">= 1.8.220"
   krateo.io/requires-frontend-reason: "the Settings > Marketplace tab names its text by catalog key (app.settings.registries.*, frontend keys PR #1214) and its Remove asks the person to type the registry name (confirmation.typeToConfirm, frontend #1106); placeholder floor 1.8.214 until the release that carries the keys is tagged; the language card's intro chooses between two catalog sentences (app.settings.language.intro and app.settings.language.intro-shared, 1.8.206) by whether personal language choice is enabled; before it the key is missing and the English available-case literal shows whichever case applies; the reworded access, grant and user-form text (no SubjectAccessReview, Role or Secret names) is the catalog entries of 1.8.206; before it those show the old wording; the static on-screen text of this page is named by catalog key (app.settings.*); the catalog entries, which show it in the language the person picked, come with frontend 1.8.191; below it the page shows the English text. The Access grant's Capability preset is a labelled oneOf whose options each carry a description, drawn as radio cards that say what each preset allows before it is chosen (frontend 1.8.191, #977); before it the preset is a Select of the four names and the descriptions are not shown; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"

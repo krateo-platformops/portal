@@ -292,7 +292,7 @@ def main():
     se = steps['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
     its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
     check('steps: status per state', [i['status'] for i in its], ['finish'] * 5 + ['process', 'wait', 'wait'])
-    check('steps: who acts', [i['eyebrow'] for i in its][:2] + [its[4]['eyebrow']], ['Step 1 · You', 'Step 2 · The platform', 'Step 5 · You'])
+    check('steps: who acts', [(i['who'], i['whoKey']) for i in its][:2] + [(its[4]['who'], its[4]['whoKey'])], [('You', 'app.shared.steps.who-you'), ('The platform', 'app.shared.steps.who-platform'), ('You', 'app.shared.steps.who-you')])
     check('steps: an access step says what it was checked from', ('Checked from: you may get selfservicekrateoes in tenant-a' in its[1]['description'], its[1]['status']), (True, 'finish'))
     check('steps: checked from', 'Checked from: SelfserviceKrateo krateo-a in tenant-a' in its[4]['description'], True)
     check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)

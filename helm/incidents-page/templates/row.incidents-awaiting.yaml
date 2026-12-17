@@ -1,0 +1,32 @@
+{{/* The alerts firing with no incident ("Firing, not investigated"), full width, straight under the
+     figures and above the incidents. A row of its own so that it is simply not there when no alert is
+     waiting (a Row with no items renders nothing): only while there are some, or their read failed. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-awaiting-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: incidents-awaiting-card
+      size: 24
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.awaitingCount // 0) > 0 or (.alertsFailed // false) then [ { resourceRefId: "incidents-awaiting-card", size: 24 } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: incidents-awaiting-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-awaiting-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

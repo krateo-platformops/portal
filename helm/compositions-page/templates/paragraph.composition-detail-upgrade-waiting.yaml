@@ -1,0 +1,24 @@
+{{/* Why there is no Approve button yet: core-provider only acts on an approval once the blueprint's definition has settled (its status.observedGeneration equals its metadata.generation) and
+     its Ready is True. Until then the new version is still being prepared; with Ready=False the definition has a problem, and approving would do nothing. One sentence for each,
+     chosen by the page's `upgrade.definition`. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-waiting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The new version is still being prepared. You can approve it when the blueprint is ready.
+    textKey: app.compositions.upgrade.preparing
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.upgrade.definition // "") == "problem" then "app.compositions.upgrade.problem" else "app.compositions.upgrade.preparing" end }'
+  resourcesRefs:
+    items: []

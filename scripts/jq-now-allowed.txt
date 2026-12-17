@@ -11,6 +11,7 @@ Button/incident-rem-run-apply	unique	a unique name suffix (seconds) for the Inci
 Button/reviews-run-now	unique	a unique name suffix (seconds) for the manual review Job created on click (resourcesRefsTemplate); never shown as a time
 Form/request-new	unique	a unique name suffix (seconds) for the ticket CR; never shown
 LineChart/incidents-ttr	window	the weekly bucket axis ends this week; a series axis, not an age
+Table/obs-components	stamp	restartedAt annotation written to the Deployment when the row menu's Restart is confirmed; written, never read back as an age
 RESTAction/agents-cost	window	ClickHouse query range and bucket axis ending now
 RESTAction/agents-token-timeseries	window	ClickHouse query range and bucket axis ending now
 RESTAction/alert-signal	window	ClickHouse bucket axis for the last 24 hours, ending now
