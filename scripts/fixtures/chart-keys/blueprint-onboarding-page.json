@@ -113,6 +113,17 @@
       "title": "app.blueprint-onboarding.register.registered"
     },
     "Alert/blueprint-sandbox-failed": {
+      "description": [
+        "app.blueprint-onboarding.sandbox.alert-expired",
+        "app.blueprint-onboarding.sandbox.alert-failed",
+        "app.blueprint-onboarding.sandbox.alert-failed-late",
+        "app.blueprint-onboarding.sandbox.alert-install-only",
+        "app.blueprint-onboarding.sandbox.alert-queued",
+        "app.blueprint-onboarding.sandbox.alert-running",
+        "app.blueprint-onboarding.sandbox.alert-unavailable",
+        "app.blueprint-onboarding.sandbox.alert-unproven",
+        "app.blueprint-onboarding.sandbox.alert-unread"
+      ],
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
       "title": "app.blueprint-onboarding.sandbox.title"
     },
