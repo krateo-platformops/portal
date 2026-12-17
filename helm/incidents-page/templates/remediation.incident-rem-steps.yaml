@@ -32,7 +32,7 @@ spec:
     - flexes
     gap: small
     vertical: true
-    align: flex-start
+    align: stretch
     items:
     - resourceRefId: incident-rem-step-md-{{ $i }}
   {{- if eq $i 1 }}
@@ -40,7 +40,7 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "incident-rem-step-md-1" } ]
-        + (if (.canApplyAction // false) then [ { resourceRefId: "incident-rem-apply" } ]
+        + (if (.canApplyAction // false) then [ { resourceRefId: "incident-rem-apply-actions" } ]
              + (if (.applyStale // false) then [ { resourceRefId: "incident-rem-apply-stale" } ] else [] end)
            elif (.canApply // false) then [ { resourceRefId: "incident-rem-script-actions" } ] else [] end) }
   {{- end }}
@@ -59,11 +59,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
-    - id: incident-rem-apply
+    - id: incident-rem-apply-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-rem-apply
+      name: incident-rem-apply-actions
       namespace: {{ $.Values.namespace }}
-      resource: buttons
+      resource: flexes
       verb: GET
     - id: incident-rem-apply-stale
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -93,6 +93,10 @@ spec:
   widgetDataTemplate:
   - forPath: markdown
     expression: '${ ((.fixSteps // [])[{{ $i }}] // {}).md // "" }'
+  - forPath: markdownKey
+    expression: '${ ((.fixSteps // [])[{{ $i }}] // {}).mdKey // "" }'
+  - forPath: markdownParams
+    expression: '${ ((.fixSteps // [])[{{ $i }}] // {}).mdParams // {} }'
   resourcesRefs:
     items: []
 {{- end }}
@@ -117,6 +121,82 @@ spec:
   widgetDataTemplate:
   - forPath: markdown
     expression: '${ .applyStaleNotice // "" }'
+  resourcesRefs:
+    items: []
+---
+{{/* Apply and Copy fix side by side (the write as one action, INC-3): Apply is the step's primary. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-rem-apply-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: incident-rem-apply
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "incident-rem-apply" } ]
+        + (if (.canCopyFix // false) then [ { resourceRefId: "incident-rem-copy-fix" } ] else [] end) }
+  resourcesRefs:
+    items:
+    - id: incident-rem-apply
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-apply
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: incident-rem-copy-fix
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-copy-fix
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+---
+{{/* Copy fix: puts the fix on the clipboard, for a person who applies it somewhere this page cannot reach or
+     who may not change the target (a refused Apply points here). Nothing is sent to the server. The text is
+     the apply script, or the one write the analysis proposed, as JSON (incident-detail .copyFixText). It
+     needs the `copy` action of the frontend (FE-D5); a secondary button, so Apply stays the step's one primary. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-rem-copy-fix
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy fix
+    labelKey: app.incidents.remediation.copy-fix
+    icon: fa-copy
+    type: default
+    size: middle
+    clickActionId: copy-fix
+    actions:
+      copy:
+        - id: copy-fix
+          type: copy
+          text: ''
+          successMessage: Fix copied
+          successMessageKey: app.incidents.remediation.copied
+  widgetDataTemplate:
+    - forPath: actions.copy[0].text
+      expression: '${ .copyFixText // "" }'
   resourcesRefs:
     items: []
 ---
@@ -145,9 +225,16 @@ spec:
     - forPath: items
       expression: >-
         ${ (if (.canRunApply // false) then [ { resourceRefId: "incident-rem-run-apply" } ] else [] end)
-        + [ { resourceRefId: "incident-rem-applied" } ] }
+        + [ { resourceRefId: "incident-rem-applied" } ]
+        + (if (.canCopyFix // false) then [ { resourceRefId: "incident-rem-copy-fix" } ] else [] end) }
   resourcesRefs:
     items:
+    - id: incident-rem-copy-fix
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-copy-fix
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: incident-rem-run-apply
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-rem-run-apply
@@ -334,7 +421,9 @@ spec:
         | ("apply-target-" + (($a.verb // "PATCH") | ascii_downcase)) as $t
         | { rest: [ { id: "apply", type: "rest", resourceRefId: $t, headers: [],
                       loading: { display: true },
-                      errorMessage: ("Could not apply the fix to " + ($a.resource // "the target") + ". If you were refused (forbidden): the platform admin role does not cover writes to arbitrary resource kinds, so this fix must be applied by someone with rights on that kind. Otherwise the object may be gone or have changed: reload the incident."),
+                      errorMessage: ("The fix was not applied to " + ($a.resource // "the target") + ". You may not be allowed to change it: ask someone who is, or apply the fix yourself. If you are, reload the incident: the object may have changed."),
+                      errorMessageKey: "app.incidents.apply.refused",
+                      errorMessageParams: { resource: ($a.resource // "the target") },
                       ops: [ ({ resourceRefId: $t } + (if ($a.verb // "") == "DELETE" then {} else { payload: ($a.payload // {}) } end)),
                              { resourceRefId: "apply-mark-incident", payload: { spec: { applied: true } } } ] } ] } }
   resourcesRefs:

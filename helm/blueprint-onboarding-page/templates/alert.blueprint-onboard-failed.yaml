@@ -23,6 +23,6 @@ spec:
   - forPath: description
     expression: '${ .failure.summary // "" }'
   - forPath: rows
-    expression: '${ if (.failure.detail // "") != "" then [ { label: "Details", value: .failure.detail } ] else [] end }'
+    expression: '${ if (.failure.detail // "") != "" then [ .failure.detail ] else [] end }'
   resourcesRefs:
     items: []

@@ -2,6 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "properties": {
+    "docsNamespace": {
+      "description": "The namespace of the ConfigMap `portal-docs-links` (the portal's release namespace), whose key `builderGuideUrl` the Blueprint Builder's first-use state links when it starts with http:// or https://. Must match the portal chart's release namespace. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "docsNamespace",
+      "type": "string"
+    },
     "marketplace": {
       "description": "Where these pages read the blueprint/operator catalog, read in the release namespace. MUST match the portal chart's marketplace.source.",
       "properties": {
@@ -50,6 +56,12 @@
       },
       "title": "readerGroups",
       "type": "array"
+    },
+    "recordsNamespace": {
+      "description": "The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), which the Blueprint Builder hub reads to say which registered blueprints were approved here. Must match the portal chart's `onboarding.recordsNamespace`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "recordsNamespace",
+      "type": "string"
     }
   },
   "type": "object"

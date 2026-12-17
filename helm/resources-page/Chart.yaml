@@ -20,11 +20,9 @@ annotations:
   krateoSupportedVersion: ">= 2.5.1"
   # The first frontend-crds that admits what this chart ships: the `<field>Key` fields of the widgets that carry the page's text (frontend 1.8.133).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.133"
+  krateo.io/requires-frontend-crd: ">= 1.8.215"
   # And, from 1.8.133, the `<field>Key` siblings that name the page's static text by catalog key: the first frontend-crds that declares
   # the Key field of every widget this chart keys (checked tag by tag against the published CRDs).
-  # PLACEHOLDER, to be set to the frontend release that ships the app.resources.* catalog entries (frontend PR
-  # feat/i18n-batch-a-catalog): the `*Key` siblings this chart now carries name them, and a frontend without them shows the
-  # English literal. 1.8.191 is a placeholder at the time of writing, not a confirmed tag.
-  krateo.io/requires-frontend: ">= 1.8.213"
-  krateo.io/requires-frontend-reason: "the confirmation dialogs of this page are worded by catalog key (frontend 1.8.213 carries their entries); the static on-screen text of this page is named by catalog key (app.resources.*); the catalog entries, which show it in the language the person picked, come with frontend 1.8.191; below it the page shows the English text"
+  # The frontend release that carries the app.resources.* catalog entries this chart names (the header subtitle and the owners link are first in 1.8.216).
+  krateo.io/requires-frontend: ">= 1.8.218"
+  krateo.io/requires-frontend-reason: "the header subtitle is a catalog message with the namespace as a link (PageHeader subtitleLinks, subtitleKey and subtitleParams) and the owners row has a link (Listy linkText), both first in frontend 1.8.215; the failure states and the disabled Ask button use Result subTitleParams and Button disabledReason (frontend 1.8.214); the confirmation dialogs of this page are worded by catalog key (frontend 1.8.213 carries their entries); the static on-screen text of this page is named by catalog key (app.resources.*); the catalog entries, which show it in the language the person picked (the header subtitle and the owners link among them), come with frontend 1.8.216; below it the page shows the English text"

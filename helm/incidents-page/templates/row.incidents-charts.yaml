@@ -1,0 +1,54 @@
+{{/* One row of cards under the incidents: the incidents by state (only while more than one state has
+     incidents: with one, the Open tile already says it), opened vs resolved, and the median time to resolve
+     per week. A week with nothing resolved has no median, so while there is none that chart is left out
+     (not drawn empty). The cards share the row equally and are the same height: three in thirds, two in
+     halves, one across; four-across from 1600px is not used now that the alerts card is its own row. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-charts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    alignment: stretch
+    items:
+    - resourceRefId: incidents-by-state-card
+      size: 12
+  widgetDataTemplate:
+  - forPath: items
+    expression: >-
+      ${ ((if ((.byState // []) | length) > 1 then [ "incidents-by-state-card" ] else [] end)
+          + [ "incidents-trend-card" ]
+          + (if (.hasTtrWeeks // false) then [ "incidents-ttr-card" ] else [] end)) as $ids
+         | ($ids | length) as $n
+         | [ $ids[] | { resourceRefId: ., xs: 24,
+             size: (if $n == 3 then 8 elif $n == 2 then 12 else 24 end),
+             lg: (if $n == 3 then 8 elif $n == 2 then 12 else 24 end) } ] }
+  resourcesRefs:
+    items:
+    - id: incidents-by-state-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-by-state-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: incidents-trend-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-trend-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: incidents-ttr-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-ttr-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

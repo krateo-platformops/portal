@@ -91,16 +91,38 @@ spec:
                              (if $spans > 0 then ($spans | tostring) + (if $spans == 1 then " span" else " spans" end) else empty end) ]
                            | join(" · ") | . + " in the last hour"),
              group: "Services with telemetry in the last hour" } ]) as $whereOptions
+    # THE FORM, in the order a person answers it (name, what to watch, the condition, where it is created), as the raw JSON STRING
+    # the Form reads in authoring order (stringSchema: gojq sorts the keys of an object, so each property is written one by one). Each
+    # visible field has its own catalog title and one short help (`<field>Key` beside the English literal): the CRD's own technical
+    # description is not shown. The types, the enums and the defaults stay the CRD's; a CRD that lacks a field only loses that field.
+    # What a log alert counts (`where`) and what a metric alert follows (the metric and how its points combine) show by the first answer
+    # (the form's displayingDependencies); the comparison words and the severity names are the form's optionLabels.
+    # Left to the YAML (the Manifest tab, or an edit): ratio, labels, groupBy, a value read from rows, a range's upper bound.
+    | ($spec.properties // {}) as $cp
+    | def txt($tk; $t; $dk; $d): { title: $t, titleKey: $tk, description: $d, descriptionKey: $dk };
+      def pick($k; $o): if $cp[$k] == null then empty else [ $k, (($cp[$k] | del(.description, .title, .minimum, .exclusiveMinimum)) + $o) ] end;
+    ([ [ "__alert_name__", ({ type: "string" } + txt("app.alerts.create.name-title"; "Name"; "app.alerts.create.name-help"; "Lowercase letters, numbers and dashes. It cannot be changed later.")) ],
+         [ "__watch__", ({ type: "string", enum: [ "logs", "metric" ], default: "logs" } + txt("app.alerts.create.watch-title"; "What to watch"; "app.alerts.create.watch-help"; "Count the log lines that match a condition, or follow a metric.")) ],
+         pick("where"; txt("app.alerts.create.where-title"; "Which log lines"; "app.alerts.create.where-help"; "A condition on the log lines to count, for example a service. Pick one below or write it.")),
+         [ "__metric_name__", ({ type: "string" } + txt("app.alerts.create.metric-title"; "Metric"; "app.alerts.create.metric-help"; "The metric this alert follows.")) ],
+         pick("aggregation"; txt("app.alerts.create.aggregation-title"; "How the points combine"; "app.alerts.create.aggregation-help"; "How the points of the interval become one number.")),
+         pick("thresholdType"; (txt("app.alerts.create.condition-title"; "Fires when the value is"; "app.alerts.create.condition-help"; "How the number is compared.") + { enum: ((["above", "above_exclusive", "below", "below_or_equal", "equal", "not_equal"] | map(select(. as $v | ($cp.thresholdType.enum // []) | index($v)))) | if length == 0 then [ "above" ] else . end) })),
+         pick("threshold"; txt("app.alerts.create.threshold-title"; "Number"; "app.alerts.create.threshold-help"; "The number that triggers the alert.")),
+         pick("interval"; txt("app.alerts.create.interval-title"; "Over"; "app.alerts.create.interval-help"; "The window each check looks at.")),
+         [ "__alert_namespace__", ({ type: "string", enum: $nsOpts, default: $nsDefault } + txt("app.alerts.create.namespace-title"; "Namespace"; "app.alerts.create.namespace-help"; "Where the alert is created. Only namespaces you can create alerts in are listed.")) ],
+         pick("displayName"; txt("app.alerts.create.display-name-title"; "Display name"; "app.alerts.create.display-name-help"; "The name shown in the portal. Empty: the name above.")),
+         pick("description"; txt("app.alerts.create.description-title"; "Description"; "app.alerts.create.description-help"; "One sentence saying what the alert catches.")),
+         pick("severity"; txt("app.alerts.create.severity-title"; "Severity"; "app.alerts.create.severity-help"; "How serious it is when it fires.")),
+         pick("consecutiveWindows"; txt("app.alerts.create.windows-title"; "Checks in a row"; "app.alerts.create.windows-help"; "Fire only after the condition held this many checks in a row. Empty: one.")),
+         pick("runbook"; txt("app.alerts.create.runbook-title"; "Runbook"; "app.alerts.create.runbook-help"; "What to check when it fires, in Markdown.")) ]) as $ordered
+    | (["__alert_name__", "__watch__", "where", "__metric_name__", "aggregation", "thresholdType", "threshold", "interval", "__alert_namespace__"] | map(select(. as $k | $ordered | any(.[0] == $k)))) as $required
+    | ("{\"type\":\"object\",\"required\":" + ($required | tojson) + ",\"properties\":{" + ($ordered | map((.[0] | tojson) + ":" + (.[1] | tojson)) | join(",")) + "}}") as $stringSchema
     | {
         suggestions: (if ($whereOptions | length) > 0 then [ { name: "where", options: $whereOptions } ] else [] end),
-        schemaSpec: (($spec // { type: "object", properties: {} })
-          | .properties = ({
-              __alert_name__:      { type: "string", title: "Name", description: "Lowercase letters, numbers and dashes. It cannot be changed once the alert is created." },
-              __alert_namespace__: { type: "string", title: "Namespace", description: "Where the alert is created. Only namespaces you can create alerts in are listed.", enum: $nsOpts, default: $nsDefault }
-            } + (.properties // {}))
-          | .required = (["__alert_name__", "__alert_namespace__"] + (.required // []))),
-        propertiesToHide: [],
-        initialValues: { __owner: $draftKey },
+        stringSchema: $stringSchema,
+        # A service picked on the empty list ("/alerts/new?service=<name>") fills the log condition with its predicate, the same one the
+        # form offers for it (a name a SQL string literal cannot hold as it is, or none, fills nothing).
+        initialValues: ({ __owner: $draftKey } + (if ((.service // "") | test("^[A-Za-z0-9._/:-]+$")) then { where: ("ServiceName = '" + .service + "'") } else {} end)),
         apiVersion: "observability.krateo.io/v1alpha1",
         kind: "Alert",
         resource: "alerts",

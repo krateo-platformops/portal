@@ -13,18 +13,36 @@ spec:
        page-reviews); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   apiRef:
-    name: platform-reviews
+    name: review-run-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Platform review
+    title: Platform review status
+    description: The latest nightly review may be missing, running or incomplete. Ask a platform administrator, or Ask Agentiko, if the proposals below look out of date.
     type: info
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ .banner.title // "Platform review" }'
-    - forPath: description
-      expression: '${ .banner.description // "" }'
     - forPath: type
       expression: '${ .banner.type // "info" }'
+    {{/* The sentences are named by catalog key, so each reader gets them in their language, with the
+         page's own values as params. platform-reviews also returns the English sentence
+         (.banner.title, .banner.description) for its other readers. One literal per key (lint-chart-keys). */}}
+    - forPath: titleKey
+      expression: >-
+        ${ { "notinstalled": "app.reviews.banner-notinstalled.title", "denied": "app.reviews.banner-denied.title",
+             "norun": "app.reviews.banner-norun.title", "norun-ask": "app.reviews.banner-norun.title",
+             "running": "app.reviews.banner-running.title", "running-step": "app.reviews.banner-running.title",
+             "failed": "app.reviews.banner-failed.title", "partial": "app.reviews.banner-partial.title" }[.banner.kind // ""] // "" }
+    - forPath: titleParams
+      expression: '${ .banner.params // {} }'
+    - forPath: descriptionKey
+      expression: >-
+        ${ { "notinstalled": "app.reviews.banner-notinstalled.body", "denied": "app.reviews.banner-denied.body",
+             "norun": "app.reviews.banner-norun.body", "norun-ask": "app.reviews.banner-norun-ask.body",
+             "running": "app.reviews.banner-running.body", "running-step": "app.reviews.banner-running-step.body",
+             "failed": "app.reviews.banner-failed.body", "partial": "app.reviews.banner-partial.body" }[.banner.kind // ""] // "" }
+    - forPath: descriptionParams
+      expression: '${ .banner.params // {} }'
+    - forPath: details
+      expression: '${ .banner.details // "" }'
   resourcesRefs:
     items: []

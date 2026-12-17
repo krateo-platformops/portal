@@ -26,6 +26,8 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
+      secondaryTextParamsField: labelParams
       subPrimaryText: '{meta}'
       subPrimaryTextKeyField: metaKey
       subPrimaryTextParamsField: metaParams

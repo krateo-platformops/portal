@@ -1,0 +1,27 @@
+{{/* Settings > Users: one line above the table saying what the list could NOT read. The RESTAction degrades
+     with continueOnError, so a denied or absent read used to leave a shorter table with no word about it. The
+     line is only SHOWN when a read failed (flex.settings-users-unread-slot), so it never sits empty. The key is
+     chosen by the RESTAction's flags; the literal beside it is the fallback and is not a forPath. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-users-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext: [username, groups]
+  apiRef:
+    name: settings-users
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: "The list may be incomplete."
+    type: warning
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: >
+        ${ if (.unreadUsers // false) and (.unreadGrants // false) then "app.settings.users.unread-both"
+           elif (.unreadUsers // false) then "app.settings.users.unread-accounts"
+           else "app.settings.users.unread-grants" end }
+  resourcesRefs:
+    items: []

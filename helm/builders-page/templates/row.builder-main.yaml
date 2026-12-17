@@ -1,7 +1,44 @@
 {{/* A builder dashboard's body: what it built on the left two thirds, the charts on the right third
-     (row.compositions-main). At narrow widths both take the full width and the charts go below. */}}
+     (row.compositions-main). At narrow widths both take the full width and the charts go below.
+     THE BLUEPRINT BUILDER IS LAID OUT IN BANDS instead: what it built across the full width (its Full list is a wide table, and a
+     two-thirds column left the third beside it empty below the rows), then the charts side by side in one row of four (three while
+     nothing waits; two per row at medium widths, one on a phone), then the notes on what makes a good blueprint across the full
+     width. The other two builders keep the two-column body. */}}
 {{- range $key, $b := include "builders.overviews" . | fromYaml }}
 ---
+{{- if eq $key "blueprint" }}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ $key }}-builder-main
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
+  widgetData:
+    allowedResources:
+    - cards
+    alignment: top
+    items:
+    - resourceRefId: {{ $key }}-builder-list-card
+      size: 24
+  widgetDataTemplate:
+  - forPath: items
+    expression: >-
+      ${ [ { resourceRefId: "{{ $key }}-builder-list-card", size: 24 } ]
+         + (if (.counts.all // 0) == 0 then []
+            else ([ "by-state", "trend", "ttm" ] + (if ((.waiting // []) | length) > 0 then [ "waiting" ] else [] end)) as $cards
+              | ($cards | length) as $n
+              | [ $cards[] | { resourceRefId: ("{{ $key }}-builder-" + . + "-card"), size: (24 / $n | floor), md: 12, xs: 24 } ] end)
+         + [ { resourceRefId: "{{ $key }}-builder-good-card", size: 24 } ] }
+  resourcesRefs:
+    items:
+    {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-list-card" $key) "resource" "cards") | nindent 4 }}
+    {{- range $card := list "by-state" "trend" "ttm" "waiting" "good" }}
+    {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-%s-card" $key $card) "resource" "cards") | nindent 4 }}
+    {{- end }}
+{{- else }}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -29,4 +66,5 @@ spec:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-list-card" $key) "resource" "cards") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-side" $key) "resource" "flexes") | nindent 4 }}
+{{- end }}
 {{- end }}

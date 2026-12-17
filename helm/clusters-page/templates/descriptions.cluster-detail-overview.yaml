@@ -24,6 +24,6 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ .overview[]? | { label, value } + (if (.format // "") != "" then { format } else {} end) ] }'
+      expression: '${ [ .overview[]? | { label, value } + (if (.labelKey // "") != "" then { labelKey } else {} end) + (if (.valueKey // "") != "" then { valueKey, valueParams: (.valueParams // {}) } else {} end) + (if (.format // "") != "" then { format } else {} end) ] }'
   resourcesRefs:
     items: []

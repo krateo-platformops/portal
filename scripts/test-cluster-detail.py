@@ -246,6 +246,11 @@ def down_fleet(reason=None, msg=DISCOVERY):
 KEBAB = {'CredentialsUnreadable': 'credentials-unreadable', 'AuthFailed': 'auth-failed', 'Unreachable': 'unreachable'}
 
 
+def lines(notice):
+    """A notice's lines: its paragraphs' English (catalog messages) when it has them, else its description."""
+    return [p['text'] for p in notice['paragraphs']] if 'paragraphs' in notice else notice['description']
+
+
 def check_each_reason(chart):
     f = []
     cases = [
@@ -263,6 +268,8 @@ def check_each_reason(chart):
         expect(f, f'{reason}: the message is the detail, verbatim', dx['details'], msg)
         expect(f, f'{reason}: the reason is the tag', dx['tag'], reason)
         expect(f, f'{reason}: steps', len(dx['rows']) >= 2, True)
+        expect(f, f'{reason}: every step names a catalog key of the app.clusters.step.* group',
+               all(r['textKey'].startswith('app.clusters.step.') for r in dx['rowItems']), True)
         expect(f, f'{reason}: the stale line is in the text', '3 compositions on this cluster show the status copied before it went down; it may be out of date.' in dx['description'], True)
         expect(f, f'{reason}: the cause', out['cause'], reason)
         al = widget_data(chart, 'Alert', 'cluster-detail-diagnosis', out, ex(), f'diagnosis ({reason})')
@@ -280,6 +287,10 @@ def check_each_reason(chart):
     expect(f, 'CredentialsUnreadable names the Secret, namespace and key the target holds',
            ('team-secrets/my-kc' in out['diagnosis']['description'], any('kc.yaml' in r for r in out['diagnosis']['rows']),
             any('team-secrets' in r for r in out['diagnosis']['rows'])), (True, True, True))
+    expect(f, 'the keyed steps carry the same Secret namespace and key as their English text',
+           [(r['textKey'], r.get('textParams')) for r in out['diagnosis']['rowItems']],
+           [('app.clusters.step.secret-exists', {'namespace': 'team-secrets'}), ('app.clusters.step.key-holds-kubeconfig', {'key': 'kc.yaml'}),
+            ('app.clusters.step.externalsecret-ready', {})])
     # VersionTooOld: Ready False on a HEALTHY connection, a warning, not an error.
     t = [target('lab-35', 'Healthy', 'v1.35.5', probed_ago=30, reason='VersionTooOld', msg='Kubernetes v1.35.5 is below 1.36')]
     out, _ = run(chart, t, name='lab-35')
@@ -345,20 +356,23 @@ def check_the_diagnosis_carries_its_buttons(chart):
 
 
 def check_unmet_prerequisites_say_where_to_fix_them(chart):
-    """CLU-1: an unmet prerequisite says where it is fixed, under the fact. Met and unknown ones say nothing more."""
+    """CLU-1: an unmet prerequisite says where it is fixed in the SAME sentence as the fact (one unmet-* message per reason). Met and unknown ones say no more."""
     f = []
     out, _ = run(chart, [target('lab-35', 'Down', 'v1.35.1', msg=DISCOVERY, reason='Unreachable')], name='lab-35')
     by = {p['label']: p for p in out['prerequisites']}
-    expect(f, 'the version is the cluster\'s: nothing to change on the page',
-           by['Kubernetes 1.36 or later']['fix'], 'Upgrade the cluster; there is nothing to change on this page.')
-    expect(f, 'the API server is the cluster side', by['API server reachable']['fix'].startswith('Fix it on the cluster side'), True)
-    expect(f, 'the text under the fact carries the fix', by['API server reachable']['detailFull'],
-           by['API server reachable']['detail'] + '. ' + by['API server reachable']['fix'])
-    expect(f, 'an unknown prerequisite says nothing more', (by['Credential readable and accepted']['state'], by['Credential readable and accepted']['fix'],
-                                                             by['Credential readable and accepted']['detailFull'] == by['Credential readable and accepted']['detail']), ('unknown', '', True))
+    v = by['Kubernetes 1.36 or later']
+    expect(f, 'the version is the cluster\'s: the fact, then nothing to change on the page as the fix',
+           (v['detail'], v['detailKey'], v['detailParams'], v['fix'], v['fixKey']),
+           ('v1.35.1 is below 1.36', 'app.clusters.prereq.detail-version-below', {'version': 'v1.35.1', 'floor': '1.36'},
+            'Upgrade the cluster; there is nothing to change on this page.', 'app.clusters.prereq.fix-version'))
+    a = by['API server reachable']
+    expect(f, 'the API server is the cluster side: the fact, then the fix', (a['detailKey'], a['fixKey'], 'cluster side' in a['fix']), ('app.clusters.prereq.detail-api-none', 'app.clusters.prereq.fix-api', True))
+    expect(f, 'an unknown prerequisite says nothing more', (by['Credential readable and accepted']['state'], by['Credential readable and accepted']['detailKey'], by['Credential readable and accepted']['fix']),
+           ('unknown', 'app.clusters.prereq.detail-cred-unknown', ''))
     out, _ = run(chart, *down_fleet(reason='CredentialsUnreadable', msg=CREDENTIALS))
     by = {p['label']: p for p in out['prerequisites']}
-    expect(f, 'an unusable credential points at Edit credentials', 'Edit credentials' in by['Credential readable and accepted']['fix'], True)
+    c = by['Credential readable and accepted']
+    expect(f, 'an unusable credential points at Edit credentials', ('Edit credentials' in c['fix'], c['detailKey'], c['fixKey']), (True, 'app.clusters.prereq.detail-cred-unusable', 'app.clusters.prereq.fix-credential'))
     out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
     expect(f, 'a healthy cluster has no fix to say', [p['fix'] for p in out['prerequisites']], ['', '', '', '', ''])
     lst = widget_data(chart, 'Listy', 'cluster-detail-prereqs', out, ex(name='prod-eu'), 'prerequisites')
@@ -366,6 +380,7 @@ def check_unmet_prerequisites_say_where_to_fix_them(chart):
     expect(f, 'every slot is keyed per row (frontend A10)', (it['primaryTextKeyField'], it['subPrimaryTextKeyField'], it['subPrimaryTextParamsField'], it['descriptionKeyField'], it['secondaryTextKeyField']), ('labelKey', 'detailKey', 'detailParams', 'fixKey', 'stateKey'))
     expect(f, 'every row carries its keys and values', [(p['labelKey'], p['detailKey'], p['stateKey']) for p in out['prerequisites']][:2], [('app.clusters.prereq.label-version', 'app.clusters.prereq.detail-version-value', 'app.clusters.prereq.state-met'), ('app.clusters.prereq.label-api', 'app.clusters.prereq.detail-api-answered', 'app.clusters.prereq.state-met')])
     expect(f, 'the row shows the text with the fix', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['subPrimaryText'], '{detail}')
+    expect(f, 'the label takes its params', chart.get('Listy', 'cluster-detail-prereqs')['spec']['widgetData']['itemTemplate']['primaryTextParamsField'], 'labelParams')
     return f
 
 
@@ -596,7 +611,7 @@ def check_a_healthy_cluster_has_nothing_to_diagnose(chart):
            [('w1', 'Ready', 'green'), ('w2', 'NotReady', 'red'), ('w3', 'Creating', 'blue'), ('w4', 'Unknown', 'gray'), ('w5', 'Paused', 'slate')])
     expect(f, 'no stale tag on a healthy cluster', out['stale'], False)
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out, ex(name='prod-eu'), 'compositions card (healthy)')
-    expect(f, 'card: no tag, a count line', (card['extra'], card['headerLeft']), ('', '5 compositions, read from this platform as you.'))
+    expect(f, 'card: no tag, a count line (a message with the count)', (card['extraKey'], card['headerLeftKey'], card['headerLeftParams']['count']), ('', 'app.clusters.detail.compositions-head-count', 5))
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (healthy)')
     expect(f, 'page: no diagnosis', ids(page['items']), ['cluster-detail-page-header', 'cluster-detail-top', 'cluster-detail-blueprints-card',
                                                          'cluster-detail-compositions-card'])
@@ -649,7 +664,7 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     expect(f, 'the list links each blueprint', lst['itemTemplate']['navigateTo'], '/blueprints/{namespace}/{name}')
     expect(f, 'the list colours the tag red', lst['itemTemplate']['color']['map']['ChartUnreachable'], 'red')
     al = widget_data(chart, 'Alert', 'cluster-detail-chart-alert', out, ex(name='prod-eu'), 'chart alert')
-    expect(f, 'chart Alert', (al['type'], al['title']), ('error', 'The chart is not reachable from prod-eu'))
+    expect(f, 'chart Alert', (al['type'], al['titleKey'], al['titleParams']), ('error', 'app.clusters.alert.chart-title', {'name': 'prod-eu'}))
     # AuthnUnreachable on a composition of this cluster.
     an = out['authnAlert']
     expect(f, 'AuthnUnreachable: a warning that names the composition', (an['show'], an['type'], an['rows'][-1]), (True, 'warning', 'Affected: a1.'))
@@ -714,7 +729,6 @@ def check_retire_vs_projected_credentials(chart):
            ['krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)', 'krateo-system/pull-b (used by blueprint krateo-system/gamma)',
             'Move or delete these blueprints first, then retire.'])
     expect(f, 'live: no "as of the last check", the cluster is reachable', 'last check' in json.dumps(d), False)
-    expect(f, 'live: no field to type into', r['schema'], {'type': 'object', 'properties': {}})
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex(name='prod-eu'), 'retire form (live copies)')
     expect(f, 'live: the primary is disabled', form['submitDisabled'], True)
     expect(f, 'live: the empty-cluster "Retiring removes it" notice is not shown', [n['title'] for n in r['notices'] if 'no blueprints' in n['title']], [])
@@ -754,7 +768,6 @@ def check_retire_vs_projected_credentials(chart):
     r = out['retire']
     expect(f, 'abandoned: said plainly, with the reason, and not blocked', (r['blocked'], r['notices'][0]['title'], 'Reason given: the cluster is gone for good' in r['notices'][0]['description'][0]),
            (False, 'Credential copies were left on the cluster on purpose', True))
-    expect(f, 'abandoned: the typed-name field is still there', r['schema'].get('required'), ['confirm'])
     t = [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, pc_reason='ProjectedCredentialsAbandoned', abandon='')]
     out, _ = run(chart, t, [], {}, name='prod-eu')
     expect(f, 'abandoned with no reason given: still said, no empty "Reason given"', 'Reason given' in json.dumps(out['retire']['notices']), False)
@@ -778,7 +791,7 @@ def check_a_target_being_deleted(chart):
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (terminating)')
     expect(f, 'terminating: the page carries the alert under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-retiring-alert'])
     al = widget_data(chart, 'Alert', 'cluster-detail-retiring-alert', out, ex(name='prod-eu'), 'retiring alert')
-    expect(f, 'terminating: the Alert', (al['type'], al['title']), ('warning', 'Retiring: waiting for credential copies to be removed'))
+    expect(f, 'terminating: the Alert', (al['type'], al['titleKey']), ('warning', 'app.clusters.alert.retiring-finalizing-title'))
     acts = widget_data(chart, 'Flex', 'cluster-detail-actions', out, ex(name='prod-eu'), 'actions (terminating)')
     expect(f, 'terminating: the actions row offers neither', ids(acts['items']), [i for i in ids(acts['items']) if i not in ('cluster-detail-edit', 'cluster-detail-more')])
     # a target that is not being deleted carries no alert, and keeps its controls
@@ -803,9 +816,8 @@ def check_compositions_come_from_the_hub(chart):
     out, dialled = run(chart, targets, cds, comps)
     expect(f, 'on a Down cluster the card is tagged, with no time', out['stale'], True)
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out, ex(), 'compositions card (Down)')
-    expect(f, 'card: the tag and the line', (card['extra'], card['extraVariant'], card['extraStatus'], card['headerLeft']),
-           ('status may be stale', 'tag', 'gold', '3 compositions, read from this platform as you.'))
-    expect(f, 'the tag carries no time', re.search(r'\d', card['extra']) is None, True)
+    expect(f, 'card: the tag and the line, as messages', (card['extraKey'], card['extraVariant'], card['extraStatus'], card['headerLeftKey'], card['headerLeftParams']['count']),
+           ('app.clusters.detail.stale-tag', 'tag', 'gold', 'app.clusters.detail.compositions-head-count', 3))
     expect(f, 'statuses read Unknown, newest first', [(c['name'], c['readyLabel'], c['readyColor']) for c in out['compositions']],
            [('fireworks-eu', 'Unknown', 'gray'), ('ledger-prod', 'Unknown', 'gray'), ('checkout-prod', 'Unknown', 'gray')])
     tbl = widget_data(chart, 'Table', 'cluster-detail-compositions', out, ex(), 'compositions table')
@@ -899,7 +911,7 @@ def check_two_same_named_clusters(chart):
     hdr = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', c, ex('other', 'prod'), 'header (not found)')
     acts = widget_data(chart, 'Flex', 'cluster-detail-actions', c, ex('other', 'prod'), 'header actions (not found)')
     expect(f, 'not found: the header has Ask only, no Edit, no menu', (ids(hdr['items']), ids(acts['items'])), (['cluster-detail-actions'], ['cluster-detail-ask-agentiko']))
-    expect(f, 'not found: a gray NotFound pill', hdr['tags'], [{'label': 'NotFound', 'color': 'gray'}])
+    expect(f, 'not found: a gray NotFound pill', hdr['tags'], [{'label': 'NotFound', 'color': 'gray', 'labelKey': 'app.clusters.pill.not-found'}])
     # A failed read is not "no such cluster".
     out, _ = resolve(chart, {'targets': Err(UNAVAILABLE_503), 'compdefs': [], 'mayPatch': SAR_YES, 'mayDelete': SAR_YES}, ex())
     expect(f, 'a failed read says so', (out['found'], out['missing']['status'], out['missing']['title']), (False, 'error', 'The cluster could not be read.'))
@@ -919,18 +931,17 @@ def check_retire_in_use(chart):
     r = out['retire']
     expect(f, 'in use: blocked', (r['blocked'], r['title']), (True, 'Retire prod-us'))
     expect(f, 'one warning notice, with the impact list', [(n['type'], n['title']) for n in r['notices']], [('warning', 'prod-us is still in use')])
-    expect(f, 'the impact: counts and the first two names, then +N', r['notices'][0]['description'],
+    expect(f, 'the impact: counts and the first two names, then +N', lines(r['notices'][0]),
            ['Move or remove these first. Nothing is deleted from this dialog.',
             '4 blueprints: payments-api, fireworks-app, +2',
-            r['notices'][0]['description'][2],
+            lines(r['notices'][0])[2],
             'This is what your role can see; it may not list everything.'])
-    expect(f, 'compositions line names a count and names', r['notices'][0]['description'][2].startswith('4 compositions: '), True)
-    expect(f, 'in use: no field to type into', r['schema'], {'type': 'object', 'properties': {}})
+    expect(f, 'compositions line names a count and names', lines(r['notices'][0])[2].startswith('4 compositions: '), True)
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex(), 'retire form (in use)')
     expect(f, 'form: the primary is disabled, and says Retire cluster', (form['submitDisabled'], form['buttonConfig']['primary']['label']), (True, 'Retire cluster'))
     expect(f, 'form: the notice is the impact', [n['title'] for n in form['notices']], ['prod-us is still in use'])
-    expect(f, 'form: no help for a field that is not there', form['fieldHelp'], [])
-    expect(f, 'form: the title', form['title'], 'Retire prod-us')
+    expect(f, 'form: while Retire is refused the primary is disabled whatever is typed', form['submitDisabled'], True)
+    expect(f, 'form: the title is a message with the name', (form['titleKey'], form['titleParams']), ('app.clusters.retire.title', {'name': 'prod-us'}))
     # Even a Down cluster with blueprints but no compositions is in use.
     out, _ = run(chart, targets, [cd('only-bp', 'prod-us', 'Down', kind='Api')], {})
     expect(f, 'a blueprint alone is use', out['retire']['blocked'], True)
@@ -949,21 +960,11 @@ def check_retire_empty(chart):
     expect(f, 'an info notice, and the Secret is left alone', [(n['type'], n['title']) for n in r['notices']],
            [('info', 'edge-milan has no blueprints and no compositions you can see')])
     expect(f, 'it says the Secret is not touched', 'The kubeconfig Secret team-payments/milan-kc is not touched.' in r['notices'][0]['description'][0], True)
-    pat = r['schema']['properties']['confirm']['pattern']
-    expect(f, 'the field is required, and typed', (r['schema']['required'], r['schema']['properties']['confirm']['title']),
-           (['confirm'], 'Type the cluster name to confirm'))
-    expect(f, 'the pattern matches the name and no other', (bool(re.fullmatch(pat, 'edge-milan')), bool(re.fullmatch(pat, 'edge-milan2')),
-                                                          bool(re.fullmatch(pat, 'xedge-milan')), bool(re.fullmatch(pat, '')), bool(re.fullmatch(pat, 'edge milan'))),
-           (True, False, False, False, False))
-    # A dot is a dot.
-    t2 = [target('prod.eu', 'Healthy', 'v1.36.0', probed_ago=60)]
-    out2, _ = run(chart, t2, [], {}, name='prod.eu')
-    pat2 = out2['retire']['schema']['properties']['confirm']['pattern']
-    expect(f, 'a dot in the name is literal in the pattern', (bool(re.fullmatch(pat2, 'prod.eu')), bool(re.fullmatch(pat2, 'prodxeu'))), (True, False))
     form = widget_data(chart, 'Form', 'cluster-detail-retire-form', out, ex('team-payments', 'edge-milan'), 'retire form (empty)')
-    expect(f, 'form: enabled, with the field and its help', (form['submitDisabled'], form['schema']['required'],
-                                                            [h['name'] for h in form['fieldHelp']]), (False, ['confirm'], ['confirm']))
-    expect(f, 'form: the help says to type the name', form['fieldHelp'][0]['text'], 'Type edge-milan exactly, as shown, to enable Retire cluster.')
+    expect(f, 'form: enabled, and the typed name is the Form\'s own typedConfirmation', (form['submitDisabled'], form['typedConfirmation']),
+           (False, {'prompt': 'Type the cluster name to confirm', 'promptKey': 'app.clusters.retire.confirm-prompt', 'text': 'edge-milan'}))
+    out2, _ = run(chart, [target('prod.eu', 'Healthy', 'v1.36.0', probed_ago=60)], [], {}, name='prod.eu')
+    expect(f, 'a dot in the name is compared as typed', widget_data(chart, 'Form', 'cluster-detail-retire-form', out2, ex(name='prod.eu'), 'retire form (dot)')['typedConfirmation']['text'], 'prod.eu')
     act = form['actions']['rest'][0]
     expect(f, 'the submit is one rest action that navigates to /clusters on success', (act['id'], act['resourceRefId'], act['onSuccessNavigateTo']),
            ('retire', 'delete-target', '/clusters'))
@@ -1022,8 +1023,9 @@ def check_controls_follow_the_authorizer(chart):
                ['cluster-detail-retire'] if 'cluster-detail-more' in want else [])
     out, _ = run(chart, targets, cds, comps)
     hd = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', out, ex(), 'header')
-    expect(f, 'the pill and the second line', (hd['tags'], hd['subtitle'], hd['title']),
-           ([{'label': 'Down', 'color': 'red'}], f'krateo-system · Down since {{moment:{ts(14 * 60)}}}', 'prod-us'))
+    expect(f, 'the pill and the second line', (hd['tags'], hd['subtitleKey'], hd['subtitleParams'], hd['title']),
+           ([{'label': 'Down', 'color': 'red', 'labelKey': 'app.clusters.pill.down'}], 'app.clusters.header.subtitle-down',
+            {'namespace': 'krateo-system', 'since': f'{{moment:{ts(14 * 60)}}}'}, 'prod-us'))
     for kind, name in (('Button', 'cluster-detail-edit'), ('Button', 'cluster-detail-retire'), ('Button', 'cluster-detail-ask-agentiko')):
         widget_data(chart, kind, name, out, ex(), f'{name}')
     retire = chart.get('Button', 'cluster-detail-retire')['spec']['widgetData']
@@ -1132,7 +1134,7 @@ def check_used_by_is_the_definition_count_when_present(chart):
                         used_by=used_by(7, ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf']))
     out, _ = run(chart, targets, cds, comps)
     expect(f, 'present: one figure, usedBy\'s', (out['blueprintCount'], [i['value'] for i in out['overview'] if i['label'] == 'Blueprints']), (7, ['7']))
-    desc = out['retire']['notices'][0]['description']
+    desc = lines(out['retire']['notices'][0])
     expect(f, 'retire names usedBy\'s definitions and not the scan\'s', desc[1], '7 blueprints: alpha, bravo, charlie, delta, echo, foxtrot, golf')
     expect(f, 'the scan\'s names are nowhere in the impact', any('payments-api' in line for line in desc), False)
     expect(f, 'the compositions line still comes from the hub scan (usedBy counts definitions only)', desc[2].startswith('3 compositions: '), True)
@@ -1141,7 +1143,7 @@ def check_used_by_is_the_definition_count_when_present(chart):
                         used_by=used_by(130, truncated=True))
     out, _ = run(chart, targets, cds, comps)
     expect(f, 'truncated: the true count', out['blueprintCount'], 130)
-    expect(f, 'truncated: eight names and "and N more"', out['retire']['notices'][0]['description'][1],
+    expect(f, 'truncated: eight names and "and N more"', lines(out['retire']['notices'][0])[1],
            '130 blueprints: def-000, def-001, def-002, def-003, def-004, def-005, def-006, def-007 and 122 more')
     # PRESENT AND ZERO beats a scan that sees definitions: never both. No composition to keep it in use.
     targets[0] = target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, reason='Unreachable', used_by=used_by(0))
@@ -1150,7 +1152,7 @@ def check_used_by_is_the_definition_count_when_present(chart):
     # PRESENT, and the definitions cannot be read by the caller: usedBy still blocks Retire, which the scan could not.
     targets[0] = target('prod-us', 'Down', 'v1.36.1', probed_ago=14 * 60, msg=DISCOVERY, down_ago=14 * 60, reason='Unreachable', used_by=used_by(2, ['a', 'b']))
     out, _ = run(chart, targets, Err(UNAVAILABLE_503), {})
-    expect(f, 'definitions unread: usedBy is the count and blocks Retire', (out['blueprintCount'], out['retire']['blocked'], out['retire']['notices'][0]['description'][1]),
+    expect(f, 'definitions unread: usedBy is the count and blocks Retire', (out['blueprintCount'], out['retire']['blocked'], lines(out['retire']['notices'][0])[1]),
            (2, True, '2 blueprints: a, b'))
     # ABSENT and unread: a dash, as before.
     out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=DISCOVERY)], Err(UNAVAILABLE_503), {})
@@ -1174,7 +1176,62 @@ def check_two_definitions_of_one_kind_list_apart(chart):
     return f
 
 
-CHECKS = [check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+def al_keys(chart, out):
+    return widget_data(chart, 'Alert', 'cluster-detail-retiring-alert', out, ex(name='prod-eu'), 'retiring alert (keys)')
+
+
+def check_every_text_on_the_page_is_a_catalog_message(chart):
+    """The words of the page are catalog messages (EN, IT) with their values as params; the English beside them is the fallback. The
+    Kubernetes floor is ONE value (the shared helper's), passed as {floor} to every message that names it."""
+    f = []
+    floor = '1.36'
+    # the alerts: a key and its params, steps as rowItems
+    live = {'count': 2, 'truncated': False, 'secrets': PC_SECRETS}
+    out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40, seed='SeedObjectsNotOwned', seed_msg='x')], [], {}, name='prod-eu')
+    sa = out['seedAlert']
+    expect(f, 'seed alert: keys', (sa['titleKey'], sa['titleParams'], sa['descriptionKey'], [r['textKey'] for r in sa['rowItems']]),
+           ('app.clusters.alert.seed-not-owned-title', {'name': 'prod-eu'}, 'app.clusters.alert.seed-not-owned-description',
+            ['app.clusters.alert.seed-step-adopt', 'app.clusters.alert.seed-step-leave']))
+    al = widget_data(chart, 'Alert', 'cluster-detail-seed-alert', out, ex(name='prod-eu'), 'seed alert')
+    expect(f, 'seed alert: the widget carries them', (al['titleKey'], al['descriptionKey'], len(al['rowItems'])), ('app.clusters.alert.seed-not-owned-title', 'app.clusters.alert.seed-not-owned-description', 2))
+    t = [target('prod-eu', 'Down', msg=DISCOVERY, reason='Unreachable', deleting=True, pc_reason='ProjectedCredentialsLive', pc=live)]
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    ra = out['retiringAlert']
+    expect(f, 'retiring alert: keys', (ra['titleKey'], ra['descriptionKey'], ra['rowItems'][0]['textKey']),
+           ('app.clusters.alert.retiring-finalizing-title', 'app.clusters.alert.retiring-finalizing-description', 'app.clusters.alert.retiring-still-copied'))
+    expect(f, 'retiring alert: the copied Secret line is a message with the blueprints as values', ra['rowItems'][1],
+           {'text': 'krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)', 'textKey': 'app.clusters.alert.copied-secret',
+            'textParams': {'secret': 'krateo-system/pull-a', 'count': 2, 'names': 'krateo-system/alpha, team-b/beta'}})
+    expect(f, 'retiring alert: no plain rows beside the keyed ones', 'rows' in al_keys(chart, out), False)
+    # the header's second line, the overview, the missing result
+    out, _ = run(chart, [target('prod-us', 'Down', msg=DISCOVERY, reason='Unreachable', down_ago=3600, secret='kc', secret_ns='krateo-system')])
+    expect(f, 'header: down since, with the time as a token', (out['subtitleKey'], out['subtitleParams']['namespace'], out['subtitleParams']['since'].startswith('{moment:')),
+           ('app.clusters.header.subtitle-down', 'krateo-system', True))
+    by = {i['label']: i for i in out['overview']}
+    expect(f, 'the Kubernetes prerequisite names the floor as a value', [(p['labelKey'], p['labelParams']) for p in out['prerequisites']][0], ('app.clusters.prereq.label-version', {'floor': floor}))
+    expect(f, 'overview: every label is a key', all(i.get('labelKey') for i in out['overview']), True)
+    expect(f, 'overview: the secret and probe cadence are messages', (by['Kubeconfig Secret']['valueKey'], by['Kubeconfig Secret']['valueParams'], by['Probes']['valueKey']),
+           ('app.clusters.overview-field.secret-value', {'secret': 'krateo-system/kc', 'key': 'kubeconfig'}, 'app.clusters.overview-field.probes-down'))
+    out, _ = run(chart, [], name='nope')
+    expect(f, 'missing: a message with its values', (out['missing']['titleKey'], out['missing']['subTitleKey'], out['missing']['subTitleParams']),
+           ('app.clusters.missing.title', 'app.clusters.missing.not-found', {'name': 'nope', 'namespace': 'krateo-system'}))
+    res = widget_data(chart, 'Result', 'cluster-detail-missing', out, ex(name='nope'), 'missing')
+    expect(f, 'missing: the widget carries them', (res['titleKey'], res['subTitleKey']), ('app.clusters.missing.title', 'app.clusters.missing.not-found'))
+    t, cds, comps = down_fleet()
+    out, _ = run(chart, t, cds, comps)
+    expect(f, 'the blueprint and composition rows carry state keys', ([b['stateKey'] for b in out['blueprints']], sorted({c['readyKey'] for c in out['compositions']})),
+           (['app.clusters.pill.down', 'app.clusters.pill.down'], ['app.clusters.status.unknown']))
+    # the floor, ONE value, in every message that names it
+    out, _ = run(chart, [target('lab-35', 'Healthy', 'v1.35.1', probed_ago=40, reason='VersionTooOld', ready='False')], name='lab-35')
+    dx = out['diagnosis']
+    expect(f, 'below the floor: the diagnosis passes {floor}', (dx['titleKey'], dx['titleParams'], dx['descriptionParams']['floor'], dx['rowItems'][0]['textParams']),
+           ('app.clusters.diagnosis.version-too-old-title', {'name': 'lab-35', 'floor': floor}, floor, {'floor': floor}))
+    pill = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', out, ex(name='lab-35'), 'header (below)')
+    expect(f, 'below the floor: the pill passes {floor}', pill['tags'], [{'label': 'Below ' + floor, 'color': 'orange', 'labelKey': 'app.clusters.why.below', 'labelParams': {'floor': floor}}])
+    return f
+
+
+CHECKS = [check_every_text_on_the_page_is_a_catalog_message, check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

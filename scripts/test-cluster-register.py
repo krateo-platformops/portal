@@ -172,8 +172,9 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     expect(f, 'the release namespace wins when allowed', out['default'], rel)
     w = form(chart, out, 'register (release default)')
     expect(f, 'the field says which namespace blueprints can use, and that Deploy to clusters uses the release one',
-           w['schema']['properties']['namespace']['description'],
-           f'Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {rel}.')
+           [(h['name'], h['text'], h['textKey'], h['textParams']) for h in w['fieldHelp']],
+           [('namespace', f'Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {rel}.',
+             'app.clusters.register-fields.namespace-description', {'namespace': rel})])
     # Not allowed there: the namespace with the most blueprints among those the caller may create in; ties by name.
     out, _ = formdef(chart, ns_items('team-a', 'other', 'team-b'), cd_items('other', 'team-b', 'team-b', 'elsewhere', 'elsewhere', 'elsewhere'))
     expect(f, 'choices are exactly the namespaces the authorizer allowed', out['namespaces'], ['team-a', 'other', 'team-b'])

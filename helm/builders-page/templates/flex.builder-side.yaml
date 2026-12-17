@@ -3,6 +3,7 @@
      builder's own: the unowned page drafts for the Portal Builder, the RestDefinitions by API group
      for the Controller Builder. */}}
 {{- range $key, $b := include "builders.overviews" . | fromYaml }}
+{{- if ne $key "blueprint" }}
 ---
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -41,4 +42,5 @@ spec:
     {{- else if eq $key "controller" }}
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-groups-card" "resource" "cards") | nindent 4 }}
     {{- end }}
+{{- end }}
 {{- end }}

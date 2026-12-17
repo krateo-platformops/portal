@@ -1,4 +1,4 @@
-{{/* GUARDED by observability.reconcileTracing, matching the Reconciliation tab (col.obs-tab-reconciliation, flex.obs-recon-side), which wraps */}}
+{{/* GUARDED by observability.reconcileTracing, matching the Reconciliation tab (col.obs-tab-reconciliation, row.obs-recon-side), which wraps */}}
 {{/* both the items entry and the resourcesRefs entry that reach this CR. Without the guard here */}}
 {{/* the CR rendered, applied and reconciled on every install while nothing could ever reach it. */}}
 {{- if (.Values.observability | default dict).reconcileTracing }}
@@ -31,6 +31,18 @@ spec:
     {{/* Row click → the composition's detail page ({ns}/{name} from a hidden ns cell + the */}}
     {{/* name cell). Rows whose ns/name don't resolve simply don't navigate (buildRowPath guard). */}}
     rowNavigateTo: /compositions/{ns}/{name}
+    {{/* The explicit link: an "Open" button in each row (keyboard reachable), beside the whole-row click. It opens the composition. */}}
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: open-row
+      label: Open
+      labelKey: app.observability.open.composition-row
+      type: default
+    actions:
+      navigate:
+      - id: open-row
+        type: navigate
+        path: /compositions/${ns}/${name}
     pagination:
       defaultPageSize: 10
     columns:

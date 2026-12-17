@@ -663,3 +663,17 @@ spec:
     actions:
       navigate:
         - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}
+
+# A4: a prompt label is only for type: default; anything else keeps the canonical label.
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata: {name: bad-ask-prompt-primary}
+spec:
+  widgetData:
+    label: Explain it
+    intent: agentiko
+    clickActionId: ask
+    actions:
+      navigate:
+        - {id: ask, type: navigate, path: "/controller-builder/compose?ask=help"}

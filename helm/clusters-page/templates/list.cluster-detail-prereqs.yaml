@@ -27,6 +27,7 @@ spec:
         default: gray
       primaryText: '{label}'
       primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       subPrimaryText: '{detail}'
       subPrimaryTextKeyField: detailKey
       subPrimaryTextParamsField: detailParams

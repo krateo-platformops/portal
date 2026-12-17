@@ -1,4 +1,8 @@
 {
+  "dataKeys": [
+    "Alert/compositions-cluster-down description",
+    "Alert/compositions-cluster-down title"
+  ],
   "emitted": {
     "Button/composition-detail-pause actions": [
       "app.compositions.detail.pause-confirm-alert",
@@ -6,12 +10,52 @@
       "app.compositions.detail.pause-confirm-ok",
       "app.compositions.detail.pause-confirm-title"
     ],
+    "Button/composition-detail-upgrade-button actions": [
+      "app.compositions.upgrade.approved-done",
+      "app.compositions.upgrade.confirm-message",
+      "app.compositions.upgrade.confirm-ok",
+      "app.compositions.upgrade.confirm-title",
+      "app.compositions.upgrade.error-changed",
+      "app.compositions.upgrade.error-failed",
+      "app.compositions.upgrade.error-forbidden"
+    ],
+    "Descriptions/descriptions-composition-detail-architecture-where items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding",
+      "app.compositions.topology.where-state"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Listy/list-composition-detail-problems dataSource": [
+      "app.compositions.status.why-drift",
+      "app.compositions.status.why-failed",
+      "app.compositions.status.why-missing",
+      "app.compositions.status.why-pending"
+    ],
+    "PageHeader/composition-detail-page-header tags": [
+      "app.compositions.pill.created-by",
+      "app.compositions.pill.creating",
+      "app.compositions.pill.degraded",
+      "app.compositions.pill.deleting",
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.compositions.pill.pending",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.pill.unknown",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready"
+    ],
+    "Paragraph/composition-detail-rollout-headline textParams": [
+      "app.compositions.rollout.ready"
+    ],
     "RESTAction/composition-detail": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -24,20 +68,23 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
-      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.failure.retried",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -51,25 +98,47 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
-      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading"
     ],
     "Steps/composition-detail-rollout-steps items": [
-      "app.compositions.rollout.lagging",
-      "app.compositions.rollout.resources-ready"
+      "app.compositions.rollout.stage-install",
+      "app.compositions.rollout.stage-upgrade"
+    ],
+    "Steps/steps-composition-detail-architecture items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"
+    ],
+    "Table/table-composition-detail-relations columns": [
+      "app.compositions.status.title",
+      "app.compositions.table.column-kind",
+      "app.compositions.table.column-name"
+    ],
+    "Table/table-composition-detail-values dataSource": [
+      "app.compositions.values.changed",
+      "app.compositions.values.empty",
+      "app.compositions.values.none",
+      "app.compositions.values.type",
+      "app.compositions.values.type-list",
+      "app.compositions.values.type-list-required",
+      "app.compositions.values.type-required"
     ]
   },
   "fields": {
@@ -88,7 +157,15 @@
       ]
     },
     "Alert/composition-detail-remote-resources": {
-      "description": "app.compositions.detail.remote-note"
+      "description": "app.compositions.detail.remote-note",
+      "title": [
+        "app.compositions.detail.remote-title",
+        "app.compositions.detail.remote-title-unnamed"
+      ]
+    },
+    "Alert/compositions-cluster-down": {
+      "description": [],
+      "title": []
     },
     "Button/composition-detail-access-open-default": {
       "label": "app.compositions.access-open.label"
@@ -116,12 +193,33 @@
       "actions.rest[0].confirmation.title": "app.compositions.detail.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused"
     },
+    "Button/composition-detail-relations-retry": {
+      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
+      "label": "app.compositions.relations.retry"
+    },
     "Button/composition-detail-sync": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.detail.refresh"
     },
+    "Button/composition-detail-upgrade-button": {
+      "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
+      "label": "app.compositions.upgrade.button"
+    },
+    "Button/composition-detail-upgrade-open-blueprint": {
+      "label": "app.compositions.upgrade.open-blueprint"
+    },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
+    },
+    "Button/compositions-cluster-down-open": {
+      "label": "app.compositions.detail.view-cluster"
+    },
+    "Button/compositions-create": {
+      "actions.openDrawer[0].title": "app.compositions.picker.title",
+      "label": "app.compositions.empty.create"
+    },
+    "Button/compositions-show-platform": {
+      "label": "app.compositions.empty.show-platform"
     },
     "Card/card-composition-detail-architecture": {
       "collapseLabel": "app.compositions.topology.collapse",
@@ -133,6 +231,10 @@
     },
     "Card/card-composition-detail-events": {
       "title": "app.compositions.events.title"
+    },
+    "Card/card-composition-detail-health": {
+      "collapseLabel": "app.compositions.conditions.collapse",
+      "expandLabel": "app.compositions.conditions.expand"
     },
     "Card/card-composition-detail-manifest": {
       "collapseLabel": "app.compositions.manifest.collapse",
@@ -150,13 +252,19 @@
       "title": "app.compositions.relations.title",
       "tooltip": "app.compositions.relations.tooltip"
     },
+    "Card/card-composition-detail-resources-graph": {
+      "title": "app.compositions.resources-graph.title"
+    },
     "Card/card-composition-detail-spec": {
       "collapseLabel": "app.compositions.spec.collapse",
       "expandLabel": "app.compositions.spec.expand",
-      "title": "app.compositions.spec.title"
+      "title": "app.compositions.values.title"
     },
     "Card/card-composition-detail-status": {
       "title": "app.compositions.status.title"
+    },
+    "Card/card-composition-detail-upgrade": {
+      "title": "app.compositions.upgrade.title"
     },
     "Card/composition-detail-access": {
       "title": "app.compositions.access.title"
@@ -186,8 +294,23 @@
     "Input/compositions-search": {
       "placeholder": "app.compositions.toolbar.search-placeholder"
     },
+    "Listy/composition-incidents": {
+      "footer": [
+        "app.compositions.incidents.footer",
+        "app.compositions.incidents.footer-resolved"
+      ],
+      "header": [
+        "app.compositions.incidents.header"
+      ]
+    },
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
+    },
+    "Listy/list-composition-detail-problems": {
+      "footer": [
+        "app.compositions.status.more-on-resources"
+      ],
+      "itemTemplate.linkText": "app.compositions.status.view"
     },
     "PageHeader/compositions-page-header": {
       "title": "app.compositions.header.title"
@@ -201,16 +324,109 @@
     "Paragraph/composition-detail-access-when-ended": {
       "text": "app.compositions.access-when.ended"
     },
+    "Paragraph/composition-detail-creates": {
+      "text": [
+        "app.compositions.creates.known",
+        "app.compositions.creates.unknown"
+      ]
+    },
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"
     },
+    "Paragraph/composition-detail-failure-label": {
+      "text": "app.compositions.failed.what-you-can-do"
+    },
+    "Paragraph/composition-detail-install-error-label": {
+      "text": "app.compositions.failed.last-error"
+    },
+    "Paragraph/composition-detail-install-retry": {
+      "text": [
+        "app.compositions.failure.retried"
+      ]
+    },
+    "Paragraph/composition-detail-relations-empty": {
+      "text": [
+        "app.compositions.relations.empty-counted",
+        "app.compositions.relations.empty-none",
+        "app.compositions.relations.empty-not-installed",
+        "app.compositions.relations.read-denied",
+        "app.compositions.relations.read-failed"
+      ]
+    },
+    "Paragraph/composition-detail-resources-graph-note": {
+      "text": [
+        "app.compositions.resources-graph.declared",
+        "app.compositions.resources-graph.invalid-missing",
+        "app.compositions.resources-graph.invalid-not-json",
+        "app.compositions.resources-graph.invalid-repeated-id",
+        "app.compositions.resources-graph.invalid-shape",
+        "app.compositions.resources-graph.invalid-too-big",
+        "app.compositions.resources-graph.invalid-unknown-node",
+        "app.compositions.resources-graph.references"
+      ]
+    },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
-        "app.compositions.rollout.ready"
+        "app.compositions.rollout.converging-pending",
+        "app.compositions.rollout.ready",
+        "app.compositions.rollout.ready-since"
+      ]
+    },
+    "Paragraph/composition-detail-rollout-time": {
+      "text": [
+        "app.compositions.rollout.time-installed",
+        "app.compositions.rollout.time-running-since",
+        "app.compositions.rollout.time-started"
+      ]
+    },
+    "Paragraph/composition-detail-rollout-unreadable": {
+      "text": "app.compositions.status.unreadable"
+    },
+    "Paragraph/composition-detail-status-evidence": {
+      "text": [
+        "app.compositions.status.evidence",
+        "app.compositions.status.evidence-all"
+      ]
+    },
+    "Paragraph/composition-detail-status-no-signal": {
+      "text": [
+        "app.compositions.status.no-signal"
+      ]
+    },
+    "Paragraph/composition-detail-upgrade-denied": {
+      "text": "app.compositions.upgrade.denied"
+    },
+    "Paragraph/composition-detail-upgrade-text": {
+      "text": [
+        "app.compositions.upgrade.approved",
+        "app.compositions.upgrade.approved-progress",
+        "app.compositions.upgrade.automatic",
+        "app.compositions.upgrade.manual",
+        "app.compositions.upgrade.manual-counted",
+        "app.compositions.upgrade.paused"
+      ]
+    },
+    "Paragraph/composition-detail-upgrade-waiting": {
+      "text": [
+        "app.compositions.upgrade.preparing",
+        "app.compositions.upgrade.problem"
+      ]
+    },
+    "Paragraph/composition-detail-values-differ": {
+      "text": [
+        "app.compositions.values.differ"
       ]
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
+    },
+    "Paragraph/compositions-picker-note": {
+      "text": [
+        "app.compositions.picker.no-namespace",
+        "app.compositions.picker.none",
+        "app.compositions.picker.pending",
+        "app.compositions.picker.read-failed"
+      ]
     },
     "Paragraph/compositions-scope-label": {
       "text": "app.compositions.toolbar.scope-label"
@@ -227,8 +443,17 @@
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
     },
+    "PieChart/compositions-by-state": {
+      "legendLabels[0].label": "app.compositions.state.failed",
+      "legendLabels[1].label": "app.compositions.state.degraded",
+      "legendLabels[2].label": "app.compositions.state.drift",
+      "legendLabels[3].label": "app.compositions.state.paused",
+      "legendLabels[4].label": "app.compositions.state.unknown",
+      "legendLabels[5].label": "app.compositions.state.pending",
+      "legendLabels[6].label": "app.compositions.state.healthy"
+    },
     "Result/compositions-empty-state": {
-      "subTitle": "app.compositions.empty.subtitle",
+      "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
     },
     "Segmented/compositions-view": {
@@ -254,6 +479,18 @@
       "columns[5].title": "app.compositions.table.column-coverage",
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created"
+    },
+    "Table/table-composition-detail-relations": {
+      "columns[0].title": "app.compositions.table.column-kind",
+      "columns[1].title": "app.compositions.table.column-name",
+      "columns[2].title": "app.compositions.status.title"
+    },
+    "Table/table-composition-detail-values": {
+      "columns[0].title": "app.compositions.values.column-value",
+      "columns[1].title": "app.compositions.values.column-type",
+      "columns[2].title": "app.compositions.values.column-current",
+      "columns[3].title": "app.compositions.values.column-default",
+      "columns[4].title": "app.compositions.values.column-changed"
     },
     "Tabs/composition-detail-tabs": {
       "items[0].label": "app.compositions.tabs.resources",

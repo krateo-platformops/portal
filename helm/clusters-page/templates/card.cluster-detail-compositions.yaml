@@ -26,15 +26,21 @@ spec:
     extraVariant: tag
     extraStatus: gold
     extraRefId: cluster-detail-compositions-open
+    headerLeft: ''
+    headerLeftKey: app.clusters.detail.compositions-head-count
+    extra: ''
+    extraKey: app.clusters.detail.stale-tag
     items:
       - resourceRefId: cluster-detail-compositions
   widgetDataTemplate:
     - forPath: items
       expression: '${ [ { resourceRefId: "cluster-detail-compositions" } ] + (if ((.compositionsCaption.total // 0) > 0) then [ { resourceRefId: "cluster-detail-compositions-caption" } ] else [] end) }'
-    - forPath: headerLeft
-      expression: '${ .compositionsHead // "" }'
-    - forPath: extra
-      expression: '${ if (.stale // false) then "status may be stale" else "" end }'
+    - forPath: headerLeftKey
+      expression: '${ if (.compositionsHeadKey // "") != "" then .compositionsHeadKey else "app.clusters.detail.compositions-head-count" end }'
+    - forPath: headerLeftParams
+      expression: '${ .compositionsHeadParams // {} }'
+    - forPath: extraKey
+      expression: '${ if (.stale // false) then "app.clusters.detail.stale-tag" else "" end }'
   resourcesRefs:
     items:
       - id: cluster-detail-compositions-open

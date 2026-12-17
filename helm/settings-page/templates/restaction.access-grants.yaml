@@ -76,5 +76,15 @@ spec:
       ns: $ns,
       grants: $grants,
       current: ([ $grants[] | select(.namespace == $ns) ] | first),
-      hasGrantInNs: (([ $grants[] | select(.namespace == $ns) ] | length) > 0)
+      hasGrantInNs: (([ $grants[] | select(.namespace == $ns) ] | length) > 0),
+      currentPreset: (
+        (([ $grants[] | select(.namespace == $ns) ] | first) | .roleName) as $rn
+        | (([ $roles[] | select(.namespace == $ns and .name == $rn) ] | first | .rules) // []) as $r
+        | ([ $r[] | (.verbs // [])[] ] | unique) as $v
+        | if ($v | length) == 0 then "viewer"
+          elif ($v | index("*")) != null then "editor"
+          elif ($v | index("create")) != null and ($v | index("delete")) == null then "operator"
+          elif ([ $v[] | select(. != "get" and . != "list" and . != "watch") ] | length) == 0 then "viewer"
+          else "custom" end
+      )
     }

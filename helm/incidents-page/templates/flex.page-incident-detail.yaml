@@ -1,5 +1,5 @@
 {{/* Page root for /incidents/{namespace}/{name}, top to bottom: header (state, actions) → alert */}}
-{{/* chips + meta → Agentiko's Zendesk-request proposal (exception-only) → analysis error, or that no model analyses it → */}}
+{{/* chips + meta → analysis error, or that no model analyses it → */}}
 {{/* Summary (why, fix, who fixes it) → Reasoning (trace · evidence · resources · gaps) → Zendesk requests → How to fix */}}
 {{/* (the scripts) → tabs (Incident · Alert · Apply runs · Similar incidents) → prose fallback. */}}
 {{/* The proposal and the requests card sit in two slots that read incident-tickets, so this page */}}
@@ -28,6 +28,7 @@ spec:
     - markdowns
     - cards
     - alerts
+    - collapses
     vertical: true
     gap: middle
     items:
@@ -38,14 +39,13 @@ spec:
       expression: >-
         ${ (.sections // {}) as $s
         | [ { resourceRefId: "incident-detail-page-header" }, { resourceRefId: "incident-detail-header-block" } ]
-        + [ { resourceRefId: "incident-ticket-proposal-slot" } ]
         + (if ($s.error // false) then [ { resourceRefId: "incident-error" } ] else [] end)
         + (if ($s.noAnalysis // false) then [ { resourceRefId: "incident-no-analysis" } ] else [] end)
         + (if ($s.summary // false) then [ { resourceRefId: "incident-summary-card" } ] else [] end)
         + (if ($s.reasoning // false) then [ { resourceRefId: "incident-why-card" } ] else [] end)
         + [ { resourceRefId: "incident-tickets-slot" } ]
         + (if ($s.fix // false) then [ { resourceRefId: "incident-sec-remediation-card" } ] else [] end)
-        + (if ($s.manifests // false) then [ { resourceRefId: "incident-detail-tabs-card" } ] else [] end)
+        + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end)
         + (if ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end) }
   resourcesRefs:
     items:
@@ -58,12 +58,6 @@ spec:
     - id: incident-detail-header-block
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-detail-header-block
-      namespace: {{ $.Values.namespace }}
-      resource: flexes
-      verb: GET
-    - id: incident-ticket-proposal-slot
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-ticket-proposal-slot
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
@@ -103,11 +97,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: incident-detail-tabs-card
+    - id: incident-manifests
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-detail-tabs-card
+      name: incident-manifests
       namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: collapses
       verb: GET
     - id: incident-prose
       apiVersion: widgets.templates.krateo.io/v1beta1

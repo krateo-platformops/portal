@@ -49,6 +49,7 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: "[ .compdefs.items[]? | (.metadata.namespace // \"\") ]"
   filter: |
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errText($e): $e | errCause;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
@@ -79,8 +80,8 @@ spec:
           # reserved name and the namespace rule are the fields' own help, so they are not said twice here.
           + [ { title: "Before you register",
                 paragraphs: [ { text: "The cluster’s credential must already exist as a Secret: a full kubeconfig, or a token and a server. You type its name, namespace and key below. This page never reads it, so the first check on the cluster’s page tells you if it is missing.", textKey: "app.clusters.register-note.credential", textParams: {} },
-                               { text: "The cluster needs Kubernetes 1.36 or later, an API server this platform can reach, and an identity that may install CRDs, RBAC and Deployments. Blueprint charts must come from a registry the cluster can reach.", textKey: "app.clusters.register-note.cluster-needs", textParams: {} } ],
+                               { text: ("The cluster needs Kubernetes " + targetFloor.label + " or later, an API server this platform can reach, and an identity that may install CRDs, RBAC and Deployments. Blueprint charts must come from a registry the cluster can reach."), textKey: "app.clusters.register-note.cluster-needs", textParams: { floor: targetFloor.label } } ],
                 # The checklist and the command as the notice's own blocks (frontend C4: `checklist` and `code`, with a Copy button), not folded into Details.
-                checklist: [ { text: "A Secret holds the cluster’s kubeconfig (create it with the command below).", textKey: "app.clusters.register-check.secret" }, { text: "The cluster runs Kubernetes 1.36 or later.", textKey: "app.clusters.register-check.version" }, { text: "This platform can reach its API server.", textKey: "app.clusters.register-check.reach" } ],
+                checklist: [ { text: "A Secret holds the cluster’s kubeconfig (create it with the command below).", textKey: "app.clusters.register-check.secret" }, { text: ("The cluster runs Kubernetes " + targetFloor.label + " or later."), textKey: "app.clusters.register-check.version", textParams: { floor: targetFloor.label } }, { text: "This platform can reach its API server.", textKey: "app.clusters.register-check.reach" } ],
                 code: {{ include "clusters.secretCommand" . | toJson }},
                 details: ("Credential: a full kubeconfig, or a token and a server (and optionally ca.crt). Keep it in sync with External Secrets so it rotates.\nHow to wire it: https://github.com/krateo-platformops/core-provider/blob/main/docs/how-to/remote-target-credentials.md\nThe identity needs bind and escalate on RBAC; a reference ClusterRole is docs/how-to/remote-target-rbac.yaml in core-provider.\nThe API server’s authorized networks must allow this platform’s egress address.\nBlueprint charts served from inside this platform cannot be pulled by another cluster.") } ]) }

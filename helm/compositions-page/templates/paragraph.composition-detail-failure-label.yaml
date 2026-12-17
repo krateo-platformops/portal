@@ -1,0 +1,17 @@
+{{/* The small heading over a failed composition's what you can do (composition detail A2): what the sentence under it is. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-failure-label
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: What you can do
+    textKey: app.compositions.failed.what-you-can-do
+    type: secondary
+    strong: true
+  resourcesRefs:
+    items: []

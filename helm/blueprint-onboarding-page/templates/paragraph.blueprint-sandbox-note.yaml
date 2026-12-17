@@ -13,10 +13,10 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: A run is a fresh test of the pinned chart.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .sandbox.run.note // "" }'
+  - forPath: textKey
+    expression: '${ ({ "need-approver": "app.blueprint-onboarding.sandbox.note-need-approver", "requested": "app.blueprint-onboarding.sandbox.note-requested", "in-progress": "app.blueprint-onboarding.sandbox.note-in-progress", "rerun": "app.blueprint-onboarding.sandbox.note-rerun" })[.sandbox.run.noteId // ""] // "" }'
   resourcesRefs:
     items: []

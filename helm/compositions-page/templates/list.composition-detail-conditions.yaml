@@ -50,6 +50,6 @@ spec:
   widgetDataTemplate:
     - forPath: dataSource
       {{/* .conditions = raw status.conditions + the synthesized Workload condition (RA-side). */}}
-      expression: '${ {{ include "portal.readyReasonDefs" . }} [ (.conditions // [])[] | (.status | tostring) as $s | (.reason // "") as $r | { type: .type, status: $s, desc: ($r + (if ((.message // "") | length) > 0 then (" · " + .message) else "" end)), tone: (if $r == "ReconcilePaused" then "paused" elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging" elif $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end) } ] }'
+      expression: '${ {{ include "portal.readyReasonDefs" . }} [ ((.conditions // []) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))[] | (.status | tostring) as $s | (.reason // "") as $r | { type: .type, status: $s, desc: ($r + (if ((.message // "") | length) > 0 then (" · " + .message) else "" end)), tone: (if $r == "ReconcilePaused" then "paused" elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging" elif $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end) } ] }'
   resourcesRefs:
     items: []
