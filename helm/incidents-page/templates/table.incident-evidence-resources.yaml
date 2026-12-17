@@ -1,4 +1,4 @@
-{{/* The Evidence tab's "Resources" block: # · Type · Name · Namespace. First the objects the */}}
+{{/* The Evidence tab's "Resources" block: # · Name · Type · Namespace (the three share the width). First the objects the */}}
 {{/* reasoning trace cites, then the objects the analysis read (status.analyzedResources) but did */}}
 {{/* not cite, numbered on. Each row opens the object's page. Shaped by incident-detail (.resourceRows). */}}
 kind: Table
@@ -25,19 +25,23 @@ spec:
     - valueKey: num
       title: '#'
       width: 48
-    - valueKey: type
-      title: Type
-      titleKey: app.incidents.evidence.column-type
     - valueKey: name
       title: Name
       titleKey: app.incidents.evidence.column-name
+      width: '34%'
+    - valueKey: type
+      title: Type
+      titleKey: app.incidents.evidence.column-type
+      width: '33%'
     - valueKey: namespace
       title: Namespace
       titleKey: app.incidents.evidence.column-namespace
+      width: '33%'
     dataSource: []
   widgetDataTemplate:
+  {{/* Two or more resources only: one is a facts line (incident-evidence-resource-facts). */}}
   - forPath: dataSource
-    expression: '${ [ (.resourceRows // [])[] | [ {valueKey:"num",kind:"jsonSchemaType",type:"string",stringValue:(.num // ""),color:"gray"}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(if (.namespace // "") != "" then .namespace else "—" end),color:"gray"}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")} ] ] }'
+    expression: '${ [ (.resourceRows // [])[] | [ {valueKey:"num",kind:"jsonSchemaType",type:"string",stringValue:(.num // ""),color:"gray"}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(if (.namespace // "") != "" then .namespace else "—" end),color:"gray"}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")} ] ] }'
   apiRef:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
