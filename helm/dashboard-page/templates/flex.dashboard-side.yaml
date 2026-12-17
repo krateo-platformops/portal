@@ -4,7 +4,6 @@
        - "By source": what needs you, by the page it comes from, when anything does;
        - Health of compositions, when the compositions source is in view and was read;
        - Capacity in use, when ?projects names exactly one Namespace;
-       - Recent changes from the audit trail.
      Each but the first is a section a person can hide in Customize (_layout.tpl), so this column reads the
      person's layout, as the page root does, and places the ones they show. Each placed section decides by
      its own data whether it has something to draw (a Flex with no item draws nothing). */}}

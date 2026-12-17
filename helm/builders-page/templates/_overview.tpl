@@ -21,6 +21,7 @@
      colour with every row, figure and slice, so cards, table, figures and donut cannot disagree):
        failed  red    a publish that failed, or a controller whose RestDefinition is failing;
        action  orange a person's step is due: install, register, or configure credentials;
+       onboard orange a registered blueprint nobody approved here yet: validate, test, approve (Blueprint Builder);
        ready   olive  a draft previewed and not yet published;
        draft   gray   a draft not previewed yet;
        review  blue   a change request open (on screen "Change request open", never PR: GitLab
@@ -37,6 +38,7 @@ portal:
   route: /portal-builder
   title: Portal Builder
   noun: page
+  review: Change request open
   live: Live
   cardTitle: Pages
   tiles:
@@ -51,12 +53,13 @@ blueprint:
   route: /blueprint-builder
   title: Blueprint Builder
   noun: blueprint
+  review: In review
   live: Registered
   cardTitle: Blueprints
   tiles:
     - { title: Failed, states: [failed], tone: failed, caption: "the publish failed" }
-    - { title: To install, states: [action], tone: action, caption: "merged, not installed yet" }
-    - { title: Change request open, states: [review], tone: review, caption: "oldest" }
+    - { title: To onboard, states: [onboard], tone: onboard, caption: "registered, not approved here" }
+    - { title: In review, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
     - { title: Registered, states: [live], tone: live, caption: "market" }
 controller:
@@ -65,6 +68,7 @@ controller:
   route: /controller-builder
   title: Controller Builder
   noun: controller
+  review: Change request open
   live: Ready
   cardTitle: Controllers
   views:
@@ -79,7 +83,7 @@ controller:
 
 {{/* One colour per state (see THE STATES above), and the colour of a figure that could not be read. */}}
 {{- define "builders.stateColors" -}}
-{failed: red, action: orange, ready: olive, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
+{failed: red, action: orange, onboard: orange, ready: olive, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
 {{- end -}}
 
 {{/* The keys every widget of a builder dashboard declares: the page's filter params
@@ -113,4 +117,40 @@ apiRef:
 {{/* The table a builder's own view shows (builders.overviews views). */}}
 {{- define "builders.viewWidget" -}}
 {{- if eq . "restdefs" }}kog-restdefinitions{{ else }}{{ fail (printf "builders.viewWidget: no table for the view %q" .) }}{{ end }}
+{{- end -}}
+
+{{/* The onboarding records the Blueprint Builder hub reads to say which registered blueprints were approved
+     here (BLD-2): the ConfigMaps `blueprint-record-<name>` of the records namespace, which acmp's
+     blueprint-rollout chart creates and guards. Read as the CALLER, whole ConfigMaps never leave the
+     RESTAction: the filter keeps the name and one boolean (the record carries approved.digest, which Approve writes
+     with approved.by, at, version and metering together). continueOnError: a caller who may not list them,
+     or a namespace that is not there, is "not known", never "nobody approved" (the overview's $recsKnown). */}}
+{{- define "builders.blueprintRecordsApi" -}}
+- name: blueprintRecords
+  path: /api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: blueprintRecordsError
+  filter: >
+    [ (.blueprintRecords.items // [])[]
+      | select((.metadata.name // "") | startswith("blueprint-record-"))
+      | { name: (.metadata.name | sub("^blueprint-record-"; "")),
+          approved: (((.data["approved.digest"] // "") | tostring) != "") } ]
+{{- end -}}
+
+{{/* The shared docs links the portal chart publishes (ConfigMap `portal-docs-links`, the installer sets docs.*): the Blueprint Builder's
+     first-use state links `builderGuideUrl` from it. Read as the CALLER (every signed-in person may get it by name); continueOnError, so a
+     missing ConfigMap or a refusal is "no link", never an error. Only the one key is kept, and the RESTAction draws it only when it starts
+     with http:// or https://. */}}
+{{- define "builders.docsLinksApi" -}}
+- name: docsLinks
+  path: /api/v1/namespaces/{{ .Values.docsNamespace }}/configmaps/portal-docs-links
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: docsLinksError
+  filter: '{ builderGuideUrl: ((.docsLinks.data.builderGuideUrl // "") | tostring) }'
 {{- end -}}

@@ -913,6 +913,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+          python3 scripts/test-onboarding-label-keys.py
       - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
         run: |
           set -euo pipefail
@@ -1332,6 +1333,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The composition Values tab's typed list (composition-values) and the upgrade signal's widgets (composition detail redesign A1).
+      - name: Composition detail values list and upgrade signal, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-values.py
+          python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-graph.py
+          python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).
       - name: Compositions empty state and picker, over the chart's own jq
         run: |
@@ -1544,6 +1554,15 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-create-cancel.py
+
+      # The blueprint page's inputs table, About rows and certification evidence (BPD-2): the schema's properties, a row that says
+      # "not declared" in its own label, and Approved here as the record and the rollout ConfigMap show it, Krateo certified
+      # "not available yet". Runs the chart's own jq with a control.
+      - name: Blueprint detail inputs, About and certification evidence, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-detail-inputs-evidence.py
 
       # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
       # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace
@@ -1806,6 +1825,14 @@ jobs:
 
       - name: Copied helpers match their portal source
         run: python3 scripts/test-copied-helpers.py
+
+      # The groups the portal's bindings grant to are values, and an object named from a group (a path like /acme/dev) never carries
+      # a character an object name cannot hold; a plain name keeps its bytes. scripts/render-diff.py is the run-it-yourself half.
+      - name: Group names are values, and safe in an object name
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-group-names.py
 
       # installer's CI reads retracted-versions.yaml over every pin and refuses a listed version. A
       # malformed entry would match nothing there, so it is checked here: only this repo's charts,

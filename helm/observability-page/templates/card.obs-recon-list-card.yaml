@@ -19,8 +19,9 @@ spec:
     titleKey: app.observability.compositions.title
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: obs-recon-view-chips
+    extraRefId: obs-recon-view
     allowedResources:
+    - segmenteds
     - listies
     - tables
     - paragraphs
@@ -32,11 +33,11 @@ spec:
     expression: '${ [ { resourceRefId: "obs-recon-state-chips" } ] + (if (.note // "") != "" then [ { resourceRefId: "obs-recon-note" } ] else [] end) + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-recon-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-recon-table" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-recon-cards" }, { resourceRefId: "obs-recon-more" } ] else [ { resourceRefId: "obs-recon-cards" } ] end) }'
   resourcesRefs:
     items:
-    - id: obs-recon-view-chips
+    - id: obs-recon-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-recon-view-chips
+      name: obs-recon-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: obs-recon-state-chips
       apiVersion: widgets.templates.krateo.io/v1beta1
