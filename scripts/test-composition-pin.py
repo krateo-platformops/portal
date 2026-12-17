@@ -162,6 +162,13 @@ def main():
     chart = yaml.safe_load(open(os.path.join(REPO, 'helm', 'compositions-page', 'Chart.yaml').replace('CHART_VERSION', '0'), encoding='utf-8').read().replace('CHART_VERSION', '0'))
     check('the chart names the snowplow it needs (sha256, api-ref-on-error)', chart['annotations']['krateo.io/requires-snowplow'], '>= 1.12.89')
 
+    # The Compositions rows (cards and table) open a drawer with the same Pin button, handing it the row's name, namespace and kind as extras. The row
+    # entries themselves wait for the row menu (CMP-4); the drawer and the button's keys are here, so the entries are a few lines when it lands.
+    page_keys = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view']
+    drawer_flex = named(docs, 'Flex', 'composition-pin-drawer')
+    check('the drawer holds the detail page\'s Pin button', [i['resourceRefId'] for i in drawer_flex['spec']['widgetData']['items']], ['composition-detail-pin'])
+    check('the drawer and its button declare the page filter keys (lint-keyextras)', [all(k in w['spec']['keyExtras'] for k in page_keys) for w in (drawer_flex, btn)], [True, True])
+
     for line in failures:
         print(f'FAIL  {line}')
     print(f'{"FAILED" if failures else "ok"}: composition pin ({len(failures)} failure(s))')

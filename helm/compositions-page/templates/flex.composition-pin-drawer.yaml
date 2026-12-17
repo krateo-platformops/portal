@@ -1,0 +1,28 @@
+{{/* The Pin drawer of a Compositions row (cards and table): "Pin to dashboard" for the composition the row names. A row action's payload is
+     static and a pin is an append to the person's own layout, which the shared list RESTAction must not read, so the row opens this drawer with the
+     row's name, namespace and kind as extras and the same Pin button the composition's own page has (composition-detail-pin: it reads the person's
+     layout, composition-pin, and writes it). Every widget here declares the page's filter keys, as every widget reachable from /compositions does. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-pin-drawer
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, name]
+  widgetData:
+    allowedResources:
+    - buttons
+    vertical: true
+    gap: small
+    items:
+    - resourceRefId: composition-detail-pin
+  resourcesRefs:
+    items:
+    - id: composition-detail-pin
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-pin
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
