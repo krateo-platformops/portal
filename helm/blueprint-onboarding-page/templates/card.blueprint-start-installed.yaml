@@ -23,16 +23,15 @@ spec:
     extraParams: {}
     allowedResources:
     - listies
-    - results
-    - buttons
+    - alerts
     items: []
   widgetDataTemplate:
   - forPath: extraParams
     expression: '${ { count: (.start.count // 0) } }'
   - forPath: extraKey
-    expression: '${ if (.start.unread // false) then "" else "app.blueprint-onboarding.start.installed-count" end }'
+    expression: '${ if (.start.unread // false) or (.start.count // 0) == 0 then "" else "app.blueprint-onboarding.start.installed-count" end }'
   - forPath: items
-    expression: '${ if (.start.unread // false) then (if (.start.denied // false) then [ { resourceRefId: "blueprint-start-unread" } ] else [ { resourceRefId: "blueprint-start-unread-retry" }, { resourceRefId: "blueprint-start-retry" } ] end) elif (.start.count // 0) == 0 then [ { resourceRefId: "blueprint-start-none" } ] else [ { resourceRefId: "blueprint-start-list" } ] end }'
+    expression: '${ if (.start.unread // false) then (if (.start.denied // false) then [ { resourceRefId: "blueprint-start-denied" } ] else [ { resourceRefId: "blueprint-start-read-failed" } ] end) elif (.start.count // 0) == 0 then [ { resourceRefId: "blueprint-start-none" } ] else [ { resourceRefId: "blueprint-start-list" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-start-list
@@ -45,23 +44,17 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-start-none
       namespace: {{ $.Values.namespace }}
-      resource: results
+      resource: alerts
       verb: GET
-    - id: blueprint-start-unread
+    - id: blueprint-start-read-failed
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-start-unread
+      name: blueprint-start-read-failed
       namespace: {{ $.Values.namespace }}
-      resource: results
+      resource: alerts
       verb: GET
-    - id: blueprint-start-unread-retry
+    - id: blueprint-start-denied
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-start-unread-retry
+      name: blueprint-start-denied
       namespace: {{ $.Values.namespace }}
-      resource: results
-      verb: GET
-    - id: blueprint-start-retry
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-start-retry
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
+      resource: alerts
       verb: GET

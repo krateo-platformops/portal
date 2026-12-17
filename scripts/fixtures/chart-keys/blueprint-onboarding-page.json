@@ -84,6 +84,16 @@
     "Alert/blueprint-sandbox-result": {
       "title": "app.blueprint-onboarding.sandbox.title"
     },
+    "Alert/blueprint-start-denied": {
+      "description": "app.blueprint-onboarding.start.denied-detail",
+      "title": "app.blueprint-onboarding.start.denied-title"
+    },
+    "Alert/blueprint-start-none": {
+      "title": "app.blueprint-onboarding.start.none-title"
+    },
+    "Alert/blueprint-start-read-failed": {
+      "title": "app.blueprint-onboarding.start.read-failed"
+    },
     "Button/blueprint-approve-again": {
       "label": "app.blueprint-onboarding.approve.check-again"
     },
@@ -216,18 +226,6 @@
     },
     "Paragraph/blueprint-start-register-label": {
       "text": "app.blueprint-onboarding.start.register-title"
-    },
-    "Result/blueprint-start-none": {
-      "subTitle": "app.blueprint-onboarding.start.none-detail",
-      "title": "app.blueprint-onboarding.start.none-title"
-    },
-    "Result/blueprint-start-unread": {
-      "subTitle": "app.blueprint-onboarding.start.unread-detail",
-      "title": "app.blueprint-onboarding.start.unread-title"
-    },
-    "Result/blueprint-start-unread-retry": {
-      "subTitle": "app.blueprint-onboarding.start.unread-retry-detail",
-      "title": "app.blueprint-onboarding.start.unread-title"
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].description": "app.blueprint-onboarding.rail.register-description",

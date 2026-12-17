@@ -1,5 +1,5 @@
-{{/* card.blueprint-start-installed: none. */}}
-kind: Result
+{{/* Start state, the read succeeded and no installed blueprint is left to onboard: one line with the small severity icon, not the large Result sign, and no count (the card heading carries none). The way on is the Register form below. */}}
+kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: blueprint-start-none
@@ -9,10 +9,10 @@ metadata:
 spec:
   keyExtras: [name, run, step, url, version]
   widgetData:
-    status: info
+    type: info
+    showIcon: true
     title: Every installed blueprint is onboarded
     titleKey: app.blueprint-onboarding.start.none-title
-    subTitle: Paste a chart URL below to onboard one that is not installed.
-    subTitleKey: app.blueprint-onboarding.start.none-detail
+
   resourcesRefs:
     items: []

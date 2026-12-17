@@ -159,8 +159,16 @@ def main():
     card = docs[('Card', 'blueprint-start-installed')]
     cm = lambda out: [i['resourceRefId'] for i in jq(expr(card, 'items'), out)]
     check('the card draws the list, the none sentence or the unread sentence', (cm(state([inst('a')], [])), cm(state([inst('a')], ['a'])), cm(state(None, [], startInstalledError=[{'code': 403}]))),
-          (['blueprint-start-list'], ['blueprint-start-none'], ['blueprint-start-unread']))
-    check('a failed read that was not a refusal offers Retry, not "ask an administrator"', cm(state(None, [], startInstalledError=[{'code': 500}])), ['blueprint-start-unread-retry', 'blueprint-start-retry'])
+          (['blueprint-start-list'], ['blueprint-start-none'], ['blueprint-start-denied']))
+    check('a failed read that was not a refusal is one line with Retry inside it, not "ask an administrator"', cm(state(None, [], startInstalledError=[{'code': 500}])), ['blueprint-start-read-failed'])
+    rf = docs[('Alert', 'blueprint-start-read-failed')]['spec']['widgetData']
+    dn = docs[('Alert', 'blueprint-start-denied')]['spec']['widgetData']
+    nn = docs[('Alert', 'blueprint-start-none')]['spec']['widgetData']
+    check('the three read cases are alerts with the small icon, the failed one with Retry beside the text, the refused one without', ((rf['showIcon'], rf['title'], rf['actions']), (dn['showIcon'], dn['title'], dn['description'], 'actions' in dn), (nn['showIcon'], nn['title'], 'description' in nn, 'actions' in nn)),
+          ((True, "The installed blueprints can't be read right now.", [{'resourceRefId': 'blueprint-start-retry'}]), (True, "You can't list the installed blueprints", 'Ask an administrator for access.', False), (True, 'Every installed blueprint is onboarded', False, False)))
+    instc = docs[('Card', 'blueprint-start-installed')]
+    check('no read case shows a count in the heading (only the list does)', [jq(expr(instc, 'extraKey'), st) for st in (state([inst('a')], []), state([inst('a')], ['a']), state(None, [], startInstalledError=[{'code': 403}]), state(None, [], startInstalledError=[{'code': 500}]))], ['app.blueprint-onboarding.start.installed-count', '', '', ''])
+    check('the three points of What onboarding gives you sit side by side (grid of 3, one column on a phone)', (docs[('Listy', 'blueprint-start-criteria')]['spec']['widgetData']['grid']['md'], docs[('Listy', 'blueprint-start-criteria')]['spec']['widgetData']['grid']['xs']), (3, 1))
     ex = lambda out: jq(expr(card, 'extraKey'), out)
     check('no count when nothing was read', (ex(state(None, [], startInstalledError=[{'code': 403}])), ex(state([inst('a')], []))), ('', 'app.blueprint-onboarding.start.installed-count'))
     lst = docs[('Listy', 'blueprint-start-list')]['spec']['widgetData']
