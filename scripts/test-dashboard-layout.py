@@ -407,6 +407,11 @@ def _():
     check('Pinned under the guide, above the stat cards, only when something is pinned', items[:6],
           ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-pinned', 'dashboard-strip'])
     check('no pins, no Pinned', 'dashboard-pinned' in placed()[0], False)
+    card = resolved('dashboard-pinned', 'Card', {'rows': [{'name': 'x'}]})
+    check('Pinned ends with Manage pins', [i['resourceRefId'] for i in card['items']], ['dashboard-pinned-list', 'dashboard-pinned-manage'])
+    manage = resolved('dashboard-pinned-manage', 'Button', {'available': True})
+    check('Manage pins opens the Customize drawer, where the pinned list is edited', (manage['label'], manage['labelKey'], manage['actions']['openDrawer'][0]['resourceRefId'], manage['disabled']),
+          ('Manage pins', 'app.dashboard.pinned.manage', 'dashboard-customize-body', False))
     _items, root, _out = placed(doc(namespaces=['team-b', 'team-a']))
     check('the default Namespaces are the root\'s queryDefaults', root['queryDefaults'], [{'name': 'projects', 'value': 'team-a,team-b'}])
     for wname, layout_ in (('page-dashboard', doc()), ('page-dashboard', layout), ('dashboard-side', doc()), ('dashboard-side', layout)):
@@ -490,7 +495,7 @@ def _():
                and d['spec'].get('apiRef', {}).get('name') == 'dashboard-layout']
     check('the readers are the root, the side column, the Customize button, the writers and the note',
           sorted(d['metadata']['name'] for d in readers),
-          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden', 'dashboard-hidden-customize', 'dashboard-hidden-note', 'dashboard-main-left', 'dashboard-returning', 'dashboard-side', 'page-dashboard'])
+          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden', 'dashboard-hidden-customize', 'dashboard-hidden-note', 'dashboard-main-left', 'dashboard-pinned-manage', 'dashboard-returning', 'dashboard-side', 'page-dashboard'])
     for d in readers:
         check(f'{d["kind"]} {d["metadata"]["name"]} asks for the template to run on a failed apiRef',
               d['metadata'].get('annotations', {}).get('krateo.io/api-ref-on-error'), 'template')
@@ -622,9 +627,15 @@ def _():
     comps = [comp('App', 'team-a', 'ready'), comp('App', 'team-a', 'broken', ready='False', reason='Failed'), comp('App', 'team-b', 'other')]
     out = pinned_out(layout, comps)
     rows = {(r['kind'], r['name']): r for r in out['rows']}
-    check('a Ready one: its state, its page, no colour', (rows[('App', 'ready')]['state'], rows[('App', 'ready')]['href'], rows[('App', 'ready')]['tone']), ('Ready', '/compositions/team-a/ready', ''))
+    check('a Ready one: its state, its page, green (as the compositions lists)', (rows[('App', 'ready')]['state'], rows[('App', 'ready')]['href'], rows[('App', 'ready')]['tone']), ('Ready', '/compositions/team-a/ready', 'ok'))
     check('one that needs attention is red', (rows[('App', 'broken')]['state'], rows[('App', 'broken')]['tone']), ('NotReady', 'bad'))
     check('one that is gone, or the caller cannot list: only its name, a warning, no link', (rows[('App', 'gone')]['state'], rows[('App', 'gone')]['tone'], rows[('App', 'gone')]['href']), ('Not available', 'warn', ''))
+    check('each row\'s state is a tag in the words the compositions lists use (a key, its English beside it)',
+          [(rows[k]['tag'], rows[k]['tagKey']) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))],
+          [('Ready', 'app.compositions.rollout.ready'), ('Not ready', 'app.compositions.rollout.not-ready'), ('Not available', 'app.dashboard.pinned.unavailable')])
+    check('a row names its kind and its namespace together, so the namespace is not read as an owner ("App in team-a", a message)', (rows[('App', 'ready')]['detail'], rows[('App', 'ready')]['detailKey'], rows[('App', 'ready')]['detailParams']), ('App in team-a', 'app.dashboard.pinned.meta', {'kind': 'App', 'namespace': 'team-a'}))
+    check('only a pin that is gone says what to do about it (Manage pins is where the list is edited)',
+          [(k[1], rows[k].get('detailKey')) for k in (('App', 'ready'), ('App', 'broken'), ('App', 'gone'))], [('ready', 'app.dashboard.pinned.meta'), ('broken', 'app.dashboard.pinned.meta'), ('gone', 'app.dashboard.pinned.unavailable-hint')])
     check('the same name under another kind is another composition', rows[('Db', 'ready')]['state'], 'Not available')
     check('the pins keep the person\'s order', [(r['kind'], r['name']) for r in out['rows']], [('App', 'ready'), ('App', 'broken'), ('App', 'gone'), ('Db', 'ready')])
     check('nothing of a composition that is not pinned', 'other' in json.dumps(out), False)
@@ -632,7 +643,7 @@ def _():
     paused = pinned_out(doc(pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'p'}]), [comp('App', 'team-a', 'p', reason='ReconcilePaused')])
     check('a paused one is Paused and not an exception', (paused['rows'][0]['state'], paused['rows'][0]['tone']), ('Paused', ''))
     card = resolved('dashboard-pinned', 'Card', out)
-    check('the card: Pinned, as every card of the page', (card['title'], card['variant'], [i['resourceRefId'] for i in card['items']]), ('Pinned', 'outlined', ['dashboard-pinned-list']))
+    check('the card: Pinned, as every card of the page', (card['title'], card['variant'], [i['resourceRefId'] for i in card['items']]), ('Pinned', 'outlined', ['dashboard-pinned-list', 'dashboard-pinned-manage']))
     check('its list is the rows', resolved('dashboard-pinned-list', 'Listy', out)['dataSource'], out['rows'])
     ra = named(DASH, 'RESTAction', 'dashboard-pinned')['spec']
     check('the compositions are listed under the caller\'s own access', [(s['name'], bool(s.get('userAccessFilter'))) for s in ra['api']], [('layoutCm', False), ('crds', True), ('allCompositions', True)])
