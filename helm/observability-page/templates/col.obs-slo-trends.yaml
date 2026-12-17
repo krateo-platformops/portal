@@ -1,0 +1,37 @@
+{{/* The SLOs tab's trend charts: the window line, the charts that have data, and one line for those that have not. */}}
+kind: Col
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trends
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-slo-series
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - rows
+    items:
+    - resourceRefId: obs-slo-trend-none
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ([ (.charts // {})[] | .state // "noSamples" ]) as $s | (if ($s | any(. != "ok")) then [ { resourceRefId: "obs-slo-trend-none" } ] else [] end) + (if ($s | any(. == "ok")) then [ { resourceRefId: "obs-slo-trend-cards" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: obs-slo-trend-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trend-none
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: obs-slo-trend-cards
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trend-cards
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET

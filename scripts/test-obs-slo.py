@@ -226,7 +226,7 @@ def check_widgets(c):
     expect(p, 'the bar', (bar['percent'], bar['strokeColor']), (87, 'gray'))
     for kind, name in [('Paragraph', 'obs-slo-avail-api-budget'), ('Paragraph', 'obs-slo-avail-ui-budget'), ('Progress', 'obs-slo-avail-ui-budget-bar'), ('Card', 'obs-slo-avail-ui')]:
         tbi.resolved_widget(c, kind, name, month, {'range': 'x'}, name)
-    for kind, name in [('Paragraph', 'obs-slo-window'), ('Paragraph', 'obs-slo-note'), ('Paragraph', 'obs-slo-avail-api-detail'),
+    for kind, name in [('Paragraph', 'obs-slo-window'), ('Paragraph', 'obs-slo-avail-api-detail'),
                        ('Paragraph', 'obs-slo-avail-ui-detail'), ('Statistic', 'obs-slo-avail-ui-value')]:
         tbi.resolved_widget(c, kind, name, week, {'range': 'x'}, name)
     tabs = c.get('Tabs', 'obs-main')['spec']['widgetData']['items']
