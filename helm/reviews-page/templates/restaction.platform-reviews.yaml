@@ -196,7 +196,7 @@ spec:
                      (if (.spec.subject // "") != "" then .spec.subject else empty end) ] | join(" · ")),
             {{/* The card's two buttons (Open change request, Reject) are drawn on a row that can still be decided: "true", */}}
             {{/* the string the Listy reads, only while Proposed. A change request that is open has no second one to open. */}}
-            bodyKey: "app.reviews.card.line",
+            bodyKey: "app.reviews.card.body-figures",
             bodyParams: { hasSubject: (if (.spec.subject // "") != "" then "yes" else "no" end), subject: (.spec.subject // ""),
                           ago: (if (.metadata.creationTimestamp // "") != "" then "{ago:" + .metadata.creationTimestamp + "}" else "—" end),
                           count: ((.spec.evidence // []) | length),
