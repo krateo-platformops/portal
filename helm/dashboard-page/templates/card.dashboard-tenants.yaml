@@ -123,6 +123,7 @@ spec:
            { valueKey: "unknown", title: "Unknown", titleKey: "app.dashboard.tenants.column-unknown" },
            { valueKey: "paused", title: "Paused", titleKey: "app.dashboard.tenants.column-paused" } ]
          | map(select(.valueKey == "tenant" or .valueKey == "ok" or some(.valueKey)))
+         | map(if .valueKey == "tenant" then . else . + { minWidth: 110 } end)
          + (if has("cpu") then [ { valueKey: "cpu", title: "CPU (cores)", titleKey: "app.dashboard.tenants.column-cpu", width: 176 } ] else [] end)
          + (if has("memory") then [ { valueKey: "memory", title: "Memory (GiB)", titleKey: "app.dashboard.tenants.column-memory", width: 176 } ] else [] end) }
   - forPath: dataSource

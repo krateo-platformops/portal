@@ -1430,6 +1430,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-home.py
 
+      # No two page roots declare the same nav path: the sidebar shows one entry per path and picks one page for it, which is a rule for
+      # copies in tenants' namespaces, not for two platform pages (an order and a name nobody decided).
+      - name: One page per nav path
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-nav-unique-path.py
+
       # A sidebar entry's name (krateo.io/nav-label) is a catalog key (krateo.io/nav-label-key), and the key is in the
       # frontend catalog (the frontend's main: the catalog change merges first, which is also the roll order).
       - name: Sidebar labels are catalog keys
@@ -1891,7 +1899,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
           python3 scripts/test-alerts-empty-state.py
+          python3 scripts/test-alerts-create-preview.py
+          python3 scripts/test-alert-detail-facts.py
+          python3 scripts/test-alert-signal.py
           python3 scripts/test-alerts-list-keys.py
+          python3 scripts/test-alert-crd-fields.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.

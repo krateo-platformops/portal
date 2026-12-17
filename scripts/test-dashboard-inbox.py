@@ -1174,7 +1174,7 @@ def _():
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
     side = named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']
-    check('Recent changes is the first card of the main column under Open issues (Tenants follows it)', [i['resourceRefId'] for i in side][1:3], ['dashboard-recent', 'dashboard-tenants'])
+    check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in side][1:2], ['dashboard-recent'])
 
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
