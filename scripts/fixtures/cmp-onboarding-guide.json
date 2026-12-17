@@ -24,7 +24,7 @@
       "id": "sign-in",
       "title": "Sign in",
       "actor": "tenant",
-      "description": "Sign in to the portal with GitHub.",
+      "description": "Sign in to the portal with the account created when an admin approved your access request.",
       "config": [
         "assembly/parent-auth/oauthconfig-github.yaml",
         "assembly/parent-auth/restaction-github-groups.yaml"
