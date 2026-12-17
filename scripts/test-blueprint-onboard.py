@@ -267,6 +267,7 @@ def main():
     check('valid: the service digest is the pin', (v['state'], [c['result'] for c in v['checks']], v['objects']), ('valid', ['Pass', 'Pass', 'Pass'], 3))
     v = at(vstate(validate={**OK, 'digest': 'sha256:' + 'ff' * 32}), 'validation')
     check('the tag moved: not the chart that was pinned, never "valid"', (v['state'], v['checks'][0]['result']), ('moved', 'The tag now points to another chart'))
+    check('a moved tag never shows Pass next to "Nothing was validated": the render and schema rows are Not checked (they ran on the other chart)', [c['result'] for c in v['checks']], ['The tag now points to another chart', 'Not checked', 'Not checked'])
     schema_err = "values don't meet the specifications of the schema(s) in the following chart(s):\nblueprint-a:\n- at '/replicaCount': got string, want integer\n- at '/image/tag': missing property 'tag'\n"
     v = at(vstate(validate={'error': schema_err}), 'validation')
     check('values that break the schema: the errors one by one, the render itself passes', (v['state'], v['errors'], [c['result'] for c in v['checks']]),
