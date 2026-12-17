@@ -43,6 +43,9 @@
     ],
     "RESTAction/blueprints-catalog": [
       "app.marketplace.grid.any",
+      "app.marketplace.grid.cert-approved",
+      "app.marketplace.grid.cert-community",
+      "app.marketplace.grid.cert-krateo",
       "app.marketplace.grid.count",
       "app.marketplace.grid.empty-community",
       "app.marketplace.grid.empty-filters",
@@ -151,6 +154,10 @@
     },
     "Input/marketplace-search": {
       "placeholder": "app.marketplace.search.placeholder"
+    },
+    "Listy/marketplace-grid": {
+      "itemTemplate.rowActions[0].label": "app.shared.action.install",
+      "itemTemplate.rowActions[1].label": "app.marketplace.grid.action-open"
     },
     "PageHeader/marketplace-page-header": {
       "subtitle": "app.marketplace.header.subtitle",

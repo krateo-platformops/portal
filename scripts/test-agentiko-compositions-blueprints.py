@@ -515,8 +515,9 @@ check('tile, OCI url with a tag -> its chart name', tagged['kafka']['installed']
 other = {c['name']: c for c in run_cat(compdefs=[OCI[1]], community='1')['cards']}
 check('tile, an OCI chart of another name -> not installed', (other['kafka']['installed'], other['kafka'].get('actionLabel')), (False, 'Install'))
 grid = named(mpage, 'Listy', 'marketplace-grid')['spec']
-check('grid, the card action reads the row', [(a['actionId'], a['label'], a.get('icon')) for a in grid['widgetData']['itemTemplate']['rowActions']][0],
-      ('install', '{actionLabel}', '{actionIcon}'))
+check('grid, the card has Install and Open, each by catalog key and shown row by row', [(a['actionId'], a['label'], a['labelKey'], a['visibleWhenKey']) for a in grid['widgetData']['itemTemplate']['rowActions']],
+      [('install', 'Install', 'app.shared.action.install', 'installVisible'), ('open', 'Open', 'app.marketplace.grid.action-open', 'openVisible')])
+check('grid, the tag and the certification footer are named by key fields', [grid['widgetData']['itemTemplate'][k] for k in ('secondaryTextKeyField', 'subSecondaryTextKeyField')], ['needKey', 'certKey'])
 check('grid, the route is the row\'s (a leading "${" would be jq over the widget)',
       [a['path'] for a in grid['widgetData']['actions']['navigate'] if a['id'] == 'install'], ['/${actionPath}'])
 row = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), {'cards': [cards['kafka']]})[0]
@@ -703,7 +704,8 @@ def filters_checks():
     check('grid: the tile is tinted by what you need, gray otherwise, never red',
           (grid_t['color']['value'], sorted(grid_t['color']['map']), grid_t['color']['default'], 'red' in grid_t['color']['map'].values()),
           ('{categoryKey}', ['database', 'environment', 'kubernetes-cluster', 'network', 'storage', 'virtual-machine'], 'gray', False))
-    check('grid: one verb, no Details button', [a['actionId'] for a in grid_t['rowActions']], ['install'])
+    check('grid: one verb per card (Install or Open, never both), no Details button', [a['actionId'] for a in grid_t['rowActions']], ['install', 'open'])
+    check('every card shows exactly one of them, and one certification key', all((r['installVisible'], r['openVisible']) in (('true', 'false'), ('false', 'true')) and r['certKey'] in ('app.marketplace.grid.cert-krateo', 'app.marketplace.grid.cert-approved', 'app.marketplace.grid.cert-community') for r in jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)), True)
     rows = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)
     check('grid: each row carries its need as the tint key', all(r.get('categoryKey') == c.get('need', '') for r, c in zip(rows, out['cards'])) and len(rows) > 0, True)
     check('filters: the category chips read categoryFacets', jq(expr_of(named(mpage, 'Listy', 'marketplace-category-chips'), 'dataSource'), out), out['categoryFacets'])

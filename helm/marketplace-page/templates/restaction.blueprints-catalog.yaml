@@ -165,6 +165,11 @@ spec:
               need: (((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase),
               needLabel: (((.annotations // {})["krateo.io/category"] // "") | tostring | gsub("-"; " ") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end),
               cert: (if ((.certified // "") | tostring) == "true" then "krateo" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "approved" else "community" end),
+              # The same words as catalog keys, for the card's tag and footer (the grid names the key FIELDS, a row cannot take a literal key).
+              needKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment", "identity": "app.marketplace.grid.need-identity" }[((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase] // ""),
+              certKey: (if ((.certified // "") | tostring) == "true" then "app.marketplace.grid.cert-krateo" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "app.marketplace.grid.cert-approved" else "app.marketplace.grid.cert-community" end),
+              installVisible: (if $match == null then "true" else "false" end),
+              openVisible: (if $match != null then "true" else "false" end),
               certLabel: (if ((.certified // "") | tostring) == "true" then "Krateo certified" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" else "Community" end),
               # at-a-glance "already installed" glyph on the tile (reuses the Listy status channel);
               # empty icon when not installed -> the card renders no glyph (exception-only badge).

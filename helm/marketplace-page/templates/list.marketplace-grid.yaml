@@ -61,10 +61,12 @@ spec:
       subPrimaryText: 'v{version}'
       {{/* The footer names the type in words, Blueprint or Operator, which only the tint told. */}}
       subSecondaryText: '{certLabel}'
+      subSecondaryTextKeyField: certKey
       {{/* The category tag: the one rule the glyph, the chips and the detail page use */}}
       {{/* (portal.marketplaceCategoryDefs). A card with no category resolves empty → no tag. */}}
       secondaryText: '{needLabel}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: needKey
       description: '{description}'
       {{/* ONE NEUTRAL TINT for every tile, as the Blueprints list has (decided 2026-11-25): the footer */}}
       {{/* word and the category glyph tell the types apart, and colour stays for exceptions (the */}}
@@ -107,16 +109,26 @@ spec:
       {{/* prints "{actionLabel}" (marketplace-page's krateo.io/requires-frontend-crd floor). */}}
       rowActions:
         - actionId: install
-          label: '{actionLabel}'
-          icon: '{actionIcon}'
+          label: Install
+          labelKey: app.shared.action.install
+          icon: fa-download
+          visibleWhenKey: installVisible
+        - actionId: open
+          label: Open
+          labelKey: app.marketplace.grid.action-open
+          icon: fa-arrow-up-right-from-square
+          visibleWhenKey: openVisible
     actions:
       navigate:
         {{/* "/${actionPath}": the card's route without its slash; a path starting "${" is jq over the widget. */}}
         - id: install
           type: navigate
           path: /${actionPath}
+        - id: open
+          type: navigate
+          path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []
