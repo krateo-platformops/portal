@@ -24,9 +24,15 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.hasGrantInNs // false) then [ { resourceRefId: "access-revoke" } ] else [] end }'
+      expression: '${ if (.hasGrantInNs // false) then [ { resourceRefId: "access-change" }, { resourceRefId: "access-revoke" } ] else [] end }'
   resourcesRefs:
     items:
+    - id: access-change
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-change
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: access-revoke
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-revoke
