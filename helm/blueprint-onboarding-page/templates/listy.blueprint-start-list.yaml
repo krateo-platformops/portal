@@ -21,6 +21,8 @@ spec:
       secondaryTextAsTag: true
       subSecondaryText: '{detail}'
       subSecondaryTextKeyField: detailKey
+      subSecondaryPlacement: left
+      reserveActionSlot: true
       secondaryTextKeyField: stateKey
       color:
         value: '{color}'
