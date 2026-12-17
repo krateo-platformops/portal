@@ -1,12 +1,76 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Descriptions/blueprint-approve-checks items": [
+      "app.blueprint-onboarding.label.until-then"
+    ],
+    "Descriptions/blueprint-approve-facts items": [
+      "app.blueprint-onboarding.label.blueprint",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.last-sandbox-test",
+      "app.blueprint-onboarding.label.metering",
+      "app.blueprint-onboarding.label.submitted",
+      "app.blueprint-onboarding.label.usage",
+      "app.blueprint-onboarding.label.validated",
+      "app.blueprint-onboarding.label.version"
+    ],
+    "Descriptions/blueprint-approve-summary items": [
+      "app.blueprint-onboarding.label.approved-at",
+      "app.blueprint-onboarding.label.approved-by",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.last-sandbox-test",
+      "app.blueprint-onboarding.label.metering",
+      "app.blueprint-onboarding.label.version"
+    ],
+    "Descriptions/blueprint-onboard-pin items": [
+      "app.blueprint-onboarding.label.chart",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.registered",
+      "app.blueprint-onboarding.label.version"
+    ],
+    "Descriptions/blueprint-sandbox-sends items": [
+      "app.blueprint-onboarding.label.everything-else",
+      "app.blueprint-onboarding.label.its-one-key",
+      "app.blueprint-onboarding.label.request"
+    ],
+    "Descriptions/blueprint-usage-diff items": [
+      "app.blueprint-onboarding.approve.usage-changed-title"
+    ],
+    "Descriptions/blueprint-validate-checks items": [
+      "app.blueprint-onboarding.label.validated-against"
+    ],
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"
     ],
     "Form/blueprint-expose-form-stage-2 actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
+    ],
+    "RESTAction/blueprint-onboard-state": [
+      "app.blueprint-onboarding.approve.check-ok-approver",
+      "app.blueprint-onboarding.approve.check-ok-validated",
+      "app.blueprint-onboarding.approve.check-submitter",
+      "app.blueprint-onboarding.approve.check-submitter-none",
+      "app.blueprint-onboarding.approve.check-submitter-self",
+      "app.blueprint-onboarding.approve.check-validated",
+      "app.blueprint-onboarding.approve.check-validated-reason",
+      "app.blueprint-onboarding.label.chart-renders",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.deadline",
+      "app.blueprint-onboarding.label.digest-pin",
+      "app.blueprint-onboarding.label.digest-tested",
+      "app.blueprint-onboarding.label.elapsed",
+      "app.blueprint-onboarding.label.finished-at",
+      "app.blueprint-onboarding.label.request",
+      "app.blueprint-onboarding.label.requested-by",
+      "app.blueprint-onboarding.label.result",
+      "app.blueprint-onboarding.label.run",
+      "app.blueprint-onboarding.label.status",
+      "app.blueprint-onboarding.label.tested-digest",
+      "app.blueprint-onboarding.label.values-match-schema"
     ]
   },
   "fields": {

@@ -304,9 +304,9 @@ spec:
            errors: (if $verr == "" then []
                     elif $schemaErr then (if ($schemaLines | length) > 0 then $schemaLines else [ $verr ] end)
                     else [ $verr ] end),
-           checks: [ { check: "digest pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
-                     { check: "chart renders", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
-                     { check: "values match values.schema.json", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ],
+           checks: [ { check: "digest pin", checkKey: "app.blueprint-onboarding.label.digest-pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
+                     { check: "chart renders", checkKey: "app.blueprint-onboarding.label.chart-renders", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
+                     { check: "values match values.schema.json", checkKey: "app.blueprint-onboarding.label.values-match-schema", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ],
            objects: (($v.objects // []) | length),
            digest: $vdig,
            pinned: $pinned,
@@ -349,11 +349,13 @@ spec:
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
          | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
          | ([ { id: "submitter", ok: ($cby != "" and $me != "" and $cby != $me),
-                label: "You didn't submit this version",
-                reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end) },
+                label: "You didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-submitter",
+                reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end),
+                reasonKey: (if $cby == "" then "app.blueprint-onboarding.approve.check-submitter-none" else "app.blueprint-onboarding.approve.check-submitter-self" end) },
               { id: "validated", ok: ($cd != "" and $vv == $cv and $vd == $cd),
-                label: "Validated version and digest match",
-                reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve.") } ]) as $checks
+                label: "Validated version and digest match", labelKey: "app.blueprint-onboarding.approve.check-validated",
+                reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve."),
+                reasonKey: "app.blueprint-onboarding.approve.check-validated-reason", reasonParams: { version: $cv } } ]) as $checks
          | ([ $checks[] | select(.ok | not) ] | first // null) as $unmet
          | ([ $checks[] | .id ] | index($unmet.id // "")) as $unmetAt
          | { view: (if $approved then "approved"
@@ -378,7 +380,7 @@ spec:
              usageDiff: (if $ad == "" or $cu == $au then null
                          else (usageDiff($aul; $ul)) as $df
                               | if ($df | length) == 0 then null
-                                else { title: ("Usage changed since the approved version " + $av),
+                                else { title: ("Usage changed since the approved version " + $av), version: $av,
                                        shown: $df[0:5],
                                        more: $df[5:],
                                        moreLabel: (if ($df | length) > 5 then "and " + (($df | length) - 5 | tostring) + " more" else "" end) } end end),
@@ -388,8 +390,8 @@ spec:
              reason: ($unmet.reason // ""),
              stays: (if $ad != "" and ($approved | not) then (if $av == $cv then "The current approval of " + $av + " stays in force until this resubmission is approved." else ($av + " stays approved until " + $cv + " is.") end) else "" end),
              rows: (if $unmet == null
-                    then [ { label: "The validated version and digest are the submitted ones", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", ok: true } ]
-                    else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), ok: .ok } ] end),
+                    then [ { label: "The validated version and digest are the submitted ones", labelKey: "app.blueprint-onboarding.approve.check-ok-validated", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-ok-approver", ok: true } ]
+                    else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), labelKey: (if .ok then .labelKey else .reasonKey end), labelParams: (if .ok then {} else (.reasonParams // {}) end), ok: .ok } ] end),
              submitted: { by: $cby, at: (($d["chart.at"] // "") | str) },
              validated: { by: (($d["validated.by"] // "") | str), at: (($d["validated.at"] // "") | str) },
              test: (if $ltRaw == "" then "none yet"
@@ -470,16 +472,16 @@ spec:
                      else null end),
              reason: (if $failed and $reason != "" then $reason else "" end),
              gloss: (if $failed then sbxGloss($reason) else "" end),
-             facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", value: "Queued" }, { label: "Run", value: $runId }, { label: "Requested by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
-                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", value: "Running" }, { label: "Run", value: $runId } ]
-                                                      + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
-                                                      + [ { label: "Deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts") } ]) }
-                     elif $phase == "done" then { title: "Result", items: ([ { label: "Result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end) }, { label: "Run", value: $ltRun } ]
-                                                      + (if $ltAt != "" then [ { label: "Finished at", value: $ltAt, format: "moment" } ] else [] end)
-                                                      + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), value: ($td | shortDigest) } ]
-                                                      + (if $proof.opted and $proof.state == "failed" and $kind == "failed" then [ { label: "Contract", value: "Not proven · the last contract test failed (tested-contract is empty)" } ]
-                                                         elif $proof.opted and ($proof.state == "proven" or $proof.state == "never" or $proof.state == "failed") then [ { label: "Contract", value: (if $proof.state == "proven" then proofText($proof) else proofText({ state: "never" }) end) } ] else [] end)) }
-                     elif $phase == "expired" then { title: "Run", items: [ { label: "Status", value: "No result" }, { label: "Run", value: $runId }, { label: "Request", value: "gone" }, { label: "last-test", value: "does not name this run" } ] }
+             facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "Queued" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId }, { label: "Requested by", labelKey: "app.blueprint-onboarding.label.requested-by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
+                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "Running" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId } ]
+                                                      + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", labelKey: "app.blueprint-onboarding.label.elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
+                                                      + [ { label: "Deadline", labelKey: "app.blueprint-onboarding.label.deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts") } ]) }
+                     elif $phase == "done" then { title: "Result", items: ([ { label: "Result", labelKey: "app.blueprint-onboarding.label.result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end) }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $ltRun } ]
+                                                      + (if $ltAt != "" then [ { label: "Finished at", labelKey: "app.blueprint-onboarding.label.finished-at", value: $ltAt, format: "moment" } ] else [] end)
+                                                      + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), labelKey: (if $kind == "failed" then "app.blueprint-onboarding.label.digest-tested" else "app.blueprint-onboarding.label.tested-digest" end), value: ($td | shortDigest) } ]
+                                                      + (if $proof.opted and $proof.state == "failed" and $kind == "failed" then [ { label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", value: "Not proven · the last contract test failed (tested-contract is empty)" } ]
+                                                         elif $proof.opted and ($proof.state == "proven" or $proof.state == "never" or $proof.state == "failed") then [ { label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", value: (if $proof.state == "proven" then proofText($proof) else proofText({ state: "never" }) end) } ] else [] end)) }
+                     elif $phase == "expired" then { title: "Run", items: [ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "No result" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId }, { label: "Request", labelKey: "app.blueprint-onboarding.label.request", value: "gone" }, { label: "last-test", value: "does not name this run" } ] }
                      else null end),
              run: (if $phase == "none" then { label: "Run in sandbox", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
                    elif $phase == "queued" then { label: "Run in sandbox", primary: true, can: false, note: "A run is already requested for this blueprint." }

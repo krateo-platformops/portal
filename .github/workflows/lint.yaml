@@ -913,6 +913,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+          python3 scripts/test-onboarding-label-keys.py
       - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
         run: |
           set -euo pipefail

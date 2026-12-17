@@ -187,7 +187,7 @@ def main():
     s = sb(sstate(req=request(), jb=job()))
     check('RUNNING: the namespace, elapsed as an age the browser computes, the Job\'s deadline', (s['alert'], s['facts']['items']),
           ({'type': 'info', 'text': f'Running in namespace bp-sbx-{RUN}. This page updates when the result is written.'},
-           [{'label': 'Status', 'value': 'Running'}, {'label': 'Run', 'value': RUN}, {'label': 'Elapsed', 'value': STARTED, 'format': 'age'}, {'label': 'Deadline', 'value': '45 min (2700 s) after the Job starts'}]))
+           [{'label': 'Status', 'labelKey': 'app.blueprint-onboarding.label.status', 'value': 'Running'}, {'label': 'Run', 'labelKey': 'app.blueprint-onboarding.label.run', 'value': RUN}, {'label': 'Elapsed', 'labelKey': 'app.blueprint-onboarding.label.elapsed', 'value': STARTED, 'format': 'age'}, {'label': 'Deadline', 'labelKey': 'app.blueprint-onboarding.label.deadline', 'value': '45 min (2700 s) after the Job starts'}]))
     check('RUNNING: the deadline is the Job\'s own when it has one', [i['value'] for i in sb(sstate(req=request(), jb=job(deadline=600)))['facts']['items'] if i['label'] == 'Deadline'], ['10 min (600 s) after the Job starts'])
     s = sb(sstate(run=RUN, rollout=result(run=OTHER_RUN)))
     check('EXPIRED: plainly nothing was recorded', (s['alert'], [(i['label'], i['value']) for i in s['facts']['items']]),
@@ -250,7 +250,9 @@ def main():
 
     # --- the widgets per phase (the mockup's screens)
     card = DOCS[('Card', 'blueprint-onboard-sandbox')]
-    cid = lambda st: ([i['resourceRefId'] for i in tpl(card, st, 'items')], [i['resourceRefId'] for i in tpl(card, st, 'footer')])  # noqa: E731
+    acts = DOCS[('Flex', 'blueprint-sandbox-actions')]   # the buttons: the last item of the card body, a Flex that wraps (the card footer does not wrap: at 390px they were cut)
+    cid = lambda st: ([i['resourceRefId'] for i in tpl(card, st, 'items') if i['resourceRefId'] != 'blueprint-sandbox-actions'], [i['resourceRefId'] for i in tpl(acts, st, 'items')])  # noqa: E731
+    check('the buttons wrap: a Flex with wrap, last in the card body, and the card has no footer', (acts['spec']['widgetData'].get('wrap'), [i['resourceRefId'] for i in tpl(card, sstate(), 'items')][-1], 'footer' in card['spec']['widgetData'], 'footer' in [t['forPath'] for t in card['spec'].get('widgetDataTemplate', [])]), (True, 'blueprint-sandbox-actions', False, False))
     check('S1', cid(sstate()), (['blueprint-sandbox-intro', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
     check('S10', cid(sstate(**dev)), (['blueprint-sandbox-intro', 'blueprint-sandbox-notallowed', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
     check('S2 and S3', (cid(sstate(req=request())), cid(sstate(req=request(), jb=job()))), ((['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box']),) * 2)

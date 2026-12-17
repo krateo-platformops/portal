@@ -1,0 +1,47 @@
+{{/* The buttons under the Sandbox test card: Run (or Run again) with its line, and Continue to Approve; or Check again when the result cannot be read.
+     A Flex that wraps, in the card body: the card footer does not wrap, so at 390px the two did not fit side by side and "Run again" and its line were cut at the left edge. Wide, they sit on one row at the right; narrow, Continue drops below. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - flexes
+    wrap: true
+    align: flex-start
+    justify: flex-end
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.sandbox.phase // "none") as $p | if ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-approve-again" } ] else [ { resourceRefId: "blueprint-sandbox-run-box" } ] + (if .sandbox.next == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-sandbox-run-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-onboard-continue-approve
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-continue-approve
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-approve-again
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-again
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

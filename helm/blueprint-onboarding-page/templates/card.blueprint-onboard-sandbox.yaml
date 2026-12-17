@@ -5,6 +5,7 @@
        done      the recorded result (S4 passed, S5 passed install only, S6 to S8 failed with the reason as recorded and, where the mockup draws one, a gloss); Run again, and, after a pass, Continue to Approve
        expired   the request is gone and last-test does not name the run (S9)
        unread    the result could not be read: say so, and offer Check again
+     The buttons are the last item of the card body (blueprint-sandbox-actions, a Flex that wraps) and not the card footer: the footer does not wrap, and at 390px Run again with its line and Continue to Approve did not fit side by side and were cut.
      Only the latest result is shown. One primary button per card: Run (or Run again after a failure), or Continue to Approve after a pass. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -30,12 +31,9 @@ spec:
     - flexes
     - buttons
     items: []
-    footer: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else [ { resourceRefId: "blueprint-sandbox-result" }, { resourceRefId: "blueprint-sandbox-facts" } ] end }'
-  - forPath: footer
-    expression: '${ (.sandbox.phase // "none") as $p | if ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-approve-again" } ] else [ { resourceRefId: "blueprint-sandbox-run-box" } ] + (if .sandbox.next == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) end }'
+    expression: '${ (((.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else [ { resourceRefId: "blueprint-sandbox-result" }, { resourceRefId: "blueprint-sandbox-facts" } ] end)) + [ { resourceRefId: "blueprint-sandbox-actions" } ] }'
   resourcesRefs:
     items:
     - id: blueprint-sandbox-intro
@@ -80,21 +78,15 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: descriptions
       verb: GET
+    - id: blueprint-sandbox-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: blueprint-sandbox-run-box
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-sandbox-run-box
       namespace: {{ $.Values.namespace }}
       resource: flexes
-      verb: GET
-    - id: blueprint-onboard-continue-approve
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-onboard-continue-approve
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: blueprint-approve-again
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprint-approve-again
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
       verb: GET
