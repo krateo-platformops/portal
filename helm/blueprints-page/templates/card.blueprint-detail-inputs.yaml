@@ -1,0 +1,38 @@
+{{/* The blueprint's inputs (BPD-2, approved board): name, type, default, whether required and what it does, from the version's
+     values.schema.json (the ConfigMap blueprint-detail already reads, which the page used to only count). The header says how many
+     and how many are required. Mounted only when the schema has at least one property. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-inputs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Inputs
+    titleKey: app.blueprints.detail.inputs-title
+    titleVariant: eyebrow
+    variant: outlined
+    extra: Inputs
+    extraKey: app.blueprints.detail.inputs-extra
+    extraParams: {}
+    allowedResources:
+      - tables
+    items:
+      - resourceRefId: table-blueprint-detail-inputs
+  widgetDataTemplate:
+    - forPath: extraParams
+      expression: '${ { count: (.inputsView.count // 0), required: (.inputsView.required // 0) } }'
+  resourcesRefs:
+    items:
+      - id: table-blueprint-detail-inputs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-inputs
+        namespace: {{ $.Values.namespace }}
+        resource: tables
+        verb: GET

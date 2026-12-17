@@ -146,7 +146,7 @@ check('admin is answered at cluster scope only', sorted({a[0] for a in asked}), 
 check('admin: own namespace preferred', {b['name']: b['createNs'] for b in res['blueprints']}, {'db': 'blueprints', 'nodesc': 'blueprints', 'queue': 'blueprints', 'web': 'blueprints'})
 check('admin: pending counts the kindless one', res['pending'], 1)
 check('admin flags', [res['none'], res['noNamespace'], res['readFailed']], [False, False, False])
-check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new')
+check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new?from=%2Fdashboard')
 check('admin: shape', sorted(res['blueprints'][3]), ['createHref', 'createNs', 'description', 'kind', 'name', 'ns', 'version'])
 
 # basic user: may create webs in team-a and dbs in team-b; sees queue but may not create it

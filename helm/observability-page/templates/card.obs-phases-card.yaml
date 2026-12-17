@@ -1,4 +1,4 @@
-{{/* GUARDED by observability.reconcileTracing, matching the Reconciliation tab (col.obs-tab-reconciliation, flex.obs-recon-side), which wraps */}}
+{{/* GUARDED by observability.reconcileTracing, matching the Reconciliation tab (col.obs-tab-reconciliation, row.obs-recon-side), which wraps */}}
 {{/* both the items entry and the resourcesRefs entry that reach this CR. Without the guard here */}}
 {{/* the CR rendered, applied and reconciled on every install while nothing could ever reach it. */}}
 {{- if (.Values.observability | default dict).reconcileTracing }}
@@ -36,8 +36,10 @@ spec:
     - resourceRefId: obs-perf-stat-row
     - resourceRefId: obs-reconcile-phases
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ {{ include "duration.label" . }} "avg " + ((.avg // 0) | durationLabel) + " · " + ((.n // 0)|tostring) + " reconciles" }'
+  - forPath: extraKey
+    expression: '${ "app.observability.phases-extra.avg" }'
+  - forPath: extraParams
+    expression: '${ {{ include "duration.label" . }} { avg: ((.avg // 0) | durationLabel), count: (.n // 0) } }'
   apiRef:
     name: obs-reconcile-perf
     namespace: {{ $.Values.namespace }}

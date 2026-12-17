@@ -12,17 +12,10 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    - flexes
-    alignment: top
     items:
     - resourceRefId: obs-traces-list-card
-      size: 16
+      size: 24
       xs: 24
-      lg: 16
-    - resourceRefId: obs-traces-side
-      size: 8
-      xs: 24
-      lg: 8
   resourcesRefs:
     items:
     - id: obs-traces-list-card
@@ -30,10 +23,4 @@ spec:
       name: obs-traces-list-card
       namespace: {{ $.Values.namespace }}
       resource: cards
-      verb: GET
-    - id: obs-traces-side
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-traces-side
-      namespace: {{ $.Values.namespace }}
-      resource: flexes
       verb: GET

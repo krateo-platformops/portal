@@ -259,6 +259,47 @@
         }
       }
     },
+    "groups": {
+      "title": "groups",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The group names the portal's own role bindings grant to, each role a LIST of names, as the identity provider's `groups` claim spells them (a list so an install can carry the bare name and the full path at once while it moves from one to the other; one Group subject per name): `admins` (cluster-admin, the read and write bindings, and the basic `admin` user's groups), `devs` (the sample developer persona's bindings and its `cyberjoker` user's groups) and `sre` (the incident responder). An identity provider that sends full paths sets them here ([\"/admins\"]). No schema default: the default lives in values.yaml.",
+      "properties": {
+        "admins": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "admins",
+          "description": "The groups bound to cluster-admin (enableAdminUser), to the read role (adminGroupReadAccess) and to the write roles (adminGroupWriteAccess); the basic `admin` user belongs to all of them."
+        },
+        "devs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "devs",
+          "description": "The groups the sample developer persona's namespace-scoped bindings grant to; the `cyberjoker` user belongs to all of them."
+        },
+        "sre": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "sre",
+          "description": "The groups bound to the incident responder role."
+        }
+      }
+    },
     "nav": {
       "title": "nav",
       "type": "object",

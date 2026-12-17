@@ -22,6 +22,18 @@ spec:
     bordered: false
     size: small
     rowNavigateTo: '{route}'
+    {{/* The explicit link: an "Open" button in each row (keyboard reachable), beside the whole-row click. It opens the composition. */}}
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: open-row
+      label: Open
+      labelKey: app.observability.open.composition-row
+      type: default
+    actions:
+      navigate:
+      - id: open-row
+        type: navigate
+        path: ${route}
     pagination:
       defaultPageSize: 15
     columns:
