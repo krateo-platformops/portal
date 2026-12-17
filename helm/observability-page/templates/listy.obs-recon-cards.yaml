@@ -28,7 +28,7 @@ spec:
       icon: fa-cubes
       iconVariant: tile
       primaryText: '{name}'
-      secondaryText: '{stateLabel}'
+      secondaryText: '{label}'
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
       description: '{description}'

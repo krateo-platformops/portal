@@ -12,7 +12,7 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
-    text: No log console connected. To link one here, set observabilityConsoleUrl in this chart's values.
+    text: No log console connected. To link one here, set observabilityConsoleUrl in this chart’s values.
     textKey: app.observability.slo.no-console
     type: secondary
   resourcesRefs:

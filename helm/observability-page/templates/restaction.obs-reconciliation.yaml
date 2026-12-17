@@ -55,7 +55,7 @@
                  too), every other tile and a 0 "" and false, a failed read orange and true;
                  `route` is the matching state chip's (stateRoute), "" on the total, on an Overdue
                  the traces could not date and on a failed read (a plain tile);
-       chips / viewChips   the state chips (label, count, active, route) and Summary | Full list;
+       chips   the state chips (label, count, active, route) and Summary | Full list;
        rows      the cards: the first 24 in the picked state, attention first, then overdue, then
                  pending, then healthy; each with its state, kind, reason and when it last reconciled;
        table     every composition in the picked state, the same order, for the full list;
@@ -191,7 +191,8 @@ spec:
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
     | ($listError and ($live | length) == 0) as $failed
-    | { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",
+    | def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end);
+    { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",
         unknown: "Unknown", pending: "Pending", healthy: "Ready", attention: "Needs attention", overdue: "Overdue", all: "All" } as $names
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
     | [ $live[]
@@ -254,12 +255,11 @@ spec:
        else "" end) as $traceNote
     | {
         tracing: $tracing,
-        {{/* The page's health strip: needs-attention compositions of all, opening the Reconciliation tab on that state. */}}
-        health: ({ title: "Compositions needing attention", titleKey: "app.observability.health.compositions-title" }
+        {{/* The page's health strip: the compositions that are NotReady (the design's "Compositions not ready"), of all, opening the Reconciliation tab on that state. */}}
+        health: ({ title: "Compositions not ready", titleKey: "app.observability.health.compositions-title" }
                  + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: stateRoute("all") }
-                    else ({ value: ($counts.attention | tostring), detail: ("of " + ($counts.all | tostring) + " · open Reconciliation"), detailKey: "app.observability.health.compositions-detail",
-                            detailParams: { total: $counts.all }, tone: "attention", route: stateRoute("attention") } | tilePaint({ attention: "red" }; {})) end)),
-        telemetry: $telemetry,
+                    else ({ value: ($counts.failed | tostring), detail: ("of " + ($counts.all | tostring) + " · open Reconciliation"), detailKey: "app.observability.health.compositions-detail",
+                            detailParams: { total: $counts.all }, tone: "notready", route: stateRoute("failed") } | tilePaint({ notready: "red" }; {})) end)),        telemetry: $telemetry,
         failed: $failed,
         listError: $listError,
         readError: $readError,
@@ -271,13 +271,11 @@ spec:
         matched: ($shown | length),
         more: (if ($shown | length) > $cardCap then ($shown | length) - $cardCap else 0 end),
         counts: $counts,
-        stats: $stats,
-        chips: [ $chipKeys[] as $k | { key: $k, label: $names[$k], count: ($counts[$k] // 0), active: ($k == $sel),
+        stats: ($stats | map(keyTile({ "Compositions": "app.observability.recon-tile.compositions", "Healthy": "app.observability.recon-tile.healthy", "Needs attention": "app.observability.recon-tile.attention", "Pending": "app.observability.recon-tile.pending", "Reconcile overdue": "app.observability.recon-tile.overdue" }; { "Ready and in sync": "app.observability.recon-tile.healthy-detail", "converging, no verdict yet": "app.observability.recon-tile.pending-detail", "all reconciled within 5 min": "app.observability.recon-tile.overdue-none", "no reconcile in the last 5 min": "app.observability.recon-tile.overdue-some", "nothing NotReady, degraded or drifted": "app.observability.recon-tile.attention-none", "could not be read": "app.observability.health.unread", "traces could not be read": "app.observability.recon-tile.traces-unread" }))),
+        chips: [ $chipKeys[] as $k | { key: $k, label: $names[$k], labelKey: ({ "NotReady": "app.observability.recon-chip.not-ready", "Degraded": "app.observability.recon-chip.degraded", "Drift": "app.observability.recon-chip.drift", "Paused": "app.observability.recon-chip.paused", "Unknown": "app.observability.recon-chip.unknown", "Pending": "app.observability.recon-chip.pending", "Ready": "app.observability.recon-chip.ready", "Needs attention": "app.observability.recon-chip.attention", "Overdue": "app.observability.recon-chip.overdue", "All": "app.observability.recon-chip.all" }[$names[$k]]), count: ($counts[$k] // 0), active: ($k == $sel),
                                        route: stateRoute($k) } ],
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "" }; "Reconciliation")) },
-                     { label: "Full list", active: $tableView, route: ($in | obsHref({ status: $selParam, q: $qRaw, view: "table" }; "Reconciliation")) } ],
         rows: [ $sorted[0:$cardCap][]
-                | { name, ns, kind, route: compRoute, tone: .state, stateLabel,
+                | { name, ns, kind, route: compRoute, tone: .state, stateLabel, label: .stateLabel, labelKey: ({ "NotReady": "app.observability.recon-state.not-ready", "Degraded": "app.observability.recon-state.degraded", "Drift": "app.observability.recon-state.drift", "Paused": "app.observability.recon-state.paused", "Unknown": "app.observability.recon-state.unknown", "Pending": "app.observability.recon-state.pending", "Ready": "app.observability.recon-state.ready" }[.stateLabel]),
                     description: (if .why != "" then (.why | cap(220)) elif .state == "healthy" then "Ready and in sync." elif .state == "pending" then "Converging: no verdict yet." else "—" end),
                     foot: (.ns + " · " + reconciled),
                     statusIcon: (if .overdue then "fa-clock" else "" end),
