@@ -312,9 +312,15 @@ def main():
     kit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(kg)}}), access=FULL))[0]
     check('steps: a keyed title passes through, with its params as strings, beside the written title', (kit[0]['title'], kit[0]['titleKey'], kit[0]['titleParams']), ('Sign in', 'app.guide.sign-in.title', {'n': '3', 'who': 'GitHub'}))
     # The operator's own languages: `translations.it` beside the default text. The viewer's catalog picks the parameter (en.json {en}, it.json {it}).
-    check('steps: an unkeyed, untranslated step sends its written title as both (text, text_it)', (kit[1]['titleKey'], kit[1]['titleParams']), ('app.shared.operator-text.localized', {'text': GUIDE['steps'][1]['title'], 'text_it': GUIDE['steps'][1]['title']}))
-    check('steps: an untranslated description gives the chart message the written text for both languages', (kit[1]['descriptionParams']['text'], kit[1]['descriptionParams']['text_it']), (GUIDE['steps'][1]['description'],) * 2)
-    tg = json.loads(json.dumps(GUIDE))
+    git = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
+    check("steps: acmp's own guide carries its Italian on every step, sent beside the written text", [(i['titleParams']['text'] != i['titleParams']['text_it'] and i['descriptionParams']['text'] != i['descriptionParams']['text_it']) for i in git], [True] * 8)
+    # acmp's guide now ships translations.it on every step; the untranslated cases use a copy without them.
+    ng = json.loads(json.dumps(GUIDE))
+    for st in ng['steps']: st.pop('translations', None)
+    nit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(ng)}}), access=FULL))[0]
+    check('steps: an unkeyed, untranslated step sends its written title as both (text, text_it)', (nit[1]['titleKey'], nit[1]['titleParams']), ('app.shared.operator-text.localized', {'text': GUIDE['steps'][1]['title'], 'text_it': GUIDE['steps'][1]['title']}))
+    check('steps: an untranslated description gives the chart message the written text for both languages', (nit[1]['descriptionParams']['text'], nit[1]['descriptionParams']['text_it']), (GUIDE['steps'][1]['description'],) * 2)
+    tg = json.loads(json.dumps(ng))
     tg['steps'][1]['translations'] = {'it': {'title': 'Titolo', 'description': 'Descrizione {con} graffe'}}
     tg['steps'][2]['translations'] = {'it': {'title': 'Solo titolo'}}
     tg['steps'][3]['translations'] = {'fr': {'title': 'Titre'}, 'it': 'not an object'}
