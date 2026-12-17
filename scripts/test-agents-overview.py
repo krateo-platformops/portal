@@ -456,7 +456,7 @@ def check_page_and_table():
     params = parse_qs(path.partition('?')[2])
     expect(f, 'Ask keeps every filter', [k for k in params], ['status', 'view', 'ask'])
     expect(f, 'Ask names the view and what is wrong in it', params['ask'][0].startswith(
-        'Review the part of my agent control plane on screen (Status: NotAccepted, NotRegistered): 1 agent and 1 tool server. '
+        'Review the part of my agent control plane on screen (Status: Not accepted, Not registered): 1 agent and 1 tool server. '
         '1. nightly-review-agent cannot be reached through the gateway (not routed · no Allow rule) 2. cujbench-evidence is not Accepted (ReconcileFailed).'), True)
     expect(f, 'unfiltered Ask is unchanged', parse_qs(resolve({})['askHref'].partition('?')[2])['ask'][0].startswith('Review my agent control plane: 6 agents, 2 orchestrators.'), True)
     return f
