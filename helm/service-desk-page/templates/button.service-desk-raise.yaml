@@ -1,4 +1,4 @@
-{{/* "Raise a request" — the queue's one primary action.
+{{/* "Raise a request" — the queue's one primary action, on the header and inside an empty queue.
 
      Navigates rather than opening a modal: the form asks four things, and someone may need to go
      and look something up before writing the description. A route can be left and come back to.
@@ -18,6 +18,13 @@ spec:
   {{/* Declared so the button stays cacheable under the queue's ?state=: a widget served extras it
        does not declare is never cached. It does not read the chip. */}}
   keyExtras: [state, range, view, q]
+  identityContext:
+    - username
+  {{/* Read to know whether a request can be raised at all: `.showRaise` is false when this cluster serves no
+       ZendeskRequest kind. */}}
+  apiRef:
+    name: zendesk-requests
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Raise a request
     labelKey: app.service-desk.header.raise
@@ -25,10 +32,18 @@ spec:
     type: primary
     size: middle
     clickActionId: raise
+    {{/* Drawn disabled, with its reason, only while nothing can be raised: the button is never taken away. The reason is
+         the literal beside its key, and is shown only while the button is disabled (frontend: Button disabledReason). */}}
+    disabled: false
+    disabledReason: Requests cannot be raised on this cluster. Ask your platform administrator to install the Zendesk provider.
+    disabledReasonKey: app.service-desk.raise.disabled
     actions:
       navigate:
         - id: raise
           type: navigate
           path: /service-desk/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.showRaise == false) }'
   resourcesRefs:
     items: []

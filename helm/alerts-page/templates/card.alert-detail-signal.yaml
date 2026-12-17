@@ -1,0 +1,47 @@
+{{/* The alert's last 24 hours (ALR-3): the chart, or one sentence saying why there is none. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-alert-detail-signal
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-signal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Last 24 hours
+    titleKey: app.alerts.detail.signal-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - linecharts
+    - alerts
+    - flexes
+    items:
+    - resourceRefId: alert-detail-signal
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: (if (.available // false) then "alert-detail-signal" elif (.reason // "") == "failed" then "alert-detail-signal-failed" else "alert-detail-signal-note" end) } ] }'
+  resourcesRefs:
+    items:
+    - id: alert-detail-signal
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-signal
+      namespace: {{ $.Values.namespace }}
+      resource: linecharts
+      verb: GET
+    - id: alert-detail-signal-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-signal-note
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: alert-detail-signal-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-signal-failed
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

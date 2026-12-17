@@ -11,6 +11,7 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
+    extra: The proposed file
     title: Change
     titleKey: app.reviews.proposal-change.title
     titleVariant: eyebrow
@@ -19,8 +20,10 @@ spec:
     items:
     - resourceRefId: review-proposal-change-content
   widgetDataTemplate:
-    - forPath: extra
-      expression: '${ .changeMeta // "" }'
+    - forPath: extraKey
+      expression: '${ "app.reviews.proposal-change.meta" }'
+    - forPath: extraParams
+      expression: '${ .changeMetaParams // {} }'
   resourcesRefs:
     items:
     - id: review-proposal-change-content

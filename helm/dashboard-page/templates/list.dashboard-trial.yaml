@@ -1,6 +1,6 @@
 {{/* Trial countdown — a one-card strip at the top of the dashboard, shown ONLY when this */}}
 {{/* Krateo is a time-limited trial (restaction.tenant-trial finds the `tenant-trial` */}}
-{{/* ConfigMap). Same self-hiding mechanism as onboarding-empty: the template emits [] when */}}
+{{/* ConfigMap). Self-hiding: the template emits [] when */}}
 {{/* there is no trial and `hideWhenEmpty` renders nothing. */}}
 {{/* */}}
 {{/* Colour tracks urgency: blue with more than 2 days left, orange inside the last 2 days, */}}

@@ -25,6 +25,9 @@
       "headerLeft": "app.builders.drafts.subtitle",
       "title": "app.builders.drafts.title"
     },
+    "Card/blueprint-builder-good-card": {
+      "title": "app.builders.good.title"
+    },
     "Card/builder-change-requests-card": {
       "title": "app.builders.changes.title"
     },
@@ -68,7 +71,7 @@
     "Listy/blueprint-builder-cards-drafts": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "actions.rest[0].successMessage": "app.builders.drafts.discarded",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
@@ -77,7 +80,7 @@
     "Listy/controller-builder-cards-drafts": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "actions.rest[0].successMessage": "app.builders.drafts.discarded",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
@@ -86,7 +89,7 @@
     "Listy/my-drafts-blueprint": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
@@ -94,14 +97,14 @@
     "Listy/my-drafts-blueprint-published": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message-published",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.discard"
     },
     "Listy/my-drafts-controller": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
@@ -109,14 +112,14 @@
     "Listy/my-drafts-controller-published": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message-published",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.discard"
     },
     "Listy/my-drafts-page": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
@@ -124,14 +127,14 @@
     "Listy/my-drafts-page-published": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message-published",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.discard"
     },
     "Listy/portal-builder-cards-drafts": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
-      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title",
+      "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
       "actions.rest[0].successMessage": "app.builders.drafts.discarded",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
@@ -155,6 +158,18 @@
     },
     "Paragraph/blueprint-builder-deliverables-note": {
       "text": "app.builders.blueprint.deliverables-note"
+    },
+    "Paragraph/blueprint-builder-good-contract": {
+      "text": "app.builders.good.contract"
+    },
+    "Paragraph/blueprint-builder-good-outcome": {
+      "text": "app.builders.good.outcome"
+    },
+    "Paragraph/blueprint-builder-good-prereq": {
+      "text": "app.builders.good.prereq"
+    },
+    "Paragraph/blueprint-builder-good-ready": {
+      "text": "app.builders.good.ready"
     },
     "Paragraph/blueprint-builder-published-label": {
       "text": "app.builders.drafts.published-label"

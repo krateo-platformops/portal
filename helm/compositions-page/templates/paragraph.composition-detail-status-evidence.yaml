@@ -1,0 +1,26 @@
+{{/* The Status card's EVIDENCE LINE (approved composition detail redesign, A1): how much of "Ready" is evidence. "9 of 10 resources
+     report their health, and 9 are healthy." Evaluated is the checked resources minus the ones nothing can judge (no readiness to
+     check, Unknown, not observed, no Ready set): the same buckets the verdict sentence calls unjudged, read from composition-resources'
+     own counts, so the line and the bar beside it cannot disagree. The ones nothing can judge are named by
+     composition-detail-status-no-signal under it. Mounted by composition-detail-rollout only when the resources are counted. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-status-evidence
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ "app.compositions.status.evidence" }'
+    - forPath: textParams
+      expression: '${ (.total // 0) as $t | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $u | { evaluated: ($t - $u), total: $t, healthy: (.healthyCount // 0) } }'
+  resourcesRefs:
+    items: []
