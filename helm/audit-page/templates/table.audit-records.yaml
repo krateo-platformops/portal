@@ -34,34 +34,44 @@ spec:
       hideOnSinglePage: true
     exportable: true
     rowClickActionId: view-record
+    # The bounded columns (time, action, namespace, outcome, trace) are as wide as their widest cell and header in the viewer's language
+    # (`sizeToContent`); the free-text ones (user, resource, name) wrap, so every cell reads whole.
     columns:
     - valueKey: time
       title: Time
       titleKey: app.audit.table.column-time-zoned
       timeZoneToggle: true
       minWidth: 150
+      sizeToContent: true
     - valueKey: user
       title: User
       titleKey: app.audit.table.column-user
+      wrap: true
     - valueKey: action
       title: Action
       titleKey: app.audit.table.column-action
+      sizeToContent: true
     - valueKey: resource
       title: Resource
       titleKey: app.audit.table.column-resource
+      wrap: true
     - valueKey: name
       title: Name
       titleKey: app.audit.table.column-name
+      wrap: true
     - valueKey: namespace
       title: Namespace
       titleKey: app.audit.table.column-namespace
+      sizeToContent: true
     - valueKey: outcome
       title: Outcome
       titleKey: app.audit.table.column-outcome
+      sizeToContent: true
     - valueKey: trace
       title: Trace
       titleKey: app.audit.table.column-trace
       minWidth: 110
+      sizeToContent: true
     dataSource: []
     actions:
       openDrawer:
