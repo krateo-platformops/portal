@@ -1,0 +1,55 @@
+{{/* The header's actions, right-aligned by the PageHeader: Ask Agentiko always; Duplicate, Edit and the "⋯" menu only for an
+     agent that resolved (an unreadable or missing agent has nothing to act on). A PageHeader holds only flexes, buttons and
+     button groups, so the menu sits in this Flex as it does on the other detail pages (flex.cluster-detail-actions). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - dropdowns
+    vertical: false
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: agent-detail-ask-agentiko
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "agent-detail-ask-agentiko" } ]
+        + (if ((.sections // {}).found // false) then [ { resourceRefId: "agent-detail-duplicate" }, { resourceRefId: "agent-detail-edit" }, { resourceRefId: "agent-detail-more" } ] else [] end) }
+  resourcesRefs:
+    items:
+    - id: agent-detail-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: agent-detail-duplicate
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-duplicate
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: agent-detail-edit
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-edit
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: agent-detail-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-more
+      namespace: {{ $.Values.namespace }}
+      resource: dropdowns
+      verb: GET

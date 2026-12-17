@@ -17,7 +17,13 @@ spec:
   widgetData:
     grid:
       gutter: 12
-      column: 1
+      {{/* antd takes the value of the widest breakpoint that matches, even when it is unset: every one is named. Two columns from lg, one below. */}}
+      xs: 1
+      sm: 1
+      md: 1
+      lg: 2
+      xl: 2
+      xxl: 2
     split: false
     pagination:
       pageSize: 8
@@ -26,9 +32,9 @@ spec:
       icon: fa-bell
       iconVariant: tile
       primaryText: '{name}'
-      secondaryText: '{stateLabel}'
+      secondaryText: '{tag}'
       subPrimaryText: '{type}'
-      subSecondaryText: '{foot}'
+      subSecondaryText: '{detail}'
       description: '{description}'
       cardCta: Open alert
       cardCtaKey: app.alerts.cards.open
@@ -45,7 +51,7 @@ spec:
       status:
         icon: '{incidentIcon}'
         color: red
-        tooltip: '{incidentTip}'
+        tooltip: '{tooltip}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

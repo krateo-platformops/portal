@@ -294,6 +294,8 @@ def check_cards():
         expect(f, f'{name}: Discard confirms in its own words', (act['requireConfirmation'], conf.get('title'), conf.get('okLabel')),
                (True, 'Discard this draft?', 'Discard'))
         expect(f, f'{name}: the confirmation is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+        expect(f, f'{name}: the title names the clicked draft', conf.get('titleParams'), {'name': '${name}'})
+        expect(f, f'{name}: discarding an open draft asks for its name', conf.get('typeToConfirm'), None if name.endswith('-published') else {'value': '${name}'})
     published = CH.get('Listy', 'my-drafts-page-published')['spec']['widgetData']['actions']['rest'][0]['confirmation']['message']
     expect(f, 'a published draft says its change request is not touched', 'change request is not touched' in published, True)
     drafts = CH.get('Listy', 'portal-builder-cards-drafts')['spec']['widgetData']

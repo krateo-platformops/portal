@@ -1,0 +1,24 @@
+{{/* The default guide's one paragraph (portal.guideSteps, P3), in the secondary tone: what a composition is, or what is happening to
+     the first one. "Usually 1-3 minutes" is a hint, never a measured time. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: A composition is one running service, such as a database or a web app, made from a blueprint your platform team shares with you. It takes four steps and about five minutes.
+    textKey: app.dashboard.guide-default.intro-first
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ .defaultGuide.introKey // "app.dashboard.guide-default.intro-first" }'
+  resourcesRefs:
+    items: []
