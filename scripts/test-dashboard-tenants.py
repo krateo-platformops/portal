@@ -82,8 +82,8 @@ MUTATIONS = [
      'def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);', 'def isAdmin: ((((.admin // [])[0] // {}).allowed // true) == true);', ['not an admin']),
     ('section drawn for everyone', 'card.dashboard-tenants.yaml',
      'if (.show // false) == true then [ { resourceRefId: "dashboard-tenants-card" } ]', 'if true then [ { resourceRefId: "dashboard-tenants-card" } ]', ['not an admin']),
-    ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card']),
-    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card']),
+    ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card', 'click']),
+    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card', 'click']),
     ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.critical, -.warning, .name)', 'sort_by(.name)', ['sort']),
     ('no cap', 'restaction.dashboard-tenants.yaml', 'def cap: 10;', 'def cap: 1000;', ['cap']),
     ('quota is the largest, not the sum', 'restaction.dashboard-tenants.yaml', '([ $per[].hard ] | add) as $hard', '([ $per[].hard ] | max) as $hard', ['quota sum', 'quota flag']),
@@ -99,10 +99,11 @@ MUTATIONS = [
     ('the section is under the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
      '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
      '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
+    ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: 110 }', '. + { }', ['click']),
     ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
-    ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag']),
+    ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag', 'click']),
     ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
-    ('the quota widths removed', 'card.dashboard-tenants.yaml', '      width: 176\n    - valueKey: memory', '    - valueKey: memory', ['click']),
+    ('the quota widths removed', 'card.dashboard-tenants.yaml', '"app.dashboard.tenants.column-cpu", width: 176 }', '"app.dashboard.tenants.column-cpu" }', ['click']),
     ('the namespace is no chip', 'card.dashboard-tenants.yaml', 'secondaryVariant: "chip" }', 'secondaryVariant: "line" }', ['tenant naming']),
     ('warnings are plain numbers', 'card.dashboard-tenants.yaml', 'pill("warning"; .warning; "orange")', 'num("warning"; .warning; "orange")', ['counts']),
     ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected']),
@@ -291,7 +292,7 @@ def cells(out):
 
 
 def body_ids(out):
-    return [i['resourceRefId'] for i in resolved('dashboard-tenants-body', 'Card', out)['items']]
+    return [i['resourceRefId'] for i in resolved('dashboard-tenants-body', 'Flex', out)['items']]
 
 
 def placed_card(out):
@@ -344,7 +345,7 @@ def _():
     card = resolved('dashboard-tenants-card', 'Card', out)
     check('admin: the card is titled', (card['title'], [i['resourceRefId'] for i in card['items']]), ('Tenants', ['dashboard-tenants-body']))
     check('admin: the summary is a catalog message and the count is its parameter (a keyed field is never computed, so the literal beside it is the fallback)',
-          (card['extraKey'], card['extraParams'], card['extra']), ('app.dashboard.tenants.summary', {'count': 2}, 'Tenants · quota now, not over time'))
+          (card['extraKey'], card['extraParams'], card['extra']), ('app.dashboard.tenants.summary', {'count': 2}, 'Tenants'))
     check('admin: the body is the table alone: the footnote is no paragraph under it', body_ids(out), ['dashboard-tenants-table'])
     check('admin: the footnote is the card\'s tooltip, a catalog message, with its English fallback beginning as it did',
           (card['tooltipKey'], card['tooltip'].startswith('Sorted by Critical, then Warning.')), ('app.dashboard.tenants.footnote', True))
@@ -552,10 +553,16 @@ def _():
     check('click: a tenant\'s route is the dashboard scoped to its Namespaces, comma-joined', {r['tenant']['stringValue']: r['route']['stringValue'] for r in cells(out)},
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
     check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
-    check('click: the columns, in the order of the mockup', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
+    check('click: a column in which every tenant has 0 is not drawn (Tenant and OK stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ok'])
+    check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [110] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
+    qout = tenants(ns, comps('tenant-a1', healthy=1, failed=1, drift=1, unknown=1, paused=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
+    table = resolved('dashboard-tenants-table', 'Table', qout)
+    check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
     cols = {c['valueKey']: c for c in table['columns']}
     check('columns: CPU and Memory have a width of their own, so the Tenant column cannot squeeze their readings', (cols['cpu'].get('width'), cols['memory'].get('width')), (176, 176))
     check('columns: the unit is in the header, the readings carry none', (cols['cpu']['title'], cols['memory']['title']), ('CPU (cores)', 'Memory (GiB)'))
+    mout = tenants([ns_obj('tenant-b', 'true', 'braghettos')], [], [quota('tenant-b', {'requests.memory': '16Gi'}, {'requests.memory': '0'})])
+    check('only the quota column that has a reading is drawn (after the counts that are not all 0)', [c['valueKey'] for c in resolved('dashboard-tenants-table', 'Table', mout)['columns']][-1:], ['memory'])
 
 
 def strict(schema):

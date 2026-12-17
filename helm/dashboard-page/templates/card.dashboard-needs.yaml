@@ -163,9 +163,9 @@ spec:
       rowVariant: card
       primaryText: '{title}'
       secondaryText: '{tag}'
-      subPrimaryText: '{meta}'
+      subPrimaryText: '{detail}'
       description: '{body}'
-      subSecondaryText: '{page}'
+      subSecondaryText: '{text}'
       cardCta: '{cardCta}'
       navigateTo: '{href}'
       {{/* A Down cluster's card carries one action more: Edit credentials, the cluster page's own form in a drawer, for the target the row names (editNs, editName). A row without
@@ -238,7 +238,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.needs.rows // [])[] | [ {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title}, {valueKey:"state",kind:"tag",stringValue:.stateLabel,color:({fault:"red",warning:"orange",todo:"blue"}[.state] // "gray")}, {valueKey:"page",kind:"jsonSchemaType",type:"string",stringValue:.page}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:.meta}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:.href} ] ] }'
+    expression: '${ def k($key; $params): (if ($key // "") != "" then { stringValueKey: $key, stringValueParams: ($params // {}) } else {} end); [ (.needs.rows // [])[] | [ ({valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title} + k(.titleKey; .titleParams)), ({valueKey:"state",kind:"tag",stringValue:.stateLabel,color:({fault:"red",warning:"orange",todo:"blue"}[.state] // "gray")} + k({fault:"app.dashboard.needs.state-fault",warning:"app.dashboard.needs.state-warning",todo:"app.dashboard.needs.state-todo"}[.state]; {})), ({valueKey:"page",kind:"jsonSchemaType",type:"string",stringValue:.page} + k(.textKey; .textParams)), ({valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:.detail} + k(.detailKey; .detailParams)), {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:.href} ] ] }'
   resourcesRefs:
     items: []
 ---
@@ -295,6 +295,38 @@ spec:
       Compositions: magenta
       Clusters: slate
     innerRadius: 60
+    {{/* The legend names each source by the same message as the cards' footers; the data and colorMap keep the raw name (legendLabels, PieChart). */}}
+    legendLabels:
+    - value: Incidents
+      label: Incidents
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: incidents
+    - value: Alerts
+      label: Alerts
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: alerts
+    - value: Agents
+      label: Agents
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: agents
+    - value: Platform review
+      label: Platform review
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: reviews
+    - value: Compositions
+      label: Compositions
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: compositions
+    - value: Clusters
+      label: Clusters
+      labelKey: app.dashboard.needs.section
+      labelParams:
+        source: clusters
     legend: true
     legendPosition: bottom
     height: 220
@@ -302,5 +334,9 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ .needs.bySource // [] }'
+  - forPath: colorMap
+    expression: '${ ([ (.needs.bySource // [])[] | .source ]) as $present | { Incidents: "red", Alerts: "orange", Agents: "violet", "Platform review": "cyan", Compositions: "magenta", Clusters: "slate" } | with_entries(select(.key as $k | $present | index($k))) }'
+  - forPath: legendLabels
+    expression: '${ ([ (.needs.bySource // [])[] | .source ]) as $present | [ { value: "Incidents", source: "incidents" }, { value: "Alerts", source: "alerts" }, { value: "Agents", source: "agents" }, { value: "Platform review", source: "reviews" }, { value: "Compositions", source: "compositions" }, { value: "Clusters", source: "clusters" } ] | map(select(.value as $v | $present | index($v))) | map({ value: .value, label: .value, labelKey: "app.dashboard.needs.section", labelParams: { source: .source } }) }'
   resourcesRefs:
     items: []
