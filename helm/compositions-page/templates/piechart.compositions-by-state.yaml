@@ -15,7 +15,7 @@ spec:
     angleField: count
     colorField: state
     colorMap:
-      NotReady: red
+      Not ready: red
       Degraded: magenta
       Drift: olive
       Paused: gray
@@ -25,8 +25,8 @@ spec:
     innerRadius: 60
     legend: true
     legendLabels:
-      - value: NotReady
-        label: NotReady
+      - value: Not ready
+        label: Not ready
         labelKey: app.compositions.state.failed
       - value: Degraded
         label: Degraded

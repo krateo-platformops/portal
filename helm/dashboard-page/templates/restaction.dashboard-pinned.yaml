@@ -36,6 +36,7 @@ spec:
                     ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
                     | { kind: $p.kind, namespace: $p.namespace, name: $p.name,
                         state: ($v.state | compositionStateName),
+                        stateKey: ($v.state | compositionStateKey),
                         tone: (if ($v.state | compositionNeedsAttention) then "bad" else "" end),
                         href: ("/compositions/" + $p.namespace + "/" + $p.name + (if (($c.av // "") != "" and ($c.kind // "") != "") then "?apiVersion=" + ($c.av | @uri) + "&kind=" + ($c.kind | @uri) else "" end)) }
                   end ] }
