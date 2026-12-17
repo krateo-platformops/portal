@@ -583,13 +583,21 @@ def check_a_row_holds_its_content_not_columns():
             if 'size' not in it:
                 f.append(f'{name}: {it["resourceRefId"]} has no size (it would share the row equally)')
     layout = CHART.get('Row', 'settings-theme-layout')['spec']['widgetData']['items']
-    expect(f, 'the form beside the preview from 992 px, each full width below', [(i['size'], i.get('lg')) for i in layout], [(24, 14), (24, 10)])
-    expect(f, 'together they fill the row', sum(i['lg'] for i in layout), 24)
+    expect(f, 'Appearance beside the preview from 992 px, each full width below, then the rest across the whole card',
+           [(i['resourceRefId'], i['size'], i.get('lg')) for i in layout],
+           [('settings-theme-section-appearance', 24, 14), ('settings-theme-preview-col', 24, 10), ('settings-theme-rest', 24, None)])
+    expect(f, 'the first two fill a row', sum(i['lg'] for i in layout if 'lg' in i), 24)
+    expect(f, 'the row aligns its items to the top, so the preview does not stretch', CHART.get('Row', 'settings-theme-layout')['spec']['widgetData'].get('alignment'), 'top')
+    rest = CHART.get('Flex', 'settings-theme-rest')['spec']['widgetData']['items']
+    expect(f, 'the other four sections lie under both, full width', [i['resourceRefId'] for i in rest],
+           ['settings-theme-section-colours', 'settings-theme-section-sidebar', 'settings-theme-section-menu', 'settings-theme-section-logo'])
     for d in rows_:
         if d['metadata']['name'].startswith('settings-theme-section-'):
             for it in d['spec']['widgetData']['items']:
                 if it['md'] not in (12, 24) or it['size'] != 24:
                     f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
+                if not d['metadata']['name'].startswith('settings-theme-section-appearance') and it.get('lg') != (12 if it['md'] == 24 else 6):
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not four up (colours) or two up (wide) from lg, in the full-width sections')
     # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
     for d in rows_:
         for it in d['spec']['widgetData']['items']:
