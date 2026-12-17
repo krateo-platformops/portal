@@ -393,10 +393,12 @@ check('failed: a red NotReady tag, the reason table sentence under it', (_cell['
       ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
-# MEASURED, from the 1240 sheets (Italian, the widest words): the Status cell holds the Ready and Synced pills, Pronta + Allineata, about 131 px side by
-# side, plus 16 px of cell padding = 147, so 150. The column is that wide and no wider: the Name, Type and Cluster columns give way first (they
-# truncate with the full text on hover), and with the Coverage column present the table still fits its card in EN and IT (260 pushed it past).
-check('the Status column is as wide as an Italian Ready and Synced pair needs (147 px measured), no more', [c.get('width') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
+# The Status column is sized to what its pills measure, in the viewer's language (Table `sizeToContent`, frontend 1.8.220): Pronta + Allineata are wider than
+# Ready + Synced, and one fixed width had to fit the widest (it was 150 px, measured, which left ~40 px of slack in English). It carries no `width`, which would win over
+# the measurement. Name is pinned to the left edge (`fixed`), so the row's name stays in view while the table scrolls sideways at a phone's width.
+_cols = {c['valueKey']: c for c in table['spec']['widgetData']['columns']}
+check('the Status column is sized to its content, with no width of its own', (_cols['status'].get('sizeToContent'), _cols['status'].get('width')), (True, None))
+check('the Name column is pinned to the left edge', _cols['name'].get('fixed'), 'left')
 check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
@@ -418,6 +420,7 @@ _with = jq(_cols_expr, {'filtered': [{'coverage': ''}, {'coverage': '3/5'}]})
 check('no row has a coverage reading: the column is not drawn', _keys(_without), [k for k in columns if k != 'coverage'])
 check('one row has a coverage reading: the column is drawn, in its place', _keys(_with), columns)
 check('the computed columns are the static ones, sizes included', _with, _static)
+check('the computed columns pin and size the same way', [(c['valueKey'], c.get('fixed'), c.get('sizeToContent'), c.get('width')) for c in _with if c['valueKey'] in ('name', 'status')], [('name', 'left', None, None), ('status', None, True, None)])
 # Which one, and is it healthy: the same order kubectl prints (NAME, then STATUS). Status is the second column with and without Coverage, so at a
 # phone's width the pills are in the first view of the in-card scroll.
 check('Status is the second column, Name the first, with and without Coverage', [_keys(_without)[:2], _keys(_with)[:2], columns[:2]], [['name', 'status']] * 3)
