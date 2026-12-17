@@ -169,9 +169,18 @@ check('the banner title (the Card\'s own title: one gap fewer) names the composi
 detail = lambda t: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', 'text': t}})['items']]  # noqa: E731
 check('what the platform said is its own verbatim line, only when it said something',
       (detail('0 of 1 replicas available'), detail('')),
-      (['dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-actions']))
+      (['dashboard-fc-said-title', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-actions']))
+sent = lambda **a: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', **a}})['items']]  # noqa: E731
+check('the reason table\'s sentence is its own keyed line (ours, translated), above what the platform said, and each only when there is one',
+      (sent(sentence='Wait.', sentenceKey='k', text='x'), sent(sentence='Wait.', sentenceKey='k'), sent(text='x')),
+      (['dashboard-returning-attention-sentence', 'dashboard-fc-said-title', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'],
+       ['dashboard-returning-attention-sentence', 'dashboard-returning-attention-actions'], ['dashboard-fc-said-title', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions']))
+sp = resolved('Paragraph', 'dashboard-returning-attention-sentence', {'attention': {'sentence': 'Wait.', 'sentenceKey': 'app.shared.reason-composition.ready-false-unavailable'}})
+check('the sentence line carries the catalog key beside its English', (sp['text'], sp['textKey']), ('Wait.', 'app.shared.reason-composition.ready-false-unavailable'))
+check('the composition\'s reason sentence reaches the banner with its key (a reason the table lists)',
+      (out['attention']['sentenceKey'].startswith('app.shared.reason-composition.'), out['attention']['sentence'] != ''), (True, True))
+check('the platform\'s words are set as code, as everywhere the portal quotes them', named('Paragraph', 'dashboard-returning-attention-detail')['spec']['widgetData'].get('code'), True)
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
-check('the Type column has room for its words', [c.get('minWidth') for c in named('Table', 'dashboard-returning-table')['spec']['widgetData']['columns']], [None, 130, 150, None])
 check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
       att(name='b', text='0 of 1')['title'], 'A composition is not ready')
 check('Open and Ask Agentiko why sit side by side (a horizontal, wrapping row), not stacked', (lambda w: (w['vertical'], w['wrap']))(named('Flex', 'dashboard-returning-attention-actions')['spec']['widgetData']), (False, True))
@@ -180,12 +189,13 @@ check('Open goes to the composition; Ask Agentiko why is a SECONDARY Agentiko bu
       (btn('dashboard-returning-open', route='/compositions/alex/b')['actions']['navigate'][0]['path'], btn('dashboard-returning-ask', ask='Why is b in alex?')['intent'], btn('dashboard-returning-ask', ask='Why is b in alex?')['type'],
        parse_qs(urlparse(btn('dashboard-returning-ask', ask='Why is b in alex?')['actions']['navigate'][0]['path']).query)['ask'] == ['Why is b in alex?']),
       ('/compositions/alex/b', 'agentiko', 'default', True))
-tbl = resolved('Table', 'dashboard-returning-table', out)
-cells = tbl['dataSource'][0]
-check('the table: a row per composition, its route, a tag with the catalog key and colour',
-      (len(tbl['dataSource']), [c['valueKey'] for c in cells], cells[3]['stringValue'], cells[3]['stringValueKey'], cells[3]['color'], tbl['rowNavigateTo']),
-      (4, ['name', 'kind', 'route', 'status', 'age'], 'Not ready', 'app.compositions.rollout.not-ready', 'red', '{route}'))
-check('the table\'s columns match its cells (route is the row link, not a column)', [c['valueKey'] for c in tbl['columns']], ['name', 'kind', 'status', 'age'])
+lst0 = resolved('Listy', 'dashboard-returning-list', out)
+rows0 = lst0['dataSource']
+check('the list: a row per composition, its route, the status as a tag with the catalog key and colour, "created" as the browser\'s localized moment token',
+      (len(rows0), rows0[0]['name'], rows0[0]['label'], rows0[0]['labelKey'], rows0[0]['color'], rows0[0]['route'].startswith('/compositions/alex/b?'), rows0[0]['when'].startswith('{moment:')),
+      (4, 'b', 'Not ready', 'app.compositions.rollout.not-ready', 'red', True, True))
+tpl = named('Listy', 'dashboard-returning-list')['spec']['widgetData']['itemTemplate']
+check('a list, not a table: it reads at any width (a table scrolled sideways on a phone and lost its last column)', (tpl['navigateTo'], tpl['secondaryTextAsTag'], named('Card', 'dashboard-returning-compositions')['spec']['widgetData']['items'][0]['resourceRefId']), ('{route}', True, 'dashboard-returning-list'))
 
 REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces': ['alex'], 'total': 3, 'rows': [
     {'method': 'PUT', 'verb': 'Update', 'kind': 'WebApp', 'group': 'composition.krateo.io', 'name': 'orders-api', 'namespace': 'alex', 'user': 'alex', 'tsMs': 1781000000000},

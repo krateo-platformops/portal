@@ -1,7 +1,8 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
-    "Paragraph/dashboard-fc-failure text"
+    "Paragraph/dashboard-fc-failure text",
+    "Paragraph/dashboard-returning-attention-sentence text"
   ],
   "emitted": {
     "Form/dashboard-customize-form initialValues": [
@@ -147,7 +148,29 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.reason-composition.ready-false-create-outcome-unanswerable",
+      "app.shared.reason-composition.ready-false-create-outcome-unknown",
+      "app.shared.reason-composition.ready-false-create-outcome-unresolved",
+      "app.shared.reason-composition.ready-false-create-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-creating",
+      "app.shared.reason-composition.ready-false-degraded",
+      "app.shared.reason-composition.ready-false-deleting",
+      "app.shared.reason-composition.ready-false-deletion-waits-on-create-outcome",
+      "app.shared.reason-composition.ready-false-helm-operation-in-progress",
+      "app.shared.reason-composition.ready-false-hooks-may-not-have-run",
+      "app.shared.reason-composition.ready-false-install-failing",
+      "app.shared.reason-composition.ready-false-pending-helm-operation",
+      "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-unknown-children-forbidden",
+      "app.shared.reason-composition.ready-unknown-children-not-observed",
+      "app.shared.reason-composition.ready-unknown-grant-not-settled",
+      "app.shared.reason-composition.ready-unknown-inventory-not-recorded",
+      "app.shared.reason-composition.ready-unknown-not-observed",
+      "app.shared.reason-composition.ready-unknown-observe-failed",
+      "app.shared.reason-composition.ready-unknown-reconcile-gracefully-paused",
+      "app.shared.reason-composition.ready-unknown-zero-evidence"
     ],
     "Steps/dashboard-fc-stages items": [
       "app.compositions.rollout.resources-ready"
@@ -354,6 +377,9 @@
         "app.dashboard.recent.note-not-shared"
       ]
     },
+    "Paragraph/dashboard-returning-attention-sentence": {
+      "text": []
+    },
     "Paragraph/dashboard-returning-recent-note": {
       "text": [
         "app.dashboard.recent.note-empty",
@@ -399,12 +425,6 @@
       "columns[1].title": "app.dashboard.needs.column-state",
       "columns[2].title": "app.dashboard.needs.column-source",
       "columns[3].title": "app.dashboard.needs.column-details"
-    },
-    "Table/dashboard-returning-table": {
-      "columns[0].title": "app.dashboard.returning.column-name",
-      "columns[1].title": "app.dashboard.returning.column-kind",
-      "columns[2].title": "app.dashboard.returning.column-status",
-      "columns[3].title": "app.dashboard.returning.column-created"
     },
     "Table/dashboard-tenants-table": {
       "columns[0].title": "app.dashboard.tenants.column-tenant",
