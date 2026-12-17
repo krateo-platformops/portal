@@ -304,7 +304,7 @@ spec:
     | ( (.rows + $serverItems) ) as $items
     | ( $items | fx_apply($flt) ) as $inView
     | [ fx_facet($items; $flt; "kind"; "Kind"; { agent: "Agents", server: "Tool servers" }; "app.agents.filters.chip-kind"),
-        fx_facet($items; $flt; "status"; "Status"; { registered: "Registered", notregistered: "NotRegistered", accepted: "Accepted", notaccepted: "NotAccepted" }; "app.agents.filters.chip-status"),
+        fx_facet($items; $flt; "status"; "Status"; { registered: "Registered", notregistered: "Not registered", accepted: "Accepted", notaccepted: "Not accepted" }; "app.agents.filters.chip-status"),
         fx_facet($items; $flt; "owner"; "Owner"; {}; "app.agents.filters.chip-owner") ] as $facets
     | ( [ $inView[] | select(.item == "agent") ] ) as $agentsInView
     | ( [ $inView[] | select(.item == "server") ] ) as $serversInView
