@@ -133,6 +133,10 @@ spec:
         tickCount: 4
     data: []
   widgetDataTemplate:
+  - forPath: scale.y.tickCount
+    expression: '${ (([ (.trend // [])[] | .v ] | max) // 0) as $m | ([ ([ $m, 1 ] | max), 4 ] | min) }'
+  - forPath: axis.y.tickCount
+    expression: '${ (([ (.trend // [])[] | .v ] | max) // 0) as $m | ([ ([ $m, 1 ] | max), 4 ] | min) }'
   - forPath: data
     expression: '${ ([ (.trend // [])[] | .t ] | max) as $cur | [ (.trend // [])[] | . + (if .t == $cur then { slot: "partial" } else {} end) ] }'
   resourcesRefs:
@@ -174,7 +178,7 @@ spec:
     data: []
   widgetDataTemplate:
   - forPath: data
-    expression: '${ ([ (.trend // [])[] | .t ] | unique) as $slots | ($slots | max) as $cur | (reduce (.ttm // [])[] as $r ({}; .[$r.t | tostring] = $r)) as $at | [ $slots[] as $t | ($at[$t | tostring] // null) as $r | if $r == null then { t: $t, series: "Days to merge", v: null, slot: "missing" } else $r + (if $t == $cur then { slot: "partial" } else {} end) end ] }'
+    expression: '${ ([ (.trend // [])[] | .t ] | unique) as $slots | ($slots | max) as $cur | (reduce (.ttm // [])[] as $r ({}; .[$r.t | tostring] = $r)) as $at | [ $slots[] as $t | ($at[$t | tostring] // null) as $r | if $r == null then { t: $t, series: "Days to merge", v: null, slot: "missing" } else $r + (if $t == $cur then { slot: "partial" } else {} end) end ] | (if any(.[]; .v != null) then map(select(.v != null)) else . end) }'
   resourcesRefs:
     items: []
 ---

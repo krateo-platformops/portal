@@ -61,7 +61,7 @@ blueprint:
     - { title: To onboard, states: [onboard], tone: onboard, caption: "registered, not approved here" }
     - { title: In review, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
-    - { title: Registered, states: [live, onboard], tone: live, caption: "market" }
+    - { title: Registered, states: [live], tone: live, caption: "market" }
 controller:
   source: controllerDeliverables
   draftKind: controller

@@ -130,6 +130,10 @@ spec:
             label: (if $previewed then "Ready to publish" else "Draft" end),
             meta: ([ ((.version // "") | str | if test("^[0-9]") then . else "" end | if . == "" then empty else "v" + . end), n(.files // 0; "file"; "files"), (.startedFrom // "") ]
                    | map(select(. != "")) | join(" · ")),
+            metaKey: "app.builders.row.meta-draft",
+            metaParams: { version: ((.version // "") | str | if test("^[0-9]") then "v" + . else "none" end),
+                          files: (.files // 0),
+                          origin: (if (.startedFrom // "") == "Agentiko thread" then "thread" else "hand" end) },
             description: (if $previewed then "Previewed with your permissions. Open it to publish the change request."
                           else "Not previewed yet. Resume it, then preview it against this cluster." end),
             place: "your draft · only you see it",
@@ -247,7 +251,7 @@ spec:
                ref: (.pr // ""), next: (.next // ""), detail: (.gvk // ""), draft: false } ]
        end) as $published
     | [ ($drafts + $published)[] | . + { order: (.bucket as $k | $order | index($k)), ts: (.at | epoch), mts: (.mergedAt | epoch), color: $colors[.bucket],
-                                       labelKey: ($LK[.label] // ""), pathKey: ($PK[.path // ""] // "") }
+                                       labelKey: ($LK[.label] // ""), pathKey: ($PK[.path // ""] // ""), metaKey: (.metaKey // ""), metaParams: (.metaParams // {}) }
       + (.description as $d
          | if $DK[$d] != null then { descKey: $DK[$d], descParams: {} }
            elif ($d | endswith(". Waiting for a review.")) then { descKey: "app.builders.row.desc-review-titled", descParams: { title: ($d | rtrimstr(". Waiting for a review.")) } }
@@ -265,7 +269,7 @@ spec:
     | def age: if .ts == null then "" else "{ago:" + (.ts | todate) + "}" end;
       def card: (age) as $ag
                 | { name, recordName, label, labelKey, tone: .bucket, color, icon: $icons[.bucket], meta,
-                    description, descKey, descParams, foot: ([ .place, $ag ] | map(select(. != "")) | join(" · ")), href, cta }
+                    description, descKey, descParams, metaKey, metaParams, foot: ([ .place, $ag ] | map(select(. != "")) | join(" · ")), href, cta }
                   + (if .place == "your draft · only you see it"
                      then (if $ag != "" then { footKey: "app.builders.row.foot-draft", footParams: { when: $ag } } else { footKey: "app.builders.row.foot-draft-no-time", footParams: {} } end)
                      else { footKey: "", footParams: {} } end);
@@ -296,13 +300,13 @@ spec:
         if $c == "oldest" then (if $oldestReview == null then "none open" else "oldest open {age:" + ($oldestReview | todate) + "}" end)
         elif $c == "readyDrafts" then n($counts.ready; "ready to publish"; "ready to publish")
         elif $c == "merged" then n($mergedIn; "merged"; "merged") + " in " + $rangeText
-        elif $c == "market" then n([ $rows[] | select((.bucket | IN("live", "onboard")) and (.meta | contains("in the marketplace"))) ] | length; "in the marketplace"; "in the marketplace")
+        elif $c == "market" then n([ $rows[] | select(.bucket == "live" and (.meta | contains("in the marketplace"))) ] | length; "in the marketplace"; "in the marketplace")
         elif $c == "kinds" then "serving every kind they define"
         else $c end;
       def captionKey($c):
         if $c == "oldest" then (if $oldestReview == null then { captionKey: "app.builders.tile.caption-none-open", captionParams: {} } else { captionKey: "app.builders.tile.caption-oldest", captionParams: { when: ("{age:" + ($oldestReview | todate) + "}") } } end)
         elif $c == "readyDrafts" then { captionKey: "app.builders.tile.caption-ready-drafts", captionParams: { count: $counts.ready } }
-        elif $c == "market" then { captionKey: "app.builders.tile.caption-market", captionParams: { count: ([ $rows[] | select((.bucket | IN("live", "onboard")) and (.meta | contains("in the marketplace"))) ] | length) } }
+        elif $c == "market" then { captionKey: "app.builders.tile.caption-market", captionParams: { count: ([ $rows[] | select(.bucket == "live" and (.meta | contains("in the marketplace"))) ] | length) } }
         else { captionKey: ($CK[$c] // ""), captionParams: {} } end;
       .
     | {
@@ -343,7 +347,7 @@ spec:
         cardsHead: [ $first[] | select(.order < 3) | card ],
         cardsDrafts: [ $first[] | select(.draft) | card ],
         cardsTail: [ $first[] | select(.order >= 5) | card ],
-        table: [ $shown[] | { name, label, labelKey, pathKey, color,
+        table: [ $shown[] | { name, label, labelKey, pathKey, metaKey, metaParams, color,
                               why: (if .bucket == "failed" then (.description // "") else "" end),
                               meta, next, ref, at, mergedAt, href,
                               cta: (.cta // ""), path: (.path // ""), ns: (.ns // ""), recordName: (.recordName // "") } ],

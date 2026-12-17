@@ -35,6 +35,8 @@ spec:
       secondaryText: '{label}'
       secondaryTextKeyField: labelKey
       subPrimaryText: '{meta}'
+      subPrimaryTextKeyField: metaKey
+      subPrimaryTextParamsField: metaParams
       subSecondaryText: '{foot}'
       subSecondaryTextKeyField: footKey
       subSecondaryTextParamsField: footParams

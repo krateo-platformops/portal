@@ -353,9 +353,17 @@ def check_search_and_charts():
            len([p for p in trend_w if 'slot' in p])), ({last}, 2))
     ttm_w = tbi.widget(CH, 'LineChart', 'portal-builder-ttm', 'data', out, {})
     merged = {p['t'] for p in out['ttm']}
-    expect(f, 'time to merge: every bucket, no merge = no data', ([p['t'] for p in ttm_w], [p['v'] for p in ttm_w if p['t'] in merged],
-           {(p['v'], p.get('slot')) for p in ttm_w if p['t'] not in merged and p['t'] != last}),
-           (sorted({p['t'] for p in trend}), [4.0], {(None, 'missing')}))
+    # A hatched band over a real point reads as a contradiction: with a median to show, the chart draws only the buckets that have one;
+    # with none, every bucket of the trend is no data (null, missing), never left out or drawn as 0.
+    expect(f, 'time to merge: with a merge, only the buckets that have a median', ([p['t'] for p in ttm_w], [p['v'] for p in ttm_w], {p.get('slot') for p in ttm_w} - {'partial', None}),
+           (sorted(merged), [4.0], set()))
+    ttm_none = tbi.widget(CH, 'LineChart', 'portal-builder-ttm', 'data', {**out, 'ttm': []}, {})
+    expect(f, 'time to merge: no merge at all, every bucket is no data', ([p['t'] for p in ttm_none], {(p['v'], p.get('slot')) for p in ttm_none if p['t'] != last}),
+           (sorted({p['t'] for p in trend}), {(None, 'missing')}))
+    for tick, name in (('scale', 'y'), ('axis', 'y')):
+        ticks = lambda o: tbi.widget(CH, 'LineChart', 'portal-builder-trend', f'{tick}.{name}.tickCount', o, {})
+        expect(f, f'trend {tick}.y.tickCount keeps counts on whole numbers', [ticks({**out, 'trend': [{**p, 'v': v} for p in out['trend'][:1] for v in (0,)]}), ticks({**out, 'trend': [{**out['trend'][0], 'v': 1}]}),
+               ticks({**out, 'trend': [{**out['trend'][0], 'v': 2}]}), ticks({**out, 'trend': [{**out['trend'][0], 'v': 9}]})], [1, 1, 2, 4])
     for name in ('portal-builder-trend', 'portal-builder-ttm'):
         spec = CH.get('LineChart', name)['spec']['widgetData']
         expect(f, f'{name}: unsmoothed, with a slot field', (spec.get('shapeField'), spec.get('area'), spec.get('slotField')), (None, None, 'slot'))
@@ -562,8 +570,8 @@ def check_onboarding_and_the_next_step():
     expect(f, 'records read, no approval: registered is to onboard, with Onboard and its route',
            (known['kafka-topic']['label'], known['kafka-topic']['cta'], known['kafka-topic']['href']),
            ('To onboard', 'Onboard', '/blueprints/onboard?name=kafka-topic'))
-    expect(f, 'to onboard is its own state: orange and counted as one, still counted as registered',
-           (known['kafka-topic']['color'], run({'items': []})['counts']['onboard'], [s['value'] for s in run({'items': []})['stats'] if s['title'] == 'Registered']), ('orange', 1, ['1']))
+    expect(f, 'to onboard is its own state: orange and counted as one, and not as registered (the figure and the chip count the same set)',
+           (known['kafka-topic']['color'], run({'items': []})['counts']['onboard'], [s['value'] for s in run({'items': []})['stats'] if s['title'] == 'Registered']), ('orange', 1, ['0']))
     expect(f, 'the path of a blueprint to onboard', known['kafka-topic']['path'], 'Onboarding')
     approved = by_name(run({'items': [rec('kafka-topic', True)]}))
     expect(f, 'approved here: still registered, green, path says so, one button to open it',
