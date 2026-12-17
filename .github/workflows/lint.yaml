@@ -707,6 +707,11 @@ jobs:
       - name: Incidents dashboard and Agentiko prompt, evaluated and validated
         run: python3 scripts/test-incidents-list.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The incident page for a person who may only view it (access reviews as the caller, fail closed) and the link to the
+      # composition it is about (its own labels, else its alert's; none when neither has them).
+      - name: Incident page, viewer and composition link
+        run: python3 scripts/test-incident-tenant.py
+
       # /alerts' state chips: counts over the full set, "Not evaluated" for an alert with no HyperDX
       # alert, and the ?projects= scope kept by every chip and the Ask link. Reuses the CRDs above.
       - name: Alerts state filter, evaluated and validated
