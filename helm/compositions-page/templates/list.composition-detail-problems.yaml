@@ -16,16 +16,19 @@ spec:
   widgetData:
     dataSource: []
     hideWhenEmpty: true
+    maxItems: 5
+    footer: ""
     itemLayout: horizontal
     split: false
     itemTemplate:
       iconVariant: dot
-      primaryText: '{kind} {name}'
+      primaryText: '{name}'
+      secondaryText: '{kind}'
       subPrimaryText: '{why}'
-      secondaryText: '{stateLabel}'
-      secondaryTextAsTag: true
-      secondaryTextKeyField: stateLabelKey
-      navigateTo: '{navHref}'
+      subPrimaryTextKeyField: whyKey
+      linkText: View
+      linkTextKey: app.compositions.status.view
+      linkTo: '{navHref}'
       color:
         value: '{state}'
         map:
@@ -38,10 +41,16 @@ spec:
     - forPath: dataSource
       expression: >-
         ${ (.resources // []) as $r
-        | ([ $r[] | select(.state == "notFound") | . + { why: "Not in the cluster" } ]
-          + [ $r[] | select(.state == "failed") | . + { why: "Not healthy" } ]
+        | ([ $r[] | select(.state == "notFound") | . + { why: "Not in the cluster", whyKey: "app.compositions.status.why-missing" } ]
+          + [ $r[] | select(.state == "failed") | . + { why: "Not healthy", whyKey: "app.compositions.status.why-failed" } ]
+          + [ $r[] | select(.state == "converging" or .state == "pending" or .state == "notObserved" or .state == "readyNotSet") | . + { why: "Still coming up", whyKey: "app.compositions.status.why-pending" } ]
           + [ $r[] | select((.action // "") != "") | . + { why: (.detail + " " + .action) } ]
-          + [ $r[] | select(.state == "drift") | . + { why: "Drifted from the composition's values" } ])
-        | map({ kind: (.kind // ""), name: (.name // ""), state: .state, stateLabel: (.stateLabel // .state), stateLabelKey: (.stateLabelKey // ""), why: .why, navHref: (.navHref // "") }) }
+          + [ $r[] | select(.state == "drift") | . + { why: "Drifted from the composition's values", whyKey: "app.compositions.status.why-drift" } ])
+        | map({ kind: (.kind // ""), name: (.name // ""), state: .state, stateLabel: (.stateLabel // .state), why: .why, whyKey: (.whyKey // ""), navHref: (.navHref // "") }) }
+    {{/* More than five: the first five, and the sentence that says where the rest are. */}}
+    - forPath: footerKey
+      expression: '${ (.resources // []) as $r | if ([ $r[] | select(.state != "healthy" and .state != "noReadiness" and .state != "unread") ] | length) > 5 then "app.compositions.status.more-on-resources" else "" end }'
+    - forPath: footerParams
+      expression: '${ { count: (([ (.resources // [])[] | select(.state != "healthy" and .state != "noReadiness" and .state != "unread") ] | length) - 5) } }'
   resourcesRefs:
     items: []

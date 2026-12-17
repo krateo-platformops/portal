@@ -15,13 +15,17 @@ spec:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
   widgetData:
-    orientation: vertical
+    orientation: horizontal
+    variant: bars
     size: small
     items: []
   widgetDataTemplate:
+    {{/* THREE STEPS, title only (approved Status card): Accepted; the install or upgrade (Installing / Upgrading while it runs, Installed once done, and "Install" / "Upgrade" with a cross when it failed: the
+         two stages the rollout helper keeps, Installing and Installed, are ONE step here); and Ready. The share of ready resources as Steps `percent` comes when a frontend-crd release declares it;
+         until then the sentence and the list under the steps say what is not ready, and the count is said once. */}}
     - forPath: items
-      expression: '${ (.rollout.resources // null) as $r | (.rollout.lagging // null) as $l | [ (.rollout.stages // [])[] | ({done: "finish", current: "process", failed: "error", pending: "wait"}[.state] // "wait") as $st | if .key == "ready" and $r != null then ({ title: ("Resources ready: " + ($r.ready | tostring) + " of " + ($r.total | tostring)), titleKey: "app.compositions.rollout.resources-ready", titleParams: {ready: $r.ready, total: $r.total}, status: $st } + (if $l == null then {} else { description: (($l.kind | ascii_downcase) + "/" + $l.name + ": " + ($l.ready | tostring) + " of " + ($l.desired | tostring) + " replicas available"), descriptionKey: "app.compositions.rollout.lagging", descriptionParams: {kind: ($l.kind | ascii_downcase), name: $l.name, ready: $l.ready, desired: $l.desired} } end)) else { title: .label, titleKey: .labelKey, status: $st } end ] }'
+      expression: '${ (.rollout.resources // null) as $r | (.rollout.stages // []) as $s | ([ $s[] | select(.key == "accepted") ][0] // {}) as $a | ([ $s[] | select(.key == "installing") ][0] // {}) as $ins | ([ $s[] | select(.key == "installed") ][0] // {}) as $inst | ([ $s[] | select(.key == "ready") ][0] // {}) as $rd | ({done: "finish", current: "process", failed: "error", pending: "wait"}) as $m | ($ins.key == "installing" and (($ins.label // "") == "Upgrading")) as $upg | (if $ins.state == "failed" then "failed" elif $ins.state == "current" then "current" elif $inst.state == "done" then "done" else "pending" end) as $mid | [ { title: ($a.label // ""), titleKey: ($a.labelKey // ""), status: ($m[($a.state // "")] // "wait") }, (if $mid == "failed" then { title: (if $upg then "Upgrade" else "Install" end), titleKey: (if $upg then "app.compositions.rollout.stage-upgrade" else "app.compositions.rollout.stage-install" end), status: "error" } elif $mid == "current" then { title: ($ins.label // ""), titleKey: ($ins.labelKey // ""), status: "process" } elif $mid == "done" then { title: ($inst.label // ""), titleKey: ($inst.labelKey // ""), status: "finish" } else { title: ($ins.label // ""), titleKey: ($ins.labelKey // ""), status: "wait" } end), { title: ($rd.label // ""), titleKey: ($rd.labelKey // ""), status: ($m[($rd.state // "")] // "wait") } ] }'
     - forPath: current
-      expression: '${ (.rollout.stages // []) as $s | ([ range(0; ($s | length)) | select($s[.].state != "done") ] | .[0]) // ($s | length) }'
+      expression: '${ (.rollout.stages // []) as $s | (([ $s[] | select(.key == "installing" or .key == "installed") ] | map(.state)) as $m | (if ($m | any(. == "failed")) then "failed" elif ($m | any(. == "current")) then "current" elif ([ $s[] | select(.key == "installed") ][0].state // "") == "done" then "done" else "pending" end)) as $mid | ([ $s[] | select(.key == "accepted") ][0].state // "pending") as $a | ([ $s[] | select(.key == "ready") ][0].state // "pending") as $rd | if $a != "done" then 0 elif $mid != "done" then 1 elif $rd != "done" then 2 else 3 end }'
   resourcesRefs:
     items: []

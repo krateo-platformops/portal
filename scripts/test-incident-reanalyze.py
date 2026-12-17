@@ -138,7 +138,7 @@ def check_no_analysis_agent(chart):
            (out['sections']['noAnalysis'], out['noAnalysisText'], out['sections']['error'], out['sections']['prose']), (True, msg, False, False))
     expect(f, 'the notice is information, titled as such', (w['incident-no-analysis']['type'], w['incident-no-analysis']['title']),
            ('info', 'No analysis on this platform'))
-    expect(f, 'completedAt is not an analysis: no "Analyzed"', [i['label'] for i in out['metaItems']], ['Started'])
+    expect(f, 'completedAt is not an analysis: no "Analyzed"', [i['label'] for i in out['metaItems']], [])
     out, _ = resolve(chart, no_agent('na-2', error='old failure'), 'no agent, error')
     expect(f, 'the condition wins over a leftover status.error', (out['sections']['noAnalysis'], out['sections']['error']), (True, False))
     out, _ = resolve(chart, no_agent('na-3', status='False'), 'agent arrived')
@@ -173,7 +173,7 @@ def check_analysed_by_a_person(chart):
            (True, 'info', 'Analyzed by a person',
             'This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here.'))
     expect(f, 'no Re-run: alert-provider drops the request', (out['canReanalyze'], 'incident-detail-reanalyze' in actions(w)), (False, False))
-    expect(f, 'no "Analyzed" anywhere', ([i['label'] for i in out['metaItems']], out['headerProgress']), (['Started'], None))
+    expect(f, 'no "Analyzed" anywhere', ([i['label'] for i in out['metaItems']], out['headerProgress']), ([], None))
     expect(f, 'Close is still offered', out['canClose'], True)
     out, w = resolve(chart, person('hp-2', state='Closed'), 'by a person, closed')
     expect(f, 'closed: still no failure, still said (a label does not change)',
@@ -213,19 +213,19 @@ def check_drawer_form_patches_spec_reanalysis(chart):
 def check_meta_items_show_the_reanalysis(chart):
     f = []
     out, _ = resolve(chart, incident('m-1'), 'none')
-    expect(f, 'no reanalysis: no item; Open, "Analyzed" is the header\'s alone', [i['label'] for i in out['metaItems']], ['Started'])
+    expect(f, 'no reanalysis: no item; Open, "Analyzed" is the header\'s alone', [i['label'] for i in out['metaItems']], [])
     out, _ = resolve(chart, incident('m-1v', state='Verifying'), 'verifying')
     expect(f, 'Verifying: the header says something else, so the row says when it was analyzed',
-           [i['label'] for i in out['metaItems']], ['Started', 'Analyzed'])
+           [i['label'] for i in out['metaItems']], ['Analyzed'])
     out, _ = resolve(chart, incident('m-2', spec_reanalysis={'feedback': 'x'}), 'pending')
-    expect(f, 'a waiting request', out['metaItems'][-1], {'label': 'Re-analysis', 'value': 'requested, waiting to start'})
+    expect(f, 'a waiting request', {k: out['metaItems'][-1][k] for k in ('label', 'value')}, {'label': 'Re-analysis', 'value': 'Requested, waiting to start'})
     out, _ = resolve(chart, incident('m-3', reanalysis={'at': '2026-10-21T10:00:00Z', 'count': 2,
                                                         'feedback': 'the verify jq does not parse'}), 'recorded')
-    expect(f, 'a recorded reanalysis', out['metaItems'][-1],
-           {'label': 'Re-analysis', 'value': '#2 · 2026-10-21 10:00 UTC · "the verify jq does not parse"'})
+    expect(f, 'a recorded reanalysis', {k: out['metaItems'][-1][k] for k in ('label', 'value')},
+           {'label': 'Re-analysis', 'value': '#2 · {moment:2026-10-21T10:00:00Z} · "the verify jq does not parse"'})
     out, _ = resolve(chart, incident('m-4', reanalysis={'at': '2026-10-21T10:00:00Z', 'count': 1}), 'no feedback')
-    expect(f, 'a recorded reanalysis without feedback', out['metaItems'][-1],
-           {'label': 'Re-analysis', 'value': '#1 · 2026-10-21 10:00 UTC'})
+    expect(f, 'a recorded reanalysis without feedback', {k: out['metaItems'][-1][k] for k in ('label', 'value')},
+           {'label': 'Re-analysis', 'value': '#1 · {moment:2026-10-21T10:00:00Z}'})
     return f
 
 
@@ -236,13 +236,13 @@ def check_meta_items_show_the_reanalysis(chart):
 RESOLUTIONS = [
     ('verify', 'Resolved', None, None),
     ('user', 'Resolved', None, None),
-    ('budget-exceeded', 'Resolved', 'Closed', '2026-10-21 10:00 UTC (budget-exceeded)'),
-    ('user', 'Closed', 'Closed', '2026-10-21 10:00 UTC by a person'),
-    ('alert-gone', 'Closed', 'Closed', '2026-10-21 10:00 UTC automatically: its Alert was deleted'),
-    ('analysis-failed', 'Closed', 'Closed', '2026-10-21 10:00 UTC automatically: the analysis failed'),
-    ('budget-exceeded', 'Closed', 'Closed', '2026-10-21 10:00 UTC (budget-exceeded)'),
-    (None, 'Closed', 'Closed', '2026-10-21 10:00 UTC (unknown)'),
-    ('', 'Closed', 'Closed', '2026-10-21 10:00 UTC (unknown)'),
+    ('budget-exceeded', 'Resolved', 'Closed', '{moment:2026-10-21T10:00:00Z} (budget-exceeded)'),
+    ('user', 'Closed', 'Closed', '{moment:2026-10-21T10:00:00Z} by a person'),
+    ('alert-gone', 'Closed', 'Closed', '{moment:2026-10-21T10:00:00Z} automatically: its Alert was deleted'),
+    ('analysis-failed', 'Closed', 'Closed', '{moment:2026-10-21T10:00:00Z} automatically: the analysis failed'),
+    ('budget-exceeded', 'Closed', 'Closed', '{moment:2026-10-21T10:00:00Z} (budget-exceeded)'),
+    (None, 'Closed', 'Closed', '{moment:2026-10-21T10:00:00Z} (unknown)'),
+    ('', 'Closed', 'Closed', '{moment:2026-10-21T10:00:00Z} (unknown)'),
 ]
 
 
@@ -254,12 +254,12 @@ def check_meta_items_name_what_ended_it(chart):
         out, _ = resolve(chart, inc, f'resolution {by!r}')
         if label is None:
             expect(f, f'{state}, resolution.by={by!r}: the header says it, the meta row does not',
-                   [i['label'] for i in out['metaItems']], ['Started', 'Analyzed'])
+                   [i['label'] for i in out['metaItems']], ['Analyzed'])
         else:
-            expect(f, f'{state}, resolution.by={by!r}', out['metaItems'][-1], {'label': label, 'value': value})
+            expect(f, f'{state}, resolution.by={by!r}', {k: out['metaItems'][-1][k] for k in ('label', 'value')}, {'label': label, 'value': value})
     inc = incident('r-open')
     out, _ = resolve(chart, inc, 'no resolution')
-    expect(f, 'no resolution: no item', [i['label'] for i in out['metaItems']], ['Started'])
+    expect(f, 'no resolution: no item', [i['label'] for i in out['metaItems']], [])
     return f
 
 

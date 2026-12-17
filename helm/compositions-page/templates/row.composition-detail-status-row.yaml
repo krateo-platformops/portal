@@ -18,17 +18,17 @@ spec:
   keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     allowedResources:
-      - cards
+      - flexes
     items:
-      - resourceRefId: card-composition-detail-status
+      - resourceRefId: composition-detail-status-slot
         size: 24
         xs: 24
         lg: 24
   resourcesRefs:
     items:
-      - id: card-composition-detail-status
+      - id: composition-detail-status-slot
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-composition-detail-status
+        name: composition-detail-status-slot
         namespace: {{ $.Values.namespace }}
-        resource: cards
+        resource: flexes
         verb: GET
