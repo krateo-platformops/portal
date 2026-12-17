@@ -18,9 +18,10 @@ spec:
     title: The pin
     titleKey: app.blueprint-onboarding.register.pin-title
     variant: form
+    column: 2
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .pin == null then [] else [ { label: "Chart", labelKey: "app.blueprint-onboarding.label.chart", value: .pin.url }, { label: "Version", labelKey: "app.blueprint-onboarding.label.version", value: .pin.version }, { label: "Digest", labelKey: "app.blueprint-onboarding.label.digest", value: .pin.digest } ] + (if .contract != null and .registered != null then [ ({ label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", value: .contract.text } + (if (.contract.textKey // "") != "" then { valueKey: .contract.textKey, valueParams: (.contract.textParams // {}) } else {} end)) ] else [] end) end }'
+    expression: '${ if .pin == null then [] else [ { label: "Chart", labelKey: "app.blueprint-onboarding.label.chart", value: .pin.url }, { label: "Version", labelKey: "app.blueprint-onboarding.label.version", value: .pin.version }, { label: "Digest", labelKey: "app.blueprint-onboarding.label.digest", value: .pin.digest } ] + (if .contract != null and .registered != null then [ ({ label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", valueStyle: "text", value: .contract.text } + (if (.contract.textKey // "") != "" then { valueKey: .contract.textKey, valueParams: (.contract.textParams // {}) } else {} end)) ] else [] end) end }'
   resourcesRefs:
     items: []
