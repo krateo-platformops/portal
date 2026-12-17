@@ -14,7 +14,7 @@ and wrong for resourcesRefs. A ref pointing at a sibling widget is a location. A
 `compositiondefinitions`, `secrets`, `proposals`, `deployments`, `kubernetestargets` is a WRITE OR
 READ TARGET, and repointing it at the page namespace sends the write to the wrong place.
 
-WHAT IT COST. marketplace-page 1.8.78 shipped and rolled to krateo-057 with:
+WHAT IT COST. marketplace-page 1.8.78 shipped and rolled to the demo cluster with:
 
     {{/* POST target — create a CompositionDefinition in the release namespace. */}}
     - id: create-compdef
@@ -48,7 +48,7 @@ name the page namespace.
 That check was missing because this lint walked only widget docs, and an endpointRef lives on a
 RESTAction (`templates.krateo.io/v1`). The loop skipped those documents outright, so the field was
 never visited -- the same shape of blind spot as the resourcesRefs one above, one API group over.
-It cost 37 endpointRefs across five charts, live on krateo-057 at 1.8.83 and measured in a 6h
+It cost 37 endpointRefs across five charts, live on the demo cluster at 1.8.83 and measured in a 6h
 snowplow window: 364 failures for clickhouse-endpoint @ krateo-observability (the whole
 Observability page), 28 for blueprint-render-endpoint, 27 for clickhouse-endpoint @ krateo-agents,
 and 51 for sse-proxy-internal-endpoint, which is the live event feed on both Compositions and

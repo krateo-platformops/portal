@@ -80,7 +80,7 @@ spec:
       | ($rd.metadata.name // "") as $rdName
       | (($v.schema.openAPIV3Schema.properties.spec // {}) | if type == "object" then . else {} end) as $spec
       # The Secret references the Configuration declares: every *Ref object under one scheme of
-      # spec.authentication (bearer.tokenRef on every kind krateo-057 generates). The FIRST
+      # spec.authentication (bearer.tokenRef on every kind the demo cluster generates). The FIRST
       # scheme's are the ones this form fills — each points at the Secret it writes, by the name
       # and key typed below — so they are DERIVED, not shown: a ref's own name/key/namespace
       # fields would be the Secret's name and key a second time, and could disagree with it.

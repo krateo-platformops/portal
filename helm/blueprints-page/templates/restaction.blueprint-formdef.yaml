@@ -178,7 +178,7 @@ spec:
     # needed a ClusterRole — which is what `devs-get-list-any-customresourcedefinition-in-cluster`
     # existed for. The namespaced jsonschema ConfigMap carries the same schema in authoring order
     # and is what `stringSchema` (the Form's PREFERRED source) is built from; it is present for
-    # every reconciled CompositionDefinition (55 of 55 on krateo-057). So "not ready" now means
+    # every reconciled CompositionDefinition (55 of 55 on the demo cluster). So "not ready" now means
     # NEITHER source resolved, and a caller who cannot read CRDs gets the real form from the CM
     # instead of "This blueprint is still being registered".
     | if ($cdApiVersion | contains("/") | not)

@@ -14,7 +14,7 @@ RESTAction, and read correctly until it met a realistic input:
     (a string in cluster, a details-less response.Status on its httpcall fall-through), so a denial
     read as "could not be read" instead of "not readable with your access";
   - an empty descriptor indexed states[] with a null level and failed the whole resolve.
-So this renders the charts in this repo and runs their own jq over krateo-057 objects.
+So this renders the charts in this repo and runs their own jq over the demo cluster objects.
 
 HOW.
   1. builder-publish is rendered the way CDC renders it: the composition's `spec` as values plus the

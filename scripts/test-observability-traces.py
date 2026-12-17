@@ -185,7 +185,7 @@ TRACE_B_SPANS = [
     span(US - 133880000, 'b000000000000002', 'b000000000000001', 'snowplow', 'clickhouse query',                    1900000000, 'Error'),
     span(US - 133000000, 'b000000000000003', 'b000000000000001', 'snowplow', 'jq filter',                           820000),
 ]
-# A widget fetch snowplow refused, as krateo-057's ClickHouse answered the detail query for trace
+# A widget fetch snowplow refused, as the demo cluster's ClickHouse answered the detail query for trace
 # ff5a4879d0c68269b1139c9f397df304: only the browser span is Error; the gateway's two spans and
 # snowplow's carry the same 403 with StatusCode Unset. The gateway writes it as `http.status`, the
 # others as `http.response.status_code`; the SQL folds both into `http`. Unquoted 64-bit integers,
@@ -203,7 +203,7 @@ TRACE_C_SPANS = [
     {'start_us': 1794325039180670, 'span_id': 'd47b19fd2666d974', 'parent_id': '25c7e32e998d976e', 'svc': 'snowplow',
      'span': 'POST /call', 'dur_ns': 57521053, 'status': 'Unset', 'msg': '', 'http': '403', 'sub': ''},
 ]
-# An alert reconcile ClickHouse's API throttled, as krateo-057 answered the detail query for trace
+# An alert reconcile ClickHouse's API throttled, as the demo cluster answered the detail query for trace
 # c7cc78dab460075812911fc78b8da08d: the reconcile and observe spans say why (StatusMessage), the
 # HTTP GET under them carries only the 429. All three are Error. Unquoted 64-bit integers.
 TRACE_D = 'c7cc78dab460075812911fc78b8da08d'

@@ -33,7 +33,7 @@
 {{/* NOTE the resource: `remotemcpservers`, NOT `toolservers`. Both CRDs are installed, but */}}
 {{/* toolservers.kagent.dev and mcpservers.kagent.dev hold ZERO objects on every cluster we run — */}}
 {{/* all 9 real tool servers are RemoteMCPServer/v1alpha2. Listing toolservers renders an */}}
-{{/* honest-but-permanently-empty table that looks like a data bug (verified live on krateo-057). */}}
+{{/* honest-but-permanently-empty table that looks like a data bug (verified live on the demo cluster). */}}
 {{/* */}}
 {{/* GATEWAY REGISTRATION — the two extra reads (httproutes, agentgatewaypolicies), and why this page */}}
 {{/* is where they belong. An Agent object going Ready says the CONTROLLER accepted it. It says */}}

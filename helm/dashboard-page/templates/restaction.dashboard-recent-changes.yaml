@@ -92,7 +92,7 @@ spec:
        Secret clickhouse-portal-endpoint (krateo-observability < 0.1.57) `recent` is absent and
        `recentError` too (kind, 2026-12-03), and the panel read "No changes in the last 7 days".
        ClickHouse FORMAT JSON => {meta, data: [...], rows}. 64-bit integers arrive as JSON strings on a
-       default server and as numbers on krateo-057, so `num` reads both. The rows are named with
+       default server and as numbers on the demo cluster, so `num` reads both. The rows are named with
        _audit.tpl's own formats, so a change reads here as it does on /audit. */}}
   filter: >
     {{ include "audit.valid" . }} {{ include "audit.format" . }}

@@ -44,7 +44,7 @@ repository:
   # chart rendered its own copy per publish, deleting a claim removed the configuration that the
   # Repository's OWN delete handler resolves — "delete failed: repositoryconfigurations.github.krateo.io
   # \"...\" not found" — so the finalizer never cleared and the Repository was stranded. Four on
-  # krateo-057 have been stuck that way since 2026-09-10 (core-provider#108).
+  # The demo cluster have been stuck that way since 2026-09-10 (core-provider#108).
   #
   # Provision it once, alongside github-provider-kog. Leave namespace empty for the release namespace.
   configurationRef:
@@ -122,7 +122,7 @@ credentials:
   # (templates/username-secret.yaml, now deleted), which put it inside each publish's own Helm
   # release. Deleting a claim then destroyed the Secret that claim's own children still needed IN
   # ORDER TO FINISH DELETING — a LocalResource must connect before it can finalize, connecting
-  # needs this username, and the finalizer never cleared. Four publishes on krateo-057 were
+  # needs this username, and the finalizer never cleared. Four publishes on the demo cluster were
   # stranded that way for six days, reconcile-erroring the whole time (core-provider#108).
   #
   # So it is install-level now, in the SAME Secret as the token: whoever provisions

@@ -4,7 +4,7 @@
 {{/* RECONCILE LATENCY BY CONTROLLER (decided 2026-11-15; mockup approved): one row per composition
      Kind, controller versions merged, with the EXACT p95 of its reconcile spans.
 
-     WHY SPANS, NOT THE HISTOGRAM. observability compared both on krateo-057 (72 controllers): the
+     WHY SPANS, NOT THE HISTOGRAM. observability compared both on the demo cluster (72 controllers): the
      histogram's counts match the spans exactly, but its interpolated p95 ran a median 1.36x high
      (p90 1.86x), because its 10/25/50 s buckets are coarse at ~40 samples per controller. cdc traces
      are not tail-sampled, so quantileExact over the spans is the real p95.

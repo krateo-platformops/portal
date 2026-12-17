@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Cases for scripts/test-composition-architecture.py. `compositions` are krateo-057 objects (2026-09-26,",
+    "Cases for scripts/test-composition-architecture.py. `compositions` are the demo cluster objects (2026-09-26,",
     "read-only): the composition and its managed objects, managedFields dropped and the objects' spec",
     "dropped (no program reads it). The architecture ConfigMap is not a fixture: the runner renders",
     "helm/builder-publish for the composition, as CDC does, so the chart's own output feeds the RESTAction.",

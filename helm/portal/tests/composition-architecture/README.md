@@ -23,7 +23,7 @@ FlowChart (`variant: architecture`) and "Where it is".
   - `objs.iterator.jq`, `objs.path.jq`, `objs.filter.jq`: every rendered object a present node
     names, at its `status.managed` path. A withheld node is not fetched.
   - `filter.jq`: the final filter.
-- **krateo-057 objects, read-only, 2026-09-26.** managedFields are dropped, and so is the objects'
+- **the demo cluster objects, read-only, 2026-09-26.** managedFields are dropped, and so is the objects'
   `spec`, which no program reads.
   - `composition.demo.json` and `objects.demo.json`: `publish-pod-sizing-demo`, finished, 13
     managed objects.

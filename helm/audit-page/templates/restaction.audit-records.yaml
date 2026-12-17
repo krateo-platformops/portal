@@ -37,7 +37,7 @@
        namespaces     the namespaces where the caller may list auditrecords — granted with a Role and
                       RoleBinding in that namespace. Reading a namespace's audit records is therefore
                       something an administrator grants on purpose. It replaced "may list a
-                      composition kind there": on krateo-057 every CompositionDefinition lives in
+                      composition kind there": on the demo cluster every CompositionDefinition lives in
                       krateo-system, which devs and tenants cannot list, so that rule gave them
                       nothing; and it never followed audit visibility anyway.
        allNamespaces  the same grant at CLUSTER scope: one cluster-scoped object (this chart's

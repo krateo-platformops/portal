@@ -269,7 +269,7 @@ AUDIT = [
         group='github.krateo.io', trace=TRACE_KEPT_A),
     rec(24 * 60 * 1000 + 10000, 'team-a', 'j.doe', 'POST', 'githubrepos', 'storefront-web', 'failure', 409,
         group='github.krateo.io', trace=TRACE_GONE),
-    # rest-dynamic-controller, as it writes on krateo-057: Kind only, an external host, NO user.name and
+    # rest-dynamic-controller, as it writes on the demo cluster: Kind only, an external host, NO user.name and
     # no trace context.
     rec(2 * H, 'team-a', '', 'POST', '', 'storefront-web',
         'success', 201, group='github.krateo.io', kind='Repo', action='rest.write', scope=RDC,
@@ -1147,7 +1147,7 @@ def check_filter_chips(c):
 
 
 def check_records_with_no_user(c):
-    """rest-dynamic-controller writes no user.name (2 rows on krateo-057). Such a record reads "—"
+    """rest-dynamic-controller writes no user.name (2 rows on the demo cluster). Such a record reads "—"
     in the User column, its chip reads "—" and filters to exactly those records, and no chip is ever
     empty."""
     p = []
@@ -1176,7 +1176,7 @@ def check_records_with_no_user(c):
     expect(p, 'the rest-dynamic-controller row: no trace (producer)', [x['trace']['stringValue'] for x in rdc],
            ['no trace (producer)'])
     # A controller writing to an external system acts for no person: its blank user is expected
-    # (installer#415). On krateo-057's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
+    # (installer#415). On the demo cluster's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
     # rows with no user — the note says nothing about missing fields, and the check passes.
     shape057 = [
         rec(10 * 60 * 1000, 'team-a', 'admin', 'PATCH', 'alerts', 'a1', 'success', 200, group='observability.krateo.io',
@@ -1223,7 +1223,7 @@ def check_64bit_integers_quoted_or_not(c):
                       full['stats'], full['trend'], full['byOutcome'], full['topUsers'], full['topNamespaces']))
     expect(p, 'unquoted == quoted', views[1], views[0])
     # The fixtures really are the two shapes, for rows, summary and facets: ClickHouse's default quotes
-    # 64-bit integers, krateo-057's 26.8 sends bare numbers.
+    # 64-bit integers, the demo cluster's 26.8 sends bare numbers.
     for quoted, kind in ((True, str), (False, int)):
         ch = FakeClickHouse(quoted=quoted)
         _, out, _ = records(c, {}, ADMIN, ch)

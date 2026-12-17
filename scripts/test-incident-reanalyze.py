@@ -26,7 +26,7 @@ what a reader would see:
     (audit INC-7: the time once); Closed keeps its item, as the header has no line for Closed.
 
 HOW. As test-incident-apply: helm/portal is rendered, incident-detail is resolved over fixtures shaped
-like krateo-057's Incidents, and the widgets are evaluated over its output.
+like the demo cluster's Incidents, and the widgets are evaluated over its output.
 
 With --crds DIR (a frontend-crds chart), every widget resolved here is validated against its CRD.
 Usage: test-incident-reanalyze.py [--crds DIR]. Exit code = failed checks.
@@ -58,7 +58,7 @@ WIDGETS = (('Flex', 'incident-detail-actions'), ('Dropdown', 'incident-detail-mo
            ('Markdown', 'incident-rem-step-md-2'), ('Alert', 'incident-no-analysis'),
            ('PageHeader', 'incident-detail-page-header'))
 
-# As krateo-057 carries it (sre-probe-failing-20261011-224948): verify exits 2 on a jq parse error.
+# As the demo cluster carries it (sre-probe-failing-20261011-224948): verify exits 2 on a jq parse error.
 JQ_ERROR = ('jq: error: Invalid escape at line 1, column 4 (while parsing \'"\\x"\') at <top-level>, line 1:\n'
             'jq: 4 compile errors')
 
@@ -157,7 +157,7 @@ def check_analysed_by_a_person(chart):
     """An alert labelled observability.krateo.io/analysis=human (copied to its incidents) is analysed by a
     person by design: alert-provider opens its incident Open, with completedAt and HumanOnly in
     status.error, and drops any reanalysis request. Nothing failed, nothing was analysed, nothing would
-    answer a Re-run (krateo-057: sre-incident-checks-unknown-20261114-171427 read "The analysis failed")."""
+    answer a Re-run (the demo cluster: sre-incident-checks-unknown-20261114-171427 read "The analysis failed")."""
     f = []
 
     def person(name, state='Open'):

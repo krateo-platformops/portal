@@ -5,7 +5,7 @@ SERIES, so a process restart or a second attribute set is not read as a reset or
 
 WHY. A cumulative counter only grows within one process; a restart starts a new series at 0, and
 each attribute set (method, status...) is a series of its own. Three RESTActions took max-min over
-groups that held several series, and each was wrong on krateo-057:
+groups that held several series, and each was wrong on the demo cluster:
 
   obs-reconcile-perf / phases   per-phase latency. Grouped by (service.instance.id, composition-gvr)
       and service.instance.id is the cdc DEPLOYMENT name: every roll's pod restart joined two

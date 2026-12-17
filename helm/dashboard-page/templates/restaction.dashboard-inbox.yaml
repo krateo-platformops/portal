@@ -101,7 +101,7 @@ spec:
       errorKey: gate{{ title $key }}Error
     {{- end }}
     {{/* Incidents and Alerts: plain reads as the caller, the same two incidents-list makes. The
-         stage filters keep only what the inbox reads: an Incident is about 26 KB on krateo-057. */}}
+         stage filters keep only what the inbox reads: an Incident is about 26 KB on the demo cluster. */}}
     - name: incidents
       dependsOn:
         name: gateIncidents

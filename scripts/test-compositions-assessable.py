@@ -23,7 +23,7 @@ This was test-dashboard-assessable.py. The Dashboard's stat cards, coverage list
 these fields are gone (the Dashboard is the platform inbox now, and test-dashboard-inbox.py holds
 its own ZeroEvidence rule); the RA keeps the fields, so their rule is kept here, on the RA's output.
 
-HOW. The fixture is krateo-057's 82 compositions as read on 2026-11-08 (65 Available, 14
+HOW. The fixture is the demo cluster's 82 compositions as read on 2026-11-08 (65 Available, 14
 AvailablePartialCoverage, 1 ReconcilePaused, 2 ZeroEvidence), trimmed to the fields the RA reads.
 The RA's own jq (both stages) runs over it.
 
@@ -170,7 +170,7 @@ def ready_reason_of(item):
     return next((c.get('reason', '') for c in item.get('conditions', []) if c.get('type') == 'Ready'), '')
 check('the fixture\'s ZeroEvidence pair', sorted(i['metadata']['name'] for i in LIVE if ready_reason(i) == 'ZeroEvidence'), sorted(SILENT))
 
-# --- 1. krateo-057 as it is -----------------------------------------------------------------------
+# --- 1. The demo cluster as it is -----------------------------------------------------------------------
 out = compositions_list(LIVE)
 # 79 of 80 healthy: the ReconcilePaused composition is Paused, not healthy (it reports Ready=True on
 # purpose, and was counted healthy until root-pages slice 3a).
@@ -233,7 +233,7 @@ only_creating = compositions_list([CREATING])['assessment']
 check('only Creating: one pending, all of the assessable', (only_creating['pending'], only_creating['pendingPercent']), (1, 100))
 
 # --- 2b. an unrecognised Ready=Unknown whose reconcile is FAILING is failed (decided 2026-11-14) -----
-# alerts-page on krateo-057 read Ready=Unknown/ObserveFailed with Synced=False/ReconcileError: its helm
+# alerts-page on the demo cluster read Ready=Unknown/ObserveFailed with Synced=False/ReconcileError: its helm
 # upgrade was refused on every attempt, and it showed as "pending", as if it were converging. Synced=False
 # is the reconcile's own verdict, so an unrecognised Unknown with it is a failure. With Synced True or
 # absent it stays pending (a first observe in flight). ZeroEvidence keeps its state; ChildrenForbidden is failed with or without it (2c).

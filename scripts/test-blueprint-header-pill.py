@@ -11,7 +11,7 @@ False on a healthy definition, so they must never make the pill read NotReady:
 
   AuthnMappingApplied  False/AuthnNotInstalled: no authn CRD on the controller's cluster (core-provider#504)
   ControllerActive     False/ScaledToZero: an idle opted-in controller; Ready reads True/ScaledToZero
-  SchemaFullyEnforced  False/ConstraintsNotEnforced: informational (krateo-057's installer CD carries it)
+  SchemaFullyEnforced  False/ConstraintsNotEnforced: informational (the demo cluster's installer CD carries it)
   AuthnDelegation      False/DelegationUnsupported: informational
   ApiRefRBACComplete   False only explains a Synced=False, which Ready/Synced already carry
 

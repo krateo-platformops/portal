@@ -13,7 +13,7 @@ probes reach the apiserver with the caller's snowplow session JWT, which the api
 Every jq program in the RA is extracted here verbatim from the helm-rendered
 `restaction.blueprint-palette.yaml`:
 
-- **`step.crds.jq`** projects the CRD list, which is about 20 MB on krateo-057, down to
+- **`step.crds.jq`** projects the CRD list, which is about 20 MB on the demo cluster, down to
   `{group, kind, plural, version, scope, owner, statusFields, conditions}`. It drops Krateo's
   own groups (`composition.krateo.io`, `widgets.templates.krateo.io`, `templates.krateo.io`,
   `core.krateo.io`). It picks the version that is served and stored, and otherwise the first
@@ -35,7 +35,7 @@ The `step-input.*.json` files hold what snowplow puts under the step's own key b
 step filter runs. The `iterator-input.*.json` files hold the dict the iterator reads. The
 `input.*.json` files hold the dict the top-level filter sees: each step's output under its
 name, plus any `errorKey` lists. The `*.057` step inputs and
-`input.admin.json` are slices of krateo-057, taken on 2026-09-26 and reduced to the fields
+`input.admin.json` are slices of the demo cluster, taken on 2026-09-26 and reduced to the fields
 the filters read. The `*.synthetic` inputs cover shapes 057 does not have, and say so
 below.
 
@@ -77,7 +77,7 @@ done
 | `compdefs-403` | The cyberjoker shape when the apiserver answers: `compositions` is the list's own 403. |
 | `compdefs-refused` | The cyberjoker shape on a snowplow with its cache on. The list comes back narrowed, here to empty, because cyberjoker may list definitions only in demo-system. The probe says `allowed: false`, so `compositions` is a 403 and never "none installed". |
 | `probe-failed` | Both probes failed (a 500) and both lists have items, so the probes claim nothing and each class is whatever its list returned. |
-| `probe-unauthorized` | The cyberjoker shape on krateo-057's snowplow 1.12.13, with its cache on. Both probes are answered 401, because the POST carries his snowplow session JWT. The CRD list has items, so `custom` is that list. The definition list comes back narrowed to empty, and an empty list nobody could check may be a denial, so `compositions` is the probe's own 401 and never "none installed". |
+| `probe-unauthorized` | The cyberjoker shape on the demo cluster's snowplow 1.12.13, with its cache on. Both probes are answered 401, because the POST carries his snowplow session JWT. The CRD list has items, so `custom` is that list. The definition list comes back narrowed to empty, and an empty list nobody could check may be a denial, so `compositions` is the probe's own 401 and never "none installed". |
 | `probe-unauthorized-empty` | The cost of that rule: when both probes cannot answer and both lists are empty, both classes are errors, even for an admin on a cluster with nothing installed. |
 | `running-partial` | One kind's instance list failed. Its count reads 0 and `runningPartial` is `true`, so the builder shows no count rather than a false 0. |
 | `empty` | Nothing is installed and both probes allow. The result is empty lists, not errors. |
