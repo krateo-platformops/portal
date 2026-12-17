@@ -1,7 +1,9 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
+    "Card/dashboard-health extra",
     "Paragraph/dashboard-fc-failure text",
+    "Paragraph/dashboard-quiet text",
     "Paragraph/dashboard-returning-attention-sentence text"
   ],
   "emitted": {
@@ -22,7 +24,11 @@
       "app.dashboard.returning.change-who"
     ],
     "Listy/dashboard-strip dataSource": [
+      "app.dashboard.strip.detail-incident-alerts",
       "app.dashboard.strip.detail-not-checked",
+      "app.dashboard.strip.detail-of",
+      "app.dashboard.strip.detail-of-agents",
+      "app.dashboard.strip.detail-of-clusters",
       "app.dashboard.strip.detail-reviews",
       "app.dashboard.strip.detail-unread",
       "app.dashboard.strip.title-agents",
@@ -44,6 +50,9 @@
       "app.dashboard.trial.monthly-used-up",
       "app.dashboard.trial.title"
     ],
+    "PieChart/dashboard-needs-by-source legendLabels": [
+      "app.dashboard.needs.section"
+    ],
     "RESTAction/dashboard-guide": [
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
@@ -58,15 +67,17 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
-      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
@@ -115,14 +126,31 @@
       "app.dashboard.health.detail-ok",
       "app.dashboard.health.detail-unknown",
       "app.dashboard.health.detail-warning",
+      "app.dashboard.health.summary",
       "app.dashboard.health.title-critical",
       "app.dashboard.health.title-ok",
       "app.dashboard.health.title-unknown",
       "app.dashboard.health.title-warning",
+      "app.dashboard.needs.agents-gaps-body-many",
+      "app.dashboard.needs.agents-gaps-body-one",
+      "app.dashboard.needs.agents-gaps-title",
+      "app.dashboard.needs.agents-servers-body",
+      "app.dashboard.needs.agents-servers-title",
+      "app.dashboard.needs.agents-unchecked-body",
+      "app.dashboard.needs.agents-unchecked-title",
+      "app.dashboard.needs.agents-unread-title",
+      "app.dashboard.needs.alerts-firing-body",
+      "app.dashboard.needs.alerts-title",
       "app.dashboard.needs.chip-all",
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning",
+      "app.dashboard.needs.clusters-more-title",
+      "app.dashboard.needs.compositions-attention-title",
+      "app.dashboard.needs.compositions-counts",
+      "app.dashboard.needs.compositions-drifted-title",
+      "app.dashboard.needs.compositions-notready-title",
+      "app.dashboard.needs.compositions-reason",
       "app.dashboard.needs.cta-agents",
       "app.dashboard.needs.cta-alerts",
       "app.dashboard.needs.cta-compositions",
@@ -130,6 +158,25 @@
       "app.dashboard.needs.cta-open",
       "app.dashboard.needs.cta-reviews",
       "app.dashboard.needs.edit-credentials",
+      "app.dashboard.needs.incidents-body-all",
+      "app.dashboard.needs.incidents-body-each",
+      "app.dashboard.needs.incidents-body-most",
+      "app.dashboard.needs.incidents-body-one",
+      "app.dashboard.needs.incidents-detail",
+      "app.dashboard.needs.incidents-title",
+      "app.dashboard.needs.names",
+      "app.dashboard.needs.reviews-body",
+      "app.dashboard.needs.reviews-body-none",
+      "app.dashboard.needs.reviews-detail",
+      "app.dashboard.needs.reviews-title",
+      "app.dashboard.needs.section",
+      "app.dashboard.needs.tag-firing",
+      "app.dashboard.needs.tag-not-read",
+      "app.dashboard.needs.tag-open",
+      "app.dashboard.needs.unread-title",
+      "app.dashboard.quiet.line",
+      "app.dashboard.quiet.no-filter",
+      "app.dashboard.quiet.no-pages",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -156,15 +203,17 @@
       "app.compositions.rollout.failed-install",
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.installing",
+      "app.compositions.rollout.last-change-failed",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
-      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
@@ -193,6 +242,25 @@
     ],
     "Steps/dashboard-fc-stages items": [
       "app.compositions.rollout.resources-ready"
+    ],
+    "Steps/dashboard-guide-steps items": [
+      "app.shared.steps.who-platform",
+      "app.shared.steps.who-you"
+    ],
+    "Table/dashboard-needs-table dataSource": [
+      "app.dashboard.needs.state-fault",
+      "app.dashboard.needs.state-todo",
+      "app.dashboard.needs.state-warning"
+    ],
+    "Table/dashboard-tenants-table columns": [
+      "app.dashboard.tenants.column-cpu",
+      "app.dashboard.tenants.column-critical",
+      "app.dashboard.tenants.column-memory",
+      "app.dashboard.tenants.column-ok",
+      "app.dashboard.tenants.column-paused",
+      "app.dashboard.tenants.column-tenant",
+      "app.dashboard.tenants.column-unknown",
+      "app.dashboard.tenants.column-warning"
     ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"
@@ -273,6 +341,7 @@
       "title": "app.dashboard.guide.title"
     },
     "Card/dashboard-health": {
+      "extra": [],
       "title": "app.dashboard.health.title"
     },
     "Card/dashboard-help": {
@@ -393,6 +462,18 @@
     "Paragraph/dashboard-help-text": {
       "text": "app.dashboard.first-visit.help-text"
     },
+    "Paragraph/dashboard-needs-calm-text": {
+      "text": [
+        "app.dashboard.needs.calm",
+        "app.dashboard.needs.calm-partial"
+      ]
+    },
+    "Paragraph/dashboard-needs-calm-unchecked": {
+      "text": "app.dashboard.needs.unchecked"
+    },
+    "Paragraph/dashboard-quiet": {
+      "text": []
+    },
     "Paragraph/dashboard-recent-note": {
       "text": [
         "app.dashboard.recent.note-empty",
@@ -419,6 +500,14 @@
     },
     "Paragraph/dashboard-scope-managed": {
       "text": "app.dashboard.first-visit.scope-managed"
+    },
+    "PieChart/dashboard-needs-by-source": {
+      "legendLabels[0].label": "app.dashboard.needs.section",
+      "legendLabels[1].label": "app.dashboard.needs.section",
+      "legendLabels[2].label": "app.dashboard.needs.section",
+      "legendLabels[3].label": "app.dashboard.needs.section",
+      "legendLabels[4].label": "app.dashboard.needs.section",
+      "legendLabels[5].label": "app.dashboard.needs.section"
     },
     "Result/dashboard-first-visit-empty-result": {
       "subTitle": [

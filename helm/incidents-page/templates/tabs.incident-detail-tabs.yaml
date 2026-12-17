@@ -26,10 +26,10 @@ spec:
     - forPath: items
       expression: >-
         ${ (.sections // {}) as $s
-        | [ { label: "Incident", resourceRefId: "incident-manifest" } ]
-        + (if ($s.alertManifest // false) then [ { label: "Alert", resourceRefId: "incident-alert-manifest" } ] else [] end)
-        + (if ($s.applyRuns // false) then [ { label: (.applyRunsLabel // "Apply runs"), resourceRefId: "incident-apply-runs-flex" } ] else [] end)
-        + (if ($s.similar // false) then [ { label: "Similar incidents", resourceRefId: "incident-similar" } ] else [] end) }
+        | [ { label: "Incident", labelKey: "app.incidents.detail.tab-incident", resourceRefId: "incident-manifest" } ]
+        + (if ($s.alertManifest // false) then [ { label: "Alert", labelKey: "app.incidents.detail.tab-alert", resourceRefId: "incident-alert-manifest" } ] else [] end)
+        + (if ($s.applyRuns // false) then [ { label: (.applyRunsLabel // "Apply runs"), labelKey: "app.incidents.detail.tab-apply-runs", labelParams: { count: (.applyRunsCount // 0) }, resourceRefId: "incident-apply-runs-flex" } ] else [] end)
+        + (if ($s.similar // false) then [ { label: "Similar incidents", labelKey: "app.incidents.detail.tab-similar", resourceRefId: "incident-similar" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-manifest
