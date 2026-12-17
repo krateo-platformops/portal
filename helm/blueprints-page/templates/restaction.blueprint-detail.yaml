@@ -346,10 +346,10 @@ spec:
              navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
-             {{/* What the row's tag says, in words: NotReady is the state's own name, the row reads "Not ready"; the key is the one
+             {{/* What the row's tag says, in words ("Not ready" is the state's own name); the key is the one
                   the Compositions page's rollout column uses, where the catalog has one (the other states keep their name). */}}
-             stateText: ({ NotReady: "Not ready" }[($state | compositionStateName)] // ($state | compositionStateName)),
-             stateKey: ({ Ready: "app.compositions.rollout.ready", NotReady: "app.compositions.rollout.not-ready", Paused: "app.compositions.rollout.paused" }[($state | compositionStateName)] // ""),
+             stateText: ($state | compositionStateName),
+             stateKey: ({ Ready: "app.compositions.rollout.ready", "Not ready": "app.compositions.rollout.not-ready", Paused: "app.compositions.rollout.paused" }[($state | compositionStateName)] // ""),
              readyColor: $state }
        ] | sort_by(.created) | reverse) as $comps
     # ASK AGENTIKO (button.blueprint-detail-ask-agentiko): this page's own route with an ?ask seed

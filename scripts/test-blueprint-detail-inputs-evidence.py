@@ -239,6 +239,14 @@ def main():
     check('rollout not readable: the sandbox row says admins only', (sb['label'], sb['detailKey'], sb['color']), ('Admins only', 'app.blueprints.detail.evidence-sandbox-admins', 'gray'))
     check('and the level is not claimed as Community', next(r['label'] for r in hid['rows'] if r['titleKey'].endswith('evidence-level')), 'Not shown to you')
     check('a 404 on the rollout is "no test yet", not hidden', next(r['label'] for r in run(rollout={}, rolloutError=[{'code': 404}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')), 'Met' if False else 'No evidence')
+    # --- the running compositions' state words carry their catalog keys (a key looked up under the wrong spelling left "Not ready" English) ---
+    def comp(name, ready):
+        return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop', 'metadata': {'name': name, 'namespace': 'team', 'creationTimestamp': '2026-12-02T09:00:00Z'},
+                'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available' if ready == 'True' else 'ReconcileError'},
+                                          {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
+    crows = {r['name']: (r['stateText'], r['stateKey']) for r in run(comps={'items': [comp('a', 'True'), comp('b', 'False')]})['compositions']}
+    check('a running composition: Ready and Not ready each name their catalog key', crows,
+          {'a': ('Ready', 'app.compositions.rollout.ready'), 'b': ('Not ready', 'app.compositions.rollout.not-ready')})
     # --- contract wording (item 9) ---
     check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
           ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))
