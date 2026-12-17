@@ -19,6 +19,13 @@
       "app.compositions.upgrade.error-failed",
       "app.compositions.upgrade.error-forbidden"
     ],
+    "Descriptions/descriptions-composition-detail-architecture-where items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding",
+      "app.compositions.topology.where-state"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -109,6 +116,12 @@
     "Steps/composition-detail-rollout-steps items": [
       "app.compositions.rollout.stage-install",
       "app.compositions.rollout.stage-upgrade"
+    ],
+    "Steps/steps-composition-detail-architecture items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.state.failed"

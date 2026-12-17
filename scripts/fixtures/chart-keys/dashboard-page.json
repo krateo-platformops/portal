@@ -243,6 +243,10 @@
     "Steps/dashboard-fc-stages items": [
       "app.compositions.rollout.resources-ready"
     ],
+    "Steps/dashboard-guide-steps items": [
+      "app.shared.steps.who-platform",
+      "app.shared.steps.who-you"
+    ],
     "Table/dashboard-needs-table dataSource": [
       "app.dashboard.needs.state-fault",
       "app.dashboard.needs.state-todo",
