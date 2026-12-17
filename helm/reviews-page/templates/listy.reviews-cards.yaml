@@ -27,11 +27,28 @@ spec:
       icon: fa-clipboard-check
       iconVariant: tile
       primaryText: '{title}'
-      secondaryText: '{phaseLabel}'
+      secondaryText: '{label}'
       subPrimaryText: '{kind}'
+      subPrimaryTextKeyField: kindKey
       subSecondaryText: '{target}'
       description: '{body}'
-      cardCta: '{cta}'
+      cardCta: Open proposal
+      cardCtaKey: app.reviews.card.cta
+      rowActions:
+      - actionId: open-pr
+        label: Open change request
+        labelKey: app.reviews.open-pr.label
+        {{/* Outlined: the page's one primary is Run review now; seven filled buttons on one list is noise. */}}
+        type: default
+        visibleWhenKey: canDecide
+        disabledWhenKey: targetBlocked
+        disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it.
+        disabledReasonKey: app.reviews.open-pr.blocked-target
+      - actionId: reject
+        label: Reject
+        labelKey: app.reviews.reject.label
+        type: default
+        visibleWhenKey: canDecide
       navigateTo: '/reviews/proposals/{name}'
       color:
         value: '{phase}'
@@ -42,9 +59,39 @@ spec:
           Rejected: gray
           Failed: red
         default: gray
+    actions:
+      openDrawer:
+      - id: open-pr
+        type: openDrawer
+        resourceRefId: review-open-pr
+        title: Open a change request
+        titleKey: app.reviews.open-pr.drawer-title
+        size: large
+        extras:
+          name: name
+      - id: reject
+        type: openDrawer
+        resourceRefId: review-reject
+        title: Reject this proposal
+        titleKey: app.reviews.reject.drawer-title
+        size: default
+        extras:
+          name: name
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .cards // [] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: review-open-pr
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-open-pr
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: review-reject
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-reject
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

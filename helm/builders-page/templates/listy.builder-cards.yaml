@@ -33,9 +33,16 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
       subPrimaryText: '{meta}'
+      subPrimaryTextKeyField: metaKey
+      subPrimaryTextParamsField: metaParams
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{description}'
+      descriptionKeyField: descKey
+      descriptionParamsField: descParams
       navigateTo: '{href}'
       {{- if eq $part "drafts" }}
       rowActionsDisplay: buttons
@@ -73,11 +80,15 @@ spec:
           {{- /* The same words as list.my-drafts (see there for why the draft is not named yet). */}}
           confirmation:
             title: Discard this draft?
-            titleKey: app.builders.drafts.discard-confirm-title
+            titleKey: app.builders.drafts.discard-confirm-title-named
+            titleParams:
+              name: "${name}"
             message: The draft and the files saved in it are deleted. This cannot be undone.
             messageKey: app.builders.drafts.discard-confirm-message
             okLabel: Discard
             okLabelKey: app.builders.drafts.discard
+            typeToConfirm:
+              value: "${name}"
           payloadToOverride:
             - name: metadata.name
               value: '${ .json.recordName }'

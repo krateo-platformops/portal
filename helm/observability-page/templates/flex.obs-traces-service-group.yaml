@@ -7,6 +7,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: obs-trace-facets
+    namespace: {{ $.Values.namespace }}
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     allowedResources:
@@ -18,6 +21,10 @@ spec:
     items:
     - resourceRefId: obs-traces-service-label
     - resourceRefId: obs-traces-service-chips
+  {{/* A filter shows only when there is something to choose: two or more values, or one already chosen. */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (((.services // []) | map(select((.name // "") != "")) | length) >= 2) or (((.traceService // "") | tostring) != "") then [ { resourceRefId: "obs-traces-service-label" }, { resourceRefId: "obs-traces-service-chips" } ] else [] end }'
   resourcesRefs:
     items:
     - id: obs-traces-service-label

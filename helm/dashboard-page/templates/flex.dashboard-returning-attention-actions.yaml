@@ -1,0 +1,32 @@
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-attention-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    allowedResources:
+    - buttons
+    vertical: false
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: dashboard-returning-open
+    - resourceRefId: dashboard-returning-ask
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-open
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-open
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-returning-ask
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-ask
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

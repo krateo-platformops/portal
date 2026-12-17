@@ -23,6 +23,7 @@ spec:
     - resourceRefId: obs-traces-filters
     - resourceRefId: obs-traces-stats
     - resourceRefId: obs-traces-main
+    - resourceRefId: obs-traces-side
   resourcesRefs:
     items:
     - id: obs-sec-traces-desc
@@ -46,6 +47,12 @@ spec:
     - id: obs-traces-main
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-traces-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: obs-traces-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-traces-side
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET

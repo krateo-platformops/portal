@@ -1,0 +1,15 @@
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Paragraph
+metadata:
+  name: blueprint-detail-compositions-denied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: You can’t see the compositions of this blueprint.
+    textKey: app.blueprints.detail.compositions-denied
+    type: secondary
+  resourcesRefs:
+    items: []

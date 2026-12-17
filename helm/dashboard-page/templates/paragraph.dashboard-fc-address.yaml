@@ -1,0 +1,23 @@
+{{/* The address the composition publishes (status.url), as one copyable line; never one it does not publish. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    copyable: true
+    code: true
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .first.ro.address.url // "" }'
+  resourcesRefs:
+    items: []

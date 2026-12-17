@@ -77,7 +77,7 @@ if not DOCS:
 RA = next(d for d in DOCS if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')
 STAGES = {s['name']: s for s in RA['spec']['api']}
 ORDER = [s['name'] for s in RA['spec']['api']]
-check('stage order', ORDER, ['catalog', 'compdefs', 'namespaces', 'clusterAccess', 'nsAccess'])
+check('stage order', ORDER, ['catalog', 'layoutCm', 'compdefs', 'namespaces', 'clusterAccess', 'nsAccess'])
 for n in ('clusterAccess', 'nsAccess'):
     a = STAGES[n]['access']
     check(f'{n} asks create on composition.krateo.io', [a['verb'], a['group']], ['create', 'composition.krateo.io'])
@@ -94,7 +94,7 @@ def cd(name, resource='', ns='blueprints', repo=None, url='https://charts.exampl
             'spec': {'chart': {'repo': name if repo is None else repo, 'url': url, 'version': version}}, 'status': status}
 
 
-def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False):
+def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False, layout=None):
     """Plays the stages in order. grants: set of (resource, namespace); namespace '' is cluster scope."""
     asked = []
     dict_ = {}
@@ -109,6 +109,8 @@ def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_err
         dict_['catalog'] = jq(step, cm)[0]
     elif catalog_error:
         dict_['catalogError'] = {'message': 'not found'}
+    if layout is not None:
+        dict_['layoutCm'] = layout
     kinds = sorted({c['resource'] for c in dict_.get('compdefs', []) if c['resource']})
     can_create_in = lambda ns: any((k, ns) in grants or (k, '') in grants for k in kinds)
     dict_['namespaces'] = [n for n in namespaces if can_create_in(n)]
@@ -144,7 +146,7 @@ check('admin is answered at cluster scope only', sorted({a[0] for a in asked}), 
 check('admin: own namespace preferred', {b['name']: b['createNs'] for b in res['blueprints']}, {'db': 'blueprints', 'nodesc': 'blueprints', 'queue': 'blueprints', 'web': 'blueprints'})
 check('admin: pending counts the kindless one', res['pending'], 1)
 check('admin flags', [res['none'], res['noNamespace'], res['readFailed']], [False, False, False])
-check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new')
+check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new?from=%2Fdashboard')
 check('admin: shape', sorted(res['blueprints'][3]), ['createHref', 'createNs', 'description', 'kind', 'name', 'ns', 'version'])
 
 # basic user: may create webs in team-a and dbs in team-b; sees queue but may not create it
@@ -200,6 +202,20 @@ check('same name, same repo (trailing slash ignored): description', res['bluepri
 # sorted by name whatever the order read
 res, _ = run(list(reversed(CDS)), NSS, {(k, '') for k in ALL_KINDS}, CATALOG)
 check('sorted by name', [b['name'] for b in res['blueprints']], ['db', 'nodesc', 'queue', 'web'])
+
+# the guide: hidden only when the caller's own layout says so (the first-visit body decides with it)
+def lay(sections=None, raw=None, name='dashboard-x'):
+    doc = raw if raw is not None else json.dumps({'version': 1, 'sections': sections})
+    return {'metadata': {'name': name}, 'data': {'layout.json': doc}}
+ADMIN = {(k, '') for k in ALL_KINDS}
+for label, kw, want in (('no layout read: not hidden', {}, False),
+                        ('a layout with the guide hidden: hidden', {'layout': lay([{'id': 'guide', 'visible': False}])}, True),
+                        ('a layout with the guide visible: not hidden', {'layout': lay([{'id': 'guide', 'visible': True}])}, False),
+                        ('a layout that says nothing of the guide: not hidden', {'layout': lay([{'id': 'stats', 'visible': False}])}, False),
+                        ('an unreadable layout document: not hidden', {'layout': lay(raw='{not json')}, False),
+                        ('a layout object without a name (not a real read): not hidden', {'layout': lay([{'id': 'guide', 'visible': False}], name='')}, False)):
+    res, _ = run(CDS, NSS, ADMIN, CATALOG, **kw)
+    check(f'guideHidden: {label}', res['guideHidden'], want)
 
 if failures:
     for f in failures:
