@@ -189,7 +189,9 @@ def main():
     # --- the widgets per view
     card = DOCS[('Card', 'blueprint-onboard-approve')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(card, st, 'items')]  # noqa: E731
-    check('card, all met: the gate (A1), facts, checks, the form, Check again', ids(state()), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
+    check('card, all met: the gate (A1), facts, checks, the form (Check again is in its bar)', ids(state()), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form'])
+    fbar = DOCS[('Form', 'blueprint-approve-form')]['spec']
+    check('Check again is a referenced Button in the form bar, declared on the form', (fbar['widgetData']['buttonConfig'].get('extraRefIds'), [r['id'] for r in fbar['resourcesRefs']['items']]), (['blueprint-approve-again'], ['blueprint-approve-again']))
     check('card, a check unmet but the gate open: no "Approve is available"; the disabled button, and no second line (the unmet check\'s line says it)', ids(state(username=SUBMITTER)),
           ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-disabled', 'blueprint-approve-again'])
     check('card, not an approver: the one line, no button of any kind', ids(state(groups=())), ['blueprint-approve-waiting'])

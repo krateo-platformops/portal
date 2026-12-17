@@ -38,6 +38,9 @@ spec:
       {{/* The form has no field, so there is nothing to reset: no Reset beside Approve. */}}
       secondary:
         hidden: true
+      {{/* Check again sits in the bar beside Approve (the Form draws the referenced Buttons left of the primary and never submits for them). */}}
+      extraRefIds:
+      - blueprint-approve-again
     stringSchema: '{"type":"object","properties":{}}'
     actions:
       rest:
@@ -69,7 +72,13 @@ spec:
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:
-    items: []
+    items:
+    - id: blueprint-approve-again
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-approve-again
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
   resourcesRefsTemplate:
   - iterator: '${ [ select(.approval.view == "approve" and .approval.can == true and (.username // "") != "") ] }'
     template:
