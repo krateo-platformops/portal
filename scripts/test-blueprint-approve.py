@@ -198,7 +198,7 @@ def main():
     check('the form disables Approve when a check fails and enables it when all hold', (tpl(fw, state(username=SUBMITTER), 'submitDisabled'), tpl(fw, state(), 'submitDisabled')), (True, False))
     check('card, not an approver: the one line, no button of any kind', ids(state(groups=())), ['blueprint-approve-waiting'])
     check('card, groups unreadable: the one line', ids(state(settings=None, errors={'approverSettingsError': [{'code': 404}]})), ['blueprint-approve-waiting'])
-    check('card titles', [tpl(card, st, 'title') for st in (state(), state(groups=()), state(settings=None))], ['Step 4 · Approve', 'Approval', 'Approval'])
+    check('the card carries no title of its own (the step rail above says Step 4 · Approve)', ('title' in card['spec']['widgetData'], [w for w in (card['spec'].get('widgetDataTemplate') or []) if w['forPath'] == 'title']), (False, []))
     wait = DOCS[('Alert', 'blueprint-approve-waiting')]
     check('the line, as the mockup says it', (tpl(wait, state(groups=('devs',)), 'description'), tpl(wait, state(groups=('devs',), settings={'approverGroups': '["admins","platform"]'}), 'description')),
           ('Version 1.4.2 is waiting for a rollout approver. Only members of admins can approve it.', 'Version 1.4.2 is waiting for a rollout approver. Only members of admins, platform can approve it.'))
