@@ -96,17 +96,22 @@ spec:
         resource: kubernetestargets
         namespaceFrom: .metadata.namespace
       filter: '[.clusters.items[]? | {name: .metadata.name, ns: .metadata.namespace}]'
-    {{/* incidents — Incidents (observability), in the release namespace (mirrors incidents-list). */}}
+    {{/* incidents — Incidents (observability) in every namespace the caller may read (mirrors incidents-list): the cluster-wide list under a userAccessFilter, so a tenant finds its own namespace's incidents and an administrator all. */}}
     {{/* Searchable title = the root cause, else the alert name, else the incident name. */}}
     - name: incidents
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ .Release.Namespace }}/incidents
+      path: /apis/observability.krateo.io/v1alpha1/incidents
       verb: GET
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
+        namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: incidentsError
       filter: >
         [.incidents.items[]? | {
           name: .metadata.name,
-          ns: "{{ .Release.Namespace }}",
+          ns: (.metadata.namespace // "{{ .Release.Namespace }}"),
           title: (if (.status.rootCause.statement // "") != "" then .status.rootCause.statement
                   elif ((.metadata.labels // {})["observability.krateo.io/alert"] // "") != "" then ("Incident — " + .metadata.labels["observability.krateo.io/alert"])
                   else (.metadata.name // "") end)
