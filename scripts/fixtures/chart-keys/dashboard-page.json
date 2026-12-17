@@ -244,6 +244,8 @@
       "app.compositions.rollout.resources-ready"
     ],
     "Steps/dashboard-guide-steps items": [
+      "app.dashboard.guide-steps.description-reason",
+      "app.shared.operator-text.localized",
       "app.shared.steps.who-platform",
       "app.shared.steps.who-you"
     ],
