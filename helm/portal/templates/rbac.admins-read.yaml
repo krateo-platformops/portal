@@ -48,9 +48,11 @@ kind: ClusterRoleBinding
 metadata:
   name: {{ $role }}
 subjects:
+{{- range $.Values.groups.admins }}
 - kind: Group
-  name: {{ $.Values.groups.admins }}
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 roleRef:
   kind: ClusterRole
   name: {{ $role }}

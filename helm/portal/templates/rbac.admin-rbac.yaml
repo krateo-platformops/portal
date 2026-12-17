@@ -37,7 +37,9 @@ spec:
   displayName: Admin
   avatarURL: https://i.pravatar.cc/256?img=69
   groups:
-    - {{ $.Values.groups.admins }}
+    {{- range $.Values.groups.admins }}
+    - {{ . }}
+    {{- end }}
   passwordRef:
     namespace: {{ .Release.Namespace }}
     name: admin-password
@@ -48,9 +50,11 @@ kind: ClusterRoleBinding
 metadata:
   name: cluster-admin-binding-{{ .Release.Namespace }}
 subjects:
+{{- range $.Values.groups.admins }}
 - kind: Group
-  name: {{ $.Values.groups.admins }}
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 roleRef:
   kind: ClusterRole
   name: cluster-admin

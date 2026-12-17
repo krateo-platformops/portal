@@ -4,9 +4,10 @@ test-group-names: a group is a VALUE and, in an object NAME, a safe string.
 
 An identity provider may send groups as full paths ("/admins", "/acme/dev"). Two things have to hold, and this renders the real charts to prove both:
 
-  1. THE GROUPS THE PORTAL'S OWN BINDINGS GRANT TO ARE VALUES (portal `groups.admins|devs|sre`, settings-page `groups.admins|devs`), defaulting
-     to today's names. With a path set, every Group subject, every basic User's `groups` and every settings form/RESTAction comparison follows it,
-     and no literal `admins`, `devs` or `sre` subject is left behind.
+  1. THE GROUPS THE PORTAL'S OWN BINDINGS GRANT TO ARE VALUES, each role a LIST (portal `groups.admins|devs|sre`, settings-page `groups.admins|devs`),
+     defaulting to today's names. A list carries the bare name and the full path at once, for the window while an install moves from one to the other:
+     one Group subject per name, every basic User in all of them, the settings comparisons true for either name, and the Users forms writing the
+     whole list of the chosen role. No literal `admins`, `devs` or `sre` subject is left behind.
   2. AN OBJECT NAMED FROM A GROUP (a Role, RoleBinding or ClusterRole: `<group>-read-reviews-pages`) never carries a "/" or any character an object
      name cannot: `portal.groupObjectName` leaves a plain name as it was (so every default renders the same bytes) and turns anything else into its
      words plus a short sha256 of the whole string, so "/a.b" and "/a/b" are two names. The subject keeps the raw string.
@@ -17,6 +18,7 @@ Usage: test-group-names.py. Exit code = failures.
 if __name__ == '__main__':
     import _args
     _args.check()
+import json
 import os
 import re
 import shutil
@@ -101,18 +103,68 @@ def main():
     out, docs = helm('settings-page', ['readerGroups={/acme/dev}', 'editorGroups={/acme/dev}'])
     bad = [d['metadata']['name'] for d in docs if d.get('kind') in ('Role', 'RoleBinding') and '/' in d['metadata']['name']]
     check('settings-page: none of its five group-named RBAC files names an object with a "/"', not bad, bad)
-    # 3. The portal's own bindings.
-    out, docs = helm('portal', ['groups.admins=/admins', 'groups.devs=/dev', 'groups.sre=/sre'],
-                      ['adminGroupWriteAccess=true', 'adminGroupReadAccess=true', 'enableDemoSystemNamespace=true', 'enableIncidentResponse=true', 'enableCyberjokerUser=true'])
-    got_subjects = {n for _k, n in subjects(docs)}
-    check('portal: the admins, devs and sre bindings follow the values', {'/admins', '/dev', '/sre'} <= got_subjects, got_subjects)
-    check('portal: no admins, devs or sre subject is left as a literal', not ({'admins', 'devs', 'sre'} & got_subjects), got_subjects)
-    users = {d['metadata']['name']: d['spec'].get('groups') for d in docs if d.get('kind') == 'User'}
-    check('portal: the basic admin and cyberjoker users belong to the groups the bindings grant', users.get('admin') == ['/admins'] and users.get('cyberjoker') == ['/dev'], users)
-    # 4. Settings: the comparisons and the choices the forms write.
-    out, docs = helm('settings-page', ['groups.admins=/admins', 'groups.devs=/dev'])
-    lit = [d['metadata']['name'] for d in docs if d.get('kind') in ('RESTAction', 'Form') and re.search(r'"admins"|"devs"|value: (admins|devs)\n|- (admins|devs)\n', yaml.safe_dump(d))]
-    check('settings-page: no RESTAction or Form compares or writes a literal admins or devs', not lit, lit)
+    # 3. The portal's own bindings, with the window (the bare name and the path at once) and with the path alone.
+    portal_flags = ['adminGroupWriteAccess=true', 'adminGroupReadAccess=true', 'enableDemoSystemNamespace=true', 'enableIncidentResponse=true', 'enableCyberjokerUser=true']
+    for label, lists in (('the window', {'admins': ['admins', '/admins'], 'devs': ['devs', '/dev'], 'sre': ['sre', '/sre']}),
+                         ('the path alone', {'admins': ['/admins'], 'devs': ['/dev'], 'sre': ['/sre']})):
+        sets = [f'groups.{role}[{i}]={name}' for role, names in lists.items() for i, name in enumerate(names)]
+        out, docs = helm('portal', sets, portal_flags)
+        by_role = {}
+        for doc in docs:
+            for sub in doc.get('subjects') or []:
+                if sub.get('kind') == 'Group' and sub.get('name') in {n for names in lists.values() for n in names}:
+                    by_role.setdefault((doc['kind'], doc['metadata'].get('namespace', ''), doc['metadata']['name']), []).append(sub['name'])
+        want = {n for names in lists.values() for n in names}
+        check(f'portal, {label}: every name of every role is a Group subject', {n for v in by_role.values() for n in v} == want, by_role)
+        check(f'portal, {label}: a binding carries ALL of its role\'s names, one subject each, none twice', all(len(v) == len(set(v)) for v in by_role.values()), by_role)
+        check(f'portal, {label}: no admins, devs or sre subject is left as a literal unless the list names it',
+              not ({'admins', 'devs', 'sre'} - want & {n for _k, n in subjects(docs)}), subjects(docs))
+        users = {d['metadata']['name']: d['spec'].get('groups') for d in docs if d.get('kind') == 'User'}
+        check(f'portal, {label}: the basic admin and cyberjoker users belong to the whole list', users.get('admin') == lists['admins'] and users.get('cyberjoker') == lists['devs'], users)
+    # 3b. Page-group object names, per element: the bare name and the path are two objects.
+    out, docs = helm('reviews-page', ['readerGroups={admins,/admins}'])
+    roles = sorted(d['metadata']['name'] for d in docs if d.get('kind') == 'Role')
+    check('reviews-page, the window: the bare name and the path get distinct objects', len(roles) == 2 and roles[0] != roles[1], roles)
+    # 4. Settings, with the window: what it compares, and what the forms write. The jq is the rendered chart's own, run with the jq binary.
+    win = ['groups.admins[0]=admins', 'groups.admins[1]=/admins', 'groups.devs[0]=devs', 'groups.devs[1]=/devs']
+    out, docs = helm('settings-page', win)
+    by = {(d['kind'], d['metadata']['name']): d for d in docs}
+    binding = by[('RESTAction', 'settings-admins-binding')]['spec']['filter']
+    account = by[('RESTAction', 'settings-user-account')]['spec']['filter']
+
+    def jq(program, data):
+        proc = subprocess.run(['jq', '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+        return json.loads(proc.stdout) if proc.returncode == 0 and proc.stdout.strip() else proc.stderr.strip()
+
+    def bound(name):
+        return jq(binding, {'bindings': {'items': [{'roleRef': {'kind': 'ClusterRole', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'Group', 'name': name}]}]}})['state']
+    check('settings, the window: the admin binding is read for either name, and not for another', (bound('admins'), bound('/admins'), bound('admin')) == ('bound', 'bound', 'notBound'), (bound('admins'), bound('/admins'), bound('admin')))
+
+    def account_of(groups):
+        got = jq(account, {'bindings': {'items': []}, 'basicUsers': [{'name': 'u', 'groups': groups}], 'username': 'u'})
+        return (got['group'], got['otherGroups']) if isinstance(got, dict) else got
+    check('settings, the window: a user is an administrator by either name, a developer by either, and keeps other groups',
+          (account_of(['/admins', 'x']), account_of(['admins']), account_of(['/devs']), account_of(['devs', 'y']), account_of(['z']), account_of(['admins', '/admins', 'devs']))
+          == (('admins', ['x']), ('admins', []), ('devs', []), ('devs', ['y']), ('none', ['z']), ('admins', [])),
+          [account_of(['/admins', 'x']), account_of(['admins']), account_of(['/devs']), account_of(['devs', 'y']), account_of(['z']), account_of(['admins', '/admins', 'devs'])])
+
+    def written(value, **json_in):
+        expr = value.strip()
+        assert expr.startswith('${') and expr.endswith('}'), expr
+        return jq(expr[2:-1].strip(), {'json': json_in})
+    create_value = next(o['value'] for r in by[('Form', 'settings-user-create')]['spec']['widgetData']['actions']['rest'] for o in r.get('ops', []) for o in o.get('payloadToOverride', []) if o.get('name') == 'spec.groups')
+    check('settings create form, the window: a chosen role writes its whole list; none writes nothing',
+          (written(create_value, group='admins'), written(create_value, group='devs'), written(create_value, group='none')) == (['admins', '/admins'], ['devs', '/devs'], None),
+          (written(create_value, group='admins'), written(create_value, group='devs'), written(create_value, group='none')))
+    group_value = next(o['value'] for o in by[('Form', 'settings-user-group')]['spec']['widgetData']['actions']['rest'][0]['ops'][0]['payloadToOverride'] if o.get('name') == 'spec.groups')
+    check('settings group form, the window: the chosen role\'s whole list, with the groups the form does not offer kept',
+          (written(group_value, group='admins', otherGroups=['x']), written(group_value, group='none', otherGroups=[]), written(group_value, group='none', otherGroups=['x']))
+          == (['x', 'admins', '/admins'], None, ['x']),
+          (written(group_value, group='admins', otherGroups=['x']), written(group_value, group='none', otherGroups=[]), written(group_value, group='none', otherGroups=['x'])))
+    out, docs = helm('settings-page', ['groups.admins[0]=/admins', 'groups.devs[0]=/devs'])
+    by = {(d['kind'], d['metadata']['name']): d for d in docs}
+    check('settings, the path alone: the comparison reads the path, not the bare name',
+          jq(by[('RESTAction', 'settings-admins-binding')]['spec']['filter'], {'bindings': {'items': [{'roleRef': {'kind': 'ClusterRole', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'Group', 'name': 'admins'}]}]}})['state'] == 'notBound', '')
     print(f'group names: {len(failures)} failure(s)')
     return len(failures)
 
