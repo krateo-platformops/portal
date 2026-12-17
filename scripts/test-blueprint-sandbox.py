@@ -333,7 +333,7 @@ def main():
     a5 = gst(rollout=None, errors={'rolloutError': [{'code': 500, 'message': 'boom'}]})
     check('a result that cannot be read is not a pass: disabled, and the line is the one the card already says', (a5['approval']['can'], tpl(gate_alert, a5, 'description'), 'blueprint-approve-go-sandbox' in aids(a5)),
           (False, 'The sandbox test result could not be read. Check again in a moment.', False))
-    check('the title and the buttons are the mockup\'s', (tpl(card4, a1, 'title'), card4['spec']['widgetData']['allowedResources'][-1]), ('Step 4 · Approve', 'paragraphs'))
+    check('no title of its own (the rail says it) and the last allowed kind', ('title' in card4['spec']['widgetData'], card4['spec']['widgetData']['allowedResources'][-1]), (False, 'paragraphs'))
     # the cluster's refusal (the record guard, rule 18) is shown from the prefix on, never as a 400
     form = DOCS[('Form', 'blueprint-approve-form')]
     refuse = lambda body: jq(expr(form['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': body})  # noqa: E731
