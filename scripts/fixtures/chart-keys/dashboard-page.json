@@ -154,6 +154,7 @@
     ],
     "Steps/dashboard-guide-steps items": [
       "app.dashboard.guide-steps.description",
+      "app.shared.operator-text.localized",
       "app.shared.steps.who-platform",
       "app.shared.steps.who-you"
     ],

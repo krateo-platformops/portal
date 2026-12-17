@@ -18,6 +18,11 @@
                                                 an object to GET (an exact `name`) or LIST (`name: <instance>`, any object of that
                                                 kind in the namespace); `condition` must also hold. NO VERSION: the served version
                                                 of the kind is resolved (stages groups, versions, checks).
+     A step may also carry the operator's own wording in other languages, as plain text beside the default
+     title/description: `translations: { "it": { "title": "...", "description": "..." } }` (only `it` is read today, the product's
+     second language; anything else is ignored). Absent, or without one of the two, the default text is used for that language. It is
+     data: never parsed as a message, so braces in it are safe. A step may instead name a catalog key for its title (`titleKey`,
+     `titleParams`, string values) when the operator ships its own catalog entry; the key wins over `translations`.
      `<user>` in a doneWhen is the signed-in username (acmp has already written namespaceTemplate into them).
 
      HOW THE CHECKS ARE READ (snowplow's contract for an iterator stage, answered from its code, 2026-12-02):
@@ -64,9 +69,9 @@ spec:
           then { steps: [ $g.steps[] | select(type == "object" and ((.id // "") | type) == "string")
                           | def keyOf($k): if (.[$k] | type) == "string" and .[$k] != "" then .[$k] else null end;
                             def paramsOf($k): if (.[$k] | type) == "object" then (.[$k] | with_entries(select((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean") | .value |= tostring)) else {} end;
-                            {{/* The guide's own texts may name catalog keys (titleKey, with its string params; descriptionKey follows when the Steps widget has a second line): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
+                            {{/* The guide's own texts may name catalog keys (titleKey, with its string params) and its own translations (`translations.it.title`, `.description`, plain text): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
                             { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
-                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"),
+                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"), translations: ((.translations // {}) | if type == "object" then ((.it // {}) | if type == "object" then { it: { title: (if (.title | type) == "string" and .title != "" then .title else null end), description: (if (.description | type) == "string" and .description != "" then .description else null end) } } else {} end) else {} end),
                               doneWhen: (.doneWhen // {}) } ] }
           else null end
     {{/* THE SERVED VERSION OF EACH KIND, resolved, because a doneWhen names a group and a kind and NO version (a pinned version
@@ -221,7 +226,7 @@ spec:
               | ([ $acc[] | select(.verb == $w.access.verb and .group == $w.access.group and .resource == $w.access.resource and (.namespace // "") == $ns and .allowed == true) ] | length > 0) as $ok
               | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
-         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, kind: $k,
+         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, itTitle: ($s.translations.it.title // null), itDescription: ($s.translations.it.description // null), kind: $k,
              done: $r.done, found: $r.found,
              checkedFrom: (if $k == "signin" then "you are signed in now"
                            elif $k == "parent" then
