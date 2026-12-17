@@ -1,0 +1,25 @@
+{{/* The composition's resource graph (compositions.graphDefs, _graph.tpl), drawn only when composition-resources says there is one: a blueprint's DECLARED topology, else the references
+     its resources actually make to each other. Each node is a resource (or a declared group of them) in the state composition-resources read for it; an edge points
+     from what is referenced to what references it. The Topology card is the chart's own architecture ConfigMap, a different source. */}}
+kind: FlowChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: flowchart-composition-detail-resources-graph
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: architecture
+    direction: TB
+    density: regular
+    data: []
+  widgetDataTemplate:
+    - forPath: data
+      expression: '${ (.graph // {nodes: []}) as $g | ($g.nodes | map({key: .uid, value: .}) | from_entries) as $by | [ $g.nodes[] | { uid: .uid, kind: .kind, name: .name, namespace: .namespace, detail: "", state: .state, parentRefs: [ .parents[] | . as $pu | ($by[$pu] // {}) | { uid: $pu, kind: (.kind // ""), name: (.name // "") } ] } + (if (.exception // "") != "" then { exception: { label: .exception } } else {} end) ] }'
+  resourcesRefs:
+    items: []
