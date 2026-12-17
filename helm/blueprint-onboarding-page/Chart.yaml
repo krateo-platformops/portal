@@ -20,7 +20,7 @@ annotations:
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
   # Steps item eyebrow/status, Descriptions variant form, Alert rows and the Form notice: the floor the blueprints and clusters pages declare for the same set. 1.8.184 is the first frontend-crds whose Descriptions item declares `lines`, `foldAfter` and `note`: the Usage row of the Approve card and the usage-changed box are items that use them.
-  krateo.io/requires-frontend-crd: ">= 1.8.184"
+  krateo.io/requires-frontend-crd: ">= 1.8.198"
   # 1.8.219 is the first frontend release that holds every app.blueprint-onboarding.* key this chart names (the `*Key` siblings); a frontend without them shows the English literal.
   krateo.io/requires-frontend: ">= 1.8.219"
   krateo.io/requires-frontend-reason: "the confirmation dialogs of this page are worded by catalog key (frontend 1.8.219 carries all of this chart's app.blueprint-onboarding.* entries, including the history, contract and validate sandbox-values ones); the Italian text of the blueprint onboarding page's static labels comes with the app.blueprint-onboarding.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992)"
