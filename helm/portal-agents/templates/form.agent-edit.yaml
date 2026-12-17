@@ -1,0 +1,81 @@
+{{/* "Edit agent": the agent's own values in a drawer, saved with a merge patch on spec. The same fields as the
+     new-agent form (agent-formdef in its edit mode: name and namespace are not offered, the values start as the
+     agent's, and the agent itself is not offered as its own delegate), so the two cannot drift. The patch sends
+     tools as a list even when it is empty, because a merge patch only clears a list by replacing it. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-edit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, copyOf]
+  apiRef:
+    name: agent-formdef
+    namespace: {{ $.Values.namespace }}
+  identityContext:
+    - username
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    schema: {}
+    fieldInputs:
+      - name: description
+        placeholder: What this agent does, in one line
+        placeholderKey: app.agents.create.description-placeholder
+      - name: systemMessage
+        placeholder: What the agent may do, what it must refuse, and what it hands back
+        placeholderKey: app.agents.create.system-message-placeholder
+    buttonConfig:
+      primary:
+        label: Save changes
+        labelKey: app.agents.action.edit-save
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: edit-agent
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Agent updated
+          successMessageKey: app.agents.action.edit-saved
+          loading:
+            display: true
+          payloadToOverride:
+            - name: spec
+              value: >-
+                ${ ( .json.__tools__ // [] ) as $tsel
+                | ( .json.__approvals__ // [] ) as $asel
+                | ( .json.__delegates__ // [] ) as $dsel
+                | ( [ $tsel[] | select(type == "string") | select(index("/")) | { s: (split("/")[0]), t: (split("/")[1:] | join("/")) } ] ) as $tp
+                | ( [ $asel[] | select(type == "string") | select(index("/")) | { s: (split("/")[0]), t: (split("/")[1:] | join("/")) } ] ) as $ap
+                | ( $tp | group_by(.s) | map({ s: .[0].s, tn: ([ .[].t ] | unique) }) ) as $byS
+                | ( ( $byS | map( . as $g
+                      | { type: "McpServer",
+                          mcpServer: ( { apiGroup: "kagent.dev", kind: "RemoteMCPServer", name: $g.s, toolNames: $g.tn }
+                            + ( ( [ $ap[] | select(.s == $g.s) | .t ] | unique | map(select(. as $x | $g.tn | index($x))) ) as $ra
+                                | if ($ra | length) > 0 then { requireApproval: $ra } else {} end ) ) } ) )
+                    + ( [ $dsel[] | select(type == "string") | { type: "Agent", agent: { apiGroup: "kagent.dev", kind: "Agent", name: . } } ] ) ) as $tools
+                | { description: (.json.description // ""),
+                    declarative: { modelConfig: (.json.__model_config__ // ""),
+                                   runtime: (.json.runtime // "python"),
+                                   systemMessage: (.json.systemMessage // ""),
+                                   tools: $tools } } }
+  widgetDataTemplate:
+    - forPath: stringSchema
+      expression: '${ .schemaString }'
+    - forPath: propertiesToHide
+      expression: '${ .propertiesToHide }'
+    - forPath: initialValues
+      expression: '${ .initialValues }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: edit-agent
+        apiVersion: kagent.dev/v1alpha2
+        resource: agents
+        name: '${ .editName }'
+        namespace: '${ .editNamespace }'
+        verb: PATCH

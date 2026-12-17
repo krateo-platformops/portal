@@ -16,6 +16,23 @@
       },
       "title": "readerGroups",
       "type": "array"
+    },
+    "marketplace": {
+      "title": "marketplace",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the blueprint catalog lives (the ConfigMap in the release namespace the createable-blueprints list reads each blueprint's description from). MUST match the portal chart's marketplace.source. No schema default: the default lives here.",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "configMapName": {
+          "type": "string"
+        },
+        "liveIndex": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "type": "object"

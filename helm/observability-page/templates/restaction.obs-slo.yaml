@@ -204,6 +204,14 @@ spec:
         note: (if $mode == "range" then ("Availability is judged over 30 days. Until the daily rollup is enabled the longest window is 7 days, so these are " + $adj + " figures and the error budget is not shown yet.")
                else ("Availability is judged over the 30 complete days before today" + (if $mode == "30d" and $days < 30 then " (" + ($days | tostring) + " of them have data so far)" else "" end) + "; latency follows the range, " + $span + ".") end),
         availability: $avail,
+        {{/* The page's health strip: the API's availability against its 99.9 % target, opening the SLOs tab. Orange only below it. */}}
+        health: ({ title: "API availability", titleKey: "app.observability.health.availability-title", tone: "availability", route: "/observability?tab=SLOs" }
+                 + (([ $avail[] | select(.key == "snowplow") ][0] // {}) as $a
+                    | if ($a.value // "—") == "—" then { value: "—", detail: (if $mode == "error" or failed("availError") then "could not be read" else "no samples in this window" end),
+                                                        detailKey: (if $mode == "error" or failed("availError") then "app.observability.health.unread" else "app.observability.health.availability-none" end),
+                                                        color: (if $mode == "error" or failed("availError") then "orange" else "" end), highlight: ($mode == "error" or failed("availError")) }
+                      else { value: $a.value, detail: "target ≥ 99.9 % · SLOs", detailKey: "app.observability.health.availability-detail",
+                             color: (if $a.below then "orange" else "" end), highlight: ($a.below == true) } end)),
         layoutChanged: ($api.state == "layoutChanged"),
         latency: ([ {objective: "API · every snowplow request", target: "≤ 500 ms"} + $api ]
                   + [ $ui[] as $u | {objective: $u.label, target: "≤ 2 s"}

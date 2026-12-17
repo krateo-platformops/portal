@@ -1,0 +1,20 @@
+{{/* What the person wrote they want Krateo for, in full (the list's table cuts it). Their own free text: shown as text, never as markup; "—" when they wrote nothing. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-request-review-use-case
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  apiRef:
+    name: access-request-review
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ if (.useCase // "") == "" then "—" else .useCase end }'
+  resourcesRefs:
+    items: []

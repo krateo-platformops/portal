@@ -1,3 +1,4 @@
+{{/* ALR-2: drawn disabled, with the reason, when the caller may create alerts in no namespace (obs-alerts `canCreate`). */}}
 {{/* "New alert" — the /alerts page CTA into the create Form at /alerts/new. Always visible (the */}}
 {{/* empty-state hint below the table only shows while zero alerts exist, so this button is the */}}
 {{/* entry point once the catalog is populated). Plain literal navigate — the create route is static. */}}
@@ -12,17 +13,25 @@ spec:
   {{/* Every widget on /alerts receives the page's params (krateo.io/filter-keys on
        page-alerts); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: obs-alerts
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: New alert
     labelKey: app.alerts.header.new
     icon: fa-plus
     type: primary
     size: middle
+    disabledReason: You cannot create alerts in any namespace. Ask an admin for access.
+    disabledReasonKey: app.alerts.header.new-denied
     clickActionId: new-alert
     actions:
       navigate:
         - id: new-alert
           type: navigate
           path: /alerts/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .canCreate == false }'
   resourcesRefs:
     items: []
