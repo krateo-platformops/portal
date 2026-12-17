@@ -24,17 +24,16 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetDataTemplate:
+    {{/* The title is the portal's sentence for the Ready reason; blueprint-detail emits its catalog key beside it (none for a reason whose sentence has no entry). */}}
     - forPath: title
       expression: '${ .definitionAlert.title // "" }'
     - forPath: titleKey
-      expression: '${ .definitionAlert.titleKey // "app.shared.reason-blueprint.ready-false-unlisted-title" }'
+      expression: '${ .definitionAlert.titleKey // "" }'
     - forPath: description
       expression: '${ .definitionAlert.action // "" }'
     - forPath: descriptionKey
       expression: '${ .definitionAlert.actionKey // "" }'
-    - forPath: tag
-      expression: '${ .definitionAlert.reason // "" }'
     - forPath: details
-      expression: '${ .definitionAlert.message // "" }'
+      expression: '${ ((.definitionAlert.reason // "") as $r | if $r == "" then "" else $r + ": " end) + (.definitionAlert.message // "") }'
   resourcesRefs:
     items: []

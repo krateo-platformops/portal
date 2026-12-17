@@ -2,7 +2,8 @@
   "Descriptions descriptions-composition-detail-architecture-where items": [
     {
       "label": "State",
-      "value": "S1 · "
+      "labelKey": "app.compositions.topology.where-state",
+      "value": ""
     }
   ],
   "FlowChart flowchart-composition-detail-architecture data": [],

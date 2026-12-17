@@ -25,7 +25,7 @@ spec:
     items: []
 ---
 {{/* Alert.status.okSince as a time ("since 2026-10-09 09:47 UTC"). Context only: it never closes the incident. */}}
-kind: Tag
+kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: incident-alert-oksince
@@ -38,15 +38,18 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: ' '
-    variant: outlined
+    text: ' '
   widgetDataTemplate:
-    - forPath: label
+    - forPath: text
       expression: '${ .alertOkFor // " " }'
+    - forPath: textKey
+      expression: '${ .alertOkKey // "app.incidents.detail.alert-ok-since" }'
+    - forPath: textParams
+      expression: '${ .alertOkParams // { when: "" } }'
   resourcesRefs:
     items: []
 ---
-kind: Tag
+kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: incident-alert-ordinal
@@ -59,10 +62,39 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: ' '
-    variant: outlined
+    text: ' '
   widgetDataTemplate:
-    - forPath: label
+    - forPath: text
       expression: '${ .ordinalLabel // " " }'
+    - forPath: textKey
+      expression: '${ .ordinalKey // "app.incidents.detail.ordinal-first" }'
+    - forPath: textParams
+      expression: '${ .ordinalParams // { n: 1 } }'
+  resourcesRefs:
+    items: []
+---
+{{/* When the incident started, the last chip of the line under the title: a time token the browser
+     writes in the viewer's language and time zone ("Started 5 Oct, 09:00"). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-started
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ' '
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ .startedLabel // " " }'
+    - forPath: textKey
+      expression: '${ .startedKey // "app.incidents.detail.started" }'
+    - forPath: textParams
+      expression: '${ .startedParams // { when: "" } }'
   resourcesRefs:
     items: []

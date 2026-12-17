@@ -53,7 +53,9 @@ spec:
   displayName: Cyber Joker
   avatarURL: https://i.pravatar.cc/256?img=70
   groups:
-    - devs
+    {{- range $.Values.groups.devs }}
+    - {{ . }}
+    {{- end }}
   passwordRef:
     namespace: {{ .Release.Namespace }}
     name: cyberjoker-password
@@ -83,9 +85,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-template-in-krateo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -110,9 +114,11 @@ roleRef:
   kind: Role
   name: devs-get-any-restaction-in-krateo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{/* NO CLUSTER-SCOPED PERMISSIONS. `devs` carries no ClusterRole and no ClusterRoleBinding (#261).
 
@@ -183,9 +189,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-compositiondefinitions-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -245,9 +253,11 @@ roleRef:
   kind: Role
   name: devs-create-get-list-any-composition-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{/* patch, separately from create/get/list so that Role keeps its name: a developer edits the */}}
 {{/* compositions they created, and the incident page's Apply sends a composition fix as them. */}}
@@ -290,9 +300,11 @@ roleRef:
   kind: Role
   name: devs-patch-any-composition-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -318,9 +330,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-widget-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -346,9 +360,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-restaction-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -373,9 +389,11 @@ roleRef:
   kind: Role
   name: devs-get-any-configmap-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{- /*
   The audit trail of demo-system, and only demo-system. The /audit page (helm/audit-page) shows a
@@ -409,8 +427,10 @@ roleRef:
   kind: Role
   name: devs-list-auditrecords-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}
 {{- end }}

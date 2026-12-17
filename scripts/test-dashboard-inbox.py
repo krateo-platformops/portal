@@ -220,8 +220,8 @@ def incident(name, state, alert, at):
             'spec': {'triggeredAt': at}, 'status': {'state': state, 'rootCause': {'statement': 'x' * 400}}}
 
 
-def alert(name, state, display=''):
-    return {'metadata': {'name': name}, 'spec': {'displayName': display}, 'status': {'state': state}}
+def alert(name, state, display='', description=''):
+    return {'metadata': {'name': name}, 'spec': {'displayName': display, 'description': description}, 'status': {'state': state}}
 
 
 def proposal(name, phase=None, created='2026-11-01T10:00:00Z', decision=None):
@@ -431,11 +431,11 @@ def _():
           ['/compositions?scope=all&status=healthy', '/compositions?scope=all&status=pending,drift,degraded',
            '/compositions?scope=all&status=failed', '/compositions?scope=all&status=unknown'])
     tiles = resolved('dashboard-health-tiles', 'Listy', out)
-    check('health: the tiles draw the data\'s colour with icons, in the default bordered tile, never highlighted',
-          {k: tiles['itemTemplate'].get(k) for k in ('tileVariant', 'icon', 'highlight')} | {'color': tiles['itemTemplate']['color']},
-          {'tileVariant': None, 'icon': '{icon}', 'highlight': 'false', 'color': {'value': '{color}'}})
+    check('health: four plain rows (title, detail, the number at the right) with the data\'s colour and icon: no frame of their own inside the card',
+          {k: tiles['itemTemplate'].get(k) for k in ('rowVariant', 'icon', 'primaryText', 'secondaryText', 'subPrimaryText')} | {'color': tiles['itemTemplate']['color']},
+          {'rowVariant': None, 'icon': '{icon}', 'primaryText': '{title}', 'secondaryText': '{value}', 'subPrimaryText': '{detail}', 'color': {'value': '{color}'}})
     check('present: the strip, in the mockup order, red only for a fault', got['strip'], [
-        ('Open incidents', '5', '2 alerts', 'red'),
+        ('Open incidents', '5', 'from 2 alerts', 'red'),
         ('Alerts firing', '1', 'of 3', 'red'),
         ('Compositions not Ready', '0', 'of 82', None),
         ('Agent gateway gaps', '1', 'of 3 agents', 'red'),
@@ -454,12 +454,12 @@ def _():
           ('Open', 'from 2 alerts · oldest opened {moment:2026-10-02T21:00:09Z}', '3 of them come from one alert, probe.', 'Incidents', 'Open 5 incidents', '/incidents?status=open', 'red'))
     agt = got['cards'][2]
     check('present: the agents card names the gap and the tool servers', (agt['subPrimaryText'], agt['description'], agt['navigateTo']),
-          ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server NotAccepted.', '/agents'))
+          ('nightly-review-agent', 'Gateway: not routed · no Allow rule. Also 1 tool server not accepted.', '/agents'))
     rev = got['cards'][3]
     check('present: the review card is work, not a fault', (rev['subPrimaryText'], rev['description'], rev['color']),
-          ('1 new today · 1 more with a change request open', '2 proposals decided so far.', None))
+          ('1 new today · 1 with a change request', '2 proposals decided so far.', None))
     check('present: the calm line lists what is fine, beside Open issues; paused apart, never Ready', got['quiet'],
-          'The rest is fine: 79 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
+          'The rest is fine: 2 alerts OK · 2 blueprints Ready · 2 of 3 agents registered at the gateway.')
     check('present: the source facet, largest first, counted in items', got['options'], [
         ('Incidents', 'incidents', 5), ('Platform review', 'reviews', 4), ('Agents', 'agents', 2),
         ('Alerts', 'alerts', 1)])
@@ -602,7 +602,7 @@ def _():
     check('paused only: no Open issues, the strip tile neutral at 0', (got['panel'], got['strip'][2]),
           (None, ('Compositions not Ready', '0', 'of 1', None)))
     check('paused only: the calm line opens All quiet and names it paused', got['quiet'],
-          'All quiet: 0 compositions Ready · 1 composition paused · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'All quiet: 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     check('paused only: the prompt lists nothing needing attention', 'no composition needing attention (0 of 1 Ready)' in got['ask'][1], True)
     mixed = paused + [unknown('broken', 'ApplyFailed', 'False'), unknown('creating', 'Creating', 'False')]
@@ -628,7 +628,7 @@ def _():
     c = out['compositions']
     check('drift: not counted Ready, counted drifting, not not Ready', (c['ready'], c['drift'], c['notReady']), (79, 1, 0))
     check('drift: the calm line names it apart from the Ready ones', got['quiet'],
-          'The rest is fine: 79 compositions Ready · 1 drifting · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'The rest is fine: 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
     check('drift: it is in Open issues, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
@@ -676,8 +676,8 @@ def _():
     out = inbox(gates={g: False for g in GATES})
     got = page(out)
     check('no page open: nothing under the row (nobody knows whether something needs them, so no calm line)', got['body'], [])
-    check('no page open: the card is left out and the side column takes the row', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [('dashboard-side', 24)])
-    check('a page open: the card and the side column', [(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], [('dashboard-needs-list', 16), ('dashboard-side', 8)])
+    check('no page open: no card and no sentence, and with nothing in the side column either the main column takes the row', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], resolved('dashboard-needs-slot', 'Flex', out)['items']), ([('dashboard-main-left', 24)], []))
+    check('a page open: the main column and the side column; the slot holds the card', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', inbox())['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-list']))
     check('no page open: the sentence', got['quiet'],
           'None of the pages this inbox reads (Incidents, Alerts, Agents, Platform review, Compositions) is open to you.')
     check('no page open: the prompt asks about access', got['ask'][1].startswith('None of the pages behind my Dashboard inbox'), True)
@@ -943,9 +943,73 @@ def _():
           ('6 agents not reachable through the gateway', 'agent-0, agent-1, agent-2 and 3 more'))
     check('six unreachable agents: the body names three gaps', card['description'],
           'Gateway: agent-0 not routed · no Allow rule; agent-1 not routed · no Allow rule; agent-2 not routed · no Allow rule.')
+    rows_ = {r['source']: r for r in out['needs']['rows']}
+    check('six unreachable agents: the many-message with the three names and their gap codes, a third present', (rows_['agents']['bodyKey'], rows_['agents']['bodyParams']),
+          ('app.dashboard.needs.agents-gaps-body-many', {'name1': 'agent-0', 'gap1': 'unroutedNoAllow', 'name2': 'agent-1', 'gap2': 'unroutedNoAllow', 'hasThird': 'yes', 'name3': 'agent-2', 'gap3': 'unroutedNoAllow', 'hasNa': 'no', 'na': 0}))
     out = inbox(raw={'alerts': {'items': [alert(f'a{i}', 'ALERT') for i in range(4)]}})
     card = next(c for c in page(out)['cards'] if c['subSecondaryText'] == 'Alerts')
     check('four firing alerts: three names and 1 more', card['subPrimaryText'], 'a0, a1, a2 and 1 more')
+    check('four firing alerts: the line is the first and how many more', (card['description'], card['descriptionParams'] if 'descriptionParams' in card else None), ('a0 and 3 more', None))
+    out = inbox(raw={'alerts': {'items': [alert('checkout-errors', 'ALERT', description='error log lines from checkout-api'), alert('b', 'OK')]}})
+    card = next(c for c in page(out)['cards'] if c['subSecondaryText'] == 'Alerts')
+    check('one firing alert with a description: only what it watches (the chip has the name)', card['description'], 'error log lines from checkout-api')
+
+
+# --- 8b'. the Open issues cards and the closing line speak by catalog key ----------------------------------
+@case('open issues: every card text is a key with its arguments, beside its English literal')
+def _():
+    out = inbox()
+    rows_ = {r['source']: r for r in out['needs']['rows']}
+    inc, alr, agt, rev = rows_['incidents'], rows_['alerts'], rows_['agents'], rows_['reviews']
+    check('incidents: title, tag, detail, body', [(inc[f], inc.get(f + 'Key'), inc.get(f + 'Params')) for f in ('title', 'tag', 'detail', 'body')], [
+        ('5 open incidents', 'app.dashboard.needs.incidents-title', {'count': 5}),
+        ('Open', 'app.dashboard.needs.tag-open', {}),
+        ('from 2 alerts · oldest opened {moment:2026-10-02T21:00:09Z}', 'app.dashboard.needs.incidents-detail',
+         {'alerts': 2, 'hasOldest': 'yes', 'oldest': '{moment:2026-10-02T21:00:09Z}'}),
+        ('3 of them come from one alert, probe.', 'app.dashboard.needs.incidents-body-most', {'count': 3, 'alert': 'probe'})])
+    check('the source name is a message of its own, taking the source as its argument',
+          [(r['text'], r['textKey'], r['textParams']) for r in (inc, alr, agt, rev)],
+          [('Incidents', 'app.dashboard.needs.section', {'source': 'incidents'}), ('Alerts', 'app.dashboard.needs.section', {'source': 'alerts'}),
+           ('Agents', 'app.dashboard.needs.section', {'source': 'agents'}), ('Platform review', 'app.dashboard.needs.section', {'source': 'reviews'})])
+    check('alerts: the card line says what the stat card cannot: what the one alert watches (the chip names it), never "1 of 3" again', (alr['body'], alr['bodyKey'], alr['bodyParams']), ('', 'app.dashboard.needs.alerts-firing-body', {'name': 'Probe failing', 'hasMore': 'no', 'more': 0, 'what': ''}))
+    check('alerts: the names are a message (three, then how many more)', (alr['detail'], alr['detailKey'], alr['detailParams']),
+          (alr['detail'], 'app.dashboard.needs.names', {'names': alr['detail'], 'more': 0}))
+    check('agents: the gap text, and the tool servers beside it, are the arguments',
+          (agt['titleKey'], agt['bodyKey'], agt['bodyParams']['hasNa'], agt['bodyParams']['na']),
+          ('app.dashboard.needs.agents-gaps-title', 'app.dashboard.needs.agents-gaps-body-one', 'yes', 1))
+    check('agents: one gap is a CODE the catalog words (never English as an argument)', agt['bodyParams']['gap'], 'unroutedNoAllow')
+    check('reviews: the count of those decided is the body\'s argument, the open change requests the detail\'s',
+          (rev['titleKey'], rev['bodyKey'], rev['bodyParams'], rev['detailKey'], rev['detailParams']['hasPr'], rev['detailParams']['pr']),
+          ('app.dashboard.needs.reviews-title', 'app.dashboard.needs.reviews-body', {'decided': 2}, 'app.dashboard.needs.reviews-detail', 'yes', 1))
+    pie = resolved('dashboard-needs-by-source', 'PieChart', out)
+    check('the donut\'s legend words each source that is in it by the same message as the card footers (the data keeps the raw name)',
+          [(l['value'], l['label'], l['labelKey'], l['labelParams']['source']) for l in pie['legendLabels']],
+          [e for e in [('Incidents', 'Incidents', 'app.dashboard.needs.section', 'incidents'), ('Alerts', 'Alerts', 'app.dashboard.needs.section', 'alerts'),
+           ('Agents', 'Agents', 'app.dashboard.needs.section', 'agents'), ('Platform review', 'Platform review', 'app.dashboard.needs.section', 'reviews'),
+           ('Compositions', 'Compositions', 'app.dashboard.needs.section', 'compositions'), ('Clusters', 'Clusters', 'app.dashboard.needs.section', 'clusters')] if e[0] in {d['source'] for d in pie['data']}])
+    check('the colours (what the legend is drawn from) are only for the sources in the donut', sorted(pie['colorMap']), sorted(d['source'] for d in pie['data']))
+    check('the legend lists only the sources that exist (six words for one source made the legend page)', len(pie['legendLabels']), len(pie['data']))
+    check('...and every source name in the data has an entry', sorted(set(d['source'] for d in pie['data']) - {l['value'] for l in pie['legendLabels']}), [])
+    tiles = resolved('dashboard-strip', 'Listy', out)['dataSource']
+    check('the tiles\' captions are messages with their numbers', [(t['detail'], t.get('detailKey'), t.get('detailParams')) for t in tiles][:5], [
+        ('from 2 alerts', 'app.dashboard.strip.detail-incident-alerts', {'count': 2}),
+        ('of 3', 'app.dashboard.strip.detail-of', {'total': 3}),
+        ('of 82', 'app.dashboard.strip.detail-of', {'total': 82}),
+        ('of 3 agents', 'app.dashboard.strip.detail-of-agents', {'total': 3}),
+        ('review proposals', 'app.dashboard.strip.detail-reviews', None)])
+    check('the health summary is a message: whether some are paused, how many, how many in all',
+          (out['health']['summary'], out['health']['summaryKey'], out['health']['summaryParams']),
+          ('1 paused · 82 in all', 'app.dashboard.health.summary', {'hasPaused': 'yes', 'paused': 1, 'total': 82}))
+    q = out['quiet']
+    check('the closing line says nothing the Health card beside it says (Ready, drifting, paused): the English literal, then the one message with a flag and a number per clause',
+          (q['text'].startswith('The rest is fine: 2 alerts OK'), q['textKey'], q['textParams']['lead'], q['textParams']['hasReady'], q['textParams']['hasPaused'], q['textParams']['hasDrift'], q['textParams']['hasNoComps']),
+          (True, 'app.dashboard.quiet.line', 'rest', 'no', 'no', 'no', 'no'))
+    check('no pages open to the caller: that sentence has its own key', inbox(gates={g: False for g in ALL_GATES})['quiet']['textKey'], 'app.dashboard.quiet.no-pages')
+    # a failed read says it could not be read, naming its source as an argument
+    failed = inbox(errors={'incidentsError': [{'code': 500, 'message': 'boom'}]})
+    row = next(r for r in failed['needs']['rows'] if r['source'] == 'incidents')
+    check('a failed read: the source is the argument, the tag is Not read', (row['titleKey'], row['titleParams'], row['tagKey']),
+          ('app.dashboard.needs.unread-title', {'source': 'incidents'}, 'app.dashboard.needs.tag-not-read'))
 
 
 # --- 8c. Open issues as every overview page's list ------------------------------------------------------
@@ -1008,14 +1072,24 @@ def _():
 def _():
     out = inbox(raw=QUIET_RAW)
     got = page(out)
-    check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health', 'dashboard-quiet'])
+    check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health'])
     check('all quiet: nothing counted', got['panel'], None)
-    check('all quiet: the list says so', (needs_list(out)['kids'], needs_list(out)['empty']), (['dashboard-needs-state-chips', 'dashboard-needs-empty'], 'Nothing needs you right now.'))
+    check('all quiet with every source read: no sentence (the stat cards say 0), Recent changes under it, the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], []))
+    calm = resolved('dashboard-needs-calm', 'Card', out)
+    check('all quiet: the card is the one line, no title, no chips, no view switch', ([i['resourceRefId'] for i in calm['items']], 'title' in calm, 'extraRefId' in calm), (['dashboard-needs-calm-text'], False, False))
+    check('all quiet: the line is a catalog message, the English beside it', (lambda w: (w['text'], w['textKey']))(resolved('dashboard-needs-calm-text', 'Paragraph', out)), ('Nothing needs you right now.', 'app.dashboard.needs.calm'))
+    check('all quiet with every source read: no "not checked" sentence, and no closing "All quiet" line (Health has the numbers)', ([i['resourceRefId'] for i in resolved('dashboard-needs-calm', 'Card', out)['items']], got['body']), (['dashboard-needs-calm-text'], ['dashboard-strip', 'dashboard-health']))
+    # THE LINE IS TRUE ONLY WHEN EVERY SOURCE WAS READ: an agent gateway that was not checked, or a failed read, is named.
+    nc = copy.deepcopy(out)
+    nc['agents']['gatewayKnown'] = False
+    check('the calm line is placed ONLY when something was not checked (every source read: it would repeat the 0s of the stat cards)', ([i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', nc)['items']]), ([], ['dashboard-needs-calm']))
+    check('all quiet but the gateway was not checked: "in what could be checked", and the sentence naming it', ([i['resourceRefId'] for i in resolved('dashboard-needs-calm', 'Card', nc)['items']], resolved('dashboard-needs-calm-text', 'Paragraph', nc)['textKey'], resolved('dashboard-needs-calm-unchecked', 'Paragraph', nc)['textParams']),
+          (['dashboard-needs-calm-text', 'dashboard-needs-calm-unchecked'], 'app.dashboard.needs.calm-partial', {'incidents': 'no', 'alerts': 'no', 'gateway': 'yes', 'reviews': 'no', 'compositions': 'no', 'clusters': 'no'}))
     check('all quiet: no donut', resolved('dashboard-side-by-source', 'Flex', out)['items'], [])
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
     check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
     check('all quiet: the calm line', got['quiet'],
-          'All quiet: 79 compositions Ready · 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
+          'All quiet: 2 alerts OK · 2 blueprints Ready · 2 of 2 agents registered at the gateway · '
           'no open incident · no proposal waiting for a decision.')
     check('all quiet: the prompt says so per source', 'no open incident; no alert firing (2 of 2 OK)' in got['ask'][1], True)
 
@@ -1054,10 +1128,10 @@ def _():
     check('no audit access: no ClickHouse call', it, [])
     check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0]),
           (['dashboard-recent-note'], 'app.dashboard.recent.extra-not-shared', 'app.dashboard.recent.note-not-shared'))
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
-    check('twelve this week, five read: the five lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
-          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 5, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
+    check('twelve this week, eight read: the eight lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
+          ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 8, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
     check('the sentence is the catalog\'s: key, then who, verb and target as arguments (never a pre-rendered English sentence alone)', c['keys'][0],
           ('app.dashboard.recent.change', {'actor': 'user', 'user': 'admin', 'verb': 'update', 'target': 'compositions/c0'}))
     what, who = c['lines'][0]
@@ -1087,7 +1161,7 @@ def _():
     # /audit's "(none)" user; a name with a space or a slash is encoded.
     check('a create with no name: its line searches /audit for the resource', c['hrefs'][0],
           f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=tickets')
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)})
+    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('every line is a link', c['navigateTo'], '{href}')
     check('a line opens /audit narrowed to its change', c['hrefs'][0],
           f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=c0')
@@ -1096,8 +1170,8 @@ def _():
     _, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': odd})
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
-    side = named(DASH, 'Flex', 'dashboard-side')['spec']['widgetData']['items']
-    check('it is the last card of the side column', side[-1]['resourceRefId'], 'dashboard-recent')
+    side = named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']
+    check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in side][1:2], ['dashboard-recent'])
 
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
@@ -1130,7 +1204,7 @@ NOT_READS = " AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')"
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
     # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
-    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON"
+    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:
@@ -1591,7 +1665,7 @@ def crd_case(crds_dir):
             doc['spec']['widgetData'] = resolved(d['metadata']['name'], d['kind'], out)
             validate(f'resolved[{case_name}] {d["kind"]} {d["metadata"]["name"]}', doc)
     for label, dict_ in {'none': {'namespaces': [], 'allNamespaces': False},
-                         'rows': {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(5, 12)},
+                         'rows': {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)},
                          'failed': {'namespaces': [NS], 'allNamespaces': False, 'recentError': ['x']}}.items():
         _, out, _ = recent_changes(dict_)
         for d in widgets:

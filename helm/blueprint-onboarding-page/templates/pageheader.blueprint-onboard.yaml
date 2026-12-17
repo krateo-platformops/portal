@@ -11,7 +11,7 @@ spec:
   widgetData:
     title: Onboard a blueprint
     titleKey: app.blueprint-onboarding.header.title
-    subtitle: Register a blueprint's chart, validate and test it, approve it, then expose it to tenants in stages.
+    subtitle: Register a blueprint’s chart, validate and test it, approve it, then expose it to tenants in stages.
     subtitleKey: app.blueprint-onboarding.header.subtitle
   resourcesRefs:
     items: []

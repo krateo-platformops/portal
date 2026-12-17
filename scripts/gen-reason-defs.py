@@ -147,34 +147,34 @@ PILL_LABELS = {
 # reason that is not one, so a reason core-provider adds or reclassifies is decided here before it
 # reaches the page. A failed Ready reason the JSON does not list (a core-provider newer than the pin)
 # is titled CD_FAILED_TITLE_GENERIC, with no action.
-CD_FAILED_TITLE_GENERIC = "This blueprint can't be offered"
+CD_FAILED_TITLE_GENERIC = "This blueprint can’t be offered"
 CD_FAILED_TITLES = {
-    'Unavailable': "This blueprint can't be offered: its chart or its controller is temporarily not available",
-    'RemoteChartUnreachable': "This blueprint can't be offered: the remote cluster can't reach its chart",
-    'SchemaDefaultContradiction': "This blueprint can't be offered: a default in its chart's values schema is not valid",
-    'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
-    'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
-    'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
+    'Unavailable': "This blueprint can’t be offered: its chart or its controller is temporarily not available",
+    'RemoteChartUnreachable': "This blueprint can’t be offered: the remote cluster can’t reach its chart",
+    'SchemaDefaultContradiction': "This blueprint can’t be offered: a default in its chart’s values schema is not valid",
+    'ValuesSchemaMissing': "This blueprint can’t be offered: its chart has no values schema",
+    'DerivedNameTooLong': "This blueprint can’t be offered: a name derived from it is too long",
+    'CreateWithheldByPolicy': "This blueprint can’t be offered: its management policy doesn’t allow creating it",
     # From core-provider #816 (978c0288).
-    'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
-    'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
+    'ChartDigestMismatch': "This blueprint can’t be offered: the chart the registry returned doesn’t match its approved digest",
+    'ChartVersionMismatch': "This blueprint can’t be offered: its chart version and digest name different builds",
     # From core-provider #834 (af376af3): the permanent causes Unavailable used to carry.
-    'ChartUnreadable': "This blueprint can't be offered: its chart can't be read (access refused, not found, or not a valid chart)",
-    'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies, and the blueprint isn't set to scale to zero (spec.controller.scaleToZero)",
+    'ChartUnreadable': "This blueprint can’t be offered: its chart can’t be read (access refused, not found, or not a valid chart)",
+    'ScaledToZeroUndeclared': "This blueprint can’t be offered: its controller has no running copies, and the blueprint isn’t set to scale to zero (spec.controller.scaleToZero)",
     # From core-provider 2.13.178: the generated CRD would exceed the store's request limit.
-    'CompositionCRDTooLarge': "This blueprint can't be offered: its generated CRD is too large to store",
-    'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
-    'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
-    'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
+    'CompositionCRDTooLarge': "This blueprint can’t be offered: its generated CRD is too large to store",
+    'ControllerRolloutFailed': "This blueprint can’t be offered: its controller’s rollout gave up",
+    'ControllerNotRunning': "This blueprint can’t be offered: its controller has stopped running",
+    'ServedVersionRefused': "This blueprint can’t be offered: its new version can’t be added: the versions still in use would make its resource definition too large for the cluster",
     # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse. Their titles do not say "can't be offered": a management policy that does not parse leaves the reconciler observing only, and an invalid deletion policy fails Ready on a definition that is still serving (cd-ready-reasons.json cases).
     # Two causes (cd-ready-reasons.json): the OWNER of a controller, whose controller does not announce chart-digest (it is stopped), and a FOLLOWER
     # sharing an older owner's controller, whose pin differs from the owner's or whose owner is unpinned (the shared controller keeps running and may
     # well enforce pins). The title claims only what both share; the action, core-provider's, says which.
-    'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart pin can't be enforced",
-    'ManagementPolicyInvalid': "Changes to this blueprint aren't applied: its management policy can't be read",
-    'DeletionPolicyInvalid': "This blueprint's deletion policy is not valid",
+    'ChartDigestNotEnforceable': "This blueprint can’t be offered: its chart pin can’t be enforced",
+    'ManagementPolicyInvalid': "Changes to this blueprint aren’t applied: its management policy can’t be read",
+    'DeletionPolicyInvalid': "This blueprint’s deletion policy is not valid",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
-    'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
+    'TeardownAwaitingDecision': "This blueprint can’t be removed: its remote cluster can’t be reached",
 }
 
 READY_TPL = os.path.join('helm', 'portal', 'templates', '_ready-reasons.tpl')
@@ -386,7 +386,8 @@ def reason_key(kind, ctype, status, reason):
 
 def title_key(reason):
     """THE SHARED CATALOG KEY of a failed CompositionDefinition reason's Alert title: its action's key (reason_key) with -title, so the title and the
-    action of one reason sit side by side in the catalog."""
+    action of one reason sit side by side in the catalog (released in 1.8.220, keys-requests/52; the earlier app.shared.reason-blueprint-title.*
+    family of 1.8.218 stays in the catalog for the released charts that name it, and this portal no longer does)."""
     return reason_key('blueprint', 'Ready', 'False', reason) + '-title'
 
 
@@ -447,8 +448,9 @@ def italian_drafts(root, en):
     drafts = json.loads(read(os.path.join(root, IT_DRAFTS)))
     it, missing = {}, []
     for key, text in sorted(en.items()):
-        if text in drafts:
-            it[key] = drafts[text]
+        plain = text.replace('\u2019', "'")  # the drafts are keyed by the straight-apostrophe spelling of the English
+        if plain in drafts:
+            it[key] = drafts[plain]
         else:
             missing.append(key)
     return it, missing

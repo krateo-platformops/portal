@@ -20,6 +20,13 @@
       "app.compositions.upgrade.error-failed",
       "app.compositions.upgrade.error-forbidden"
     ],
+    "Descriptions/descriptions-composition-detail-architecture-where items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding",
+      "app.compositions.topology.where-state"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -76,6 +83,13 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-extras-too-large",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-invalid-api-ref",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-rest-action-forbidden",
@@ -278,6 +292,13 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-extras-too-large",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-invalid-api-ref",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-rest-action-forbidden",
@@ -455,8 +476,32 @@
       "app.compositions.rollout.stage-install",
       "app.compositions.rollout.stage-upgrade"
     ],
+    "Steps/steps-composition-detail-architecture items": [
+      "app.compositions.detail.state-change-request-open",
+      "app.compositions.detail.state-committing",
+      "app.compositions.detail.state-repository-only",
+      "app.compositions.detail.state-seeding"
+    ],
     "Table/compositions-table dataSource": [
-      "app.compositions.state.failed"
+      "app.compositions.cluster.this-platform",
+      "app.compositions.pill.condition-false",
+      "app.compositions.pill.condition-unknown",
+      "app.compositions.pill.converged",
+      "app.compositions.pill.failed",
+      "app.compositions.pill.not-synced",
+      "app.compositions.pill.synced",
+      "app.compositions.pill.synced-unknown",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.table.owner-not-recorded-cell",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Table/table-composition-detail-relations columns": [
       "app.compositions.status.title",
@@ -754,6 +799,14 @@
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
+    },
+    "Paragraph/compositions-empty": {
+      "text": [
+        "app.compositions.empty.attention",
+        "app.compositions.empty.none",
+        "app.compositions.empty.read-failed",
+        "app.compositions.empty.state"
+      ]
     },
     "Paragraph/compositions-picker-note": {
       "text": [

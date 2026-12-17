@@ -187,7 +187,7 @@ def check_cards(program, snap):
 
 ACTIONS = os.path.join(REPO, 'helm', 'portal', 'templates', '_reason-actions.tpl')
 TEARDOWN = 'TeardownAwaitingDecision'
-TEARDOWN_TITLE = "This blueprint can't be removed: its remote cluster can't be reached"
+TEARDOWN_TITLE = "This blueprint can\u2019t be removed: its remote cluster can\u2019t be reached"
 TEARDOWN_ACTION = ('Bring the target back. If it is gone for good, an admin can release the blueprint by recording a reason for '
                    'leaving the target as it is: nothing on it is deleted. The message says how.')
 UNAVAILABLE_MEANING = 'registry or plain-https chart repo 5xx or 429'
@@ -300,7 +300,7 @@ def main():
     with open(ACTIONS, encoding='utf-8') as fh:
         actions_text = fh.read()
     doc = gen.load_tables(json_dir)[gen.CD]
-    for label, mutant in (('a generic title and a control in the teardown step', actions_text.replace(TEARDOWN_TITLE.replace("'", '\\u0027'), "x").replace('"actors": ["admin"]}, "CreateWithheldByPolicy"', '"actors": ["admin"], "control": "Retire"}, "CreateWithheldByPolicy"')),):
+    for label, mutant in (('a generic title and a control in the teardown step', actions_text.replace(TEARDOWN_TITLE.replace('\u2019', '\\u2019'), "x").replace('"actors": ["admin"]}, "CreateWithheldByPolicy"', '"actors": ["admin"], "control": "Retire"}, "CreateWithheldByPolicy"')),):
         if mutant == actions_text or not check_teardown(doc, mutant):
             problems.append(f'control: {label} was NOT caught')
     no_key = actions_text.replace('actionKey: ((cdReasonActions.Ready.False[$why] // {}).actionKey // ""), ', '')
