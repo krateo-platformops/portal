@@ -66,7 +66,7 @@ spec:
             description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.
     schema:
       type: object
-      required: [username, displayName, password]
+      required: [username, displayName, password, group]
       properties:
         username:
           type: string

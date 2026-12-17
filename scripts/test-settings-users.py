@@ -169,6 +169,7 @@ def check_admins_group_asks_a_second_confirmation():
     ol = {o['name']: o['options'] for o in w['optionLabels']}['group']
     expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-') and o['descriptionKey'] == o['labelKey'] + '-description' and bool(o['description']), 'demo' in o['label'] + o['description'] + w['schema']['properties']['group']['description']) for o in ol],
            [(v, True, True, False) for v in options])
+    expect(f, 'None is a card of its own and the initial value, so the group is required (an empty group would be a fourth state nobody can name; it posts the same as none)', ('group' in w['schema']['required'], w['initialValues']['group']), (True, 'none'))
     sel = w['submitActionSelector']
     expect(f, 'selector reads the group field', (sel['field'], sel['default']), ('group', 'submit'))
     expect(f, 'only the admins option is routed away', sel['map'], {admins[0]: 'submit-admin'})
