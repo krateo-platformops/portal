@@ -37,6 +37,8 @@
 
      ONLY WRITES THAT HAPPENED (live check on 057, 2026-11-14, and the decisions taken then). The panel is "what
      changed", so:
+       - a READ is not a change: GET and HEAD are left out (a person opening a page read as "GET compositions/x"); /audit, behind See all,
+         keeps them;
        - a failed or denied request is not a change. Three failed table-export POSTs (400) read as
          "Create tables/trace-detail-spans" ×3. The outcome filter is /audit's own (`oc`, fixed to
          "success" in the iterator), so `matched` counts only successful writes; /audit, behind See all,
@@ -78,7 +80,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" (printf " AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON" (include "audit.scopes.verbatim" .)) }}" }'
+      path: '${ {{ $window }} | {{ $filters }} | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" (printf " AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT 5 FORMAT JSON" (include "audit.scopes.verbatim" .)) }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -103,6 +105,7 @@ spec:
             matched: (.matched | num) }
         | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc) } ] as $rows
     | { scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
+        namespaces: (if $a.all then [] else $a.acc end),
         failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
         total: (($rows[0].matched) // 0),
         rows: $rows,

@@ -34,5 +34,20 @@ expect('keys come from fixture values, not prefixes', sorted(m.fixture_keys({'ke
 p = m.check('c', {D}, '1.8.214', REL, cat)
 expect('a key at the floor and dropped later names the release that dropped it', [('DROPPED in 1.8.216' in y, 'newest release 1.8.217' in y) for y in p], [(True, True)])
 expect('a key still in the newest release passes', m.check('c', {A}, '1.8.214', REL, cat), [])
-print('FAIL ' + '\nFAIL '.join(fail) if fail else 'chart-keys-floor controls: 7 of 7 passed')
+import tempfile, urllib.error
+m.CACHE = tempfile.mkdtemp(); m.RETRY_SECONDS = 0
+calls = []
+def fake404(url, timeout=0):
+    calls.append(url)
+    raise urllib.error.HTTPError(url, 404, 'Not Found', None, None)
+m.urllib.request.urlopen = fake404
+expect('a release before the first catalog holds no keys and is not fetched', (m.catalog('1.8.132'), calls), ((set(), set()), []))
+try:
+    m.catalog('1.8.218'); stopped = 'no stop'
+except SystemExit as e:
+    stopped = '1.8.218' in str(e)
+expect('a tagged release that answers 404 stops the run naming the release, with no empty catalog (so no DROPPED)', stopped, True)
+expect('that 404 was retried', len(calls), 4)
+expect('that 404 was never cached', os.listdir(m.CACHE), [])
+print('FAIL ' + '\nFAIL '.join(fail) if fail else 'chart-keys-floor controls: 11 of 11 passed')
 sys.exit(1 if fail else 0)

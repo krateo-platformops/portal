@@ -206,7 +206,7 @@ def main():
     fail = DOCS[('Alert', 'blueprint-onboard-failed')]
     fs = state({'url': URL, 'version': '0.3.9'}, resolve={'error': 'unauthorized'})
     check('the failure alert says private and shows the details', (tpl(fail, fs, 'description'), tpl(fail, fs, 'rows')),
-          ("Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", [{'label': 'Details', 'value': 'unauthorized'}]))
+          ("Private registries aren't supported yet. Only charts in a public registry can be registered. Nothing was registered.", ['unauthorized']))
     pin = DOCS[('Descriptions', 'blueprint-onboard-pin')]
     items = tpl(pin, state({'name': 'blueprint-a'}, record=record()), 'items')
     check('the pin shows the digest and who registered it, the time as a browser token', ([i['label'] for i in items], items[2]['value'], items[3]['value']),
@@ -293,7 +293,7 @@ def main():
     check('validated: what it recorded, and the way on to the Sandbox test (V1\'s button; the Contract check is not built)', vids(vstate(validate=OK, rec=done)), ['blueprint-validate-result', 'blueprint-validate-recorded', 'blueprint-validate-again', 'blueprint-onboard-continue-sandbox'])
     res = DOCS[('Alert', 'blueprint-validate-result')]
     st_invalid = vstate(validate={'error': schema_err})
-    check('the alert says Not valid with the count, and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'title'), [r['value'] for r in tpl(res, st_invalid, 'rows')]),
+    check('the alert says Not valid with the count, and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'title'), tpl(res, st_invalid, 'rows')),
           ('error', 'Not valid: 2 errors', ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"]))
     check('valid: success', (tpl(res, vstate(validate=OK), 'type'), tpl(res, vstate(validate=OK), 'title')), ('success', 'Valid'))
     check('moved: says why', tpl(res, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'title'), 'The tag now points to another chart')

@@ -1,36 +1,12 @@
 {
   "allowUnkeyed": {},
   "emitted": {
-    "RESTAction/blueprint-onboard-state": [
-      "app.blueprint-onboarding.start.crit-sandbox",
-      "app.blueprint-onboarding.start.crit-sandbox-detail",
-      "app.blueprint-onboarding.start.crit-second",
-      "app.blueprint-onboarding.start.crit-second-detail",
-      "app.blueprint-onboarding.start.crit-validated",
-      "app.blueprint-onboarding.start.crit-validated-detail",
-      "app.blueprint-onboarding.start.not-oci",
-      "app.blueprint-onboarding.start.port-443",
-      "app.blueprints.notready.label",
-      "app.blueprints.ready.label"
+    "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
+      "app.blueprint-onboarding.approve.confirm-alert"
     ],
-    "Steps/blueprint-onboard-rail items": [
-      "app.blueprint-onboarding.approve.title",
-      "app.blueprint-onboarding.rail.approve-description",
-      "app.blueprint-onboarding.rail.expose",
-      "app.blueprint-onboarding.rail.expose-description",
-      "app.blueprint-onboarding.rail.register",
-      "app.blueprint-onboarding.rail.register-description",
-      "app.blueprint-onboarding.rail.register-failed",
-      "app.blueprint-onboarding.rail.register-input",
-      "app.blueprint-onboarding.rail.sandbox-description",
-      "app.blueprint-onboarding.rail.step-1",
-      "app.blueprint-onboarding.rail.step-2",
-      "app.blueprint-onboarding.rail.step-3",
-      "app.blueprint-onboarding.rail.step-4",
-      "app.blueprint-onboarding.rail.step-5",
-      "app.blueprint-onboarding.rail.validate",
-      "app.blueprint-onboarding.rail.validate-description",
-      "app.blueprint-onboarding.sandbox.title"
+    "Form/blueprint-expose-form-stage-2 actions.rest[0].confirmation.alert": [
+      "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
+      "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ]
   },
   "fields": {
@@ -118,9 +94,6 @@
     "Button/blueprint-onboard-continue-validate": {
       "label": "app.blueprint-onboarding.register.continue"
     },
-    "Button/blueprint-start-retry": {
-      "label": "app.common.action.retry"
-    },
     "Button/blueprint-validate-again": {
       "label": "app.blueprint-onboarding.validate.again"
     },
@@ -135,15 +108,6 @@
     },
     "Card/blueprint-onboard-approved": {
       "title": "app.blueprint-onboarding.approve.approved"
-    },
-    "Card/blueprint-start-gives": {
-      "title": "app.blueprint-onboarding.start.gives-title"
-    },
-    "Card/blueprint-start-installed": {
-      "extra": [
-        "app.blueprint-onboarding.start.installed-count"
-      ],
-      "title": "app.blueprint-onboarding.start.installed-title"
     },
     "Descriptions/blueprint-approve-checks": {
       "title": "app.blueprint-onboarding.approve.checks-title"
@@ -167,10 +131,16 @@
       "title": "app.blueprint-onboarding.validate.recorded-title"
     },
     "Form/blueprint-approve-form": {
+      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.approve.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.approve.title",
+      "actions.rest[0].confirmation.title": "app.blueprint-onboarding.approve.confirm-title",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.approve.approved",
       "buttonConfig.primary.label": "app.blueprint-onboarding.approve.title"
     },
     "Form/blueprint-expose-form-stage-2": {
+      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.expose.stage-2-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.stage-2-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.stage-2-confirm-title",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.stage-2-saved",
       "notice": "app.blueprint-onboarding.expose.stage-2-notice",
       "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-title"
@@ -191,30 +161,9 @@
       "actions.rest[0].successMessage": "app.blueprint-onboarding.validate.validated",
       "buttonConfig.primary.label": "app.blueprint-onboarding.validate.submit"
     },
-    "Listy/blueprint-start-list": {
-      "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
-    },
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
-    },
-    "Paragraph/blueprint-start-gives-note": {
-      "text": "app.blueprint-onboarding.start.gives-note"
-    },
-    "Paragraph/blueprint-start-register-label": {
-      "text": "app.blueprint-onboarding.start.register-title"
-    },
-    "Result/blueprint-start-none": {
-      "subTitle": "app.blueprint-onboarding.start.none-detail",
-      "title": "app.blueprint-onboarding.start.none-title"
-    },
-    "Result/blueprint-start-unread": {
-      "subTitle": "app.blueprint-onboarding.start.unread-detail",
-      "title": "app.blueprint-onboarding.start.unread-title"
-    },
-    "Result/blueprint-start-unread-retry": {
-      "subTitle": "app.blueprint-onboarding.start.unread-retry-detail",
-      "title": "app.blueprint-onboarding.start.unread-title"
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].description": "app.blueprint-onboarding.rail.register-description",
@@ -234,9 +183,5 @@
       "items[4].title": "app.blueprint-onboarding.rail.expose"
     }
   },
-  "keyPrefix": "app.blueprint-onboarding.",
-  "sharedPrefixes": [
-    "app.blueprints.",
-    "app.common."
-  ]
+  "keyPrefix": "app.blueprint-onboarding."
 }

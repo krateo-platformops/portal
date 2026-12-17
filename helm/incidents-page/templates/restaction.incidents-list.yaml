@@ -246,6 +246,7 @@ spec:
              never: $never,
              label: "Investigate →",
              labelKey: "app.incidents.awaiting.action-investigate",
+             alertRoute: ("/alerts/" + (.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")),
              detail: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "Metric · opens no incidents" else "Value · opens no incidents" end)
                                    else "Opens no incidents" end)
                    elif $c.status == "True" then "Incident not opened yet"
