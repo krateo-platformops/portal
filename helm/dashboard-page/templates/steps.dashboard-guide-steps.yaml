@@ -36,7 +36,7 @@ spec:
                status: (if $s.state == "done" then "finish" elif $s.state == "progress" then "process" elif $s.state == "attention" then "error" else "wait" end),
                description: ([ $s.description,
                                (if $s.state == "uncheckable" then ("Can't be checked from here" + (if ($s.why // "") != "" and $s.why != "manual" then " (" + $s.why + ")" else "" end) + ". It stays unchecked.")
-                                elif ($s.checkedFrom // "") != "" then ("Checked from: " + $s.checkedFrom) else empty end),
+                                elif ($s.checkedFrom // "") != "" then ("Checked from: " + $s.checkedFrom + ".") else empty end),
                                (if $f != null then (if $f.converging then ("Now: not ready (" + ($f.reason | gsub("(?<a>[a-z])(?<b>[A-Z])"; "\(.a) \(.b | ascii_downcase)") | ascii_downcase) + "). The platform is still creating it: this is progress, not a failure.")
                                                     else ("Now: not ready (" + ($f.reason | gsub("(?<a>[a-z])(?<b>[A-Z])"; "\(.a) \(.b | ascii_downcase)") | ascii_downcase) + (if $f.message != "" then "): " + $f.message else ")" end)) end) else empty end) ]
                              | map(select(. != "")) | join(" ")),
