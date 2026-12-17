@@ -239,7 +239,7 @@ spec:
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
     | ($base | map(select(inState($statusSel)))) as $filtered
-    | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
+    | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}; "app.compositions.filters.chip-kind"), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
     | ($order | map({ key: ., value: (. as $s | $base | map(select(.railState == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.railState | compositionNeedsAttention)) | length), all: ($base | length) }) as $stateCounts
     | ([ $facets[] | select((.active | length) > 0) | .label + ": " + ([ .values[] | select(.active) | .label ] | join(", ")) ] | join("; ")) as $facetDesc
@@ -272,8 +272,8 @@ spec:
     | ([ $filtered[] | . + { order: (.railState as $r | ($order | index($r)) // 9) } ] | sort_by(.order, .kind, .name)) as $sorted
     | 48 as $cardCap
     | ([ $facets[] | select(.key != "cluster") | . as $fc | $fc.values[] | select(.active)
-         | { label: ($fc.label + ": " + .label), href: fx_href("/compositions"; fx_without($p; $fc.key; .value)), removable: true } ]
-       + (if $q != "" then [ { label: ("Search: " + ((.q // "") | tostring | cap(40))), href: fx_href("/compositions"; fx_set($p; "q"; "")), removable: true } ] else [] end)) as $narrow
+         | { label: ($fc.label + ": " + .label), labelKey: ($fc.chipKey // "app.shared.filters.chip"), labelParams: {facet: $fc.label, value: .label, raw: .value}, href: fx_href("/compositions"; fx_without($p; $fc.key; .value)), removable: true } ]
+       + (if $q != "" then [ { label: ("Search: " + ((.q // "") | tostring | cap(40))), labelKey: "app.shared.filters.search", labelParams: {q: ((.q // "") | tostring | cap(40))}, href: fx_href("/compositions"; fx_set($p; "q"; "")), removable: true } ] else [] end)) as $narrow
     {{/* THE CLUSTER CHIP GROUP (mockup frame 10): All, This platform first, then each cluster by name.
          A chip toggles its cluster in ?cluster= (several may be on); All clears it. The group shows
          where the facet does: two or more clusters among the scope's compositions, or one is picked.
@@ -342,7 +342,7 @@ spec:
         clusterChips: (if $cf.show then $clusterChips else [] end),
         clusterNotice: $clusterNotice,
         view: (if $tableView then "table" else "" end),
-        chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
+        chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", labelKey: "app.shared.filters.clear-all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
         stats: ([ { title: "NotReady", titleKey: $stateKeys.failed, v: $stateCounts.failed, detail: ("of " + ($stateCounts.all | tostring)), detailKey: "app.compositions.stats.detail-of", detailParams: { total: $stateCounts.all }, tone: "failed" },
                   { title: "Degraded", titleKey: $stateKeys.degraded, v: $stateCounts.degraded, detail: "workload or chart unhealthy", detailKey: "app.compositions.stats.detail-degraded", tone: "degraded" },
                   { title: "Drift", titleKey: $stateKeys.drift, v: $stateCounts.drift, detail: "Synced=False", tone: "drift" },

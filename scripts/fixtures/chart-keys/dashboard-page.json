@@ -122,6 +122,7 @@
       "app.shared.steps.who-you"
     ],
     "RESTAction/dashboard-inbox": [
+      "app.dashboard.filters.chip-source",
       "app.dashboard.health.detail-critical",
       "app.dashboard.health.detail-ok",
       "app.dashboard.health.detail-unknown",
@@ -177,6 +178,8 @@
       "app.dashboard.quiet.line",
       "app.dashboard.quiet.no-filter",
       "app.dashboard.quiet.no-pages",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -543,5 +546,8 @@
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }
   },
-  "keyPrefix": "app.dashboard."
+  "keyPrefix": "app.dashboard.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

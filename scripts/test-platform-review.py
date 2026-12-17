@@ -1290,6 +1290,8 @@ def check_overview_search(chart):
     expect(f, 'the active search is a removable chip, then Clear all',
            [(c['label'], c['href'], c.get('removable', False)) for c in out['chips']],
            [('Search: DOCUMENT', '/reviews', True), ('Clear all', '/reviews', False)])
+    expect(f, 'the chips are catalog messages with their parts',
+           [(c['labelKey'], c.get('labelParams')) for c in out['chips']], [('app.shared.filters.search', {'q': 'DOCUMENT'}), ('app.shared.filters.clear-all', None)])
     with_kind = ov(chart, {'q': 'document', 'kind': 'Documentation'})[0]
     expect(f, 'beside a facet chip: the facet, the search, then Clear all',
            [(c['label'], c['href']) for c in with_kind['chips']],

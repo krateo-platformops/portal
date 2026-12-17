@@ -405,6 +405,8 @@ def check_search():
     expect(f, 'the active search is a removable chip, then Clear all',
            [(c['label'], c['href'], c.get('removable', False)) for c in out['chips']],
            [('Search: HELM', '/agents', True), ('Clear all', '/agents', False)])
+    expect(f, 'the chips are catalog messages with their parts',
+           [(c['labelKey'], c.get('labelParams')) for c in out['chips']], [('app.shared.filters.search', {'q': 'HELM'}), ('app.shared.filters.clear-all', None)])
     expect(f, 'the page draws the chips row under the toolbar', items('Flex', 'agents-overview', out, ex)[:2], ['agents-toolbar', 'agents-active-filters'])
     expect(f, 'the charts follow it', (out['byHealth'], [(p['name'], p['count']) for p in out['byPattern']]),
            ([{'state': 'Healthy', 'count': 1}], [('Specialists', 1), ('Bench (no composition)', 1)]))

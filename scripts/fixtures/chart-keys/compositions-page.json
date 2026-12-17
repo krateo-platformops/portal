@@ -505,5 +505,8 @@
       "label": "app.compositions.access-plan.ended"
     }
   },
-  "keyPrefix": "app.compositions."
+  "keyPrefix": "app.compositions.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

@@ -9,6 +9,9 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified",
+      "app.reviews.filters.chip-kind",
+      "app.reviews.filters.chip-repo",
+      "app.reviews.filters.chip-today",
       "app.reviews.proposal-kind.alert",
       "app.reviews.proposal-kind.documentation",
       "app.reviews.proposal-kind.policy",
@@ -45,7 +48,10 @@
       "app.reviews.stats.rejected",
       "app.reviews.stats.unread",
       "app.reviews.stats.waiting",
-      "app.reviews.stats.waiting-merge"
+      "app.reviews.stats.waiting-merge",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
+      "app.shared.filters.search"
     ],
     "RESTAction/review-proposal": [
       "app.reviews.check.kind-check-na",
@@ -414,5 +420,8 @@
       "columns[4].title": "app.reviews.columns.what-happened"
     }
   },
-  "keyPrefix": "app.reviews."
+  "keyPrefix": "app.reviews.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

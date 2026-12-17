@@ -9,6 +9,14 @@
     "PageHeader/agent-detail-page-header tags": [
       "app.agents.journey.awaiting"
     ],
+    "RESTAction/agents-list": [
+      "app.agents.filters.chip-kind",
+      "app.agents.filters.chip-owner",
+      "app.agents.filters.chip-status",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
+      "app.shared.filters.search"
+    ],
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",
       "app.agents.journey.created-detail",
@@ -314,5 +322,8 @@
       "items[5].label": "app.agents.tab.request-flow"
     }
   },
-  "keyPrefix": "app.agents."
+  "keyPrefix": "app.agents.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
