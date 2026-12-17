@@ -120,7 +120,7 @@ def check_component_ranges_are_checked_as_the_caller(chart):
     bad = formdef_c(chart, 'bp', {'bp': [entry('bp', {'krateo.io/requires-x': '>= 1'})]}, failed=True)
     b = bad['prereq']
     expect(f, 'a refused list: one sentence, no number, info, with Retry', (b['state'], b['tone'], b['retry']), ('unreadable', 'info', True))
-    expect(f, 'control: a worked read offers no Retry', (out['prereq']['retry'], nf['prereq']['retry'], allmet['prereq']['retry']), (False, False, False))
+    expect(f, 'a prerequisite not met or not found offers the re-check too (install the missing part, then check again); control: everything met offers none', (pr['retry'], nf['prereq']['retry'], two['prereq']['retry'], allmet['prereq']['retry']), (True, True, True, False))
     expect(f, 'no notice of the form carries the prerequisites any more', [x.get('titleKey') for x in out['notices'] if 'prereq' in x.get('titleKey', '')], [])
     expect(f, 'the install is never blocked', out['schemaSpec']['required'][:2], ['name', 'namespace'])
     return f

@@ -1,4 +1,4 @@
-{{/* "Try again", offered only when the prerequisites could not be read. A rest action is followed by the engine refetching every widget, so the sentence and the list are read
+{{/* "Try again", offered whenever a prerequisite is not met, not found or could not be read: a person installs the missing part, then checks again. A rest action is followed by the engine refetching every widget, so the sentence and the list are read
      again; the GET changes nothing and asks for no confirmation. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1

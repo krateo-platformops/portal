@@ -239,7 +239,7 @@ spec:
              elif $pUnread > 0 then { state: "unreadable", count: $pUnread, tone: "info" }
              elif $pDeclared > 0 then { state: "declared", count: $pDeclared, tone: "info" }
              else { state: "allmet", count: 0, tone: "success" } end)
-            + { retry: ($pUnread > 0 and $pNotmet == 0 and $pNotfound == 0),
+            + { retry: ($pUnread > 0 or $pNotmet > 0 or $pNotfound > 0),
                 rows: [ $prereqRows[] | { name: (if .need == "" then .name else .name + " " + .need end), state: .state, found: .found,
                                           tone: ({ met: "green", crdfound: "green", notmet: "orange", notfound: "orange" }[.state] // "gray") } ] } end) as $prereq
     | ($spec.properties.upgradePolicy != null) as $hasPolicy
