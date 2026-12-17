@@ -215,8 +215,8 @@ spec:
     def errText($e): $e | errCause;
     # "a, b, +2": the first two names and how many more.
     def sample: if length == 0 then "" else ((.[0:2] | join(", ")) + (if length > 2 then ", +" + ((length - 2) | tostring) else "" end)) end;
-    # Kubernetes 1.36 is the floor for a remote target. An unparseable version is not "below".
-    def belowFloor: ([ (str | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < 1 or ($a == 1 and $b < 36))) end;
+    # The Kubernetes floor for a remote target (targetFloor, belowFloor) is stated once, in portal.targetHealthDefs. An unparseable version is not "below".
+    {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # A hidden control is left out only on an explicit no: evaluated, and not allowed.
     def shown($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
     def esc: gsub("\\."; "\\.");
@@ -269,9 +269,11 @@ spec:
     | ($pcr == "ProjectedCredentialsUnknown") as $pcUnknown
     | ($pcLive or $pcUnknown) as $pcHold
     | ($found and ($t.deleting == true)) as $deleting
-    | ([ $pcs[0:10][] | (.namespace + "/" + .name
-          + (([ (.definitions | lst)[] | .namespace + "/" + .name ]) as $d | if ($d | length) == 0 then "" else " (used by blueprint " + ($d | join(", ")) + ")" end)) ]
-       + (if $pcn > ($pcs[0:10] | length) then [ "and " + (($pcn - ($pcs[0:10] | length)) | tostring) + " more" ] else [] end)) as $pcLines
+    | ([ $pcs[0:10][] | ((.definitions | lst) | map(.namespace + "/" + .name)) as $d | (.namespace + "/" + .name) as $sec
+          | { text: ($sec + (if ($d | length) == 0 then "" else " (used by blueprint " + ($d | join(", ")) + ")" end)),
+              textKey: "app.clusters.alert.copied-secret", textParams: { secret: $sec, count: ($d | length), names: ($d | join(", ")) } } ]
+       + (if $pcn > ($pcs[0:10] | length) then [ { text: ("and " + (($pcn - ($pcs[0:10] | length)) | tostring) + " more"), textKey: "app.clusters.alert.retiring-more", textParams: { count: ($pcn - ($pcs[0:10] | length)) } } ] else [] end)) as $pcRowItems
+    | ([ $pcRowItems[] | .text ]) as $pcLines
     | (if $sref == "" then "the kubeconfig Secret" elif $sns != "" then ($sns + "/" + $sref) else $sref end) as $secret
     | (($t.secretKey // "") | if . == "" then "kubeconfig" else . end) as $skey
     | ($cms | length) as $ncm
@@ -280,54 +282,70 @@ spec:
     # actions (_reason-actions.tpl): a title, one sentence, who acts, then the steps. The message is the
     # detail, verbatim.
     | ({
-        "CredentialsUnreadable": { type: "error", title: ("The kubeconfig Secret for " + $n + " cannot be used"),
+        "CredentialsUnreadable": { tk: "app.clusters.diagnosis.credentials-unreadable-title", dk: "app.clusters.diagnosis.credentials-unreadable-description", type: "error", title: ("The kubeconfig Secret for " + $n + " cannot be used"),
           what: ("core-provider could not build a client from " + $secret + ", so it never contacted the cluster."),
           who: "whoever manages the Secret or its ExternalSecret",
-          rows: [ ("Check the Secret exists in " + (if $sns != "" then $sns else "the namespace named on this page" end) + "."),
-                  ("Check it holds the key " + $skey + ", and that the key holds a kubeconfig (or the Secret holds a token and a server)."),
-                  "If an ExternalSecret writes it, check that it is Ready." ] },
-        "AuthFailed": { type: "error", title: ("The cluster rejected the credential for " + $n),
+          rows: [ { text: ("Check the Secret exists in " + (if $sns != "" then $sns else "the namespace named on this page" end) + "."), textKey: "app.clusters.step.secret-exists", textParams: { namespace: (if $sns != "" then $sns else "none" end) } },
+                  { text: ("Check it holds the key " + $skey + ", and that the key holds a kubeconfig (or the Secret holds a token and a server)."), textKey: "app.clusters.step.key-holds-kubeconfig", textParams: { key: $skey } },
+                  { text: "If an ExternalSecret writes it, check that it is Ready.", textKey: "app.clusters.step.externalsecret-ready" } ] },
+        "AuthFailed": { tk: "app.clusters.diagnosis.auth-failed-title", dk: "app.clusters.diagnosis.auth-failed-description", type: "error", title: ("The cluster rejected the credential for " + $n),
           what: ("The cluster answered, but did not accept the identity in " + $secret + "."),
           who: "the cluster owner",
-          rows: [ "The token or certificate may have expired. If an ExternalSecret renews it, check that it is Ready.",
-                  "Check the identity still holds the RBAC a remote target needs." ] },
-        "Unreachable": { type: "error", title: (($n) + " cannot be reached"),
+          rows: [ { text: "The token or certificate may have expired. If an ExternalSecret renews it, check that it is Ready.", textKey: "app.clusters.step.token-expired" },
+                  { text: "Check the identity still holds the RBAC a remote target needs.", textKey: "app.clusters.step.identity-rbac" } ] },
+        "Unreachable": { tk: "app.clusters.diagnosis.unreachable-title", dk: "app.clusters.diagnosis.unreachable-description", type: "error", title: (($n) + " cannot be reached"),
           what: "The probe reached no working API server.",
           who: "the cluster owner or the network team",
-          rows: [ "Check the API server address in the kubeconfig is still the cluster's address.",
-                  "Check the cluster's authorized networks allow this platform's egress address.",
-                  ("If the Secret was rotated, check " + $secret + " still holds a valid credential.") ] },
-        "DiscoveryFailed": { type: "error", title: ($n + " could not be probed"),
+          rows: [ { text: "Check the API server address in the kubeconfig is still the cluster's address.", textKey: "app.clusters.step.api-address" },
+                  { text: "Check the cluster's authorized networks allow this platform's egress address.", textKey: "app.clusters.step.authorized-networks" },
+                  { text: ("If the Secret was rotated, check " + $secret + " still holds a valid credential."), textKey: "app.clusters.step.secret-rotated", textParams: { secret: $secret } } ] },
+        "DiscoveryFailed": { tk: "app.clusters.diagnosis.discovery-failed-title", dk: "app.clusters.diagnosis.discovery-failed-description", type: "error", title: ($n + " could not be probed"),
           what: "The probe got no usable answer from the cluster: the API server was unreachable or it refused the credential, and this version of core-provider does not say which.",
           who: "the cluster owner",
-          rows: [ "Check the API server address in the kubeconfig is still the cluster's address.",
-                  "Check the cluster's authorized networks allow this platform's egress address.",
-                  "Check the credential has not expired." ] },
-        "Down": { type: "error", title: ($n + " is Down"),
+          rows: [ { text: "Check the API server address in the kubeconfig is still the cluster's address.", textKey: "app.clusters.step.api-address" },
+                  { text: "Check the cluster's authorized networks allow this platform's egress address.", textKey: "app.clusters.step.authorized-networks" },
+                  { text: "Check the credential has not expired.", textKey: "app.clusters.step.credential-not-expired" } ] },
+        "Down": { tk: "app.clusters.diagnosis.down-title", dk: "app.clusters.diagnosis.down-description", type: "error", title: ($n + " is Down"),
           what: (if $msg == "" then "core-provider marked the cluster Down and recorded no reason." else "core-provider marked the cluster Down." end),
           who: "the cluster owner",
-          rows: [ "Read the message under Details.", "Ask Agentiko to diagnose it." ] },
-        "NotProbed": { type: "info", title: ($n + " is registered. Waiting for its first probe."),
+          rows: [ { text: "Read the message under Details.", textKey: "app.clusters.step.read-details" } ] },
+        "NotProbed": { tk: "app.clusters.diagnosis.not-probed-title", dk: "app.clusters.diagnosis.not-probed-description", type: "info", title: ($n + " is registered. Waiting for its first probe."),
           what: "No probe has run yet. core-provider probes a new cluster within seconds. Reload this page to see Healthy, or what to fix.",
           who: "",
           rows: [] },
-        "TargetIsHub": { type: "warning", title: ($n + " is this platform's own cluster"),
+        "TargetIsHub": { tk: "app.clusters.diagnosis.target-is-hub-title", dk: "app.clusters.diagnosis.target-is-hub-description", type: "warning", title: ($n + " is this platform's own cluster"),
           what: (($n) + " points at the cluster this platform runs on, so it is not a remote target. The connection is healthy, but core-provider will not deploy to it as one."),
           who: "whoever registered it",
-          rows: [ "Deploy here with a local blueprint: leave the blueprint's cluster as This platform (hub).",
-                  "If a remote cluster was meant, edit the credential to point at that cluster, or retire this one and register it again." ] },
-        "VersionTooOld": { type: "warning", title: ($n + " is below Kubernetes 1.36"),
-          what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes 1.36 or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
+          rows: [ { text: "Deploy here with a local blueprint: leave the blueprint's cluster as This platform (hub).", textKey: "app.clusters.step.deploy-local" },
+                  { text: "If a remote cluster was meant, edit the credential to point at that cluster, or retire this one and register it again.", textKey: "app.clusters.step.remote-meant" } ] },
+        "VersionTooOld": { tk: "app.clusters.diagnosis.version-too-old-title", dk: "app.clusters.diagnosis.version-too-old-description", type: "warning", title: ($n + " is below Kubernetes " + targetFloor.label),
+          what: ((if $ver != "" then ($n + " reports " + $ver + ". ") else "" end) + "A remote target needs Kubernetes " + targetFloor.label + " or later (GA MutatingAdmissionPolicy), so compositions cannot be deployed to it until it is upgraded."),
           who: "the cluster owner",
-          rows: [ "Upgrade the cluster to Kubernetes 1.36 or later." ] }
+          rows: [ { text: ("Upgrade the cluster to Kubernetes " + targetFloor.label + " or later."), textKey: "app.clusters.step.upgrade", textParams: { floor: targetFloor.label } } ] }
       }[$cause] // null) as $dx
     | { show: ($found and $dx != null),
         type: ($dx.type // "error"),
         title: ($dx.title // ""),
+        # The same sentences as catalog keys with their values, for the widget (titleKey/descriptionKey): the literals above stay as
+        # the fallback of a frontend without the entries and as what the tests read.
+        titleKey: ($dx.tk // ""),
+        titleParams: ({ name: $n } + (if $cause == "VersionTooOld" then { floor: targetFloor.label } else {} end)),
+        descriptionKey: ($dx.dk // ""),
+        descriptionParams: ({ name: $n } + (if $cause == "VersionTooOld" then { floor: targetFloor.label } else {} end) + { secret: $secret, version: (if $ver == "" then "none" else $ver end), recorded: (if $msg == "" then "no" else "yes" end),
+                             stale: (if $down and $ncm > 0 then $ncm else 0 end) }),
         description: (if $dx == null then "" elif $dx.who == "" then $dx.what else ($dx.what + " Who fixes it: " + $dx.who + "." + $staleLine) end),
-        rows: ($dx.rows // []),
+        # `rows` stays the plain lines (the tests read them, and a frontend without rowItems draws them); rowItems are the same lines
+        # as catalog messages (the app.clusters.step.* entries) with their values.
+        rows: [ ($dx.rows // [])[] | .text ],
+        rowItems: ($dx.rows // []),
         details: (if $dx != null then $msg else "" end),
-        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end) } as $diagnosis
+        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end),
+        # The buttons under the alert. Edit credentials only where the credential is the cause and the caller may
+        # patch the target (the same gate as the header's button; kept when the authorizer could not say, because
+        # the apiserver still refuses a write the caller may not make). Ask Agentiko for every diagnosis that is a
+        # fault; "waiting for the first probe" is not one.
+        actions: { edit: ($found and ($cause | IN("CredentialsUnreadable", "AuthFailed")) and shown(.mayPatch) and ($deleting | not)),
+                   ask: ($found and $dx != null and $dx.type != "info") } } as $diagnosis
     # SEED OWNERSHIP: exceptions only. The reason is read, never the message's wording; the message is shown whole.
     | (($t.seedReason // "")) as $seedR
     | (($t.seedMsg // "")) as $seedM
@@ -338,6 +356,10 @@ spec:
                       else "The ownership check could not finish. Nothing is blocked." end),
         rows: (if $seedR == "SeedObjectsNotOwned" then [ "The objects are listed under Details. If they should be managed by core-provider, adopt them: the steps are in core-provider\u0027s docs/kubernetestarget-reasons.md.", "If they are meant to stay as they are, nothing needs doing." ] else [] end),
         details: $seedM,
+        titleKey: (if $seedR == "SeedObjectsNotOwned" then "app.clusters.alert.seed-not-owned-title" else "app.clusters.alert.seed-unknown-title" end),
+        titleParams: { name: $n },
+        descriptionKey: (if $seedR == "SeedObjectsNotOwned" then "app.clusters.alert.seed-not-owned-description" else "app.clusters.alert.seed-unknown-description" end),
+        rowItems: (if $seedR == "SeedObjectsNotOwned" then [ { text: "The objects are listed under Details. If they should be managed by core-provider, adopt them: the steps are in core-provider\u0027s docs/kubernetestarget-reasons.md.", textKey: "app.clusters.alert.seed-step-adopt" }, { text: "If they are meant to stay as they are, nothing needs doing.", textKey: "app.clusters.alert.seed-step-leave" } ] else [] end),
         tag: $seedR } as $seedAlert
     # THE BLUEPRINT SIDE: RemoteChartUnreachable is a Ready=False on the CompositionDefinition, not on the
     # cluster, and the fix is the blueprint's chart URL. The blueprints are named; their rows below carry
@@ -350,6 +372,12 @@ spec:
         rows: [ "Point each blueprint at a chart URL both this platform and the cluster can reach, for example a registry the cluster can pull from.",
                 ("Affected: " + ([ $unreach[] | .name ] | sample) + ".") ],
         details: ([ $unreach[0:3][] | .name + ": " + .msg ] | join("\n")),
+        titleKey: "app.clusters.alert.chart-title",
+        titleParams: { name: $n },
+        descriptionKey: "app.clusters.alert.chart-description",
+        descriptionParams: { count: ($unreach | length) },
+        rowItems: [ { text: "Point each blueprint at a chart URL both this platform and the cluster can reach, for example a registry the cluster can pull from.", textKey: "app.clusters.alert.chart-step-url" },
+                    { text: ("Affected: " + ([ $unreach[] | .name ] | sample) + "."), textKey: "app.clusters.alert.affected", textParams: { names: ([ $unreach[] | .name ] | sample) } } ],
         tag: "RemoteChartUnreachable" } as $chartAlert
     # AuthnUnreachable on a composition: its blueprint needs authn, and the cluster has none the controller
     # can reach. Said only while the cluster is not Down, because a Down cluster's mirrored statuses are old.
@@ -362,33 +390,45 @@ spec:
                 "If authn is not at the default Service address, set authnUrl on the cluster's KubernetesTarget.",
                 ("Affected: " + ($authnNames | sample) + ".") ],
         details: "",
+        titleKey: "app.clusters.alert.authn-title",
+        titleParams: { name: $n },
+        descriptionKey: "app.clusters.alert.authn-description",
+        descriptionParams: { count: ($authnNames | length) },
+        rowItems: [ { text: "Install authn on the cluster, or make it reachable.", textKey: "app.clusters.alert.authn-step-install" },
+                    { text: "If authn is not at the default Service address, set authnUrl on the cluster\u0027s KubernetesTarget.", textKey: "app.clusters.alert.authn-step-url" },
+                    { text: ("Affected: " + ($authnNames | sample) + "."), textKey: "app.clusters.alert.affected", textParams: { names: ($authnNames | sample) } } ],
         tag: "AuthnUnreachable" } as $authnAlert
     # THE PREREQUISITES (frame 5): four facts, each met, not met, or not known; never a guess. A fact that
     # cannot be told from what core-provider records is "not known".
     | (($cause == "CredentialsUnreadable") or ($cause == "AuthFailed")) as $credBad
-    | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" }, warn: { color: "orange", label: "Warning" } }) as $st
+    | ({ met: { color: "green", label: "Met", key: "app.clusters.prereq.state-met" }, unmet: { color: "red", label: "Not met", key: "app.clusters.prereq.state-unmet" }, unknown: { color: "gray", label: "Not known", key: "app.clusters.prereq.state-unknown" }, warn: { color: "orange", label: "Warning", key: "" } }) as $st
     | ([
-        (if $ver == "" then { label: "Kubernetes 1.36 or later", detail: "Not probed yet", state: "unknown" }
-         elif $below then { label: "Kubernetes 1.36 or later", detail: ($ver + " is below 1.36"), state: "unmet" }
-         else { label: "Kubernetes 1.36 or later", detail: $ver, state: "met" } end),
-        (if $tconn == "Healthy" then { label: "API server reachable", detail: "Answered the last probe", state: "met" }
-         elif $cause == "Unreachable" then { label: "API server reachable", detail: "The last probe reached no API server", state: "unmet" }
-         elif $cause == "AuthFailed" then { label: "API server reachable", detail: "Answered, and refused the credential", state: "met" }
-         elif $cause == "DiscoveryFailed" then { label: "API server reachable", detail: "The last probe got no usable answer", state: "unmet" }
-         elif $cause == "CredentialsUnreadable" then { label: "API server reachable", detail: "Not tried: no client could be built", state: "unknown" }
-         elif $down then { label: "API server reachable", detail: "The last probe failed", state: "unmet" }
-         else { label: "API server reachable", detail: "Not probed yet", state: "unknown" } end),
-        (if $cause == "CredentialsUnreadable" then { label: "Credential readable and accepted", detail: "The Secret could not be used", state: "unmet" }
-         elif $cause == "AuthFailed" then { label: "Credential readable and accepted", detail: "Read, but the cluster refused it", state: "unmet" }
-         elif $tconn == "Healthy" then { label: "Credential readable and accepted", detail: ("Used for the last probe" + (if ($t.secretVersion // "") != "" then " (Secret version " + $t.secretVersion + ")" else "" end)), state: "met" }
-         elif $cause == "DiscoveryFailed" or $cause == "Unreachable" then { label: "Credential readable and accepted", detail: "Read; whether the cluster accepts it is not known", state: "unknown" }
-         else { label: "Credential readable and accepted", detail: "Not probed yet", state: "unknown" } end),
-        (if $cdFailed then { label: "Blueprint charts reachable from the cluster", detail: "The blueprints could not be read", state: "unknown" }
-         elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", state: "unknown" }
-         elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart"), state: "unmet" }
-         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), state: "met" } end)
+        (if $ver == "" then { label: ("Kubernetes " + targetFloor.label + " or later"), detail: "Not probed yet", detailKey: "app.clusters.prereq.detail-not-probed", state: "unknown" }
+         elif $below then { label: ("Kubernetes " + targetFloor.label + " or later"), detail: ($ver + " is below " + targetFloor.label + ". Upgrade the cluster; there is nothing to change on this page."), detailKey: "app.clusters.prereq.unmet-version", detailParams: { version: $ver, floor: targetFloor.label }, state: "unmet" }
+         else { label: ("Kubernetes " + targetFloor.label + " or later"), detail: $ver, detailKey: "app.clusters.prereq.detail-version-value", detailParams: { version: $ver }, state: "met" } end),
+        (if $tconn == "Healthy" then { label: "API server reachable", detail: "Answered the last probe", detailKey: "app.clusters.prereq.detail-api-answered", state: "met" }
+         elif $cause == "Unreachable" then { label: "API server reachable", detail: "The last probe reached no API server. Fix it on the cluster side: the API server address and its authorized networks.", detailKey: "app.clusters.prereq.unmet-api-none", state: "unmet" }
+         elif $cause == "AuthFailed" then { label: "API server reachable", detail: "Answered, and refused the credential", detailKey: "app.clusters.prereq.detail-api-refused", state: "met" }
+         elif $cause == "DiscoveryFailed" then { label: "API server reachable", detail: "The last probe got no usable answer. Fix it on the cluster side: the API server address and its authorized networks.", detailKey: "app.clusters.prereq.unmet-api-no-answer", state: "unmet" }
+         elif $cause == "CredentialsUnreadable" then { label: "API server reachable", detail: "Not tried: no client could be built", detailKey: "app.clusters.prereq.detail-api-not-tried", state: "unknown" }
+         elif $down then { label: "API server reachable", detail: "The last probe failed. Fix it on the cluster side: the API server address and its authorized networks.", detailKey: "app.clusters.prereq.unmet-api-failed", state: "unmet" }
+         else { label: "API server reachable", detail: "Not probed yet", detailKey: "app.clusters.prereq.detail-not-probed", state: "unknown" } end),
+        (if $cause == "CredentialsUnreadable" then { label: "Credential readable and accepted", detail: "The Secret could not be used. Use Edit credentials, or renew the Secret it names.", detailKey: "app.clusters.prereq.unmet-cred-unusable", state: "unmet" }
+         elif $cause == "AuthFailed" then { label: "Credential readable and accepted", detail: "Read, but the cluster refused it. Use Edit credentials, or renew the Secret it names.", detailKey: "app.clusters.prereq.unmet-cred-refused", state: "unmet" }
+         elif $tconn == "Healthy" then { label: "Credential readable and accepted", detail: ("Used for the last probe" + (if ($t.secretVersion // "") != "" then " (Secret version " + $t.secretVersion + ")" else "" end)), detailKey: "app.clusters.prereq.detail-cred-used", detailParams: { secretVersion: (if ($t.secretVersion // "") != "" then $t.secretVersion else "none" end) }, state: "met" }
+         elif $cause == "DiscoveryFailed" or $cause == "Unreachable" then { label: "Credential readable and accepted", detail: "Read; whether the cluster accepts it is not known", detailKey: "app.clusters.prereq.detail-cred-unknown", state: "unknown" }
+         else { label: "Credential readable and accepted", detail: "Not probed yet", detailKey: "app.clusters.prereq.detail-not-probed", state: "unknown" } end),
+        (if $cdFailed then { label: "Blueprint charts reachable from the cluster", detail: "The blueprints could not be read", detailKey: "app.clusters.prereq.detail-charts-unread", state: "unknown" }
+         elif ($refs | length) == 0 then { label: "Blueprint charts reachable from the cluster", detail: "No blueprint targets this cluster yet", detailKey: "app.clusters.prereq.detail-charts-none", state: "unknown" }
+         elif ($unreach | length) > 0 then { label: "Blueprint charts reachable from the cluster", detail: (($unreach | length | tostring) + " of " + ($refs | length | tostring) + " blueprints cannot reach their chart. Fix the chart URL on the blueprints listed below."), detailKey: "app.clusters.prereq.unmet-charts", detailParams: { count: ($unreach | length), total: ($refs | length) }, state: "unmet" }
+         else { label: "Blueprint charts reachable from the cluster", detail: ("None of the " + ($refs | length | tostring) + (if ($refs | length) == 1 then " blueprint reports" else " blueprints report" end) + " the chart as unreachable"), detailKey: "app.clusters.prereq.detail-charts-ok", detailParams: { total: ($refs | length) }, state: "met" } end)
       ]) as $prereqRaw
-    | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label })) as $prereqs
+    # WHERE TO FIX an unmet one is said in the same sentence as the fact (one prereq.unmet-* message per reason), so it reads as one thought
+    # under the label. A met or unknown fact has nothing to fix yet. The version is the cluster's, so this page has nothing to change for it.
+    | ($prereqRaw | map(. + { color: $st[.state].color, stateLabel: $st[.state].label,
+                              labelKey: ({ "Kubernetes 1.36 or later": "app.clusters.prereq.label-version", "API server reachable": "app.clusters.prereq.label-api", "Credential readable and accepted": "app.clusters.prereq.label-credential", "Blueprint charts reachable from the cluster": "app.clusters.prereq.label-charts" }[.label] // ""),
+                              stateKey: $st[.state].key,
+                              labelParams: (if .label == ("Kubernetes " + targetFloor.label + " or later") then { floor: targetFloor.label } else {} end) })) as $prereqs
     # THE COMPOSITIONS, from the hub. Newest first, at most 100 rows. On a Down cluster the status is a copy
     # taken before it went down, so it reads Unknown (as /compositions reads it) and the card says so.
     | (if $down then "Unknown" else null end) as $override
@@ -419,7 +459,9 @@ spec:
         name: (if $found then $t.name else $n end),
         namespace: (if $found then $t.namespace else $ns end),
         health: $health,
-        healthLabel: (if ($found | not) then "NotFound" elif $health == "healthy" then (if $below then "Below 1.36" else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
+        healthKey: (if ($found | not) then "app.clusters.pill.not-found" elif $health == "healthy" then (if $below then "app.clusters.why.below" else "app.clusters.pill.healthy" end) elif $health == "failed" then "app.clusters.pill.down" else "app.clusters.pill.unknown" end),
+        healthLabel: (if ($found | not) then "NotFound" elif $health == "healthy" then (if $below then ("Below " + targetFloor.label) else "Healthy" end) elif $health == "failed" then "Down" else "Unknown" end),
+        healthParams: (if $found and $health == "healthy" and $below then { floor: targetFloor.label } else {} end),
         healthColor: (if ($found | not) then "gray" elif $health == "healthy" then (if $below then "orange" else "green" end) elif $health == "failed" then "red" else "gray" end),
         # The header's second line. Times are tokens the browser writes (a time formatted here would be
         # frozen in snowplow's cache): {moment:...} is a point in time, {ago:...} how long ago.
@@ -428,6 +470,14 @@ spec:
                          + (if $down and ($t.since // "") != "" then " · Down since {moment:" + $t.since + "}"
                             elif ($t.probed // "") != "" then " · last probe {ago:" + $t.probed + "}"
                             else " · not probed yet" end)) end),
+        subtitleKey: (if ($found | not) then ""
+                      elif $down and ($t.since // "") != "" then "app.clusters.header.subtitle-down"
+                      elif ($t.probed // "") != "" then "app.clusters.header.subtitle-probed"
+                      else "app.clusters.header.subtitle-not-probed" end),
+        subtitleParams: (if ($found | not) then {}
+                         elif $down and ($t.since // "") != "" then { namespace: $t.namespace, since: ("{moment:" + $t.since + "}") }
+                         elif ($t.probed // "") != "" then { namespace: $t.namespace, probed: ("{ago:" + $t.probed + "}") }
+                         else { namespace: $t.namespace } end),
         cause: $cause,
         diagnosis: $diagnosis,
         chartAlert: $chartAlert,
@@ -437,8 +487,8 @@ spec:
         # Why the page has no cluster to show: a failed read is not "no such cluster", and neither is a
         # cluster the caller may not list, which is undecidable from here.
         missing: (if $found then { status: "info", title: "", subTitle: "" }
-                  elif $tErr != "" then { status: "error", title: "The cluster could not be read.", subTitle: ("The request to read clusters failed (" + $tErr + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
-                  else { status: "info", title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + " that you may see. It may have been retired, or your role may not list clusters in that namespace.") } end),
+                  elif $tErr != "" then { status: "error", titleKey: "app.clusters.missing.read-failed-title", subTitleKey: "app.clusters.missing.read-failed", subTitleParams: { error: $tErr }, title: "The cluster could not be read.", subTitle: ("The request to read clusters failed (" + $tErr + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
+                  else { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.not-found", subTitleParams: { name: $n, namespace: $ns }, title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + " that you may see. It may have been retired, or your role may not list clusters in that namespace.") } end),
         secretRef: $sref,
         secretNamespace: $sns,
         secretKey: $skey,
@@ -447,19 +497,25 @@ spec:
         blueprintCount: (if $nbpFailed then null else $nbp end),
         compositionCount: (if $cmFailed then null else ($cmRows | length) end),
         overview: [
-          { label: "Namespace", value: (if $found then $t.namespace else "—" end) },
-          { label: "Kubeconfig Secret", value: (if $sref == "" then "—" else ($secret + " (key " + $skey + ")") end) },
-          { label: "K8s version", value: (if $ver != "" then $ver else "—" end) },
-          { label: "Last probe", value: (if ($t.probed // "") != "" then $t.probed else "—" end), format: (if ($t.probed // "") != "" then "ago" else "" end) },
-          { label: "Probes", value: (if $down then "every 30 s while Down" elif $tconn == "Healthy" then "every 2 min while Healthy" else "—" end) },
-          { label: "Blueprints", value: (if $nbpFailed then "—" else ($nbp | tostring) end) },
-          { label: "Compositions", value: (if $cmFailed then "—" else ($cmRows | length | tostring) end) } ],
+          { label: "Namespace", labelKey: "app.clusters.column.namespace", value: (if $found then $t.namespace else "—" end) },
+          { label: "Kubeconfig Secret", labelKey: "app.clusters.overview-field.secret", value: (if $sref == "" then "—" else ($secret + " (key " + $skey + ")") end) } + (if $sref == "" then {} else { valueKey: "app.clusters.overview-field.secret-value", valueParams: { secret: $secret, key: $skey } } end),
+          { label: "K8s version", labelKey: "app.clusters.overview-field.k8s-version", value: (if $ver != "" then $ver else "—" end) },
+          { label: "Last probe", labelKey: "app.clusters.overview-field.last-probe", value: (if ($t.probed // "") != "" then $t.probed else "—" end), format: (if ($t.probed // "") != "" then "ago" else "" end) },
+          { label: "Probes", labelKey: "app.clusters.overview-field.probes", value: (if $down then "every 30 s while Down" elif $tconn == "Healthy" then "every 2 min while Healthy" else "—" end) } + (if $down then { valueKey: "app.clusters.overview-field.probes-down" } elif $tconn == "Healthy" then { valueKey: "app.clusters.overview-field.probes-healthy" } else {} end),
+          { label: "Blueprints", labelKey: "app.clusters.column.blueprints", value: (if $nbpFailed then "—" else ($nbp | tostring) end) },
+          { label: "Compositions", labelKey: "app.clusters.column.compositions-full", value: (if $cmFailed then "—" else ($cmRows | length | tostring) end) } ],
         blueprints: [ $refs[] | . as $b | (($b.ready == "False" and $b.reason == "RemoteChartUnreachable")) as $chartBad | {
           name: .name,
           namespace: .namespace,
           state: (if $chartBad then "ChartUnreachable" else (.conn // "") end),
           stateLabel: (if $chartBad then "Chart unreachable" elif .conn == "Healthy" then "Healthy" elif .conn == "Down" then "Down" else "Unknown" end),
+          stateKey: (if $chartBad then "app.clusters.status.chart-unreachable" elif .conn == "Healthy" then "app.clusters.pill.healthy" elif .conn == "Down" then "app.clusters.pill.down" else "app.clusters.pill.unknown" end),
           versionLabel: (.ver // "" | if . == "" then "" else "v" + . end) } ],
+        compositionsHeadKey: (if $cmFailed then "app.clusters.detail.compositions-head-unread"
+                              elif ($cmRows | length) == 0 then "app.clusters.detail.compositions-head-none"
+                              elif ($cmRows | length) > 100 then "app.clusters.detail.compositions-head-capped"
+                              else "app.clusters.detail.compositions-head-count" end),
+        compositionsHeadParams: (if $cmFailed or ($cmRows | length) == 0 then {} else { count: ($cmRows | length), total: ($cmRows | length), max: 100 } end),
         compositionsHead: (if $cmFailed then "The compositions could not be read."
                            elif ($cmRows | length) == 0 then "No composition runs on this cluster yet."
                            elif ($cmRows | length) > 100 then ("The 100 newest of " + ($cmRows | length | tostring) + ", read from this platform as you.")
@@ -474,44 +530,56 @@ spec:
                          description: (if ($t.finalizing == true) then "core-provider is removing the credential copies it made on this cluster. The cluster leaves the registry when that is done. Nothing can be edited or retired meanwhile." else "This cluster is being removed from the registry." end),
                          rows: (if ($pcLines | length) > 0 then ((if $pcUnknown then [ "As of the last check (the cluster could not be reached):" ] else [ "Still copied:" ] end) + $pcLines) else [] end),
                          details: (if $pcr == "ProjectedCredentialsAbandoned" then "Credential copies were left on the cluster on purpose." + (if ($t.abandonReason // "") != "" then " Reason given: " + $t.abandonReason else "" end) else "" end),
+                         titleKey: (if ($t.finalizing == true) then "app.clusters.alert.retiring-finalizing-title" else "app.clusters.alert.retiring-title" end),
+                         descriptionKey: (if ($t.finalizing == true) then "app.clusters.alert.retiring-finalizing-description" else "app.clusters.alert.retiring-description" end),
+                         rowItems: (if ($pcLines | length) > 0 then ([ (if $pcUnknown then { text: "As of the last check (the cluster could not be reached):", textKey: "app.clusters.alert.retiring-as-of" } else { text: "Still copied:", textKey: "app.clusters.alert.retiring-still-copied" } end) ] + $pcRowItems) else [] end),
+                         abandoned: ($pcr == "ProjectedCredentialsAbandoned"),
+                         detailsParams: { reason: (if ($t.abandonReason // "") != "" then $t.abandonReason else "none" end) },
                          tag: "Retiring" },
         # THE IMPACT OF RETIRING, what the caller can see. In use means a blueprint names this cluster (or an
         # instance of one runs on it): Retire is then refused and nothing is deleted. Never a cascade.
         retire: {
           title: ("Retire " + $n),
+          titleKey: "app.clusters.retire.title",
+          titleParams: { name: $n },
           blocked: ($found and ($inUse or $pcHold)),
           confirm: $n,
           notices: (if ($found | not) then []
                     else
                     (if $pcLive then
-                      [ { type: "warning", title: ("Credential copies are still on " + $n),
+                      [ { type: "warning", title: ("Credential copies are still on " + $n), titleKey: "app.clusters.retire.copies-live-title", titleParams: { name: $n },
+                          paragraphs: ([ { text: "Retire is unavailable while core-provider\u0027s copies of blueprint chart credentials are on this cluster. Only Secret names and blueprints are listed, never values.", textKey: "app.clusters.retire.copies-live-explain" } ] + $pcRowItems + [ { text: "Move or delete these blueprints first, then retire.", textKey: "app.clusters.retire.copies-move" } ]),
                           description: ([ "Retire is unavailable while core-provider's copies of blueprint chart credentials are on this cluster. Only Secret names and blueprints are listed, never values." ]
                                         + $pcLines
                                         + [ "Move or delete these blueprints first, then retire." ]) } ]
                      elif $pcUnknown then
-                      [ { type: "warning", title: ("Credential copies may still be on " + $n),
+                      [ { type: "warning", title: ("Credential copies may still be on " + $n), titleKey: "app.clusters.retire.copies-unknown-title", titleParams: { name: $n },
+                          paragraphs: ([ { text: "The cluster could not be reached, so this is the list as of the last check. Retire is unavailable until it can be read again.", textKey: "app.clusters.retire.copies-unknown-explain" } ]
+                                        + (if ($pcRowItems | length) > 0 then $pcRowItems + [ { text: "Move or delete these blueprints first, then retire.", textKey: "app.clusters.retire.copies-move" } ] else [ { text: "No list was recorded.", textKey: "app.clusters.retire.copies-no-list" } ] end)),
                           description: ([ "The cluster could not be reached, so this is the list as of the last check. Retire is unavailable until it can be read again." ]
                                         + (if ($pcLines | length) > 0 then $pcLines + [ "Move or delete these blueprints first, then retire." ] else [ "No list was recorded." ] end)) } ]
                      elif $pcr == "ProjectedCredentialsAbandoned" then
-                      [ { type: "info", title: "Credential copies were left on the cluster on purpose",
+                      [ { type: "info", title: "Credential copies were left on the cluster on purpose", titleKey: "app.clusters.retire.copies-abandoned-title",
+                          paragraphs: [ { text: ("An administrator chose to leave the credential copies on this cluster" + (if ($t.abandonReason // "") != "" then ". Reason given: " + $t.abandonReason else "" end) + "."), textKey: "app.clusters.retire.copies-abandoned", textParams: { reason: (if ($t.abandonReason // "") != "" then $t.abandonReason else "none" end) } },
+                                        { text: "Retiring will not remove them.", textKey: "app.clusters.retire.copies-abandoned-keep" } ],
                           description: [ "An administrator chose to leave the credential copies on this cluster" + (if ($t.abandonReason // "") != "" then ". Reason given: " + $t.abandonReason else "" end) + ".",
                                          "Retiring will not remove them." ] } ]
                      else [] end)
                     + (if $inUse then
-                      [ { type: "warning", title: ($n + " is still in use"),
-                          description: ([ "Move or remove these first. Nothing is deleted from this dialog." ]
-                                        + (if $nbp > 0 then [ n($nbp; "blueprint"; "blueprints") + ": " + $bpSample ] else [] end)
-                                        + (if ($cmRows | length) > 0 then [ n($cmRows | length; "composition"; "compositions") + ": " + $cmSample ] else [] end)
-                                        + [ "This is what your role can see; it may not list everything." ]) } ]
+                      [ { type: "warning", title: ($n + " is still in use"), titleKey: "app.clusters.retire.in-use-title", titleParams: { name: $n },
+                          paragraphs: ([ { text: "Move or remove these first. Nothing is deleted from this dialog.", textKey: "app.clusters.retire.in-use-move" } ]
+                                        + (if $nbp > 0 then [ { text: (n($nbp; "blueprint"; "blueprints") + ": " + $bpSample), textKey: "app.clusters.retire.in-use-blueprints", textParams: { count: $nbp, names: $bpSample } } ] else [] end)
+                                        + (if ($cmRows | length) > 0 then [ { text: (n($cmRows | length; "composition"; "compositions") + ": " + $cmSample), textKey: "app.clusters.retire.in-use-compositions", textParams: { count: ($cmRows | length), names: $cmSample } } ] else [] end)
+                                        + [ { text: "This is what your role can see; it may not list everything.", textKey: "app.clusters.retire.in-use-scope" } ]) } ]
                       elif $pcHold then []
                       else
-                      [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"),
+                      [ { type: "info", title: ($n + " has no blueprints and no compositions you can see"), titleKey: "app.clusters.retire.empty-title", titleParams: { name: $n },
+                          paragraphs: [ { text: ("Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched."), textKey: "app.clusters.retire.empty-secret", textParams: { secret: $secret } },
+                                        { text: "This is what your role can see; it may not list everything.", textKey: "app.clusters.retire.in-use-scope" } ],
                           description: [ "Retiring removes it from the registry. The kubeconfig Secret " + $secret + " is not touched.",
                                          "This is what your role can see; it may not list everything." ] } ]
                       end)
-                    end),
-          schema: (if ($found | not) or $inUse or $pcHold then { type: "object", properties: {} }
-                   else { type: "object", required: ["confirm"], properties: { confirm: { type: "string", title: "Type the cluster name to confirm", pattern: ("^" + ($n | esc) + "$") } } } end)
+                    end)
         },
         edit: { secretName: $sref, secretNamespace: $sns, secretKey: $skey },
         askHref: (if $found then ("/clusters/" + ($t.namespace | @uri) + "/" + ($n | @uri) + "?ask="

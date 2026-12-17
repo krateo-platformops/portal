@@ -888,6 +888,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-onboard.py
+          python3 scripts/test-blueprint-onboard-start.py
 
   # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
   # declares none), the button is enabled only when the guard's checks hold (the first unmet one is said, in the guard's order), the approver groups
@@ -1579,6 +1580,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # The Marketplace install form says what installing does, lists the prerequisites the chart declares
+      # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
+      - name: Marketplace install form summary, prerequisites and refusal, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-install-form-summary.py
+
       # The Access card's gate lives in composition-detail's `access` object, so this runs that
       # filter over every state in the approved mockup, plus the gate's edges.
       - name: Composition Access card, over the chart's own jq
@@ -1594,6 +1603,12 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
+
+      # The agent gateway's verdict is a code; each code has one catalog message and one English literal (both chart copies).
+      - name: Agent gateway gap codes, over the helper's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/test-gateway-gap-codes.py
 
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
       # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
