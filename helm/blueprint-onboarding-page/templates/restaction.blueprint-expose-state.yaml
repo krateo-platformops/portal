@@ -86,6 +86,7 @@ spec:
         canStage2: ($known and $tested and $stage == 1),
         canStage3: ($known and $tested and $stage == 2),
         approved: ($ad != ""),
+        approvedBy: (if $ad != "" then (($rd["approved.by"] // "") | str) else "" end),
         why: (if ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
               elif $ad == "" then "Approve it first."
               elif ($tested | not) then "Pass a sandbox test of the approved version first (step 3)."
