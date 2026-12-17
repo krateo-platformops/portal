@@ -112,6 +112,8 @@ spec:
       deniedSetPassword: denied(.maySetPassword // {})
     }) as $may
     | {
+      unreadUsers: ((.basicUsersError // null) != null),
+      unreadGrants: ((.grantBindingsError // null) != null),
       deniedPatchUser: $may.deniedPatchUser, deniedDeleteUser: $may.deniedDeleteUser, deniedSetPassword: $may.deniedSetPassword,
       personas: (
         ($crNames + $grantNames) | map(select(. != "")) | unique

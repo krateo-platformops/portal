@@ -1,0 +1,25 @@
+{{/* The /settings/access/{username}/change page header: names the person and the namespace. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-change-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-grants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Change access for {user}"
+    titleKey: app.settings.access-change.title
+    subtitle: "Replaces what they can do in {scope}. Other namespaces are not affected."
+    subtitleKey: app.settings.access-change.subtitle
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { user: (.username // "") } }'
+    - forPath: subtitleParams
+      expression: '${ { scope: (.ns // "") } }'
+  resourcesRefs:
+    items: []
