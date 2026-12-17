@@ -242,7 +242,7 @@ spec:
       def why: if .railState == "unknown" then (.rail.reason // "")
         else ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {}) as $k
           | (($k.message // "") | tostring) as $msg
-          | if $msg != "" then $msg elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
+          | if $msg != "" then $msg elif (($k.reason // "") | IN("ReconcilePaused", "ReconcileGracefullyPaused")) then "Paused by an administrator" elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
     ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
@@ -385,7 +385,7 @@ spec:
                   stateLabelKey: ($rowStateKeys[(.rowState // .railState)] // ""),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
-                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey else "" end),
+                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey elif .railState == "paused" and (why == "Paused by an administrator") then "app.compositions.stats.detail-paused" else "" end),
                   descriptionParams: (.rail.reasonParams // {}),
                   foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
                          + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)

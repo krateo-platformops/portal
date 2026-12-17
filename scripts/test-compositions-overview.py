@@ -246,6 +246,16 @@ def items_by_name(out):
     return {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
 
 
+def check_paused_card_says_words():
+    f = []
+    cards = items_by_name(resolve({'status': 'all'}, items=[comp('stopped', 'Kind', ready='False', reason='ReconcilePaused'), comp('gone', 'Kind', ready='False', reason='Unavailable', msg='')]))
+    expect(f, 'a paused card says it in words (by catalog key), never "Ready=False · ReconcilePaused"',
+           (cards['stopped']['description'], cards['stopped']['descriptionKey']), ('Paused by an administrator', 'app.compositions.stats.detail-paused'))
+    expect(f, 'a failed card with no message from the controller keeps its condition line (the words for it are not decided)',
+           (cards['gone']['description'], cards['gone']['descriptionKey']), ('Ready=False · Unavailable', ''))
+    return f
+
+
 def check_cards():
     f = []
     out = resolve({'status': 'all'})
@@ -805,7 +815,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 
