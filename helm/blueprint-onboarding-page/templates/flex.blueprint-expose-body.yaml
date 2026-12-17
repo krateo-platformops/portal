@@ -20,9 +20,15 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if (.why // "") != "" then [ { resourceRefId: "blueprint-expose-why" } ] else [] end) + [ { resourceRefId: "blueprint-expose-stage-1" }, { resourceRefId: "blueprint-expose-stage-2" }, { resourceRefId: "blueprint-expose-stage-3" } ] + (if .stage > 1 then [ { resourceRefId: "blueprint-expose-withdraw-note" } ] else [] end) }'
+    expression: '${ (if .approved == true then [ { resourceRefId: "blueprint-expose-level" } ] else [] end) + (if (.why // "") != "" then [ { resourceRefId: "blueprint-expose-why" } ] else [] end) + [ { resourceRefId: "blueprint-expose-stage-1" }, { resourceRefId: "blueprint-expose-stage-2" }, { resourceRefId: "blueprint-expose-stage-3" } ] + (if .stage > 1 then [ { resourceRefId: "blueprint-expose-withdraw-note" } ] else [] end) }'
   resourcesRefs:
     items:
+    - id: blueprint-expose-level
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-expose-level
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: blueprint-expose-why
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-expose-why

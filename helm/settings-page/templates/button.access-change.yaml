@@ -1,0 +1,30 @@
+{{/* Change: opens the change page for the grant in the active namespace (beside Revoke). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-change
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-grants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Change
+    labelKey: app.settings.access-change.label
+    icon: fa-pen
+    type: default
+    size: small
+    clickActionId: change
+    actions:
+      navigate:
+        - id: change
+          type: navigate
+          path: /settings/access
+  widgetDataTemplate:
+    - forPath: actions.navigate[0].path
+      expression: '${ "/settings/access/" + (.username // "") + "/change?ns=" + (.ns // "") }'
+  resourcesRefs:
+    items: []
