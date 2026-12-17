@@ -392,6 +392,19 @@ check('degraded (Ready=False, Degraded) keeps its pill: it was ready before, it 
 _cell, _ = status_cell(_raw('i', [_c('Ready', 'True', 'Available')], managed=[{'path': 'x'}], workloadHealthy=False))
 check('ready but a workload is unhealthy: not in progress, today\'s pills', _cell['kind'], 'conditions')
 
+# The Coverage column exists only when a row has a reading (a column of dashes is noise), and the columns the widget draws are those the
+# expression returns: same order and same sizes as the static list, with Coverage in the middle or not at all.
+_cols_expr = unwrap(next(e['expression'] for e in table['spec']['widgetDataTemplate'] if e['forPath'] == 'columns'))
+_static = table['spec']['widgetData']['columns']
+_keys = lambda out: [c['valueKey'] for c in out]
+_without = jq(_cols_expr, {'filtered': [{'coverage': ''}, {}]})
+_with = jq(_cols_expr, {'filtered': [{'coverage': ''}, {'coverage': '3/5'}]})
+check('no row has a coverage reading: the column is not drawn', _keys(_without), [k for k in columns if k != 'coverage'])
+check('one row has a coverage reading: the column is drawn, in its place', _keys(_with), columns)
+check('the computed columns are the static ones, sizes included', _with, _static)
+check('Namespace, Coverage and Created hold their widest (Italian) header and sort icon: the headers always read whole, the cells give way',
+      {c['valueKey']: c.get('minWidth') for c in _static if c['valueKey'] in ('ns', 'coverage', 'age')}, {'ns': 96, 'coverage': 96, 'age': 100})
+
 for line in failures:
     print(f'FAIL  {line}')
 print(f'{"FAILED" if failures else "ok"}: compositions table — {len(columns)} columns, coverage rule'
