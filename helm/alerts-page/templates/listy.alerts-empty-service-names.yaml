@@ -21,6 +21,7 @@ spec:
     itemTemplate:
       primaryText: '{name}'
       ellipsis: true
+      navigateTo: '/alerts/new?service={name}'
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

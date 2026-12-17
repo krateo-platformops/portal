@@ -1,0 +1,19 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: You can leave this page. Creation keeps going, and this card shows where it has got to.
+    textKey: app.dashboard.first-composition.note-creating
+    type: secondary
+  resourcesRefs:
+    items: []
