@@ -20,12 +20,15 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: You may not see every cluster
+    titleKey: app.clusters.partial.title
+    description: Blueprints you can see deploy to clusters that this list does not show. Your role may not be able to list clusters in some namespaces, or a cluster may have been removed. Ask an administrator for read access to Clusters.
+    descriptionKey: app.clusters.partial.description
     type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.partial.title // "") != "" then .partial.title else "You may not see every cluster" end }'
-    - forPath: description
-      expression: '${ .partial.description // "" }'
+    - forPath: descriptionKey
+      expression: '${ if (.partial.descriptionKey // "") != "" then .partial.descriptionKey else "app.clusters.partial.description" end }'
+    - forPath: descriptionParams
+      expression: '${ .partial.descriptionParams // {} }'
   resourcesRefs:
     items: []

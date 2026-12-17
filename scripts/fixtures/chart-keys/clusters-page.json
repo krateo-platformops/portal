@@ -184,6 +184,8 @@
     "RESTAction/clusters-list": [
       "app.clusters.card.meta",
       "app.clusters.longest.why",
+      "app.clusters.partial.description",
+      "app.clusters.partial.title",
       "app.clusters.pill.down",
       "app.clusters.pill.healthy",
       "app.clusters.pill.unknown",
@@ -287,6 +289,12 @@
       "title": [
         "app.clusters.alert.seed-not-owned-title"
       ]
+    },
+    "Alert/clusters-partial": {
+      "description": [
+        "app.clusters.partial.description"
+      ],
+      "title": "app.clusters.partial.title"
     },
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"

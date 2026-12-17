@@ -572,8 +572,9 @@ def check_partial_permission(chart):
     expect(f, 'page: the warning above the toolbar', ids(page['items']),
            ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
     al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert')
-    expect(f, 'alert: a warning with its title and text', (al['type'], al['title'], al['description'] == out['partial']['description']),
-           ('warning', 'You may not see every cluster', True))
+    expect(f, 'alert: a warning with its title, a fallback sentence and the message that carries the clusters as values',
+           (al['type'], al['title'], al['description'].startswith('Blueprints you can see deploy to clusters'), al['descriptionParams'] == out['partial']['descriptionParams']),
+           ('warning', 'You may not see every cluster', True, True))
     # One namespace.
     out, _ = run(chart, targets, [cd('api', 'prod-us', 'Down', kind='Api')], {})
     expect(f, 'one namespace says "that namespace"', 'in that namespace' in out['partial']['description'] and
@@ -591,6 +592,11 @@ def check_partial_permission(chart):
     many = [cd(f'b{i}', f'c{i}', 'Down', kind=f'K{i}') for i in range(7)]
     out, _ = run(chart, targets, many, {})
     expect(f, 'seven hidden: five named, the rest counted', 'c4 (krateo-system) and 2 more.' in out['partial']['description'], True)
+    expect(f, 'the warning is a catalog message: the title, the sentence, and its values (count, clusters, more, namespaces)',
+           (out['partial']['titleKey'], out['partial']['descriptionKey'], out['partial']['descriptionParams']['count'], out['partial']['descriptionParams']['more'], out['partial']['descriptionParams']['namespaceCount']),
+           ('app.clusters.partial.title', 'app.clusters.partial.description', 7, 2, 1))
+    al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert (keys)')
+    expect(f, 'the widget carries them', (al['titleKey'], al['descriptionKey'], al['descriptionParams']['clusters']), ('app.clusters.partial.title', 'app.clusters.partial.description', 'c0 (krateo-system), c1 (krateo-system), c2 (krateo-system), c3 (krateo-system), c4 (krateo-system)'))
     return f
 
 

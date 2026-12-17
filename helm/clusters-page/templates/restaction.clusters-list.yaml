@@ -421,6 +421,10 @@ spec:
         partial: (if ($hidden | length) == 0 then { show: false, title: "", description: "" }
                   else { show: true,
                          title: "You may not see every cluster",
+                         titleKey: "app.clusters.partial.title",
+                         # The sentence as a catalog message: the count, the first five clusters, how many more, how many namespaces and their names are its values.
+                         descriptionKey: "app.clusters.partial.description",
+                         descriptionParams: { count: ($hidden | length), clusters: ($hidden[0:5] | map(.target + " (" + .ns + ")") | join(", ")), more: (if ($hidden | length) > 5 then (($hidden | length) - 5) else 0 end), namespaceCount: ($hiddenNs | length), namespaces: ($hiddenNs | join(", ")) },
                          description: ("Blueprints you can see deploy to " + n($hidden | length; "cluster"; "clusters") + " that this list does not show: "
                                        + ($hidden[0:5] | map(.target + " (" + .ns + ")") | join(", ")) + (if ($hidden | length) > 5 then " and " + (($hidden | length) - 5 | tostring) + " more" else "" end)
                                        + ". Your role may not be able to list clusters in " + (if ($hiddenNs | length) == 1 then "that namespace" else "those namespaces" end) + ", or a cluster may have been removed. Ask an administrator for read access to Clusters in " + ($hiddenNs | andjoin) + ".") } end),
