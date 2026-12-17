@@ -28,7 +28,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-returning-header" }, { resourceRefId: "dashboard-trial" } ] + (if ($v.guide | not) or ((.owned // 0) > 1) then [ { resourceRefId: "dashboard-returning-attention" } ] else [] end) + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + [ { resourceRefId: "dashboard-returning-main" } ] }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-returning-header" }, { resourceRefId: "dashboard-trial" }{{ if include "dashboard.announcementsOn" . }}, { resourceRefId: "dashboard-announcements" }{{ end }} ] + (if ($v.guide | not) or ((.owned // 0) > 1) then [ { resourceRefId: "dashboard-returning-attention" } ] else [] end) + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + [ { resourceRefId: "dashboard-returning-main" } ] }'
   resourcesRefs:
     items:
     - id: dashboard-returning-header
@@ -37,6 +37,14 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
+{{- if include "dashboard.announcementsOn" . }}
+    - id: dashboard-announcements
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-announcements
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+{{- end }}
     - id: dashboard-trial
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-trial

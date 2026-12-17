@@ -1,0 +1,114 @@
+{{- if include "dashboard.announcementsOn" . }}
+{{/* ANNOUNCEMENTS, at the top of the page under its header: what the platform team wants people to know (an outage, a maintenance, a new blueprint),
+     read from the RESTAction named by values `announcements.apiRef` (not named here: this chart has no say in who serves it). The answer is
+     {count, items[], announcementsError}, already ordered by severity then start; the chart sorts nothing. The first three are drawn, each an
+     Alert; the rest fold under "Show N more" in one more Alert. A failed read draws nothing (a notice that could not be read is not a notice to invent). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-announcements
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: {{ .Values.announcements.apiRef.name }}
+    namespace: {{ .Values.announcements.apiRef.namespace }}
+  widgetData:
+    allowedResources:
+    - alerts
+    vertical: true
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ((.items // []) | length) as $n | [ range(1; ([$n, 3] | min) + 1) | { resourceRefId: ("dashboard-announcement-" + tostring) } ] + (if $n > 3 then [ { resourceRefId: "dashboard-announcement-more" } ] else [] end) }'
+  resourcesRefs:
+    items:
+{{- range $i := until 3 }}
+    - id: dashboard-announcement-{{ add $i 1 }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-announcement-{{ add $i 1 }}
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+{{- end }}
+    - id: dashboard-announcement-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-announcement-more
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+{{- range $i := until 3 }}
+---
+{{/* The {{ add $i 1 }}th announcement: its severity is the Alert's type; its title and text are the announcer's literals, each replaced by the
+     catalog message the item names (titleKey/titleParams, textKey/textParams) when it names one. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-announcement-{{ add $i 1 }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: {{ $.Values.announcements.apiRef.name }}
+    namespace: {{ $.Values.announcements.apiRef.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    closable: true
+    title: ""
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ ((.items // [])[{{ $i }}].severity // "info") as $s | if $s == "error" then "error" elif $s == "warning" then "warning" else "info" end }'
+  - forPath: title
+    expression: '${ (.items // [])[{{ $i }}].title // "" }'
+  - forPath: titleKey
+    expression: '${ (.items // [])[{{ $i }}].titleKey // "" }'
+  - forPath: titleParams
+    expression: '${ (.items // [])[{{ $i }}].titleParams // {} }'
+  - forPath: description
+    expression: '${ (.items // [])[{{ $i }}].text // "" }'
+  - forPath: descriptionKey
+    expression: '${ (.items // [])[{{ $i }}].textKey // "" }'
+  - forPath: descriptionParams
+    expression: '${ (.items // [])[{{ $i }}].textParams // {} }'
+  resourcesRefs:
+    items: []
+{{- end }}
+---
+{{/* The rest, folded: one more Alert whose title says how many and whose rows are the titles of the announcements after the third, each with
+     its own catalog message when it has one. The disclosure ("Show N more") opens them in place. Its type is the most severe of them. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-announcement-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: {{ .Values.announcements.apiRef.name }}
+    namespace: {{ .Values.announcements.apiRef.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    closable: false
+    title: More announcements
+    titleKey: app.dashboard.announcements.more-title
+    rowsFold:
+      label: Show more
+      labelKey: app.dashboard.announcements.show-more
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ ((.items // [])[3:] | map(.severity)) as $s | if ($s | index("error")) != null then "error" elif ($s | index("warning")) != null then "warning" else "info" end }'
+  - forPath: titleParams
+    expression: '${ { count: (((.items // []) | length) - 3) } }'
+  - forPath: rowItems
+    expression: '${ [ (.items // [])[3:][] | { text: .title, textKey: (.titleKey // ""), textParams: (.titleParams // {}) } ] }'
+  - forPath: rowsFold.labelParams
+    expression: '${ { count: (((.items // []) | length) - 3) } }'
+  resourcesRefs:
+    items: []
+{{- end }}
