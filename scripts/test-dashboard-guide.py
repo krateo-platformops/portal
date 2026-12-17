@@ -328,6 +328,13 @@ def main():
     check('steps: a translated title is the Italian value, the default stays the English one', (tit[1]['titleParams'], tit[1]['title']), ({'text': GUIDE['steps'][1]['title'], 'text_it': 'Titolo'}, GUIDE['steps'][1]['title']))
     check('steps: a translated description is plain text beside the default, braces and all', (tit[1]['descriptionParams']['text'], tit[1]['descriptionParams']['text_it']), (GUIDE['steps'][1]['description'], 'Descrizione {con} graffe'))
     check('steps: a step with only an Italian title keeps its default description', (tit[2]['titleParams']['text_it'], tit[2]['descriptionParams']['text_it']), ('Solo titolo', GUIDE['steps'][2]['description']))
+    # A child step's reason is the operator's own text, in the same contract (translations.it.reason).
+    rg = json.loads(json.dumps(ng))
+    rg['steps'][7]['translations'] = {'it': {'reason': 'cluster figlio; non si può verificare dal padre'}}
+    rit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(rg)}}), access=FULL))[0]
+    check('steps: a translated reason is sent beside the written one (why, why_it)', (rit[7]['descriptionParams']['why'], rit[7]['descriptionParams']['why_it']), (GUIDE['steps'][7]['doneWhen']['reason'], 'cluster figlio; non si può verificare dal padre'))
+    check('steps: with no translated reason the written one is sent for both', (nit[7]['descriptionParams']['why'], nit[7]['descriptionParams']['why_it']), (GUIDE['steps'][7]['doneWhen']['reason'],) * 2)
+    check('steps: a step with no reason sends none', (nit[0]['descriptionParams']['why'], nit[0]['descriptionParams']['why_it']), ('', ''))
     check('steps: another language or a malformed translation is ignored', (tit[3]['titleParams'], tit[3]['descriptionParams']['text_it']), ({'text': GUIDE['steps'][3]['title'], 'text_it': GUIDE['steps'][3]['title']}, GUIDE['steps'][3]['description']))
     check('steps: a keyed description is not used yet (the chart sentences share the one description line; it needs the widget\'s second line)', [i['descriptionKey'] for i in kit], ['app.dashboard.guide-steps.description'] * 8)
     check('steps: an unkeyed step keeps the chart message and its written text', (its[1]['descriptionKey'], its[1]['descriptionParams']['text']), ('app.dashboard.guide-steps.description', GUIDE['steps'][1]['description']))

@@ -69,9 +69,9 @@ spec:
           then { steps: [ $g.steps[] | select(type == "object" and ((.id // "") | type) == "string")
                           | def keyOf($k): if (.[$k] | type) == "string" and .[$k] != "" then .[$k] else null end;
                             def paramsOf($k): if (.[$k] | type) == "object" then (.[$k] | with_entries(select((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean") | .value |= tostring)) else {} end;
-                            {{/* The guide's own texts may name catalog keys (titleKey, with its string params) and its own translations (`translations.it.title`, `.description`, plain text): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
+                            {{/* The guide's own texts may name catalog keys (titleKey, with its string params) and its own translations (`translations.it.title`, `.description`, and `.reason` for a child step's doneWhen.reason; plain text): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
                             { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
-                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"), translations: ((.translations // {}) | if type == "object" then ((.it // {}) | if type == "object" then { it: { title: (if (.title | type) == "string" and .title != "" then .title else null end), description: (if (.description | type) == "string" and .description != "" then .description else null end) } } else {} end) else {} end),
+                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"), translations: ((.translations // {}) | if type == "object" then ((.it // {}) | if type == "object" then { it: { title: (if (.title | type) == "string" and .title != "" then .title else null end), description: (if (.description | type) == "string" and .description != "" then .description else null end), reason: (if (.reason | type) == "string" and .reason != "" then .reason else null end) } } else {} end) else {} end),
                               doneWhen: (.doneWhen // {}) } ] }
           else null end
     {{/* THE SERVED VERSION OF EACH KIND, resolved, because a doneWhen names a group and a kind and NO version (a pinned version
@@ -226,7 +226,7 @@ spec:
               | ([ $acc[] | select(.verb == $w.access.verb and .group == $w.access.group and .resource == $w.access.resource and (.namespace // "") == $ns and .allowed == true) ] | length > 0) as $ok
               | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
-         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, itTitle: ($s.translations.it.title // null), itDescription: ($s.translations.it.description // null), kind: $k,
+         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, itTitle: ($s.translations.it.title // null), itDescription: ($s.translations.it.description // null), itReason: ($s.translations.it.reason // null), kind: $k,
              done: $r.done, found: $r.found,
              checkedFrom: (if $k == "signin" then "you are signed in now"
                            elif $k == "parent" then

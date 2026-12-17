@@ -41,7 +41,7 @@ spec:
                                                     else ("Now: not ready (" + ($f.reason | gsub("(?<a>[a-z])(?<b>[A-Z])"; "\(.a) \(.b | ascii_downcase)") | ascii_downcase) + (if $f.message != "" then "): " + $f.message else ")" end)) end) else empty end) ]
                              | map(select(. != "")) | join(" ")),
                descriptionKey: "app.dashboard.guide-steps.description",
-               descriptionParams: { text: ($s.description // ""), text_it: ($s.itDescription // $s.description // ""), note: $note, whyKind: $whyKind, why: (if $whyKind == "reason" then $s.why else "" end),
+               descriptionParams: { text: ($s.description // ""), text_it: ($s.itDescription // $s.description // ""), note: $note, whyKind: $whyKind, why: (if $whyKind == "reason" then $s.why else "" end), why_it: (if $whyKind == "reason" then ($s.itReason // $s.why) else "" end),
                                     from: ($c.kind // "none"), name: ($c.name // ""), hasLabel: (if ($c.label // "") != "" then "yes" else "no" end), label: ($c.label // ""),
                                     object: ($c.object // ""), ctype: ($c.ctype // ""), cstatus: ($c.cstatus // ""), awaited: (if $s.state == "done" then "no" else "yes" end), verb: ($c.verb // ""), resource: ($c.resource // ""), namespace: ($c.namespace // ""),
                                     rf: $rf, reason: ($f.reason // ""), hasMessage: (if ($f.message // "") != "" then "yes" else "no" end), message: ($f.message // "") } } + (if $s.titleKey != null then { titleKey: $s.titleKey, titleParams: ($s.titleParams // {}) } else { titleKey: "app.shared.operator-text.localized", titleParams: { text: $s.title, text_it: ($s.itTitle // $s.title) } } end) ] }
