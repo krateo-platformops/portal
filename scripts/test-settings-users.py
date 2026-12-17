@@ -80,15 +80,17 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'secret': '', 'disabled': False, 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'secret': 'admin-password', 'disabled': False, 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'secret': 'cyberjoker-password', 'disabled': False, 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'secret': 's6-harness-password', 'disabled': False, 'grants': 0, 'source': 'User CR'}])
-    expect(f, 'table rows', table(out, 'both read'), [
-        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false', 'isDisabled': 'false', 'canDisable': 'false', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
-        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
-        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
-        {'user': 's6-harness', 'groups': 'Can only sign in', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'}])
+    shown = ('user', 'person', 'grants', 'signin')
+    rows = [{k: r[k] for k in shown} | {'groups': r['groups']} for r in table(out, 'both read')]
+    expect(f, 'table rows', rows, [
+        {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'External identity', 'groups': '—'},
+        {'user': 'admin', 'person': 'admin', 'grants': '0', 'signin': 'Local account', 'groups': '[{"type":"admins","status":"True","color":"default"}]'},
+        {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'},
+        {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Can only sign in', 'groups': '—'}])
     return f
 
 
@@ -114,7 +116,7 @@ def check_no_secret_is_read():
            [st['name'] for st in ra['spec']['api'] if 'secrets' in (st.get('path') or '')
             or (st.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     cols = [c['valueKey'] for c in CHART.get('Table', RA)['spec']['widgetData']['columns']]
-    expect(f, 'columns', cols, ['user', 'groups', 'grants', 'source'])  # secret and hasAccount are cells, not columns
+    expect(f, 'columns', cols, ['person', 'groups', 'signin', 'lastSignin', 'grants'])  # user, secret, hasAccount ... are cells, not columns
     return f
 
 
@@ -240,7 +242,7 @@ def check_disable_and_gates():
         cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
         expect(f, f'{label}: cannotPatch, cannotDelete, cannotReset', (cells['cannotPatch'], cells['cannotDelete'], cells['cannotReset']), want)
     cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
-    expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['source']), ('true', 'false', 'Sign-in disabled'))
+    expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['signin']), ('true', 'false', 'Sign-in disabled'))
     return f
 
 
@@ -277,6 +279,64 @@ def check_reset_password_never_leaks():
     for nav in (wd['buttonConfig'].get('secondary') or {}).get('navigateTo', ''), :
         if '${' in nav or '{' in nav:
             f.append('the Cancel path takes a value from the form')
+    return f
+
+
+def check_last_signin():
+    """Last sign-in (portal#875, authn#203): the latest successful `authn.login.*` record per username, read by ONE fixed query,
+    for platform admins only. Anyone else, a failed read and an audit pipeline that is off give an empty cell (the page still
+    works); a person with no record in the window reads "No sign-in recorded" (the record is only kept for a year and was only written since authn 0.42), never "never"."""
+    import urllib.parse
+    f = []
+    ra = CHART.get('RESTAction', RA)
+    steps = {s['name']: s for s in ra['spec']['api']}
+    step = steps['lastSignin']
+    expect(f, 'reads through the portal reader', (step['endpointRef']['name'], step['verb']), ('clickhouse-portal-endpoint', 'GET'))
+    expect(f, 'the admin stage comes first', ra['spec']['api'][0].get('access', {}).get('resource'), '*')
+    if 'allowed' not in step['dependsOn']['iterator']:
+        f.append('the read is not gated on the admin stage')
+    expect(f, 'the read is optional', (step.get('continueOnError'), step.get('errorKey')), (True, 'lastSigninError'))
+    sql = urllib.parse.unquote(step['path'])
+    if '${' in step['path'] or '.extras' in sql or '.json' in sql:
+        f.append('the query takes a value from the caller')
+    for part in ("FROM default.krateo_audit", "ScopeName = 'github.com/krateo-platformops/authn/audit'", "startsWith(LogAttributes['krateo.action'], 'authn.login.')",
+                 "LogAttributes['krateo.audit.outcome'] = 'success'", "GROUP BY username"):
+        if part not in sql:
+            f.append(f'the query lacks {part}')
+    if 'stepup' in sql or 'OR ' in sql:
+        f.append('the query counts more than the sign-in records')
+    admin = [{'allowed': True}]
+    ms = lambda iso: int(__import__('datetime').datetime.fromisoformat(iso.replace('Z', '+00:00')).timestamp() * 1000)
+    rows = {'data': [{'username': 'admin', 'ts_ms': str(ms('2026-12-10T08:00:00Z')), 'action': 'authn.login.basic'}, {'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z'), 'action': 'authn.login.ldap'}]}
+    base = {'basicUsers': USERS, 'grantBindings': GRANTS}
+    def cells(responses):
+        out = tbi.resolve(CHART, RA, dict(base, **responses), {})
+        doc = tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} (last sign-in)')
+        return {r[0]['stringValue']: next(c for c in r if c['valueKey'] == 'lastSignin') for r in doc['spec']['widgetData']['dataSource']}
+    got = cells({'admin': admin, 'lastSignin': rows})
+    expect(f, 'a time per person, none for the rest', {u: (c.get('stringValue'), c.get('format'), c.get('stringValueKey')) for u, c in got.items()}, {
+        'Jane.Doe@example.com': ('2026-11-02T09:30:00Z', 'ago', None), 'admin': ('2026-12-10T08:00:00Z', 'ago', None),
+        'cyberjoker': ('No sign-in recorded', None, 'app.settings.users.last-signin-none'),
+        's6-harness': ('No sign-in recorded', None, 'app.settings.users.last-signin-none')})
+    def signin(responses):
+        out = tbi.resolve(CHART, RA, dict(base, **responses), {})
+        doc = tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} (sign-in method)')
+        return {r[0]['stringValue']: next(c for c in r if c['valueKey'] == 'signin')['stringValue'] for r in doc['spec']['widgetData']['dataSource']}
+    for action, want in (('authn.login.ldap', 'LDAP'), ('authn.login.oidc', 'Single sign-on'), ('authn.login.oauth', 'Single sign-on'), ('authn.login.other', 'External identity')):
+        r = {'data': [{'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z'), 'action': action}]}
+        expect(f, f'a person with only a Grant is labelled from the latest record ({action})', signin({'admin': admin, 'lastSignin': r})['Jane.Doe@example.com'], want)
+    expect(f, 'no record, or no read: External identity, never a guess', (signin({'admin': admin, 'lastSignin': {'data': []}})['Jane.Doe@example.com'], signin({})['Jane.Doe@example.com']),
+           ('External identity', 'External identity'))
+    expect(f, 'the query asks for the latest record\'s action', "argMax(LogAttributes['krateo.action'], Timestamp) AS action" in sql, True)
+    twice = {'data': rows['data'] + [{'username': 'admin', 'ts_ms': ms('2026-12-12T08:00:00Z')}]}
+    expect(f, 'the latest of several rows', cells({'admin': admin, 'lastSignin': twice})['admin']['stringValue'], '2026-12-12T08:00:00Z')
+    for label, resp in (('not an admin', {'admin': [{'allowed': False}], 'lastSignin': rows}),
+                        ('no admin answer', {'lastSignin': rows}),
+                        ('read failed', {'admin': admin, 'lastSignin': 'ERROR'}),
+                        ('no object came back (pipeline off)', {'admin': admin, 'lastSignin': 'not an object'})):
+        cs = cells(resp)
+        expect(f, f'{label}: every cell is empty', sorted({c.get('stringValue') for c in cs.values()}), [''])
+    expect(f, 'an admin whose trail is empty: none, not blank', sorted({c['stringValue'] for c in cells({'admin': admin, 'lastSignin': {'data': []}}).values()}), ['No sign-in recorded'])
     return f
 
 
@@ -330,7 +390,7 @@ def widget_doc(kind, name, out, extras=None):
 
 def check_unread_lists_are_said():
     """SET-3: a read the RESTAction could not make is said in one line above the Users table (the slot is empty when both
-    reads worked), and an account with a User CR but no group and no grant is flagged as one that can only sign in."""
+    reads worked), and an account with a User CR but no group and no grant is flagged, in its Sign-in cell, as one that can only sign in."""
     f = []
     cases = [('both read', {'basicUsers': USERS, 'grantBindings': GRANTS}, [], None),
              ('accounts denied', {'basicUsers': 'ERROR', 'grantBindings': GRANTS}, ['settings-users-unread'], 'app.settings.users.unread-accounts'),
@@ -346,7 +406,7 @@ def check_unread_lists_are_said():
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     doc = widget_doc('Table', RA, out)
     cells = {row[0]['stringValue'] if row[0]['valueKey'] == 'user' else None: {c['valueKey']: c for c in row} for row in doc['spec']['widgetData']['dataSource']}
-    flagged = [u for u, c in cells.items() if c['groups'].get('kind') == 'tag']
+    flagged = [u for u, c in cells.items() if c['signin'].get('stringValue') == 'Can only sign in']
     expect(f, 'accounts flagged as can-only-sign-in', flagged, ['s6-harness'])
     return f
 
@@ -463,13 +523,14 @@ def check_audit_trail_is_on_audit_page():
     expect(f, 'the page stacks the header, then the tabs',
            [i['resourceRefId'] for i in page['spec']['widgetData']['items']], ['settings-page-header', 'settings-tabs'])
     spec = CHART.get('Flex', 'settings-tab-users')['spec']
-    items = [i['resourceRefId'] for i in spec['widgetData']['items']]
-    expect(f, 'the Users tab stacks the Users panel, then the audit link', items, ['settings-users-card', LINK])
-    ref = {r['id']: r for r in spec['resourcesRefs']['items']}.get(LINK) or {}
+    expect(f, 'the Users tab is the Users panel alone', [i['resourceRefId'] for i in spec['widgetData']['items']], ['settings-users-card'])
+    card = CHART.get('Card', 'settings-users-card')['spec']
+    expect(f, 'the audit link is the last line inside the panel, aligned with its content', [i['resourceRefId'] for i in card['widgetData']['items']][-1], LINK)
+    ref = {r['id']: r for r in card['resourcesRefs']['items']}.get(LINK) or {}
     expect(f, 'link ref', {k: ref.get(k) for k in ('name', 'namespace', 'resource', 'verb')},
            {'name': LINK, 'namespace': settings_ns, 'resource': 'markdowns', 'verb': 'GET'})
-    if 'markdowns' not in spec['widgetData']['allowedResources']:
-        f.append('the Users tab does not allow markdowns')
+    if 'markdowns' not in card['widgetData']['allowedResources']:
+        f.append('the Users panel does not allow markdowns')
     # Looked up without raising, so every other finding above and below still reports.
     try:
         text = tbi.resolved_widget(CHART, 'Markdown', LINK, {}, {}, LINK)['spec']['widgetData']['markdown']
@@ -486,13 +547,13 @@ def check_audit_trail_is_on_audit_page():
 
 def check_columns_have_floors_not_fixed_widths():
     """Fixed pixel widths (320/180/190, 690px together) pushed every column but User out of sight on a phone. A floor
-    (`minWidth`) keeps a column readable and lets the others flex."""
+    (`minWidth`), or a measured width (`sizeToContent`), keeps a column readable and lets the others flex."""
     f = []
     cols = CHART.get('Table', 'settings-users')['spec']['widgetData']['columns']
     fixed = [c['valueKey'] for c in cols if 'width' in c]
     if fixed:
         f.append(f'columns with a fixed width, which does not shrink on a phone: {fixed}')
-    low = [c['valueKey'] for c in cols if 'minWidth' not in c]
+    low = [c['valueKey'] for c in cols if 'minWidth' not in c and not c.get('sizeToContent')]
     if low:
         f.append(f'columns with no floor: {low}')
     total = sum(c.get('minWidth', 0) for c in cols)
@@ -503,7 +564,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates,
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_last_signin,
           check_unread_lists_are_said, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 
 

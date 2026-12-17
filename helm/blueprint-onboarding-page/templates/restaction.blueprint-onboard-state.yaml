@@ -211,6 +211,20 @@ spec:
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
     {{/* STEP 3, THE GLOSS: one plain line per reason the mockup draws (the approved mockup's S6 to S8), keyed by the code or its fixed prefix. A code it does not draw has NO gloss: the
          recorded reason is always shown beside it, as plain text (a runner's text, never markup), and the line is optional. */}}
+    {{/* The catalog key of a check's result, and the count a "{n} errors" result carries. */}}
+    def vresKey($r): if $r == "Pass" then "app.blueprint-onboarding.validate.result-pass" elif $r == "Not checked" then "app.blueprint-onboarding.validate.result-not-checked" elif $r == "1 error" then "app.blueprint-onboarding.validate.result-error" elif ($r | test("^[0-9]+ errors$")) then "app.blueprint-onboarding.validate.result-errors" elif $r == "The tag now points to another chart" then "app.blueprint-onboarding.validate.result-moved" else "" end;
+    def vres: . + { resultKey: vresKey(.result), resultParams: { n: ((try (.result | capture("^(?<n>[0-9]+) errors?$") | .n) catch "") // "") } };
+    def sbxGlossId($t):
+      if $t == "deadline-exceeded" then "gloss-deadline"
+      elif $t == "install:helm-failed" then "gloss-helm-failed"
+      elif ($t | startswith("install:not-ready:")) then "gloss-not-ready"
+      elif $t == "preflight:digest-moved" then "gloss-digest-moved"
+      elif $t == "runner-failed" then "gloss-runner-failed"
+      elif $t == "reason-malformed" then "gloss-reason-malformed"
+      elif $t == "verdict-unavailable" then "gloss-verdict-unavailable"
+      elif ($t | startswith("verdict:")) then "gloss-verdict-negative"
+      elif ($t | startswith("install:contract:")) then (($t | ltrimstr("install:contract:")) as $id | if ($id | IN("parse","version-v2","sections-missing","rolemapping","capabilities","ticketing-queue","usage-metrics","health-https","descriptor-missing","descriptor-count","unknown")) then "gloss-contract-" + $id else "" end)
+      else "" end;
     def sbxGloss($t):
       if $t == "deadline-exceeded" then "The run took longer than its deadline and was stopped."
       elif $t == "install:helm-failed" then "The blueprint could not be installed in the sandbox."
@@ -350,9 +364,9 @@ spec:
            errors: (if $verr == "" then []
                     elif $schemaErr then (if ($schemaLines | length) > 0 then $schemaLines else [ $verr ] end)
                     else [ $verr ] end),
-           checks: [ { check: "digest pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
-                     { check: "chart renders", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
-                     { check: "values match values.schema.json", result: (if $verr == "" and $vdig != "" then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ],
+           checks: ([ { check: "Digest pin", checkKey: "app.blueprint-onboarding.validate.check-digest-pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
+                     { check: "Chart renders", checkKey: "app.blueprint-onboarding.validate.check-chart-renders", result: (if $verr == "" and $vdig != "" and $vdig == $pinned then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
+                     { check: "Values match values.schema.json", checkKey: "app.blueprint-onboarding.validate.check-values-match-schema", result: (if $verr == "" and $vdig != "" and $vdig == $pinned then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ] | map(vres)),
            sandbox: { status: $sbxStatus, problem: $sbxProblem, detail: (($vi.sandboxValuesDetail // "") | str) },
            objects: (($v.objects // []) | length),
            digest: $vdig,
@@ -396,11 +410,13 @@ spec:
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
          | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Host: Krateo meters its containers" else . end) as $meteringText
          | ([ { id: "submitter", ok: ($cby != "" and $me != "" and $cby != $me),
-                label: "You didn't submit this version",
-                reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end) },
+                label: "You didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-submitter",
+                reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end),
+                reasonKey: (if $cby == "" then "app.blueprint-onboarding.approve.check-submitter-none" else "app.blueprint-onboarding.approve.check-submitter-self" end) },
               { id: "validated", ok: ($cd != "" and $vv == $cv and $vd == $cd),
-                label: "Validated version and digest match",
-                reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve.") } ]) as $checks
+                label: "Validated version and digest match", labelKey: "app.blueprint-onboarding.approve.check-validated",
+                reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve."),
+                reasonKey: "app.blueprint-onboarding.approve.check-validated-reason", reasonParams: { version: $cv } } ]) as $checks
          | ([ $checks[] | select(.ok | not) ] | first // null) as $unmet
          | ([ $checks[] | .id ] | index($unmet.id // "")) as $unmetAt
          | { view: (if $approved then "approved"
@@ -427,7 +443,7 @@ spec:
              usageDiff: (if $ad == "" or $cu == $au then null
                          else (usageDiff($aul; $ul)) as $df
                               | if ($df | length) == 0 then null
-                                else { title: ("Usage changed since the approved version " + $av),
+                                else { title: ("Usage changed since the approved version " + $av), version: $av,
                                        shown: $df[0:5],
                                        more: $df[5:],
                                        moreLabel: (if ($df | length) > 5 then "and " + (($df | length) - 5 | tostring) + " more" else "" end) } end end),
@@ -437,8 +453,8 @@ spec:
              reason: ($unmet.reason // ""),
              stays: (if $ad != "" and ($approved | not) then (if $av == $cv then "The current approval of " + $av + " stays in force until this resubmission is approved." else ($av + " stays approved until " + $cv + " is.") end) else "" end),
              rows: (if $unmet == null
-                    then [ { label: "The validated version and digest are the submitted ones", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", ok: true } ]
-                    else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), ok: .ok } ] end),
+                    then [ { label: "The validated version and digest are the submitted ones", labelKey: "app.blueprint-onboarding.approve.check-ok-validated", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-ok-approver", ok: true } ]
+                    else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), labelKey: (if .ok then .labelKey else .reasonKey end), labelParams: (if .ok then {} else (.reasonParams // {}) end), ok: .ok } ] end),
              submitted: { by: $cby, at: (($d["chart.at"] // "") | str) },
              validated: { by: (($d["validated.by"] // "") | str), at: (($d["validated.at"] // "") | str) },
              test: (if $ltRaw == "" then "none yet"
@@ -511,37 +527,37 @@ spec:
              kind: (if $phase == "done" then $kind else "" end),
              who: $who,
              notAllowed: ($who == "other" and $phase == "none"),
-             alert: (if $phase == "queued" then { type: "info", text: "Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet." }
-                     elif $phase == "running" then { type: "info", text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
-                     elif $phase == "done" and $kind == "passed" and $proof.opted and $proof.state == "proven" then { type: "success", text: ($what + " passed its sandbox test, and the test proved contract v2 for this digest.") }
-                     elif $phase == "done" and $kind == "passed" and $unproven then { type: "warning", text: ($what + " passed its sandbox test. Contract v2 not proven by the last test; run the test again.") }
-                     elif $phase == "done" and $kind == "passed" then { type: "success", text: ($what + " passed its sandbox test. The sandbox namespace was deleted when the result was written.") }
-                     elif $phase == "done" and $kind == "installOnly" then { type: "warning", text: ($what + " passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.") }
-                     elif $failed then { type: "error", text: ($what + " failed its sandbox test. " + (if $late then "The run did not finish within its " + (($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) deadline. " else "" end) + "The sandbox namespace was deleted when the result was written.") }
-                     elif $phase == "expired" then { type: "warning", text: "No result was recorded for this run. The request has expired (the {{ .Values.sandboxRequestTtl }} limit removed it) and the blueprint's last-test does not name it. Nothing is known about whether it passed. Run again to get a result." }
-                     elif $phase == "unread" then { type: "warning", text: "The sandbox test result could not be read. Check again in a moment." }
-                     elif $phase == "unavailable" then { type: "warning", text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
+             alert: (if $phase == "queued" then { type: "info", id: "queued", params: {}, text: "Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet." }
+                     elif $phase == "running" then { type: "info", id: "running", params: { id: $runId }, text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
+                                          elif $phase == "done" and $kind == "passed" and $unproven then { type: "warning", id: "unproven", params: { what: $what }, text: ($what + " passed its sandbox test. Contract v2 not proven by the last test; run the test again.") }
+                                          elif $phase == "done" and $kind == "installOnly" then { type: "warning", id: "install-only", params: { what: $what }, text: ($what + " passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.") }
+                     elif $failed then { type: "error", id: (if $late then "failed-late" else "failed" end), params: { what: $what, minutes: (($deadline / 60) | floor | tostring), seconds: ($deadline | tostring) }, text: ($what + " failed its sandbox test. " + (if $late then "The run did not finish within its " + (($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) deadline. " else "" end) + "The sandbox namespace was deleted when the result was written.") }
+                     elif $phase == "expired" then { type: "warning", id: "expired", params: { ttl: "{{ .Values.sandboxRequestTtl }}" }, text: "No result was recorded for this run. The request has expired (the {{ .Values.sandboxRequestTtl }} limit removed it) and the blueprint's last-test does not name it. Nothing is known about whether it passed. Run again to get a result." }
+                     elif $phase == "unread" then { type: "warning", id: "unread", params: {}, text: "The sandbox test result could not be read. Check again in a moment." }
+                     elif $phase == "unavailable" then { type: "warning", id: "unavailable", params: {}, text: "The sandbox test can't be used here: the blueprint-rollout component isn't installed." }
                      else null end),
+             passedNote: ($phase == "done" and $kind == "passed"),
              reason: (if $failed and $reason != "" then $reason else "" end),
              gloss: (if $failed then sbxGloss($reason) else "" end),
-             facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", value: "Queued" }, { label: "Run", value: $runId }, { label: "Requested by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
-                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", value: (if $rphase == null then "Running" elif $rphase.name == "installing" then "Installing" else "Testing" end), valueKey: (if $rphase == null then "app.blueprint-onboarding.sandbox.status-running" elif $rphase.name == "installing" then "app.blueprint-onboarding.sandbox.status-installing" else "app.blueprint-onboarding.sandbox.status-testing" end) }, { label: "Run", value: $runId } ]
-                                                      + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
+             glossId: (if $failed then sbxGlossId($reason) else "" end),
+             facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "Queued", valueKey: "app.blueprint-onboarding.sandbox.value-queued", valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId }, { label: "Requested by", labelKey: "app.blueprint-onboarding.label.requested-by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
+                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: (if $rphase == null then "Running" elif $rphase.name == "installing" then "Installing" else "Testing" end), valueStyle: "text", valueKey: (if $rphase == null then "app.blueprint-onboarding.sandbox.status-running" elif $rphase.name == "installing" then "app.blueprint-onboarding.sandbox.status-installing" else "app.blueprint-onboarding.sandbox.status-testing" end) }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId } ]
+                                                      + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", labelKey: "app.blueprint-onboarding.label.elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
                                                       + (if $rphase != null then [ { label: "In this phase", labelKey: "app.blueprint-onboarding.sandbox.in-phase", value: $rphase.at, format: "age" } ] else [] end)
-                                                      + [ { label: "Deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts") } ]) }
-                     elif $phase == "done" then { title: "Result", items: ([ { label: "Result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end) }, { label: "Run", value: $ltRun } ]
-                                                      + (if $ltAt != "" then [ { label: "Finished at", value: $ltAt, format: "moment" } ] else [] end)
+                                                      + [ { label: "Deadline", labelKey: "app.blueprint-onboarding.label.deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts"), valueKey: "app.blueprint-onboarding.sandbox.value-deadline", valueParams: { minutes: (($deadline / 60) | floor | tostring), seconds: ($deadline | tostring) }, valueStyle: "text" } ]) }
+                     elif $phase == "done" then { title: "Result", items: ([ { label: "Result", labelKey: "app.blueprint-onboarding.label.result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end), valueKey: (if $kind == "passed" then "app.blueprint-onboarding.sandbox.value-passed" elif $kind == "installOnly" then "app.blueprint-onboarding.sandbox.value-passed-install-only" else "app.blueprint-onboarding.sandbox.value-failed" end), valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $ltRun } ]
+                                                      + (if $ltAt != "" then [ { label: "Finished at", labelKey: "app.blueprint-onboarding.label.finished-at", value: $ltAt, format: "moment" } ] else [] end)
                                                       + (if $req != null and $ltAt != "" then [ { label: "Cleaning up for", labelKey: "app.blueprint-onboarding.sandbox.cleaning-up-for", value: $ltAt, format: "age" } ] else [] end)
-                                                      + [ { label: (if $kind == "failed" then "Digest tested" else "Tested digest" end), value: ($td | shortDigest) } ]
-                                                      + (if $proof.opted and $proof.state == "failed" and $kind == "failed" then [ { label: "Contract", value: "Not proven · the last contract test failed (tested-contract is empty)" } ]
-                                                         elif $proof.opted and ($proof.state == "proven" or $proof.state == "never" or $proof.state == "failed") then [ { label: "Contract", value: (if $proof.state == "proven" then proofText($proof) else proofText({ state: "never" }) end) } ] else [] end)) }
-                     elif $phase == "expired" then { title: "Run", items: [ { label: "Status", value: "No result" }, { label: "Run", value: $runId }, { label: "Request", value: "gone" }, { label: "last-test", value: "does not name this run" } ] }
+                                                      + [ { label: "Tested digest", labelKey: "app.blueprint-onboarding.label.tested-digest", value: ($td | shortDigest) } ]
+                                                      + (if $proof.opted and $proof.state == "failed" and $kind == "failed" then [ { label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", value: "Not proven · the last contract test failed (tested-contract is empty)" } ]
+                                                         elif $proof.opted and ($proof.state == "proven" or $proof.state == "never" or $proof.state == "failed") then [ { label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", value: (if $proof.state == "proven" then proofText($proof) else proofText({ state: "never" }) end) } ] else [] end)) }
+                     elif $phase == "expired" then { title: "Run", items: [ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "No result", valueKey: "app.blueprint-onboarding.sandbox.value-no-result", valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId }, { label: "Request", labelKey: "app.blueprint-onboarding.label.request", value: "gone", valueKey: "app.blueprint-onboarding.sandbox.value-gone", valueStyle: "text" }, { label: "last-test", value: "does not name this run", valueKey: "app.blueprint-onboarding.sandbox.value-does-not-name", valueStyle: "text" } ] }
                      else null end),
-             run: (if $phase == "none" then { label: "Run in sandbox", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
-                   elif $phase == "queued" then { label: "Run in sandbox", primary: true, can: false, note: "A run is already requested for this blueprint." }
-                   elif $phase == "running" then { label: "Run in sandbox", primary: true, can: false, note: "A run is in progress." }
-                   elif $phase == "done" and ($kind == "passed" or $kind == "installOnly") then { label: "Run again", primary: $unproven, can: ($who == "approver"), note: (if $who == "approver" then "A new run replaces this result; if it fails, Approve turns off." else "Needs membership of an approver group." end) }
-                   elif $phase == "done" or $phase == "expired" then { label: "Run again", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end) }
+             run: (if $phase == "none" then { label: "Run in sandbox", labelId: "run", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end), noteId: (if $who == "approver" then "" else "need-approver" end) }
+                   elif $phase == "queued" then { label: "Run in sandbox", labelId: "run", primary: true, can: false, note: "A run is already requested for this blueprint.", noteId: "requested" }
+                   elif $phase == "running" then { label: "Run in sandbox", labelId: "run", primary: true, can: false, note: "A run is in progress.", noteId: "in-progress" }
+                   elif $phase == "done" and ($kind == "passed" or $kind == "installOnly") then { label: "Run again", labelId: "run-again", primary: $unproven, can: ($who == "approver"), note: (if $who == "approver" then "A new run replaces this result; if it fails, Approve turns off." else "Needs membership of an approver group." end), noteId: (if $who == "approver" then "rerun" else "need-approver" end) }
+                   elif $phase == "done" or $phase == "expired" then { label: "Run again", labelId: "run-again", primary: true, can: ($who == "approver"), note: (if $who == "approver" then "" else "Needs membership of an approver group." end), noteId: (if $who == "approver" then "" else "need-approver" end) }
                    else null end),
              stage: (if $phase == "queued" then { name: "queued", since: "" }
                      elif $phase == "running" then (if $rphase == null then { name: "running", since: (($job.status.startTime // "") | str) } else $rphase + { since: $rphase.at } end)

@@ -22,6 +22,19 @@
 {{/* the two sets listed the user: "User CR", "Grant" (a raw User subject of a managed */}}
 {{/* grant) or "User CR · Grant". Both steps are reads a non-admin may be denied: */}}
 {{/* continueOnError, so the table degrades to what can be read (and so does `source`). */}}
+{{/* LAST SIGN-IN (portal#875, authn#203). authn writes one audit record per verified sign-in, which reaches
+     the ClickHouse table default.krateo_audit (kept 365 days). The column is that table read by ONE FIXED query:
+     the latest successful sign-in per username (`authn.login.<strategy>`; a step-up is not a sign-in and a refused
+     caller writes no record). A step-up (`authn.stepup.oidc`) is deliberately NOT counted: it re-authenticates inside a session that already exists, so it is not a sign-in. There is no caller-supplied SQL, filter or limit, and only the answer (a time per
+     username) leaves this RESTAction, never the table.
+     WHO MAY READ IT: platform admins only, by the admin access stage (portal.adminAccessStage, as the Dashboard's
+     Tenants card): the iterator yields one element for an admin and none otherwise, so no ClickHouse request is made
+     for anyone else.
+     `.lastSignin` is {read, rows: [{user, ms, action}]} (`action` is the krateo.action of the user's latest record: it labels a person who has no User CR as LDAP or Single sign-on, from the record and not by guess); `read` is false when no object came back (the audit pipeline is
+     off, the endpoint Secret is missing), so a read that failed is never taken for "nobody signed in". The
+     personas carry `lastSignin`: "hidden" (not an admin, or the read failed: the cell is empty), "none" (read, and
+     no record in the retention window) or an ISO time. */}}
+{{- $sql := "SELECT LogAttributes['user.name'] AS username, toUnixTimestamp64Milli(max(Timestamp)) AS ts_ms, argMax(LogAttributes['krateo.action'], Timestamp) AS action FROM default.krateo_audit WHERE ScopeName = 'github.com/krateo-platformops/authn/audit' AND startsWith(LogAttributes['krateo.action'], 'authn.login.') AND LogAttributes['krateo.audit.outcome'] = 'success' GROUP BY username FORMAT JSON" -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -31,6 +44,7 @@ metadata:
     krateo.io/verbose: "true"
 spec:
   api:
+    {{- include "portal.adminAccessStage" . | nindent 4 }}
     {{/* Basic-strategy User CRs — users and the only cluster-readable groups source (W3-2). */}}
     {{/* Cluster-wide list; absent CRD (OIDC/LDAP-only clusters) degrades via */}}
     {{/* continueOnError to grant subjects alone. */}}
@@ -44,6 +58,7 @@ spec:
       filter: >
         [ .basicUsers.items[]?
           | { name: (.metadata.name // ""), groups: (.spec.groups // []),
+              displayName: (.spec.displayName // ""),
               secret: (.spec.passwordRef.name // ""),
               disabled: ((.spec.disabled // false) == true) } ]
     {{/* Managed access grants — RoleBindings the Access page created (label-selected, */}}
@@ -100,11 +115,32 @@ spec:
       payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"secrets","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
       filter: >
         {allowed: (.maySetPassword.status.allowed == true), evaluated: ((.maySetPassword.status // null) != null)}
+    {{/* The last successful sign-in per username, ADMIN ONLY (see the head of this file). */}}
+    - name: lastSignin
+      dependsOn:
+        name: ""
+        iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]'
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: '/?query={{ $sql | urlquery | replace "+" "%20" }}'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: lastSigninError
+      filter: >
+        { read: (.lastSignin | type == "object"),
+          rows: [ ((.lastSignin | objects | .data) // [])[] | { user: (.username // ""), ms: ((.ts_ms // 0) | tonumber), action: (.action // "") } ] }
   filter: >
+    {{- include "portal.adminAccessDefs" . | nindent 4 }}
     def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-");
     ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
     | ((if (.grantBindings // []) | type == "array" then .grantBindings else [] end) // []) as $grants
     | [ $users[] | .name ] as $crNames
+    | (isAdmin and ((.lastSignin // {}).read // false) and ((.lastSigninError // null) == null)) as $signinRead
+    | ([ ((.lastSignin // {}).rows // [])[] | select(.user != "") ] | group_by(.user) | map({key: .[0].user, value: (map(.ms) | max)}) | from_entries) as $signins
+    | ([ ((.lastSignin // {}).rows // [])[] | select(.user != "") ] | group_by(.user) | map({key: .[0].user, value: (max_by(.ms) | .action)}) | from_entries) as $actions
     | [ $grants[] | (.users // [])[] ] as $grantNames
     | (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); {
       deniedPatchUser: denied(.mayPatchUser // {}),
@@ -120,8 +156,16 @@ spec:
         | map(. as $u
               | { username: $u,
                   groups: ((([ $users[] | select(.name == $u) ] | first) | .groups) // []),
+                  displayName: ((([ $users[] | select(.name == $u) ] | first) | .displayName) // ""),
                   secret: ((([ $users[] | select(.name == $u) ] | first) | .secret) // ""),
                   disabled: ((([ $users[] | select(.name == $u) ] | first) | .disabled) // false),
+                  lastSignin: (if ($signinRead | not) then "hidden"
+                               elif ($signins[$u] // null) == null then "none"
+                               else (($signins[$u] / 1000) | floor | todate) end),
+                  signInMethod: (($actions[$u] // "") as $a | if $signinRead | not then ""
+                                 elif ($a | endswith(".ldap")) then "ldap"
+                                 elif ($a | endswith(".oidc")) or ($a | endswith(".oauth")) then "sso"
+                                 else "" end),
                   grants: ([ $grants[] | select(.subject == ($u | slug)) ] | length),
                   source: ([ (if any($crNames[]; . == $u) then "User CR" else empty end),
                              (if any($grantNames[]; . == $u) then "Grant" else empty end) ]

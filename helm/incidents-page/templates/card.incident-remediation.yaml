@@ -18,15 +18,20 @@ spec:
     titleKey: app.incidents.detail.how-to-fix
     titleVariant: eyebrow
     variant: outlined
-    {{/* #103: fa-screwdriver-wrench's glyph sits low-right within its own viewBox, so it touched */}}
-    {{/* the tile's edge; fa-wrench is well centred at the same weight. */}}
-    icon:
-      name: fa-wrench
-      color: cyan
     items:
     - resourceRefId: incident-rem-widget
+  {{/* When the Summary would hold only the Fix line, it is no card of its own: the line is the first thing here. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.sections.fixLead // false) then [ { resourceRefId: "incident-summary-desc" } ] else [] end) + [ { resourceRefId: "incident-rem-widget" } ] }'
   resourcesRefs:
     items:
+    - id: incident-summary-desc
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-summary-desc
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
     - id: incident-rem-widget
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-rem-widget

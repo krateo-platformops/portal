@@ -28,6 +28,7 @@ spec:
     grid:
       gutter: 12
       column: 1
+      xl: 2
     split: false
     pagination:
       pageSize: 8
@@ -36,9 +37,12 @@ spec:
       icon: '{stateIcon}'
       iconVariant: tile
       primaryText: '{title}'
-      secondaryText: '{state}'
+      secondaryText: '{cardState}'
+      secondaryTextKeyField: cardStateKey
       subPrimaryText: '{category}'
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
+      subSecondaryTextKeyField: openedLineKey
+      subSecondaryTextParamsField: openedLineParams
       description: '{cause}'
       cardCta: Open incident
       cardCtaKey: app.incidents.cards.open
@@ -60,5 +64,8 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ [ (.rows // [])[] | . + (if .fixReady then { fixIcon: "fa-wrench", fixColor: "primary", fixTooltip: "A fix is ready to apply" } else { fixIcon: "", fixColor: "", fixTooltip: "" } end) ] }'
+  {{/* Two columns from xl, but only when there are two cards to put in them: one card takes the full width instead of leaving half the row empty. */}}
+  - forPath: grid
+    expression: '${ { gutter: 12, column: 1, xl: (if ((.rows // []) | length) > 1 then 2 else 1 end) } }'
   resourcesRefs:
     items: []

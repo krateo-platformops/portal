@@ -913,6 +913,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-sandbox.py
+          python3 scripts/test-onboarding-label-keys.py
       - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
         run: |
           set -euo pipefail
@@ -1332,6 +1333,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # The composition Values tab's typed list (composition-values) and the upgrade signal's widgets (composition detail redesign A1).
+      - name: Composition detail values list and upgrade signal, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-values.py
+          python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-graph.py
+          python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).
       - name: Compositions empty state and picker, over the chart's own jq
         run: |
