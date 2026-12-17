@@ -159,6 +159,22 @@ def pills(conditions, rail='healthy'):
     return [(p['type'], p['color']) for p in json.loads(cell['stringValue'])], (tag['stringValue'], tag['color'])
 
 
+def pill_keys(conditions, rail='healthy'):
+    one = dict(row, conditions=conditions, railState=rail)
+    got = jq(source, {'filtered': [one], 'list': [one]})[0]
+    cell = next(c for c in got if c['valueKey'] == 'status')
+    tag = next(c for c in got if c['valueKey'] == 'reconcile')
+    return [(p['type'], p.get('typeKey'), p.get('typeParams')) for p in json.loads(cell['stringValue'])], tag['stringValueKey']
+
+
+check('every pill names its catalog key beside its English word, and no pill is a Kubernetes code',
+      pill_keys([{'type': 'Ready', 'status': 'False', 'reason': 'Unavailable'}, {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'},
+                 {'type': 'Workload', 'status': 'False', 'reason': 'x'}, {'type': 'RBACComplete', 'status': 'False', 'reason': 'x'}], 'failed'),
+      ([('Not ready', 'app.shared.composition-state.failed', None), ('Not in sync', 'app.compositions.pill.not-synced', None),
+        ('Not RBACComplete', 'app.compositions.pill.condition-false', {'condition': 'RBACComplete'}), ('Unhealthy', 'app.compositions.pill.unhealthy', None)],
+       'app.compositions.pill.failed'))
+
+
 PAUSED = [{'reason': 'ReconcilePaused', 'status': 'True', 'type': 'Ready'},
           {'reason': 'ReconcilePaused', 'status': 'False', 'type': 'Synced'}]
 check('paused reads as one Paused pill, not Ready beside NotSynced', pills(PAUSED, 'paused'),
@@ -182,13 +198,13 @@ check('deleting is an amber Deleting',
       ([('Deleting', 'orange')], ('Pending', 'orange')))
 check('unavailable is still NotReady',
       pills([{'reason': 'Unavailable', 'status': 'False', 'type': 'Ready'}], 'failed'),
-      ([('NotReady', 'red')], ('Failed', 'red')))
+      ([('Not ready', 'red')], ('Failed', 'red')))
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
-      ([('ReadyUnknown', 'gray')], ('Pending', 'orange')))
+      ([('Unknown', 'gray')], ('Pending', 'orange')))
 check('children forbidden reads Failed, red, in the reconcile tag',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
-      ([('ReadyUnknown', 'gray')], ('Failed', 'red')))
+      ([('Unknown', 'gray')], ('Failed', 'red')))
 
 # --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
 # connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a
@@ -310,10 +326,10 @@ def states(out):
 
 
 check('State: ChildrenForbidden is counted in NotReady, there is no Children unreadable chip, triage order kept',
-      states(out), [('NotReady', 'failed', 2), ('Unknown', 'unknown', 1), ('Pending', 'pending', 2), ('Ready', 'healthy', 1)])
+      states(out), [('Not ready', 'failed', 2), ('Unknown', 'unknown', 1), ('Pending', 'pending', 2), ('Ready', 'healthy', 1)])
 check('State: ?status=failed lists them, and the others stay counted',
       (sorted(i['name'] for i in listing(MIX, status='failed')['filtered']), states(listing(MIX, status='failed'))[0]),
-      (sorted(['unavailable', 'forbidden']), ('NotReady', 'failed', 2)))
+      (sorted(['unavailable', 'forbidden']), ('Not ready', 'failed', 2)))
 
 # /observability's Reconciliation tab reads the compositions itself (obs-reconciliation) and states them
 # as compositions-list does, so its Pending figure is /compositions' Pending: Creating and
@@ -374,7 +390,7 @@ _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{
 check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
 check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
-      ('tag', 'NotReady', 'red', 'app.compositions.state.failed', True, False))
+      ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
 # MEASURED, from the 1240 sheets (Italian, the widest words): the Status cell holds the Ready and Synced pills, Pronta + Allineata, about 131 px side by

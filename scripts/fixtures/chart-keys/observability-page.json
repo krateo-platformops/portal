@@ -18,7 +18,14 @@
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-title",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.shared.composition-state.degraded",
+          "app.shared.composition-state.drift",
+          "app.shared.composition-state.failed",
+          "app.shared.composition-state.healthy",
+          "app.shared.composition-state.paused",
+          "app.shared.composition-state.pending",
+          "app.shared.composition-state.unknown"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -368,7 +375,14 @@
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-title",
-          "app.observability.health.unread"
+          "app.observability.health.unread",
+          "app.shared.composition-state.degraded",
+          "app.shared.composition-state.drift",
+          "app.shared.composition-state.failed",
+          "app.shared.composition-state.healthy",
+          "app.shared.composition-state.paused",
+          "app.shared.composition-state.pending",
+          "app.shared.composition-state.unknown"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -911,5 +925,8 @@
         "observabilityConsoleUrl": "https://observability.example"
       }
     }
+  ],
+  "sharedPrefixes": [
+    "app.shared."
   ]
 }

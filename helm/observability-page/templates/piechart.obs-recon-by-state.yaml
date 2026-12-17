@@ -19,7 +19,7 @@ spec:
     angleField: count
     colorField: state
     colorMap:
-      NotReady: red
+      Not ready: red
       Degraded: orange
       Drift: orange
       Paused: violet

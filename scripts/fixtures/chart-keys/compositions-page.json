@@ -15,6 +15,13 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "PageHeader/composition-detail-page-header tags": [
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.unknown"
+    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
@@ -42,7 +49,14 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "RESTAction/composition-resources": [
       "app.compositions.resources.state-unread",
@@ -69,7 +83,14 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Steps/composition-detail-rollout-steps items": [
       "app.compositions.rollout.lagging",
@@ -86,7 +107,25 @@
       "app.compositions.table.column-type"
     ],
     "Table/compositions-table dataSource": [
-      "app.compositions.state.failed"
+      "app.compositions.cluster.this-platform",
+      "app.compositions.pill.condition-false",
+      "app.compositions.pill.condition-unknown",
+      "app.compositions.pill.converged",
+      "app.compositions.pill.failed",
+      "app.compositions.pill.not-synced",
+      "app.compositions.pill.synced",
+      "app.compositions.pill.synced-unknown",
+      "app.compositions.pill.unhealthy",
+      "app.compositions.table.owner-not-recorded-cell",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ]
   },
   "fields": {
@@ -267,6 +306,14 @@
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
+    "Paragraph/compositions-empty": {
+      "text": [
+        "app.compositions.empty.attention",
+        "app.compositions.empty.none",
+        "app.compositions.empty.read-failed",
+        "app.compositions.empty.state"
+      ]
+    },
     "Paragraph/compositions-picker-note": {
       "text": [
         "app.compositions.picker.no-namespace",
@@ -340,5 +387,8 @@
       "label": "app.compositions.access-plan.ended"
     }
   },
-  "keyPrefix": "app.compositions."
+  "keyPrefix": "app.compositions.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

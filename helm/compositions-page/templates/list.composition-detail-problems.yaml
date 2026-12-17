@@ -24,6 +24,7 @@ spec:
       subPrimaryText: '{why}'
       secondaryText: '{stateLabel}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: stateLabelKey
       navigateTo: '{navHref}'
       color:
         value: '{state}'
@@ -41,6 +42,6 @@ spec:
           + [ $r[] | select(.state == "failed") | . + { why: "Not healthy" } ]
           + [ $r[] | select((.action // "") != "") | . + { why: (.detail + " " + .action) } ]
           + [ $r[] | select(.state == "drift") | . + { why: "Drifted from the composition's values" } ])
-        | map({ kind: (.kind // ""), name: (.name // ""), state: .state, stateLabel: (.stateLabel // .state), why: .why, navHref: (.navHref // "") }) }
+        | map({ kind: (.kind // ""), name: (.name // ""), state: .state, stateLabel: (.stateLabel // .state), stateLabelKey: (.stateLabelKey // ""), why: .why, navHref: (.navHref // "") }) }
   resourcesRefs:
     items: []
