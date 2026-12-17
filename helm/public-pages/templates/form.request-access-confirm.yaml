@@ -31,6 +31,8 @@ metadata:
 spec:
   widgetData:
     {{/* Goes with the form when a Result (filed, expired, out of tries) replaces it. */}}
+    allowedResources:
+      - forms
     title: "Confirm your email"
     titleKey: app.public.request-access-confirm.title
     {{/* The one line under the title saying what the button does (mockup 2.1). `notice` because
@@ -99,8 +101,9 @@ spec:
               status: warning
               title: "This link has expired or was already used."
               titleKey: app.public.request-access-confirm.link-expired-title
+              items:
+                - resourceRefId: request-access-resend
               extra:
-                - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
                 - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
           {{/* 400 {rule}: the rules live only in the intake; the page maps each to its copy (F4–F7). */}}
           - when: { status: [400] }
@@ -139,8 +142,9 @@ spec:
           status: warning
           title: "This link has expired or was already used."
           titleKey: app.public.request-access-confirm.link-expired-title
+          items:
+            - resourceRefId: request-access-resend
           extra:
-            - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
             - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
       responses:
         - when: { status: [200], bodyField: status, equals: [filed] }
@@ -164,8 +168,9 @@ spec:
             status: warning
             title: "This link has expired or was already used."
             titleKey: app.public.request-access-confirm.link-expired-title
+            items:
+              - resourceRefId: request-access-resend
             extra:
-              - { kind: button, label: "Request access again", labelKey: app.public.request-access-confirm.link-expired-action, href: /public/request-access }
               - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
         {{/* Three taken names: the link is spent. No request-again button — the address can ask
              again only once this link has expired. */}}
@@ -207,4 +212,11 @@ spec:
           description: "Your username is still here. Try again in a moment."
           descriptionKey: app.public.request-access-confirm.send-failed-text
   resourcesRefs:
-    items: []
+    items:
+      {{/* The resend form, drawn inside the expired-link Result (`items`): a person whose link is gone asks for a new one right there. */}}
+      - id: request-access-resend
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-access-resend
+        namespace: {{ .Values.namespace }}
+        resource: forms
+        verb: GET

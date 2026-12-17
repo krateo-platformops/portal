@@ -29,8 +29,6 @@ spec:
     items:
       - resourceRefId: request-access-confirm-trail
       - resourceRefId: request-access-confirm-card
-      {{/* The resend block: a person whose link did not arrive, or has expired, asks for a new one here (screen 1 links to it). Hidden unless the intake has resend on. */}}
-      - resourceRefId: request-access-resend-card
   resourcesRefs:
     items:
       - id: request-access-confirm-trail
@@ -42,12 +40,6 @@ spec:
       - id: request-access-confirm-card
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: request-access-confirm-card
-        namespace: {{ .Values.namespace }}
-        resource: cards
-        verb: GET
-      - id: request-access-resend-card
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: request-access-resend-card
         namespace: {{ .Values.namespace }}
         resource: cards
         verb: GET

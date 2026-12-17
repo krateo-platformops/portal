@@ -481,24 +481,28 @@ def check_no_dead_ends_and_a_trail(chart):
         f.append('resend: 202, 400 and 429 are mapped and anything else falls to an alert')
     if 'retryAfterDescription' not in [r for r in rs['responses'] if r['when'].get('status') == [429]][0]['alert']:
         f.append('resend 429 does not show the wait')
-    card = chart.get('Card', 'request-access-resend-card')['spec']['widgetData']
-    if (card.get('publicSource'), card.get('visibleWhenSource')) != ({'path': INTAKE + 'config'}, {'field': 'resendEnabled', 'equals': True}):
-        f.append(f'the resend card is not hidden unless the intake says resendEnabled: {card.get("publicSource")} {card.get("visibleWhenSource")}')
     rf = chart.get('Form', 'request-access-resend')['spec']['widgetData']
+    if (rf.get('publicSource'), rf.get('visibleWhenSource')) != ({'path': INTAKE + 'config', 'fill': [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}]}, {'field': 'resendEnabled', 'equals': True}):
+        f.append(f'the resend form is not hidden unless the intake says resendEnabled: {rf.get("publicSource")} {rf.get("visibleWhenSource")}')
     if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or (rf.get('publicSource') or {}).get('path') != INTAKE + 'config':
         f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
     if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
         f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
-    # The request page has ONE form: the resend block is on the confirm page, and the request page says so in one line with its two links.
+    # The request page has ONE form: the resend form is drawn inside the confirm form's expired-link Results (their `items`), and the
+    # request page says so in one line with its two links.
     def reaches(root):
         return {r['name'] for r in chart.get('Flex', root)['spec']['resourcesRefs']['items']}
-    if 'request-access-resend-card' in reaches('page-request-access') or 'request-access-resend-card' not in reaches('page-request-access-confirm'):
-        f.append('the resend card is not on the confirm page alone')
+    if 'request-access-resend-card' in reaches('page-request-access') or 'request-access-resend-card' in reaches('page-request-access-confirm'):
+        f.append('the resend card is gone: the resend form lives in the expired-link Result')
     line = chart.get('Markdown', 'request-access-sign-in')['spec']['widgetData']
     if not ('](/login)' in line['markdown'] and '](/public/request-access-confirm)' in line['markdown']) or not line.get('markdownKey'):
         f.append(f'the one line under the request form does not link Sign in and Get a new link: {line}')
     expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
     for r in expired:
+        if r.get('items') != [{'resourceRefId': 'request-access-resend'}]:
+            f.append(f'an expired link does not carry the resend form: {r.get("items")}')
+        if any(a['kind'] == 'button' for a in r.get('extra', [])):
+            f.append(f'an expired link still has a request-again button: {r.get("extra")}')
         if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
             f.append(f'an expired link has no Sign in: {r.get("extra")}')
     return f

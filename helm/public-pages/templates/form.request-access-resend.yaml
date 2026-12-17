@@ -14,6 +14,10 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    {{/* Shown only when the intake has resend on, so an install that turned it off (POST /resend then answers 404) shows no dead form in the expired-link Result that holds it. Hidden too while loading and when the read fails. */}}
+    visibleWhenSource:
+      field: resendEnabled
+      equals: true
     {{/* The same config read feeds the link lifetime below (B9): shown only when the intake states it, never guessed. */}}
     publicSource:
       path: /request-access/api/v1/config
@@ -22,8 +26,7 @@ spec:
           source: resendIntervalSeconds
     {{/* The wait between two sends is the intake's own `resendIntervalSeconds`, read, not copied (a copied default would diverge when an install changes it).
          Absent or failed read: no client wait, and the intake's 429 with Retry-After still applies. */}}
-    title: "Get a new link"
-    titleKey: app.public.resend.title-new-link
+    {{/* No `title`: the form sits inside the expired-link Result, whose title is the page's heading. A title here would take the brand frame's heading (a second h1 in the display face, with the installation line) under it. */}}
     notice: "Check your spam folder, then ask for a new link. Your earlier link still works until you use one of them."
     noticeKey: app.public.resend.notice
     noticeVariant: text

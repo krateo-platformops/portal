@@ -42,7 +42,6 @@ rules:
   - get
   resourceNames:
   - request-access-card
-  - request-access-resend-card
   - request-access-confirm-card
 - apiGroups:
   - widgets.templates.krateo.io
