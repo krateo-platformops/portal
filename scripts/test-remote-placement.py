@@ -296,7 +296,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     (one info Alert and the link to the cluster), and the Status card draws no verdict, rail, counts or problems built from that read."""
     f = []
     ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
-    local_tab = ['composition-detail-architecture-row', 'card-composition-detail-relations']
+    local_tab = ['composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']
     derived = ['composition-detail-rollout', 'composition-detail-status-verdict', 'list-composition-detail-rail', 'list-composition-detail-problems']
     # A Ready composition's card is the rollout block (headline, evidence, bar, stages) and the problems: the verdict and the rail step aside.
     local_derived = ['composition-detail-rollout', 'list-composition-detail-problems']
@@ -307,15 +307,15 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
         got = ids('Card', 'card-composition-detail-status', out)
         expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], local_derived if status_has else [])
         expect(f, f'{label}: the Status card keeps the incidents', 'composition-incidents' in got, True)
-        expect(f, f'{label}: the Status card is the whole row (no Resources or Reconcile panel repeating it)', [i['resourceRefId'] for i in chart.get('Row', 'composition-detail-status-row')['spec']['widgetData']['items']],
-               ['card-composition-detail-status'])
+        expect(f, f'{label}: the status slot is the whole row (no Resources or Reconcile panel repeating it)', [i['resourceRefId'] for i in chart.get('Row', 'composition-detail-status-row')['spec']['widgetData']['items']],
+               ['composition-detail-status-slot'])
     out = detail_out(chart)
     alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'titleKey'), out), tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'titleParams'), out),
              chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
     expect(f, 'the Alert says where they are, by catalog key with the cluster as its parameter', alert, ('app.compositions.detail.remote-title', {'cluster': 'prod-eu'}, 'info'))
     tbi.resolved_widget(chart, 'Alert', 'composition-detail-remote-resources', out, {'name': 'demo', 'namespace': 'tenant-bob'}, 'remote resources Alert')
     page = chart.get('Flex', 'composition-detail-tab-resources')
-    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-cluster', 'composition-detail-architecture-row', 'card-composition-detail-relations']))
+    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-cluster', 'composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']))
     return f
 
 
@@ -505,13 +505,13 @@ def check_the_card_is_mounted_and_drawn(chart):
     cds = [origin, cdobj('payments-api-prod-eu', 'prod-eu')]
     out, _ = resolve_blueprint(chart, origin, cds, [tgt('prod-eu')], {})
     col = tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), out)
-    expect(f, 'the column mounts Deployed on after the running compositions (BPD-1 layout)', [i['resourceRefId'] for i in col],
-           ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on'])
+    expect(f, 'the column mounts Deployed on after the running compositions (BPD-1 layout; no contents card when nothing is recorded)', [i['resourceRefId'] for i in col],
+           ['card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on'])
     declared = {r['id'] for r in chart.get('Flex', 'blueprint-detail-col-left')['spec']['resourcesRefs']['items']}
     expect(f, 'the column declares what it can mount', 'card-blueprint-detail-deployed-on' in declared, True)
     one, _ = resolve_blueprint(chart, cdobj('payments-api'), [cdobj('payments-api')], [], {})
     expect(f, 'a lone local definition: the column is as before', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
-           ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
+           ['card-blueprint-detail-compositions'])
     card = chart.get('Card', 'card-blueprint-detail-deployed-on')['spec']['widgetData']
     expect(f, 'the card is titled Deployed on', card['title'], 'Deployed on')
     listy = tbi.resolved_widget(chart, 'Listy', 'blueprint-detail-deployed-on', out, {}, 'deployed on')['spec']['widgetData']
@@ -526,7 +526,7 @@ def check_deploy_copy_names_deployed_on(chart):
     f = []
     ra = chart.get('RESTAction', 'fleet-rollout-formdef')
     out = tbi.jq(ra['spec']['filter'], {'name': 'payments-api', 'namespace': NS, 'compdef': cdobj('payments-api', 'prod-eu'), 'targets': [tgt('prod-eu')]})
-    text = ' '.join(' '.join(n['description']) for n in out['notices'])
+    text = ' '.join(' '.join(p['text'] for p in n['paragraphs']) for n in out['notices'])
     expect(f, 'the confirm copy says where the results are listed', 'Deployed on' in text, True)
     return f
 

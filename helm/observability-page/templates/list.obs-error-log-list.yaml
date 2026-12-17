@@ -19,7 +19,10 @@ spec:
   widgetData:
     grid:
       gutter: 12
-      column: 1
+      column: 2
+      xs: 1
+      sm: 1
+      md: 1
     split: false
     pagination:
       pageSize: 8
@@ -28,9 +31,13 @@ spec:
       icon: fa-bug
       iconVariant: tile
       primaryText: '{title}'
+      primaryTextKeyField: titleKey
       secondaryText: '{occ}'
-      subPrimaryText: ERROR
+      secondaryTextKeyField: occKey
+      secondaryTextParamsField: occParams
       subSecondaryText: '{seen}'
+      subSecondaryTextKeyField: seenKey
+      subSecondaryTextParamsField: seenParams
       description: '{msg}'
       cardCta: Open its logs
       cardCtaKey: app.observability.open.logs
@@ -44,6 +51,9 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | { title: (if (.service // "") == "" then "unknown service" else .service end), msg: (.msg // ""), level: (.level // "ERROR"), occ: (.occ // ""), seen: (.seen // ""), route: (.route // "") } ] }'
+    expression: '${ [ (.rows // [])[] | { title: (if (.service // "") == "" then "unknown service" else .service end), msg: (.msg // ""), level: (.level // "ERROR"), occ: (.occ // ""), seen: (.seen // ""), route: (.route // "") }
+         + (if (.service // "") == "" then { titleKey: "app.observability.tel-card.unknown-service" } else {} end)
+         + (if (.occ // "") != "" then { occKey: "app.observability.tel-card.occurrences", occParams: { count: (.occCount // 0) } } else {} end)
+         + (if (.seenIso // "") != "" then { seenKey: "app.observability.tel-card.last-seen", seenParams: { ago: ("{ago:" + .seenIso + "}") } } else {} end) ] }'
   resourcesRefs:
     items: []

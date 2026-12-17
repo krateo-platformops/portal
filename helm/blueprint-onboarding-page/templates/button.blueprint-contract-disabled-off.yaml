@@ -1,0 +1,27 @@
+{{/* The Switch off action when the viewer cannot patch the record: present and disabled, the reason is the line under it (blueprint-contract-note). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-disabled-off
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Switch off
+    labelKey: app.blueprint-onboarding.contract.switch-off
+    type: link
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  resourcesRefs:
+    items: []

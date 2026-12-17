@@ -14,7 +14,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-portal-shell
+  name: {{ include "portal.groupObjectName" $g }}-read-portal-shell
   namespace: {{ $.Release.Namespace }}
 rules:
 - apiGroups:
@@ -34,12 +34,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-portal-shell
+  name: {{ include "portal.groupObjectName" $g }}-read-portal-shell
   namespace: {{ $.Release.Namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-portal-shell
+  name: {{ include "portal.groupObjectName" $g }}-read-portal-shell
 subjects:
 - kind: Group
   name: {{ $g }}

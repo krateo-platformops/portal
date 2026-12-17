@@ -18,6 +18,9 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{name}'
+      secondaryText: '{note}'
+      secondaryTextKeyField: noteKey
+      secondaryTextParamsField: noteParams
       navigateTo: '{route}'
       ellipsis: true
       bar:

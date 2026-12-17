@@ -1,0 +1,45 @@
+{{/* THE SENTENCE AND ITS TIME, on one line (approved Status card): the headline, or for a composition that is simply Ready the evidence line, with the small time at the right
+     (paragraph.composition-detail-rollout-time). The time is mounted only when core-provider recorded it. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-line
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    justify: space-between
+    align: baseline
+    wrap: true
+    gap: small
+    allowedResources:
+      - paragraphs
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | (($ph == "ready") and (.rollout.resources != null) and ((.total // 0) > 0)) as $quiet | [ (if $quiet then { resourceRefId: "composition-detail-status-evidence" } else { resourceRefId: "composition-detail-rollout-headline" } end) ] + (if $ts != "" then [ { resourceRefId: "composition-detail-rollout-time" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-rollout-headline
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-rollout-headline
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-status-evidence
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-status-evidence
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-rollout-time
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-rollout-time
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

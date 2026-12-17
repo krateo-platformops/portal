@@ -1,0 +1,22 @@
+{{/* The platform's own words, verbatim: the Ready condition's message (P2 message), or the chart's last install error once core-provider calls the install failing. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-said
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    code: true
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ (.first.failure // {}) as $f | ([ ($f.message // ""), ($f.lastError // "") ] | map(select(. != "")) | join(" · ")) }'
+  resourcesRefs:
+    items: []

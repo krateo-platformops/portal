@@ -1,34 +1,95 @@
 {
+  "dataKeys": [
+    "Alert/alert-blueprint-detail-definition-failed title",
+    "Paragraph/blueprint-detail-failed-line text"
+  ],
   "emitted": {
-    "Descriptions/descriptions-blueprint-detail-metadata items": [
-      "app.common.blast-radius.fact.namespace"
+    "Descriptions/descriptions-blueprint-detail-info items": [
+      "app.blueprints.detail.fact-version",
+      "app.blueprints.detail.inputs-title",
+      "app.blueprints.detail.versions-api",
+      "app.blueprints.detail.versions-chart",
+      "app.blueprints.detail.versions-created",
+      "app.blueprints.detail.versions-digest",
+      "app.blueprints.detail.versions-held",
+      "app.blueprints.detail.versions-installed",
+      "app.blueprints.detail.versions-latest",
+      "app.blueprints.detail.versions-pending",
+      "app.blueprints.detail.versions-served"
     ],
     "RESTAction/blueprint-detail": [
+      "app.blueprints.detail.about-appversion",
+      "app.blueprints.detail.about-appversion-none",
+      "app.blueprints.detail.about-category",
+      "app.blueprints.detail.about-category-none",
+      "app.blueprints.detail.about-description",
+      "app.blueprints.detail.about-description-none",
+      "app.blueprints.detail.about-home",
+      "app.blueprints.detail.about-home-none",
+      "app.blueprints.detail.about-keywords",
+      "app.blueprints.detail.about-keywords-none",
+      "app.blueprints.detail.about-maintainers",
+      "app.blueprints.detail.about-maintainers-none",
+      "app.blueprints.detail.about-source",
+      "app.blueprints.detail.about-source-none",
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
+      "app.blueprints.detail.evidence-admins-only",
+      "app.blueprints.detail.evidence-contract",
+      "app.blueprints.detail.evidence-contract-not-followed",
+      "app.blueprints.detail.evidence-contract-not-followed-detail",
+      "app.blueprints.detail.evidence-contract-v2",
+      "app.blueprints.detail.evidence-contract-v2-detail",
+      "app.blueprints.detail.evidence-krateo",
+      "app.blueprints.detail.evidence-krateo-detail",
+      "app.blueprints.detail.evidence-krateo-state",
+      "app.blueprints.detail.evidence-level",
+      "app.blueprints.detail.evidence-level-approved",
+      "app.blueprints.detail.evidence-level-community",
+      "app.blueprints.detail.evidence-level-count",
+      "app.blueprints.detail.evidence-level-hidden",
+      "app.blueprints.detail.evidence-level-none",
+      "app.blueprints.detail.evidence-met",
+      "app.blueprints.detail.evidence-none",
+      "app.blueprints.detail.evidence-norecord",
+      "app.blueprints.detail.evidence-not-met",
+      "app.blueprints.detail.evidence-sandbox",
+      "app.blueprints.detail.evidence-sandbox-admins",
+      "app.blueprints.detail.evidence-sandbox-met",
+      "app.blueprints.detail.evidence-sandbox-none",
+      "app.blueprints.detail.evidence-sandbox-not",
+      "app.blueprints.detail.evidence-second",
+      "app.blueprints.detail.evidence-second-met",
+      "app.blueprints.detail.evidence-second-none",
+      "app.blueprints.detail.evidence-second-not",
+      "app.blueprints.detail.evidence-validated",
+      "app.blueprints.detail.evidence-validated-met",
+      "app.blueprints.detail.evidence-validated-moved",
+      "app.blueprints.detail.evidence-validated-none",
       "app.blueprints.detail.fact-compositions",
       "app.blueprints.detail.fact-compositions-none",
       "app.blueprints.detail.fact-compositions-none-detail",
       "app.blueprints.detail.fact-compositions-state",
-      "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.fact-conditions",
-      "app.blueprints.detail.fact-conditions-attention",
-      "app.blueprints.detail.fact-conditions-healthy",
+      "app.blueprints.detail.fact-conditions-attention-rest",
       "app.blueprints.detail.fact-conditions-none",
-      "app.blueprints.detail.fact-conditions-ok",
-      "app.blueprints.detail.fact-conditions-rest",
+      "app.blueprints.detail.fact-conditions-ratio",
+      "app.blueprints.detail.fact-conditions-ratio-ok",
       "app.blueprints.detail.fact-controller",
       "app.blueprints.detail.fact-controller-down",
       "app.blueprints.detail.fact-controller-idle",
       "app.blueprints.detail.fact-controller-idle-detail",
-      "app.blueprints.detail.fact-controller-running",
+      "app.blueprints.detail.fact-controller-pods",
+      "app.blueprints.detail.fact-controller-pool-pods",
+      "app.blueprints.detail.fact-controller-remote",
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",
       "app.blueprints.detail.fact-controller-unreported-detail",
-      "app.blueprints.detail.fact-version",
-      "app.blueprints.detail.fact-version-current",
-      "app.blueprints.detail.fact-version-update",
+      "app.blueprints.detail.fact-controller-up",
+      "app.blueprints.detail.failed-line",
       "app.blueprints.detail.rollup-label",
+      "app.blueprints.detail.update-version-description",
+      "app.blueprints.detail.update-version-title",
       "app.blueprints.detail.verdict-blocked",
       "app.blueprints.detail.verdict-drift",
       "app.blueprints.detail.verdict-failed",
@@ -38,13 +99,15 @@
       "app.blueprints.detail.verdict-meaning-failed",
       "app.blueprints.detail.verdict-meaning-installing",
       "app.blueprints.detail.verdict-meaning-paused",
-      "app.blueprints.detail.verdict-meaning-ready",
       "app.blueprints.detail.verdict-meaning-unknown",
       "app.blueprints.detail.verdict-meaning-unobserved",
       "app.blueprints.detail.verdict-paused",
       "app.blueprints.detail.verdict-ready",
       "app.blueprints.detail.verdict-unknown",
       "app.blueprints.detail.verdict-unobserved",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
       "app.shared.blueprint-contents.empty-body",
       "app.shared.blueprint-contents.empty-title",
       "app.shared.blueprint-contents.extra-from",
@@ -60,13 +123,94 @@
       "app.shared.blueprint-contents.not-installed-title",
       "app.shared.blueprint-contents.unknown-body",
       "app.shared.blueprint-contents.unknown-hint",
-      "app.shared.blueprint-contents.unknown-title"
+      "app.shared.blueprint-contents.unknown-title",
+      "app.shared.reason-blueprint-title.ready-false-chart-digest-mismatch",
+      "app.shared.reason-blueprint-title.ready-false-chart-digest-not-enforceable",
+      "app.shared.reason-blueprint-title.ready-false-chart-unreadable",
+      "app.shared.reason-blueprint-title.ready-false-chart-version-mismatch",
+      "app.shared.reason-blueprint-title.ready-false-controller-not-running",
+      "app.shared.reason-blueprint-title.ready-false-controller-rollout-failed",
+      "app.shared.reason-blueprint-title.ready-false-create-withheld-by-policy",
+      "app.shared.reason-blueprint-title.ready-false-default",
+      "app.shared.reason-blueprint-title.ready-false-derived-name-too-long",
+      "app.shared.reason-blueprint-title.ready-false-remote-chart-unreachable",
+      "app.shared.reason-blueprint-title.ready-false-scaled-to-zero-undeclared",
+      "app.shared.reason-blueprint-title.ready-false-schema-default-contradiction",
+      "app.shared.reason-blueprint-title.ready-false-served-version-refused",
+      "app.shared.reason-blueprint-title.ready-false-unavailable",
+      "app.shared.reason-blueprint-title.ready-false-values-schema-missing",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-detail api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/fleet-rollout-formdef": [
+      "app.blueprints.fleet.field-chart-description",
+      "app.blueprints.fleet.field-chart-repo",
+      "app.blueprints.fleet.field-chart-title",
+      "app.blueprints.fleet.field-chart-url",
+      "app.blueprints.fleet.field-chart-version",
+      "app.blueprints.fleet.field-clusters-description",
+      "app.blueprints.fleet.field-clusters-title",
+      "app.blueprints.fleet.field-name-description",
+      "app.blueprints.fleet.field-name-title",
+      "app.blueprints.fleet.notice-body-one",
+      "app.blueprints.fleet.notice-body-two",
+      "app.blueprints.fleet.notice-title",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed",
+      "app.shared.target.hub-label"
+    ],
+    "RESTAction/fleet-rollout-formdef api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ]
   },
   "emittedPrefixes": [
-    "app.common.blast-radius."
+    "app.compositions."
   ],
   "fields": {
+    "Alert/alert-blueprint-detail-definition-failed": {
+      "title": []
+    },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
     },
@@ -88,11 +232,21 @@
     "Button/blueprint-detail-marketplace": {
       "label": "app.blueprints.detail.view-marketplace"
     },
+    "Button/blueprint-detail-update-latest": {
+      "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "label": "app.blueprints.update.to-latest"
+    },
+    "Button/blueprint-detail-update-preview": {
+      "label": "app.blueprints.update.preview"
+    },
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
     },
     "Button/blueprints-empty-marketplace": {
       "label": "app.blueprints.empty.browse"
+    },
+    "Card/card-blueprint-detail-about": {
+      "title": "app.blueprints.detail.about-title"
     },
     "Card/card-blueprint-detail-compositions": {
       "title": "app.blueprints.detail.compositions-title"
@@ -112,23 +266,25 @@
     "Card/card-blueprint-detail-deployed-on": {
       "title": "app.blueprints.detail.deployed-on-title"
     },
+    "Card/card-blueprint-detail-evidence": {
+      "title": "app.blueprints.detail.evidence-title"
+    },
     "Card/card-blueprint-detail-impact": {
       "title": "app.blueprints.update.impact-title"
     },
     "Card/card-blueprint-detail-info": {
-      "title": "app.blueprints.detail.details-title"
+      "extra": [
+        "app.blueprints.detail.versions-update-available",
+        "app.blueprints.detail.versions-uptodate"
+      ],
+      "title": "app.blueprints.detail.versions-title"
     },
-    "Card/card-blueprint-detail-metadata": {
-      "title": "app.blueprints.detail.metadata-title"
-    },
-    "Card/card-blueprint-detail-update": {
-      "title": "app.blueprints.update.title"
+    "Card/card-blueprint-detail-inputs": {
+      "extra": "app.blueprints.detail.inputs-extra",
+      "title": "app.blueprints.detail.inputs-title"
     },
     "Card/card-blueprint-detail-verdict": {
       "title": "app.blueprints.detail.status-title"
-    },
-    "Card/card-blueprint-impact-picker": {
-      "title": "app.blueprints.update.picker-title"
     },
     "Card/create-form-card": {
       "title": "app.blueprints.create.configuration-title"
@@ -141,10 +297,6 @@
       "buttonConfig.draft.label": "app.blueprints.create.save-draft",
       "buttonConfig.primary.label": "app.blueprints.create.title",
       "buttonConfig.secondary.label": "app.blueprints.create.cancel"
-    },
-    "Form/blueprint-update": {
-      "actions.rest[0].successMessage": "app.blueprints.update.updated",
-      "buttonConfig.primary.label": "app.blueprints.update.title"
     },
     "Form/fleet-rollout": {
       "actions.rest[0].successMessage": "app.blueprints.detail.deployed",
@@ -174,6 +326,15 @@
     "PageHeader/blueprints-page-header": {
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
+    },
+    "Paragraph/blueprint-detail-compositions-denied": {
+      "text": "app.blueprints.detail.compositions-denied"
+    },
+    "Paragraph/blueprint-detail-compositions-none": {
+      "text": "app.blueprints.detail.fact-compositions-none-detail"
+    },
+    "Paragraph/blueprint-detail-compositions-unread": {
+      "text": "app.blueprints.detail.compositions-unread-retry"
     },
     "Paragraph/blueprint-detail-contents-body": {
       "text": [
@@ -207,11 +368,11 @@
         "app.shared.blueprint-contents.unknown-title"
       ]
     },
-    "Paragraph/blueprint-impact-hint": {
-      "text": "app.blueprints.update.impact-hint"
+    "Paragraph/blueprint-detail-failed-line": {
+      "text": []
     },
-    "Progress/blueprint-detail-compositions-rollup": {
-      "label": "app.blueprints.detail.rollup-label"
+    "Paragraph/blueprint-detail-update-note": {
+      "text": "app.blueprints.update.note"
     },
     "Result/blueprints-empty-state": {
       "subTitle": [
@@ -228,9 +389,6 @@
       ],
       "title": "app.blueprints.refused.title"
     },
-    "Select/blueprint-impact-target": {
-      "placeholder": "app.blueprints.update.picker-placeholder"
-    },
     "Steps/create-wizard": {
       "items[0].description": "app.blueprints.wizard.blueprint-selected",
       "items[0].eyebrow": "app.blueprints.wizard.step-1",
@@ -241,6 +399,13 @@
       "items[2].description": "app.blueprints.wizard.review-description",
       "items[2].eyebrow": "app.blueprints.wizard.step-3",
       "items[2].title": "app.blueprints.wizard.review"
+    },
+    "Table/blueprint-detail-inputs": {
+      "columns[0].title": "app.blueprints.detail.inputs-column-input",
+      "columns[1].title": "app.blueprints.detail.inputs-column-required",
+      "columns[2].title": "app.blueprints.detail.inputs-column-type",
+      "columns[3].title": "app.blueprints.detail.inputs-column-default",
+      "columns[4].title": "app.blueprints.detail.inputs-column-description"
     },
     "Table/blueprint-impact-table": {
       "columns[0].title": "app.blueprints.impact.column-change",

@@ -1,0 +1,39 @@
+{{/* WHO MAY CHANGE THE MARKETPLACE'S REGISTRIES. A person adds, enables, disables and removes a MarketplaceRegistry and starts a */}}
+{{/* test fetch by creating a RegistryProbe; the fetcher Job does the rest (templates/marketplace-registries.fetcher.yaml in the */}}
+{{/* portal chart). Nobody here gets `create jobs`, nor any Secret: a registry names the Secret that holds its credentials, and */}}
+{{/* only the fetcher reads it. Same groups as the Theme's editors, a namespaced Role in the release namespace where the */}}
+{{/* registries live, never a ClusterRole. A group that is only a reader sees the list and its Add, Remove and switch are refused. */}}
+{{- range $g := .Values.editorGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-edit-marketplace-registries
+  namespace: {{ $.Release.Namespace }}
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries]
+  verbs: [get, list, create, update, patch, delete]
+- apiGroups: [marketplace.krateo.io]
+  resources: [registryprobes]
+  verbs: [get, list, create, update, patch, delete]
+{{/* The names of the credential Secrets the Add page offers (a ConfigMap the fetcher writes: names only, never a Secret). */}}
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $.Values.marketplace.credentialsListConfigMapName | quote }}]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-edit-marketplace-registries
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "portal.groupObjectName" $g }}-edit-marketplace-registries
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

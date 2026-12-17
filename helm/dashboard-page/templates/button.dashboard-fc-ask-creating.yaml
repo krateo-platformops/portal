@@ -1,0 +1,31 @@
+{{/* A secondary Agentiko button (type default: outlined, locked where Agentiko is off): a plain navigate that seeds the question. Nothing on this card needs it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-ask-creating
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko what it is doing
+    labelKey: app.dashboard.first-composition.ask-creating
+    type: default
+    intent: agentiko
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /dashboard
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "go", type: "navigate", path: ("/dashboard?ask=" + (("Explain what is happening with the composition " + .first.name + " in the namespace " + .first.ns + ". Is it healthy, and what is it waiting for?") | @uri)) } ] } }'
+  resourcesRefs:
+    items: []
