@@ -1,0 +1,24 @@
+{{/* The default guide's heading, from portal.guideSteps (P3): "Create your first composition", "You’re set up", and what lies between.
+     A catalog message, chosen by the phase of the person's compositions, with the English beside it. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-guide-heading
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Create your first composition
+    textKey: app.dashboard.guide-default.title-first
+    level: 3
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ .defaultGuide.titleKey // "app.dashboard.guide-default.title-first" }'
+  resourcesRefs:
+    items: []

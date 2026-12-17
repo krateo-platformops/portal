@@ -41,7 +41,8 @@ spec:
       primaryText: '{name}'
       subPrimaryText: '{namespace}'
       subPrimaryTextMono: true
-      secondaryText: '{readyLabel}'
+      secondaryText: '{stateText}'
+      secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
   widgetDataTemplate:
     - forPath: dataSource

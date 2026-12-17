@@ -11,7 +11,11 @@
     phase       submitted | accepted | installing | converging | ready | failed | paused | unknown
     state       the portal's one composition state (portal.compositionStateDefs): healthy, failed, degraded, ...
     upgrade     true when an install or upgrade is in progress, or failed, on a composition that was installed before
-    stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed
+    syncFailed  true when the last reconcile failed (Synced=False, reason ReconcileError) and Ready is not failing, the headline is "The last change failed" (app.compositions.rollout.last-change-failed). core-provider writes a failed
+                upgrade this way and does not write Ready, which keeps its last value, so Ready=True beside it is a real case. Nothing says "upgrade" from the message text; the stages stay as the conditions give them.
+    stages      [{key, label, labelKey, state}] accepted, installing, installed, ready; state is done | current | pending | failed.
+                An UPGRADE in progress or failed (the status.managed key is there, so it was installed before) names the second stage Upgrading and leaves
+                Installed and Ready not reached (pending): the upgrade is what the person is waiting on, and Installed after a cross would read as a contradiction
     resources   {ready, total} or null: $res when given, else status.healthyChildrenCount over status.managedChildrenCount
                 when core-provider writes both (core-provider#917), else null. A count is never made up.
     percent     0..100 or null: 100 once Ready, else resources.ready over resources.total, null when not known
@@ -33,8 +37,9 @@
   `installing` failed (on an upgrade `installed` stays done, `upgrade` is true); any other failed state (portal.compositionStateDefs)
   marks `ready` failed. An in-progress reason shows over Installed the same way. Paused wins over everything.
 
-  compositionFailure: input a composition with `.status`. Output null for a composition that is Ready or has no Ready
-  condition, else {sentence, message, reason, retries, lastError}:
+  compositionFailure: input a composition with `.status`. Output null for a composition that is Ready, or has no Ready condition, and whose last reconcile did not fail;
+  else {sentence, message, reason, retries, lastError}. The condition is the Ready one when Ready is not True, else the Synced=False/ReconcileError one (a failed upgrade leaves Ready as it was):
+    condition   that condition's {type, status, reason}: what the widget looks the catalog key of the next step up by (the key is in compositionReasonActions, so the widget's expression names it).
     sentence    what a person does about the Ready reason, as core-provider words it (compositionReasonAction). "" for a reason
                 its table does not list: an unknown reason says its message only, never an invented cause.
     message     the Ready condition's message verbatim (portal.readyFailureDefs); "" when lastError already says it
@@ -70,7 +75,10 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | ($v.paused) as $paused
   | (if $paused then "paused" elif $failed then "failed" elif $installing then "installing" elif ($accepted | not) then "submitted"
      elif $v.silent then "unknown" elif $v.ready then "ready" elif $installed then "converging" else "accepted" end) as $phase
+  | ([ $conds[]? | select(.type == "Synced" and .status == "False" and .reason == "ReconcileError") ] | first) as $sync
+  | ($sync != null and ($installing | not) and ($failed | not) and ($paused | not)) as $syncFailed
   | (($installing or $failed) and $managedKey) as $upgrade
+  | ($managedKey and ($installing or ($failed and ($override or ($installed | not))))) as $upgrading
   | (if (($res | type) == "object") and (($res.ready | type) == "number") and (($res.total | type) == "number") then {ready: $res.ready, total: $res.total}
      elif (($st.healthyChildrenCount | type) == "number") and (($st.managedChildrenCount | type) == "number") then {ready: $st.healthyChildrenCount, total: $st.managedChildrenCount}
      else null end) as $resources
@@ -78,15 +86,16 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | (if (($res | type) == "object") and (($res.lagging | type) == "object") then ($res.lagging | {kind, name, ready, desired}) else null end) as $lagging
   | (if $failed and ($override or ($installed | not)) then "installing" elif $failed then "ready" else "" end) as $failedAt
   | [ { key: "accepted", label: "Accepted", labelKey: "app.compositions.rollout.stage-accepted", state: (if $accepted then "done" else "current" end) },
-      { key: "installing", label: "Installing", labelKey: "app.compositions.rollout.stage-installing",
+      { key: "installing", label: (if $upgrading then "Upgrading" else "Installing" end), labelKey: (if $upgrading then "app.compositions.rollout.stage-upgrading" else "app.compositions.rollout.stage-installing" end),
         state: (if $installing and ($failedAt != "installing") then "current" elif $failedAt == "installing" then "failed" elif $installed then "done" else "pending" end) },
-      { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed then "done" else "pending" end) },
-      { key: "ready", label: "Ready", labelKey: "app.compositions.rollout.stage-ready",
+      { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed and ($upgrading | not) then "done" else "pending" end) },
+      { key: "ready", label: "Getting ready", labelKey: "app.compositions.rollout.stage-getting-ready",
         state: (if $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
                 elif $installed and ($installing | not) and ($failed | not) and ($paused | not) then "current" else "pending" end) } ] as $stages
   | (if $phase == "paused" then ["app.compositions.rollout.paused", "Paused", {}]
      elif $phase == "failed" then (if $override and $managedKey then ["app.compositions.rollout.failed-upgrade", "Upgrade failed", {}] elif $override or ($installed | not) then ["app.compositions.rollout.failed-install", "Installation failed", {}] else ["app.compositions.rollout.not-ready", "Not ready", {}] end)
      elif $phase == "installing" then (if $managedKey then ["app.compositions.rollout.upgrading", "Upgrading", {}] else ["app.compositions.rollout.installing", "Installing", {}] end)
+     elif $syncFailed then ["app.compositions.rollout.last-change-failed", "The last change failed", {}]
      elif $phase == "submitted" then ["app.compositions.rollout.submitted", "Waiting for Krateo to accept it", {}]
      elif $phase == "accepted" then ["app.compositions.rollout.accepted", "Accepted, installation has not started", {}]
      elif $phase == "unknown" then ["app.compositions.rollout.unknown", "Ready cannot be assessed", {}]
@@ -101,14 +110,15 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
      elif $hl[0] == "app.compositions.rollout.submitted" then ["app.compositions.rollout.compact-submitted", "Waiting"]
      elif $hl[0] == "app.compositions.rollout.accepted" then ["app.compositions.rollout.compact-accepted", "Accepted"]
      else [$hl[0], $hl[1]] end) as $cp
-  | { phase: $phase, state: $v.state, upgrade: $upgrade, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
+  | { phase: $phase, state: $v.state, upgrade: $upgrade, syncFailed: $syncFailed, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
       address: ($o | roAddress($ready; $v)),
       headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]), compactKey: ($cp[0]), compact: ($cp[1]) };
-def compositionFailure: . as $o | ($o | readyCondition) as $c
-  | if $c == null or ($c.status // "") == "True" then null else
+def compositionFailure: . as $o | ($o | readyCondition) as $r | ($o | syncFailure) as $sf
+  | (if $r != null and ($r.status // "") != "True" then $r elif $sf != null then $sf else null end) as $c
+  | if $c == null then null else
     ($c | compositionReasonAction // {}) as $act
     | ($o | installRetried) as $r
-    | { sentence: (($act.action // "") | tostring), message: ($o | readyFailureLine), reason: ($c.reason // ""),
-        retries: (if $r == null then null else {count: $r.count, line: ($o | installRetryLine)} end),
+    | { sentence: (($act.action // "") | tostring), condition: {type: ($c.type // ""), status: ($c.status // ""), reason: ($c.reason // "")}, message: ($o | readyFailureLine), reason: ($c.reason // ""),
+        retries: (if $r == null then null else {count: $r.count, line: ($o | installRetryLine), lineKey: "app.compositions.failure.retried", lineParams: ($o | installRetryParts)} end),
         lastError: (if ($o | installErrorLine) == "" then "" else (($o.status.installFailures.lastError // "") | tostring) end) } end;
 {{- end -}}

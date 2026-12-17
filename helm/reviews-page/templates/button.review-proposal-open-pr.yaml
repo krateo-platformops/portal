@@ -10,12 +10,20 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
+  apiRef:
+    name: review-proposal
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Open change request
     labelKey: app.reviews.open-pr.label
     type: primary
     icon: fa-code-pull-request
     clickActionId: open-dialog
+    {{/* Disabled, with its reason, while the proposed target is not an owner/name repository (the primary would
+         succeed on a bad target). An unverified target only warns (alert.review-proposal-target). */}}
+    disabled: false
+    disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it.
+    disabledReasonKey: app.reviews.open-pr.blocked-target
     actions:
       openDrawer:
         - id: open-dialog
@@ -24,6 +32,9 @@ spec:
           title: Open a change request
           titleKey: app.reviews.open-pr.drawer-title
           size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.targetBlocked // false) }'
   resourcesRefs:
     items:
     - id: review-open-pr
