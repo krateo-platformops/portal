@@ -1,0 +1,49 @@
+{{/* card.blueprint-start-installed: one row per installed blueprint with no onboarding record. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowActionsDisplay: buttons
+      primaryText: '{name}'
+      subPrimaryText: 'v{version} · {namespace}'
+      secondaryText: '{state}'
+      secondaryTextAsTag: true
+      subSecondaryText: '{detail}'
+      subSecondaryTextKeyField: detailKey
+      subSecondaryPlacement: left
+      reserveActionSlot: true
+      secondaryTextKeyField: stateKey
+      color:
+        value: '{color}'
+        map:
+          green: green
+          orange: orange
+        default: gray
+      rowActions:
+        - actionId: onboard
+          label: Onboard
+          labelKey: app.blueprint-onboarding.start.onboard
+          type: default
+          visibleWhenKey: onboardable
+    actions:
+      navigate:
+        - id: onboard
+          type: navigate
+          path: /blueprints/onboard?name=${name}&url=${url}&version=${version}
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .start.rows // [] }'
+  resourcesRefs:
+    items: []
