@@ -100,6 +100,14 @@
       "app.blueprint-onboarding.sandbox.value-passed",
       "app.blueprint-onboarding.sandbox.value-passed-install-only",
       "app.blueprint-onboarding.sandbox.value-queued",
+      "app.blueprint-onboarding.start.crit-sandbox",
+      "app.blueprint-onboarding.start.crit-sandbox-detail",
+      "app.blueprint-onboarding.start.crit-second",
+      "app.blueprint-onboarding.start.crit-second-detail",
+      "app.blueprint-onboarding.start.crit-validated",
+      "app.blueprint-onboarding.start.crit-validated-detail",
+      "app.blueprint-onboarding.start.not-oci",
+      "app.blueprint-onboarding.start.port-443",
       "app.blueprint-onboarding.validate.check-chart-renders",
       "app.blueprint-onboarding.validate.check-digest-pin",
       "app.blueprint-onboarding.validate.check-values-match-schema",
@@ -116,7 +124,9 @@
       "app.blueprint-onboarding.value.test-failed-on",
       "app.blueprint-onboarding.value.test-none",
       "app.blueprint-onboarding.value.test-passed",
-      "app.blueprint-onboarding.value.test-passed-at"
+      "app.blueprint-onboarding.value.test-passed-at",
+      "app.blueprints.notready.label",
+      "app.blueprints.ready.label"
     ],
     "Steps/blueprint-onboard-rail items": [
       "app.blueprint-onboarding.approve.title",
@@ -206,6 +216,16 @@
       ],
       "title": "app.blueprint-onboarding.sandbox.title"
     },
+    "Alert/blueprint-start-denied": {
+      "description": "app.blueprint-onboarding.start.denied-detail",
+      "title": "app.blueprint-onboarding.start.denied-title"
+    },
+    "Alert/blueprint-start-none": {
+      "title": "app.blueprint-onboarding.start.none-title"
+    },
+    "Alert/blueprint-start-read-failed": {
+      "title": "app.blueprint-onboarding.start.read-failed"
+    },
     "Alert/blueprint-validate-result": {
       "description": [
         "app.blueprint-onboarding.validate.alert-invalid",
@@ -290,6 +310,9 @@
         "app.blueprint-onboarding.sandbox.run-again"
       ]
     },
+    "Button/blueprint-start-retry": {
+      "label": "app.common.action.retry"
+    },
     "Button/blueprint-validate-again": {
       "label": "app.blueprint-onboarding.validate.again"
     },
@@ -307,6 +330,15 @@
     },
     "Card/blueprint-onboard-approved": {
       "title": "app.blueprint-onboarding.approve.approved"
+    },
+    "Card/blueprint-start-gives": {
+      "title": "app.blueprint-onboarding.start.gives-title"
+    },
+    "Card/blueprint-start-installed": {
+      "extra": [
+        "app.blueprint-onboarding.start.installed-count"
+      ],
+      "title": "app.blueprint-onboarding.start.installed-title"
     },
     "Descriptions/blueprint-approve-facts": {
       "title": "app.blueprint-onboarding.approve.facts-title"
@@ -363,6 +395,9 @@
     "Listy/blueprint-approve-checks": {
       "header": "app.blueprint-onboarding.approve.checks-title"
     },
+    "Listy/blueprint-start-list": {
+      "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
+    },
     "PageHeader/blueprint-onboard-header": {
       "subtitle": "app.blueprint-onboarding.header.subtitle",
       "title": "app.blueprint-onboarding.header.title"
@@ -413,6 +448,12 @@
         "app.blueprint-onboarding.sandbox.note-rerun"
       ]
     },
+    "Paragraph/blueprint-start-gives-note": {
+      "text": "app.blueprint-onboarding.start.gives-note"
+    },
+    "Paragraph/blueprint-start-register-label": {
+      "text": "app.blueprint-onboarding.start.register-title"
+    },
     "Steps/blueprint-onboard-rail": {
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",
       "items[0].title": "app.blueprint-onboarding.rail.register",
@@ -427,5 +468,8 @@
     }
   },
   "keyPrefix": "app.blueprint-onboarding.",
-  "sharedPrefixes": []
+  "sharedPrefixes": [
+    "app.blueprints.",
+    "app.common."
+  ]
 }

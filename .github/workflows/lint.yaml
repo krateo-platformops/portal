@@ -883,6 +883,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-onboard.py
+          python3 scripts/test-blueprint-onboard-start.py
 
   # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
   # declares none), the button is enabled only when the guard's checks hold (the first unmet one is said, in the guard's order), the approver groups
