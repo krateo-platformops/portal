@@ -1,0 +1,30 @@
+{{/* "Preview the impact" (BPD-2): opens this page with ?to=<latest>, which mounts the "What this update changes" card (upgrade-impact), beside the
+     Update action instead of behind a picker. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-update-preview
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, to]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Preview the impact
+    labelKey: app.blueprints.update.preview
+    type: default
+    size: middle
+    clickActionId: preview
+    actions:
+      navigate:
+        - id: preview
+          type: navigate
+          path: /blueprints
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "preview", type: "navigate", path: ("/blueprints/" + .namespace + "/" + .name + "?to=" + ((.latestVersion // "") | @uri)) } ] } }'
+  resourcesRefs:
+    items: []

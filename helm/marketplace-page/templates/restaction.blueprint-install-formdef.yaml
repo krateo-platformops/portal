@@ -242,18 +242,7 @@ spec:
             + { retry: ($pUnread > 0 and $pNotmet == 0 and $pNotfound == 0),
                 rows: [ $prereqRows[] | { name: (if .need == "" then .name else .name + " " + .need end), state: .state, found: .found,
                                           tone: ({ met: "green", crdfound: "green", notmet: "orange", notfound: "orange" }[.state] // "gray") } ] } end) as $prereq
-    # THE CLUSTERS LEFT OUT, one notice each so every sentence is a catalog key with its cluster as a parameter (a notice's
-    # description lines cannot carry keys). The reason core-provider gave stays verbatim behind Details. More than eight: one
-    # notice says how many more.
-    | def clusterNotices($c; $failed):
-        (if $failed then [ { type: "warning", title: "The clusters could not be read", titleKey: "app.marketplace.install.clusters-unreadable", description: ["No cluster could be offered. Try again, or ask a platform admin whether you may list clusters."] } ] else [] end)
-        + [ $c.excluded[0:8][] | { type: "warning",
-              title: (.name + " is left out of the clusters you can deploy to."),
-              titleKey: ({ "down": "app.marketplace.install.cluster-left-out-down", "below": "app.marketplace.install.cluster-left-out-below", "notready": "app.marketplace.install.cluster-left-out-notready", "unknown": "app.marketplace.install.cluster-left-out-unknown" }[.class] // "app.marketplace.install.cluster-left-out-unknown"),
-              titleParams: { name: .name },
-              details: .text } ]
-        + (($c.excluded | length) as $n | if $n > 8 then [ { type: "warning", title: (($n - 8 | tostring) + " more clusters are left out."), titleKey: "app.marketplace.install.clusters-left-out-more", titleParams: { count: ($n - 8) } } ] else [] end);
-    ($spec.properties.upgradePolicy != null) as $hasPolicy
+    | ($spec.properties.upgradePolicy != null) as $hasPolicy
     | (($spec.properties.controller.properties.resyncInterval? // null) != null) as $hasResync
     | (($spec.properties.deploy.properties.targetRef.properties.name? // null) != null and ($allTargets | length) > 0) as $hasTargetField
     | (if $noun == "controller" then "Manual" else "Automatic" end) as $policy
@@ -327,7 +316,7 @@ spec:
         prereq: $prereq,
         # What the closed choice of the upgrade policy shows for its values (the posted value stays the raw one).
         optionLabels: (if $hasPolicy then [ { name: "upgradePolicy", options: [ { value: "Automatic", label: "Automatic", labelKey: "app.marketplace.install.policy-automatic" }, { value: "Manual", label: "Manual", labelKey: "app.marketplace.install.policy-manual" }, { value: "Paused", label: "Paused", labelKey: "app.marketplace.install.policy-paused" } ] } ] else [] end),
-        notices: ($intro + (if $hasTargetField then clusterNotices($choice; $targetsFailed) else [] end)),
+        notices: ($intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",

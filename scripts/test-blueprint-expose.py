@@ -217,17 +217,20 @@ def main():
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(body, st, 'items')]  # noqa: E731
-    check('stage 1: the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
-    check('a reason is drawn first', ids(state(rollout={}))[0], 'blueprint-expose-why')
+    check('stage 1: the level it stands at, then the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-level', 'blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
+    check('a reason is drawn after the level', ids(state(rollout={}))[:2], ['blueprint-expose-level', 'blueprint-expose-why'])
+    lvl = DOCS[('Alert', 'blueprint-expose-level')]
+    check('the level is "Approved here" with who approved it; Krateo certified is never claimed here', (lvl['spec']['widgetData']['tagKey'], tpl(lvl, state(rollout=PASSED), 'descriptionParams')['by'] != '', 'certified' in json.dumps(lvl)), ('app.blueprint-onboarding.expose.level-title', True, False))
+    check('no approval, no level', 'blueprint-expose-level' in ids(state(record=rec(approved=None), rollout=PASSED)), False)
     check('past stage 1: the withdraw note, and no control for it', ids(state(rollout={**PASSED, f'{NAME}.stage': 'selected'}))[-1], 'blueprint-expose-withdraw-note')
     st = lambda n: DOCS[('Card', f'blueprint-expose-stage-{n}')]  # noqa: E731
     s2 = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'a'}, namespaces=[tenant_ns('tenant-a', 'a')])
     check('live / off', [tpl(st(n), s2, 'extra') for n in (1, 2, 3)], ['Live', 'Live', 'Off'])
     check('stage 2 form: from stage 1, and to add more at stage 2', ([i['resourceRefId'] for i in tpl(st(2), state(rollout=PASSED), 'items')], [i['resourceRefId'] for i in tpl(st(2), s2, 'items')]),
-          (['blueprint-expose-form-stage-2'], ['blueprint-expose-form-stage-2']))
+          (['blueprint-expose-form-stage-2'], ['blueprint-expose-stage-2-current', 'blueprint-expose-form-stage-2']))
     check('stage 2 form: not from a failed test', tpl(st(2), state(rollout={}), 'items'), [])
     check('stage 2 form: not at stage 3', tpl(st(2), state(rollout={**PASSED, f'{NAME}.stage': 'all'}), 'items'), [])
-    check('stage 2 card shows the gone note with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['blueprint-expose-gone', 'blueprint-expose-form-stage-2'])
+    check('stage 2 card shows the gone note with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['blueprint-expose-gone', 'blueprint-expose-stage-2-current', 'blueprint-expose-form-stage-2'])
     check('the gone note names the tenant', tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'description'), 'owner-gone is on the Stage 2 list but its namespace no longer exists.')
     check('stage 3 button: only from stage 2', ([i['resourceRefId'] for i in tpl(st(3), s2, 'items')], tpl(st(3), state(rollout=PASSED), 'items')), (['blueprint-expose-enable-all'], []))
 
@@ -244,8 +247,8 @@ def main():
     check('from stage 1 there is nothing to keep', submit(['x', 'y'], state(rollout=PASSED)), 'x,y')
     check('what the form writes back still holds the gone tenant (dropping it would be a removal)', submit(['b'], sg), 'b,owner-a,owner-gone')
     act2 = form['spec']['widgetData']['actions']['rest'][0]
-    check('form: the label says what it does', (tpl(form, state(rollout=PASSED), 'buttonConfig.primary.label'), tpl(form, s2, 'buttonConfig.primary.label')),
-          ('Enable Stage 2', 'Add tenants'))
+    check('form: the label key says what it does', (tpl(form, state(rollout=PASSED), 'buttonConfig.primary.labelKey'), tpl(form, s2, 'buttonConfig.primary.labelKey')),
+          ('app.blueprint-onboarding.expose.stage-2-enable', 'app.blueprint-onboarding.expose.stage-2-add-tenants'))
     conf2 = act2.get('confirmation', {})
     check('Stage 2 always asks (never confirmAgentOnly)', 'confirmAgentOnly' in act2, False)
     check('Stage 2 confirm: who sees it, that it cannot be withdrawn', (conf2.get('okLabel'), 'changes' in conf2, 'cannot withdraw' in conf2.get('message', '')),
@@ -253,8 +256,11 @@ def main():
     al = tpl(form, s2, 'actions.rest[0].confirmation.alert')
     check('Stage 2 confirm names who is already on the list, no JSON', [i['label'] for i in al['items']], ['a'])
     check('Stage 2 confirm with nobody on the list', 'items' in tpl(form, state(rollout=PASSED), 'actions.rest[0].confirmation.alert'), False)
+    check('Stage 2 names the picked tenants in its message, from the Form\'s values', (conf2.get('messageKey'), conf2.get('messageParams')), ('app.blueprint-onboarding.expose.stage-2-confirm-message-named', {'tenants': '${tenants}'}))
     check('Stage 2 confirm is keyed', sorted(k for k in conf2 if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
-    check('form starts from the list', tpl(form, s2, 'initialValues'), {'tenants': ['a']})
+    check('the picker starts empty: the tenants already on the list are plain words above it, not chips', ('initialValues' in form['spec']['widgetData'], 'notice' in form['spec']['widgetData']), (False, False))
+    cur = DOCS[('Paragraph', 'blueprint-expose-stage-2-current')]
+    check('the tenants on the list read as a line', (tpl(cur, s2, 'text'), tpl(cur, s2, 'textParams')), ('Already on the list: a. They stay on it.', {'tenants': 'a'}))
     check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})
     sel2 = lambda n: state(rollout={**PASSED, f'{NAME}.stage': 'selected'}, tenants=n)  # noqa: E731
     check('stage 3 confirm names the count', tpl(btn, sel2(14), 'actions.rest[0].confirmation.title'), f'Offer {NAME} to all 14 tenants?')

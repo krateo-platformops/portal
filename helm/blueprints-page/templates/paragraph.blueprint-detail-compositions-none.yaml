@@ -1,0 +1,15 @@
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Paragraph
+metadata:
+  name: blueprint-detail-compositions-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: Nothing runs from it yet.
+    textKey: app.blueprints.detail.fact-compositions-none-detail
+    type: secondary
+  resourcesRefs:
+    items: []

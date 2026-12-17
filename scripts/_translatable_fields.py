@@ -2,7 +2,7 @@
 
 COPIED FROM krateo-platformops/frontend ui/src/i18n/translatableFields.generated.ts (TRANSLATABLE_FIELD_NAMES), which is
 GENERATED from the `x-krateo-translatable` marks in the widget schemas and is what ui/src/i18n/resolveKeys.ts reads: a `<x>Key`
-is a message key ONLY when `<x>` is in this list, so a key beside any other field (`caption`, `who`, `phaseLabel`, `cta`) is
+is a message key ONLY when `<x>` is in this list, so a key beside any other field (`caption`, `phaseLabel`, `cta`) is
 silently ignored and the page shows English. Do not edit by hand: regenerate from the frontend file.
 scripts/lint-key-stems.py --catalog DIR compares this list with DIR/translatableFields.generated.ts (CI fetches it from the
 frontend's main beside the catalog) and fails when they differ.
@@ -41,6 +41,7 @@ TRANSLATABLE_FIELD_NAMES = (
     'markdown',
     'message',
     'missingLabel',
+    'note',
     'notice',
     'okLabel',
     'panelFooter',
@@ -67,4 +68,5 @@ TRANSLATABLE_FIELD_NAMES = (
     'value',
     'verifyFailedMessage',
     'warning',
+    'who',
 )

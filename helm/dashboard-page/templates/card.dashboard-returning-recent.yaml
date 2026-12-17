@@ -1,0 +1,45 @@
+{{/* "RECENT CHANGES IN <NAMESPACE>": a basic user's changes are THEIR namespaces' (the audit read's own access rule: the namespaces where the caller may `list` auditrecords, which an access grant in a namespace gives, settings-page), in plain words ("Updated composition orders-api") and never a read. Not shared (the caller has no `auditrecords` grant in any of their namespaces: no ACCESS, said so, never a blank), unreadable and empty (no changes in the last 7 days) are three different notes. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-recent
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-recent-changes
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Your recent changes
+    titleKey: app.dashboard.returning.recent-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    - paragraphs
+    items:
+    - resourceRefId: dashboard-returning-recent-list
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: '${ ((.namespaces // []) | length) as $n | if $n == 1 then "app.dashboard.returning.recent-title-ns" elif $n > 1 then "app.dashboard.returning.recent-title-nss" else "app.dashboard.returning.recent-title" end }'
+  - forPath: titleParams
+    expression: '${ { namespace: ((.namespaces // [])[0] // "") } }'
+  - forPath: items
+    expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-returning-recent-note" } ] else [ { resourceRefId: "dashboard-returning-recent-list" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-recent-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-recent-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-returning-recent-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-recent-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

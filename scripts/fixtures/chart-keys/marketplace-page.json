@@ -9,12 +9,6 @@
       "app.marketplace.install.prereq-state-unreadable"
     ],
     "RESTAction/blueprint-install-formdef": [
-      "app.marketplace.install.cluster-left-out-below",
-      "app.marketplace.install.cluster-left-out-down",
-      "app.marketplace.install.cluster-left-out-notready",
-      "app.marketplace.install.cluster-left-out-unknown",
-      "app.marketplace.install.clusters-left-out-more",
-      "app.marketplace.install.clusters-unreadable",
       "app.marketplace.install.creates",
       "app.marketplace.install.field-chart-name",
       "app.marketplace.install.field-chart-source",
@@ -38,7 +32,31 @@
       "app.marketplace.install.policy-manual",
       "app.marketplace.install.policy-paused",
       "app.marketplace.install.summary-blueprint",
-      "app.marketplace.install.summary-controller"
+      "app.marketplace.install.summary-controller",
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
+    ],
+    "RESTAction/blueprint-install-formdef api[targets]": [
+      "app.shared.target-health.notice-excluded-title",
+      "app.shared.target-health.notice-more",
+      "app.shared.target-health.notice-unread-body",
+      "app.shared.target-health.notice-unread-title",
+      "app.shared.target-health.why-below",
+      "app.shared.target-health.why-below-version",
+      "app.shared.target-health.why-down",
+      "app.shared.target-health.why-hub",
+      "app.shared.target-health.why-notready",
+      "app.shared.target-health.why-notready-reason",
+      "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/blueprint-install-origin": [
       "app.marketplace.install.title-install",

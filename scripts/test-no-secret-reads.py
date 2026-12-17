@@ -69,9 +69,10 @@ def check_composition_resources_skip_the_secret():
            {'total': 2, 'healthyCount': 2, 'unreadCount': 1, 'convergencePercent': 100, 'converged': True})
     rail = tbi.resolved_widget(CHART, 'Listy', 'list-composition-detail-rail', out, {}, 'rail (a Secret managed)')
     expect(f, 'rail label', rail['spec']['widgetData']['dataSource'][0]['label'], '100% match · 2/2 resources · 1 not read')
-    rel = tbi.resolved_widget(CHART, 'Listy', 'list-composition-detail-relations', out, {}, 'relations (a Secret managed)')
-    expect(f, 'relations: the unread colour', rel['spec']['widgetData']['itemTemplate']['color']['map'].get('unread'), 'gray')
-    expect(f, 'relations: the Secret row', [r['stateLabel'] for r in rel['spec']['widgetData']['dataSource'] if r['name'] == 'c1-credentials'], ['Not readable'])
+    rel = tbi.resolved_widget(CHART, 'Table', 'table-composition-detail-relations', out, {}, 'relations (a Secret managed)')
+    secret_row = [r for r in rel['spec']['widgetData']['dataSource'] if any(c['valueKey'] == 'name' and c['stringValue'] == 'c1-credentials' for c in r)]
+    state_cell = {c['valueKey']: c for c in secret_row[0]}['state'] if secret_row else {}
+    expect(f, 'relations: the Secret row is an unread, gray tag', (state_cell.get('stringValue'), state_cell.get('color')), ('Not readable', 'gray'))
     return f
 
 
@@ -80,8 +81,11 @@ def check_resource_detail_does_not_read_a_secret():
     ra = CHART.get('RESTAction', 'resource-detail')
     extras = {'group': 'core', 'version': 'v1', 'plural': 'secrets', 'namespace': 'team-a', 'name': 'c1-credentials'}
     disco = {'resources': [{'name': 'secrets', 'kind': 'Secret', 'namespaced': True}]}
-    requests, _, out = gates.resolve(ra, extras, {'disco': disco, 'object': {'kind': 'Secret', 'metadata': {'name': 'c1-credentials'}}})
-    expect(f, 'requests', [(s, p) for s, p, _ in requests], [('disco', '/api/v1')])
+    requests, _, out = gates.resolve(ra, extras, {'disco': disco})
+    # The object itself is never requested (fetchablePath refuses Secrets), so there is no events read either; the compositions of the namespace
+    # are looked up (crds) only to offer the owning composition. No request names a Secret.
+    expect(f, 'requests', [(s, p) for s, p, _ in requests], [('disco', '/api/v1'), ('crds', '/apis/core.krateo.io/v1alpha1/compositiondefinitions')])
+    expect(f, 'no request names a secret or an event list', [p for s, p, _ in requests if 'secrets' in p or p.endswith('/events')], [])
     expect(f, 'header', [out['found'], out['state'], out['manifestJson']], [False, 'notread', ''])
     # A ConfigMap still reads.
     extras = dict(extras, plural='configmaps', name='c1-values')
