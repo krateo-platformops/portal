@@ -1,0 +1,51 @@
+{{/* The alert's signal over the last 24 hours (ALR-3, design caption 3): the count it compares, one point per evaluation window, with the
+     threshold as a dashed line. Data: alert-signal. The window that holds now is `partial`. */}}
+kind: LineChart
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-signal
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-signal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    xField: t
+    yField: v
+    colorField: series
+    slotField: slot
+    legend: false
+    height: 180
+    xTimeUnit: hour
+    colorMap:
+      Matching: cyan
+    scale:
+      "y":
+        zero: true
+        domainMin: 0
+        tickCount: 4
+    axis:
+      x:
+        tickCount: 6
+      "y":
+        tickCount: 4
+    annotations:
+      - type: lineY
+        data:
+          - v: 0
+        encode:
+          "y": v
+        style: { stroke: "#7A748F", lineWidth: 1.25, lineDash: [5, 4] }
+    data: []
+  widgetDataTemplate:
+  - forPath: data
+    expression: '${ .data // [] }'
+  - forPath: scale
+    expression: '${ {"y": {zero: true, domainMin: 0, domainMax: (.max // 1), tickCount: 4}} }'
+  - forPath: annotations
+    expression: '${ if (.threshold // null) == null then [] else [ { type: "lineY", data: [ { v: .threshold } ], encode: { "y": "v" }, style: { stroke: "#7A748F", lineWidth: 1.25, lineDash: [5, 4] } } ] end }'
+  resourcesRefs:
+    items: []

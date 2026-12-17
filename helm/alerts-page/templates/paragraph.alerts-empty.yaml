@@ -19,7 +19,10 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ if .failed then "The alerts could not be read (" + (.readCause // "") + "), so nothing on this page counts them." elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end }'
+    expression: '${ (if .failed then (if .readSlug == "denied" then "You can’t read the alerts. Ask an administrator for access." else "The alerts can’t be read right now." end) elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end) }'
+  {{/* A failed read's text is a catalog key the RESTAction chooses (readSlug: refused or not); the other one-line texts stay literal. */}}
+  - forPath: textKey
+    expression: '${ .emptyKey // "" }'
   - forPath: type
     expression: '${ if .failed or (.status == "open-incidents" and (.incidentsFailed // false)) then "warning" else "secondary" end }'
   resourcesRefs:

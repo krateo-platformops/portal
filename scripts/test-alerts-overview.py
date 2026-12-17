@@ -134,8 +134,18 @@ def check_figures():
     f = []
     out = resolve({})
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert behind it', 'not-evaluated'),
-            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', '', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+           [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
+            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+    # A failed read leaves the list card holding one sentence: the card's heading would repeat the page's title, so it is empty; otherwise it is "Alerts".
+    failed = tbi.resolve(CH, 'obs-alerts', {'alerts': 'ERROR', 'incidents': 'ERROR'}, {})
+    card = lambda o: tbi.resolved_widget(CH, 'Card', 'alerts-list-card', o, {}, 'card')['spec']['widgetData']
+    expect(f, 'the list card: no heading when the read failed, "Alerts" otherwise',
+           ((card(failed).get('title'), card(failed).get('titleKey')), (card(out).get('title'), card(out).get('titleKey'))),
+           (('', ''), ('Alerts', 'app.alerts.cards.list')))
+    # One unresolved incident per alert: the figure and its second line would say the same number twice, so there is no second line.
+    one = resolve({}, incidents=[incident('r1', 'reconcile-errors', 'Open'), incident('c1', 'cert-expiry', 'Open')])
+    tile = next(x for x in one['stats'] if x['title'] == 'With unresolved incidents')
+    expect(f, 'as many incidents as alerts: no second line', (tile['value'], tile['caption'], tile['detail'], tile.get('detailKey')), ('2', '', '', None))
     # The colour and the border are the data's (portal.tileDefs): the Listy reads `color` with no
     # map and `highlight`, so only a figure above 0 that counts something wrong stands out.
     tpl = w('Listy', 'alerts-stats', out)['itemTemplate']
@@ -162,7 +172,7 @@ def check_figures():
            {('', 'could not be read', 'orange', True)})
     para = w('Paragraph', 'alerts-empty', failed)
     expect(f, 'alerts unread: said, as a warning', (para['text'], para['type']),
-           ('The alerts could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
+           ('The alerts can’t be read right now.', 'warning'))
     return f
 
 
@@ -215,7 +225,7 @@ def check_search():
     expect(f, 'the incident charts are not searched', (out['incidentTrend'], out['topIncidents']),
            (resolve({'status': 'all'})['incidentTrend'], resolve({'status': 'all'})['topIncidents']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
-           ['/alerts?q=PROBE', '/alerts?status=not-evaluated&q=PROBE'])
+           ['/alerts?status=all&q=PROBE', '/alerts?q=PROBE'])
     ex = {'status': 'ok', 'q': 'cert'}
     path = w('Button', 'alerts-ask-agentiko', resolve(ex), ex)['actions']['navigate'][0]['path']
     params = parse_qs(path.partition('?')[2])
@@ -229,16 +239,26 @@ def check_search():
 def check_layout():
     f = []
     out = resolve({})
-    expect(f, 'the page', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-main'])
+    expect(f, 'the page: the alerts directly under the figures, the charts below them', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card', 'alerts-charts'])
+    expect(f, 'the header: Ask, drafts, New alert', items('PageHeader', 'alerts-page-header', out), ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
+    # A failed read: the header and the one card that says so; no figures, no time range, no charts, no New alert.
+    unread = tbi.jq(CH.get('RESTAction', 'obs-alerts')['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
+    expect(f, 'alerts unread: the page is the header and the alerts card', items('Flex', 'page-alerts', unread), ['alerts-page-header', 'alerts-list-card'])
+    expect(f, 'alerts unread: the header offers Ask Agentiko only', items('PageHeader', 'alerts-page-header', unread), ['alerts-ask-agentiko'])
+    expect(f, 'alerts unread: the card holds the sentence, no chips, no view switch',
+           (items('Card', 'alerts-list-card', unread), w('Card', 'alerts-list-card', unread)['extraRefId']), (['alerts-empty'], ''))
+    # No alert at all (not a filter that finds none): the header and the one card, with no figures, range, search, charts, chips, view switch or New alert.
+    none = resolve({}, [], incidents=[])
+    expect(f, 'no alert at all: the page is the header and the one card', items('Flex', 'page-alerts', none), ['alerts-page-header', 'alerts-list-card'])
+    expect(f, 'no alert at all: the header holds no button (the card has both)', items('PageHeader', 'alerts-page-header', none), [])
+    expect(f, 'no alert at all: the card has no chips and no view switch', (items('Card', 'alerts-list-card', none), w('Card', 'alerts-list-card', none)['extraRefId']),
+           (['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services'], ''))
     bar = w('Row', 'alerts-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('alerts-range-group', 18, 24), ('alerts-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items('Flex', 'alerts-search-wrap', out), ['alerts-search'])
     search = w('Input', 'alerts-search', out)
     expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
-    row = w('Row', 'alerts-main', out)
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('alerts-list-card', 16, 24), ('alerts-side', 8, 24)])
     card = w('Card', 'alerts-list-card', out)
     expect(f, 'the alerts card: chips then cards; Summary | Full list top right', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
            (['alerts-status-chips', 'alerts-cards'], 'alerts-view'))
@@ -252,9 +272,9 @@ def check_layout():
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'obs-alerts no longer builds view or range routes', ('viewChips' in out, 'rangeChips' in out), (False, False))
-    expect(f, 'the charts, "Most incidents" while there are any', items('Flex', 'alerts-side', out),
+    expect(f, 'the charts, "Most incidents" while there are any', items('Row', 'alerts-charts', out),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card', 'alerts-top-incidents-card'])
-    expect(f, 'no incident in the range: no "Most incidents"', items('Flex', 'alerts-side', resolve({}, incidents=[])),
+    expect(f, 'no incident in the range: no "Most incidents"', items('Row', 'alerts-charts', resolve({}, incidents=[])),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card'])
     quiet = resolve({}, [a for a in ALERTS if a['status']['state'] == 'OK' and a['status'].get('hyperdxAlertId')], incidents=[])
     expect(f, 'nothing firing: the line in place of the cards', (items('Card', 'alerts-list-card', quiet), w('Paragraph', 'alerts-empty', quiet)['text']),
@@ -280,6 +300,9 @@ def check_cards():
     out = resolve({'status': 'all'})
     cards = w('Listy', 'alerts-cards', out, {'status': 'all'})
     tpl = cards['itemTemplate']
+    # antd takes the value of the widest matching breakpoint even when it is unset, so every breakpoint is named: two columns from lg, one below.
+    expect(f, 'the cards: two columns from lg, one below, every breakpoint named', {k: cards['grid'].get(k) for k in ('xs', 'sm', 'md', 'lg', 'xl', 'xxl')},
+           {'xs': 1, 'sm': 1, 'md': 1, 'lg': 2, 'xl': 2, 'xxl': 2})
     expect(f, 'a card per alert, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText']),
            ('card', '/alerts/{routeNs}/{routeName}', '{tag}'))
     by = {c['routeName']: c for c in cards['dataSource']}
@@ -293,13 +316,13 @@ def check_cards():
     c = w('Listy', 'alerts-cards', resolve({}, [paused], incidents=[]))['dataSource'][0]
     expect(f, 'paused: said, in gray', (c['tag'], c['tone']), ('Firing · paused', 'paused'))
     obs = '2026-11-14T08:22:39.886675+00:00'
-    for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since 2026-11-13 21:05 UTC'),
-                               ('Z', '2026-11-13T21:05:07Z', 'Firing since 2026-11-13 21:05 UTC'),
-                               ('another offset, shown in UTC', '2026-11-13T23:05:07+02:00', 'Firing since 2026-11-13 21:05 UTC'),
+    for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
+                               ('Z', '2026-11-13T21:05:07Z', 'Firing since {moment:2026-11-13T21:05:00Z}'),
+                               ('another offset, shown in UTC', '2026-11-13T23:05:07+02:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
                                ('empty', '', 'since: unknown'),
                                ('absent', ABSENT, 'since: unknown')):
         foot = card_foot([alert('a', 'ALERT', since=since, observed=obs)])
-        expect(f, f'stateSince {label}', foot, want + ' · every 5m')
+        expect(f, f'stateSince {label}', foot, want + '')
         expect(f, f'stateSince {label}: never the last observation', '08:22' in foot, False)
     row = resolve({}, [alert('a', 'ALERT', since='2026-11-13T21:05:07Z')], incidents=[])['rows'][0]
     expect(f, 'the RA keeps the raw value and its UTC form', (row['stateSince'], row['stateSinceUtc']), ('2026-11-13T21:05:07Z', '2026-11-13 21:05 UTC'))
@@ -308,9 +331,9 @@ def check_cards():
 
 def check_header_and_asks():
     f = []
-    hdr = w('PageHeader', 'alerts-page-header', {})
-    expect(f, 'header: no subtitle; Ask and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
-           (False, ['alerts-ask-agentiko', 'alerts-new']))
+    hdr = w('PageHeader', 'alerts-page-header', resolve({}))
+    expect(f, 'header: no subtitle; Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
+           (False, ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new']))
     ex = {'projects': 'team-a', 'status': 'ok', 'range': '30d', 'view': 'table'}
     out = resolve(ex)
     path = w('Button', 'alerts-ask-agentiko', out, ex)['actions']['navigate'][0]['path']
@@ -388,7 +411,7 @@ def check_tile_routes():
     para = w('Paragraph', 'alerts-empty', unread, ex)
     expect(f, 'open-incidents, incidents unread: said as a warning, no chip, no route',
            (unread['rows'], para['text'], para['type'], [c['label'] for c in unread['chips']][-1], unread['stats'][4]['route']),
-           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'All', ''))
+           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'OK', ''))
     ra = CH.get('RESTAction', 'obs-alerts')
     failed = tbi.jq(ra['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
     expect(f, 'alerts unread: no figure is clickable', [s['route'] for s in failed['stats']], [''] * 5)

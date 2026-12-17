@@ -44,7 +44,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     variant: outlined
-    title: A composition is not ready.
+    title: A composition is not ready
     titleKey: app.dashboard.returning.attention-title
     allowedResources:
     - paragraphs
@@ -55,9 +55,21 @@ spec:
   - forPath: titleParams
     expression: '${ { name: (.attention.name // "") } }'
   - forPath: items
-    expression: '${ (if ((.attention.text // "") != "") then [ { resourceRefId: "dashboard-returning-attention-detail" } ] else [] end) + [ { resourceRefId: "dashboard-returning-attention-actions" } ] }'
+    expression: '${ (if ((.attention.sentence // "") != "") then [ { resourceRefId: "dashboard-returning-attention-sentence" } ] else [] end) + (if ((.attention.text // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-returning-attention-detail" } ] else [] end) + [ { resourceRefId: "dashboard-returning-attention-actions" } ] }'
   resourcesRefs:
     items:
+    - id: dashboard-returning-attention-sentence
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-attention-sentence
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-said-title
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-said-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: dashboard-returning-attention-detail
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-returning-attention-detail
