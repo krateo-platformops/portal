@@ -1575,6 +1575,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # The Marketplace install form says what installing does, lists the prerequisites the chart declares
+      # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
+      - name: Marketplace install form summary, prerequisites and refusal, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-install-form-summary.py
+
       # The Access card's gate lives in composition-detail's `access` object, so this runs that
       # filter over every state in the approved mockup, plus the gate's edges.
       - name: Composition Access card, over the chart's own jq
