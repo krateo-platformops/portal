@@ -1,8 +1,15 @@
 {
-  "allowUnkeyed": {},
+  "allowUnkeyed": {
+    "Form/settings-user-create": {
+      "schema.properties.group.description": "worded by the data: its key (descriptionKey) is computed from settings-admins-binding (dataKeys), so no literal key sits beside it"
+    }
+  },
   "dataKeys": [
     "Alert/registry-test-alert title",
     "Button/registry-save actions.rest[0].successMessage",
+    "Form/settings-user-create actions.rest[1].confirmation.message",
+    "Form/settings-user-create actions.rest[1].confirmation.title",
+    "Form/settings-user-create schema.properties.group.description",
     "Paragraph/registry-test-listed text",
     "Paragraph/settings-marketplace-fetching-note text"
   ],
@@ -49,6 +56,16 @@
       "app.settings.registries.test-ok",
       "app.settings.registries.test-unavailable",
       "app.settings.registries.test-waiting"
+    ],
+    "RESTAction/settings-admins-binding": [
+      "app.settings.user-create.admin-confirm-message",
+      "app.settings.user-create.admin-confirm-message-scoped",
+      "app.settings.user-create.admin-confirm-message-unknown",
+      "app.settings.user-create.admin-confirm-title",
+      "app.settings.user-create.admin-confirm-title-platform",
+      "app.settings.user-fields.group-description",
+      "app.settings.user-fields.group-description-scoped",
+      "app.settings.user-fields.group-description-unknown"
     ],
     "Table/marketplace-registries dataSource": [
       "app.settings.registries.listed-of",
@@ -266,13 +283,22 @@
     "Form/settings-user-create": {
       "actions.rest[0].errorMessage": "app.settings.user-create.error",
       "actions.rest[0].successMessage": "app.settings.user-create.success",
+      "actions.rest[1].confirmation.alert.message": "app.settings.user-create.admin-confirm-alert",
+      "actions.rest[1].confirmation.message": [],
+      "actions.rest[1].confirmation.okLabel": "app.settings.user-create.admin-confirm-ok",
+      "actions.rest[1].confirmation.title": [],
+      "actions.rest[1].errorMessage": "app.settings.user-create.error",
+      "actions.rest[1].successMessage": "app.settings.user-create.success",
       "buttonConfig.primary.label": "app.settings.user-create.submit",
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
+      "optionLabels[0].options[0].label": "app.settings.user-fields.group-option-none",
+      "optionLabels[0].options[1].label": "app.settings.user-fields.group-option-devs",
+      "optionLabels[0].options[2].label": "app.settings.user-fields.group-option-admins",
       "schema.properties.avatarURL.description": "app.settings.user-fields.avatar-description",
       "schema.properties.avatarURL.title": "app.settings.user-fields.avatar-title",
       "schema.properties.displayName.description": "app.settings.user-fields.display-name-description",
       "schema.properties.displayName.title": "app.settings.user-fields.display-name-title",
-      "schema.properties.group.description": "app.settings.user-fields.group-description",
+      "schema.properties.group.description": [],
       "schema.properties.group.title": "app.settings.user-fields.group-title",
       "schema.properties.password.description": "app.settings.user-fields.password-description",
       "schema.properties.password.title": "app.settings.user-fields.password-title",

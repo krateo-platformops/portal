@@ -58,10 +58,6 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
-      "app.dashboard.guide-default.eyebrow-platform",
-      "app.dashboard.guide-default.eyebrow-platform-now",
-      "app.dashboard.guide-default.eyebrow-you",
-      "app.dashboard.guide-default.eyebrow-you-now",
       "app.dashboard.guide-default.intro-failed",
       "app.dashboard.guide-default.intro-first",
       "app.dashboard.guide-default.intro-ready",
@@ -98,7 +94,9 @@
       "app.shared.reason-composition.ready-unknown-not-observed",
       "app.shared.reason-composition.ready-unknown-observe-failed",
       "app.shared.reason-composition.ready-unknown-reconcile-gracefully-paused",
-      "app.shared.reason-composition.ready-unknown-zero-evidence"
+      "app.shared.reason-composition.ready-unknown-zero-evidence",
+      "app.shared.steps.who-platform",
+      "app.shared.steps.who-you"
     ],
     "RESTAction/dashboard-inbox": [
       "app.dashboard.health.detail-critical",
