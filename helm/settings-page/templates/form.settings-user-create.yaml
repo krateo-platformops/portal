@@ -176,11 +176,7 @@ spec:
             display: true
           confirmation:
             title: Make this person a cluster administrator?
-            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.
-            alert:
-              type: warning
-              message: You can take the access back later by removing the group from the user.
-              messageKey: app.settings.user-create.admin-confirm-alert
+            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster. You can take the access back later by removing the group from the user.
             okLabel: Create administrator
             okLabelKey: app.settings.user-create.admin-confirm-ok
           ops: *createOps
@@ -196,9 +192,9 @@ spec:
       expression: '${ .titleKey }'
     - forPath: actions.rest[1].confirmation.message
       expression: >
-        ${ ({ bound: "The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.",
-              notBound: "On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group." }[.state])
-           // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it." }
+        ${ ({ bound: "The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster. You can take the access back later by removing the group from the user.",
+              notBound: "On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group. You can take the access back later by removing the group from the user." }[.state])
+           // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it. You can take the access back later by removing the group from the user." }
     - forPath: actions.rest[1].confirmation.messageKey
       expression: '${ .dialogKey }'
     - forPath: schema.properties.group.description

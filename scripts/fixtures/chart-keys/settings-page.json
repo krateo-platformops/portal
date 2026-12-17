@@ -58,9 +58,9 @@
       "app.settings.registries.test-waiting"
     ],
     "RESTAction/settings-admins-binding": [
-      "app.settings.user-create.admin-confirm-message",
-      "app.settings.user-create.admin-confirm-message-scoped",
-      "app.settings.user-create.admin-confirm-message-unknown",
+      "app.settings.user-create.admin-confirm-body",
+      "app.settings.user-create.admin-confirm-body-scoped",
+      "app.settings.user-create.admin-confirm-body-unknown",
       "app.settings.user-create.admin-confirm-title",
       "app.settings.user-create.admin-confirm-title-platform",
       "app.settings.user-fields.group-description",
@@ -283,7 +283,6 @@
     "Form/settings-user-create": {
       "actions.rest[0].errorMessage": "app.settings.user-create.error",
       "actions.rest[0].successMessage": "app.settings.user-create.success",
-      "actions.rest[1].confirmation.alert.message": "app.settings.user-create.admin-confirm-alert",
       "actions.rest[1].confirmation.message": [],
       "actions.rest[1].confirmation.okLabel": "app.settings.user-create.admin-confirm-ok",
       "actions.rest[1].confirmation.title": [],
