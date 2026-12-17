@@ -90,7 +90,7 @@ def check_who_is_listed():
         {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'External identity', 'groups': '—'},
         {'user': 'admin', 'person': 'admin', 'grants': '0', 'signin': 'Local account', 'groups': '[{"type":"admins","status":"True","color":"default"}]'},
         {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'},
-        {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Local account', 'groups': 'Can only sign in'}])
+        {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Can only sign in', 'groups': '—'}])
     return f
 
 
@@ -390,7 +390,7 @@ def widget_doc(kind, name, out, extras=None):
 
 def check_unread_lists_are_said():
     """SET-3: a read the RESTAction could not make is said in one line above the Users table (the slot is empty when both
-    reads worked), and an account with a User CR but no group and no grant is flagged as one that can only sign in."""
+    reads worked), and an account with a User CR but no group and no grant is flagged, in its Sign-in cell, as one that can only sign in."""
     f = []
     cases = [('both read', {'basicUsers': USERS, 'grantBindings': GRANTS}, [], None),
              ('accounts denied', {'basicUsers': 'ERROR', 'grantBindings': GRANTS}, ['settings-users-unread'], 'app.settings.users.unread-accounts'),
@@ -406,7 +406,7 @@ def check_unread_lists_are_said():
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     doc = widget_doc('Table', RA, out)
     cells = {row[0]['stringValue'] if row[0]['valueKey'] == 'user' else None: {c['valueKey']: c for c in row} for row in doc['spec']['widgetData']['dataSource']}
-    flagged = [u for u, c in cells.items() if c['groups'].get('kind') == 'tag']
+    flagged = [u for u, c in cells.items() if c['signin'].get('stringValue') == 'Can only sign in']
     expect(f, 'accounts flagged as can-only-sign-in', flagged, ['s6-harness'])
     return f
 
@@ -546,13 +546,13 @@ def check_audit_trail_is_on_audit_page():
 
 def check_columns_have_floors_not_fixed_widths():
     """Fixed pixel widths (320/180/190, 690px together) pushed every column but User out of sight on a phone. A floor
-    (`minWidth`) keeps a column readable and lets the others flex."""
+    (`minWidth`), or a measured width (`sizeToContent`), keeps a column readable and lets the others flex."""
     f = []
     cols = CHART.get('Table', 'settings-users')['spec']['widgetData']['columns']
     fixed = [c['valueKey'] for c in cols if 'width' in c]
     if fixed:
         f.append(f'columns with a fixed width, which does not shrink on a phone: {fixed}')
-    low = [c['valueKey'] for c in cols if 'minWidth' not in c]
+    low = [c['valueKey'] for c in cols if 'minWidth' not in c and not c.get('sizeToContent')]
     if low:
         f.append(f'columns with no floor: {low}')
     total = sum(c.get('minWidth', 0) for c in cols)

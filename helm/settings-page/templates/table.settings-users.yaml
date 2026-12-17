@@ -119,15 +119,15 @@ spec:
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
-      minWidth: 90
+      sizeToContent: true
     - valueKey: signin
       title: Sign-in
       titleKey: app.settings.users-columns.signin
-      minWidth: 90
+      sizeToContent: true
     - valueKey: lastSignin
       title: Last sign-in
       titleKey: app.settings.users-columns.last-signin
-      minWidth: 110
+      sizeToContent: true
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants
@@ -269,10 +269,10 @@ spec:
           {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.username // "")},
           ({valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else (.username // "") end)} + (if (.displayName // "") != "" and .displayName != .username then {secondaryText: (.username // "")} else {} end)),
           (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"conditions",stringValue:([ .groups[] | {type: ., status: "True", color: "default"} ] | tojson)}
-           elif ((.source // "") | contains("User CR")) and ((.grants // 0) == 0)
-             then {valueKey:"groups",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
            else {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
           (if (.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
+           elif ((.source // "") | contains("User CR")) and ((.groups // [])|length) == 0 and ((.grants // 0) == 0)
+             then {valueKey:"signin",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
            elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
            elif (.signInMethod // "") == "ldap" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"LDAP",stringValueKey:"app.settings.users.signin-ldap"}
            elif (.signInMethod // "") == "sso" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"}
