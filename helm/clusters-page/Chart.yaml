@@ -23,7 +23,8 @@ annotations:
   # The Key fields this chart now carries (`<field>Key`, X2 step 3) are admitted by frontend-crds from 1.8.133; the CRDs are strict, so a
   # floor below it would let the apiserver prune them. Raised from >= 1.8.125; lint-pinned-crds checks the floor admits what the chart ships.
   # 1.8.218: the Form notices (`paragraphs`, `titleParams`) and `optionLabels` the shared cluster picker writes (frontend #1250, #1256); the CRD prunes them below it.
-  krateo.io/requires-frontend-crd: ">= 1.8.218"
+  # 1.8.219: the Steps item `who` / `whoKey` (frontend #1297) the register wizard names who acts with; the strict CRD refuses them below it.
+  krateo.io/requires-frontend-crd: ">= 1.8.219"
   # The frontend release that carries the catalog entries this chart names (its own app.clusters.* and the shared app.shared.target-health.* texts of the cluster picker).
   krateo.io/requires-frontend: ">= 1.8.218"
   krateo.io/requires-frontend-reason: "the cluster-picker notices (app.shared.target-health.notice-*, why-*) are first in the 1.8.218 catalog; 1.8.215 carries the Form notice `paragraphs` and `titleParams` (frontend #1250) that the shared cluster-picker notices use (the target-health helper, portal #973); the register page's reworded subtitle and cluster-name help are the catalog entries of 1.8.206; before it those show the old wording; the static on-screen text of this chart is named by catalog key (the app.clusters.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
