@@ -113,7 +113,8 @@ def record(name='blueprint-a', digest=DIGEST):
             'data': {'chart.url': URL, 'chart.version': '0.3.1', 'chart.digest': digest, 'registered.by': 'admin-a', 'registered.at': '2026-12-03T14:02:00Z', 'chart.by': 'admin-a', 'chart.at': '2026-12-03T14:02:00Z'}}
 
 
-OK = {'objects': [{'kind': 'ConfigMap'}], 'valuesSchema': {'type': 'object'}, 'digest': DIGEST}
+OK = {'metadata': {'name': 'blueprint-a', 'version': '0.3.1', 'annotations': {}}, 'values': {}, 'valuesSchema': {'type': 'object'}, 'sandboxValuesStatus': 'none', 'digest': DIGEST}   # what POST /inspect answers
+RENDERED = {'objects': [{'kind': 'ConfigMap'}], 'valuesSchema': {'type': 'object'}, 'digest': DIGEST}   # what POST /render answers
 
 
 def built_register(form, st, checked):
@@ -179,7 +180,14 @@ def main():
     check('resolve does not run when a record exists', jq(it, {'url': URL, 'version': '0.3.1', 'record': record()}), [])
     for label, d in (('not OCI', {'url': 'https://x/y', 'version': '1'}), ('no version', {'url': URL}), ('a version with a space', {'url': URL, 'version': '1 2'}), ('nothing', {})):
         check(f'resolve does not run: {label}', jq(it, d), [])
-    check('the render service is called by its shared endpoint, as a POST of the chart', (STAGES['resolve']['endpointRef']['name'], STAGES['resolve']['path'], STAGES['resolve']['verb']), ('blueprint-render-endpoint', '/render', 'POST'))
+    # app-with-repo 0.1.3: its inputs are the tenant's (required, no default). BEFORE: POST /render answered only this error, with no digest, so step 1 failed.
+    APP_URL, APP_RENDER_ERR = 'oci://registry.example.com/charts/app-with-repo', "values don't meet the specifications of the schema(s) in the following chart(s):\napp-with-repo:\n- at '/repository': missing properties 'org', 'name'\n"
+    fb = state({'url': APP_URL, 'version': '0.1.3'}, resolve={'error': APP_RENDER_ERR})
+    check('before: the render answer for a chart with required inputs fails step 1', (fb['state'], fb['failure']['detail'] != ''), ('failed', True))
+    # AFTER: POST /inspect names the chart without checking values.
+    fa = state({'url': APP_URL, 'version': '0.1.3'}, resolve={'metadata': {'name': 'app-with-repo', 'version': '0.1.3', 'annotations': {}}, 'values': {'repository': {}}, 'sandboxValuesStatus': 'present', 'digest': DIGEST})
+    check('after: the inspect answer for the same chart is resolved and pinned at its digest', (fa['state'], fa['pin']['digest']), ('resolved', DIGEST))
+    check('the render service is called by its shared endpoint, as a POST of the chart', (STAGES['resolve']['endpointRef']['name'], STAGES['resolve']['path'], STAGES['resolve']['verb']), ('blueprint-render-endpoint', '/inspect', 'POST'))
     check('resolve keeps going past a failure', STAGES['resolve'].get('continueOnError'), True)
     check('the payload names the chart', json.loads(jq(expr(STAGES['resolve']['payload']), {'url': URL, 'version': '0.3.1'})), {'chart': {'url': URL, 'version': '0.3.1'}})
     rit = STAGES['record']['dependsOn']['iterator']
@@ -245,13 +253,19 @@ def main():
     check('Register is offered only for a resolved chart and a caller with a username', (len(offered(rs)), offered(state({'url': URL, 'version': '0.3.1'}, resolve=OK, username='')), offered(state({}))), (1, [], []))
 
     # --- step 2, Validate: the pinned chart, rendered with its own defaults
-    def vstate(validate=None, validate_error=None, rec=None, step='validate', username='admin-a'):
-        return _vstate({'name': 'blueprint-a', 'step': step}, validate, validate_error, rec, username)
+    SBX_OK = {'sandboxValuesStatus': 'present', 'sandboxValues': {'repository': {'org': 'acme', 'name': 'demo'}}, 'digest': DIGEST}
 
-    def _vstate(d, validate, validate_error, rec, username):
+    def vstate(validate=None, validate_error=None, rec=None, step='validate', username='admin-a', inspect=SBX_OK, inspect_error=None):
+        return _vstate({'name': 'blueprint-a', 'step': step}, validate, validate_error, rec, username, inspect, inspect_error)
+
+    def _vstate(d, validate, validate_error, rec, username, inspect=SBX_OK, inspect_error=None):
         x = dict(d)
         x['username'] = username
         x['record'] = rec if rec is not None else record()
+        if inspect is not None:
+            x['validateInspect'] = inspect
+        if inspect_error is not None:
+            x['validateInspectError'] = inspect_error
         if validate is not None:
             x['validate'] = validate
         if validate_error is not None:
@@ -259,10 +273,16 @@ def main():
         return jq(RA['spec']['filter'], x)
 
     check('no step=validate: nothing is validated or asked', at(vstate(step=''), 'validation'), None)
-    it2 = STAGES['validate']['dependsOn']['iterator']
-    check('the pinned chart is rendered only for step=validate with a record', (jq(it2, {'step': 'validate', 'record': record()}), jq(it2, {'step': '', 'record': record()}), jq(it2, {'step': 'validate'})),
+    it1 = STAGES['validateInspect']['dependsOn']['iterator']
+    check('the pinned chart is looked at only for step=validate with a record', (jq(it1, {'step': 'validate', 'record': record()}), jq(it1, {'step': '', 'record': record()}), jq(it1, {'step': 'validate'})),
           ([{'url': URL, 'version': '0.3.1'}], [], []))
-    check('validate calls the render service as a POST of the pinned chart', (STAGES['validate']['endpointRef']['name'], STAGES['validate']['path'], STAGES['validate']['verb']), ('blueprint-render-endpoint', '/render', 'POST'))
+    check('validate inspects through the shared endpoint, as a POST of the pinned chart with no values', (STAGES['validateInspect']['endpointRef']['name'], STAGES['validateInspect']['path'], STAGES['validateInspect']['verb']), ('blueprint-render-endpoint', '/inspect', 'POST'))
+    it2 = STAGES['validate']['dependsOn']['iterator']
+    base = {'step': 'validate', 'record': record()}
+    check('the render takes the chart\'s own sandbox-values.yaml as its values', jq(it2, {**base, 'validateInspect': SBX_OK}), [{'url': URL, 'version': '0.3.1', 'values': SBX_OK['sandboxValues']}])
+    check('a chart with no sandbox file is rendered with no values (its defaults, as the Sandbox preflight reads it)', jq(it2, {**base, 'validateInspect': {'sandboxValuesStatus': 'none'}}), [{'url': URL, 'version': '0.3.1', 'values': {}}])
+    check('a sandbox file the Sandbox would refuse is not rendered, and a chart that was not inspected is not rendered', [jq(it2, {**base, 'validateInspect': {'sandboxValuesStatus': st}}) for st in ('oversize', 'not-yaml', 'not-a-map')] + [jq(it2, base), jq(it2, {**base, 'validateInspect': {'error': 'x', 'sandboxValuesStatus': 'present'}})], [[], [], [], [], []])
+    check('validate calls the render service as a POST of the pinned chart and the sandbox values', (STAGES['validate']['endpointRef']['name'], STAGES['validate']['path'], STAGES['validate']['verb'], STAGES['validate']['payload']), ('blueprint-render-endpoint', '/render', 'POST', '${ { chart: { url: .url, version: .version }, values: .values } | tojson }'))
     v = at(vstate(validate={**OK, 'objects': [{}, {}, {}]}), 'validation')
     check('valid: the service digest is the pin', (v['state'], [c['result'] for c in v['checks']], v['objects']), ('valid', ['Pass', 'Pass', 'Pass'], 3))
     v = at(vstate(validate={**OK, 'digest': 'sha256:' + 'ff' * 32}), 'validation')
@@ -271,6 +291,25 @@ def main():
     v = at(vstate(validate={'error': schema_err}), 'validation')
     check('values that break the schema: the errors one by one, the render itself passes', (v['state'], v['errors'], [c['result'] for c in v['checks']]),
           ('invalid', ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"], ['Not checked', 'Pass', '2 errors']))
+    # a blueprint whose inputs are the tenant's (app-with-repo 0.1.3 shape): required, no default
+    APP_ERR = "values don't meet the specifications of the schema(s) in the following chart(s):\napp-with-repo:\n- at '/repository': missing properties 'org', 'name'\n"
+    v = at(vstate(validate={'error': APP_ERR}, inspect={'sandboxValuesStatus': 'none', 'digest': DIGEST}), 'validation')
+    check('required inputs, no default and no sandbox-values.yaml: says the chart needs one (keyed alert), not "invalid values"', (v['state'], v['sandbox']['problem'], v['errors']), ('invalid', 'needed', ["at '/repository': missing properties 'org', 'name'"]))
+    check('...and the card shows that alert, not the schema result', [r['resourceRefId'] for r in jq(expr(DOCS[('Card', 'blueprint-onboard-validate')]), vstate(validate={'error': APP_ERR}, inspect={'sandboxValuesStatus': 'none', 'digest': DIGEST}))] if False else [r['resourceRefId'] for r in tpl(DOCS[('Card', 'blueprint-onboard-validate')], vstate(validate={'error': APP_ERR}, inspect={'sandboxValuesStatus': 'none', 'digest': DIGEST}), 'items')], ['blueprint-validate-sandbox', 'blueprint-validate-checks', 'blueprint-validate-again'])
+    v = at(vstate(validate={'error': APP_ERR}), 'validation')
+    check('the same failure WITH a sandbox file is an ordinary schema error: the file does not meet the schema', (v['state'], v['sandbox']['problem']), ('invalid', ''))
+    v = at(vstate(validate=RENDERED, inspect=SBX_OK), 'validation')
+    check('required inputs given by the sandbox file: valid', (v['state'], v['sandbox']['problem']), ('valid', ''))
+    for st in ('oversize', 'not-yaml', 'not-a-map'):
+        v = at(vstate(inspect={'sandboxValuesStatus': st, 'sandboxValuesDetail': 'd', 'digest': DIGEST}), 'validation')
+        check(f'a {st} sandbox file: invalid, said by the sandbox alert, nothing rendered', (v['state'], v['sandbox']['problem'], v['errors'][0].startswith('sandbox-values.yaml: ' + st)), ('invalid', st, True))
+    v = at(vstate(inspect={'error': 'oci://x: not found'}), 'validation')
+    check('the chart not inspectable: the error, never valid', (v['state'], v['errors']), ('invalid', ['oci://x: not found']))
+    v = at(vstate(inspect=None, inspect_error=[{'message': 'connection refused'}]), 'validation')
+    check('the service unreachable on the inspect is invalid too', v['state'], 'invalid')
+    sa = DOCS[('Alert', 'blueprint-validate-sandbox')]
+    check('the sandbox alert: a key per case, the literal for when the key is missing', ([tpl(sa, {'validation': {'sandbox': {'problem': p, 'detail': 'd'}}}, 'titleKey') for p in ('needed', 'oversize', 'not-yaml', 'not-a-map')], sa['spec']['widgetData']['title']),
+          (['app.blueprint-onboarding.validate.sandbox-needed-title', 'app.blueprint-onboarding.validate.sandbox-oversize-title', 'app.blueprint-onboarding.validate.sandbox-not-yaml-title', 'app.blueprint-onboarding.validate.sandbox-not-a-map-title'], 'The chart needs a sandbox-values.yaml'))
     tmpl_err = 'template: blueprint-a/templates/deployment.yaml:14:20: executing "blueprint-a/templates/deployment.yaml" at <.Values.image.tag>: nil pointer evaluating interface {}.tag'
     v = at(vstate(validate={'error': tmpl_err}), 'validation')
     check('a chart that does not render: the error verbatim, the schema not checked', (v['state'], v['errors'], [c['result'] for c in v['checks']]), ('invalid', [tmpl_err], ['Not checked', '1 error', 'Not checked']))

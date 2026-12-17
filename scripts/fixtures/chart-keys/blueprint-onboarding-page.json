@@ -88,6 +88,20 @@
     "Alert/blueprint-sandbox-result": {
       "title": "app.blueprint-onboarding.sandbox.title"
     },
+    "Alert/blueprint-validate-sandbox": {
+      "description": [
+        "app.blueprint-onboarding.validate.sandbox-needed",
+        "app.blueprint-onboarding.validate.sandbox-not-a-map",
+        "app.blueprint-onboarding.validate.sandbox-not-yaml",
+        "app.blueprint-onboarding.validate.sandbox-oversize"
+      ],
+      "title": [
+        "app.blueprint-onboarding.validate.sandbox-needed-title",
+        "app.blueprint-onboarding.validate.sandbox-not-a-map-title",
+        "app.blueprint-onboarding.validate.sandbox-not-yaml-title",
+        "app.blueprint-onboarding.validate.sandbox-oversize-title"
+      ]
+    },
     "Button/blueprint-approve-again": {
       "label": "app.blueprint-onboarding.approve.check-again"
     },

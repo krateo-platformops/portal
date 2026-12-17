@@ -265,7 +265,7 @@ def main():
         if values is not None:
             res['values'] = values
         if annotations is not None:
-            res['annotations'] = annotations
+            res['metadata'] = dict(res.get('metadata', {}), annotations=annotations)   # POST /inspect carries them under metadata
         res.update(extra or {})
         s = O.state({'url': O.URL, 'version': '0.3.1'}, resolve=res)
         data = O.built_register(regform, s, False)['data'] if s['state'] == 'resolved' else None

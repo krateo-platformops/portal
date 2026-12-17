@@ -126,13 +126,15 @@ def scan(program):
 
 AGO = re.compile(r'\bago\b', re.I)
 JUST_NOW = re.compile(r'\bjust now\b', re.I)
+# A catalog key is a name, not text a person reads: app.incidents.cards.opened-ago is not a formatted age.
+CATALOG_KEY = re.compile(r'^app(\.[a-z0-9][a-z0-9-]*)+$')
 TOKEN = re.compile(r'\{(?:ago|age|moment|date|until|from|count):[^}]*(?:\}|$)')
 
 
 def age_literals(literals):
     bad = []
     for lit in literals:
-        if lit == 'ago':
+        if lit == 'ago' or CATALOG_KEY.match(lit):
             continue
         text = TOKEN.sub('', lit)
         if AGO.search(text) or JUST_NOW.search(text):
