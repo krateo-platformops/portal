@@ -27,8 +27,8 @@ spec:
     {{/* The wait between two sends is the intake's own `resendIntervalSeconds`, read, not copied (a copied default would diverge when an install changes it).
          Absent or failed read: no client wait, and the intake's 429 with Retry-After still applies. */}}
     {{/* No `title`: the form sits inside the expired-link Result, whose title is the page's heading. A title here would take the brand frame's heading (a second h1 in the display face, with the installation line) under it. */}}
-    notice: "Check your spam folder, then ask for a new link. Your earlier link still works until you use one of them."
-    noticeKey: app.public.resend.notice
+    notice: "Check your spam folder for a newer link, or ask for a new one here."
+    noticeKey: app.public.resend.notice-expired
     noticeVariant: text
     footerNotice: "A confirmation link expires after a while."
     footerNoticeKey: app.public.resend.lifetime
