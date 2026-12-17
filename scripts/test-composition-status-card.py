@@ -123,8 +123,9 @@ def main():
     check('verdict paused, all there: "all" after the lead, "All" without one is the message\'s', verdict(PAUSED_OK, 'total', 'lead', 'hasSince'), (K + 'converged', {'total': 3, 'lead': 'paused', 'hasSince': 'no'}))
     check('verdict paused, some unread: nothing is "still converging"', verdict(PAUSED_PENDING, 'healthy', 'total', 'lead', 'since'), (K + 'ready', {'healthy': 2, 'total': 4, 'lead': 'paused', 'since': SINCE}))
     check('verdict missing, not paused', verdict(MISSING, 'missing', 'total', 'lead'), (K + 'missing', {'missing': 2, 'total': 2, 'lead': 'none'}))
-    check('verdict unknown health (CMP-7)', verdict(UNKNOWN, 'healthy', 'total', 'unjudged', 'lead', 'hasReason', 'reason'),
-          (K + 'unjudged', {'healthy': 0, 'total': 1, 'unjudged': 1, 'lead': 'unknown', 'hasReason': 'yes', 'reason': 'ZeroEvidence'}))
+    # The Ready reason code (ZeroEvidence) is not in the sentence: a code never reaches the person, and the card's next-step line says why.
+    check('verdict unknown health (CMP-7): the lead names no reason code', (verdict(UNKNOWN, 'healthy', 'total', 'unjudged', 'lead'), 'reason' in run(vparams, UNKNOWN), 'hasReason' in run(vparams, UNKNOWN)),
+          ((K + 'unjudged', {'healthy': 0, 'total': 1, 'unjudged': 1, 'lead': 'unknown'}), False, False))
     check('verdict: no readiness is neither healthy nor converging (CMP-6)', verdict(UNJUDGED, 'healthy', 'total', 'unjudged'), (K + 'unjudged', {'healthy': 5, 'total': 59, 'unjudged': 54}))
     check('verdict: some still converging and some with no readiness', verdict(dict(CONVERGING, noReadinessCount=1), 'healthy', 'total', 'moving', 'unjudged'),
           (K + 'moving', {'healthy': 2, 'total': 4, 'moving': 2, 'unjudged': 1}))

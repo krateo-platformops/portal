@@ -22,8 +22,6 @@ def verdictFigures: (.composition // {}) as $c
         | { total: $total, healthy: $healthy, missing: $missing, bad: $bad, moving: $moving, unjudged: $unjudged, lead: $lead,
             hasSince: (if $paused and (($c.pausedAt // "") != "") then "yes" else "no" end),
             since: (if $paused and (($c.pausedAt // "") != "") then ("{moment:" + ($c.pausedAt | tostring) + "}") else "" end),
-            hasReason: (if $lead == "unknown" and (($c.readyReason // "") != "") then "yes" else "no" end),
-            reason: (if $lead == "unknown" then ($c.readyReason // "") else "" end),
             converged: (.converged // false) };
       def verdictKey: verdictFigures as $f
         | if $f.total == 0 then "app.compositions.status.verdict-none"
