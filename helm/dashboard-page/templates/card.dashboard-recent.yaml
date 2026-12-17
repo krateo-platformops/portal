@@ -69,18 +69,19 @@ spec:
     size: small
     split: false
     itemTemplate:
-      ellipsis: true
-      primaryText: '{what}'
-      subPrimaryText: '{who}'
+      primaryText: '{description}'
+      secondaryText: '{who}'
       navigateTo: '{href}'
-    footer: ""
+    footer: All changes →
     footerNavigateTo: /audit?range=7d
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[0:5][] | { what: (.verb + " " + (if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)), who: ((if .user != "" then .user else "no user (controller)" end) + (if .namespace != "" then " · " + .namespace else "" end) + " · " + (.at[0:16] | sub("T"; " ")) + " UTC"), href: ("/audit?range=7d&auditOutcome=success" + (if .namespace != "" then "&auditNamespace=" + (.namespace | @uri) else "" end) + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri) + ((if .name != "" then .name else .resource end) | if . != "" then "&q=" + @uri else "" end)) } ] }'
-  - forPath: footer
-    expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "See all " + ((.total // 0) | tostring) + " in Audit →" else "" end }'
+    expression: '${ [ (.rows // [])[0:5][] | ((if .resource != "" then .resource elif .kind != "" then .kind else "—" end) + (if .name != "" then "/" + .name else "" end)) as $target | { description: ((if .user != "" then .user else "controller" end) + " " + .verb + " " + $target), descriptionKey: "app.dashboard.recent.change", descriptionParams: { actor: (if .user != "" then "user" else "controller" end), user: .user, verb: (.verb | ascii_downcase), target: $target }, who: ((if .namespace != "" then .namespace + " · " else "" end) + (if .at != "" then "{moment:" + (.at | sub(" "; "T")) + "Z}" else "" end)), href: ("/audit?range=7d&auditOutcome=success" + (if .namespace != "" then "&auditNamespace=" + (.namespace | @uri) else "" end) + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri) + ((if .name != "" then .name else .resource end) | if . != "" then "&q=" + @uri else "" end)) } ] }'
+  - forPath: footerKey
+    expression: '${ if (.total // 0) > ([((.rows // []) | length), 5] | min) then "app.dashboard.recent.footer-count" else "app.dashboard.recent.footer-all" end }'
+  - forPath: footerParams
+    expression: '${ { count: (.total // 0) } }'
   - forPath: footerNavigateTo
     expression: '${ .auditHref // "/audit?range=7d" }'
   resourcesRefs:

@@ -158,6 +158,77 @@ def check_username_is_a_dns_label():
     return f
 
 
+def check_admins_group_asks_a_second_confirmation():
+    """Choosing the admins group submits through `submit-admin`, the same two writes behind a confirmation
+    that states the consequence; every other option keeps `submit`, which carries no confirmation."""
+    f = []
+    w = form_for(bindings_of(CRB_BOUND))['spec']['widgetData']
+    options = w['schema']['properties']['group']['enum']
+    admins = [o for o in options if o == 'admins']
+    expect(f, 'the enum holds bare group names', options, ['none', 'devs', 'admins'])
+    ol = {o['name']: o['options'] for o in w['optionLabels']}['group']
+    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-'), 'demo' in o['label'] + w['schema']['properties']['group']['description']) for o in ol],
+           [(v, True, True, False) for v in options])
+    sel = w['submitActionSelector']
+    expect(f, 'selector reads the group field', (sel['field'], sel['default']), ('group', 'submit'))
+    expect(f, 'only the admins option is routed away', sel['map'], {admins[0]: 'submit-admin'})
+    acts = {a['id']: a for a in w['actions']['rest']}
+    expect(f, 'both actions exist', sorted(acts), ['submit', 'submit-admin'])
+    expect(f, 'the ordinary one asks nothing extra', 'confirmation' in acts['submit'], False)
+    conf = acts['submit-admin'].get('confirmation') or {}
+    expect(f, 'the admin one is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    expect(f, 'it states the consequence', 'cluster-admin' in conf.get('message', ''), True)
+    expect(f, 'both write the same things', acts['submit']['ops'], acts['submit-admin']['ops'])
+    expect(f, 'and both refs exist', sorted(o['resourceRefId'] for o in acts['submit-admin']['ops']), ['create-secret', 'create-user'])
+    return f
+
+
+CRB_BOUND = [{'metadata': {'name': 'x'}, 'roleRef': {'kind': 'ClusterRole', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'User', 'name': 'admin'}, {'kind': 'Group', 'name': 'admins'}]}]
+CRB_OTHER = [{'metadata': {'name': 'a'}, 'roleRef': {'kind': 'ClusterRole', 'name': 'view'}, 'subjects': [{'kind': 'Group', 'name': 'admins'}]},
+             {'metadata': {'name': 'b'}, 'roleRef': {'kind': 'ClusterRole', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'Group', 'name': 'devs'}, {'kind': 'User', 'name': 'admins'}]},
+             {'metadata': {'name': 'c'}, 'roleRef': {'kind': 'Role', 'name': 'cluster-admin'}, 'subjects': [{'kind': 'Group', 'name': 'admins'}]}]
+ADMINS_RA = 'settings-admins-binding'
+
+
+def bindings_of(items):
+    return tbi.resolve(CHART, ADMINS_RA, {'bindings': {'items': items}}, {})
+
+
+def form_for(out):
+    return tbi.resolved_widget(CHART, 'Form', 'settings-user-create', out, {}, 'settings-user-create (admins binding)')
+
+
+def check_admins_words_follow_the_cluster():
+    """What the admins group means is READ from the cluster: bound to ClusterRole cluster-admin (today's words), not bound (what the
+    platform grants it: the page says only that it is not full administrator, never what it can read) or could not be read
+    (neutral). The dialog, the Group help and the option label all follow; the decision is on roleRef and a Group subject, not on a name."""
+    f = []
+    unread = tbi.resolve(CHART, ADMINS_RA, {'bindingsError': {'code': 403}}, {})
+    odd = tbi.resolve(CHART, ADMINS_RA, {'bindings': {'items': 'nope'}}, {})
+    cases = (('bound', bindings_of(CRB_BOUND)), ('notBound', bindings_of(CRB_OTHER)), ('notBound', bindings_of([])), ('unread', unread), ('unread', odd))
+    expect(f, 'the state from the bindings: bound; not bound (wrong role, wrong subject, a Role); empty list; denied; odd shape', [c[1]['state'] for c in cases],
+           ['bound', 'notBound', 'notBound', 'unread', 'unread'])
+    want = {
+        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Administrator (admins)',
+                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description'),
+        'notBound': ('Make this person an administrator?', 'On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group.',
+                     'Administrator (admins)', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
+                     'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description-scoped'),
+        'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'Administrator (admins)', 'app.settings.user-create.admin-confirm-title-platform',
+                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description-unknown')}
+    for state, out in (cases[0], cases[1], cases[3]):
+        w = form_for(out)['spec']['widgetData']
+        c = {a['id']: a for a in w['actions']['rest']}['submit-admin']['confirmation']
+        opt = {o['name']: o['options'] for o in w['optionLabels']}['group'][2]
+        g = w['schema']['properties']['group']
+        t, m, o, tk, mk, ok, hk = want[state]
+        expect(f, f'{state}: the dialog title, message and keys', (c['title'], m in c['message'], c['titleKey'], c['messageKey']), (t, True, tk, mk))
+        expect(f, f'{state}: the option reads the same in every state (the qualifier is in the help and the dialog)', (opt['label'], opt['labelKey']), (o, ok))
+        expect(f, f'{state}: the Group help follows, and claims cluster-admin only when bound', (g['descriptionKey'], ('cluster-admin' in g['description'])), (hk, state == 'bound'))
+        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster' in o), (state == 'bound', False))
+    return f
+
+
 # The retired panel: its Card, its Table and the RESTAction both were named after.
 RETIRED = ('settings-audit-log-card', 'audit-log', 'settings-audit-log')
 LINK = 'settings-audit-trail-link'
@@ -174,7 +245,10 @@ def check_audit_trail_is_on_audit_page():
     expect(f, 'settings objects that read AuditRecords or name the retired panel',
            sorted(f"{d['kind']}/{d['metadata']['name']}" for d in mine
                   if 'auditrecords' in json.dumps(d) or 'audit.krateo.io' in json.dumps(d)
-                  or any(f'"{n}"' in json.dumps(d) for n in RETIRED)), [])
+                  or any(f'"{n}"' in json.dumps(d) for n in RETIRED)),
+           # Form/access-grant is the one allowed name: its operator and editor presets GRANT `get` and `list` on auditrecords (the dashboard's Recent
+           # changes for a person who owns compositions reads the audit trail of their namespaces). It grants a read to someone else; it reads nothing.
+           ['Form/access-grant'])
     # The page is the header over the tabs; the Users tab is today's content, unchanged: the Users panel,
     # then the audit link.
     expect(f, 'the page stacks the header, then the tabs',
@@ -219,7 +293,8 @@ def check_columns_have_floors_not_fixed_widths():
 
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
-          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page]
+          check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
+          check_admins_words_follow_the_cluster]
 
 
 def main():

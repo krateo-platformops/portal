@@ -19,9 +19,6 @@
       "app.compositions.upgrade.error-failed",
       "app.compositions.upgrade.error-forbidden"
     ],
-    "Card/card-composition-detail-status items": [
-      "app.compositions.install-retry.line"
-    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -32,12 +29,6 @@
       "app.compositions.status.why-failed",
       "app.compositions.status.why-missing",
       "app.compositions.status.why-pending"
-    ],
-    "Markdown/composition-detail-install-error markdown": [
-      "app.compositions.install-retry.line"
-    ],
-    "Markdown/composition-detail-ready-failure markdown": [
-      "app.compositions.install-retry.line"
     ],
     "PageHeader/composition-detail-page-header tags": [
       "app.compositions.pill.created-by",
@@ -53,14 +44,11 @@
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready"
     ],
-    "Paragraph/composition-detail-install-retry textParams": [
-      "app.compositions.install-retry.line"
-    ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
     "RESTAction/composition-detail": [
-      "app.compositions.install-retry.line",
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -89,7 +77,7 @@
       "app.compositions.rollout.upgrading"
     ],
     "RESTAction/composition-resources": [
-      "app.compositions.install-retry.line",
+      "app.compositions.failure.retried",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -340,7 +328,7 @@
     },
     "Paragraph/composition-detail-install-retry": {
       "text": [
-        "app.compositions.install-retry.line"
+        "app.compositions.failure.retried"
       ]
     },
     "Paragraph/composition-detail-relations-empty": {
