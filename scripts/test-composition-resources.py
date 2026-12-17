@@ -214,7 +214,7 @@ PRESENCE_CASES = [
     ('a legacy extensions kind', 'ingresses', 'extensions', '', 'healthy', 'Healthy', 100),
 ]
 
-# A CRD child: readiness is Established/NamesAccepted, never Ready (krateo-057 authn-crd showed
+# A CRD child: readiness is Established/NamesAccepted, never Ready (the demo cluster authn-crd showed
 # "pending" forever). The arms are core-provider#473's crdReady, so portal and composition agree.
 CRD = '/apis/apiextensions.k8s.io/v1/customresourcedefinitions/c'
 CRD_CASES = [
@@ -555,7 +555,7 @@ check('stateLabel is passed through, not re-cased', 'ascii_upcase' in expr, Fals
 # dispatchViaInformer), so a fixture object here carries neither, as such an object would.
 #
 # It used to join on the COMPOSITION's namespace. A page chart's composition lives in krateo-system
-# and its widgets in the page's own namespace, so on krateo-057 alerts-page read 44 of its 45
+# and its widgets in the page's own namespace, so on the demo cluster alerts-page read 44 of its 45
 # children "Pending" although every one was fetched; portal's 17 demo-system Roles/RoleBindings the
 # same. The cases above could not see it: their one child sits in the composition's namespace.
 # So these children do NOT, and each carries a condition that makes a joined row distinguishable

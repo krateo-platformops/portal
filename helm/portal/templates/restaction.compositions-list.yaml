@@ -93,7 +93,7 @@ spec:
   {{/* AN UNRECOGNISED Ready=Unknown WHOSE RECONCILE FAILS IS FAILED (decided 2026-11-14). Synced=False */}}
   {{/* is the reconcile's own verdict, so Ready=Unknown with any reason other than ZeroEvidence,        */}}
   {{/* together with Synced=False, is `failed`, not `pending`. alerts-page on                          */}}
-  {{/* krateo-057 read Unknown/ObserveFailed + Synced=False/ReconcileError and showed as pending, as if */}}
+  {{/* The demo cluster read Unknown/ObserveFailed + Synced=False/ReconcileError and showed as pending, as if */}}
   {{/* converging. With Synced True or absent it stays pending (a first observe in flight). The       */}}
   {{/* Dashboard inbox (cclass) and the composition header pill apply the same rule.                    */}}
   {{/* ZeroEvidence is `unknown` there (decided 2026-11-24): not a defect to point at, and not       */}}

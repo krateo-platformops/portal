@@ -91,7 +91,7 @@ spec:
         disabledReasonKey: app.settings.users.cannot-delete
     columns:
     {{/* Column widths (portal UX review, Settings: "the nested users table's header is truncated").
-         Measured on 057 at 1512px: nothing was clipped, but under fitContent the User column took
+         Measured on the demo cluster at 1512px: nothing was clipped, but under fitContent the User column took
          970px and Groups / Managed grants / Source were squeezed to ~70px at the far right, with
          "MANAGED GRANTS" wrapped onto two lines. Decision: natural widths, User capped. So User is
          capped, Groups and Managed grants are wide enough for their titles on one line, and Source
