@@ -300,7 +300,7 @@ def main():
     check('steps: a finished check states what held', ('awaited' in its[4]['descriptionParams'], its[4]['descriptionParams']['awaited']), (True, 'no'))
     check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)
     pr = lambda i, *ks: [its[i]['descriptionParams'][k] for k in ks]
-    check('steps: every description is keyed, with its parts as parameters', set(i['descriptionKey'] for i in its), {'app.dashboard.guide-steps.description'})
+    check('steps: every description is keyed, with its parts as parameters', set(i['descriptionKey'] for i in its), {'app.dashboard.guide-steps.description-reason'})
     check('steps: an access step names its verb, resource and namespace', (pr(1, 'note', 'from', 'verb', 'resource', 'namespace')), ['checked', 'access', 'get', 'selfservicekrateoes', 'tenant-a'])
     check('steps: an object step names the object', pr(4, 'note', 'from', 'object'), ['checked', 'object', 'SelfserviceKrateo krateo-a in tenant-a'])
     check('steps: a converging reason is a part, not a sentence', pr(5, 'rf', 'reason', 'hasMessage', 'message'), ['converging', 'Creating', 'yes', 'creating the helm release'])
@@ -336,8 +336,8 @@ def main():
     check('steps: with no translated reason the written one is sent for both', (nit[7]['descriptionParams']['why'], nit[7]['descriptionParams']['why_it']), (GUIDE['steps'][7]['doneWhen']['reason'],) * 2)
     check('steps: a step with no reason sends none', (nit[0]['descriptionParams']['why'], nit[0]['descriptionParams']['why_it']), ('', ''))
     check('steps: another language or a malformed translation is ignored', (tit[3]['titleParams'], tit[3]['descriptionParams']['text_it']), ({'text': GUIDE['steps'][3]['title'], 'text_it': GUIDE['steps'][3]['title']}, GUIDE['steps'][3]['description']))
-    check('steps: a keyed description is not used yet (the chart sentences share the one description line; it needs the widget\'s second line)', [i['descriptionKey'] for i in kit], ['app.dashboard.guide-steps.description'] * 8)
-    check('steps: an unkeyed step keeps the chart message and its written text', (its[1]['descriptionKey'], its[1]['descriptionParams']['text']), ('app.dashboard.guide-steps.description', GUIDE['steps'][1]['description']))
+    check('steps: a keyed description is not used yet (the chart sentences share the one description line; it needs the widget\'s second line)', [i['descriptionKey'] for i in kit], ['app.dashboard.guide-steps.description-reason'] * 8)
+    check('steps: an unkeyed step keeps the chart message and its written text', (its[1]['descriptionKey'], its[1]['descriptionParams']['text']), ('app.dashboard.guide-steps.description-reason', GUIDE['steps'][1]['description']))
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
     its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
     check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'Now: not ready (install failing): helm install failed: timed out' in its[5]['description']), ('error', True))
