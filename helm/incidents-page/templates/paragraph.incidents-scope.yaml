@@ -1,0 +1,25 @@
+{{/* The line under the page header that says whose incidents these are: the namespace the caller reads, or how many
+     they read. It is drawn only when the list was read (flex.page-incidents places it from `scope.kind`). The list itself
+     is every namespace the caller may read (incidents-list, a userAccessFilter), so this line is what makes that visible. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-scope
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Showing the incidents in the namespaces you can read.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ { "one": "app.incidents.scope.one", "many": "app.incidents.scope.many" }[.scope.kind // ""] // "" }'
+  - forPath: textParams
+    expression: '${ { namespace: (.scope.namespace // ""), count: (.scope.count // 0) } }'
+  resourcesRefs:
+    items: []

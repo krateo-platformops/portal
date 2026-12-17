@@ -293,6 +293,12 @@
     "Paragraph/alerts-range-label": {
       "text": "app.alerts.toolbar.range-label"
     },
+    "Paragraph/alerts-scope": {
+      "text": [
+        "app.alerts.scope.many",
+        "app.alerts.scope.one"
+      ]
+    },
     "Segmented/alerts-range": {
       "ariaLabel": "app.alerts.toolbar.range-aria"
     },

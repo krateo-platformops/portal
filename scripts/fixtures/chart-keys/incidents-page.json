@@ -333,6 +333,12 @@
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
     },
+    "Paragraph/incidents-scope": {
+      "text": [
+        "app.incidents.scope.many",
+        "app.incidents.scope.one"
+      ]
+    },
     "Segmented/incidents-range": {
       "ariaLabel": "app.incidents.toolbar.range-aria"
     },

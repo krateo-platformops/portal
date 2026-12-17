@@ -119,10 +119,14 @@ def check_incidents_read():
     f = []
     step = [s for s in CH.get('RESTAction', 'obs-alerts')['spec']['api'] if s['name'] == 'incidents'][0]
     kept = tbi.jq(step['filter'], {'incidents': {'items': INCIDENTS[:1]}})
-    expect(f, 'the incidents stage keeps the alert, the state and the trigger time only', kept,
-           [{'alert': 'probe', 'state': 'Open', 'at': INCIDENTS[0]['spec']['triggeredAt']}])
-    expect(f, 'read as the caller (no userAccessFilter), failures carried', ('userAccessFilter' in step, step.get('continueOnError'), step.get('errorKey')),
-           (False, True, 'incidentsError'))
+    expect(f, 'the incidents stage keeps the alert, its namespace, the state and the trigger time only', kept,
+           [{'alert': 'probe', 'ns': 'krateo-system', 'state': 'Open', 'at': INCIDENTS[0]['spec']['triggeredAt']}])
+    expect(f, 'every namespace the caller may read (the cluster-wide list under a userAccessFilter), failures carried',
+           (step['path'], step.get('userAccessFilter'), step.get('continueOnError'), step.get('errorKey')),
+           ('/apis/observability.krateo.io/v1alpha1/incidents', {'verb': 'list', 'group': 'observability.krateo.io', 'resource': 'incidents', 'namespaceFrom': '.metadata.namespace'}, True, 'incidentsError'))
+    astep = [s for s in CH.get('RESTAction', 'obs-alerts')['spec']['api'] if s['name'] == 'alerts'][0]
+    expect(f, 'the alerts the same: no namespace in the path', (astep['path'], astep.get('userAccessFilter')),
+           ('/apis/observability.krateo.io/v1alpha1/alerts', {'verb': 'list', 'group': 'observability.krateo.io', 'resource': 'alerts', 'namespaceFrom': '.metadata.namespace'}))
     out = resolve({'status': 'all'})
     open_by = {r['routeName']: r['openIncidents'] for r in out['rows']}
     expect(f, 'unresolved incidents per alert: Resolved and Closed do not count', {k: v for k, v in open_by.items() if v},
@@ -239,7 +243,7 @@ def check_search():
 def check_layout():
     f = []
     out = resolve({})
-    expect(f, 'the page: the alerts directly under the figures, the charts below them', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card', 'alerts-charts'])
+    expect(f, 'the page: the alerts directly under the figures, the charts below them', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-scope', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card', 'alerts-charts'])
     expect(f, 'the header: Ask, drafts, New alert', items('PageHeader', 'alerts-page-header', out), ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
     # A failed read: the header and the one card that says so; no figures, no time range, no charts, no New alert.
     unread = tbi.jq(CH.get('RESTAction', 'obs-alerts')['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
@@ -420,7 +424,38 @@ def check_tile_routes():
     return f
 
 
-CHECKS = [check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
+
+def in_ns(obj, ns):
+    return dict(obj, metadata=dict(obj['metadata'], namespace=ns))
+
+
+def check_tenant_and_admin_namespaces():
+    f = []
+    a_alerts = [in_ns(alert('probe', 'ALERT'), 'team-a')]
+    b_alerts = [in_ns(alert('probe', 'ALERT'), 'team-b'), in_ns(alert('b-only', 'ALERT'), 'team-b')]
+    a_inc = [in_ns(incident('a1', 'probe', 'Open'), 'team-a')]
+    b_inc = [in_ns(incident('b1', 'probe', 'Open'), 'team-b'), in_ns(incident('b2', 'probe', 'Open'), 'team-b'), in_ns(incident('b3', 'b-only', 'Open'), 'team-b')]
+    keep = lambda items, ns: [i for i in items if i['metadata']['namespace'] in ns]   # what the userAccessFilter does
+    tenant = resolve({'status': 'all'}, alerts=keep(a_alerts + b_alerts, {'team-a'}), incidents=keep(a_inc + b_inc, {'team-a'}))
+    expect(f, 'a tenant: only its own alert, with its own one open incident', [(r['routeNs'], r['routeName'], r['openIncidents']) for r in tenant['rows']], [('team-a', 'probe', 1)])
+    expect(f, 'a tenant: the incident trend counts its own incident only', sum(p['v'] for p in tenant['incidentTrend']), 1)
+    expect(f, 'a tenant: no other namespace anywhere in the output', 'team-b' in repr(tenant), False)
+    admin = resolve({'status': 'all'}, alerts=a_alerts + b_alerts, incidents=a_inc + b_inc)
+    expect(f, 'an administrator: every namespace; the same alert name in two namespaces keeps its own incidents',
+           sorted((r['routeNs'], r['routeName'], r['openIncidents']) for r in admin['rows']), [('team-a', 'probe', 1), ('team-b', 'b-only', 1), ('team-b', 'probe', 2)])
+    expect(f, 'Most incidents: per namespace and alert, linked to its own alert', [(t['name'], t['count'], t['href']) for t in admin['topIncidents']][:3],
+           [('Probe', '2', '/alerts/team-b/probe'), ('Probe', '1', '/alerts/team-a/probe'), ('B Only', '1', '/alerts/team-b/b-only')])
+    expect(f, 'a tenant: the page names its namespace (a catalog message) and the card carries no namespace tag',
+           (tenant['scope'], w('Paragraph', 'alerts-scope', tenant)['textKey'], w('Paragraph', 'alerts-scope', tenant)['textParams'], w('Listy', 'alerts-cards', tenant)['dataSource'][0]['typeTag']),
+           ({'kind': 'one', 'namespace': 'team-a', 'count': 1}, 'app.alerts.scope.one', {'namespace': 'team-a', 'count': 1}, 'Logs'))
+    expect(f, 'an administrator: several namespaces are counted, and each card names its own',
+           (admin['scope'], sorted(c['typeTag'] for c in w('Listy', 'alerts-cards', admin)['dataSource'])), ({'kind': 'many', 'namespace': '', 'count': 2}, ['Logs · team-a', 'Logs · team-b', 'Logs · team-b']))
+    # the control: without the filter a tenant's page would hold the other namespace's alerts
+    leak = resolve({'status': 'all'}, alerts=a_alerts + b_alerts, incidents=a_inc + b_inc)
+    expect(f, 'control: unfiltered, the other namespace is there', any(r['routeNs'] == 'team-b' for r in leak['rows']), True)
+    return f
+
+CHECKS = [check_tenant_and_admin_namespaces, check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
 
 
 def main():
