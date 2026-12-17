@@ -31,6 +31,6 @@ spec:
        then "bound" else "notBound" end) as $state
     | { state: $state,
         titleKey: ({ bound: "app.settings.user-create.admin-confirm-title" }[$state] // "app.settings.user-create.admin-confirm-title-platform"),
-        dialogKey: ({ bound: "app.settings.user-create.admin-confirm-message", notBound: "app.settings.user-create.admin-confirm-message-scoped" }[$state] // "app.settings.user-create.admin-confirm-message-unknown"),
+        dialogKey: ({ bound: "app.settings.user-create.admin-confirm-body", notBound: "app.settings.user-create.admin-confirm-body-scoped" }[$state] // "app.settings.user-create.admin-confirm-body-unknown"),
         helpKey: ({ bound: "app.settings.user-fields.group-description", notBound: "app.settings.user-fields.group-description-scoped" }[$state] // "app.settings.user-fields.group-description-unknown")
     }
