@@ -109,6 +109,6 @@ def compositionFailure: . as $o | ($o | readyCondition) as $c
     ($c | compositionReasonAction // {}) as $act
     | ($o | installRetried) as $r
     | { sentence: (($act.action // "") | tostring), message: ($o | readyFailureLine), reason: ($c.reason // ""),
-        retries: (if $r == null then null else {count: $r.count, line: ($o | installRetryLine)} end),
+        retries: (if $r == null then null else {count: $r.count, line: ($o | installRetryLine), lineKey: "app.compositions.failure.retried", lineParams: ($o | installRetryParts)} end),
         lastError: (if ($o | installErrorLine) == "" then "" else (($o.status.installFailures.lastError // "") | tostring) end) } end;
 {{- end -}}
