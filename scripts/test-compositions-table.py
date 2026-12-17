@@ -418,6 +418,9 @@ _with = jq(_cols_expr, {'filtered': [{'coverage': ''}, {'coverage': '3/5'}]})
 check('no row has a coverage reading: the column is not drawn', _keys(_without), [k for k in columns if k != 'coverage'])
 check('one row has a coverage reading: the column is drawn, in its place', _keys(_with), columns)
 check('the computed columns are the static ones, sizes included', _with, _static)
+# Which one, and is it healthy: the same order kubectl prints (NAME, then STATUS). Status is the second column with and without Coverage, so at a
+# phone's width the pills are in the first view of the in-card scroll.
+check('Status is the second column, Name the first, with and without Coverage', [_keys(_without)[:2], _keys(_with)[:2], columns[:2]], [['name', 'status']] * 3)
 check('Namespace, Coverage and Created hold their widest (Italian) header and sort icon: the headers always read whole, the cells give way',
       {c['valueKey']: c.get('minWidth') for c in _static if c['valueKey'] in ('ns', 'coverage', 'age')}, {'ns': 96, 'coverage': 96, 'age': 100})
 
