@@ -314,6 +314,7 @@ def main():
     # The operator's own languages: `translations.it` beside the default text. The viewer's catalog picks the parameter (en.json {en}, it.json {it}).
     git = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
     check("steps: acmp's own guide carries its Italian on every step, sent beside the written text", [(i['titleParams']['text'] != i['titleParams']['text_it'] and i['descriptionParams']['text'] != i['descriptionParams']['text_it']) for i in git], [True] * 8)
+    check("steps: acmp's own child step sends its Italian reason beside the written one", (git[7]['descriptionParams']['why'], git[7]['descriptionParams']['why_it']), ("child cluster; can't be checked from the parent", 'cluster figlio; non si può verificare dal cluster padre'))
     # acmp's guide now ships translations.it on every step; the untranslated cases use a copy without them.
     ng = json.loads(json.dumps(GUIDE))
     for st in ng['steps']: st.pop('translations', None)

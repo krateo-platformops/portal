@@ -201,7 +201,8 @@
       "translations": {
         "it": {
           "title": "Aggiungi un blueprint",
-          "description": "Installa un blueprint dal catalogo del tuo Krateo. Oggi il catalogo offre OpenStack."
+          "description": "Installa un blueprint dal catalogo del tuo Krateo. Oggi il catalogo offre OpenStack.",
+          "reason": "cluster figlio; non si può verificare dal cluster padre"
         }
       }
     }
