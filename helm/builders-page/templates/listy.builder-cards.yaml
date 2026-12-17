@@ -57,6 +57,7 @@ spec:
           icon: fa-trash
       {{- else }}
       cardCta: '{cta}'
+      cardCtaKeyField: ctaKey
       {{- end }}
       {{- /* The state's colour, sent with the row (builders.stateColors). */}}
       color:

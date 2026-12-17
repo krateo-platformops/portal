@@ -128,7 +128,14 @@
           "app.observability.recon-tile.overdue-some",
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
-          "app.observability.recon-tile.traces-unread"
+          "app.observability.recon-tile.traces-unread",
+          "app.shared.composition-state.degraded",
+          "app.shared.composition-state.drift",
+          "app.shared.composition-state.failed",
+          "app.shared.composition-state.healthy",
+          "app.shared.composition-state.paused",
+          "app.shared.composition-state.pending",
+          "app.shared.composition-state.unknown"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -728,7 +735,14 @@
           "app.observability.recon-tile.overdue-some",
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
-          "app.observability.recon-tile.traces-unread"
+          "app.observability.recon-tile.traces-unread",
+          "app.shared.composition-state.degraded",
+          "app.shared.composition-state.drift",
+          "app.shared.composition-state.failed",
+          "app.shared.composition-state.healthy",
+          "app.shared.composition-state.paused",
+          "app.shared.composition-state.pending",
+          "app.shared.composition-state.unknown"
         ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
@@ -1426,5 +1440,8 @@
         "observabilityConsoleUrl": "https://observability.example"
       }
     }
+  ],
+  "sharedPrefixes": [
+    "app.shared."
   ]
 }
