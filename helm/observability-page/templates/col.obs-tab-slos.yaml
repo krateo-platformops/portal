@@ -15,6 +15,7 @@ spec:
     - paragraphs
     - cards
     - rows
+    - cols
     - collapses
     - buttons
     items:
@@ -23,14 +24,10 @@ spec:
     - resourceRefId: obs-slo-hyperdx-link
 {{- end }}
     - resourceRefId: obs-slo-window
-    - resourceRefId: obs-slo-note
     - resourceRefId: obs-slo-avail-card
     - resourceRefId: obs-slo-latency-card
     - resourceRefId: obs-slo-trend-head
-    - resourceRefId: obs-slo-trend-note
-    - resourceRefId: obs-slo-ui-p95-card
-    - resourceRefId: obs-slo-trend-api
-    - resourceRefId: obs-slo-trend-widgets
+    - resourceRefId: obs-slo-trends
     - resourceRefId: obs-slo-diagnostics
   resourcesRefs:
     items:
@@ -54,12 +51,6 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: obs-slo-note
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-slo-note
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
     - id: obs-slo-avail-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-slo-avail-card
@@ -72,35 +63,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
+    - id: obs-slo-trends
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-trends
+      namespace: {{ $.Values.namespace }}
+      resource: cols
+      verb: GET
     - id: obs-slo-trend-head
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-slo-trend-head
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
-      verb: GET
-    - id: obs-slo-trend-note
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-slo-trend-note
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: obs-slo-ui-p95-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-slo-ui-p95-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: obs-slo-trend-api
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-slo-trend-api
-      namespace: {{ $.Values.namespace }}
-      resource: rows
-      verb: GET
-    - id: obs-slo-trend-widgets
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-slo-trend-widgets
-      namespace: {{ $.Values.namespace }}
-      resource: rows
       verb: GET
     - id: obs-slo-diagnostics
       apiVersion: widgets.templates.krateo.io/v1beta1

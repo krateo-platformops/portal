@@ -1,0 +1,61 @@
+{{/* Related resources — the composition's composed children (its managed resources), WITH live reconcile state. */}}
+{{/* Fed by the composition-resources RA (which fetches each managed resource and derives Ready×Synced / Available / */}}
+{{/* ready-by-presence → state). A Table of real columns (Kind, Name, Status): the old list put the name at the far left and */}}
+{{/* the state tag at the far right of a 1208px row, and three short rows were most of the card empty (decided 2026-12-16). */}}
+{{/* Honest: rows ARE the real .status.managed children, state IS the live object's condition read — no ownerReferences */}}
+{{/* (those point at the parent, usually empty). A healthy resource's Status cell is empty (exception-only: thirteen */}}
+{{/* "Healthy" tags say what no tag says better); anything else is a filled Tag in the status-pill colours, its text the */}}
+{{/* single PascalCase Kubernetes token the RA took from the object (K8s-native vocabulary rule), or a catalog key where the word is this chart's own. */}}
+{{/* A row whose resource has a first-class page (a composition child, or any readable kind via /resources) opens it; a row */}}
+{{/* the caller cannot read (navHref "") stays inert (Table.buildRowPath treats "" as no route). */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: table-composition-detail-relations
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    exportable: false
+    allowedResources: []
+    bordered: false
+    size: small
+    rowNavigateTo: '{route}'
+    columns:
+      - valueKey: kind
+        title: Kind
+        titleKey: app.compositions.table.column-kind
+      - valueKey: name
+        title: Name
+        titleKey: app.compositions.table.column-name
+      - valueKey: state
+        title: Status
+        titleKey: app.compositions.status.title
+    dataSource: []
+  widgetDataTemplate:
+    {{/* THE ORDER: what needs a person first (failed, drifted), then what is still coming up, then the healthy rows, and last the kinds that have no state of their own
+         (the sort is stable, so each group keeps the composition's own order). */}}
+    {{/* THE STATUS COLUMN IS DRAWN ONLY WHEN SOME ROW HAS SOMETHING TO SAY: a healthy resource's cell is empty (exception-only), so a table of healthy
+         resources would carry a column of dashes. */}}
+    - forPath: columns
+      expression: '${ [ {valueKey: "kind", title: "Kind", titleKey: "app.compositions.table.column-kind"}, {valueKey: "name", title: "Name", titleKey: "app.compositions.table.column-name"} ] + (if any((.resources // [])[]; .state != "healthy") then [ {valueKey: "state", title: "Status", titleKey: "app.compositions.status.title"} ] else [] end) }'
+    - forPath: dataSource
+      {{/* THE TONE MAP IS THE DECOUPLING, and it must list EVERY state the RA can emit. There is deliberately no fallback: a state
+           absent from it yields a null colour, which the Table refuses, so the gap is loud and scripts/test-composition-resources.py
+           asserts the map covers every state the RA emits (a fallback would paint it a colour nobody chose).
+           Palette names per the status-pill spec: green = health ONLY, red = failure, violet = drift, orange = warning, gray = non-health.
+           Neither Unknown case is red: nothing is claimed broken. `readyNotSet` is orange because it will not resolve on its own and
+           someone must fix the provider; `notObserved` is gray because we genuinely do not know, and the Synced failure beside it already
+           carries the alarm. `converging` (Pending/Updating) is progress and must not be red; `terminal` (DriftNotConverging /
+           AuthorizationDenied, and the oasgen SpecChange* reasons that say an edit was never sent) is a stopped controller waiting
+           on a human, so it is red like any failure. `unread` (a Secret, or a child this caller may not read) is gray; `notFound` is a failure. */}}
+      expression: '${ {healthy: "green", drift: "violet", pending: "orange", failed: "red", unread: "gray", notObserved: "gray", readyNotSet: "orange", unknown: "gray", converging: "orange", terminal: "red", noReadiness: "gray", notFound: "red"} as $tone | [ (.resources // []) | sort_by(if .state == "failed" or .state == "terminal" or .state == "notFound" then 0 elif .state == "drift" then 1 elif .state == "converging" or .state == "pending" or .state == "notObserved" or .state == "readyNotSet" then 2 elif .state == "healthy" then 3 else 4 end)[] | [ {valueKey: "kind", kind: "jsonSchemaType", type: "string", stringValue: .kind}, {valueKey: "name", kind: "jsonSchemaType", type: "string", stringValue: (if (.detail // "") != "" then (.name + " · " + .detail + " " + (.action // "")) else .name end)}, (if .state == "healthy" then {valueKey: "state", kind: "jsonSchemaType", type: "string", stringValue: ""} else ({valueKey: "state", kind: "tag", stringValue: .stateLabel, color: $tone[.state]} + (if (.labelKey // "") != "" then {stringValueKey: .labelKey} else {} end)) end), {valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: (.navHref // "")} ] ] }'
+  resourcesRefs:
+    items: []

@@ -23,8 +23,9 @@ spec:
     title: Recurring errors
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: obs-tel-view-chips
+    extraRefId: obs-tel-view
     allowedResources:
+    - segmenteds
     - listies
     - flexes
     - tables
@@ -32,17 +33,17 @@ spec:
     items:
     - resourceRefId: obs-error-log-list
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ if .view == "table" then "Error & warning stream" else "Recurring errors" end }'
+  - forPath: titleKey
+    expression: '${ if .view == "table" then "app.observability.errors-card.title-stream" else "app.observability.errors-card.title-recurring" end }'
   - forPath: items
     expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
   resourcesRefs:
     items:
-    - id: obs-tel-view-chips
+    - id: obs-tel-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-tel-view-chips
+      name: obs-tel-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: obs-error-log-list
       apiVersion: widgets.templates.krateo.io/v1beta1

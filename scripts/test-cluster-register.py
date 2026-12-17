@@ -172,8 +172,9 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     expect(f, 'the release namespace wins when allowed', out['default'], rel)
     w = form(chart, out, 'register (release default)')
     expect(f, 'the field says which namespace blueprints can use, and that Deploy to clusters uses the release one',
-           w['schema']['properties']['namespace']['description'],
-           f'Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {rel}.')
+           [(h['name'], h['text'], h['textKey'], h['textParams']) for h in w['fieldHelp']],
+           [('namespace', f'Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {rel}.',
+             'app.clusters.register-fields.namespace-description', {'namespace': rel})])
     # Not allowed there: the namespace with the most blueprints among those the caller may create in; ties by name.
     out, _ = formdef(chart, ns_items('team-a', 'other', 'team-b'), cd_items('other', 'team-b', 'team-b', 'elsewhere', 'elsewhere', 'elsewhere'))
     expect(f, 'choices are exactly the namespaces the authorizer allowed', out['namespaces'], ['team-a', 'other', 'team-b'])
@@ -201,7 +202,7 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     w = form(chart, out, 'register (namespaces unreadable)')
     expect(f, 'unreadable: blocked, nothing guessed', (out['namespaces'], out['default'], out['blocked']), ([], '', True))
     expect(f, 'it says the read failed (not that the caller may create nowhere), with the class of the error',
-           (w['notices'][0]['type'], w['notices'][0]['title'], 'access was denied' in ' '.join(w['notices'][0]['description'])),
+           (w['notices'][0]['type'], w['notices'][0]['title'], 'access was denied' in ' '.join(p['text'] for p in w['notices'][0]['paragraphs'])),
            ('warning', 'The namespaces you may register clusters in could not be read', True))
     # The blueprints read failing costs only the default.
     out, _ = formdef(chart, ns_items('a', 'b'), Err(FORBIDDEN))
@@ -260,7 +261,7 @@ def check_the_notices_say_what_the_person_needs(chart):
     titles = [n['title'] for n in w['notices']]
     expect(f, 'ONE notice, not three stacked above the first field (G9: about 450px before any field)', titles, ['Before you register'])
     [n] = w['notices']
-    body = ' '.join(n['description'])
+    body = ' '.join(p['text'] for p in n['paragraphs'])
     expect(f, 'it says what the person needs: the credential (its two shapes, typed, never read), 1.36, the API reachable, the identity\'s rights, a registry',
            [s in body for s in ('full kubeconfig', 'token and a server', 'never reads', 'Kubernetes 1.36 or later', 'can reach', 'install CRDs', 'registry the cluster can reach')],
            [True] * 7)
@@ -269,6 +270,11 @@ def check_the_notices_say_what_the_person_needs(chart):
            'https://' in body), ([True] * 5, False))
     expect(f, 'the reserved name and the namespace rule are the fields\' help, not said again here', ('reserved' in body, 'namespace you choose' in body), (False, False))
     expect(f, 'a plain info notice', n.get('type'), None)
+    # CLU-1: the same checklist as the empty registry's: the exact command that creates the Secret, from the one define,
+    # under Details, and said in the body to be there.
+    steps = chart.get('Markdown', 'clusters-empty-steps')['spec']['widgetData']['markdownParams']['command']
+    expect(f, 'the notice carries the same command as the empty registry\'s checklist, under Details',
+           (n['details'].startswith('Create the Secret with:\n' + steps), 'under Details' in body), (True, True))
     return f
 
 

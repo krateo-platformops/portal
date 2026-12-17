@@ -10,6 +10,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
@@ -24,6 +27,11 @@ spec:
     items:
       - resourceRefId: component-detail-scale
       - resourceRefId: component-detail-restart
+  widgetDataTemplate:
+    {{/* Scale is a typed value that moves the whole component, so it is drawn only for a caller who may patch the Deployment; Restart is always
+         drawn and, without that access, disabled with its reason (button.component-detail-restart). */}}
+    - forPath: items
+      expression: '${ (if (.canPatch // false) then [ { resourceRefId: "component-detail-scale" } ] else [] end) + [ { resourceRefId: "component-detail-restart" } ] }'
   resourcesRefs:
     items:
       - id: component-detail-scale

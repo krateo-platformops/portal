@@ -21,6 +21,16 @@ spec:
     name: incidents-list
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* A tile is one fifth of the row (the full set is five) however many are shown: with only the tiles that have a value, a single
+         one stays one tile wide instead of stretching across the whole row. */}}
+    grid:
+      gutter: 12
+      xs: 2
+      sm: 3
+      md: 3
+      lg: 5
+      xl: 5
+      xxl: 5
     itemTemplate:
       rowVariant: statistic
       primaryText: '{title}'

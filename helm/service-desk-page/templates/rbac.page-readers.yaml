@@ -27,7 +27,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-service-desk-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-service-desk-pages
   namespace: {{ $.Values.namespace }}
 rules:
 - apiGroups:
@@ -48,12 +48,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-service-desk-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-service-desk-pages
   namespace: {{ $.Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-service-desk-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-service-desk-pages
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group

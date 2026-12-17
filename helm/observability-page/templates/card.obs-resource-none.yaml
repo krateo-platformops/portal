@@ -1,0 +1,28 @@
+{{/* The resource-usage side of the Telemetry tab when nothing was read: one card, one line, in place of the
+     trend and the top pods. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-resource-none-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    title: Resource usage
+    titleKey: app.observability.resource-none.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - paragraphs
+    items:
+    - resourceRefId: obs-resource-none
+  resourcesRefs:
+    items:
+    - id: obs-resource-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-resource-none
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
