@@ -2,7 +2,9 @@
   "Descriptions descriptions-composition-detail-architecture-where items": [
     {
       "label": "State",
-      "value": "S2 · seeding"
+      "labelKey": "app.compositions.topology.where-state",
+      "value": "Seeding the repository",
+      "valueKey": "app.compositions.detail.state-seeding"
     },
     {
       "label": "Since",
@@ -299,19 +301,23 @@
   "Steps steps-composition-detail-architecture items": [
     {
       "status": "finish",
-      "title": "S1 repository-only"
+      "title": "Repository only",
+      "titleKey": "app.compositions.detail.state-repository-only"
     },
     {
       "status": "process",
-      "title": "S2 seeding"
+      "title": "Seeding the repository",
+      "titleKey": "app.compositions.detail.state-seeding"
     },
     {
       "status": "wait",
-      "title": "S3 committing"
+      "title": "Committing",
+      "titleKey": "app.compositions.detail.state-committing"
     },
     {
       "status": "wait",
-      "title": "S4 change-request-open"
+      "title": "Change request open",
+      "titleKey": "app.compositions.detail.state-change-request-open"
     }
   ]
 }

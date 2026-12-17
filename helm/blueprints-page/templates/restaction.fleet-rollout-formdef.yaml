@@ -78,14 +78,18 @@ spec:
     | ((if $originRemote then [hubLabel] else [] end) + $choice.allowed) as $clusterEnum
     | {
         hub: hubLabel,
+        # The hub's words for the cluster choice: the stored value stays hubLabel (it is what the form posts and compares); the label the person
+        # reads is the catalog's. Frontend Form `optionLabels`.
+        optionLabels: (if $originRemote then [ { name: "clusters", options: [ { value: hubLabel, label: hubLabel, labelKey: "app.shared.target.hub-label" } ] } ] else [] end),
         # The origin's whole spec but its deploy, which each fanned-out definition sets for itself.
         specBase: ($spec | del(.deploy)),
         detailPath: (if $ns != "" and ($n // "") != "" then ("/blueprints/" + $ns + "/" + $n) else "/blueprints" end),
         notices: (targetNotices($choice; $failed) + [ {
           title: "One confirm, one definition per cluster",
-          description: [
-            "Each cluster you pick gets its own definition of this blueprint, with the same chart, upgrade policy and controller settings. One confirm covers all of them.",
-            "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards, where Deployed on lists each cluster and its definition." ] } ]),
+          titleKey: "app.blueprints.fleet.notice-title",
+          paragraphs: [
+            { text: "Each cluster you pick gets its own definition of this blueprint, with the same chart, upgrade policy and controller settings. One confirm covers all of them.", textKey: "app.blueprints.fleet.notice-body-one" },
+            { text: "If one fails, the clusters after it are not attempted. You land on this blueprint's page afterwards, where Deployed on lists each cluster and its definition.", textKey: "app.blueprints.fleet.notice-body-two" } ] } ]),
         schemaSpec: {
           type: "object",
           required: ["name", "clusters"],
@@ -93,11 +97,15 @@ spec:
             name: {
               type: "string",
               title: "Name prefix",
-              description: "Each definition is named <prefix>-<cluster>; the hub is named <prefix>-hub."
+              titleKey: "app.blueprints.fleet.field-name-title",
+              description: "Each definition is named <prefix>-<cluster>; the hub is named <prefix>-hub.",
+              descriptionKey: "app.blueprints.fleet.field-name-description",
+              descriptionParams: { pattern: "<prefix>-<cluster>", hubPattern: "<prefix>-hub" }
             },
             clusters: {
               type: "array",
               title: "Target clusters",
+              titleKey: "app.blueprints.fleet.field-clusters-title",
               description: (
                 (if $originRemote then "" else "This blueprint already runs on this platform. " end)
                 + (if ($choice.allowed | length) == 0
@@ -105,16 +113,20 @@ spec:
                  else "" end)
                 + "Only clusters in {{ $.Release.Namespace }} that can take a deployment are listed."
               ),
+              descriptionKey: "app.blueprints.fleet.field-clusters-description",
+              descriptionParams: { namespace: "{{ $.Release.Namespace }}", local: (if $originRemote then "no" else "yes" end), none: (if ($choice.allowed | length) == 0 then "yes" else "no" end) },
               items: { type: "string", enum: $clusterEnum }
             },
             chart: {
               type: "object",
               title: "Chart",
+              titleKey: "app.blueprints.fleet.field-chart-title",
               description: "Copied from this blueprint with its upgrade policy and controller settings.",
+              descriptionKey: "app.blueprints.fleet.field-chart-description",
               properties: {
-                url:     { type: "string", title: "Chart URL" },
-                repo:    { type: "string", title: "Chart repo" },
-                version: { type: "string", title: "Chart version" }
+                url:     { type: "string", title: "Chart URL", titleKey: "app.blueprints.fleet.field-chart-url" },
+                repo:    { type: "string", title: "Chart repo", titleKey: "app.blueprints.fleet.field-chart-repo" },
+                version: { type: "string", title: "Chart version", titleKey: "app.blueprints.fleet.field-chart-version" }
               }
             }
           }

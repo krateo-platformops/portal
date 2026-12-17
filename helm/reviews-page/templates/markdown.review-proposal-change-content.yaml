@@ -7,7 +7,8 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  {{/* Also shown in the Open change request drawer, which a list card can open: the page filter keys too (F6). */}}
+  keyExtras: [name, projects, kind, repo, today, q, view, state, range]
   apiRef:
     name: review-proposal
     namespace: {{ $.Values.namespace }}

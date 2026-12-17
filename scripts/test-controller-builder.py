@@ -392,11 +392,15 @@ ALIGNED = [
     # controller's own chart (the RestDefinitions by API group).
     ('Row', 'blueprint-builder-toolbar', 'controller-builder-toolbar', {}),
     ('Listy', 'blueprint-builder-stats', 'controller-builder-stats', {}),
-    ('Row', 'blueprint-builder-main', 'controller-builder-main', {}),
+    ('Row', 'blueprint-builder-main', 'controller-builder-main',
+     {'bands': 'the Blueprint Builder is laid out in full-width bands (its list, the charts in one row, the notes), the Controller Builder keeps the two-column body (test-builders-overview)'}),
     ('Card', 'blueprint-builder-list-card', 'controller-builder-list-card',
-     {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)'}),
+     {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)',
+      'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none',
+      'titleKey': 'the Blueprint Builder\'s heading is keyed (request 59); the other builders\' are not yet'}),
     ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts', {}),
-    ('Table', 'blueprint-builder-table', 'controller-builder-table', {}),
+    ('Table', 'blueprint-builder-table', 'controller-builder-table',
+     {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
     ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header', {}),
     ('Button', 'blueprint-builder-ask', 'controller-builder-ask', {}),
     ('Button', 'blueprint-builder-compose', 'controller-builder-compose', {}),
@@ -416,6 +420,18 @@ def check_mirrors_the_blueprint_builder():
             for s in (sa, sb):
                 s['widgetData'].pop('items', None)
                 s.pop('resourcesRefs', None)
+        if 'bands' in allowed:
+            # Only what both share: a Row, aligned to the top. Everything else is the layout, which differs on purpose.
+            sa, sb = ({'widgetData': {'alignment': s_['widgetData'].get('alignment')}} for s_ in (sa, sb))
+        if 'titleKey' in allowed:
+            sa['widgetData'].pop('titleKey', None)
+        if 'allowedResources' in allowed:
+            for s_ in (sa, sb):
+                s_['widgetData'].pop('allowedResources', None)
+        if 'rows' in allowed:
+            for s_ in (sa, sb):
+                for k_ in ('rowActions', 'actions', 'columns', 'rowActionsDisplay'):
+                    s_['widgetData'].pop(k_, None)
         expect(f, f'{kind} {ctl} is {bp} with its strings changed', json.dumps(sb, sort_keys=True), json.dumps(sa, sort_keys=True))
         if 'annotations' not in allowed:
             expect(f, f'{kind} {ctl}: same annotations', sorted(b['metadata'].get('annotations', {})), sorted(a['metadata'].get('annotations', {})))

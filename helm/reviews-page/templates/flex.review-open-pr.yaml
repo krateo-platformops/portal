@@ -8,7 +8,8 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  {{/* Reachable from /reviews now (a card's Open change request / Reject open this drawer), so it declares the page's filter keys as well as the proposal's name (lint-keyextras, F6). */}}
+  keyExtras: [name, projects, kind, repo, today, q, view, state, range]
   apiRef:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
@@ -19,6 +20,7 @@ spec:
     - paragraphs
     - descriptions
     - alerts
+    - markdowns
     - forms
     items:
     - resourceRefId: review-open-pr-intro
@@ -27,7 +29,7 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "review-open-pr-intro" }, { resourceRefId: "review-open-pr-facts" } ]
+        ${ [ { resourceRefId: "review-open-pr-intro" }, { resourceRefId: "review-open-pr-facts" }, { resourceRefId: "review-open-pr-preview" }, { resourceRefId: "review-proposal-change-content" } ]
         + (if (.kindAlert // "") != "" then [ { resourceRefId: "review-proposal-kind" } ] else [] end)
         + [ { resourceRefId: "review-open-pr-form" } ] }
   resourcesRefs:
@@ -43,6 +45,18 @@ spec:
       name: review-open-pr-facts
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: review-open-pr-preview
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-open-pr-preview
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: review-proposal-change-content
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-change-content
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
       verb: GET
     - id: review-proposal-kind
       apiVersion: widgets.templates.krateo.io/v1beta1

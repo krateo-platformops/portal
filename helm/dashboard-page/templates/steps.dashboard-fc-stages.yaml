@@ -1,0 +1,25 @@
+{{/* Where the composition is in its rollout (P1): Accepted, Installing, Installed and the fourth, Ready, which reads "Resources ready: N of M" once core-provider writes the counts. Never a count that is not known. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-stages
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    orientation: horizontal
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.first.ro.resources // null) as $r | [ (.first.ro.stages // [])[] | ({done: "finish", current: "process", failed: "error", pending: "wait"}[.state] // "wait") as $st | if .key == "ready" and $r != null then { title: ("Resources ready: " + ($r.ready | tostring) + " of " + ($r.total | tostring)), titleKey: "app.compositions.rollout.resources-ready", titleParams: {ready: $r.ready, total: $r.total}, status: $st } else { title: .label, titleKey: .labelKey, status: $st } end ] }'
+  - forPath: current
+    expression: '${ (.first.ro.stages // []) as $s | ([ range(0; ($s | length)) | select($s[.].state != "done") ] | .[0]) // ($s | length) }'
+  resourcesRefs:
+    items: []

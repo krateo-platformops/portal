@@ -1,5 +1,5 @@
 {{/* "Firing, not investigated": firing alerts with no open incident (listy.incidents-awaiting).
-     incidents-side shows it only while there are such alerts, or when the alerts could not be read. */}}
+     incidents-charts shows it, first, only while there are such alerts, or when the alerts could not be read. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

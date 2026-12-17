@@ -1,0 +1,33 @@
+{{/* The certification evidence (BPD-2, approved board): each badge with its criteria, the value found and the field it came from.
+     What exists today is "Approved here" (the onboarding record and the rollout ConfigMap); "Krateo certified" needs publisher evidence
+     the catalog does not carry yet (krateo-blueprints/charts#105), so it reads "not available yet", flagged as new data, never guessed.
+     Mounted only when the caller may read the evidence: a caller refused both reads sees no panel rather than a wrong one. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-evidence
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Certification evidence
+    titleKey: app.blueprints.detail.evidence-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: listy-blueprint-detail-evidence
+  resourcesRefs:
+    items:
+      - id: listy-blueprint-detail-evidence
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

@@ -160,8 +160,18 @@ spec:
         namespace: ${ .namespace }
     {{/* The platform-admin gate, defined ONCE (portal.adminAccessStage, shared with the dashboard's Tenants card). */}}
     {{- include "portal.adminAccessStage" . | nindent 4 }}
+    {{/* THE COMPOSITIONS THE CALLER MAY SEE, the same two steps as the list and the inbox (one cached read for all of them): the
+         default four-step guide (P3, portal.guideSteps) is made of what they say. */}}
+    {{- include "dashboard.compositionStages" . | nindent 4 }}
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.installRecoveryDefs" . | nindent 4 }}
+    {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "dashboard.reasonKeyDefs" . | nindent 4 }}
+    {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
+    {{- include "portal.guideStepsDefs" . | nindent 4 }}
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
     ((.username // "") | if type == "string" then . else "" end) as $u
     | ((.guide // null) | if type == "object" and ((.steps // null) | type) == "array" then .steps else null end) as $steps
@@ -230,7 +240,21 @@ spec:
         | . + { rf: (if .state == "attention" or .state == "progress" then (.rf | if . == null then null else ((.reason // "") as $r | { reason: $r, message: (.message // ""), converging: ($r | isConvergingFalse) }) end) else null end) }
         | if .rf == null then del(.rf) else . end)) as $out
     | ([ $rows[] | select(.kind == "signin" or .kind == "parent" or .kind == "access") ]) as $chk
+    | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
+         | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
+         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
+             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end) } ]
+       | sort_by(.ts) | reverse) as $rolls
+    {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
+    | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus
     | { failed: ($steps == null),
+        {{/* WHICH GUIDE: the platform team's (acmp, with something to check) or the default four. A failed read of the compositions
+             says so (compositionsFailed) and the page then never claims "no composition yet". */}}
+        source: (if ($chk | length) > 0 then "acmp" else "default" end),
+        owned: ($rolls | length),
+        compositionsFailed: ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0),
+        defaultGuide: guideSteps($rolls),
+        first: ($focus | if . == null then null else . + { card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),

@@ -1,0 +1,30 @@
+{{/* The service names under the empty state's actions (ALR-2): the services with telemetry in the last hour, as small tags in a row
+     of columns. Data: alerts-services. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-service-names
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: alerts-services
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    grid:
+      gutter: 8
+      column: 4
+    itemTemplate:
+      primaryText: '{name}'
+      ellipsis: true
+      navigateTo: '/alerts/new?service={name}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .services // [] }'
+  resourcesRefs:
+    items: []

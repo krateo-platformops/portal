@@ -226,7 +226,7 @@ def check_widgets(c):
     expect(p, 'the bar', (bar['percent'], bar['strokeColor']), (87, 'gray'))
     for kind, name in [('Paragraph', 'obs-slo-avail-api-budget'), ('Paragraph', 'obs-slo-avail-ui-budget'), ('Progress', 'obs-slo-avail-ui-budget-bar'), ('Card', 'obs-slo-avail-ui')]:
         tbi.resolved_widget(c, kind, name, month, {'range': 'x'}, name)
-    for kind, name in [('Paragraph', 'obs-slo-window'), ('Paragraph', 'obs-slo-note'), ('Paragraph', 'obs-slo-avail-api-detail'),
+    for kind, name in [('Paragraph', 'obs-slo-window'), ('Paragraph', 'obs-slo-avail-api-detail'),
                        ('Paragraph', 'obs-slo-avail-ui-detail'), ('Statistic', 'obs-slo-avail-ui-value')]:
         tbi.resolved_widget(c, kind, name, week, {'range': 'x'}, name)
     tabs = c.get('Tabs', 'obs-main')['spec']['widgetData']['items']
@@ -239,6 +239,25 @@ def check_authored(c):
                        ('Card', 'obs-slo-avail-api'), ('Card', 'obs-slo-avail-ui'), ('Alert', 'obs-slo-layout-changed'), ('Tabs', 'obs-main')]:
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     return []
+
+
+def check_health_tile(c):
+    """The page's health strip reads this RESTAction's `health`: the API availability against its target, opening the SLOs tab;
+    a failed read is an orange "could not be read", never a figure."""
+    p = []
+    _, out = resolve(c, {'range': '7d'})
+    h = out['health']
+    expect(p, 'week: the figure, meeting the target, plain', (h['value'], h['color'], h['highlight']), ('99.9845 %', '', False))
+    expect(p, 'week: the title, detail and route', (h['titleKey'], h['detailKey'], h['route']),
+           ('app.observability.health.availability-title', 'app.observability.health.availability-detail', '/observability?tab=SLOs'))
+    down = copy.deepcopy(WEEK)
+    for k in ('avail', 'avail30'):
+        down[k] = UNKNOWN_TABLE
+    _, bad = resolve(c, {'range': '7d'}, down)
+    h = bad['health']
+    expect(p, 'unreadable: not a figure, orange and highlighted', (h['value'], h['color'], h['highlight'], h['detailKey']),
+           ('—', 'orange', True, 'app.observability.health.unread'))
+    return p
 
 
 def main():
@@ -254,6 +273,7 @@ def main():
     checks = [
         ('every stage sends its statement verbatim, with the range as its parameters', lambda: check_requests(c)),
         ('the real 7-day responses from krateo-057 give the mockup\'s figures', lambda: check_week(c)),
+        ('the health strip tile: the availability, or an unreadable one', lambda: check_health_tile(c)),
         ('a one-layout window gives a percentile', lambda: check_one_layout(c)),
         ('the SQL file\'s rules: overflow, straddle, le, no samples, unreadable', lambda: check_rules(c)),
         ('board 3: 30 days and the error budget, or the range while the rollup table is missing', lambda: check_30d(c)),

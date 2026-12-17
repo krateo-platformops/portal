@@ -33,6 +33,9 @@ spec:
     type: primary
     size: middle
     clickActionId: run-now
+    disabled: false
+    disabledReason: Starting a review needs access to the nightly review, which your account or this cluster does not have. Ask a platform administrator.
+    disabledReasonKey: app.reviews.run-now.disabled-access
     actions:
       rest:
         - id: run-now
@@ -49,7 +52,10 @@ spec:
     - forPath: labelKey
       expression: '${ if (.running // false) then "app.reviews.run-now.running" else "app.reviews.run-now.label" end }'
     - forPath: disabled
-      expression: '${ (.running // false) }'
+      expression: '${ (.running // false) or ((.reviewCronJob // null) == null) }'
+    {{/* Not readable: not installed, or no access to the CronJob. Said in one sentence, never hidden. */}}
+    - forPath: disabledReasonKey
+      expression: '${ if (.running // false) then "app.reviews.run-now.disabled-running" else "app.reviews.run-now.disabled-access" end }'
     - forPath: actions
       expression: >-
         ${ (.reviewCronJob // {}) as $c

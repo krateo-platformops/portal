@@ -1,0 +1,41 @@
+{{/* The evidence and, while there are earlier proposals, those beside it; alone, the evidence takes the row. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-proposal-lists
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: review-proposal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    alignment: stretch
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: review-proposal-evidence
+      xs: 24
+      lg: 24
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ if ((.earlierRows // []) | length) > 0 then
+             [ { resourceRefId: "review-proposal-evidence", xs: 24, lg: 12 }, { resourceRefId: "review-proposal-earlier", xs: 24, lg: 12 } ]
+           else [ { resourceRefId: "review-proposal-evidence", xs: 24, lg: 24 } ] end }
+  resourcesRefs:
+    items:
+    - id: review-proposal-evidence
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-evidence
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: review-proposal-earlier
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-earlier
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
