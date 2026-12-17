@@ -201,7 +201,7 @@ spec:
         | if $t == null then { cluster: "", ownerKnown: ((.cd // "") != "" and (.cdNs // "") != ""), clusterHub: false, clusterConn: "", clusterDown: false }
           elif $t == "" then { cluster: "This platform", ownerKnown: true, clusterHub: true, clusterConn: "", clusterDown: false }
           else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
-            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down"), clusterHref: ("/clusters/" + (.cdNs // "") + "/" + $t) } end;
+            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
       def placeNoted: . as $r | placementNote($r.placement; $r.cluster) as $n
         | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
@@ -359,7 +359,7 @@ spec:
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | stateAt as $atRaw | {
-                  name, ns, kind, cluster, clusterConn, placeState, placeText, clusterHref: (.clusterHref // ""),
+                  name, ns, kind, cluster, clusterConn, placeState, placeText,
                   stateLabel: ($stateNames[.railState] // .railState),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
