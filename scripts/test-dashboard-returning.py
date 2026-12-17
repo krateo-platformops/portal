@@ -169,7 +169,17 @@ check('the banner title (the Card\'s own title: one gap fewer) names the composi
 detail = lambda t: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', 'text': t}})['items']]  # noqa: E731
 check('what the platform said is its own verbatim line, only when it said something',
       (detail('0 of 1 replicas available'), detail('')),
-      (['dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-actions']))
+      (['dashboard-fc-said-title', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'], ['dashboard-returning-attention-actions']))
+sent = lambda **a: [i['resourceRefId'] for i in resolved('Card', 'dashboard-returning-attention-card', {'attention': {'name': 'b', **a}})['items']]  # noqa: E731
+check('the reason table\'s sentence is its own keyed line (ours, translated), above what the platform said, and each only when there is one',
+      (sent(sentence='Wait.', sentenceKey='k', text='x'), sent(sentence='Wait.', sentenceKey='k'), sent(text='x')),
+      (['dashboard-returning-attention-sentence', 'dashboard-fc-said-title', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions'],
+       ['dashboard-returning-attention-sentence', 'dashboard-returning-attention-actions'], ['dashboard-fc-said-title', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-actions']))
+sp = resolved('Paragraph', 'dashboard-returning-attention-sentence', {'attention': {'sentence': 'Wait.', 'sentenceKey': 'app.shared.reason-composition.ready-false-unavailable'}})
+check('the sentence line carries the catalog key beside its English', (sp['text'], sp['textKey']), ('Wait.', 'app.shared.reason-composition.ready-false-unavailable'))
+check('the composition\'s reason sentence reaches the banner with its key (a reason the table lists)',
+      (out['attention']['sentenceKey'].startswith('app.shared.reason-composition.'), out['attention']['sentence'] != ''), (True, True))
+check('the platform\'s words are set as code, as everywhere the portal quotes them', named('Paragraph', 'dashboard-returning-attention-detail')['spec']['widgetData'].get('code'), True)
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
 check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
       att(name='b', text='0 of 1')['title'], 'A composition is not ready')
