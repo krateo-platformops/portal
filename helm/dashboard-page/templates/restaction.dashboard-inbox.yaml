@@ -503,7 +503,9 @@ spec:
                        else (if $t.class == "down" then "Went down {ago:" + $since + "}" else "Became not ready {ago:" + $since + "}" end) end) ] | join(" · ")),
              body: ($t.msg | cut(220)),
              cta: "Open cluster",
-             href: ("/clusters/" + $t.namespace + "/" + $t.name) } ]) as $clusterRows
+             href: ("/clusters/" + $t.namespace + "/" + $t.name) }
+           {{/* A Down cluster can have its credentials changed from its card (the same form as on its page): the row names the target the form is for. */}}
+           + (if $t.class == "down" then { editNs: $t.namespace, editName: $t.name } else {} end) ]) as $clusterRows
     # THE BLUEPRINT SIDE (as cluster-detail reads it): a CompositionDefinition whose Ready is False with reason
     # RemoteChartUnreachable, the cluster cannot pull its chart. The label is the reason verbatim. One row
     # for a blueprint alone; several on one cluster are one row for that cluster.
@@ -606,7 +608,9 @@ spec:
          + " Tell me what to look at first and why, grounded in the evidence on those pages."
        end) as $prompt
     | {
-        sources: $src,
+        {{/* A STAT TILE FILTERS IN PLACE: each source says where its tile goes, this same page with ?source= set to it (the others' picks dropped), or cleared when
+             it is already the only one picked, so the tile is its own toggle. The Source select this replaces is gone; the active-filter chip still says what is filtered and clears it. */}}
+        sources: [ $src[] | . as $s | . + { active: (($flt.source // []) == [$s.key]), filterHref: fx_href("/dashboard"; fx_set($params; "source"; (if (($flt.source // []) == [$s.key]) then "" else $s.key end))) } ],
         incidents: (if ($by.incidents.on // false) then $inc else null end),
         alerts: (if ($by.alerts.on // false) then $alt else null end),
         agents: (if ($by.agents.on // false) then $agt else null end),
