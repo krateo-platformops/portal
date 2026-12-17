@@ -53,6 +53,7 @@ def user(name, groups=None):
            'metadata': {'name': name, 'namespace': NS}, 'spec': {'displayName': name}}
     if groups is not None:
         obj['spec']['groups'] = groups
+    obj['spec']['passwordRef'] = {'name': f'{name}-password', 'namespace': NS, 'key': 'password'}
     return obj
 
 
@@ -79,15 +80,15 @@ def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'grants': 0, 'source': 'User CR'}])
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'secret': '', 'disabled': False, 'grants': 1, 'source': 'Grant'},
+        {'username': 'admin', 'groups': ['admins'], 'secret': 'admin-password', 'disabled': False, 'grants': 0, 'source': 'User CR'},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'secret': 'cyberjoker-password', 'disabled': False, 'grants': 2, 'source': 'User CR · Grant'},
+        {'username': 's6-harness', 'groups': [], 'secret': 's6-harness-password', 'disabled': False, 'grants': 0, 'source': 'User CR'}])
     expect(f, 'table rows', table(out, 'both read'), [
-        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant'},
-        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR'},
-        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant'},
-        {'user': 's6-harness', 'groups': '—', 'grants': '0', 'source': 'User CR'}])
+        {'user': 'Jane.Doe@example.com', 'groups': '—', 'grants': '1', 'source': 'Grant', 'secret': '', 'hasAccount': 'false', 'isDisabled': 'false', 'canDisable': 'false', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
+        {'user': 'admin', 'groups': 'admins', 'grants': '0', 'source': 'User CR', 'secret': 'admin-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
+        {'user': 'cyberjoker', 'groups': 'devs', 'grants': '2', 'source': 'User CR · Grant', 'secret': 'cyberjoker-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'},
+        {'user': 's6-harness', 'groups': 'Can only sign in', 'grants': '0', 'source': 'User CR', 'secret': 's6-harness-password', 'hasAccount': 'true', 'isDisabled': 'false', 'canDisable': 'true', 'cannotPatch': 'false', 'cannotDelete': 'false', 'cannotReset': 'false'}])
     return f
 
 
@@ -113,7 +114,7 @@ def check_no_secret_is_read():
            [st['name'] for st in ra['spec']['api'] if 'secrets' in (st.get('path') or '')
             or (st.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     cols = [c['valueKey'] for c in CHART.get('Table', RA)['spec']['widgetData']['columns']]
-    expect(f, 'columns', cols, ['user', 'groups', 'grants', 'source'])
+    expect(f, 'columns', cols, ['user', 'groups', 'grants', 'source'])  # secret and hasAccount are cells, not columns
     return f
 
 
@@ -132,9 +133,10 @@ def check_note_above_the_table():
     card = CHART.get('Card', 'settings-users-card')['spec']
     refs = {r['id']: r for r in card['resourcesRefs']['items']}
     items = [i['resourceRefId'] for i in card['widgetData']['items']]
-    expect(f, 'note sits right above the table',
-           items[items.index('settings-users-note') + 1:][:1] if 'settings-users-note' in items else [],
-           ['settings-users'])
+    # The note, then the unread-list slot (empty unless a read failed), then the table.
+    expect(f, 'note sits above the table, the unread-list slot between them',
+           items[items.index('settings-users-note') + 1:][:2] if 'settings-users-note' in items else [],
+           ['settings-users-unread-slot', 'settings-users'])
     expect(f, 'note ref', {k: (refs.get('settings-users-note') or {}).get(k) for k in ('name', 'resource')},
            {'name': 'settings-users-note', 'resource': 'paragraphs'})
     if 'paragraphs' not in card['widgetData']['allowedResources']:
@@ -180,6 +182,213 @@ def check_admins_group_asks_a_second_confirmation():
     expect(f, 'it states the consequence', 'cluster-admin' in conf.get('message', ''), True)
     expect(f, 'both write the same things', acts['submit']['ops'], acts['submit-admin']['ops'])
     expect(f, 'and both refs exist', sorted(o['resourceRefId'] for o in acts['submit-admin']['ops']), ['create-secret', 'create-user'])
+    return f
+
+
+def check_user_row_actions():
+    """SET-1: each Users row offers Manage access, Change group, Reset password and Delete. The three that change an
+    account show only for a person with a User CR (an SSO identity known by a grant has nothing to change here); Delete asks
+    for the person's name to be typed, names the grants that stay, removes the User then the Secret it points at, and the
+    two pages the other actions open are routed."""
+    f = []
+    wd = CHART.get('Table', RA)['spec']['widgetData']
+    acts = {a['actionId']: a for a in wd['rowActions']}
+    expect(f, 'row actions', list(acts), ['manage-access', 'change-group', 'reset-password', 'disable-user', 'enable-user', 'delete-user'])
+    expect(f, 'Manage access is always offered', acts['manage-access'].get('visibleWhenKey'), None)
+    expect(f, 'account-changing actions gated on', [acts[a].get('visibleWhenKey') for a in ('change-group', 'reset-password', 'delete-user', 'disable-user', 'enable-user')], ['hasAccount'] * 3 + ['canDisable', 'isDisabled'])
+    nav = {a['id']: a['path'] for a in wd['actions']['navigate']}
+    expect(f, 'navigate paths', nav, {'manage-access': '/settings/access/${user}', 'change-group': '/settings/users/${user}/group',
+                                      'reset-password': '/settings/users/${user}/password'})
+    delete = [a for a in wd['actions']['rest'] if a['id'] == 'delete-user'][0]
+    conf = delete.get('confirmation') or {}
+    expect(f, 'delete types the name', (conf.get('typeToConfirm') or {}).get('value'), '${user}')
+    if '${grants}' not in str(conf.get('alert', {}).get('messageParams')):
+        f.append('the delete confirmation does not name how many grants the person holds')
+    refs = {r['id']: (r['resource'], r['verb']) for r in CHART.get('Table', RA)['spec']['resourcesRefs']['items']}
+    expect(f, 'delete writes', [(o['resourceRefId'], refs[o['resourceRefId']]) for o in delete['ops']],
+           [('delete-user', ('users', 'DELETE')), ('delete-user-secret', ('secrets', 'DELETE'))])
+    for path in ('group', 'password'):
+        page = CHART.get('Flex', f'page-settings-user-{path}')
+        expect(f, f'{path} page route', page['metadata']['annotations']['krateo.io/nav-path'], f'/settings/users/{{username}}/{path}')
+    return f
+
+
+def check_disable_and_gates():
+    """Disable / Enable sign-in patch `spec.disabled` and say that open sessions run until they expire; a control the caller's
+    access review refuses is drawn disabled with a reason, and only on an explicit no (a probe that could not be evaluated
+    leaves it enabled)."""
+    f = []
+    wd = CHART.get('Table', RA)['spec']['widgetData']
+    rest = {a['id']: a for a in wd['actions']['rest']}
+    for aid, want in (('disable-user', True), ('enable-user', False)):
+        if rest[aid]['payload']['spec'] != {'disabled': want}:
+            f.append(f'{aid} does not patch spec.disabled to {want}')
+    if 'until they expire' not in rest['disable-user']['confirmation']['message']:
+        f.append('the disable confirmation does not say open sessions run until they expire')
+    gated = {a['actionId']: (a.get('disabledWhenKey'), bool(a.get('disabledReason')), bool(a.get('disabledReasonKey'))) for a in wd['rowActions'] if a.get('disabledWhenKey')}
+    expect(f, 'gated actions carry a reason and a key', gated, {a: (k, True, True) for a, k in (('change-group', 'cannotPatch'), ('reset-password', 'cannotReset'),
+           ('disable-user', 'cannotPatch'), ('enable-user', 'cannotPatch'), ('delete-user', 'cannotDelete'))})
+    users = {'items': [user('a', ['devs'])]}
+    users['items'][0]['spec']['disabled'] = True
+    allow = {'status': {'allowed': True}}
+    deny = {'status': {'allowed': False}}
+    for label, probes, want in (('all allowed', dict(mayPatchUser=allow, mayDeleteUser=allow, maySetPassword=allow), ('false', 'false', 'false')),
+                                ('delete denied', dict(mayPatchUser=allow, mayDeleteUser=deny, maySetPassword=allow), ('false', 'true', 'false')),
+                                ('probe not evaluated', dict(mayPatchUser='ERROR', mayDeleteUser='ERROR', maySetPassword='ERROR'), ('false', 'false', 'false')),
+                                ('all denied', dict(mayPatchUser=deny, mayDeleteUser=deny, maySetPassword=deny), ('true', 'true', 'true'))):
+        out = tbi.resolve(CHART, RA, dict({'basicUsers': users, 'grantBindings': {'items': []}}, **probes), {})
+        cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
+        expect(f, f'{label}: cannotPatch, cannotDelete, cannotReset', (cells['cannotPatch'], cells['cannotDelete'], cells['cannotReset']), want)
+    cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
+    expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['source']), ('true', 'false', 'Sign-in disabled'))
+    return f
+
+
+def table_cells(out):
+    doc = tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} (cells)')
+    return doc['spec']['widgetData']['dataSource']
+
+
+def check_reset_password_never_leaks():
+    """The new password a person types is sent in ONE place: the stringData of the Secret PATCH. It is masked as typed and in
+    the confirmation (format password, writeOnly), is not an initial value, and appears in no message, confirmation text,
+    navigation path or template expression, so it cannot reach a toast, a refusal's Details, a URL or a log line."""
+    import json as _json
+    f = []
+    form = CHART.get('Form', 'settings-user-password')['spec']
+    wd = form['widgetData']
+    pw = wd['schema']['properties']['password']
+    expect(f, 'masked and write-only', (pw.get('format'), pw.get('writeOnly')), ('password', True))
+    act = wd['actions']['rest'][0]
+    ops = act['ops']
+    expect(f, 'one write, to the Secret', [(o['resourceRefId'], o['payload']['kind']) for o in ops], [('patch-password', 'Secret')])
+    where = [o['name'] for o in ops[0]['payloadToOverride'] if 'password' in _json.dumps(o['value'])]
+    expect(f, 'the password is read by stringData only', where, ['stringData'])
+    outside_ops = _json.dumps({k: v for k, v in act.items() if k != 'ops'})
+    if '.json.password' in outside_ops:
+        f.append('a message or confirmation reads the typed password')
+    for key in ('successMessage', 'errorMessage'):
+        if '${' in act[key]:
+            f.append(f'{key} is computed: it could carry the typed value')
+    if any(k in _json.dumps(form.get('widgetDataTemplate')) for k in ('.password', 'password:')):
+        f.append('a template expression reads the password')
+    if (wd.get('initialValues') or {}).get('password') is not None:
+        f.append('the password has an initial value')
+    for nav in (wd['buttonConfig'].get('secondary') or {}).get('navigateTo', ''), :
+        if '${' in nav or '{' in nav:
+            f.append('the Cancel path takes a value from the form')
+    return f
+
+
+def check_user_account_and_forms():
+    """The pages behind Change group and Reset password: the account RA keeps the one person asked for (their current group
+    and the Secret their User CR names, never a guess), the group form offers the add-user form's own options and routes
+    admins to its own confirmation, and the password form writes the Secret the CR points at."""
+    f = []
+    out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
+    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'helpKey')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
+                               'secretName': 'cyberjoker-password', 'secretKey': 'password'})
+    many = {'items': [user('multi', ['tenants', 'devs'])]}
+    out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': many}, {'username': 'multi'})
+    expect(f, 'a group the form does not offer is carried, not dropped', (out['group'], out['otherGroups']), ('devs', ['tenants']))
+    out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'nobody'})
+    expect(f, 'an unknown person is not found', out['found'], False)
+    create = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
+    group = CHART.get('Form', 'settings-user-group')['spec']['widgetData']
+    expect(f, 'group options are the add-user form\'s', group['schema']['properties']['group']['enum'], create['schema']['properties']['group']['enum'])
+    expect(f, 'group form selector', group['submitActionSelector'], create['submitActionSelector'])
+    expect(f, 'group form words (labels) are the add-user form\'s', group['optionLabels'], create['optionLabels'])
+    # the Change group form says what the admins group means from the cluster, exactly as the Add user form does
+    for st, bnd in (('bound', {'items': CRB_BOUND}), ('notBound', {'items': CRB_OTHER}), ('unread', None)):
+        ins = {'basicUsers': USERS}
+        if bnd is not None:
+            ins['bindings'] = bnd
+        acct = tbi.resolve(CHART, 'settings-user-account', ins, {'username': 'cyberjoker'})
+        gw = tbi.resolved_widget(CHART, 'Form', 'settings-user-group', acct, {'username': 'cyberjoker'}, 'settings-user-group')['spec']['widgetData']
+        cm = {a['id']: a for a in gw['actions']['rest']}['submit-admin']['confirmation']
+        expect(f, f'group form ({st}): the words follow the cluster, claiming cluster-admin only when bound',
+               (acct['state'], 'cluster-admin' in cm['message'], gw['schema']['properties']['group']['descriptionKey'], cm['messageKey']),
+               (st, st == 'bound', {'bound': 'app.settings.user-fields.group-description', 'notBound': 'app.settings.user-fields.group-description-scoped', 'unread': 'app.settings.user-fields.group-description-unknown'}[st],
+                {'bound': 'app.settings.user-group.admin-confirm-message', 'notBound': 'app.settings.user-group.admin-confirm-message-scoped', 'unread': 'app.settings.user-group.admin-confirm-message-unknown'}[st]))
+    expect(f, 'the admins confirmation has no alert box; the reassurance is a plain sentence of the message', ('alert' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation'], 'take the access back later' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation']['message']), (False, True))
+    acts = {a['id']: a for a in group['actions']['rest']}
+    expect(f, 'both group submits patch the same ops', acts['submit']['ops'], acts['submit-admin']['ops'])
+    for a in acts.values():
+        if 'confirmation' not in a:
+            f.append(f'{a["id"]} carries no confirmation')
+    pw = CHART.get('Form', 'settings-user-password')['spec']['widgetData']
+    p = pw['schema']['properties']['password']
+    expect(f, 'password is masked', (p.get('format'), p.get('writeOnly')), ('password', True))
+    if 'confirmation' not in pw['actions']['rest'][0]:
+        f.append('reset password carries no confirmation')
+    return f
+
+
+def widget_doc(kind, name, out, extras=None):
+    return tbi.resolved_widget(CHART, kind, name, out, extras or {}, name)
+
+
+def check_unread_lists_are_said():
+    """SET-3: a read the RESTAction could not make is said in one line above the Users table (the slot is empty when both
+    reads worked), and an account with a User CR but no group and no grant is flagged as one that can only sign in."""
+    f = []
+    cases = [('both read', {'basicUsers': USERS, 'grantBindings': GRANTS}, [], None),
+             ('accounts denied', {'basicUsers': 'ERROR', 'grantBindings': GRANTS}, ['settings-users-unread'], 'app.settings.users.unread-accounts'),
+             ('grants denied', {'basicUsers': USERS, 'grantBindings': 'ERROR'}, ['settings-users-unread'], 'app.settings.users.unread-grants'),
+             ('both denied', {'basicUsers': 'ERROR', 'grantBindings': 'ERROR'}, ['settings-users-unread'], 'app.settings.users.unread-both')]
+    for label, resp, want_items, want_key in cases:
+        out = tbi.resolve(CHART, RA, resp, {})
+        slot = widget_doc('Flex', 'settings-users-unread-slot', out)
+        expect(f, f'{label}: slot items', [i['resourceRefId'] for i in slot['spec']['widgetData']['items']], want_items)
+        if want_key:
+            para = widget_doc('Paragraph', 'settings-users-unread', out)
+            expect(f, f'{label}: line', para['spec']['widgetData']['textKey'], want_key)
+    out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
+    doc = widget_doc('Table', RA, out)
+    cells = {row[0]['stringValue'] if row[0]['valueKey'] == 'user' else None: {c['valueKey']: c for c in row} for row in doc['spec']['widgetData']['dataSource']}
+    flagged = [u for u, c in cells.items() if c['groups'].get('kind') == 'tag']
+    expect(f, 'accounts flagged as can-only-sign-in', flagged, ['s6-harness'])
+    return f
+
+
+def grant_responses(role):
+    """The two raw reads access-grants makes, for one managed grant of user x in team-a whose Role is `role`."""
+    binding = {'metadata': {'name': role['name'], 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'x'}},
+               'roleRef': {'kind': 'Role', 'name': role['name']}, 'subjects': [{'kind': 'User', 'name': 'x'}]}
+    raw_role = {'metadata': {'name': role['name'], 'namespace': 'team-a'}, 'rules': role['rules']}
+    return {'bindings': {'items': [binding]}, 'roles': {'items': [raw_role]}}
+
+
+def check_access_page_is_navigable():
+    """SET-3: the Access page has a way back to Users, a title that names the person, the capability preview in keyed plain
+    words, a Change action for the grant in the active namespace, and a page that patches that grant's Role."""
+    f = []
+    stack = CHART.get('Flex', 'access-detail-title-stack')['spec']['widgetData']['items']
+    expect(f, 'title stack', [i['resourceRefId'] for i in stack][:2], ['access-back', 'access-detail-title'])
+    back = CHART.get('Markdown', 'access-back')['spec']['widgetData']
+    if '](/settings)' not in back['markdown'] or not back.get('markdownKey'):
+        f.append('the back link does not go to /settings or is not keyed')
+    prev = tbi.resolve(CHART, 'access-preview', {'userinfo': USERS, **{f'sar_{k}': {'status': {'allowed': True}} for k in (
+        'viewCompositions', 'createCompositions', 'deleteCompositions', 'viewBlueprints', 'installBlueprints', 'viewSecrets', 'viewEvents',
+        'registerClusters', 'viewRbac', 'grantAccess')}}, {'username': 'cyberjoker', 'ns': 'team-a'})
+    expect(f, 'preview names the person', prev['displayName'], 'cyberjoker')
+    keys = [r['capabilityKey'] for r in prev['rows']]
+    expect(f, 'every capability is keyed', [k for k in keys if not k.startswith('app.settings.preview.cap-')], [])
+    title = widget_doc('Paragraph', 'access-detail-title', prev, {'username': 'cyberjoker'})['spec']['widgetData']
+    expect(f, 'title', (title['textKey'], title['textParams']), ('app.settings.access.title', {'user': 'cyberjoker'}))
+    role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': []}]}
+    for verbs, want in ((['get', 'list', 'watch'], 'viewer'), (['get', 'list', 'watch', 'create', 'update', 'patch'], 'operator'), (['*'], 'editor'), (['get', 'delete'], 'custom')):
+        role['rules'][0]['verbs'] = verbs
+        resp = grant_responses(role)
+        out = tbi.resolve(CHART, 'access-grants', resp, {'username': 'x', 'ns': 'team-a'})
+        expect(f, f'preset of {verbs}', out['currentPreset'], want)
+    actions = widget_doc('Flex', 'access-grants-actions', tbi.resolve(CHART, 'access-grants', resp, {'username': 'x', 'ns': 'team-a'}))
+    expect(f, 'Change sits beside Revoke', [i['resourceRefId'] for i in actions['spec']['widgetData']['items']], ['access-change', 'access-revoke'])
+    form = CHART.get('Form', 'access-change')['spec']['widgetData']
+    op = form['actions']['rest'][0]
+    expect(f, 'change patches the Role', (op['resourceRefId'], [i['verb'] for i in CHART.get('Form', 'access-change')['spec']['resourcesRefs']['items']]), ('patch-role', ['PATCH']))
+    if 'confirmation' not in op:
+        f.append('Change carries no confirmation')
     return f
 
 
@@ -294,7 +503,8 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_admins_words_follow_the_cluster]
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates,
+          check_unread_lists_are_said, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 
 
 def main():
