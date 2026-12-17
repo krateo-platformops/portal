@@ -240,7 +240,7 @@ spec:
             (if $hasId and ($v.updated // "") != "" then
                { status: "process", titleKey: "app.service-desk.request-timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
                  descriptionKey: "app.service-desk.request-timeline.status-detail", descriptionParams: { when: ($v.updated | mom) },
-                 description: ("Zendesk last changed it " + ($v.updated | stamp)) }
+                 description: ("Zendesk last changed it on " + ($v.updated | stamp)) }
              else empty end) ]
           else [] end),
         unavailable: (if $found then { status: "info", title: "", subTitle: "" }
