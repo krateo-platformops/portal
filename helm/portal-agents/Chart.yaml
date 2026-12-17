@@ -45,13 +45,10 @@ annotations:
   # 1.8.200: the token card line is a Paragraph with computed `textKey` + `textParams`; frontend-crds admits `textParams` from 1.8.200.
   # AGT-2: the agent page actions use confirmation.typeToConfirm (FE-S1), disabledReason and disabledReasonKey (FE-S2); frontend-crds 1.8.214 carries
   # them (1.8.213 does not). A refused write is always one plain sentence in 1.8.214+: there is no opt-in field.
-  # PLACEHOLDER (AGT-3): the journey's Steps item `time` (the "created ... ago" line) is on frontend main but in no released frontend-crds (1.8.215
-  # does not have it; Tabs items[].key and PieChart legendLabels are in 1.8.215). The CRDs are strict, so a frontend below the release that ships
-  # it prunes it. Set to the first release carrying Steps item time (1.8.216 is the next tag at the time of writing, not a confirmed one).
+  # 1.8.216 is the first frontend-crds with the journey's Steps item `time` (the "created ... ago" line); the CRDs are strict, so a frontend below it prunes it.
   krateo.io/requires-frontend-crd: ">= 1.8.216"
-  # PLACEHOLDER, to be set to the frontend release that ships the app.agents.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
-  # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
-  # 1.8.191 is the next tag at the time of writing, not a confirmed one.
+  # The frontend release that ships every app.agents.* entry this chart names (the Overview's empty-state and "shown here" sentences are the last, keys-requests 65);
+  # a frontend without them shows the English literal. The floor is set from lint-chart-keys-floor once that release is tagged.
   krateo.io/requires-frontend: ">= 1.8.214"
   krateo.io/requires-frontend-reason: "the agent page's Copy request button is a copy action (frontend 1.8.214; the CRDs admit actions.copy from 1.8.214); the static on-screen text of this chart is named by catalog key (the app.agents.* entries, Italian for the person who picks it); a frontend before the release that ships them shows the English text; the sidebar entry's own name (app.agents.nav.label, the page root's krateo.io/nav-label-key) is in the catalog from 1.8.198; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199; the reworked /agents/new, agent-detail and Topology copy (app.agents.create.intro and its siblings, app.agents.detail.technical-details, app.agents.topology.heading) is in the catalog from 1.8.206, and a frontend before it shows the English literal; 1.8.206: the token card line and the gateway notice Alert (app.agents.token-none.*, app.agents.gateway-notice.*) are named by catalog key, in the catalog from 1.8.206; below it those lines are blank or show their English literal"
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which

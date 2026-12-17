@@ -1,8 +1,8 @@
-{{/* The Overview charts, one third of the row, top to bottom: health (a donut over everything in
+{{/* The Overview charts, in one row under the list (each as wide as the others, as the Observability charts are), left to right: health (a donut over everything in
      view), the agents by pattern, the agents by model, and the token usage trend. The first three are
      left out while there is no agent to chart (or the Agent read failed); the token card says itself
      when there is no data. */}}
-kind: Flex
+kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: agents-side
@@ -17,13 +17,15 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    vertical: true
-    gap: middle
+    alignment: top
     items:
     - resourceRefId: agents-token-trend-card
+      size: 24
+      xs: 24
+      lg: 24
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ((.byHealth // []) | length) > 0 then [ { resourceRefId: "agents-health-card" } ] else [] end) + (if ((.byPattern // []) | length) > 0 then [ { resourceRefId: "agents-pattern-card" } ] else [] end) + (if ((.byModel // []) | length) > 0 then [ { resourceRefId: "agents-models-card" } ] else [] end) + [ { resourceRefId: "agents-token-trend-card" } ] }'
+    expression: '${ ((if ((.byHealth // []) | length) > 0 then [ { resourceRefId: "agents-health-card" } ] else [] end) + (if ((.byPattern // []) | length) > 0 then [ { resourceRefId: "agents-pattern-card" } ] else [] end) + (if ((.byModel // []) | length) > 0 then [ { resourceRefId: "agents-models-card" } ] else [] end) + [ { resourceRefId: "agents-token-trend-card" } ]) | length as $n | ([ 6, (24 / $n | floor) ] | max) as $w | map(. + { size: $w, xs: 24, lg: $w }) }'
   resourcesRefs:
     items:
     - id: agents-health-card

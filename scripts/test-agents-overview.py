@@ -334,13 +334,13 @@ def check_layout():
     expect(f, 'the page: the header, then the tabs', [i['resourceRefId'] for i in page['items']], ['agents-page-header', 'agents-main'])
     expect(f, 'the tabs', [i['label'] for i in CH.get('Tabs', 'agents-main')['spec']['widgetData']['items']],
            ['Agents', 'Tool servers', 'Policies', 'Topology', 'Spend'])
-    expect(f, 'the Overview', items('Flex', 'agents-overview', out), ['agents-toolbar', 'agents-stats', 'agents-overview-main'])
+    expect(f, 'the Overview', items('Flex', 'agents-overview', out), ['agents-toolbar', 'agents-stats', 'agents-overview-main', 'agents-side'])
     ex = {'status': 'notaccepted'}
     expect(f, 'a filter applied: its chips under the toolbar', items('Flex', 'agents-overview', resolve(ex), ex),
-           ['agents-toolbar', 'agents-active-filters', 'agents-stats', 'agents-overview-main'])
+           ['agents-toolbar', 'agents-active-filters', 'agents-stats', 'agents-overview-main', 'agents-side'])
     unchecked = resolve({}, routes=False)
     expect(f, 'gateway not checked: the notice above the toolbar', items('Flex', 'agents-overview', unchecked),
-           ['agents-gateway-notice', 'agents-toolbar', 'agents-stats', 'agents-overview-main'])
+           ['agents-gateway-notice', 'agents-toolbar', 'agents-stats', 'agents-overview-main', 'agents-side'])
     U = ('app.agents.gateway-notice.title-unchecked', 'app.agents.gateway-notice.body-unchecked')
     notice = w('Alert', 'agents-gateway-notice', unchecked)
     expect(f, 'the notice is a warning Alert (not bare paragraph text), named by catalog keys',
@@ -370,7 +370,7 @@ def check_layout():
            ('q', True, 'middle', 'Search agents and tool servers · press Enter'))
     row = w('Row', 'agents-overview-main', out)
     expect(f, 'two thirds and one third, stacked when narrow', [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in row['items']],
-           [('agents-list-card', 16, 24, 16), ('agents-side', 8, 24, 8)])
+           [('agents-list-card', 24, 24, 24)])
     card = w('Card', 'agents-list-card', out)
     expect(f, 'the agents card: chips, then the cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title'], card['titleVariant']),
@@ -381,9 +381,13 @@ def check_layout():
     tbl = resolve(ex)
     expect(f, '?view=table: the 12-column table instead', items('Card', 'agents-list-card', tbl, ex), ['agents-group-chips', 'agents-list'])
     expect(f, '?view=table: Full list active', [c['active'] for c in tbl['viewChips']], [False, True])
-    expect(f, 'the charts', items('Flex', 'agents-side', out), ['agents-health-card', 'agents-pattern-card', 'agents-models-card', 'agents-token-trend-card'])
+    expect(f, 'the charts are one row under the list, as wide as one another',
+           [(i['resourceRefId'], i['size'], i['lg']) for i in w('Row', 'agents-side', out)['items']],
+           [('agents-health-card', 6, 6), ('agents-pattern-card', 6, 6), ('agents-models-card', 6, 6), ('agents-token-trend-card', 6, 6)])
+    expect(f, 'the row aligns its cards to the top, so a short card leaves no band', w('Row', 'agents-side', out)['alignment'], 'top')
+    expect(f, 'the charts', items('Row', 'agents-side', out), ['agents-health-card', 'agents-pattern-card', 'agents-models-card', 'agents-token-trend-card'])
     failed = resolve({}, agents_error=True)
-    expect(f, 'a failed Agent read: a warning line, and only the token chart', (items('Card', 'agents-list-card', failed), items('Flex', 'agents-side', failed)),
+    expect(f, 'a failed Agent read: a warning line, and only the token chart', (items('Card', 'agents-list-card', failed), items('Row', 'agents-side', failed)),
            (['agents-group-chips', 'agents-empty'], ['agents-token-trend-card']))
     empty = w('Paragraph', 'agents-empty', failed)
     expect(f, 'the warning says why, as a catalog message', (failed['emptyText'].startswith('The agents could not be read ('), empty['textKey'], 'err' in empty['textParams'], empty['type']), (True, 'app.agents.empty.failed', True, 'warning'))
