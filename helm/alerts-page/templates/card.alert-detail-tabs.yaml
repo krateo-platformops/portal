@@ -46,8 +46,10 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ (if (.sections.incident // false) then [ { label: (.incidentsTab // "Incidents"), resourceRefId: "alert-detail-incidents-table" } ] else [] end)
-        + [ { label: "Manifest", resourceRefId: "alert-detail-manifest" } ] }
+        ${ (if (.sections.incident // false) then [ { label: (.incidentsTab // "Incidents"),
+              labelKey: (if (.incidentsOpen // 0) > 0 then "app.alerts.detail.tab-incidents-open" else "app.alerts.detail.tab-incidents" end),
+              labelParams: { count: (.incidentsOpen // 0) }, resourceRefId: "alert-detail-incidents-table" } ] else [] end)
+        + [ { label: "Manifest", labelKey: "app.alerts.detail.tab-manifest", resourceRefId: "alert-detail-manifest" } ] }
   resourcesRefs:
     items:
     - id: alert-detail-incidents-table

@@ -1,6 +1,25 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Paragraph/dashboard-fc-failure text"
+  ],
   "emitted": {
+    "Form/dashboard-customize-form initialValues": [
+      "app.dashboard.capacity.title",
+      "app.dashboard.customize-fields.section-stats",
+      "app.dashboard.guide.title",
+      "app.dashboard.health.title",
+      "app.dashboard.recent.title",
+      "app.dashboard.tenants.title"
+    ],
+    "Listy/dashboard-recent-list dataSource": [
+      "app.dashboard.recent.change"
+    ],
+    "Listy/dashboard-returning-recent-list dataSource": [
+      "app.dashboard.returning.change-in",
+      "app.dashboard.returning.change-named",
+      "app.dashboard.returning.change-who"
+    ],
     "Listy/dashboard-strip dataSource": [
       "app.dashboard.strip.detail-not-checked",
       "app.dashboard.strip.detail-reviews",
@@ -13,6 +32,7 @@
       "app.dashboard.strip.title-reviews"
     ],
     "RESTAction/dashboard-guide": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -37,11 +57,6 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
-      "app.dashboard.guide-default.eyebrow-platform",
-      "app.dashboard.guide-default.eyebrow-platform-now",
-      "app.dashboard.guide-default.eyebrow-you",
-      "app.dashboard.guide-default.eyebrow-you-now",
-      "app.dashboard.guide-default.intro-creating",
       "app.dashboard.guide-default.intro-failed",
       "app.dashboard.guide-default.intro-first",
       "app.dashboard.guide-default.intro-ready",
@@ -63,7 +78,31 @@
       "app.shared.composition-state.healthy",
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending",
-      "app.shared.composition-state.unknown"
+      "app.shared.composition-state.unknown",
+      "app.shared.reason-composition.ready-false-create-outcome-unanswerable",
+      "app.shared.reason-composition.ready-false-create-outcome-unknown",
+      "app.shared.reason-composition.ready-false-create-outcome-unresolved",
+      "app.shared.reason-composition.ready-false-create-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-creating",
+      "app.shared.reason-composition.ready-false-degraded",
+      "app.shared.reason-composition.ready-false-deleting",
+      "app.shared.reason-composition.ready-false-deletion-waits-on-create-outcome",
+      "app.shared.reason-composition.ready-false-helm-operation-in-progress",
+      "app.shared.reason-composition.ready-false-hooks-may-not-have-run",
+      "app.shared.reason-composition.ready-false-install-failing",
+      "app.shared.reason-composition.ready-false-pending-helm-operation",
+      "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-unknown-children-forbidden",
+      "app.shared.reason-composition.ready-unknown-children-not-observed",
+      "app.shared.reason-composition.ready-unknown-grant-not-settled",
+      "app.shared.reason-composition.ready-unknown-inventory-not-recorded",
+      "app.shared.reason-composition.ready-unknown-not-observed",
+      "app.shared.reason-composition.ready-unknown-observe-failed",
+      "app.shared.reason-composition.ready-unknown-reconcile-gracefully-paused",
+      "app.shared.reason-composition.ready-unknown-zero-evidence",
+      "app.shared.steps.who-platform",
+      "app.shared.steps.who-you"
     ],
     "RESTAction/dashboard-inbox": [
       "app.dashboard.health.detail-critical",
@@ -106,6 +145,40 @@
       "app.shared.composition-state.pending",
       "app.shared.composition-state.unknown"
     ],
+    "RESTAction/dashboard-returning": [
+      "app.compositions.failure.retried",
+      "app.compositions.rollout.accepted",
+      "app.compositions.rollout.compact-accepted",
+      "app.compositions.rollout.compact-converging",
+      "app.compositions.rollout.compact-converging-unknown",
+      "app.compositions.rollout.compact-installing",
+      "app.compositions.rollout.compact-submitted",
+      "app.compositions.rollout.compact-upgrading",
+      "app.compositions.rollout.converging",
+      "app.compositions.rollout.converging-unknown",
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.installing",
+      "app.compositions.rollout.not-ready",
+      "app.compositions.rollout.paused",
+      "app.compositions.rollout.ready",
+      "app.compositions.rollout.ready-degraded",
+      "app.compositions.rollout.ready-drift",
+      "app.compositions.rollout.stage-accepted",
+      "app.compositions.rollout.stage-installed",
+      "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
+      "app.compositions.rollout.submitted",
+      "app.compositions.rollout.unknown",
+      "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ],
     "RESTAction/dashboard-tenants": [
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
@@ -115,12 +188,16 @@
       "app.shared.composition-state.pending",
       "app.shared.composition-state.unknown"
     ],
+    "Steps/dashboard-fc-stages items": [
+      "app.compositions.rollout.resources-ready"
+    ],
     "Table/dashboard-tenants-table dataSource": [
       "app.dashboard.tenants.quota-unreadable"
     ]
   },
   "emittedPrefixes": [
-    "app.compositions."
+    "app.compositions.",
+    "app.shared."
   ],
   "fields": {
     "Button/dashboard-ask-agentiko": {
@@ -132,6 +209,15 @@
     },
     "Button/dashboard-customize-reset": {
       "label": "app.dashboard.customize.reset"
+    },
+    "Button/dashboard-fc-ask-creating": {
+      "label": "app.dashboard.first-composition.ask-creating"
+    },
+    "Button/dashboard-fc-ask-failed": {
+      "label": "app.dashboard.first-composition.ask-failed"
+    },
+    "Button/dashboard-fc-open": {
+      "label": "app.dashboard.first-composition.open"
     },
     "Button/dashboard-guide-hide": {
       "label": "app.dashboard.guide.hide"
@@ -145,12 +231,32 @@
     "Button/dashboard-help-which": {
       "label": "app.dashboard.first-visit.help-which"
     },
+    "Button/dashboard-returning-all": {
+      "label": "app.dashboard.returning.all-compositions"
+    },
+    "Button/dashboard-returning-ask": {
+      "label": "app.dashboard.returning.ask-why"
+    },
+    "Button/dashboard-returning-blueprints": {
+      "label": "app.dashboard.returning.all-blueprints"
+    },
+    "Button/dashboard-returning-open": {
+      "label": "app.dashboard.returning.open"
+    },
     "Button/dashboard-tenants-more": {
       "label": "app.dashboard.tenants.more"
     },
     "Card/dashboard-capacity": {
       "extra": "app.dashboard.capacity.extra",
       "title": "app.dashboard.capacity.title"
+    },
+    "Card/dashboard-fc-card": {
+      "extra": [
+        "app.dashboard.fc.badge-creating",
+        "app.dashboard.fc.badge-not-ready",
+        "app.dashboard.fc.badge-ready"
+      ],
+      "title": "app.dashboard.fc.title"
     },
     "Card/dashboard-guide-card": {
       "extra": [
@@ -182,6 +288,22 @@
       ],
       "title": "app.dashboard.recent.title"
     },
+    "Card/dashboard-returning-attention-card": {
+      "title": "app.dashboard.returning.attention-title"
+    },
+    "Card/dashboard-returning-compositions": {
+      "title": "app.dashboard.returning.compositions-title"
+    },
+    "Card/dashboard-returning-create": {
+      "title": "app.dashboard.returning.create-title"
+    },
+    "Card/dashboard-returning-recent": {
+      "title": [
+        "app.dashboard.returning.recent-title",
+        "app.dashboard.returning.recent-title-ns",
+        "app.dashboard.returning.recent-title-nss"
+      ]
+    },
     "Card/dashboard-tenants-card": {
       "extra": "app.dashboard.tenants.summary",
       "title": "app.dashboard.tenants.title",
@@ -205,6 +327,12 @@
       "header": "app.dashboard.first-visit.blueprints-header",
       "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
     },
+    "Listy/dashboard-recent-list": {
+      "footer": [
+        "app.dashboard.recent.footer-all",
+        "app.dashboard.recent.footer-count"
+      ]
+    },
     "PageHeader/dashboard-first-visit-header": {
       "subtitle": [
         "app.dashboard.first-visit.subtitle",
@@ -216,11 +344,34 @@
     "PageHeader/dashboard-page-header": {
       "subtitle": "app.dashboard.header.subtitle"
     },
+    "PageHeader/dashboard-returning-header": {
+      "subtitle": [
+        "app.dashboard.returning.subtitle",
+        "app.dashboard.returning.subtitle-needs",
+        "app.dashboard.returning.subtitle-progress",
+        "app.dashboard.returning.subtitle-ready"
+      ]
+    },
     "Paragraph/dashboard-capacity-over-time": {
       "text": "app.dashboard.capacity.over-time-empty"
     },
     "Paragraph/dashboard-capacity-over-time-label": {
       "text": "app.dashboard.capacity.over-time-label"
+    },
+    "Paragraph/dashboard-fc-failure": {
+      "text": []
+    },
+    "Paragraph/dashboard-fc-failure-fallback": {
+      "text": "app.dashboard.first-composition.failed-fallback"
+    },
+    "Paragraph/dashboard-fc-note": {
+      "text": "app.dashboard.first-composition.note-creating"
+    },
+    "Paragraph/dashboard-fc-retry": {
+      "text": "app.dashboard.fc.attempts"
+    },
+    "Paragraph/dashboard-fc-said-title": {
+      "text": "app.dashboard.first-composition.said-title"
     },
     "Paragraph/dashboard-guide-heading": {
       "text": [
@@ -240,6 +391,13 @@
         "app.dashboard.recent.note-empty",
         "app.dashboard.recent.note-failed",
         "app.dashboard.recent.note-not-shared"
+      ]
+    },
+    "Paragraph/dashboard-returning-recent-note": {
+      "text": [
+        "app.dashboard.recent.note-empty",
+        "app.dashboard.recent.note-failed",
+        "app.dashboard.returning.recent-no-access"
       ]
     },
     "Paragraph/dashboard-scope-create": {
@@ -280,6 +438,12 @@
       "columns[1].title": "app.dashboard.needs.column-state",
       "columns[2].title": "app.dashboard.needs.column-source",
       "columns[3].title": "app.dashboard.needs.column-details"
+    },
+    "Table/dashboard-returning-table": {
+      "columns[0].title": "app.dashboard.returning.column-name",
+      "columns[1].title": "app.dashboard.returning.column-kind",
+      "columns[2].title": "app.dashboard.returning.column-status",
+      "columns[3].title": "app.dashboard.returning.column-created"
     },
     "Table/dashboard-tenants-table": {
       "columns[0].title": "app.dashboard.tenants.column-tenant",

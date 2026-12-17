@@ -26,6 +26,7 @@
       "app.compositions.rollout.ready"
     ],
     "RESTAction/composition-detail": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -59,6 +60,7 @@
       "app.shared.composition-state.unknown"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.failure.retried",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
