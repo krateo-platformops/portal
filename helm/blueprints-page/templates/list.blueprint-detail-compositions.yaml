@@ -44,7 +44,6 @@ spec:
       secondaryText: '{stateText}'
       secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
-      secondaryTextKeyField: readyLabelKey
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .compositions // [] }'
