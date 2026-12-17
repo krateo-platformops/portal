@@ -1886,7 +1886,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
           python3 scripts/test-alerts-empty-state.py
+          python3 scripts/test-alerts-create-preview.py
+          python3 scripts/test-alert-detail-facts.py
+          python3 scripts/test-alert-signal.py
           python3 scripts/test-alerts-list-keys.py
+          python3 scripts/test-alert-crd-fields.py
 
       # /agents Token usage: no Gateway `get`, no ClickHouse call; spend over time past five callers;
       # the gateway's pricing; the agents table adding up to Spend. Reuses the CRDs above.
