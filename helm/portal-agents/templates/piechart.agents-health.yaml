@@ -28,7 +28,7 @@ spec:
     innerRadius: 60
     legend: true
     legendPosition: right
-    height: 180
+    height: 130
     data: []
   widgetDataTemplate:
   - forPath: data
