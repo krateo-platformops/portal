@@ -38,6 +38,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.incidents // [])[] | [ {valueKey:"number",kind:"jsonSchemaType",type:"string",stringValue:(.number // "")}, {valueKey:"started",kind:"jsonSchemaType",type:"string",stringValue:(.when // ""),format:"ago"}, {valueKey:"cause",kind:"jsonSchemaType",type:"string",stringValue:(.cause // "—")}, {valueKey:"state",kind:"tag",stringValue:(.state // "Analyzing"),color:({ Open: "red", Verifying: "orange", Resolved: "green" }[.state // ""] // "gray")}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")} ] ] }'
+    expression: '${ [ (.incidents // [])[] | [ {valueKey:"number",kind:"jsonSchemaType",type:"string",stringValue:(.number // "")}, {valueKey:"started",kind:"jsonSchemaType",type:"string",stringValue:(.when // ""),format:"moment"}, {valueKey:"cause",kind:"jsonSchemaType",type:"string",stringValue:(.cause // "—")}, {valueKey:"state",kind:"tag",stringValue:(.state // "Analyzing"),stringValueKey:.stateKey,color:({ Open: "red", Verifying: "orange", Resolved: "green" }[.state // ""] // "gray")}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")} ] ] }'
   resourcesRefs:
     items: []

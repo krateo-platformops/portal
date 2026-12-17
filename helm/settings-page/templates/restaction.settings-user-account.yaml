@@ -27,8 +27,21 @@ spec:
               groups: (.spec.groups // []),
               secretName: (.spec.passwordRef.name // ""),
               secretKey: (.spec.passwordRef.key // "password") } ]
+    {{/* Is the admins group bound to cluster-admin on THIS cluster? The same read and decision as settings-admins-binding (the Add user form), so the Change group form says the same thing about what admins means. */}}
+    - name: bindings
+      path: /apis/rbac.authorization.k8s.io/v1/clusterrolebindings
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: bindingsError
   filter: >
-    (.username // "") as $u
+    ((.bindings // null) | if type == "object" and ((.items // null) | type) == "array" then .items else null end) as $items
+    | (if $items == null then "unread"
+       elif any($items[]; ((.roleRef // {}) | .kind == "ClusterRole" and .name == "cluster-admin")
+                          and any((.subjects // [])[]; (.kind // "") == "Group" and (.name // "") == "admins"))
+       then "bound" else "notBound" end) as $state
+    | (.username // "") as $u
     | ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
     | (([ $users[] | select(.name == $u) ] | first) // {}) as $a
     | {
@@ -40,5 +53,9 @@ spec:
       group: (if (($a.groups // []) | index("admins")) != null then "admins" elif (($a.groups // []) | index("devs")) != null then "devs" else "none" end),
       otherGroups: [ ($a.groups // [])[] | select(. != "admins" and . != "devs") ],
       secretName: ($a.secretName // ""),
-      secretKey: ($a.secretKey // "password")
+      secretKey: ($a.secretKey // "password"),
+      state: $state,
+      titleKey: ({ bound: "app.settings.user-create.admin-confirm-title" }[$state] // "app.settings.user-create.admin-confirm-title-platform"),
+      dialogKey: ({ bound: "app.settings.user-group.admin-confirm-message", notBound: "app.settings.user-group.admin-confirm-message-scoped" }[$state] // "app.settings.user-group.admin-confirm-message-unknown"),
+      helpKey: ({ bound: "app.settings.user-fields.group-description", notBound: "app.settings.user-fields.group-description-scoped" }[$state] // "app.settings.user-fields.group-description-unknown")
     }

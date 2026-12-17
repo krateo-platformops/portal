@@ -32,9 +32,11 @@ spec:
     - valueKey: scope
       title: Scope
       titleKey: app.settings.preview-columns.scope
+      minWidth: 110
     - valueKey: allowed
       title: Access
       titleKey: app.settings.preview-columns.access
+      minWidth: 140
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

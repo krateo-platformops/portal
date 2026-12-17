@@ -22,7 +22,7 @@ below is a jq expression or a ref nobody had evaluated:
      own card under the Theme (not a row of the Theme form: a theme reset would wipe it), the same three
      read states, create-or-update by the read, its refusal said in the apiserver's words, and its own
      narrow Role (create namespace-wide, get/update/patch on portal-language alone).
-  7. Settings is two tabs; "New user" is the Users panel's action and appears nowhere else.
+  7. Settings is three tabs (Users, Platform, Marketplace); "New user" is the Users panel's action and appears nowhere else.
   8. Nothing on screen is a field or environment name.
 Each is checked on fixtures shaped like the objects they were written against. With --crds DIR (a
 frontend-crds chart) every widget and every Theme body is also validated against its CRD.
@@ -477,7 +477,7 @@ def check_rbac_is_narrow_and_namespaced():
 def check_settings_is_two_tabs_and_new_user_belongs_to_users():
     f = []
     tabs = CHART.get('Tabs', 'settings-tabs')['spec']['widgetData']['items']
-    expect(f, 'two tabs, in order', [(t['label'], t['resourceRefId']) for t in tabs], [('Users', 'settings-tab-users'), ('Platform', 'settings-tab-platform')])
+    expect(f, 'two tabs, in order', [(t['label'], t['resourceRefId']) for t in tabs], [('Users', 'settings-tab-users'), ('Platform', 'settings-tab-platform'), ('Marketplace', 'settings-tab-marketplace')])
     header = CHART.get('PageHeader', 'settings-page-header')['spec']
     expect(f, 'the header has no action (it would show on both tabs)', header['widgetData'].get('items'), None)
     users = CHART.get('Card', 'settings-users-card')['spec']
