@@ -83,7 +83,7 @@ TRACE_NS = 'krateo-observability'
 SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
-REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
+REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
               'recDenial', 'recStatus', 'recTraceKept', 'recTraceId']
 
 
@@ -1107,17 +1107,34 @@ def check_object_ref_shapes(c):
     for row in table(c, out, {'view': 'table'}, 'membership rows'):
         text = {x['valueKey']: (x.get('stringValue') or '') for x in row}
         texts[text.get('name', '').split(' · ')[0]] = text        # the Name cell is "<person> · <object name>"
-    expect(p, 'the table says the target of a record with the group (new shape) as resource and group path, and without it (fallback only) as resource and API group, never "on <host>"',
-           (texts['ada']['resource'], texts['bob']['resource']),
-           ('keycloakusergroupmemberships · /org/devs', 'keycloakusergroupmemberships · keycloak.ogen.krateo.io'))
+    expect(p, 'the Resource cell says the Kind of a membership record without a server (not the plural and an API group), in the new and the fallback shapes',
+           (texts['ada']['resource'], texts['bob']['resource']), ('KeycloakUserGroupMembership', 'KeycloakUserGroupMembership'))
+    expect(p, 'the Name cell: the person and the object, with the group path after it when the record has one, and nothing when it has none',
+           (texts['ada']['name'], texts['bob']['name']), ('ada · ada-devs, group /org/devs', 'bob · bob-devs'))
+    named = {}
+    for row in table(c, out, {'view': 'table'}, 'membership rows'):
+        cell = {x['valueKey']: x for x in row}
+        named[cell['nameBase']['stringValue'].split(' · ')[0]] = cell['name']
+    expect(p, 'the group is keyed with its params, and only where there is one',
+           (named['ada'].get('stringValueKey'), named['ada'].get('stringValueParams'), named['bob'].get('stringValueKey')),
+           ('app.audit.table.name-in-group', {'name': 'ada · ada-devs', 'group': '/org/devs'}, None))
     expect(p, 'the old shape keeps "on <host>"', texts['cy']['resource'], 'on keycloak.example.test')
-    expect(p, 'the drawer is given the target as the table words it (base and server apart)',
-           [(texts[u]['resourceBase'], texts[u]['resourceServer']) for u in ('ada', 'bob', 'cy')],
-           [('keycloakusergroupmemberships · /org/devs', ''), ('keycloakusergroupmemberships · keycloak.ogen.krateo.io', ''),
-            ('', 'keycloak.example.test')])
+    expect(p, 'the drawer is given the target as the table words it (base and server apart), the bare name and the group',
+           [(texts[u]['resourceBase'], texts[u]['resourceServer'], texts[u]['nameBase'].split(' · ')[-1], texts[u]['memberGroup']) for u in ('ada', 'bob', 'cy')],
+           [('KeycloakUserGroupMembership', '', 'ada-devs', '/org/devs'), ('KeycloakUserGroupMembership', '', 'bob-devs', ''), ('', 'keycloak.example.test', 'cy', '')])
     expect(p, 'the group path is read as written; absent on the old shape and on a record that has none',
            (new['mgroup'], fallback['mgroup'], old['mgroup']), ('/org/devs', '', ''))
     expect(p, 'the read asks for the group key', 'krateo.audit.membership.group' in split_request(records_all(c, {'view': 'table'}, ADMIN, ch)[0]['rows'])[0], True)
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'system:serviceaccount:krateo-system:identity-lifecycle', 'recAction': 'membership.join',
+           'recResourceBase': 'KeycloakUserGroupMembership', 'recResource': 'KeycloakUserGroupMembership', 'recName': 'ada · ada-devs', 'recNamespace': 'team-a',
+           'recOutcome': 'success', 'recCode': '201'}
+    with_group = drawer(c, dict(row, recMemberGroup='/org/devs'), ADMIN)
+    without = drawer(c, row, ADMIN)
+    name_fact = lambda o: next(f for f in o['facts'] if f['labelKey'].endswith('column-name'))
+    expect(p, 'the drawer: the name with the group path after it, keyed with its params, when the record has a group',
+           (name_fact(with_group)['value'], name_fact(with_group).get('valueKey'), name_fact(with_group).get('valueParams')),
+           ('ada · ada-devs, group /org/devs', 'app.audit.table.name-in-group', {'name': 'ada · ada-devs', 'group': '/org/devs'}))
+    expect(p, 'the drawer: nothing about a group when the record has none', (name_fact(without)['value'], name_fact(without).get('valueKey')), ('ada · ada-devs', None))
     # The query reads object_ref first, with the deprecated attribute as the fallback, in every place the object is named.
     reqs = records_all(c, {'view': 'table', 'auditKind': 'KeycloakUserGroupMembership', 'auditName': 'ada-devs', 'q': 'ada'}, ADMIN, ch)[0]
     for stage in ('rows', 'summary'):

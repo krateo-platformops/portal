@@ -8,7 +8,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
   widgetData:
     text: No trace was kept for this record.
     textKey: app.audit.drawer.trace-none
