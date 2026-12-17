@@ -1,4 +1,197 @@
 {
+  "dataKeys": [
+    "Card/blueprint-builder-trend-card extra",
+    "Card/blueprint-builder-ttm-card extra",
+    "Card/controller-builder-trend-card extra",
+    "Card/controller-builder-ttm-card extra",
+    "Card/portal-builder-trend-card extra",
+    "Card/portal-builder-ttm-card extra"
+  ],
+  "emitted": {
+    "RESTAction/blueprint-builder-overview": [
+      "app.builders.chart.range",
+      "app.builders.chart.ttm-median",
+      "app.builders.chart.ttm-none",
+      "app.builders.path.approved",
+      "app.builders.path.community",
+      "app.builders.path.onboarding",
+      "app.builders.path.registered",
+      "app.builders.row.desc-closed",
+      "app.builders.row.desc-closed-install",
+      "app.builders.row.desc-draft-new",
+      "app.builders.row.desc-draft-ready",
+      "app.builders.row.desc-live",
+      "app.builders.row.desc-live-approved",
+      "app.builders.row.desc-live-market",
+      "app.builders.row.desc-live-market-approved",
+      "app.builders.row.desc-merged",
+      "app.builders.row.desc-merged-install",
+      "app.builders.row.desc-publish-failed",
+      "app.builders.row.desc-publishing",
+      "app.builders.row.desc-pushed",
+      "app.builders.row.desc-reconciling",
+      "app.builders.row.desc-review",
+      "app.builders.row.desc-review-titled",
+      "app.builders.row.desc-to-onboard",
+      "app.builders.row.foot-draft",
+      "app.builders.row.foot-draft-no-time",
+      "app.builders.state.action",
+      "app.builders.state.all",
+      "app.builders.state.attention",
+      "app.builders.state.closed",
+      "app.builders.state.closed-install-if-merged",
+      "app.builders.state.draft",
+      "app.builders.state.failed",
+      "app.builders.state.merged",
+      "app.builders.state.onboard",
+      "app.builders.state.publish-failed",
+      "app.builders.state.publishing",
+      "app.builders.state.pushed",
+      "app.builders.state.ready",
+      "app.builders.state.reconciling",
+      "app.builders.state.registered",
+      "app.builders.state.review",
+      "app.builders.state.to-install",
+      "app.builders.tile.caption-market",
+      "app.builders.tile.caption-none-open",
+      "app.builders.tile.caption-not-approved",
+      "app.builders.tile.caption-oldest",
+      "app.builders.tile.caption-publish-failed",
+      "app.builders.tile.caption-ready-drafts",
+      "app.builders.tile.caption-unread",
+      "app.builders.tile.drafts",
+      "app.builders.view.full-list",
+      "app.builders.view.summary",
+      "app.builders.waiting.action",
+      "app.builders.waiting.failed",
+      "app.builders.waiting.onboard",
+      "app.builders.waiting.ready",
+      "app.builders.waiting.review"
+    ],
+    "RESTAction/controller-builder-overview": [
+      "app.builders.chart.range",
+      "app.builders.chart.ttm-median",
+      "app.builders.chart.ttm-none",
+      "app.builders.path.approved",
+      "app.builders.path.community",
+      "app.builders.path.onboarding",
+      "app.builders.path.registered",
+      "app.builders.row.desc-closed",
+      "app.builders.row.desc-closed-install",
+      "app.builders.row.desc-draft-new",
+      "app.builders.row.desc-draft-ready",
+      "app.builders.row.desc-live",
+      "app.builders.row.desc-live-approved",
+      "app.builders.row.desc-live-market",
+      "app.builders.row.desc-live-market-approved",
+      "app.builders.row.desc-merged",
+      "app.builders.row.desc-merged-install",
+      "app.builders.row.desc-publish-failed",
+      "app.builders.row.desc-publishing",
+      "app.builders.row.desc-pushed",
+      "app.builders.row.desc-reconciling",
+      "app.builders.row.desc-review",
+      "app.builders.row.desc-review-titled",
+      "app.builders.row.desc-to-onboard",
+      "app.builders.row.foot-draft",
+      "app.builders.row.foot-draft-no-time",
+      "app.builders.state.action",
+      "app.builders.state.all",
+      "app.builders.state.attention",
+      "app.builders.state.closed",
+      "app.builders.state.closed-install-if-merged",
+      "app.builders.state.draft",
+      "app.builders.state.failed",
+      "app.builders.state.merged",
+      "app.builders.state.onboard",
+      "app.builders.state.publish-failed",
+      "app.builders.state.publishing",
+      "app.builders.state.pushed",
+      "app.builders.state.ready",
+      "app.builders.state.reconciling",
+      "app.builders.state.registered",
+      "app.builders.state.review",
+      "app.builders.state.to-install",
+      "app.builders.tile.caption-market",
+      "app.builders.tile.caption-none-open",
+      "app.builders.tile.caption-not-approved",
+      "app.builders.tile.caption-oldest",
+      "app.builders.tile.caption-publish-failed",
+      "app.builders.tile.caption-ready-drafts",
+      "app.builders.tile.caption-unread",
+      "app.builders.tile.drafts",
+      "app.builders.view.full-list",
+      "app.builders.view.summary",
+      "app.builders.waiting.action",
+      "app.builders.waiting.failed",
+      "app.builders.waiting.onboard",
+      "app.builders.waiting.ready",
+      "app.builders.waiting.review"
+    ],
+    "RESTAction/portal-builder-overview": [
+      "app.builders.chart.range",
+      "app.builders.chart.ttm-median",
+      "app.builders.chart.ttm-none",
+      "app.builders.path.approved",
+      "app.builders.path.community",
+      "app.builders.path.onboarding",
+      "app.builders.path.registered",
+      "app.builders.row.desc-closed",
+      "app.builders.row.desc-closed-install",
+      "app.builders.row.desc-draft-new",
+      "app.builders.row.desc-draft-ready",
+      "app.builders.row.desc-live",
+      "app.builders.row.desc-live-approved",
+      "app.builders.row.desc-live-market",
+      "app.builders.row.desc-live-market-approved",
+      "app.builders.row.desc-merged",
+      "app.builders.row.desc-merged-install",
+      "app.builders.row.desc-publish-failed",
+      "app.builders.row.desc-publishing",
+      "app.builders.row.desc-pushed",
+      "app.builders.row.desc-reconciling",
+      "app.builders.row.desc-review",
+      "app.builders.row.desc-review-titled",
+      "app.builders.row.desc-to-onboard",
+      "app.builders.row.foot-draft",
+      "app.builders.row.foot-draft-no-time",
+      "app.builders.state.action",
+      "app.builders.state.all",
+      "app.builders.state.attention",
+      "app.builders.state.closed",
+      "app.builders.state.closed-install-if-merged",
+      "app.builders.state.draft",
+      "app.builders.state.failed",
+      "app.builders.state.merged",
+      "app.builders.state.onboard",
+      "app.builders.state.publish-failed",
+      "app.builders.state.publishing",
+      "app.builders.state.pushed",
+      "app.builders.state.ready",
+      "app.builders.state.reconciling",
+      "app.builders.state.registered",
+      "app.builders.state.review",
+      "app.builders.state.to-install",
+      "app.builders.tile.caption-market",
+      "app.builders.tile.caption-none-open",
+      "app.builders.tile.caption-not-approved",
+      "app.builders.tile.caption-oldest",
+      "app.builders.tile.caption-publish-failed",
+      "app.builders.tile.caption-ready-drafts",
+      "app.builders.tile.caption-unread",
+      "app.builders.tile.drafts",
+      "app.builders.view.full-list",
+      "app.builders.view.summary",
+      "app.builders.waiting.action",
+      "app.builders.waiting.failed",
+      "app.builders.waiting.onboard",
+      "app.builders.waiting.ready",
+      "app.builders.waiting.review"
+    ],
+    "Table/blueprint-builder-table dataSource": [
+      "app.builders.state.to-publish"
+    ]
+  },
   "fields": {
     "Button/blueprint-builder-ask": {
       "label": "app.builders.action.ask-agentiko"
@@ -21,6 +214,9 @@
     "Button/portal-builder-compose": {
       "label": "app.builders.portal.compose"
     },
+    "Card/blueprint-builder-by-state-card": {
+      "title": "app.builders.chart.by-state-title"
+    },
     "Card/blueprint-builder-deliverables-card": {
       "title": "app.builders.blueprint.deliverables-title"
     },
@@ -34,8 +230,25 @@
     "Card/blueprint-builder-good-card": {
       "title": "app.builders.good.title"
     },
+    "Card/blueprint-builder-list-card": {
+      "title": "app.builders.list.blueprints-title"
+    },
+    "Card/blueprint-builder-trend-card": {
+      "extra": [],
+      "title": "app.builders.chart.trend-title"
+    },
+    "Card/blueprint-builder-ttm-card": {
+      "extra": [],
+      "title": "app.builders.chart.ttm-title"
+    },
+    "Card/blueprint-builder-waiting-card": {
+      "title": "app.builders.chart.waiting-title"
+    },
     "Card/builder-change-requests-card": {
       "title": "app.builders.changes.title"
+    },
+    "Card/controller-builder-by-state-card": {
+      "title": "app.builders.chart.by-state-title"
     },
     "Card/controller-builder-deliverables-card": {
       "title": "app.builders.controller.deliverables-title"
@@ -50,12 +263,37 @@
     "Card/controller-builder-registry-card": {
       "title": "app.builders.controller.groups-title"
     },
+    "Card/controller-builder-trend-card": {
+      "extra": [],
+      "title": "app.builders.chart.trend-title"
+    },
+    "Card/controller-builder-ttm-card": {
+      "extra": [],
+      "title": "app.builders.chart.ttm-title"
+    },
+    "Card/controller-builder-waiting-card": {
+      "title": "app.builders.chart.waiting-title"
+    },
     "Card/controller-configure-card": {
       "extra": "app.builders.configure.card-extra",
       "title": "app.builders.configure.card-title"
     },
+    "Card/portal-builder-by-state-card": {
+      "title": "app.builders.chart.by-state-title"
+    },
     "Card/portal-builder-drafts-card": {
       "title": "app.builders.drafts.title"
+    },
+    "Card/portal-builder-trend-card": {
+      "extra": [],
+      "title": "app.builders.chart.trend-title"
+    },
+    "Card/portal-builder-ttm-card": {
+      "extra": [],
+      "title": "app.builders.chart.ttm-title"
+    },
+    "Card/portal-builder-waiting-card": {
+      "title": "app.builders.chart.waiting-title"
     },
     "Card/unowned-drafts-card": {
       "headerLeft": "app.builders.unowned.subtitle",
@@ -73,6 +311,27 @@
     },
     "Input/portal-builder-search": {
       "placeholder": "app.builders.search.placeholder"
+    },
+    "LineChart/blueprint-builder-trend": {
+      "legendLabels[0].label": "app.builders.chart.series-published",
+      "legendLabels[1].label": "app.builders.chart.series-merged"
+    },
+    "LineChart/blueprint-builder-ttm": {
+      "axis.y.title": "app.builders.chart.axis-days"
+    },
+    "LineChart/controller-builder-trend": {
+      "legendLabels[0].label": "app.builders.chart.series-published",
+      "legendLabels[1].label": "app.builders.chart.series-merged"
+    },
+    "LineChart/controller-builder-ttm": {
+      "axis.y.title": "app.builders.chart.axis-days"
+    },
+    "LineChart/portal-builder-trend": {
+      "legendLabels[0].label": "app.builders.chart.series-published",
+      "legendLabels[1].label": "app.builders.chart.series-merged"
+    },
+    "LineChart/portal-builder-ttm": {
+      "axis.y.title": "app.builders.chart.axis-days"
     },
     "Listy/blueprint-builder-cards-drafts": {
       "actions.rest[0].confirmation.message": "app.builders.drafts.discard-confirm-message",
@@ -204,6 +463,37 @@
     "Paragraph/portal-builder-range-label": {
       "text": "app.builders.range.label"
     },
+    "PieChart/blueprint-builder-by-state": {
+      "legendLabels[0].label": "app.builders.state.failed",
+      "legendLabels[1].label": "app.builders.state.action",
+      "legendLabels[2].label": "app.builders.state.onboard",
+      "legendLabels[3].label": "app.builders.state.ready",
+      "legendLabels[4].label": "app.builders.state.draft",
+      "legendLabels[5].label": "app.builders.state.merged",
+      "legendLabels[6].label": "app.builders.state.closed",
+      "legendLabels[7].label": "app.builders.state.registered",
+      "legendLabels[8].label": "app.builders.state.review"
+    },
+    "PieChart/controller-builder-by-state": {
+      "legendLabels[0].label": "app.builders.state.failed",
+      "legendLabels[1].label": "app.builders.state.action",
+      "legendLabels[2].label": "app.builders.state.onboard",
+      "legendLabels[3].label": "app.builders.state.ready",
+      "legendLabels[4].label": "app.builders.state.draft",
+      "legendLabels[5].label": "app.builders.state.merged",
+      "legendLabels[6].label": "app.builders.state.closed",
+      "legendLabels[7].label": "app.builders.state.registered"
+    },
+    "PieChart/portal-builder-by-state": {
+      "legendLabels[0].label": "app.builders.state.failed",
+      "legendLabels[1].label": "app.builders.state.action",
+      "legendLabels[2].label": "app.builders.state.onboard",
+      "legendLabels[3].label": "app.builders.state.ready",
+      "legendLabels[4].label": "app.builders.state.draft",
+      "legendLabels[5].label": "app.builders.state.merged",
+      "legendLabels[6].label": "app.builders.state.closed",
+      "legendLabels[7].label": "app.builders.state.registered"
+    },
     "Segmented/blueprint-builder-range": {
       "ariaLabel": "app.builders.range.aria"
     },
@@ -236,16 +526,19 @@
       "columns[8].title": "app.builders.column.merged"
     },
     "Table/blueprint-builder-table": {
+      "columns[0].title": "app.builders.column.blueprint",
       "columns[1].title": "app.builders.column.status",
       "columns[2].title": "app.builders.column.details",
       "columns[3].title": "app.builders.column.certification-path",
-      "columns[4].title": "app.builders.column.next-step",
-      "columns[5].title": "app.builders.column.updated",
+      "columns[4].title": "app.builders.column.updated",
       "rowActions[0].label": "app.builders.step.resume",
       "rowActions[1].label": "app.builders.step.publish",
       "rowActions[2].label": "app.builders.step.install",
       "rowActions[3].label": "app.builders.step.onboard",
-      "rowActions[4].label": "app.builders.step.open-blueprint"
+      "rowActions[4].label": "app.builders.step.open-blueprint",
+      "rowActions[5].label": "app.builders.step.open-change-request",
+      "rowActions[6].label": "app.builders.step.see-why",
+      "rowActions[7].label": "app.builders.step.open"
     },
     "Table/builder-prs": {
       "columns[0].title": "app.builders.column.change-request",

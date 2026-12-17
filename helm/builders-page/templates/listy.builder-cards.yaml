@@ -33,9 +33,14 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
       subPrimaryText: '{meta}'
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{description}'
+      descriptionKeyField: descKey
+      descriptionParamsField: descParams
       navigateTo: '{href}'
       {{- if eq $part "drafts" }}
       rowActionsDisplay: buttons

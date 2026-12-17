@@ -38,6 +38,7 @@ portal:
   route: /portal-builder
   title: Portal Builder
   noun: page
+  review: Change request open
   live: Live
   cardTitle: Pages
   tiles:
@@ -52,12 +53,13 @@ blueprint:
   route: /blueprint-builder
   title: Blueprint Builder
   noun: blueprint
+  review: In review
   live: Registered
   cardTitle: Blueprints
   tiles:
     - { title: Failed, states: [failed], tone: failed, caption: "the publish failed" }
     - { title: To onboard, states: [onboard], tone: onboard, caption: "registered, not approved here" }
-    - { title: Change request open, states: [review], tone: review, caption: "oldest" }
+    - { title: In review, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
     - { title: Registered, states: [live, onboard], tone: live, caption: "market" }
 controller:
@@ -66,6 +68,7 @@ controller:
   route: /controller-builder
   title: Controller Builder
   noun: controller
+  review: Change request open
   live: Ready
   cardTitle: Controllers
   views:

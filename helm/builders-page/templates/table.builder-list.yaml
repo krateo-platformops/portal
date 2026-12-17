@@ -23,12 +23,12 @@ spec:
          Ref and Merged leave (the change request's number and date are on its card and its page), so the certification path and the
          step button fit beside the name at laptop width. The Status chip uses the short labels "To publish" and "In review" here
          (the cards and chips keep the long ones) so it is not cut off on a phone. */}}
-    {{/* ONE NEXT-STEP BUTTON PER ROW (BLD-2, board BuildersHub change 4). A row's step is a button with its own label
-         where the step is a route of this portal: Resume or Publish (a draft), Install, Onboard, Open blueprint. Each
-         is drawn only on the rows whose `show…` cell says so (visibleWhenKey), so a row has one button. The path puts
-         the row's cell in the middle (`${name}`): a path that STARTS with `${` is evaluated over the widget, not the
-         row, so a whole-row link such as the change request's URL cannot be an action's path. Those rows (Open change
-         request, See why) keep the whole-row click and say their step in the Next step column. */}}
+    {{/* ONE NEXT-STEP BUTTON PER ROW (BLD-2, board BuildersHub change 4), and it is the last column: no separate Next step column. A row's step is a
+         button with its own label: where the step is a route of this portal, Resume or Publish (a draft), Install, Onboard, Open blueprint
+         (the row's cell goes in the middle of the path, `${name}`); where it is the row's own link (the change request's URL, the object
+         that says why a publish failed) Open change request, See why or Open, which follow the row's `href` cell (`pathValueKey`: the
+         whole value of one cell, followed only when it is an http(s) URL or a route of this portal). Each is drawn only on the rows
+         whose `show…` cell says so (visibleWhenKey), so a row has one button. */}}
     rowActionsDisplay: buttons
     rowActions:
     - { actionId: resume, label: Resume, labelKey: app.builders.step.resume, type: primary, visibleWhenKey: showResume }
@@ -36,6 +36,9 @@ spec:
     - { actionId: install, label: Install, labelKey: app.builders.step.install, type: primary, visibleWhenKey: showInstall }
     - { actionId: onboard, label: Onboard, labelKey: app.builders.step.onboard, type: primary, visibleWhenKey: showOnboard }
     - { actionId: open-blueprint, label: Open blueprint, labelKey: app.builders.step.open-blueprint, type: primary, visibleWhenKey: showOpenBlueprint }
+    - { actionId: open-change-request, label: Open change request, labelKey: app.builders.step.open-change-request, type: default, visibleWhenKey: showOpenChangeRequest }
+    - { actionId: see-why, label: See why, labelKey: app.builders.step.see-why, type: default, visibleWhenKey: showSeeWhy }
+    - { actionId: open-row, label: Open, labelKey: app.builders.step.open, type: default, visibleWhenKey: showOpenRow }
     actions:
       navigate:
       - { id: resume, type: navigate, path: '{{ $b.route }}/compose?resume=${recordName}' }
@@ -43,12 +46,18 @@ spec:
       - { id: install, type: navigate, path: '/marketplace/${name}/install' }
       - { id: onboard, type: navigate, path: '/blueprints/onboard?name=${name}' }
       - { id: open-blueprint, type: navigate, path: '/blueprints/${ns}/${name}' }
+      - { id: open-change-request, type: navigate, pathValueKey: href }
+      - { id: see-why, type: navigate, pathValueKey: href }
+      - { id: open-row, type: navigate, pathValueKey: href }
     {{- end }}
     pagination:
       defaultPageSize: 15
     columns:
     - valueKey: name
       title: {{ $b.noun | title }}
+      {{- if eq $key "blueprint" }}
+      titleKey: app.builders.column.blueprint
+      {{- end }}
     - valueKey: status
       title: Status
       titleKey: app.builders.column.status
@@ -65,9 +74,11 @@ spec:
       title: Certification path
       titleKey: app.builders.column.certification-path
     {{- end }}
+    {{- if ne $key "blueprint" }}
     - valueKey: next
       title: Next step
       titleKey: app.builders.column.next-step
+    {{- end }}
     {{- if ne $key "blueprint" }}
     - valueKey: ref
       title: Ref
@@ -84,7 +95,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.table // [])[] | (.cta // "") as $cta | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"status",kind:"tag",stringValue:({{- if eq $key "blueprint" }}({ "Ready to publish": "To publish", "Change request open": "In review" }[.label // ""] // .label // ""){{- else }}(.label // ""){{- end }}),color:(.color // "gray")}, {valueKey:"why",kind:"jsonSchemaType",type:"string",stringValue:(.why // "")}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:({{- if eq $key "blueprint" }}(if (.why // "") != "" then .why else (.meta // "") end){{- else }}(.meta // ""){{- end }}),color:"gray"}, {{- if eq $key "blueprint" }} {valueKey:"path",kind:"jsonSchemaType",type:"string",stringValue:(.path // ""),color:"gray"}, {valueKey:"showResume",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Resume" then "true" else "false" end)}, {valueKey:"showPublish",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Publish" then "true" else "false" end)}, {valueKey:"showInstall",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Install" then "true" else "false" end)}, {valueKey:"showOnboard",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Onboard" then "true" else "false" end)}, {valueKey:"showOpenBlueprint",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open blueprint" then "true" else "false" end)}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"recordName",kind:"jsonSchemaType",type:"string",stringValue:(.recordName // "")}, {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open change request" or $cta == "See why" or $cta == "Open" then $cta else "" end)}, {{- else }} {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(.next // "")}, {{- end }} {valueKey:"ref",kind:"jsonSchemaType",type:"string",stringValue:(.ref // ""),color:"gray"}, {valueKey:"at",kind:"jsonSchemaType",type:"string",stringValue:(.at // ""),format:"relative"}, {valueKey:"merged",kind:"jsonSchemaType",type:"string",stringValue:(.mergedAt // ""),format:"relative"}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:(.href // "")} ] ] }'
+    expression: '${ [ (.table // [])[] | (.cta // "") as $cta | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"status",kind:"tag",stringValue:({{- if eq $key "blueprint" }}({ "Ready to publish": "To publish", "Change request open": "In review" }[.label // ""] // .label // ""){{- else }}(.label // ""){{- end }}),stringValueKey:({{- if eq $key "blueprint" }}(if (.label // "") == "Ready to publish" then "app.builders.state.to-publish" else (.labelKey // "") end){{- else }}(.labelKey // ""){{- end }}),color:(.color // "gray")}, {valueKey:"why",kind:"jsonSchemaType",type:"string",stringValue:(.why // "")}, {valueKey:"meta",kind:"jsonSchemaType",type:"string",stringValue:({{- if eq $key "blueprint" }}(if (.why // "") != "" then .why else (.meta // "") end){{- else }}(.meta // ""){{- end }}),color:"gray"}, {{- if eq $key "blueprint" }} {valueKey:"path",kind:"jsonSchemaType",type:"string",stringValue:(.path // ""),stringValueKey:(.pathKey // ""),color:"gray"}, {valueKey:"showResume",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Resume" then "true" else "false" end)}, {valueKey:"showPublish",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Publish" then "true" else "false" end)}, {valueKey:"showInstall",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Install" then "true" else "false" end)}, {valueKey:"showOnboard",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Onboard" then "true" else "false" end)}, {valueKey:"showOpenBlueprint",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open blueprint" then "true" else "false" end)}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"recordName",kind:"jsonSchemaType",type:"string",stringValue:(.recordName // "")}, {valueKey:"showOpenChangeRequest",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open change request" and (.href // "") != "" then "true" else "false" end)}, {valueKey:"showSeeWhy",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "See why" and (.href // "") != "" then "true" else "false" end)}, {valueKey:"showOpenRow",kind:"jsonSchemaType",type:"string",stringValue:(if $cta == "Open" and (.href // "") != "" then "true" else "false" end)}, {{- else }} {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:(.next // "")}, {{- end }} {valueKey:"ref",kind:"jsonSchemaType",type:"string",stringValue:(.ref // ""),color:"gray"}, {valueKey:"at",kind:"jsonSchemaType",type:"string",stringValue:(.at // ""),format:"relative"}, {valueKey:"merged",kind:"jsonSchemaType",type:"string",stringValue:(.mergedAt // ""),format:"relative"}, {valueKey:"href",kind:"jsonSchemaType",type:"string",stringValue:(.href // "")} ] ] }'
   resourcesRefs:
     items: []
 {{- end }}

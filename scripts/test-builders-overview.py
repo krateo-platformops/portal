@@ -261,7 +261,7 @@ def check_figures():
            ('1', '0 ready to publish'))
     expect(f, 'blueprint: Registered', (bp['Registered']['value'], bp['Registered']['caption']), ('1', '0 in the marketplace'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
-    expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'Change request open', 'Drafts', 'Registered'])
+    expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'In review', 'Drafts', 'Registered'])
     expect(f, 'blueprint: To onboard keeps its whole caption', bp['To onboard']['caption'], 'registered, not approved here')
     expect(f, 'a figure of several states that all need attention opens Needs attention', bp['Drafts']['route'], '/blueprint-builder')
     return f
@@ -363,9 +363,16 @@ def check_search_and_charts():
     side = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Flex', f'{key}-builder-side', 'items', out, {})]
     expect(f, 'with something built the side holds the charts and the builder\'s own card', side('portal', out)[:3] + side('portal', out)[-1:],
            ['portal-builder-by-state-card', 'portal-builder-trend-card', 'portal-builder-ttm-card', 'unowned-drafts-card'])
-    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card'), ('blueprint', 'blueprint-builder-good-card')):
+    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card')):
         none = overview(key, {'q': 'zzz-no-match'})
         expect(f, f'{key}: with nothing to chart the side holds no chart', side(key, none), [own] if own else [])
+    # The Blueprint Builder is laid out in bands: the list, the charts in one row, the notes, each across the full width.
+    main = lambda out: [(i['resourceRefId'].replace('blueprint-builder-', ''), i['size'], i.get('md'), i.get('xs')) for i in tbi.widget(CH, 'Row', 'blueprint-builder-main', 'items', out, {})]
+    expect(f, 'blueprint: the list full width, four charts of six each (twelve at medium widths, a full row on a phone), the notes full width last',
+           main(overview('blueprint', {'state': 'all'})),
+           [('list-card', 24, None, None), ('by-state-card', 6, 12, 24), ('trend-card', 6, 12, 24), ('ttm-card', 6, 12, 24), ('waiting-card', 6, 12, 24), ('good-card', 24, None, None)])
+    expect(f, 'blueprint: the list and the notes, and no chart, when nothing matches',
+           [m[0] for m in main(overview('blueprint', {'q': 'zzz-no-match'}))], ['list-card', 'good-card'])
     expect(f, 'the Unowned drafts card wears the eyebrow title its siblings do (C17)',
            CH.get('Card', 'unowned-drafts-card')['spec']['widgetData'].get('titleVariant'), 'eyebrow')
     expect(f, 'and its list leaves no \"No data\" body when nothing is left', CH.get('Listy', 'unowned-drafts')['spec']['widgetData'].get('hideWhenEmpty'), True)
@@ -573,9 +580,13 @@ def check_onboarding_and_the_next_step():
     w = CH.get('Table', 'blueprint-builder-table')['spec']['widgetData']
     expect(f, 'the blueprint table has a button per next step, each drawn by its own cell',
            [(a['label'], a['visibleWhenKey']) for a in w['rowActions']],
-           [('Resume', 'showResume'), ('Publish', 'showPublish'), ('Install', 'showInstall'), ('Onboard', 'showOnboard'), ('Open blueprint', 'showOpenBlueprint')])
+           [('Resume', 'showResume'), ('Publish', 'showPublish'), ('Install', 'showInstall'), ('Onboard', 'showOnboard'), ('Open blueprint', 'showOpenBlueprint'),
+            ('Open change request', 'showOpenChangeRequest'), ('See why', 'showSeeWhy'), ('Open', 'showOpenRow')])
     expect(f, 'no path starts with a placeholder (it would be read as jq over the widget, not the row)',
-           [n['path'] for n in w['actions']['navigate'] if n['path'].startswith('${')], [])
+           [n['path'] for n in w['actions']['navigate'] if n.get('path', '').startswith('${')], [])
+    expect(f, 'the link buttons follow the row\'s own href cell, and the table has no Next step column',
+           ([(n['id'], n.get('pathValueKey')) for n in w['actions']['navigate'] if n.get('pathValueKey')], [c['valueKey'] for c in w['columns']]),
+           ([('open-change-request', 'href'), ('see-why', 'href'), ('open-row', 'href')], ['name', 'status', 'meta', 'path', 'at']))
     cells = tbi.widget(CH, 'Table', 'blueprint-builder-table', 'dataSource', overview('blueprint', {'state': 'all'}), {})
     chips = sorted({c['stringValue'] for row in cells for c in row if c['valueKey'] == 'status'})
     expect(f, 'the blueprint table\'s Status chips are short, so they fit on a phone', [c for c in chips if len(c) > 12], [])
@@ -600,6 +611,10 @@ def check_onboarding_and_the_next_step():
     expect(f, 'the step descriptions are whole sentences (a comma in a flow mapping would cut them)', [i['description'].endswith('.') for i in steps], [True] * 3)
     expect(f, 'three steps, each keyed', [(i['titleKey'].startswith('app.builders.first-use.'), i['descriptionKey'].startswith('app.builders.first-use.')) for i in steps], [(True, True)] * 3)
     onb = run({'items': []})
+    bpo = overview('blueprint', {'state': 'all'})
+    expect(f, 'one word for the state in the Blueprint Builder: In review on the tile, the chip, the row and the card, never Change request open',
+           (sorted({c['label'] for c in bpo['stateChips'] if 'review' in c['label'].lower() or 'request' in c['label'].lower()}), sorted({r['label'] for r in bpo['table'] if r['label'] in ('In review', 'Change request open')})),
+           (['In review'], ['In review']))
     expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
     expect(f, 'the other hubs keep their table as it was', 'rowActions' in CH.get('Table', 'portal-builder-table')['spec']['widgetData'], False)
     return f
