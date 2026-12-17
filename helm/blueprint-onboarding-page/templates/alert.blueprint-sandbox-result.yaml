@@ -17,11 +17,14 @@ spec:
     type: info
     showIcon: true
     title: Sandbox test
+    description: The sandbox test status. The catalog entry for this state says what happened.
     titleKey: app.blueprint-onboarding.sandbox.title
   widgetDataTemplate:
   - forPath: type
     expression: '${ .sandbox.alert.type // "info" }'
-  - forPath: description
-    expression: '${ .sandbox.alert.text // "" }'
+  - forPath: descriptionKey
+    expression: '${ ({ "queued": "app.blueprint-onboarding.sandbox.alert-queued", "running": "app.blueprint-onboarding.sandbox.alert-running", "unproven": "app.blueprint-onboarding.sandbox.alert-unproven", "install-only": "app.blueprint-onboarding.sandbox.alert-install-only", "failed": "app.blueprint-onboarding.sandbox.alert-failed", "failed-late": "app.blueprint-onboarding.sandbox.alert-failed-late", "expired": "app.blueprint-onboarding.sandbox.alert-expired", "unread": "app.blueprint-onboarding.sandbox.alert-unread", "unavailable": "app.blueprint-onboarding.sandbox.alert-unavailable" })[.sandbox.alert.id // ""] // "" }'
+  - forPath: descriptionParams
+    expression: '${ .sandbox.alert.params // {} }'
   resourcesRefs:
     items: []
