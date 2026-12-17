@@ -222,7 +222,7 @@ spec:
              checkedFrom: (if $k == "signin" then "you are signed in now"
                            elif $k == "parent" then
                              (if ($w.kind == "Namespace" and (($w.name // "") != "")) then ("Namespace " + ($w.name | sub_user) + (if (($w.labels // {}) | length) > 0 then " labelled " + (($w.labels | keys)[0]) else "" end))
-                              elif ($w.condition // null) != null then ((($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)) + ", condition " + $w.condition.type + " is " + $w.condition.status)
+                              elif ($w.condition // null) != null then ((($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)) + (if $r.done then ", condition " + $w.condition.type + " is " + $w.condition.status else ", waiting for " + $w.condition.type + " to be " + $w.condition.status end))
                               else (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) end)
                            elif $k == "access" then ("you may " + $w.access.verb + " " + $w.access.resource + " in " + (($w.access.namespace // "") | sub_user))
                            else "" end),

@@ -295,6 +295,9 @@ def main():
     check('steps: who acts', [(i['who'], i['whoKey']) for i in its][:2] + [(its[4]['who'], its[4]['whoKey'])], [('You', 'app.shared.steps.who-you'), ('The platform', 'app.shared.steps.who-platform'), ('You', 'app.shared.steps.who-you')])
     check('steps: an access step says what it was checked from', ('Checked from: you may get selfservicekrateoes in tenant-a' in its[1]['description'], its[1]['status']), (True, 'finish'))
     check('steps: checked from', 'Checked from: SelfserviceKrateo krateo-a in tenant-a' in its[4]['description'], True)
+    check('steps: an in-progress check says what is awaited and what is seen now, never the expected value as a fact', ('waiting for Ready to be True' in its[5]['description'], 'Ready is True' in its[5]['description'], 'Now: not ready (creating)' in its[5]['description']), (True, False, True))
+    check('steps: the same as parameters', [its[5]['descriptionParams'][k] for k in ('awaited', 'ctype', 'cstatus')], ['yes', 'Ready', 'True'])
+    check('steps: a finished check states what held', ('awaited' in its[4]['descriptionParams'], its[4]['descriptionParams']['awaited']), (True, 'no'))
     check('steps: converging is progress, not a failure', 'progress, not a failure' in its[5]['description'], True)
     pr = lambda i, *ks: [its[i]['descriptionParams'][k] for k in ks]
     check('steps: every description is keyed, with its parts as parameters', set(i['descriptionKey'] for i in its), {'app.dashboard.guide-steps.description'})
@@ -304,7 +307,7 @@ def main():
     check('steps: an uncheckable step carries only the parts it has (a manual one no reason, a child one its reason)', [pr(i, 'note', 'whyKind', 'rf') for i in (6, 7)], [['uncheckable', 'none', 'none'], ['uncheckable', 'reason', 'none']])
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
     its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
-    check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'InstallFailing: helm install failed: timed out' in its[5]['description']), ('error', True))
+    check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'Now: not ready (install failing): helm install failed: timed out' in its[5]['description']), ('error', True))
 
     for f in failures:
         print('FAIL', f)
