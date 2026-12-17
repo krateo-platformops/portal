@@ -1,5 +1,5 @@
 {{/* How many compositions match the filters that are applied (scope aside), under the removable filter chips: "12 of 38 match". Mounted by the page
-     only while a filter is applied and something was read. It counts what the cards and the table list (matched), over the scope (counts.all). */}}
+     only while a filter is applied that narrows the list (matched differs from the scope's total: an explicit "All" chip narrows nothing) and something was read. It counts what the cards and the table list (matched), over the scope (counts.all). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

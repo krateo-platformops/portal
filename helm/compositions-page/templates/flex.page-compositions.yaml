@@ -61,7 +61,7 @@ spec:
        By kind chart) gets its removable chips under the scope; nothing else does. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.filteredAny // false) and ((.failed // false) | not) and ((.counts.all // 0) > 0)) then [ { resourceRefId: "compositions-filter-count" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then [ { resourceRefId: "compositions-empty-state" }, { resourceRefId: "compositions-empty-actions" } ] else (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
+    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.filteredAny // false) and ((.failed // false) | not) and ((.counts.all // 0) > 0) and ((.matched // 0) != (.counts.all // 0))) then [ { resourceRefId: "compositions-filter-count" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then [ { resourceRefId: "compositions-empty-state" }, { resourceRefId: "compositions-empty-actions" } ] else (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
   resourcesRefs:
     items:
     - id: compositions-page-header

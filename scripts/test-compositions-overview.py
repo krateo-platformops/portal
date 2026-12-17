@@ -225,6 +225,10 @@ def check_filter_count_and_kind():
     out = resolve({'status': 'all', 'q': 'web'})
     page = items(w('Flex', 'page-compositions', out, {'status': 'all', 'q': 'web'}))
     expect(f, 'a filter applied: the match count is drawn under the chips', 'compositions-filter-count' in page, True)
+    everything = resolve({'status': 'all'})
+    expect(f, 'an explicit All chip narrows nothing: matched equals the total, so no match count ("7 of 7 match" says nothing)',
+           (everything['matched'] == everything['counts']['all'], 'compositions-filter-count' in items(w('Flex', 'page-compositions', everything, {'status': 'all'}))), (True, False))
+    expect(f, 'a narrowing filter: matched is fewer than the total, and the count is drawn', (out['matched'] < out['counts']['all'], 'compositions-filter-count' in page), (True, True))
     expect(f, 'no filter: no match count', 'compositions-filter-count' in items(w('Flex', 'page-compositions', resolve({}))), False)
     expect(f, 'a failed read is not counted', 'compositions-filter-count' in items(w('Flex', 'page-compositions', resolve({'q': 'x'}, [], err={'message': 'forbidden'}))), False)
     cnt = w('Paragraph', 'compositions-filter-count', out)
