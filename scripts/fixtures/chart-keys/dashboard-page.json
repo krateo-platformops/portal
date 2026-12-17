@@ -1,7 +1,8 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
-    "Paragraph/dashboard-fc-failure text"
+    "Paragraph/dashboard-fc-failure text",
+    "Paragraph/dashboard-returning-attention-sentence text"
   ],
   "emitted": {
     "Form/dashboard-customize-form initialValues": [
@@ -30,6 +31,18 @@
       "app.dashboard.strip.title-compositions",
       "app.dashboard.strip.title-incidents",
       "app.dashboard.strip.title-reviews"
+    ],
+    "Listy/dashboard-trial dataSource": [
+      "app.dashboard.trial.credit-exhausted-desc",
+      "app.dashboard.trial.credit-exhausted-title",
+      "app.dashboard.trial.credit-generic-desc",
+      "app.dashboard.trial.credit-generic-title",
+      "app.dashboard.trial.credit-monthly-desc",
+      "app.dashboard.trial.credit-monthly-title",
+      "app.dashboard.trial.credit-monthly-used-up-title",
+      "app.dashboard.trial.description",
+      "app.dashboard.trial.monthly-used-up",
+      "app.dashboard.trial.title"
     ],
     "RESTAction/dashboard-guide": [
       "app.compositions.failure.retried",
@@ -110,6 +123,13 @@
       "app.dashboard.needs.chip-fault",
       "app.dashboard.needs.chip-todo",
       "app.dashboard.needs.chip-warning",
+      "app.dashboard.needs.cta-agents",
+      "app.dashboard.needs.cta-alerts",
+      "app.dashboard.needs.cta-compositions",
+      "app.dashboard.needs.cta-incidents",
+      "app.dashboard.needs.cta-open",
+      "app.dashboard.needs.cta-reviews",
+      "app.dashboard.needs.edit-credentials",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -147,7 +167,29 @@
       "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
-      "app.compositions.rollout.upgrading"
+      "app.compositions.rollout.upgrading",
+      "app.shared.reason-composition.ready-false-create-outcome-unanswerable",
+      "app.shared.reason-composition.ready-false-create-outcome-unknown",
+      "app.shared.reason-composition.ready-false-create-outcome-unresolved",
+      "app.shared.reason-composition.ready-false-create-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-creating",
+      "app.shared.reason-composition.ready-false-degraded",
+      "app.shared.reason-composition.ready-false-deleting",
+      "app.shared.reason-composition.ready-false-deletion-waits-on-create-outcome",
+      "app.shared.reason-composition.ready-false-helm-operation-in-progress",
+      "app.shared.reason-composition.ready-false-hooks-may-not-have-run",
+      "app.shared.reason-composition.ready-false-install-failing",
+      "app.shared.reason-composition.ready-false-pending-helm-operation",
+      "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-unknown-children-forbidden",
+      "app.shared.reason-composition.ready-unknown-children-not-observed",
+      "app.shared.reason-composition.ready-unknown-grant-not-settled",
+      "app.shared.reason-composition.ready-unknown-inventory-not-recorded",
+      "app.shared.reason-composition.ready-unknown-not-observed",
+      "app.shared.reason-composition.ready-unknown-observe-failed",
+      "app.shared.reason-composition.ready-unknown-reconcile-gracefully-paused",
+      "app.shared.reason-composition.ready-unknown-zero-evidence"
     ],
     "Steps/dashboard-fc-stages items": [
       "app.compositions.rollout.resources-ready"
@@ -197,6 +239,10 @@
     },
     "Button/dashboard-help-which": {
       "label": "app.dashboard.first-visit.help-which"
+    },
+    "Button/dashboard-hidden-customize": {
+      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
+      "label": "app.dashboard.hidden.customize"
     },
     "Button/dashboard-returning-all": {
       "label": "app.dashboard.returning.all-compositions"
@@ -276,9 +322,6 @@
       "title": "app.dashboard.tenants.title",
       "tooltip": "app.dashboard.tenants.footnote"
     },
-    "Flex/dashboard-filter-bar": {
-      "ariaLabel": "app.dashboard.filter-bar.aria"
-    },
     "Form/dashboard-customize-form": {
       "actions.rest[0].successMessage": "app.dashboard.customize.saved",
       "buttonConfig.primary.label": "app.dashboard.customize.save",
@@ -293,6 +336,9 @@
     "Listy/dashboard-blueprints": {
       "header": "app.dashboard.first-visit.blueprints-header",
       "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
+    },
+    "Listy/dashboard-needs-cards": {
+      "actions.openDrawer[0].title": "app.dashboard.needs.edit-title"
     },
     "Listy/dashboard-recent-list": {
       "footer": [
@@ -360,6 +406,9 @@
         "app.dashboard.recent.note-not-shared"
       ]
     },
+    "Paragraph/dashboard-returning-attention-sentence": {
+      "text": []
+    },
     "Paragraph/dashboard-returning-recent-note": {
       "text": [
         "app.dashboard.recent.note-empty",
@@ -394,23 +443,11 @@
       "options[0].label": "app.dashboard.needs.view-summary",
       "options[1].label": "app.dashboard.needs.view-full-list"
     },
-    "Select/dashboard-source": {
-      "label": "app.dashboard.source.label",
-      "panelFooter": "app.dashboard.source.panel-footer",
-      "placeholder": "app.dashboard.source.placeholder",
-      "prefix": "app.dashboard.source.prefix"
-    },
     "Table/dashboard-needs-table": {
       "columns[0].title": "app.dashboard.needs.column-what",
       "columns[1].title": "app.dashboard.needs.column-state",
       "columns[2].title": "app.dashboard.needs.column-source",
       "columns[3].title": "app.dashboard.needs.column-details"
-    },
-    "Table/dashboard-returning-table": {
-      "columns[0].title": "app.dashboard.returning.column-name",
-      "columns[1].title": "app.dashboard.returning.column-kind",
-      "columns[2].title": "app.dashboard.returning.column-status",
-      "columns[3].title": "app.dashboard.returning.column-created"
     },
     "Table/dashboard-tenants-table": {
       "columns[0].title": "app.dashboard.tenants.column-tenant",
@@ -423,8 +460,5 @@
       "columns[7].title": "app.dashboard.tenants.column-memory"
     }
   },
-  "keyPrefix": "app.dashboard.",
-  "sharedPrefixes": [
-    "app.shared."
-  ]
+  "keyPrefix": "app.dashboard."
 }

@@ -48,7 +48,11 @@ spec:
     verb: GET
     continueOnError: true
     errorKey: creditError
+  {{/* WHO IS READING: the shared admin gate (portal.adminAccessStage). The notice speaks to the reader: a platform admin is not told to "contact
+       your platform admin". The result gains `admin: true` ONLY for an admin; for everyone else it is exactly what it was. */}}
+  {{- include "portal.adminAccessStage" . | nindent 2 }}
   filter: |
+    {{- include "portal.adminAccessDefs" . | nindent 4 }}
     def usd: (tonumber? // null) | if . == null or . < 0 then null
       else (. * 100 | round) as $c
         | "\($c / 100 | floor).\(if ($c % 100) < 10 then "0" else "" end)\($c % 100)" end;
@@ -83,4 +87,4 @@ spec:
            suspendedUntil: (if $e.reason == "monthly_limit" then ($e.suspendedUntil | instant) else null end)
          }
        end) as $credit
-    | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end) + (if $credit == null and $creditNote != null then {creditNote: $creditNote} else {} end)
+    | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end) + (if $credit == null and $creditNote != null then {creditNote: $creditNote} else {} end) + (if isAdmin then {admin: true} else {} end)
