@@ -1,0 +1,23 @@
+{{/* The empty /blueprints state's one action, for a caller who may install: the Marketplace, where a blueprint is installed from (BP-1). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-empty-marketplace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Browse the Marketplace
+    labelKey: app.blueprints.empty.browse
+    type: primary
+    size: middle
+    icon: fa-store
+    clickActionId: marketplace
+    actions:
+      navigate:
+        - id: marketplace
+          type: navigate
+          path: /marketplace
+  resourcesRefs:
+    items: []

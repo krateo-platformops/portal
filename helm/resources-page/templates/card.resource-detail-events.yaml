@@ -1,0 +1,67 @@
+{{/* "Events" for this object (RES-3): the last ten, newest first, from the events of its namespace read as the caller */}}
+{{/* (resource-detail `events`). It is what a person asks next after a False condition. The page mounts the card only when */}}
+{{/* there are events; when the caller may not list them, alert.resource-detail-events-note says so instead (an unreadable */}}
+{{/* list is never "no events"). The When cell is relative with the full date on hover (format: relative). */}}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-resource-detail-events
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  widgetData:
+    title: Events
+    titleKey: app.resources.events.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - tables
+    items:
+      - resourceRefId: table-resource-detail-events
+  resourcesRefs:
+    items:
+      - id: table-resource-detail-events
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: table-resource-detail-events
+        namespace: {{ $.Values.namespace }}
+        resource: tables
+        verb: GET
+---
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: table-resource-detail-events
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources: []
+    bordered: false
+    size: small
+    columns:
+    - valueKey: when
+      title: When
+      titleKey: app.resources.events.when
+    - valueKey: type
+      title: Type
+      titleKey: app.resources.events.type
+    - valueKey: reason
+      title: Reason
+      titleKey: app.resources.events.reason
+    - valueKey: message
+      title: Message
+      titleKey: app.resources.events.message
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.events // [])[] | [ {valueKey:"when",kind:"jsonSchemaType",type:"string",stringValue:(.ts // ""),format:"relative"}, {valueKey:"type",kind:"tag",stringValue:(.type // "Normal"),color:(if (.type // "") == "Warning" then "orange" else "gray" end)}, {valueKey:"reason",kind:"jsonSchemaType",type:"string",stringValue:(.reason // "")}, {valueKey:"message",kind:"jsonSchemaType",type:"string",stringValue:(.message // "")} ] ] }'
+  resourcesRefs:
+    items: []

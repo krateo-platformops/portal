@@ -223,6 +223,14 @@ def main():
         stamp = jq(expr(over['data["approved.at"]']), {'json': {}})
         return {**base['data'], 'approved.at': stamp}, base
 
+    # --- the press asks first, in the action's own words, and lists what is approved
+    conf = act.get('confirmation', {})
+    check('approve confirms: what happens, that it cannot be withdrawn', (conf.get('okLabel'), 'cannot be withdrawn' in conf.get('message', ''), 'confirmAgentOnly' in act), ('Approve', True, False))
+    check('approve confirm is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    alert = tpl(form, state(record=rec(metering='adapter')), 'actions.rest[0].confirmation.alert')
+    check('approve confirm lists the blueprint and version, the digest, the name', [i['label'] for i in alert['items']], [f'{NAME} 1.4.2', D1[:19] + '…' + D1[-4:], f'recorded as {VIEWER}'])
+    check('approve confirm alert is keyed', alert.get('messageKey'), 'app.blueprint-onboarding.approve.confirm-alert')
+
     w, base = written(state(record=rec(metering='adapter')))
     check('the payload: exactly the five approved.* keys', sorted(w), ['approved.at', 'approved.by', 'approved.digest', 'approved.metering', 'approved.version'])
     check('the payload carries nothing but data (no other key of the record)', list(base), ['data'])

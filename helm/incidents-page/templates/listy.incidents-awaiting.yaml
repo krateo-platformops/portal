@@ -1,8 +1,10 @@
 {{/* Firing alerts with no incident — firing Alerts (state ALERT, not paused) with no open incident,
      off incidents-list's `awaiting`: the alert and why it has none, off alert-provider's
      OpensIncidents condition (a metric or value Alert opens no incidents, a counting Alert has not
-     opened one yet, listed first). A row opens the Agentiko rail seeded to investigate that alert
-     ({askHref}). With the alerts unread, the header says so instead of an empty list. */}}
+     opened one yet, listed first). A row's own click and its first button, "Open alert", open the alert's
+     page ({alertRoute}), which needs nothing but the page; the second, "Investigate", opens the Agentiko rail
+     seeded to investigate that alert ({askHref}); it is drawn as the Agentiko entry point, locked when the agent is off.
+     Neither is the primary: the list is a choice between two ways in. With the alerts unread, the header says so instead of an empty list. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,9 +27,29 @@ spec:
         value: red
       primaryText: '{name}'
       subPrimaryText: '{detail}'
-      secondaryText: '{label}'
-      navigateTo: '{askHref}'
+      navigateTo: '{alertRoute}'
       ellipsis: true
+      rowActionsDisplay: menu
+      rowActions:
+        - actionId: open-alert
+          label: Open alert
+          labelKey: app.incidents.awaiting.action-open-alert
+          type: default
+        - actionId: investigate
+          label: Investigate →
+          labelKey: app.incidents.awaiting.action-investigate
+          {{/* Drawn as the Agentiko entry point, like the Ask Agentiko button: locked, with a reason a keyboard reaches, when the agent
+               is not licensed or not reachable (frontend A12, #1242). */}}
+          intent: agentiko
+          type: default
+    actions:
+      navigate:
+        - id: open-alert
+          type: navigate
+          path: ${alertRoute}
+        - id: investigate
+          type: navigate
+          path: ${askHref}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

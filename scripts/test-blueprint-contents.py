@@ -274,7 +274,7 @@ def main():
     prog = by[('RESTAction', 'blueprint-detail')]['spec']['filter']
     card = by[('Card', 'card-blueprint-detail-contents')]
     items_prog = expr(card, 'items')
-    col_prog = expr(by[('Flex', 'blueprint-detail-col-right')], 'items')
+    col_prog = expr(by[('Flex', 'blueprint-detail-col-left')], 'items')
     bad = []
 
     def check(label, got, want):
@@ -321,11 +321,9 @@ def main():
     none = detail(prog, None)['contents']
     check('none: older core-provider', (none['state'], none['title'], none['extra']), ('none', 'Contents not available.', '—'))
 
-    check('column: the card leads, for a reader who may not update',
-          [i['resourceRefId'] for i in jq(col_prog, {'may': {'update': False}})], ['card-blueprint-detail-contents'])
-    check('column: then the update card',
-          [i['resourceRefId'] for i in jq(col_prog, {'may': {'update': True}, 'availableVersions': ['0.3.0'], 'currentVersion': '0.3.0'})],
-          ['card-blueprint-detail-contents', 'card-blueprint-detail-update'])
+    # BPD-1 moved the card to the left column (the approved board): it leads the column for every reader, update rights do not matter.
+    check('column: the card is in the left column, ahead of the compositions',
+          [i['resourceRefId'] for i in jq(col_prog, {})][:2], ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
 
     # The marketplace page: the same states, "Known once installed" before it is, and an honest
     # "not known here" when the installed blueprints could not be read.
@@ -352,6 +350,22 @@ def main():
         bad.append('control')
         print('FAIL control: dropping the unknown branch did not change the unknown case')
 
+    # --- every sentence has a catalog key beside it, with its numbers as params (the Marketplace copy reads the same fields)
+    K = 'app.shared.blueprint-contents.'
+    kinds = [{'kind': 'Deployment', 'apiVersion': 'apps/v1', 'count': 2}, {'kind': 'Service', 'apiVersion': 'v1', 'count': 1}]
+    cases = {
+        'none': (None, {'titleKey': K + 'none-title', 'bodyKey': K + 'none-body'}),
+        'unknown': ({'unknown': 'no apiserver'}, {'titleKey': K + 'unknown-title', 'bodyKey': K + 'unknown-body', 'bodyParams': {'reason': 'no apiserver'}, 'hintKey': K + 'unknown-hint', 'extraKey': K + 'extra-unknown'}),
+        'empty': ({'chartVersion': '1.0.0', 'kinds': []}, {'titleKey': K + 'empty-title', 'bodyKey': K + 'empty-body', 'bodyParams': {'version': '1.0.0'}, 'extraKey': K + 'extra-kinds', 'extraParams': {'count': 0}}),
+        'known': ({'chartVersion': '0.0.0-envtest', 'kinds': kinds}, {'extraKey': K + 'extra-kinds', 'extraParams': {'count': 2}, 'footKey': K + 'foot-complete', 'footParams': {'version': '0.0.0-envtest', 'resources': 3, 'kinds': 2}}),
+        'stale': ({'chartVersion': '0.9.0', 'kinds': kinds}, {'extraKey': K + 'extra-from', 'extraParams': {'version': '0.9.0'}, 'footKey': K + 'foot-stale', 'footParams': {'version': '0.9.0', 'installed': '0.0.0-envtest'}}),
+        'omitted': ({'chartVersion': '0.0.0-envtest', 'kinds': kinds, 'omitted': 4}, {'footKey': K + 'foot-omitted', 'footParams': {'version': '0.0.0-envtest', 'omitted': 4}, 'extraParams': {'count': 6}}),
+    }
+    for name, (ct, want) in cases.items():
+        got = detail(prog, ct)['contents']
+        check(f'keys: {name}', {k: got.get(k) for k in want}, want)
+    notinst = jq(prog, {'name': 'x', 'namespace': 'krateo-system', 'compdef': None, 'catalog': {'entries': {}}, 'comps': {'items': []}})['contents']
+    check('keys: not read', (notinst['titleKey'], notinst['bodyKey']), (K + 'none-title', K + 'none-body'))
     print(f'blueprint contents: 6 states + card + column + marketplace, {len(bad)} failure(s)')
     return 1 if bad else 0
 

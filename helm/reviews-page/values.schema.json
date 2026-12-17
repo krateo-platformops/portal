@@ -2,6 +2,11 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "properties": {
+    "docsNamespace": {
+      "description": "The namespace of the portal chart's docs-links ConfigMap (`portal-docs-links`, key `platformReviewUrl`), which the installer fills from componentValues.portal.docs. The Platform review page shows its docs link only when the key holds an https address; a missing ConfigMap means no link. No schema default: the chart default lives in values.yaml.",
+      "title": "docsNamespace",
+      "type": "string"
+    },
     "namespace": {
       "default": "krateo-reviews",
       "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for \u2014 a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows them and the page body 403s on a deep link. The release itself stays wherever the composition is created; only the page objects live here.",

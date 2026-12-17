@@ -1,4 +1,8 @@
 {
+  "dataKeys": [
+    "Alert/compositions-cluster-down description",
+    "Alert/compositions-cluster-down title"
+  ],
   "emitted": {
     "Button/composition-detail-pause actions": [
       "app.compositions.detail.pause-confirm-alert",
@@ -11,7 +15,11 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Paragraph/composition-detail-rollout-headline textParams": [
+      "app.compositions.rollout.ready"
+    ],
     "RESTAction/composition-detail": [
+      "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -38,6 +46,7 @@
       "app.compositions.rollout.upgrading"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.failure.retried",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -88,7 +97,15 @@
       ]
     },
     "Alert/composition-detail-remote-resources": {
-      "description": "app.compositions.detail.remote-note"
+      "description": "app.compositions.detail.remote-note",
+      "title": [
+        "app.compositions.detail.remote-title",
+        "app.compositions.detail.remote-title-unnamed"
+      ]
+    },
+    "Alert/compositions-cluster-down": {
+      "description": [],
+      "title": []
     },
     "Button/composition-detail-access-open-default": {
       "label": "app.compositions.access-open.label"
@@ -122,6 +139,16 @@
     },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
+    },
+    "Button/compositions-cluster-down-open": {
+      "label": "app.compositions.detail.view-cluster"
+    },
+    "Button/compositions-create": {
+      "actions.openDrawer[0].title": "app.compositions.picker.title",
+      "label": "app.compositions.empty.create"
+    },
+    "Button/compositions-show-platform": {
+      "label": "app.compositions.empty.show-platform"
     },
     "Card/card-composition-detail-architecture": {
       "collapseLabel": "app.compositions.topology.collapse",
@@ -186,6 +213,15 @@
     "Input/compositions-search": {
       "placeholder": "app.compositions.toolbar.search-placeholder"
     },
+    "Listy/composition-incidents": {
+      "footer": [
+        "app.compositions.incidents.footer",
+        "app.compositions.incidents.footer-resolved"
+      ],
+      "header": [
+        "app.compositions.incidents.header"
+      ]
+    },
     "Listy/compositions-cards": {
       "itemTemplate.cardCta": "app.compositions.cards.open"
     },
@@ -206,11 +242,30 @@
     },
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
-        "app.compositions.rollout.ready"
+        "app.compositions.rollout.ready",
+        "app.compositions.rollout.ready-since"
+      ]
+    },
+    "Paragraph/composition-detail-status-evidence": {
+      "text": [
+        "app.compositions.status.evidence"
+      ]
+    },
+    "Paragraph/composition-detail-status-no-signal": {
+      "text": [
+        "app.compositions.status.no-signal"
       ]
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
+    },
+    "Paragraph/compositions-picker-note": {
+      "text": [
+        "app.compositions.picker.no-namespace",
+        "app.compositions.picker.none",
+        "app.compositions.picker.pending",
+        "app.compositions.picker.read-failed"
+      ]
     },
     "Paragraph/compositions-scope-label": {
       "text": "app.compositions.toolbar.scope-label"
@@ -227,8 +282,17 @@
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
     },
+    "PieChart/compositions-by-state": {
+      "legendLabels[0].label": "app.compositions.state.failed",
+      "legendLabels[1].label": "app.compositions.state.degraded",
+      "legendLabels[2].label": "app.compositions.state.drift",
+      "legendLabels[3].label": "app.compositions.state.paused",
+      "legendLabels[4].label": "app.compositions.state.unknown",
+      "legendLabels[5].label": "app.compositions.state.pending",
+      "legendLabels[6].label": "app.compositions.state.healthy"
+    },
     "Result/compositions-empty-state": {
-      "subTitle": "app.compositions.empty.subtitle",
+      "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
     },
     "Segmented/compositions-view": {

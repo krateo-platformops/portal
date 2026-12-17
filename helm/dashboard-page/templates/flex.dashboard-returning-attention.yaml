@@ -1,0 +1,72 @@
+{{/* WHEN A COMPOSITION NEEDS THE PERSON: one line says which and what the platform said, with Open and Ask Agentiko why. Nothing when nothing does. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-attention
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.attention // null) == null then [] else [ { resourceRefId: "dashboard-returning-attention-card" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-attention-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-attention-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-attention-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: outlined
+    title: A composition is not ready
+    titleKey: app.dashboard.returning.attention-title
+    allowedResources:
+    - paragraphs
+    - flexes
+    items:
+    - resourceRefId: dashboard-returning-attention-actions
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { name: (.attention.name // "") } }'
+  - forPath: items
+    expression: '${ (if ((.attention.text // "") != "") then [ { resourceRefId: "dashboard-returning-attention-detail" } ] else [] end) + [ { resourceRefId: "dashboard-returning-attention-actions" } ] }'
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-attention-detail
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-attention-detail
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-returning-attention-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-attention-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

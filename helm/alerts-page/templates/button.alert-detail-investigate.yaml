@@ -38,6 +38,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.alerts.detail.ask-agentiko
     intent: agentiko
+    type: default
     {{/* middle — matches the Edit/Delete buttons it now sits beside in the pagehead action cluster. */}}
     size: middle
     clickActionId: investigate
@@ -45,11 +46,11 @@ spec:
       navigate:
         - id: investigate
           type: navigate
-          path: /incidents
+          path: /alerts
   widgetDataTemplate:
     {{/* Server-built /incidents?ask= href. Defensive fallback to the bare /incidents triage */}}
     {{/* page (never a 404) if askHref is somehow empty. */}}
     - forPath: actions
-      expression: '${ { navigate: [ { id: "investigate", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/incidents" end) } ] } }'
+      expression: '${ { navigate: [ { id: "investigate", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/alerts" end) } ] } }'
   resourcesRefs:
     items: []
