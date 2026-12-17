@@ -179,6 +179,7 @@ sp = resolved('Paragraph', 'dashboard-returning-attention-sentence', {'attention
 check('the sentence line carries the catalog key beside its English', (sp['text'], sp['textKey']), ('Wait.', 'app.shared.reason-composition.ready-false-unavailable'))
 check('the composition\'s reason sentence reaches the banner with its key (a reason the table lists)',
       (out['attention']['sentenceKey'].startswith('app.shared.reason-composition.'), out['attention']['sentence'] != ''), (True, True))
+check('the platform\'s words are set as code, as everywhere the portal quotes them', named('Paragraph', 'dashboard-returning-attention-detail')['spec']['widgetData'].get('code'), True)
 check('the detail line is that text as it is', resolved('Paragraph', 'dashboard-returning-attention-detail', {'attention': {'text': '0 of 1 replicas available'}})['text'], '0 of 1 replicas available')
 check('the banner title\'s English literal is a finished sentence that needs no name (lint-chart-keys keeps a keyed literal static; the key adds the name)',
       att(name='b', text='0 of 1')['title'], 'A composition is not ready')
