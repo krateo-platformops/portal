@@ -265,7 +265,7 @@ def main():
         if values is not None:
             res['values'] = values
         if annotations is not None:
-            res['annotations'] = annotations
+            res['metadata'] = dict(res.get('metadata', {}), annotations=annotations)   # POST /inspect carries them under metadata
         res.update(extra or {})
         s = O.state({'url': O.URL, 'version': '0.3.1'}, resolve=res)
         data = O.built_register(regform, s, False)['data'] if s['state'] == 'resolved' else None
@@ -349,8 +349,8 @@ def main():
     check('metering refusal comes before the usage refusal', refused(bc(mt('Bad')), {'krateo.io/metering': 'x'})[1], 'The chart\'s krateo.io/metering annotation must be adapter or host.')
     s_, d_ = reg(bc(mt('a.b')), {'krateo.io/metering': 'adapter'})
     check('metering and usage are both written, with the pin\'s keys', (d_.get('chart.metering'), d_.get('chart.usage')), ('adapter', '[{"name":"a.b","unit":"GiB","kind":"gauge"}]'))
-    check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, annotations={'krateo.io/metering': 'x'}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
-    check('the frontend-crd floor is 1.8.184, the first whose Descriptions item declares lines, foldAfter and note (the Usage row and the usage-changed box use them)', meta['krateo.io/requires-frontend-crd'], '>= 1.8.184')
+    check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, metadata={'annotations': {'krateo.io/metering': 'x'}}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
+    check('the frontend-crd floor is 1.8.198 (the Alert descriptionParams the sandbox alerts use); lines, foldAfter and note need only 1.8.184', meta['krateo.io/requires-frontend-crd'], '>= 1.8.198')
     check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
 
     for f in failures:
@@ -405,7 +405,7 @@ MUTATIONS = {
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
-    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.184"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
+    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.198"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
 }
 
 
