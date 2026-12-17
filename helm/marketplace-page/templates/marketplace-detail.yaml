@@ -172,6 +172,7 @@ spec:
              navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
+             readyKey: ($state | compositionStateKey),
              readyColor: $state } ] | sort_by(.created) | reverse) as $rows
     | ($inst.version // "") as $instVersion
     | ($latest.version // "") as $latestVersion

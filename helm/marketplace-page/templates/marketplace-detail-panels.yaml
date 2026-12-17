@@ -137,6 +137,7 @@ spec:
       subPrimaryText: '{namespace}'
       subPrimaryTextMono: true
       secondaryText: '{readyLabel}'
+      secondaryTextKeyField: readyKey
       secondaryTextAsTag: true
   widgetDataTemplate:
     - forPath: dataSource
@@ -379,9 +380,10 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{version}'
-      secondaryText: '{label}'
-      subPrimaryText: '{digest}'
-      subPrimaryTextMono: true
+      {{/* The words (Latest in this registry, Installed here) sit under the version where a long Italian label has the whole row, and the
+           short digest stands opposite the version: a label in the narrow right slot wrapped under the digest. */}}
+      subPrimaryText: '{label}'
+      secondaryText: '{digest}'
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .versionRows // [] }'
