@@ -375,7 +375,7 @@ def main():
     # --- the Contract check is NOT built here: Validate is as it was
     vres = DOCS[('Descriptions', 'blueprint-validate-checks')]
     check('Validate is unchanged: the same checks, no Contract row (its carrier waits on selfservice#49)', [i['label'] for i in tpl(vres, A.jq(RA['spec']['filter'], {'name': NAME, 'step': 'validate', 'username': ADMIN, 'record': A.rec(), 'validate': {'digest': D1}}), 'items')],
-          ['digest pin', 'chart renders', 'values match values.schema.json', 'Validated against'])
+          ['Digest pin', 'Chart renders', 'Values match values.schema.json', 'Validated against'])
 
     for f in failures:
         print('FAIL', f)

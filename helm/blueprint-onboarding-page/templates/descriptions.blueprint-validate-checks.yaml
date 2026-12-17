@@ -15,6 +15,7 @@ spec:
     title: Checks
     titleKey: app.blueprint-onboarding.validate.checks-title
     variant: form
+    column: 4
     items: []
   widgetDataTemplate:
   - forPath: items

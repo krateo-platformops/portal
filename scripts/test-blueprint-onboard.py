@@ -293,10 +293,10 @@ def main():
     check('validated: what it recorded, and the way on to the Sandbox test (V1\'s button; the Contract check is not built)', vids(vstate(validate=OK, rec=done)), ['blueprint-validate-result', 'blueprint-validate-recorded', 'blueprint-validate-again', 'blueprint-onboard-continue-sandbox'])
     res = DOCS[('Alert', 'blueprint-validate-result')]
     st_invalid = vstate(validate={'error': schema_err})
-    check('the alert says Not valid with the count, and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'title'), tpl(res, st_invalid, 'rows')),
-          ('error', 'Not valid: 2 errors', ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"]))
-    check('valid: success', (tpl(res, vstate(validate=OK), 'type'), tpl(res, vstate(validate=OK), 'title')), ('success', 'Valid'))
-    check('moved: says why', tpl(res, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'title'), 'The tag now points to another chart')
+    check('the alert says Not valid with the count (key and param), and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'titleKey'), tpl(res, st_invalid, 'titleParams'), tpl(res, st_invalid, 'rows')),
+          ('error', 'app.blueprint-onboarding.validate.alert-invalid-title', {'n': '2'}, ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"]))
+    check('valid: success', (tpl(res, vstate(validate=OK), 'type'), tpl(res, vstate(validate=OK), 'titleKey')), ('success', 'app.blueprint-onboarding.validate.alert-valid-title'))
+    check('moved: says why', tpl(res, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'titleKey'), 'app.blueprint-onboarding.validate.result-moved')
     rec_d = DOCS[('Descriptions', 'blueprint-validate-recorded')]
     check('what it records: the four keys, the time as a token', [(i['label'], i['value']) for i in tpl(rec_d, vstate(validate=OK, rec=done), 'items')],
           [('validated.version', '0.3.1'), ('validated.digest', DIGEST), ('validated.at', '{moment:2026-12-03T15:00:00Z}'), ('validated.by', 'admin-a')])
