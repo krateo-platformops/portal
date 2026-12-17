@@ -28,6 +28,13 @@ spec:
     name: cluster-register-formdef
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* The namespace field's help: a catalog message with the namespace as a value (fieldHelp takes textKey/textParams), English beside it. */}}
+    fieldHelp:
+      - name: namespace
+        text: Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {{ $.Release.Namespace }}.
+        textKey: app.clusters.register-fields.namespace-description
+        textParams:
+          namespace: {{ $.Release.Namespace | quote }}
     layout: vertical
     submitActionId: submit
     reviewBeforeSubmit: true
@@ -53,7 +60,6 @@ spec:
           type: string
           title: Namespace
           titleKey: app.clusters.register-fields.namespace-title
-          description: Blueprints can deploy only to clusters in their own namespace. Deploy to clusters uses {{ $.Release.Namespace }}.
           enum: []
         secretName:
           type: string
@@ -110,8 +116,9 @@ spec:
       expression: '${ .namespaces // [] }'
     - forPath: initialValues
       expression: '${ { namespace: (.default // ""), secretNamespace: (.default // ""), secretKey: "kubeconfig" } }'
+    {{/* A notice with `paragraphs` (catalog messages) drops its plain `description` lines; the RA keeps both so a reader of the RA sees the English. */}}
     - forPath: notices
-      expression: '${ .notices // [] }'
+      expression: '${ [ (.notices // [])[] | if has("paragraphs") then del(.description) else . end ] }'
     - forPath: submitDisabled
       expression: '${ .blocked // false }'
   resourcesRefs:

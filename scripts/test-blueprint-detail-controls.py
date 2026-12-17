@@ -120,7 +120,7 @@ def confirmation_failures(docs, ra):
                             'items': [{'label': 'acme-feedback-controller · krateo-system', 'href': '/compositions/krateo-system/acme-feedback-controller', 'tag': 'Paused'}]}))
     two = page(comps={'items': [comp('a'), comp('bb', ready='False')]}).get('confirmation') or {}
     check('two: plural, newest first, each its state', ((two.get('alert') or {}).get('message'), [(i['label'], i['tag']) for i in (two.get('alert') or {}).get('items', [])]),
-          ('2 compositions were created from it.', [('bb · krateo-system', 'NotReady'), ('a · krateo-system', 'Ready')]))
+          ('2 compositions were created from it.', [('bb · krateo-system', 'Not ready'), ('a · krateo-system', 'Ready')]))
     check('none: no Alert', page(comps={'items': []}).get('confirmation'), head)
     check('not listed: says so, never "none"', page(compsError=[{'message': 'forbidden'}]).get('confirmation'),
           dict(head, alert={'type': 'warning', 'message': 'The compositions created from it could not be listed.'}))

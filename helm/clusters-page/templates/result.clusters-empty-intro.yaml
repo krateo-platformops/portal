@@ -1,0 +1,20 @@
+{{/* What an empty registry is, at the head of its checklist (card.clusters-empty-checklist): the title and the one
+     sentence. Static, so both have a catalog key (the Result clusters-empty beside it is built in jq, for the cases
+     where a state or a search leaves nothing, and has none). Drawn only for a registry with nothing in it. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-empty-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    status: info
+    title: No cluster is registered yet.
+    titleKey: app.clusters.empty.title
+    subTitle: Everything runs on this platform until you register a cluster. A registered cluster lets a blueprint deploy its compositions there. Clusters you may not list are not counted here.
+    subTitleKey: app.clusters.empty.subtitle
+  resourcesRefs:
+    items: []

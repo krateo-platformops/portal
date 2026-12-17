@@ -1,0 +1,25 @@
+{{/* Start state, the installed blueprints could not be read (a read that failed, not a refusal): one line, with Retry beside the text inside the alert. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-read-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The installed blueprints can't be read right now.
+    titleKey: app.blueprint-onboarding.start.read-failed
+    actions:
+      - resourceRefId: blueprint-start-retry
+  resourcesRefs:
+    items:
+      - id: blueprint-start-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-start-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

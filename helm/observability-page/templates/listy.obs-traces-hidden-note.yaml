@@ -18,10 +18,12 @@ spec:
     itemTemplate:
       rowVariant: chip
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       navigateTo: '{route}'
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ {{ include "obs.traces.route" . }} . as $x | {{ include "obs.traces.hidden" . }} as $hid | if $hid == "" or ((.traceService // "") | tostring) != "" then [] else [ { label: {{ include "obs.traces.hiddenLabel" . | toJson }}, route: ($x | tracesRoute({traceService: $hid})) } ] end }'
+      expression: '${ {{ include "obs.traces.route" . }} . as $x | {{ include "obs.traces.hidden" . }} as $hid | if $hid == "" or ((.traceService // "") | tostring) != "" then [] else [ { label: {{ include "obs.traces.hiddenLabel" . | toJson }}, labelKey: {{ include "obs.traces.hiddenKey" . | toJson }}, labelParams: { service: $hid }, route: ($x | tracesRoute({traceService: $hid})) } ] end }'
   resourcesRefs:
     items: []
