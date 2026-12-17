@@ -26,6 +26,44 @@ spec:
     colorMap: {}
     innerRadius: 60
     legend: true
+    {{/* Each known word, by the label the data carries, worded by key; an unknown status is legended as Zendesk sends it. */}}
+    legendLabels:
+      - value: New
+        label: New
+        labelKey: app.service-desk.status-new.label
+      - value: Open
+        label: Open
+        labelKey: app.service-desk.status-open.label
+      - value: Pending
+        label: Pending
+        labelKey: app.service-desk.status-pending.label
+      - value: On-hold
+        label: On-hold
+        labelKey: app.service-desk.status-hold.label
+      - value: Solved
+        label: Solved
+        labelKey: app.service-desk.status-solved.label
+      - value: Closed
+        label: Closed
+        labelKey: app.service-desk.status-closed.label
+      - value: Filing…
+        label: Filing…
+        labelKey: app.service-desk.status-filing.label
+      - value: Refused by Zendesk
+        label: Refused by Zendesk
+        labelKey: app.service-desk.status-refused.label
+      - value: Held
+        label: Held
+        labelKey: app.service-desk.status-held.label
+      - value: Not filed
+        label: Not filed
+        labelKey: app.service-desk.status-not-filed.label
+      - value: Filed
+        label: Filed
+        labelKey: app.service-desk.status-filed.label
+      - value: Needs attention
+        label: Needs attention
+        labelKey: app.service-desk.status-attention.label
     legendPosition: right
     height: 180
     data: []
@@ -35,8 +73,8 @@ spec:
   - forPath: colorMap
     expression: >
       ${ ((.byStatus // []) | map(.status)) as $present
-         | { "New": "blue", "Open": "cyan", "Pending": "orange", "On-hold": "olive", "Solved": "faint", "Closed": "gray",
-             "Filing…": "violet", "Refused by Zendesk": "red", "Held": "magenta", "Not filed": "slate" }
+         | { "New": "slate", "Open": "blue", "Pending": "orange", "On-hold": "olive", "Solved": "cyan", "Closed": "gray",
+             "Filing…": "violet", "Refused by Zendesk": "red", "Held": "magenta", "Not filed": "faint" }
          | with_entries(select(.key as $k | $present | index($k) != null)) }
   resourcesRefs:
     items: []

@@ -18,14 +18,15 @@ spec:
     titleKey: app.service-desk.cards.trend
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: in the last 7 days
+    extraKey: app.service-desk.stats-opened.caption
     allowedResources:
     - barcharts
     items:
     - resourceRefId: service-desk-trend
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ "in " + (.rangeText // "the last 7 days") }'
+  - forPath: extraParams
+    expression: '${ { range: (.range // "7d") } }'
   resourcesRefs:
     items:
     - id: service-desk-trend

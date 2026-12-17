@@ -1,7 +1,167 @@
 {
+  "emitted": {
+    "Button/request-replies-start actions": [
+      "app.service-desk.replies-start.done",
+      "app.service-desk.replies-start.failed"
+    ],
+    "RESTAction/request-raise-context": [
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.raise-description.description",
+      "app.service-desk.raise-description.title",
+      "app.service-desk.raise-kind-bug.title",
+      "app.service-desk.raise-kind-feature.title",
+      "app.service-desk.raise-kind.title",
+      "app.service-desk.raise-organisation.description",
+      "app.service-desk.raise-organisation.option",
+      "app.service-desk.raise-organisation.title",
+      "app.service-desk.raise-priority-high.description",
+      "app.service-desk.raise-priority-low.description",
+      "app.service-desk.raise-priority-normal.description",
+      "app.service-desk.raise-priority-urgent.description",
+      "app.service-desk.raise-priority.description",
+      "app.service-desk.raise-priority.title",
+      "app.service-desk.raise-subject.description",
+      "app.service-desk.raise-subject.title"
+    ],
+    "RESTAction/zendesk-request": [
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.kind-incident.label",
+      "app.service-desk.kind-problem.label",
+      "app.service-desk.kind-question.label",
+      "app.service-desk.kind-task.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.replies-agent.label",
+      "app.service-desk.replies-you.label",
+      "app.service-desk.request-fact.created",
+      "app.service-desk.request-fact.organisation",
+      "app.service-desk.request-fact.reference",
+      "app.service-desk.request-fact.updated",
+      "app.service-desk.request-fact.updated-last-known",
+      "app.service-desk.request-fact.zendesk-number",
+      "app.service-desk.request-timeline.filed",
+      "app.service-desk.request-timeline.filed-detail",
+      "app.service-desk.request-timeline.filing",
+      "app.service-desk.request-timeline.filing-detail",
+      "app.service-desk.request-timeline.saved",
+      "app.service-desk.request-timeline.saved-at",
+      "app.service-desk.request-timeline.saved-by",
+      "app.service-desk.request-timeline.status",
+      "app.service-desk.request-timeline.status-detail",
+      "app.service-desk.request-timeline.status-known",
+      "app.service-desk.request.raised-from",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-other.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label",
+      "app.service-desk.table.column-kind",
+      "app.service-desk.table.column-priority",
+      "app.service-desk.table.column-raised-by"
+    ],
+    "RESTAction/zendesk-requests": [
+      "app.service-desk.cards.line",
+      "app.service-desk.cards.meta",
+      "app.service-desk.chip-active.label",
+      "app.service-desk.chip-all.label",
+      "app.service-desk.chip-attention.label",
+      "app.service-desk.chip-closed.label",
+      "app.service-desk.chip-hold.label",
+      "app.service-desk.chip-mine.label",
+      "app.service-desk.chip-new.label",
+      "app.service-desk.chip-open.label",
+      "app.service-desk.chip-pending.label",
+      "app.service-desk.chip-solved.label",
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.kind-incident.label",
+      "app.service-desk.kind-problem.label",
+      "app.service-desk.kind-question.label",
+      "app.service-desk.kind-task.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.stats-active.caption",
+      "app.service-desk.stats-active.title",
+      "app.service-desk.stats-attention.caption",
+      "app.service-desk.stats-attention.title",
+      "app.service-desk.stats-opened.caption",
+      "app.service-desk.stats-opened.title",
+      "app.service-desk.stats-pending.caption",
+      "app.service-desk.stats-pending.title",
+      "app.service-desk.stats-solved.caption",
+      "app.service-desk.stats-solved.title",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-other.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label"
+    ]
+  },
   "fields": {
+    "Alert/request-detail-alert": {
+      "description": [
+        "app.service-desk.request-filing.body",
+        "app.service-desk.request-held.body",
+        "app.service-desk.request-other.body",
+        "app.service-desk.request-pending.body-replies",
+        "app.service-desk.request-refused.body",
+        "app.service-desk.request-stalled.body",
+        "app.service-desk.request-unreachable.body-none",
+        "app.service-desk.request-unreachable.body-read",
+        "app.service-desk.request-unreachable.body-since"
+      ],
+      "title": [
+        "app.service-desk.request-filing.title",
+        "app.service-desk.request-held.title",
+        "app.service-desk.request-other.title",
+        "app.service-desk.request-pending.title",
+        "app.service-desk.request-refused.title",
+        "app.service-desk.request-stalled.title",
+        "app.service-desk.request-unreachable.title"
+      ]
+    },
+    "BarChart/service-desk-trend": {
+      "axis.y.title": "app.service-desk.trend.axis",
+      "legendLabels[0].label": "app.service-desk.stats-opened.title",
+      "legendLabels[1].label": "app.service-desk.stats-solved.title"
+    },
+    "Button/request-add-note": {
+      "disabledReason": "app.service-desk.request-note.disabled-here",
+      "label": "app.service-desk.request-note.label"
+    },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
+    },
+    "Button/request-copy-reference": {
+      "actions.copy[0].successMessage": "app.service-desk.request.reference-copied",
+      "label": "app.service-desk.request.copy-reference"
+    },
+    "Button/request-replies-start": {
+      "label": "app.service-desk.replies-start.label"
     },
     "Button/service-desk-ask-agentiko": {
       "label": "app.service-desk.header.ask-agentiko"
@@ -13,6 +173,12 @@
     "Card/request-asked-card": {
       "title": "app.service-desk.request.asked-title"
     },
+    "Card/request-replies-card": {
+      "title": "app.service-desk.replies-card.title"
+    },
+    "Card/request-timeline-card": {
+      "title": "app.service-desk.request.timeline-title"
+    },
     "Card/service-desk-by-priority-card": {
       "title": "app.service-desk.cards.by-priority"
     },
@@ -23,14 +189,13 @@
       "title": "app.service-desk.cards.list"
     },
     "Card/service-desk-trend-card": {
+      "extra": "app.service-desk.stats-opened.caption",
       "title": "app.service-desk.cards.trend"
-    },
-    "Card/service-desk-waiting-card": {
-      "title": "app.service-desk.cards.waiting"
     },
     "Form/request-new": {
       "buttonConfig.primary.label": "app.service-desk.header.raise",
-      "buttonConfig.secondary.label": "app.service-desk.new.cancel"
+      "buttonConfig.secondary.label": "app.service-desk.new.cancel",
+      "notice": "app.service-desk.raise-notice.body"
     },
     "Input/service-desk-search": {
       "placeholder": "app.service-desk.toolbar.search-placeholder"
@@ -38,18 +203,48 @@
     "Listy/service-desk-cards": {
       "itemTemplate.cardCta": "app.service-desk.cards.open"
     },
+    "PageHeader/request-detail-header": {
+      "subtitle": [
+        "app.service-desk.request-detail.subtitle"
+      ]
+    },
     "PageHeader/request-new-header": {
-      "subtitle": "app.service-desk.new.subtitle",
+      "subtitle": "app.service-desk.new.steps",
       "title": "app.service-desk.header.raise"
     },
     "PageHeader/service-desk-header": {
       "title": "app.service-desk.header.title"
     },
+    "Paragraph/request-replies-more": {
+      "text": "app.service-desk.replies-more.text"
+    },
     "Paragraph/request-replies-text": {
-      "text": "app.service-desk.request.replies-later"
+      "text": [
+        "app.service-desk.replies-denied.text",
+        "app.service-desk.replies-loading.text",
+        "app.service-desk.replies-none.text",
+        "app.service-desk.replies-noreply.text",
+        "app.service-desk.replies-start.text",
+        "app.service-desk.replies-unfiled.text",
+        "app.service-desk.request.replies-cannot"
+      ]
     },
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
+    },
+    "PieChart/service-desk-by-status": {
+      "legendLabels[0].label": "app.service-desk.status-new.label",
+      "legendLabels[10].label": "app.service-desk.status-filed.label",
+      "legendLabels[11].label": "app.service-desk.status-attention.label",
+      "legendLabels[1].label": "app.service-desk.status-open.label",
+      "legendLabels[2].label": "app.service-desk.status-pending.label",
+      "legendLabels[3].label": "app.service-desk.status-hold.label",
+      "legendLabels[4].label": "app.service-desk.status-solved.label",
+      "legendLabels[5].label": "app.service-desk.status-closed.label",
+      "legendLabels[6].label": "app.service-desk.status-filing.label",
+      "legendLabels[7].label": "app.service-desk.status-refused.label",
+      "legendLabels[8].label": "app.service-desk.status-held.label",
+      "legendLabels[9].label": "app.service-desk.status-not-filed.label"
     },
     "Result/service-desk-empty": {
       "subTitle": [
@@ -59,7 +254,6 @@
         "app.service-desk.empty-mine.body",
         "app.service-desk.empty-none.body",
         "app.service-desk.empty-search.body",
-        "app.service-desk.empty-solved.body",
         "app.service-desk.empty-status.body-many",
         "app.service-desk.empty-status.body-one"
       ],
@@ -70,8 +264,7 @@
         "app.service-desk.empty-mine.title",
         "app.service-desk.empty-none.title",
         "app.service-desk.empty-search.title",
-        "app.service-desk.empty-solved.title",
-        "app.service-desk.empty-status.title"
+        "app.service-desk.empty-status-named.title"
       ]
     },
     "Result/service-desk-first": {
@@ -109,6 +302,23 @@
     },
     "Tag/request-last-known": {
       "label": "app.service-desk.request.last-known"
+    },
+    "Tag/request-status": {
+      "label": [
+        "app.service-desk.status-attention.label",
+        "app.service-desk.status-closed.label",
+        "app.service-desk.status-filed.label",
+        "app.service-desk.status-filing.label",
+        "app.service-desk.status-held.label",
+        "app.service-desk.status-hold.label",
+        "app.service-desk.status-new.label",
+        "app.service-desk.status-not-filed.label",
+        "app.service-desk.status-open.label",
+        "app.service-desk.status-other.label",
+        "app.service-desk.status-pending.label",
+        "app.service-desk.status-refused.label",
+        "app.service-desk.status-solved.label"
+      ]
     }
   },
   "keyPrefix": "app.service-desk."

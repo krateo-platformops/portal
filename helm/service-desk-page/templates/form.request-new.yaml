@@ -49,7 +49,7 @@ spec:
        each incident's pre-filled form is its own cache cell: a widget served extras it does not
        declare is never cached, and one that shared a cell across incidents would pre-fill one
        incident's text into another's request. */}}
-  keyExtras: [incidentName, incidentNamespace]
+  keyExtras: [incidentName, incidentNamespace, subject, body]
   apiRef:
     name: request-raise-context
     namespace: {{ $.Values.namespace }}
@@ -57,6 +57,7 @@ spec:
     layout: vertical
     submitActionId: submit
     notice: Zendesk records this request as coming from your organisation’s support account, not from you by name. Agents answer it in Zendesk.
+    noticeKey: app.service-desk.raise-notice.body
     {{/* The real schema is request-raise-context's `stringSchema`, built per caller. This is only
          the CR's shape: the page root never draws the form without a context. */}}
     stringSchema: '{"type":"object","properties":{}}'
@@ -123,12 +124,12 @@ spec:
          standing notice; back to the incident on Cancel. A plain visit resolves to the plain form. */}}
     - forPath: initialValues
       expression: '${ .initialValues // {} }'
-    - forPath: notice
-      expression: '${ (if (.incidentNotice // "") != "" then .incidentNotice + " " else "" end) + "Zendesk records this request as coming from your organisation’s support account, not from you by name. Agents answer it in Zendesk." }'
+    - forPath: noticeParams
+      expression: '${ .noticeParams // {} }'
     - forPath: buttonConfig.secondary.navigateTo
       expression: '${ .cancelTo // "/service-desk" }'
     - forPath: actions.rest[0].payload.metadata.annotations
-      expression: '${ if ((.username // "") | type) == "string" and (.username // "") != "" then { "krateo.io/raised-by": .username } else {} end }'
+      expression: '${ (if ((.username // "") | type) == "string" and (.username // "") != "" then { "krateo.io/raised-by": .username } else {} end) + (if (.incidentRef // "") != "" then { "krateo.io/incident": .incidentRef } else {} end) }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

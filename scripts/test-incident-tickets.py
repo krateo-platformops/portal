@@ -359,7 +359,8 @@ def check_proposal_actions(chart, desk_chart):
              and ((d.get('metadata') or {}).get('annotations') or {}).get('krateo.io/nav-path') == path]
     expect(f, 'the link lands on a route service-desk-page serves', len(roots), 1)
     form_doc = desk_chart.get('Form', 'request-new')
-    expect(f, 'its form keys its cell on the link\'s parameters', sorted(form_doc['spec'].get('keyExtras') or []), sorted(params))
+    # The form takes any prefill the caller sends (generic raise prefill), so it must key on at least every parameter this link carries.
+    expect(f, 'its form keys its cell on every one of the link\'s parameters', set(params) <= set(form_doc['spec'].get('keyExtras') or []), True)
     raise_ex = dict({k: v[0] for k, v in params.items()}, username='maria.rossi@acme.example')
     inc = incident(owner='customer', evidence=EVIDENCE)
     ctx, dialled = tsd.resolve(desk_chart, 'request-raise-context',

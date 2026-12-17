@@ -1,0 +1,36 @@
+{{/* What was asked and the timeline side by side: both are short, so the row is as high as the taller of
+     the two; the replies, which can be long, take the full width below. Stacked when narrow. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-detail-summary
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    alignment: stretch
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: request-asked-card
+      xs: 24
+      lg: 12
+    - resourceRefId: request-timeline-card
+      xs: 24
+      lg: 12
+  resourcesRefs:
+    items:
+    - id: request-asked-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-asked-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: request-timeline-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-timeline-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

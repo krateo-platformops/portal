@@ -1,10 +1,12 @@
-{{/* The charts, one third of the row, top to bottom: the requests by status, opened vs solved in
-     the range, the active ones by priority, and the ones Zendesk is waiting on someone here for
-     (only while there are any). */}}
-kind: Flex
+{{/* One row of cards above the requests: by status, opened vs solved and active by priority (only while
+     something is active). The cards share the row equally and are the same height: three in thirds, two in
+     halves. The requests waiting for a reply are not a card of their own (one row in a half-width card was
+     mostly empty, and the same fact is the Pending tile and filter): the tile says how many and opens them.
+     The requests take the full width under the row. */}}
+kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: service-desk-side
+  name: service-desk-charts
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
@@ -18,15 +20,20 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    vertical: true
-    gap: middle
+    alignment: stretch
     items:
     - resourceRefId: service-desk-by-status-card
-    - resourceRefId: service-desk-trend-card
-    - resourceRefId: service-desk-by-priority-card
+      size: 12
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "service-desk-by-status-card" }, { resourceRefId: "service-desk-trend-card" } ] + (if ((.byPriority // []) | length) > 0 then [ { resourceRefId: "service-desk-by-priority-card" } ] else [] end) + (if ((.waiting // []) | length) > 0 then [ { resourceRefId: "service-desk-waiting-card" } ] else [] end) }'
+    expression: >-
+      ${ ([ "service-desk-by-status-card", "service-desk-trend-card" ]
+          + (if ((.byPriority // []) | length) > 0 then [ "service-desk-by-priority-card" ] else [] end)) as $ids
+         | ($ids | length) as $n
+         | [ $ids[] | { resourceRefId: ., xs: 24,
+             size: (if $n == 3 then 8 else 12 end),
+             lg: (if $n == 3 then 8 else 12 end),
+             xxl: (if $n == 3 then 8 else 12 end) } ] }
   resourcesRefs:
     items:
     - id: service-desk-by-status-card
@@ -44,12 +51,6 @@ spec:
     - id: service-desk-by-priority-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: service-desk-by-priority-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: service-desk-waiting-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: service-desk-waiting-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

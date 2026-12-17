@@ -21,6 +21,7 @@ spec:
     grid:
       gutter: 12
       column: 1
+      xl: 2
     split: false
     pagination:
       pageSize: 8
@@ -30,8 +31,14 @@ spec:
       iconVariant: tile
       primaryText: '{subject}'
       secondaryText: '{label}'
-      subPrimaryText: '{meta}'
-      subSecondaryText: '{foot}'
+      secondaryTextKeyField: labelKey
+      secondaryTextParamsField: labelParams
+      subPrimaryText: '{line}'
+      subPrimaryTextKeyField: lineKey
+      subPrimaryTextParamsField: lineParams
+      subSecondaryText: '{meta2}'
+      subSecondaryTextKeyField: meta2Key
+      subSecondaryTextParamsField: meta2Params
       description: '{description}'
       cardCta: Open request
       cardCtaKey: app.service-desk.cards.open
