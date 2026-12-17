@@ -1,5 +1,5 @@
-{{/* What was asked and the timeline side by side: both are short, so the row is as high as the taller of
-     the two; the replies, which can be long, take the full width below. Stacked when narrow. */}}
+{{/* What was asked and the timeline side by side: both are short. Each card is as high as its own content (alignment top):
+     stretching the shorter one to the taller left an empty box. The replies, which can be long, take the full width below. Stacked when narrow. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,7 +10,7 @@ metadata:
 spec:
   keyExtras: [name, namespace]
   widgetData:
-    alignment: stretch
+    alignment: top
     allowedResources:
     - cards
     items:
