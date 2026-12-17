@@ -9,5 +9,5 @@
     - { name: metadata.name,      value: '${ .json.username }' }
     - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
     - name: spec.groups
-      value: '${ ((.json.group // "none") | split(" ")[0]) as $g | ((.json.otherGroups // []) + (if $g == "none" or $g == "" then [] else [$g] end)) as $all | if ($all | length) == 0 then null else $all end }'
+      value: '${ ((.json.group // "none") | split(" ")[0]) as $g | ((.json.otherGroups // []) + (if $g == "none" or $g == "" then [] else {{ include "settings.groupsFor" . }} end)) as $all | if ($all | length) == 0 then null else $all end }'
 {{- end }}
