@@ -1599,6 +1599,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
 
+      # The agent gateway's verdict is a code; each code has one catalog message and one English literal (both chart copies).
+      - name: Agent gateway gap codes, over the helper's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/test-gateway-gap-codes.py
+
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
       # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
       - name: Composition not found / not readable, over the chart's own jq
