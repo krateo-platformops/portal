@@ -131,6 +131,7 @@ spec:
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants
+      sizeToContent: true
       minWidth: 170
     dataSource: []
     actions:

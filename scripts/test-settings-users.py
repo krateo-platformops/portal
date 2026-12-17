@@ -523,13 +523,14 @@ def check_audit_trail_is_on_audit_page():
     expect(f, 'the page stacks the header, then the tabs',
            [i['resourceRefId'] for i in page['spec']['widgetData']['items']], ['settings-page-header', 'settings-tabs'])
     spec = CHART.get('Flex', 'settings-tab-users')['spec']
-    items = [i['resourceRefId'] for i in spec['widgetData']['items']]
-    expect(f, 'the Users tab stacks the Users panel, then the audit link', items, ['settings-users-card', LINK])
-    ref = {r['id']: r for r in spec['resourcesRefs']['items']}.get(LINK) or {}
+    expect(f, 'the Users tab is the Users panel alone', [i['resourceRefId'] for i in spec['widgetData']['items']], ['settings-users-card'])
+    card = CHART.get('Card', 'settings-users-card')['spec']
+    expect(f, 'the audit link is the last line inside the panel, aligned with its content', [i['resourceRefId'] for i in card['widgetData']['items']][-1], LINK)
+    ref = {r['id']: r for r in card['resourcesRefs']['items']}.get(LINK) or {}
     expect(f, 'link ref', {k: ref.get(k) for k in ('name', 'namespace', 'resource', 'verb')},
            {'name': LINK, 'namespace': settings_ns, 'resource': 'markdowns', 'verb': 'GET'})
-    if 'markdowns' not in spec['widgetData']['allowedResources']:
-        f.append('the Users tab does not allow markdowns')
+    if 'markdowns' not in card['widgetData']['allowedResources']:
+        f.append('the Users panel does not allow markdowns')
     # Looked up without raising, so every other finding above and below still reports.
     try:
         text = tbi.resolved_widget(CHART, 'Markdown', LINK, {}, {}, LINK)['spec']['widgetData']['markdown']
