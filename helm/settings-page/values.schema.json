@@ -57,6 +57,26 @@
       "title": "namespace",
       "type": "string"
     },
+    "groups": {
+      "title": "groups",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The group names the Settings pages compare with and write, as the identity provider's `groups` claim spells them: `admins` (the group bound to cluster-admin: the Users form's Administrator choice, and the admin confirmation) and `devs` (the Developer choice). They MUST equal the portal chart's groups.admins and groups.devs. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "admins": {
+          "type": "string",
+          "minLength": 1,
+          "title": "admins",
+          "description": "The group bound to cluster-admin."
+        },
+        "devs": {
+          "type": "string",
+          "minLength": 1,
+          "title": "devs",
+          "description": "The Developer choice's group."
+        }
+      }
+    },
     "readerGroups": {
       "description": "Groups granted read of these pages in `namespace`. A group listed here sees /settings in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261). No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
       "items": {

@@ -151,7 +151,7 @@ metadata:
   name: {{ .Release.Name }}-admins-write
 subjects:
 - kind: Group
-  name: admins
+  name: {{ $.Values.groups.admins }}
   apiGroup: rbac.authorization.k8s.io
 roleRef:
   kind: ClusterRole
@@ -195,7 +195,7 @@ metadata:
   namespace: krateo-system
 subjects:
 - kind: Group
-  name: admins
+  name: {{ $.Values.groups.admins }}
   apiGroup: rbac.authorization.k8s.io
 roleRef:
   kind: Role
@@ -233,7 +233,7 @@ metadata:
   namespace: {{ .Values.onboarding.recordsNamespace }}
 subjects:
 - kind: Group
-  name: admins
+  name: {{ $.Values.groups.admins }}
   apiGroup: rbac.authorization.k8s.io
 roleRef:
   kind: Role

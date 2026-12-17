@@ -27,7 +27,7 @@ spec:
     ((.bindings // null) | if type == "object" and ((.items // null) | type) == "array" then .items else null end) as $items
     | (if $items == null then "unread"
        elif any($items[]; ((.roleRef // {}) | .kind == "ClusterRole" and .name == "cluster-admin")
-                          and any((.subjects // [])[]; (.kind // "") == "Group" and (.name // "") == "admins"))
+                          and any((.subjects // [])[]; (.kind // "") == "Group" and (.name // "") == {{ $.Values.groups.admins | toJson }}))
        then "bound" else "notBound" end) as $state
     | { state: $state,
         titleKey: ({ bound: "app.settings.user-create.admin-confirm-title" }[$state] // "app.settings.user-create.admin-confirm-title-platform"),

@@ -53,7 +53,7 @@ spec:
   displayName: Cyber Joker
   avatarURL: https://i.pravatar.cc/256?img=70
   groups:
-    - devs
+    - {{ $.Values.groups.devs }}
   passwordRef:
     namespace: {{ .Release.Namespace }}
     name: cyberjoker-password
@@ -84,7 +84,7 @@ roleRef:
   name: devs-get-list-any-template-in-krateo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -111,7 +111,7 @@ roleRef:
   name: devs-get-any-restaction-in-krateo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 {{/* NO CLUSTER-SCOPED PERMISSIONS. `devs` carries no ClusterRole and no ClusterRoleBinding (#261).
@@ -184,7 +184,7 @@ roleRef:
   name: devs-get-list-any-compositiondefinitions-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -246,7 +246,7 @@ roleRef:
   name: devs-create-get-list-any-composition-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 {{/* patch, separately from create/get/list so that Role keeps its name: a developer edits the */}}
@@ -291,7 +291,7 @@ roleRef:
   name: devs-patch-any-composition-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -319,7 +319,7 @@ roleRef:
   name: devs-get-list-any-widget-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -347,7 +347,7 @@ roleRef:
   name: devs-get-list-any-restaction-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -374,7 +374,7 @@ roleRef:
   name: devs-get-any-configmap-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 ---
 {{- /*
@@ -410,7 +410,7 @@ roleRef:
   name: devs-list-auditrecords-in-demo-namespace
 subjects:
 - kind: Group
-  name: devs
+  name: {{ $.Values.groups.devs }}
   apiGroup: rbac.authorization.k8s.io
 {{- end }}
 {{- end }}

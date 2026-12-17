@@ -38,7 +38,7 @@ spec:
       field: group
       default: submit
       map:
-        admins: submit-admin
+        {{ $.Values.groups.admins }}: submit-admin
     buttonConfig:
       primary:
         label: Create user
@@ -53,10 +53,10 @@ spec:
           - value: none
             label: None
             labelKey: app.settings.user-fields.group-option-none
-          - value: devs
+          - value: {{ $.Values.groups.devs }}
             label: Developer (devs)
             labelKey: app.settings.user-fields.group-option-devs
-          - value: admins
+          - value: {{ $.Values.groups.admins }}
             label: Administrator (admins)
             labelKey: app.settings.user-fields.group-option-admins
     schema:
@@ -109,8 +109,8 @@ spec:
                submitActionSelector matches. The words the person reads come from optionLabels. */}}
           enum:
             - none
-            - devs
-            - admins
+            - {{ $.Values.groups.devs }}
+            - {{ $.Values.groups.admins }}
     actions:
       rest:
         - id: submit

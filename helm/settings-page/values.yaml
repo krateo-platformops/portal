@@ -6,6 +6,14 @@
 namespace: krateo-settings
 
 # @schema
+# description: The group names the Settings pages compare with and write, as the identity provider's `groups` claim spells them: `admins` (the group bound to cluster-admin: the Users form's Administrator choice, and the admin confirmation) and `devs` (the Developer choice). They MUST equal the portal chart's groups.admins and groups.devs. No schema default: the default lives in values.yaml.
+# type: object
+# @schema
+groups:
+  admins: admins
+  devs: devs
+
+# @schema
 # description: Groups granted read of these pages in `namespace`. A group listed here sees /settings in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261).
 # type: array
 # @schema

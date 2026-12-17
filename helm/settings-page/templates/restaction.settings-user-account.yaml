@@ -39,7 +39,7 @@ spec:
     ((.bindings // null) | if type == "object" and ((.items // null) | type) == "array" then .items else null end) as $items
     | (if $items == null then "unread"
        elif any($items[]; ((.roleRef // {}) | .kind == "ClusterRole" and .name == "cluster-admin")
-                          and any((.subjects // [])[]; (.kind // "") == "Group" and (.name // "") == "admins"))
+                          and any((.subjects // [])[]; (.kind // "") == "Group" and (.name // "") == {{ $.Values.groups.admins | toJson }}))
        then "bound" else "notBound" end) as $state
     | (.username // "") as $u
     | ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
@@ -50,8 +50,8 @@ spec:
       displayName: (if ($a.displayName // "") != "" then $a.displayName else $u end),
       {{/* The Krateo group the form edits (admins wins over devs), and every OTHER group the account has, which a
            change must keep: the groups array is written whole. */}}
-      group: (if (($a.groups // []) | index("admins")) != null then "admins" elif (($a.groups // []) | index("devs")) != null then "devs" else "none" end),
-      otherGroups: [ ($a.groups // [])[] | select(. != "admins" and . != "devs") ],
+      group: (if (($a.groups // []) | index({{ $.Values.groups.admins | toJson }})) != null then {{ $.Values.groups.admins | toJson }} elif (($a.groups // []) | index({{ $.Values.groups.devs | toJson }})) != null then {{ $.Values.groups.devs | toJson }} else "none" end),
+      otherGroups: [ ($a.groups // [])[] | select(. != {{ $.Values.groups.admins | toJson }} and . != {{ $.Values.groups.devs | toJson }}) ],
       secretName: ($a.secretName // ""),
       secretKey: ($a.secretKey // "password"),
       state: $state,

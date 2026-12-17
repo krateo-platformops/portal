@@ -37,7 +37,7 @@ roleRef:
   name: krateo-incident-responder
 subjects:
 - kind: Group
-  name: sre
+  name: {{ $.Values.groups.sre }}
   apiGroup: rbac.authorization.k8s.io
 {{- end }}
 ---
@@ -101,7 +101,7 @@ roleRef:
   name: sre-get-list-portal-and-alerts-in-krateo-namespace
 subjects:
 - kind: Group
-  name: sre
+  name: {{ $.Values.groups.sre }}
   apiGroup: rbac.authorization.k8s.io
 ---
 {{/* demo-system: compositions (read and patch), the blueprints installed there, and the portal */}}
@@ -161,7 +161,7 @@ roleRef:
   name: sre-get-list-patch-any-composition-in-demo-namespace
 subjects:
 - kind: Group
-  name: sre
+  name: {{ $.Values.groups.sre }}
   apiGroup: rbac.authorization.k8s.io
 ---
 {{/* What the compositions in demo-system run (Deployments, Pods, Events, ConfigMaps…): the built-in */}}
@@ -177,6 +177,6 @@ roleRef:
   name: view
 subjects:
 - kind: Group
-  name: sre
+  name: {{ $.Values.groups.sre }}
   apiGroup: rbac.authorization.k8s.io
 {{- end }}

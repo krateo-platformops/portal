@@ -25,7 +25,7 @@ spec:
       field: group
       default: submit
       map:
-        admins: submit-admin
+        {{ $.Values.groups.admins }}: submit-admin
     propertiesToHide: [username, otherGroups]
     buttonConfig:
       primary:
@@ -41,10 +41,10 @@ spec:
           - value: none
             label: None
             labelKey: app.settings.user-fields.group-option-none
-          - value: devs
+          - value: {{ $.Values.groups.devs }}
             label: Developer (devs)
             labelKey: app.settings.user-fields.group-option-devs
-          - value: admins
+          - value: {{ $.Values.groups.admins }}
             label: Administrator (admins)
             labelKey: app.settings.user-fields.group-option-admins
     schema:
@@ -64,8 +64,8 @@ spec:
           description: "Groups decide what this person can do. “devs” can create compositions where that group is allowed to. “admins” is a full cluster administrator (bound to ClusterRole cluster-admin): choose it only for someone who should administer the whole cluster."
           enum:
             - none
-            - devs
-            - admins
+            - {{ $.Values.groups.devs }}
+            - {{ $.Values.groups.admins }}
     actions:
       rest:
         - id: submit
