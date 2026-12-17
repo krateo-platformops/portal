@@ -1,0 +1,37 @@
+{{/* The returning page's side column: their recent changes (in THEIR namespaces), and, when there are blueprints they may create from, a short way into three of them. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "dashboard-returning-recent" } ] + (if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "dashboard-returning-create" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-recent
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-recent
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: dashboard-returning-create
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-create
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

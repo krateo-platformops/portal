@@ -1,0 +1,44 @@
+{{/* The card's actions, by phase: the composition's page; and Agentiko's question while it is being created or has stopped. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    vertical: false
+    gap: small
+    wrap: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-open" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-ask-creating" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-ask-failed" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-open
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-open
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-fc-ask-creating
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-ask-creating
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-fc-ask-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-ask-failed
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

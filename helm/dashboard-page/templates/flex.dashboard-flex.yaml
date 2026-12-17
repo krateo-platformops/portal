@@ -71,6 +71,7 @@ spec:
     - resourceRefId: dashboard-page-header
     - resourceRefId: dashboard-trial
     - resourceRefId: dashboard-guide
+    - resourceRefId: dashboard-first-composition
     - resourceRefId: dashboard-controls
     - resourceRefId: dashboard-strip
     - resourceRefId: dashboard-tenants
@@ -81,12 +82,12 @@ spec:
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ { resourceRefId: "dashboard-controls" } ] + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) end }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] elif ((.isAdmin // false) | not) and ((.owned // 0) > 0) then [ { resourceRefId: "dashboard-returning" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ { resourceRefId: "dashboard-controls" } ] + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) end }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
-{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-guide:flexes" "dashboard-first-visit:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden-note:paragraphs" }}
+{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-guide:flexes" "dashboard-first-composition:flexes" "dashboard-first-visit:flexes" "dashboard-returning:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden-note:paragraphs" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

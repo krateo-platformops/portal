@@ -1,0 +1,33 @@
+{{/* Said in place of the signal chart when it is not drawn (ALR-3): the alert is not a count of log lines or spans with a plain
+     `where`, or ClickHouse could not be read. One widget, the text chosen by alert-signal's `reason`; each text has its key. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-signal-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-signal
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: No chart for this alert
+    description: A chart is drawn for alerts that count log lines or spans matching plain conditions.
+  {{/* The words come from alert-signal by its `reason` (noteTitle/noteText with their keys): a failed read is not "no chart for this alert". */}}
+  widgetDataTemplate:
+  - forPath: title
+    expression: '${ .noteTitle }'
+  - forPath: titleKey
+    expression: '${ .noteTitleKey }'
+  - forPath: description
+    expression: '${ .noteText }'
+  - forPath: descriptionKey
+    expression: '${ .noteTextKey }'
+  - forPath: type
+    expression: '${ if (.reason // "") == "failed" then "warning" else "info" end }'
+  resourcesRefs:
+    items: []

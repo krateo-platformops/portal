@@ -224,8 +224,11 @@ f = failure(comp([cond('Ready', 'False', 'InstallFailing', 'install failed 3 tim
 check('InstallFailing: the chart error is the lastError, the message is not repeated', (f['lastError'], f['message'], f['retries']['count']),
       ('values do not match the schema', '', 3))
 check('retries line', f['retries']['line'].startswith('Install retried 3 times'), True)
+check('the retries sentence is the catalog\'s: a key and its facts as arguments, the English line its fallback',
+      (f['retries']['lineKey'], f['retries']['lineParams']), ('app.compositions.failure.retried', {'count': 3, 'hasAt': 'yes', 'at': '{moment:2026-12-14T10:05:00Z}', 'reason': 'failed'}))
 f = failure(comp([cond('Ready', 'False', 'Creating', 'working')], installRecovery={'count': 1, 'reason': 'Interrupted'}))
 check('retries without a lastError (not yet InstallFailing)', (f['lastError'], f['retries']['count']), ('', 1))
+check('no time of the last retry: hasAt no, no token; an interrupted attempt', (f['retries']['lineParams']['hasAt'], f['retries']['lineParams']['at'], f['retries']['lineParams']['reason']), ('no', '', 'interrupted'))
 
 # --- 4. the Compositions list: the fields arrive, additively -----------------------------------------
 def raw(name, conds, **status):
