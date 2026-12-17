@@ -304,6 +304,21 @@ AUDIT = [
     # A record missing user.name: shown, with "—", and counted as incomplete.
     rec(13 * H, 'team-b', '', 'PATCH', 'labels', 'nameless', 'success', 200),
 ]
+# identity-lifecycle membership records, kept apart from AUDIT (every count of that list is pinned): served to the check that reads them.
+MEMBERSHIP = [
+    # identity-lifecycle membership records. NEW shape (audit v0.15.0): the object is krateo.audit.object_ref.*, no server.address, no
+    # k8s.resource.*; the SAME object under the deprecated k8s.resource.* only (the fallback); and the OLD shape (a PUT on a server).
+    rec(14 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'POST', '', '', 'success', 201, scope=IDENT, action='membership.join',
+        extra={'krateo.audit.object_ref.api_group': 'keycloak.ogen.krateo.io', 'krateo.audit.object_ref.resource': 'keycloakusergroupmemberships',
+               'krateo.audit.object_ref.kind': 'KeycloakUserGroupMembership', 'krateo.audit.object_ref.name': 'ada-devs',
+               'krateo.audit.affected_user.name': 'ada'}),
+    rec(15 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'DELETE', 'keycloakusergroupmemberships', 'bob-devs', 'success', 200,
+        group='keycloak.ogen.krateo.io', kind='KeycloakUserGroupMembership', scope=IDENT, action='membership.leave',
+        extra={'krateo.audit.affected_user.name': 'bob'}),
+    rec(16 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'PUT', '', '', 'success', 200, scope=IDENT, action='membership.join',
+        extra={'server.address': 'keycloak.example.test', 'krateo.audit.affected_user.name': 'cy'}),
+]
+
 TRACES = [TRACE_KEPT_A, TRACE_KEPT_SYS, TRACE_OLD]
 TRACES_AGE = {TRACE_OLD: 9 * 24 * H}
 
@@ -341,6 +356,7 @@ def to_sqlite(sql):
                lambda m: f'((Timestamp / 1000) / {int(m.group(1)) * BUCKET_UNIT[m.group(2)]} * {int(m.group(1)) * BUCKET_UNIT[m.group(2)]})', s)
     s = s.replace('toUnixTimestamp(now())', f'({NOW_MS} / 1000)')
     s = s.replace('{q:String}', ':q')
+    s = re.sub(r"\bif\(", 'iif(', s)
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
     s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY)',
                lambda m: f'({NOW_MS} - {int(m.group(1)) * (H if m.group(2) == "HOUR" else 24 * H)})', s)
@@ -482,18 +498,27 @@ POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dyna
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
+def oref(attr, legacy):
+    """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
+    return (f"if(LogAttributes['krateo.audit.object_ref.{attr}'] != '', LogAttributes['krateo.audit.object_ref.{attr}'], "
+            f"LogAttributes['k8s.resource.{legacy}'])")
+
+
+OBJ_RESOURCE, OBJ_KIND, OBJ_GROUP, OBJ_NAME = oref('resource', 'resource'), oref('kind', 'kind'), oref('api_group', 'group'), oref('name', 'name')
+
+
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + POP +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
           "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')) OR "
-          "(LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND "
+          "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
-            "LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, "
-            "LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, "
+            + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
+            + OBJ_GROUP + " AS grp, " + OBJ_NAME + " AS name, "
             "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
@@ -527,8 +552,8 @@ SEARCHED = ["LogAttributes['user.name']",
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
             "LogAttributes['krateo.audit.affected_user.name']",
-            "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", "LogAttributes['k8s.resource.resource']",
-            "LogAttributes['k8s.resource.kind']", "LogAttributes['k8s.resource.group']", "LogAttributes['k8s.resource.name']",
+            "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", OBJ_RESOURCE,
+            OBJ_KIND, OBJ_GROUP, OBJ_NAME,
             "LogAttributes['k8s.namespace.name']", "LogAttributes['outcome']", "LogAttributes['server.address']"]
 SEARCH = ' AND (' + ' OR '.join(f'positionCaseInsensitiveUTF8({f}, {{q:String}}) > 0' for f in SEARCHED) + ')'
 TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC')) AS b, LogAttributes['outcome'] AS outcome, "
@@ -1057,6 +1082,47 @@ def check_kind_and_name_filters(c):
         for bad in ("x' OR 1=1", 'a b', 'a;b', 'x' * 300):
             reqs, out, _ = records(c, {key: bad}, ADMIN)
             expect(p, f'{key}={bad[:12]!r} is refused and nothing is dialled', (reqs, out['rejected']), ([], ['kind' if key == 'auditKind' else 'name']))
+    return p
+
+
+def check_object_ref_shapes(c):
+    """identity-lifecycle (audit v0.15.0): a membership record names its object by krateo.audit.object_ref.* and has no server address. The
+    read takes object_ref first and the deprecated k8s.resource.* else, so the Target reads "<resource> · <group>" for the new shape, the
+    fallback-only shape and (with a server) the old shape, and a record with only object_ref is a record of a resource, not an incomplete one."""
+    p = []
+    ch = FakeClickHouse(rows=MEMBERSHIP)
+    _, out, _ = records(c, {'view': 'table'}, ADMIN, ch)
+    by_user = {r['affected']: r for r in out['rows']}
+    new, fallback, old = by_user['ada'], by_user['bob'], by_user['cy']
+    expect(p, 'new shape (object_ref only, no server, no k8s.resource): the object, and conforming',
+           (new['resource'], new['kind'], new['group'], new['name'], new['server'], new['conforming']),
+           ('keycloakusergroupmemberships', 'KeycloakUserGroupMembership', 'keycloak.ogen.krateo.io', 'ada-devs', '', True))
+    expect(p, 'fallback only (k8s.resource.*, no object_ref): the same object, conforming',
+           (fallback['resource'], fallback['kind'], fallback['group'], fallback['name'], fallback['conforming']),
+           ('keycloakusergroupmemberships', 'KeycloakUserGroupMembership', 'keycloak.ogen.krateo.io', 'bob-devs', True))
+    expect(p, 'old shape (a server, no object): kept working, conforming, the server stays the target\'s',
+           (old['resource'], old['server'], old['conforming']), ('', 'keycloak.example.test', True))
+    texts = {}
+    for row in table(c, out, {'view': 'table'}, 'membership rows'):
+        text = {x['valueKey']: (x.get('stringValue') or '') for x in row}
+        texts[text.get('name', '').split(' · ')[0]] = text        # the Name cell is "<person> · <object name>"
+    expect(p, 'the table says the new and the fallback shapes\' target without "on <host>"',
+           (texts['ada']['resource'], texts['bob']['resource']),
+           ('keycloakusergroupmemberships · keycloak.ogen.krateo.io',) * 2)
+    expect(p, 'the old shape keeps "on <host>"', texts['cy']['resource'], 'on keycloak.example.test')
+    expect(p, 'the drawer is given the target as the table words it (base and server apart)',
+           [(texts[u]['resourceBase'], texts[u]['resourceServer']) for u in ('ada', 'bob', 'cy')],
+           [('keycloakusergroupmemberships · keycloak.ogen.krateo.io', ''), ('keycloakusergroupmemberships · keycloak.ogen.krateo.io', ''),
+            ('', 'keycloak.example.test')])
+    # The query reads object_ref first, with the deprecated attribute as the fallback, in every place the object is named.
+    reqs = records_all(c, {'view': 'table', 'auditKind': 'KeycloakUserGroupMembership', 'auditName': 'ada-devs', 'q': 'ada'}, ADMIN, ch)[0]
+    for stage in ('rows', 'summary'):
+        sql = split_request(reqs[stage])[0]
+        expect(p, f'{stage}: the kind and name filters read object_ref first',
+               (oref('kind', 'kind') in sql, oref('name', 'name') in sql), (True, True))
+    expect(p, 'rows: all four attributes of the object, object_ref first',
+           all(x in split_request(reqs['rows'])[0] for x in (OBJ_RESOURCE, OBJ_KIND, OBJ_GROUP, OBJ_NAME)), True)
+    expect(p, 'summary: a row with only object_ref is not unread', OBJ_RESOURCE in split_request(reqs['summary'])[0], True)
     return p
 
 
@@ -2105,6 +2171,7 @@ def main():
         ('a record with no user reads "—", and its chip filters to exactly those', lambda: check_records_with_no_user(c)),
         ('64-bit integers read the same quoted or not', lambda: check_64bit_integers_quoted_or_not(c)),
         ('the record drawer, export and trace status', lambda: check_record_drawer(c)),
+        ('the object of a record: object_ref first, the deprecated attributes else, with or without a server', lambda: check_object_ref_shapes(c)),
         ('per-resource filters: auditKind and auditName', lambda: check_kind_and_name_filters(c)),
         ('keyed note, share tiles and All chips', lambda: check_keyed_text(c)),
         ('Ask Agentiko: the window, the filters kept, and every failure said', lambda: check_agentiko_ask(c)),
