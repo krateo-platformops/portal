@@ -19,11 +19,12 @@ spec:
     - cols
     items:
     - key: diagnostics
-      label: 'Diagnostics · not SLIs'
+      label: Diagnostics
+      labelKey: app.observability.slo-diag.title
       resourceRefId: obs-slo-diag-body
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { key: "diagnostics", label: "Diagnostics · not SLIs", extra: (.summary.text // ""), resourceRefId: "obs-slo-diag-body" } + (if (.summary.attention // false) then { status: "warning" } else {} end) ] }'
+    expression: '${ [ { key: "diagnostics", label: "Diagnostics", labelKey: "app.observability.slo-diag.title", extra: (.summary.text // ""), resourceRefId: "obs-slo-diag-body" } + (if (.summary.attention // false) then { status: "warning" } else {} end) ] }'
   resourcesRefs:
     items:
     - id: obs-slo-diag-body

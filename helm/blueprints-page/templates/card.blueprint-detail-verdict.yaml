@@ -24,6 +24,11 @@ spec:
     items:
       - resourceRefId: listy-blueprint-detail-verdict
       - resourceRefId: listy-blueprint-detail-facts
+  {{/* A failed definition has its red notice, with the reason and what to do: the status sentence under it would say the same a
+       second time, so the card keeps only the facts then. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "listy-blueprint-detail-verdict" } ] end) + [ { resourceRefId: "listy-blueprint-detail-facts" } ] }'
   resourcesRefs:
     items:
       - id: listy-blueprint-detail-verdict

@@ -140,7 +140,7 @@ def main():
 
     # #90
     looks = {}
-    for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint metadata', bp, 'Descriptions', 'descriptions-blueprint-detail-metadata'),
+    for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint about', bp, 'Descriptions', 'descriptions-blueprint-detail-about'),
                                     ('marketplace about', mkt, 'Descriptions', 'descriptions-marketplace-detail-about'),
                                     ('composition metadata', comp, 'Descriptions', 'descriptions-composition-detail-metadata'), ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec')):
         wd = get(docs, kind, name)['spec']['widgetData']

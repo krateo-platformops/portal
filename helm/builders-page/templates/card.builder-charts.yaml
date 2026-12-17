@@ -5,10 +5,10 @@
        ttm       the median time from publish to merge, per day or week, and over the whole range;
        waiting   what has waited longest: failed, a step due, ready to publish, in review. */}}
 {{- range $key, $b := include "builders.overviews" . | fromYaml }}
-{{- range $c := list (dict "id" "by-state" "title" "By state" "resource" "piecharts" "extra" "")
-                    (dict "id" "trend" "title" "Published vs merged" "resource" "linecharts" "extra" "${ \"in \" + (.rangeText // \"the last 30 days\") }")
-                    (dict "id" "ttm" "title" "Time to merge" "resource" "linecharts" "extra" "${ .ttmText // \"\" }")
-                    (dict "id" "waiting" "title" "Waiting longest" "resource" "listies" "extra" "") }}
+{{- range $c := list (dict "id" "by-state" "title" "By state" "resource" "piecharts" "extra" "" "extraKey" "" "extraParams" "")
+                    (dict "id" "trend" "title" "Published vs merged" "resource" "linecharts" "extra" "${ \"in \" + (.rangeText // \"the last 30 days\") }" "extraKey" "${ .rangeKey // \"\" }" "extraParams" "${ .rangeParams // {} }")
+                    (dict "id" "ttm" "title" "Time to merge" "resource" "linecharts" "extra" "${ .ttmText // \"\" }" "extraKey" "${ .ttmKey // \"\" }" "extraParams" "${ .ttmParams // {} }")
+                    (dict "id" "waiting" "title" "Waiting longest" "resource" "listies" "extra" "" "extraKey" "" "extraParams" "") }}
 ---
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -21,10 +21,13 @@ spec:
   {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
   widgetData:
     title: {{ $c.title | quote }}
+    titleKey: app.builders.chart.{{ $c.id }}-title
     titleVariant: eyebrow
     variant: outlined
     {{- if $c.extra }}
     extra: ""
+    extraKey: ""
+    extraParams: {}
     {{- end }}
     allowedResources:
     - {{ $c.resource }}
@@ -34,6 +37,10 @@ spec:
   widgetDataTemplate:
   - forPath: extra
     expression: {{ $c.extra | squote }}
+  - forPath: extraKey
+    expression: {{ $c.extraKey | squote }}
+  - forPath: extraParams
+    expression: {{ $c.extraParams | squote }}
   {{- end }}
   resourcesRefs:
     items:
@@ -59,12 +66,23 @@ spec:
       Needs a step: {{ $c.action }}
       Ready to publish: {{ $c.ready }}
       Draft: {{ $c.draft }}
-      Change request open: {{ $c.review }}
+      {{ $b.review }}: {{ $c.review }}
       Merged: {{ $c.merged }}
       {{ $b.live }}: {{ $c.live }}
       Closed: {{ $c.closed }}
     innerRadius: 60
     legend: true
+    {{- /* The legend names each state in the viewer's language: the data carries the English name, a chart's data cannot translate. */}}
+    legendLabels:
+      - { value: Failed, label: Failed, labelKey: app.builders.state.failed }
+      - { value: Needs a step, label: Needs a step, labelKey: app.builders.state.action }
+      - { value: To onboard, label: To onboard, labelKey: app.builders.state.onboard }
+      - { value: Ready to publish, label: Ready to publish, labelKey: app.builders.state.ready }
+      - { value: Draft, label: Draft, labelKey: app.builders.state.draft }
+      - { value: Merged, label: Merged, labelKey: app.builders.state.merged }
+      - { value: Closed, label: Closed, labelKey: app.builders.state.closed }
+      - { value: Registered, label: Registered, labelKey: app.builders.state.registered }
+      - { value: {{ $b.review }}, label: {{ $b.review }}, {{- if eq $key "blueprint" }} labelKey: app.builders.state.review {{- end }} }
     legendPosition: right
     height: 180
     data: []
@@ -97,6 +115,9 @@ spec:
       Published: blue
       Merged: green
     legend: true
+    legendLabels:
+      - { value: Published, label: Published, labelKey: app.builders.chart.series-published }
+      - { value: Merged, label: Merged, labelKey: app.builders.chart.series-merged }
     height: 180
     xTimeUnit: day
     scale:
@@ -112,6 +133,10 @@ spec:
         tickCount: 4
     data: []
   widgetDataTemplate:
+  - forPath: scale.y.tickCount
+    expression: '${ (([ (.trend // [])[] | .v ] | max) // 0) as $m | ([ ([ $m, 1 ] | max), 4 ] | min) }'
+  - forPath: axis.y.tickCount
+    expression: '${ (([ (.trend // [])[] | .v ] | max) // 0) as $m | ([ ([ $m, 1 ] | max), 4 ] | min) }'
   - forPath: data
     expression: '${ ([ (.trend // [])[] | .t ] | max) as $cur | [ (.trend // [])[] | . + (if .t == $cur then { slot: "partial" } else {} end) ] }'
   resourcesRefs:
@@ -149,10 +174,11 @@ spec:
       "y":
         tickCount: 4
         title: days
+        titleKey: app.builders.chart.axis-days
     data: []
   widgetDataTemplate:
   - forPath: data
-    expression: '${ ([ (.trend // [])[] | .t ] | unique) as $slots | ($slots | max) as $cur | (reduce (.ttm // [])[] as $r ({}; .[$r.t | tostring] = $r)) as $at | [ $slots[] as $t | ($at[$t | tostring] // null) as $r | if $r == null then { t: $t, series: "Days to merge", v: null, slot: "missing" } else $r + (if $t == $cur then { slot: "partial" } else {} end) end ] }'
+    expression: '${ ([ (.trend // [])[] | .t ] | unique) as $slots | ($slots | max) as $cur | (reduce (.ttm // [])[] as $r ({}; .[$r.t | tostring] = $r)) as $at | [ $slots[] as $t | ($at[$t | tostring] // null) as $r | if $r == null then { t: $t, series: "Days to merge", v: null, slot: "missing" } else $r + (if $t == $cur then { slot: "partial" } else {} end) end ] | (if any(.[]; .v != null) then map(select(.v != null)) else . end) }'
   resourcesRefs:
     items: []
 ---
@@ -175,6 +201,8 @@ spec:
         value: '{color}'
       primaryText: '{name}'
       subPrimaryText: '{why}'
+      subPrimaryTextKeyField: whyKey
+      subPrimaryTextParamsField: whyParams
       navigateTo: '{href}'
     dataSource: []
   widgetDataTemplate:
