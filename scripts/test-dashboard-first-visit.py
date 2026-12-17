@@ -117,9 +117,10 @@ check('no composition: step 1 is now, the rest wait', (g['source'], g['owned'], 
       ('default', 0, 'first', ['process', 'wait', 'wait', 'wait'], 0))
 check('first: the title and the paragraph are catalog messages', (g['defaultGuide']['titleKey'], g['defaultGuide']['introKey']),
       ('app.dashboard.guide-default.title-first', 'app.dashboard.guide-default.intro-first'))
-check('every text carries its key and the English beside it', all(i['titleKey'] and i['title'] and i['descriptionKey'] and i['description'] and i['eyebrowKey'] and i['eyebrow'] for i in g['defaultGuide']['items']), True)
-check('the eyebrow of the current step says Now, with its number', (g['defaultGuide']['items'][0]['eyebrow'], g['defaultGuide']['items'][0]['eyebrowParams'], g['defaultGuide']['items'][2]['eyebrow']),
-      ('Step 1 · You · Now', {'n': 1}, 'Step 3 · The platform'))
+check('every text carries its key and the English beside it', all(i['titleKey'] and i['title'] and i['descriptionKey'] and i['description'] and i['whoKey'] and i['who'] for i in g['defaultGuide']['items']), True)
+check('who acts in each step is the shared message (the Steps widget writes "Step N", "Now" and the tick itself): no eyebrow of our own',
+      ([(i['who'], i['whoKey']) for i in g['defaultGuide']['items']], any('eyebrow' in i for i in g['defaultGuide']['items'])),
+      ([('You', 'app.shared.steps.who-you'), ('You', 'app.shared.steps.who-you'), ('The platform', 'app.shared.steps.who-platform'), ('You', 'app.shared.steps.who-you')], False))
 g = guide([comp('web', CREATING, '2026-12-14T10:00:00Z', managed=[])])
 check('a composition being created: 1 and 2 done, Krateo creating it', (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['done']), ('creating', ['finish', 'finish', 'process', 'wait'], 2))
 g = guide([comp('web', FAILING, '2026-12-14T10:00:00Z')])
@@ -150,13 +151,16 @@ check('the card is drawn for the default guide, for acmp\'s with steps to check,
       (gate(source='default'), gate(source='acmp', counts={'checkable': 2}), gate(source='acmp', counts={'checkable': 0}), gate(source='default', isAdmin=True), gate(source='default', compositionsFailed=True)),
       (['dashboard-guide-card'], ['dashboard-guide-card'], [], [], []))
 card = lambda **d: resolved('Card', 'dashboard-guide-card', d)  # noqa: E731
-check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default')['items']]),
+check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': 'x'})['items']]),
       (('app.dashboard.guide.progress', {'done': 2, 'total': 4}), ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
+check('no intro line while it is being created (step 3 says it, once): the paragraph is not placed', [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': ''})['items']], ['dashboard-guide-heading', 'dashboard-guide-default-steps'])
 check('acmp\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
 check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-card')['spec']['widgetData']['extraRefId'], 'dashboard-guide-hide')
-dg = {'defaultGuide': {'items': [{'eyebrow': 'e', 'eyebrowKey': 'k', 'eyebrowParams': {'n': 1}, 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
+dg = {'defaultGuide': {'items': [{'who': 'w', 'whoKey': 'wk', 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
 st = resolved('Steps', 'dashboard-guide-default-steps', dg)
 check('the steps are drawn as bars, the current one is the first not done', (st['variant'], st['current'], [i['status'] for i in st['items']]), ('bars', 1, ['finish', 'process', 'wait', 'wait']))
+check('the Steps widget is given who and its key (the shared message), and no eyebrow of ours: the actor is drawn between "Step N" and "Now"',
+      ([(i.get('who'), i.get('whoKey')) for i in st['items']][:2], any('eyebrow' in i for i in st['items'])), ([('w', 'wk'), ('w', 'wk')], False))
 check('heading and paragraph take their key from the phase', (resolved('Paragraph', 'dashboard-guide-heading', {'defaultGuide': {'titleKey': 'app.dashboard.guide-default.title-ready'}})['textKey'],
                                                             resolved('Paragraph', 'dashboard-guide-intro', {'defaultGuide': {}})['textKey']),
       ('app.dashboard.guide-default.title-ready', 'app.dashboard.guide-default.intro-first'))
@@ -231,6 +235,82 @@ sc = lambda **d: resolved('Paragraph', 'dashboard-scope-create', d)  # noqa: E73
 check('the scope card names the namespace they may create in, as it is, and says nothing of one when there is none',
       (sc(blueprints=BP)['textKey'], sc(blueprints=BP)['textParams']['namespace'], sc(blueprints=[])['textKey']),
       ('app.dashboard.first-visit.scope-create-ns', 'alex', 'app.dashboard.first-visit.scope-create'))
+
+
+# --- 4. THE FIRST COMPOSITION'S CARD (P1, P2) --------------------------------------------------------------------
+def compx(name, conds, ts, kind='WebApp', **status):
+    return {**comp(name, conds, ts, **status), 'kind': kind, 'av': 'composition.krateo.io/v1'}
+
+
+g = guide([compx('web', CREATING, '2026-12-14T10:00:00Z', managed=[{'path': 'x'}], healthyChildrenCount=2, managedChildrenCount=3)])
+first = g['first']
+check('creating: the card is the creating one, about the composition, with its route and the counts core-provider wrote',
+      (first['card'], first['name'], first['href'], first['ro']['resources'], first['ro']['percent']),
+      ('creating', 'web', '/compositions/alex/web?apiVersion=composition.krateo.io%2Fv1&kind=WebApp', {'ready': 2, 'total': 3}, 66))
+check('no composition: no card', guide([])['first'], None)
+g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'values do not match the schema'})])
+check('failed: the card, with the platform\'s own words (P2) and its retries', (g['first']['card'], g['first']['failure']['lastError'], g['first']['failure']['retries']['count']), ('failed', 'values do not match the schema', 3))
+check('failed: the sentence has its catalog key (Ready False InstallFailing)', (g['first']['failure']['sentence'] != '', g['first']['failure']['sentenceKey']), (True, 'app.shared.reason-composition.ready-false-install-failing'))
+g = guide([compx('old', READY, '2026-12-01T10:00:00Z', managed=[], url='https://old.example.com'), compx('new', FAILING, '2026-12-14T10:00:00Z')])
+check('once any composition is Ready the card is about it, not the newest failure', (g['first']['name'], g['first']['card']), ('old', 'ready'))
+g = guide([compx('p', [cond('Ready', 'True', 'ReconcilePaused')], '2026-12-14T10:00:00Z')])
+check('a paused composition has no card (nothing is being created, and it is not Ready)', g['first']['card'], None)
+
+fc_gate = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-first-composition', d)['items']]  # noqa: E731
+FIRST = {'name': 'web', 'ns': 'alex', 'kind': 'WebApp', 'ts': '2026-12-14T10:00:00Z', 'href': '/compositions/alex/web', 'card': 'creating', 'ro': {'stages': [], 'resources': None, 'address': None}, 'failure': {}}
+check('the card is drawn for the default guide only, never for an admin, over a failed read, or with nothing to show',
+      (fc_gate(source='default', first=FIRST), fc_gate(source='acmp', first=FIRST), fc_gate(source='default', first=FIRST, isAdmin=True), fc_gate(source='default', first=FIRST, compositionsFailed=True), fc_gate(source='default', first=None)),
+      (['dashboard-fc-card'], [], [], [], []))
+fc = lambda card, **ro: resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro.get('ro', {})}, 'failure': ro.get('failure', {})}})  # noqa: E731
+ids_of = lambda c: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in c['items']]  # noqa: E731
+check('creating: the stages across and the foot (no bar: the stages say the same, no separate meta paragraph: the title says it)',
+      (ids_of(fc('creating')), ids_of(fc('creating', ro={'resources': {'ready': 1, 'total': 3}}))), (['stages', 'foot'], ['stages', 'foot']))
+check('failed: the sentence when the table has one, the fallback when it has none; the platform\'s words when there are some; the foot',
+      (ids_of(fc('failed', failure={'sentence': 'Fix it.', 'message': 'm', 'retries': {'count': 1, 'line': 'l'}})), ids_of(fc('failed', failure={'sentence': '', 'message': '', 'lastError': ''}))),
+      (['failure', 'said-title', 'said', 'foot'], ['failure-fallback', 'foot']))
+foot = lambda card, **f: resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': card, 'failure': f}})  # noqa: E731
+check('the foot is one line: the sentence at the left (creating: the note; failed with attempts: how many), the buttons at the right, alone at the right without a sentence',
+      [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in foot(c, **f)['items']], foot(c, **f)['justify']) for c, f in (('creating', {}), ('failed', {'retries': {'count': 3}}), ('failed', {}), ('ready', {}))],
+      [(['note', 'actions'], 'space-between'), (['retry', 'actions'], 'space-between'), (['actions'], 'flex-end'), (['actions'], 'flex-end')])
+check('the stages go across (the widget takes them down on a phone)', named('Steps', 'dashboard-fc-stages')['spec']['widgetData']['orientation'], 'horizontal')
+tt = resolved('Card', 'dashboard-fc-card', {'first': FIRST})
+check('the title is one line, a catalog message: name, kind and namespace (the age waits for a Card title that carries time tokens: only `extra` does)', (tt['titleKey'], tt['titleParams']),
+      ('app.dashboard.fc.title', {'name': 'web', 'kind': 'WebApp', 'namespace': 'alex'}))
+check('ready: the card body is only the foot when there is an address; with none the button stands in the header and the card has no body',
+      (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready')),
+       [fc('ready', ro={'address': {'url': 'https://a.example.com'}}).get('extraRefId'), fc('ready').get('extraRefId'), fc('creating').get('extraRefId')]),
+      (['foot'], [], ['', 'dashboard-fc-actions', '']))
+check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
+      [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
+check('its English fallback is true for every state (a literal cannot follow the state: lint-chart-keys keeps a keyed literal static)', [fc(c)['extra'] for c in ('creating', 'failed', 'ready')], ['Status'] * 3)
+st = lambda **ro: resolved('Steps', 'dashboard-fc-stages', {'first': {**FIRST, 'ro': {'stages': [{'key': k, 'label': k, 'labelKey': 'k.' + k, 'state': v} for k, v in (('accepted', 'done'), ('installing', 'done'), ('installed', 'done'), ('ready', 'current'))], **ro}}})  # noqa: E731
+got = st(resources={'ready': 2, 'total': 3})
+check('the stages: the fourth reads Resources ready N of M as a catalog message; without counts it is plain Ready, never 0 of M',
+      ([(i['title'], i['status']) for i in got['items']], got['items'][3]['titleKey'], got['current'], st(resources=None)['items'][3]['title']),
+      ([('accepted', 'finish'), ('installing', 'finish'), ('installed', 'finish'), ('Resources ready: 2 of 3', 'process')], 'app.compositions.rollout.resources-ready', 3, 'ready'))
+txt = lambda name, **f: resolved('Paragraph', name, {'first': {**FIRST, **f}})['text']  # noqa: E731
+rt = resolved('Paragraph', 'dashboard-fc-retry', {'first': {**FIRST, 'failure': {'retries': {'count': 3, 'line': 'Install retried 3 times.', 'lineKey': 'app.compositions.failure.retried', 'lineParams': {'count': 3, 'hasAt': 'no', 'at': '', 'reason': 'failed'}}}}})
+check('the retry line says the attempts so far, the catalog\'s: its key, the count as the one argument (one thing with the title: the install failed and Krateo keeps trying)', (rt['textKey'], rt['textParams']), ('app.dashboard.fc.attempts', {'count': 3}))
+fk = lambda **f: resolved('Paragraph', 'dashboard-fc-failure', {'first': {**FIRST, 'failure': f}})  # noqa: E731
+check('the failure sentence is a catalog key when the guide has one (the shared reason sentences), the English beside it', (fk(sentence='Fix it.', sentenceKey='app.shared.reason-composition.ready-false-install-failing')['textKey'], fk(sentence='Fix it.')['textKey']),
+      ('app.shared.reason-composition.ready-false-install-failing', ''))
+check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
+      ('Helm install failed · values do not match', 'Fix it.'))
+check('ready: the address is at the left of the foot line with Open composition at the right; without an address the button is alone at the right',
+      [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in foot('ready', **{})['items']], foot('ready')['justify'])] + [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], 'address': {'url': 'https://a.example.com'}}}})['items']], resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], 'address': {'url': 'https://a.example.com'}}}})['justify'])],
+      [(['actions'], 'flex-end'), (['address', 'actions'], 'space-between')])
+check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-address')['spec']['widgetData']['copyable'], txt('dashboard-fc-address', ro={'address': {'url': 'https://a.example.com'}})), (True, 'https://a.example.com'))
+acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
+check('actions: the composition\'s page, Agentiko\'s question while creating or stopped',
+      (acts('creating'), acts('failed'), acts('ready'), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open'})),
+      (['open', 'ask-creating'], ['open', 'ask-failed'], ['open'], ['open']))
+btn = lambda name: resolved('Button', name, {'first': {**FIRST, 'ro': {'address': {'url': 'https://a.example.com', 'label': 'Open orders'}}}})  # noqa: E731
+check('Open composition goes to its page', btn('dashboard-fc-open')['actions']['navigate'][0]['path'], '/compositions/alex/web')
+for n in ('dashboard-fc-ask-creating', 'dashboard-fc-ask-failed'):
+    w = btn(n)
+    path = w['actions']['navigate'][0]['path']
+    check(f'{n}: a SECONDARY Agentiko button (locked where Agentiko is off) whose question names the composition', (w['intent'], w['type'], urlparse(path).path, 'web' in parse_qs(urlparse(path).query)['ask'][0] and 'alex' in parse_qs(urlparse(path).query)['ask'][0]), ('agentiko', 'default', '/dashboard', True))
+check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default',)], [])
 
 # the Welcome tiles are gone: no widget points at the Marketplace from here
 check('no first-visit widget sends a newcomer to the Marketplace', [d['metadata']['name'] for d in DOCS if 'spec' in d and d['metadata']['name'].startswith(('dashboard-first-visit', 'dashboard-help', 'dashboard-blueprints', 'dashboard-scope')) and '/marketplace' in json.dumps(d['spec'])], [])

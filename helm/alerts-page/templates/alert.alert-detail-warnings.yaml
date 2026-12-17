@@ -46,10 +46,48 @@ spec:
     type: warning
     showIcon: true
     description: ''
+    actions:
+    - resourceRefId: alert-detail-open-incident
   widgetDataTemplate:
   - forPath: title
     expression: '${ .analysisWarning.title // "" }'
-  - forPath: description
-    expression: '${ .analysisWarning.text // "" }'
+  - forPath: titleKey
+    expression: '${ .analysisWarning.titleKey // "" }'
+  resourcesRefs:
+    items:
+    - id: alert-detail-open-incident
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-open-incident
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+---
+{{/* "Open incident" inside the analysis warning: the warning is about the alert's latest incident, so its action opens that incident
+     (alert-detail's analysisRoute) instead of telling the person to look for it in the Incidents tab. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-open-incident
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: alert-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open incident
+    labelKey: app.alerts.detail.open-incident
+    size: small
+    clickActionId: open-incident
+    actions:
+      navigate:
+        - id: open-incident
+          type: navigate
+          path: /incidents
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open-incident", type: "navigate", path: (if (.analysisRoute // "") != "" then .analysisRoute else "/incidents" end) } ] } }'
   resourcesRefs:
     items: []
