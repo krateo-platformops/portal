@@ -131,7 +131,7 @@ spec:
             meta: ([ ((.version // "") | str | if test("^[0-9]") then . else "" end | if . == "" then empty else "v" + . end), n(.files // 0; "file"; "files"), (.startedFrom // "") ]
                    | map(select(. != "")) | join(" · ")),
             metaKey: "app.builders.row.meta-draft",
-            metaParams: { version: ((.version // "") | str | if test("^[0-9]") then "v" + . else "none" end),
+            metaParams: { version: ((.version // "") | str | if test("^[0-9]") then . else "" end | if . == "" then "none" else "v" + . end),
                           files: (.files // 0),
                           origin: (if (.startedFrom // "") == "Agentiko thread" then "thread" else "hand" end) },
             description: (if $previewed then "Previewed with your permissions. Open it to publish the change request."
