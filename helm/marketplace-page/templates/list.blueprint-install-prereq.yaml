@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name]
+  keyExtras: [from, name]
   apiRef:
     name: blueprint-install-formdef
     namespace: {{ $.Values.namespace }}

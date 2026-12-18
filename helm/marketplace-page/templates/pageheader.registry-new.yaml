@@ -1,0 +1,16 @@
+{{/* The Add new registry header, on both steps' pages (/marketplace/registries/new and
+     /marketplace/registries/new/helm). No primary: on step 1 choosing a card IS the action, on step 2
+     the form's own button is. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Add new registry
+    subtitle: Add a chart registry to the Marketplace. Its charts appear beside the Krateo catalog.
+  resourcesRefs:
+    items: []

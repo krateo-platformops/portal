@@ -1,0 +1,42 @@
+{{/* /marketplace/registries/new: one card per kind of source a registry can be. Static: the kinds
+     are what the Marketplace can read, not data. Today only a Helm repository (an index.yaml at a
+     URL, the format of the Krateo catalog); Select, or a click on the card, opens its form. */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Listy
+metadata:
+  name: registry-new-sources
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    grid:
+      gutter: 16
+      column: 3
+      xs: 1
+      sm: 2
+      md: 2
+      lg: 3
+    dataSource:
+      - kind: helm
+        name: Helm repository
+        icon: fa-box-archive
+        description: A repository served over HTTPS with an index.yaml, like https://charts.example.com. Public, or with a username and password.
+    itemTemplate:
+      rowVariant: card
+      iconVariant: tile
+      navigateTo: '/marketplace/registries/new/{kind}'
+      icon: '{icon}'
+      primaryText: '{name}'
+      description: '{description}'
+      rowActions:
+        - actionId: select
+          label: Select
+          type: primary
+    actions:
+      navigate:
+        - id: select
+          type: navigate
+          path: /marketplace/registries/new/${kind}
+  resourcesRefs:
+    items: []

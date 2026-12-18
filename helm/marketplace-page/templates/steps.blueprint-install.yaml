@@ -1,0 +1,35 @@
+{{/* The Add new blueprint steps on the install form (/blueprints/new/{name}, and its alias
+     /marketplace/{name}/install): Blueprint done, titled with the chart chosen and "Change blueprint"
+     back to /blueprints/new (step `link`), Configure current, and
+     Review, which the Form shows in place (reviewBeforeSubmit) — `reviewCurrent: 2` moves the
+     current step there while it does. Step 1's page (steps.blueprint-new) draws the same three. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [from, name]
+  widgetData:
+    current: 1
+    reviewCurrent: 2
+    {{/* The wizard header (frontend Steps `variant: bars`), as on /blueprints/new. Needs the */}}
+    {{/* frontend-crds floor that has it and step `link` (Chart.yaml). */}}
+    variant: bars
+    items:
+      - title: Blueprint
+        eyebrow: Step 1
+        description: Selected
+      - title: Configure
+        eyebrow: Step 2
+        description: Set parameters
+      - title: Review
+        eyebrow: Step 3
+        description: Review & install
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ (if (.name // "") != "" then { title: .name, eyebrow: "Step 1", link: { label: "Change blueprint", navigateTo: "/blueprints/new" } } else { title: "Blueprint", eyebrow: "Step 1", description: "Selected" } end), { title: "Configure", eyebrow: "Step 2", description: "Set parameters" }, { title: "Review", eyebrow: "Step 3", description: "Review & install" } ] }'
+  resourcesRefs:
+    items: []

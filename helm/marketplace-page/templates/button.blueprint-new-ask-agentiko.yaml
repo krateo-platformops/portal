@@ -1,0 +1,32 @@
+{{/* "Ask Agentiko →" on /blueprints/new: the same agent entry point as the other pages
+     (`intent: agentiko`, A4). It reopens THIS page with the ?ask seed blueprints-catalog builds for
+     the Marketplace (`.askHref`: help choosing from the charts in view, which are installed and
+     which are behind), its /marketplace prefix swapped for /blueprints/new; ?q is kept. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-ask-agentiko
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* Every extra blueprints-catalog reads: its other filters are unset on this page. */}}
+  keyExtras: [category, community, q, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko →
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /blueprints/new
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: ((.askHref // "") | if startswith("/marketplace") then "/blueprints/new" + .[12:] else "/blueprints/new" end) } ] } }'
+  resourcesRefs:
+    items: []

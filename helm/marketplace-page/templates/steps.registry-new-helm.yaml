@@ -1,0 +1,31 @@
+{{/* The Add new registry steps on the Helm repository form: Source done, titled with the kind and
+     "Change source" back to /marketplace/registries/new (step `link`), Configure current, and Review,
+     which the Form shows in place (reviewBeforeSubmit): `reviewCurrent: 2` moves the current step
+     there while it does. Step 1's page (steps.registry-new) draws the same three. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-helm-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    current: 1
+    reviewCurrent: 2
+    {{/* Needs the frontend-crds floor that has `variant: bars` and step `link` (Chart.yaml). */}}
+    variant: bars
+    items:
+      - title: Helm repository
+        eyebrow: Step 1
+        link:
+          label: Change source
+          navigateTo: /marketplace/registries/new
+      - title: Configure
+        eyebrow: Step 2
+        description: Address and access
+      - title: Review
+        eyebrow: Step 3
+        description: Review & add
+  resourcesRefs:
+    items: []

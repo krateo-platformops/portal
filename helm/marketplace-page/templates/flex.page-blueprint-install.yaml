@@ -1,5 +1,8 @@
-{{/* Install page — the route /marketplace/{name}/install renders here (page-<slug> convention). */}}
-{{/* Hosts the blueprint-install Form, which deploys a CompositionDefinition from the CRD schema. */}}
+{{/* Install page — step 2 of Add new blueprint, at /blueprints/new/{name} (page-blueprint-new is */}}
+{{/* step 1). Its old route, /marketplace/{name}/install, is an alias: a Marketplace card's Install */}}
+{{/* and the builder lists still open it there, and the sidebar keeps Marketplace selected. */}}
+{{/* Hosts the blueprint-install Form, which deploys a CompositionDefinition from the CRD schema, */}}
+{{/* under the wizard's three steps (steps.blueprint-install). */}}
 {{/* */}}
 {{/* The builder lists send a person here as the Install step of a publish */}}
 {{/* (restaction.builder-prs, restaction.blueprint-builder-deliverables). For those charts a note */}}
@@ -14,11 +17,13 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-order": "915"
-    "krateo.io/nav-path": "/marketplace/{name}/install"
+    "krateo.io/nav-path": "/blueprints/new/{name}"
+    "krateo.io/nav-alias": "/marketplace/{name}/install"
+    "krateo.io/filter-keys": "from"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name]
+  keyExtras: [from, name]
   {{/* Bound only to decide whether the note is composed: an empty Paragraph would still take a */}}
   {{/* gap in this Flex. Not the formdef — its `crd` step fails hard, and bound here that would */}}
   {{/* take the header down with the form. */}}
@@ -28,6 +33,7 @@ spec:
   widgetData:
     allowedResources:
       - pageheaders
+      - steps
       - paragraphs
       - flexes
       - forms
@@ -37,11 +43,12 @@ spec:
     gap: middle
     items:
       - resourceRefId: blueprint-install-page-header
+      - resourceRefId: blueprint-install-steps
       - resourceRefId: blueprint-install-form
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "blueprint-install-page-header" } ]
+        ${ [ { resourceRefId: "blueprint-install-page-header" }, { resourceRefId: "blueprint-install-steps" } ]
         + (if ((.note // "") != "") then [ { resourceRefId: "blueprint-install-origin" } ] else [] end)
         + [ { resourceRefId: "blueprint-install-prereq-block" } ]
         + [ { resourceRefId: "blueprint-install-form" } ] }
@@ -52,6 +59,12 @@ spec:
         name: blueprint-install-page-header
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
+        verb: GET
+      - id: blueprint-install-steps
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-steps
+        namespace: {{ $.Values.namespace }}
+        resource: steps
         verb: GET
       - id: blueprint-install-origin
         apiVersion: widgets.templates.krateo.io/v1beta1

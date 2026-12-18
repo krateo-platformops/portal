@@ -3,9 +3,9 @@
 {{/* Replaces three: flex.blueprints-header (a vertical Flex whose only job was to stack them), */}}
 {{/* paragraph.blueprints-title and paragraph.blueprints-subtitle. */}}
 {{/* */}}
-{{/* There is no right-side action here and that is deliberate, carried over from the Flex it */}}
-{{/* replaces: on this page the blueprint IS the entry point (selecting a tile starts "Configure"), */}}
-{{/* so a generic header button would be a second, weaker route to the same thing. */}}
+{{/* The right-side actions: Ask Agentiko, and "Add new blueprint", the start of the wizard that */}}
+{{/* installs one from the Marketplace (/blueprints/new). Creating a composition needs no header */}}
+{{/* button here: on this page the blueprint IS the entry point (a tile's Create). */}}
 {{/* */}}
 {{/* No `counter` either. The count belongs to blueprints-filterbar directly below, which already */}}
 {{/* shows it per origin (All, Platform, Added) — a bare total beside the title would be the same number twice, and the */}}
@@ -28,17 +28,23 @@ spec:
     subtitle: >-
       The blueprints installed on this Platform. Create a composition, a running instance, from one
       of them in your namespace.
-    {{/* "Ask Agentiko →" is the header's only action: the page has no primary. */}}
     subtitleKey: app.blueprints.header.subtitle
     allowedResources:
     - buttons
     items:
     - resourceRefId: blueprints-ask-agentiko
+    - resourceRefId: blueprints-add
   resourcesRefs:
     items:
     - id: blueprints-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprints-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprints-add
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-add
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

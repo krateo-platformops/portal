@@ -1,0 +1,24 @@
+{{/* /blueprints/new: "N blueprints in the Marketplace", "N match …", or why there are none (the
+     index could not be read, or nothing matches the search). Counts the blueprints only, as the
+     grid shows them (blueprints-catalog `.cards`, source "blueprint"). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-count
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* Every extra blueprints-catalog reads: its other filters are unset on this page. */}}
+  keyExtras: [category, community, q, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ ([ (.cards // [])[] | select(.source == "blueprint") ] | length) as $n | ((.q // "") | tostring) as $q | if $n == 0 and $q != "" then "No blueprint matches \"" + $q + "\"." elif $n == 0 then "The Marketplace has no blueprint to install, or its index could not be read." elif $q != "" then ($n | tostring) + (if $n == 1 then " blueprint matches" else " blueprints match" end) + " \"" + $q + "\"." else ($n | tostring) + (if $n == 1 then " blueprint" else " blueprints" end) + " in the Marketplace." end }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,25 @@
+{{/* "Add new registry" on the /marketplace header: opens step 1 of the wizard,
+     /marketplace/registries/new (page-registry-new), to choose the kind of source to add. The same
+     primary button, with the same icon, as Add new blueprint on /blueprints and Create composition
+     on /compositions. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-add-registry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Add new registry
+    type: primary
+    icon: fa-plus
+    size: middle
+    clickActionId: add
+    actions:
+      navigate:
+        - id: add
+          type: navigate
+          path: /marketplace/registries/new
+  resourcesRefs:
+    items: []

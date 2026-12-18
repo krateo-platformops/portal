@@ -1,0 +1,118 @@
+{{/* Add new registry, Helm repository: its name, its address and, for a private one, a username and
+     password; then the Review (reviewBeforeSubmit), where the password is confirmed as set, never
+     shown.
+     NOT SAVED YET. Nothing reads an added registry yet (the Marketplace's catalog is the two fixed
+     Krateo indexes, _catalog.tpl), so the primary button is disabled (submitDisabled) and the notice
+     says so. The action below writes what the rest will need, so it can be switched on as is:
+     ONE SECRET PER REGISTRY, in the portal (release) namespace, labelled krateo.io/marketplace-registry
+     and krateo.io/marketplace-registry-type (blueprint|operator: the Marketplace tells the two apart
+     by the index a chart comes from, and a registry is one index), with
+     - `server-url`: the base that serves index.yaml, the key a snowplow endpointRef reads (the
+       catalog steps GET <server-url>/index.yaml, as portal.catalogStep does with blueprints-endpoint);
+     - `username` / `password` for a private repository: the endpoint's basic auth, and what an
+       install's spec.chart.credentials points at ({username, passwordRef: {name: <this Secret>,
+       namespace, key: password}}).
+     It cannot run while submitDisabled is true. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-helm
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    layout: vertical
+    reviewBeforeSubmit: true
+    submitActionId: submit
+    submitDisabled: true
+    notices:
+      - type: info
+        title: Adding registries is not available yet
+        description:
+          - You can fill in and review the registry, but it cannot be saved yet. Its charts will join the Marketplace once saving is available.
+    buttonConfig:
+      primary:
+        label: Add registry
+      secondary:
+        label: Cancel
+        navigateTo: /marketplace/registries/new
+    {{/* Two sections, Repository and Access: name and URL sit together under Repository (top-level */}}
+    {{/* they would split into "Name and location", which speaks of a namespace this has not, and */}}
+    {{/* "General"). */}}
+    schema:
+      type: object
+      {{/* The Review's eyebrow; without it the Form names the payload's kind (Secret). */}}
+      title: Helm repository
+      required: [repository]
+      properties:
+        repository:
+          type: object
+          title: Repository
+          description: What the Marketplace calls it and where its index is.
+          required: [name, url, usage]
+          properties:
+            name:
+              type: string
+              title: Name
+              description: How the Marketplace names this registry, like team-charts.
+              {{/* A DNS-1123 label: it names the Secret the registry would be kept in. */}}
+              pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              maxLength: 63
+            url:
+              type: string
+              title: Repository URL
+              description: The address that serves index.yaml, like https://charts.example.com.
+              pattern: "^https://[^\\s]+$"
+            {{/* What its charts are on the Marketplace: its type chip and footer word, and which */}}
+            {{/* install they get. Keyed `usage` so it sorts after `url`. */}}
+            usage:
+              type: string
+              title: Its charts are
+              description: The Marketplace lists them as blueprints or as operators.
+              enum: [Blueprints, Operators]
+              default: Blueprints
+        {{/* Keys, not titles, decide the order: the apiserver stores an object's keys sorted, so the */}}
+        {{/* sections and fields are named to sort as they should read (repository < secret, */}}
+        {{/* login < password). */}}
+        secret:
+          type: object
+          title: Access
+          description: Leave empty for a public repository.
+          properties:
+            login:
+              type: string
+              title: Username
+            password:
+              type: string
+              format: password
+              writeOnly: true
+              title: Password
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: create-registry-secret
+          headers:
+            - 'Content-Type: application/json'
+          onSuccessNavigateTo: /marketplace
+          successMessage: Registry added
+          payload:
+            apiVersion: v1
+            kind: Secret
+            type: Opaque
+          payloadToOverride:
+            - { name: metadata.name, value: '${ "marketplace-registry-" + .json.repository.name }' }
+            - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
+            - { name: metadata.labels, value: '${ {"krateo.io/marketplace-registry": "helm", "krateo.io/marketplace-registry-type": (if .json.repository.usage == "Operators" then "operator" else "blueprint" end)} }' }
+            {{/* No trailing slash on server-url: the catalog step appends /index.yaml. */}}
+            - name: stringData
+              value: '${ {"server-url": (.json.repository.url | sub("/+$"; ""))} + (if ((.json.secret.login // "") != "") then {username: .json.secret.login, password: (.json.secret.password // "")} else {} end) }'
+  resourcesRefs:
+    items:
+      - id: create-registry-secret
+        apiVersion: v1
+        resource: secrets
+        {{/* The data's namespace (the portal's), not the page's: lint-ref-namespace. */}}
+        namespace: {{ $.Release.Namespace }}
+        verb: POST

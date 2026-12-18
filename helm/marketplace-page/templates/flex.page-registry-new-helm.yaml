@@ -1,0 +1,44 @@
+{{/* /marketplace/registries/new/helm — steps 2 and 3 of Add new registry for a Helm repository: the
+     header, the steps (Source done, titled with the kind and "Change source" back to step 1,
+     Configure current, Review while the form shows its review), and the form. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-registry-new-helm
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "917"
+    "krateo.io/nav-path": "/marketplace/registries/new/helm"
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - pageheaders
+      - steps
+      - forms
+    vertical: true
+    gap: middle
+    items:
+      - resourceRefId: registry-new-page-header
+      - resourceRefId: registry-new-helm-steps
+      - resourceRefId: registry-new-helm-form
+  resourcesRefs:
+    items:
+      - id: registry-new-page-header
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: registry-new-page-header
+        namespace: {{ $.Values.namespace }}
+        resource: pageheaders
+        verb: GET
+      - id: registry-new-helm-steps
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: registry-new-helm-steps
+        namespace: {{ $.Values.namespace }}
+        resource: steps
+        verb: GET
+      - id: registry-new-helm-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: registry-new-helm
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

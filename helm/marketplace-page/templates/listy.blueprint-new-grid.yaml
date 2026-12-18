@@ -1,0 +1,70 @@
+{{/* /blueprints/new: one card per Marketplace blueprint (blueprints-catalog `.cards`, source
+     "blueprint"). The Marketplace's card — the category glyph and tag, the version, the installed
+     check — with one action: Select, which opens step 2, the install form, for that chart, as does
+     a click on the card. Step 2 is /blueprints/new/{name}; its Cancel comes back here (?from). An
+     installed chart can be selected too: a second install under another name or namespace is
+     allowed, and its check says it is installed already. */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Listy
+metadata:
+  name: blueprint-new-grid
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* Every extra blueprints-catalog reads: its other filters are unset on this page. */}}
+  keyExtras: [category, community, q, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    grid:
+      gutter: 16
+      column: 3
+      xs: 1
+      sm: 2
+      md: 2
+      lg: 3
+    pagination:
+      pageSize: 24
+    dataSource: []
+    itemTemplate:
+      rowVariant: card
+      iconVariant: tile
+      navigateTo: '/blueprints/new/{name}?from=%2Fblueprints%2Fnew'
+      icon: '{icon}'
+      primaryText: '{name}'
+      subPrimaryText: 'v{version}'
+      secondaryText: '{category}'
+      secondaryTextAsTag: true
+      description: '{description}'
+      {{/* The Marketplace grid's tint per category (list.marketplace-grid), so a card looks the same on both pages. */}}
+      color:
+        value: '{categoryKey}'
+        map:
+          network: blue
+          compute: orange
+          database: violet
+          application: magenta
+          security: olive
+          observability: cyan
+          storage: slate
+        default: gray
+      status:
+        icon: '{installedIcon}'
+        color: '{installedColor}'
+        tooltip: '{installedTooltip}'
+      rowActions:
+        - actionId: select
+          label: Select
+          type: primary
+    actions:
+      navigate:
+        - id: select
+          type: navigate
+          path: /blueprints/new/${name}?from=%2Fblueprints%2Fnew
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.cards // [])[] | select(.source == "blueprint") | { name, version, category, categoryKey: (.categoryKey // ""), icon, description, installedIcon, installedColor, installedTooltip } ] }'
+  resourcesRefs:
+    items: []

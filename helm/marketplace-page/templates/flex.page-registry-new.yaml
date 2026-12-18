@@ -1,0 +1,59 @@
+{{/* /marketplace/registries/new — step 1 of Add new registry: choose the kind of source.
+     Top to bottom: the header, the three steps (Source, Configure, Review) with Source current, one
+     card per kind of source, and a footer with Cancel. Step 2 is the form of the chosen kind,
+     /marketplace/registries/new/helm (page-registry-new-helm). It mirrors Add new blueprint
+     (page-blueprint-new) and Create composition (compositions-page page-composition-new).
+     ONE KIND TODAY: a Helm repository (its index.yaml lists its charts, the same format as the
+     catalog this page already reads). An OCI registry has no index to list, so it is named in the
+     note under the cards and not offered.
+     ROUTING. `/marketplace/registries/new` starts with a static segment, so it outranks
+     /marketplace/{name} and /marketplace/{name}/install. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-registry-new
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "916"
+    "krateo.io/nav-path": "/marketplace/registries/new"
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - steps
+    - flexes
+    - listies
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: registry-new-page-header
+    - resourceRefId: registry-new-steps
+    - resourceRefId: registry-new-sources
+    - resourceRefId: registry-new-footer
+  resourcesRefs:
+    items:
+    - id: registry-new-page-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: registry-new-page-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: registry-new-steps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: registry-new-steps
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET
+    - id: registry-new-sources
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: registry-new-sources
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: registry-new-footer
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: registry-new-footer
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

@@ -1,0 +1,21 @@
+{{/* Add new registry, step 1: Cancel, back to the Marketplace. Nothing has been typed yet. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-new-cancel
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Cancel
+    intent: dismiss
+    size: middle
+    clickActionId: cancel
+    actions:
+      navigate:
+        - id: cancel
+          type: navigate
+          path: /marketplace
+  resourcesRefs:
+    items: []
