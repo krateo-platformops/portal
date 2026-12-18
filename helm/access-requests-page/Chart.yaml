@@ -35,5 +35,6 @@ annotations:
   # the row action's `visibleWhenKey` (frontend bf116c29), which shows Approve, or New trial and Standard plan, row by row for the prior-trial choice;
   # a CRD without it refuses the widget. 1.8.199 adds the cell `stringValueKey` (frontend 781dfa6e), which the Decided table's
   # Previous trial tag uses for its catalog label.
+  # 1.8.218: the Form button `danger` (the reject form) and the Table cell `tooltipKey` (1.8.216 first, never pinned) are declared from there.
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
-  krateo.io/requires-frontend-crd: ">= 1.8.199"
+  krateo.io/requires-frontend-crd: ">= 1.8.218"
