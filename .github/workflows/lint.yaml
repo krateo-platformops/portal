@@ -1547,6 +1547,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
 
+
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
       # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
       # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
@@ -1571,6 +1572,21 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-inputs-evidence.py
+      # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
+      # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
+      # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
+      - name: Blueprints list empty, refused and not-ready states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprints-list-state.py
+      # The create form's Cancel returns to where the person started (CMP-2): ?from names the page, only an in-app path is honoured,
+      # anything else is the blueprints list. Runs the chart's own jq with a control.
+      - name: Create form Cancel returns to where the person started, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-create-cancel.py
 
       # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
       # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace

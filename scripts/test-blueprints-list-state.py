@@ -151,6 +151,13 @@ def main():
         {'metadata': {'name': 'wait', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing'}]})
     check('tiles: Create only when Ready', [(r['name'], r['creatable'], r['notCreatable']) for r in rows], [('ok', 'true', 'false'), ('bad', 'false', 'true'), ('wait', 'false', 'true')])
     acts = grid['spec']['widgetData']['itemTemplate']['rowActions']
+    chip = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': 'Not onboarded'},
+        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'platform', 'stage': 'Not onboarded'},
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': 'Stage 1 · Admins only'},
+        {'metadata': {'name': 'd', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': ''}]})
+    check('tiles: "Needs onboarding" only on an added blueprint with no record (ONB-2)', [(r['name'], r['tag'], r['tagKey']) for r in chip],
+          [('a', 'Needs onboarding', 'app.blueprints.onboard.needs'), ('b', '', ''), ('c', '', ''), ('d', '', '')])
     check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
