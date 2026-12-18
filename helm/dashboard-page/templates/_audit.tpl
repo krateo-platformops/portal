@@ -1,4 +1,3 @@
-{{/* COPIED FROM helm/portal/templates/_audit.tpl so this chart can include the audit.* defines (a define lives in the chart that declares it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
 {{/* WHICH ATTRIBUTE NAMES THE OBJECT A RECORD IS ABOUT (identity-lifecycle audit v0.15.0 and later, and every producer that moves to it).
      The object is `krateo.audit.object_ref.{resource,kind,api_group,name}`; the `k8s.resource.{resource,kind,group,name}` attributes are the
      deprecated spelling a producer still writes during its migration window, and the only one older producers write. So each of the four is

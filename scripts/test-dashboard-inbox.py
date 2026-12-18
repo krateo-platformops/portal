@@ -33,7 +33,7 @@ WHAT IT GUARDS.
     (?view=table), cards or a table, and a donut by source; every route keeps the page's params.
   - All quiet: with nothing waiting there is no "Open issues", and the calm line opens "All quiet:".
   - The copies other charts own are byte-identical: _agents-gateway.tpl (portal-agents) and
-    _audit.tpl (a COPIED FROM copy of helm/portal's, test-copied-helpers.py).
+    _audit.tpl (audit-page).
   - Recent changes asks ClickHouse for the latest five changes of 7 days, narrowed to the caller's
     namespaces (none for a cluster-wide reader), as snowplow's OWN path renderer dials it
     (snowplow-path.py: needs git and go), decoded once.
@@ -407,8 +407,6 @@ def _():
         check(f'dashboard-page carries {tpl}', os.path.exists(mine), True)
         if os.path.exists(mine) and os.path.exists(theirs):
             check(f'{tpl} is byte-for-byte {owner}\'s', open(mine, 'rb').read() == open(theirs, 'rb').read(), True)
-    check('dashboard-page carries _audit.tpl (a COPIED FROM copy of helm/portal\'s, guarded by test-copied-helpers.py)',
-          open(os.path.join(REPO, 'helm', 'dashboard-page', 'templates', '_audit.tpl'), encoding='utf-8').read().startswith('{{/* COPIED FROM helm/portal/templates/_audit.tpl'), True)
     agents_list = named(render('portal-agents'), 'RESTAction', 'agents-list')['spec']['filter']
     check('portal-agents agents-list includes the same gateway defs', 'def agw_gap($host; $hosts; $exprs; $known):' in agents_list, True)
 
