@@ -174,7 +174,7 @@ def main():
            ('provisions · Shop', '', {'kind': '', 'count': 0})])
     check('stage line is keyed with its numbers; no stage, only the namespace (BP-2)', [(r['detail'], r['detailKey'], r['detailParams']['count']) for r in out_rows],
           [('n · Stage 2 · 3 tenants', 'app.blueprints.stage.selected-line', 3), ('n', '', 0), ('n', '', 0)])
-    check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
+    check('tiles: a Create composition, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create composition', False), ('Not ready', True), ('Not ready', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable', 'readyCodeStatus': 'False'},

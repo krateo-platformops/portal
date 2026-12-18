@@ -374,6 +374,18 @@
       "app.shared.target-health.why-notready",
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
+    ],
+    "Steps/create-wizard items": [
+      "app.blueprints.wizard.blueprint",
+      "app.blueprints.wizard.blueprint-selected",
+      "app.blueprints.wizard.change-blueprint",
+      "app.blueprints.wizard.configure",
+      "app.blueprints.wizard.configure-description",
+      "app.blueprints.wizard.review",
+      "app.blueprints.wizard.review-description",
+      "app.blueprints.wizard.step-1",
+      "app.blueprints.wizard.step-2",
+      "app.blueprints.wizard.step-3"
     ]
   },
   "emittedPrefixes": [
@@ -489,7 +501,7 @@
       "placeholder": "app.blueprints.toolbar.search-placeholder"
     },
     "Listy/blueprints-grid": {
-      "itemTemplate.rowActions[0].label": "app.blueprints.actions.create",
+      "itemTemplate.rowActions[0].label": "app.blueprints.detail.create-composition",
       "itemTemplate.rowActions[1].disabledReason": "app.blueprints.notready.reason-chart",
       "itemTemplate.rowActions[1].label": "app.blueprints.notready.label",
       "itemTemplate.rowActions[2].disabledReason": "app.blueprints.notready.reason-controller",

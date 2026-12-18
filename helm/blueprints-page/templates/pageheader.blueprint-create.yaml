@@ -1,4 +1,4 @@
-{{/* The /blueprints/{namespace}/{name}/new page header — title and the blueprint-aware subtitle, */}}
+{{/* The /compositions/new/{namespace}/{name} page header (step 2 of Create composition) — title and the blueprint-aware subtitle, */}}
 {{/* in one CR. */}}
 {{/* */}}
 {{/* Replaces three: flex.create-header (a vertical Flex), paragraph.create-title and */}}
@@ -32,14 +32,14 @@ spec:
   {{/* — all three absorbed CRs declared exactly [name, namespace]. Without it, one blueprint's */}}
   {{/* create page is served from another blueprint's cache cell, and the subtitle names the wrong */}}
   {{/* blueprint on a page whose whole job is provisioning from it. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [from, name, namespace]
   widgetData:
     title: Create composition
     titleKey: app.blueprints.create.title
-    subtitle: Configure and provision a new resource from the selected blueprint
+    subtitle: Fill in what this composition needs. You see everything once more before it is created.
   widgetDataTemplate:
     {{/* Was paragraph.create-subtitle's `forPath: text`, unchanged apart from the field it targets. */}}
     - forPath: subtitle
-      expression: '${ "Configure and provision a new resource from the " + (.name // "selected") + " blueprint" }'
+      expression: '${ "Fill in what this composition needs, from the " + (.name // "selected") + " blueprint. You see everything once more before it is created." }'
   resourcesRefs:
     items: []

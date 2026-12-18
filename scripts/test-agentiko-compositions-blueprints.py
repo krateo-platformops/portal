@@ -344,10 +344,11 @@ check('grid: the row carries the tier, its tag and the mark', [(r.get('name'), r
       [('acme-feedback', 'blueprint', '', 'fa-circle-xmark'), ('frontend', 'platform', 'platform', '')])
 check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
       [(r.get('tier'), r.get('tag')) for r in jq(expr_of(grid, 'dataSource'), {'cards': [{k: v for k, v in staged['frontend'].items() if k != 'tier'}]})], [('blueprint', '')])
+# The card's action says Create composition (#787: a bare Create read as "create a blueprint").
 # One filled button per page: the page header's Create is the filled one, so the cards' Create is the default style (it was
 # primary on 2026-12-04); no card action is filled.
 _acts = [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']]
-check('blueprints grid: Create is a default button, none of the card actions is filled', _acts, [('Create', 'default')] + [('Not ready', 'default')] * 6)
+check('blueprints grid: Create composition is a default button, none of the card actions is filled', _acts, [('Create composition', 'default')] + [('Not ready', 'default')] * 6)
 check('blueprints grid: at most one filled action', sum(1 for _, t in _acts if t == 'primary') <= 1, True)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------

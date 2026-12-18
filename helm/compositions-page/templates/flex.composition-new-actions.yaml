@@ -1,0 +1,39 @@
+{{/* /compositions/new footer buttons: the Blueprints page (every installed blueprint, platform
+     components included, only for a caller who may open it: compositions-new-access) and Cancel, back to Compositions. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-new-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, q]
+  apiRef:
+    name: compositions-new-access
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: composition-new-all-blueprints
+    - resourceRefId: composition-new-cancel
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.mayOpenBlueprints // false) then [ { resourceRefId: "composition-new-all-blueprints" } ] else [] end) + [ { resourceRefId: "composition-new-cancel" } ] }'
+  resourcesRefs:
+    items:
+    - id: composition-new-all-blueprints
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-all-blueprints
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: composition-new-cancel
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-new-cancel
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

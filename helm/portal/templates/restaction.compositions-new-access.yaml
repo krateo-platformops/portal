@@ -1,0 +1,61 @@
+{{/* WHETHER THIS CALLER MAY OPEN THE BLUEPRINTS PAGE, for the links /compositions/new draws to it
+     ("Browse all blueprints"). A link to a page the person cannot open is a dead end, so the page
+     leaves it out for them.
+
+     The same two steps as sidebar-nav, narrowed to one root: the namespaces where the caller may list
+     page roots (a userAccessFilter stage, which snowplow dials with its own identity and narrows by a
+     SubjectAccessReview per namespace), then one GET of the Blueprints page root in each, dialled AS
+     THE CALLER. A namespace where that GET is refused costs only itself (continueOnError). With no
+     namespace discovered the read falls back to the release namespace, as sidebar-nav does, so the
+     iterator is never empty (an empty one is zero requests and an unanswered question).
+
+     The answer is true only when the page is there to open AND the blueprints can be read. It is a boolean and carries nothing else: no page, no namespace, no error text. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: compositions-new-access
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: namespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespaceFrom: .metadata.name
+      continueOnError: true
+      errorKey: namespacesError
+      filter: '[ .namespaces.items[]? | .metadata.name ]'
+    - name: root
+      dependsOn:
+        name: namespaces
+        iterator: >-
+          [ ((.namespaces // []) | if length > 0 then . else [{{ .Release.Namespace | quote }}] end)[]
+            | { ns: . } | select(.ns != "") ]
+      path: ${ "/apis/widgets.templates.krateo.io/v1beta1/namespaces/" + .ns + "/flexes/page-blueprints" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rootError
+      filter: '[ select((.metadata.name // "") == "page-blueprints") | { namespace: .metadata.namespace } ]'
+    {{/* The blueprints themselves, read as blueprints-cards reads them: when that read is refused or fails, the
+         Blueprints page would show the person nothing either, so the link is left out. Only the failure is used. */}}
+    - name: compdefs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      continueOnError: true
+      errorKey: compdefsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: '[ .items[]? | { n: .metadata.name } ]'
+  filter: '{ mayOpenBlueprints: ((((.root // []) | length) > 0) and ((.compdefsError // null) == null)) }'

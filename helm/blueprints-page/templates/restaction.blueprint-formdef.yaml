@@ -109,6 +109,9 @@ spec:
         namespaceFrom: .metadata.name
       filter: "[.namespaces.items[] | .metadata.name]"
   {{/* The returned schemaSpec is the CRD's spec schema with two RESERVED-KEY identity fields */}}
+  {{/* The name is a Kubernetes name and the composition's Helm release name: lowercase letters, */}}
+  {{/* digits and dashes, starting and ending with a letter or digit, at most 53 characters (Helm's */}}
+  {{/* release-name limit). Checked in the form, before the apiserver or Helm refuses it. */}}
   {{/* PREPENDED: `__composition_name__` (the user-entered instance name) + `__composition_namespace__` */}}
   {{/* (the BLUEPRINT namespace where the CompositionDefinition lives / the RDC controller watches — */}}
   {{/* i.e. metadata.namespace of the created composition record; NOT the workload target). The */}}
@@ -256,7 +259,7 @@ spec:
          | (if $pi == null then ""
             else ($raw[0:$pi]) as $pfx
               | ($raw[$pi:]) as $rst
-              | ({ __composition_name__:      { type: "string", title: "Name",      description: "Name for the new composition instance" },
+              | ({ __composition_name__:      { type: "string", title: "Name",      description: "Name for the new composition instance", pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", maxLength: 53 },
                    __composition_namespace__: ({ type: "string", title: "Composition namespace", description: "Where the composition record is created (must be one you can create in) — distinct from any namespace the blueprint itself provisions", enum: $nsOpts } + $nsDefaultKey) } | tojson) as $id
               # `{}` (a schema that declares no fields yet) takes the identity object whole: a
               # trailing comma before its `}` would make the string unparseable.
@@ -340,7 +343,7 @@ spec:
         dependencies: $fieldLists.dependencies,
         schemaSpec: ($spec
           | .properties = ({
-              __composition_name__:      { type: "string", title: "Name",      description: "Name for the new composition instance" },
+              __composition_name__:      { type: "string", title: "Name",      description: "Name for the new composition instance", pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", maxLength: 53 },
               __composition_namespace__: ({ type: "string", title: "Composition namespace", description: "Where the composition record is created (must be one you can create in) — distinct from any namespace the blueprint itself provisions", enum: $nsOpts } + $nsDefaultKey)
             } + (.properties // {}))
           # The CRD carries no x-krateo-* keys: the flag comes from the raw schema ($onCreate), for the
@@ -384,7 +387,7 @@ spec:
         createNamespace: ($nsDefault // ""),
         # WHERE CANCEL GOES (CMP-2): back to where the person started. The page they came from names itself in ?from (the blueprint page's
         # Create does); only an in-app path is honoured (one slash, then a path: never //host, a scheme, a space or a backslash), anything
-        # else is the blueprints list, which is where this form was always cancelled to.
-        cancelTo: ((.from // "") | tostring | if test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512) then . else "/blueprints" end)
+        # else is the wizard's parent route, the Compositions list (/compositions/new/{namespace}/{name} lives under it).
+        cancelTo: ((.from // "") | tostring | if test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512) then . else {{ include "blueprints-page.createParent" . | quote }} end)
       }
       end

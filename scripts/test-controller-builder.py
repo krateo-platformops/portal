@@ -192,7 +192,7 @@ def check_the_ladder():
                                                                 message='crd pets.composition.krateo.io does not exists yet'))},
          ('Registering', 'orange', '', f'/blueprints/{NS}/pet')),
         ('definition failed', {'cds': items(cd('pet', ready='False', synced='False'))}, ('Failed', 'red', '', f'/resources/{NS}/core.krateo.io/v1alpha1/compositiondefinitions/pet')),
-        ('registered', {'cds': items(cd('pet', ready='True'))}, ('Registered', 'green', 'Install', f'/blueprints/{NS}/pet/new')),
+        ('registered', {'cds': items(cd('pet', ready='True'))}, ('Registered', 'green', 'Install', f'/compositions/new/{NS}/pet')),
         ('registered, install claims unreadable: no Install', {'cds': items(cd('pet', ready='True')), 'installs': None},
          ('Registered', 'green', '', f'/blueprints/{NS}/pet')),
         ('installed, kinds not ready yet', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),

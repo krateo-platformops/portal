@@ -12,7 +12,18 @@
       "app.blueprints.stage.admins-line",
       "app.blueprints.stage.all-line",
       "app.blueprints.stage.none-line",
-      "app.blueprints.stage.selected-line"
+      "app.blueprints.stage.selected-line",
+      "app.blueprints.wizard.count",
+      "app.blueprints.wizard.count-no-match",
+      "app.blueprints.wizard.count-none",
+      "app.blueprints.wizard.count-unreadable",
+      "app.blueprints.wizard.count-unreadable-denied",
+      "app.blueprints.wizard.platform-note",
+      "app.shared.read-cause.denied",
+      "app.shared.read-cause.notfound",
+      "app.shared.read-cause.other",
+      "app.shared.read-cause.timeout",
+      "app.shared.read-cause.unreachable"
     ],
     "RESTAction/compositions-list": [
       "app.compositions.by-kind.count",

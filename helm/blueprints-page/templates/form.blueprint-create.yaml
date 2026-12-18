@@ -62,10 +62,10 @@ spec:
       secondary:
         label: Cancel
         labelKey: app.blueprints.create.cancel
-        {{/* Cancel → back to the Blueprints page (navigate, not a form reset). This form is */}}
-        {{/* reached from a blueprint tile/detail (/blueprints/...), so /blueprints is the */}}
-        {{/* user's origin — /marketplace was a dead-end for that path. */}}
-        navigateTo: /blueprints
+        {{/* Cancel → back where the wizard was opened (?from, resolved into cancelTo below); the */}}
+        {{/* static value is the wizard's parent route, the Compositions list, and is what shows */}}
+        {{/* before cancelTo resolves. */}}
+        navigateTo: {{ include "blueprints-page.createParent" . }}
       draft:
         label: Save draft
         labelKey: app.blueprints.create.save-draft
@@ -138,9 +138,9 @@ spec:
     {{/* over schema defaults; __owner has no schema field so it stays unrendered. */}}
     - forPath: initialValues
       expression: '${ .initialValues }'
-    {{/* Cancel returns to where the person started (CMP-2): the page named by ?from, else the blueprints list. */}}
+    {{/* Cancel returns to where the person started (CMP-2): the page named by ?from, else the wizard's parent route (/compositions). */}}
     - forPath: buttonConfig.secondary.navigateTo
-      expression: '${ .cancelTo // "/blueprints" }'
+      expression: '${ .cancelTo // {{ include "blueprints-page.createParent" . | quote }} }'
   resourcesRefs:
     {{/* No static resourcesRefs: the create POST target is built per-blueprint in */}}
     {{/* resourcesRefsTemplate below, and the draft no longer writes anything (it lives in the */}}
