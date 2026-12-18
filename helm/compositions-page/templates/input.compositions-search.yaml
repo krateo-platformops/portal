@@ -13,10 +13,11 @@ spec:
   widgetData:
     name: q
     queryParam: q
-    {{/* The filter applies on SUBMIT (Enter), not per keystroke: say so in the placeholder or the */}}
-    {{/* box reads as broken while the user types. */}}
-    placeholder: Search by name or kind · press Enter
-    placeholderKey: app.compositions.toolbar.search-placeholder
+    {{/* Filters as you type: the box commits 300 ms after the last key, and at once on Enter or clear (frontend#1181, Input `commitWhileTyping`). Before
+         that release it still commits on Enter only, and the placeholder no longer says so. */}}
+    commitWhileTyping: true
+    placeholder: Search by name or kind
+    placeholderKey: app.compositions.toolbar.search-placeholder-live
     allowClear: true
     size: middle
   resourcesRefs:

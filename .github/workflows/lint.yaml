@@ -1606,6 +1606,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
 
+      # DASH-4: Pin to dashboard on a composition's page: the state read as the person (ready, not enabled, unreadable, unknown kind, full), the
+      # label and reasons by catalog key, and the write: add or remove exactly this composition in the person's own layout, keeping the rest.
+      - name: Composition Pin to dashboard, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-pin.py
+
       # The agent gateway's verdict is a code; each code has one catalog message and one English literal (both chart copies).
       - name: Agent gateway gap codes, over the helper's own jq
         run: |
