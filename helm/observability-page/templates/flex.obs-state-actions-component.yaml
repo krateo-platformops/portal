@@ -1,0 +1,39 @@
+{{/* The way forward under the component state: Retry, Open Incidents and Ask Agentiko (locks itself with the licence panel when Agentiko is not licensed, disabled with its reason when unreachable). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-actions-component
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: obs-state-retry-component
+    - resourceRefId: obs-state-incidents-component
+    - resourceRefId: component-detail-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: obs-state-retry-component
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-component
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-incidents-component
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-incidents-component
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: component-detail-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: component-detail-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

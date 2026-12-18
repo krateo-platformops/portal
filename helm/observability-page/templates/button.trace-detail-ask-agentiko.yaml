@@ -19,8 +19,8 @@ spec:
     name: obs-trace-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Ask Agentiko →
-    labelKey: app.observability.ask-agentiko.label
+    label: Ask Agentiko to explain this trace
+    labelKey: app.observability.ask-agentiko.explain-trace
     intent: agentiko
     size: middle
     clickActionId: ask
