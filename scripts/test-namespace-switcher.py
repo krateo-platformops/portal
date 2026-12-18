@@ -78,7 +78,7 @@ docs = tbi.render(CHART)
 named = {(d.get('kind'), d['metadata']['name']): d for d in docs if d}
 expr = named[('RESTAction', 'projects')]['spec']['filter']
 
-# 057 today: no tenant, so no headings, alphabetical.
+# demo-cluster today: no tenant, so no headings, alphabetical.
 check('no tenants: plain namespaces, no headings', options(expr, [ns('krateo-system'), ns('cert-manager')]),
       [{'label': 'cert-manager', 'value': 'cert-manager'}, {'label': 'krateo-system', 'value': 'krateo-system'}])
 # Where tenants exist: tenants first, by their name, the namespace as the hint; the rest under their heading.
@@ -103,10 +103,10 @@ check('no word "project" on screen (name and queryParam are the URL\'s, not word
 flex = named[('Flex', 'header-context')]['spec']
 check('no platformName: no chip, no ref', (('Tag', 'tenant-chip') in named, [i['resourceRefId'] for i in flex['widgetData']['items']],
       [r['id'] for r in flex['resourcesRefs']['items']]), (False, ['project-select'], ['project-select']))
-named2 = {(d.get('kind'), d['metadata']['name']): d for d in docs_with('platformName=krateo-057') if d}
+named2 = {(d.get('kind'), d['metadata']['name']): d for d in docs_with('platformName=demo-platform') if d}
 check('platformName: the chip says it, before the switcher',
       (named2[('Tag', 'tenant-chip')]['spec']['widgetData']['label'], [i['resourceRefId'] for i in named2[('Flex', 'header-context')]['spec']['widgetData']['items']]),
-      ('⬡ krateo-057', ['tenant-chip', 'project-select']))
+      ('⬡ demo-platform', ['tenant-chip', 'project-select']))
 
 # The options are computed, so lint-pinned-crds cannot see their fields: hold them, with the widget's own
 # fields, against the Select CRD at the chart's declared floor. Control: 1.8.91, before frontend#790.

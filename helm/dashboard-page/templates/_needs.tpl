@@ -83,10 +83,9 @@ def nd_cards($r; $s):
   elif $s.key == "agents" then
     ($r.agents) as $g
     | ((if ($g.gaps | length) > 0 then
-          # The gap is said by the catalog: the helper's words are mapped to the codes the message chooses among (never English passed through as a parameter).
-          ({ "not routed · no Allow rule": "unroutedNoAllow", "not routed": "unrouted", "no Allow rule": "noAllow", "calls not allowed": "noCall", "agent card refused": "noCard" }) as $code
-          | ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
-          | ($g.gaps[0:3] | map($code[.gap] // "")) as $c
+          # The gap is said by the catalog: the code (agw_gap_code) is what the message chooses its words by, never English as an argument.
+          ((if ($g.gaps | length) == 1 then $g.gaps[0].gap else ([ $g.gaps[0:3][] | .name + " " + .gap ] | join("; ")) end)) as $gapText
+          | ($g.gaps[0:3] | map(.gapCode // "")) as $c
           | nd_card(nd_k(nd_n($g.gaps | length; "agent not reachable through the gateway"; "agents not reachable through the gateway"); "app.dashboard.needs.agents-gaps-title"; { count: ($g.gaps | length) }); ""; "bad";
                   nd_namesk([ $g.gaps[] | .name ]);
                   nd_k(("Gateway: " + $gapText + ".")
@@ -105,7 +104,8 @@ def nd_cards($r; $s):
         else empty end),
        (if ($g.gatewayKnown | not) and $g.gatewayInstalled and $g.total > 0 then
           nd_card(nd_k("Gateway registration not checked"; "app.dashboard.needs.agents-unchecked-title"; {}); ""; "warn"; "";
-                  nd_k(("Whether the gateway can reach your agents could not be checked: " + $g.gatewayUnknownWhy + "."); "app.dashboard.needs.agents-unchecked-body"; { why: $g.gatewayUnknownWhy }); $s; "Open"; 1)
+                  nd_k(("Whether the gateway can reach your agents could not be checked: " + $g.gatewayUnknownWhy + "."); "app.dashboard.needs.agents-unchecked-reason";
+                       { routes: $g.gatewayUnknown.routes, routeErr: $g.gatewayUnknown.routeErr, both: nd_yn($g.gatewayUnknown.routes != "" and $g.gatewayUnknown.policies != ""), policies: $g.gatewayUnknown.policies, policyErr: $g.gatewayUnknown.policyErr }); $s; "Open"; 1)
         else empty end),
        (if $g.serversError != "" then nd_card(nd_k("Tool servers could not be read"; "app.dashboard.needs.agents-unread-title"; {}); nd_k("Not read"; "app.dashboard.needs.tag-not-read"; {}); "warn"; ""; $g.serversError; $s; "Open"; 1) else empty end))
   elif $s.key == "clusters" then

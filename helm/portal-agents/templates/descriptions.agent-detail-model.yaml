@@ -1,5 +1,5 @@
 {{/* Model rows. Two facts are deliberately kept apart, because collapsing them has misled people */}}
-{{/* before: the CONFIG NAME (gemini-pro) and what it RESOLVES to. On krateo-057 gemini-pro and */}}
+{{/* before: the CONFIG NAME (gemini-pro) and what it RESOLVES to. On the demo cluster gemini-pro and */}}
 {{/* gemini-flash both resolve to the same gemini-3.8-flash behind the same gateway, so showing only */}}
 {{/* the config name implies two models where there is one. */}}
 {{/* */}}

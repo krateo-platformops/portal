@@ -23,7 +23,7 @@ metadata:
 {{/* minutes, which at HELM_MAX_HISTORY=3 rotated every rollback target out within six. */}}
 {{/* */}}
 {{/* This was diagnosed as the randAlphaNum re-rendering. It was not: release records v36 and v37 */}}
-{{/* on krateo-057 hold BYTE-IDENTICAL manifests, so the lookup guard above was already doing its */}}
+{{/* on the demo cluster hold BYTE-IDENTICAL manifests, so the lookup guard above was already doing its */}}
 {{/* job and the password was stable. The perpetual diff was this field the whole time. */}}
 data:
   password: {{ $password | b64enc | quote }}

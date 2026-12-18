@@ -82,7 +82,7 @@ def pins():
     """{chart: version} from the RELEASED installer chart, or (None, reason) when unreadable.
 
     NOT installer's `main`, which this first read. A merged pin describes no cluster: on 2026-11-05
-    main pinned portal 1.8.91 while the released installer 0.3.506 pinned 1.8.88 and krateo-057 ran
+    main pinned portal 1.8.91 while the released installer 0.3.506 pinned 1.8.88 and the demo cluster ran
     1.8.88. A baseline that moves on a merge absorbs a tightening before any cluster has it, which
     is the direction that hides what this gate exists to find. It must move on release.
     """

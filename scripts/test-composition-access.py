@@ -6,7 +6,7 @@ this runs the RESTAction's real filter over every state in the approved mockup, 
 
 THE GATE IS AN ALLOW-LIST. Ready must be True with reason Available or AvailablePartialCoverage, so a
 reason nobody has heard of shows no button. `reason == Available` alone would have hidden the button
-on 14 of 82 compositions on krateo-057, and a paused composition reports Ready=True. The reason
+on 14 of 82 compositions on the demo cluster, and a paused composition reports Ready=True. The reason
 strings are the values core-provider emits.
 
 `ApiResolved` is "not False" rather than "True", because a composition with no apiRef has no such
