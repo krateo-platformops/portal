@@ -83,7 +83,7 @@ def placement(state, msg='', mirrored_ago=60, target='prod-eu'):
 # --------------------------------------------------------------------------------------------------------------
 # /compositions: rows, cards, table
 # --------------------------------------------------------------------------------------------------------------
-KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
+KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view']
 
 
 def item(name, cd, pl=None, cd_ns='team-a', ready='True', reason='Available'):
@@ -215,7 +215,7 @@ def check_the_table_cell_and_the_status_pill(chart):
     expect(f, 'no placement, Down target: as before, a red tag and an Unknown pill', (cluster('absent-down'), status('absent-down')),
            (('tag', 'prod-us', 'red'), [('Unknown', 'gray')]))
     expect(f, 'local: plain text', cluster('local'), ('jsonSchemaType', 'This platform', None))
-    expect(f, 'no owner labels: said, never a cluster', cluster('unowned'), ('jsonSchemaType', 'Not recorded', None))
+    expect(f, 'no owner labels: said, never a cluster', cluster('unowned'), ('jsonSchemaType', 'Owner not recorded yet', None))
     return f
 
 

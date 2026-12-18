@@ -2,7 +2,7 @@
 """Every object a chart renders, and every widget or RESTAction it refers to, has a valid Kubernetes name.
 
 WHY THIS EXISTS. alerts-page 1.8.119 shipped a Select named `alerts-hasIncidents`. The apiserver
-refuses it, because a name must be a lowercase RFC 1123 subdomain. On krateo-057 the page's
+refuses it, because a name must be a lowercase RFC 1123 subdomain. On the demo cluster the page's
 composition then hot-looped (observe -> helm -> fail, every ~3 s) and stayed on 1.8.118 while the
 other 16 charts of its line moved to 1.8.119. Nothing in this repo could see it: `helm template`
 does not validate names, the CRD schema tests validate `spec` and not `metadata`, and the

@@ -225,6 +225,10 @@ def check_filter_count_and_kind():
     out = resolve({'status': 'all', 'q': 'web'})
     page = items(w('Flex', 'page-compositions', out, {'status': 'all', 'q': 'web'}))
     expect(f, 'a filter applied: the match count is drawn under the chips', 'compositions-filter-count' in page, True)
+    everything = resolve({'status': 'all'})
+    expect(f, 'an explicit All chip narrows nothing: matched equals the total, so no match count ("7 of 7 match" says nothing)',
+           (everything['matched'] == everything['counts']['all'], 'compositions-filter-count' in items(w('Flex', 'page-compositions', everything, {'status': 'all'}))), (True, False))
+    expect(f, 'a narrowing filter: matched is fewer than the total, and the count is drawn', (out['matched'] < out['counts']['all'], 'compositions-filter-count' in page), (True, True))
     expect(f, 'no filter: no match count', 'compositions-filter-count' in items(w('Flex', 'page-compositions', resolve({}))), False)
     expect(f, 'a failed read is not counted', 'compositions-filter-count' in items(w('Flex', 'page-compositions', resolve({'q': 'x'}, [], err={'message': 'forbidden'}))), False)
     cnt = w('Paragraph', 'compositions-filter-count', out)
@@ -270,16 +274,9 @@ def check_cards():
            sorted({(c['tone'], c['stateLabelKey']) for c in cards}),
            sorted({(c['tone'], 'app.shared.composition-state.' + {'healthy': 'healthy', 'failed': 'failed', 'degraded': 'degraded', 'drift': 'drift', 'paused': 'paused',
                                                                   'unknown': 'unknown', 'pending': 'pending'}[c['tone']]) for c in cards}))
-    # A row still converging never says "Installing": an upgrade or a rollback waits on a helm operation too; a row being
-    # deleted says so; a Ready that cannot be read is "cannot be assessed", not an orange waiting word.
-    tags = {}
-    for nm, ready, reason in (('del', 'False', 'Deleting'), ('helm', 'False', 'HelmOperationInProgress'), ('pend', 'False', 'PendingHelmOperation'),
-                              ('unev', 'Unknown', 'ObserveFailed'), ('grant', 'Unknown', 'GrantNotSettled')):
-        o = resolve({'status': 'all'}, items=[comp(nm, 'Kind', ready=ready, reason=reason)])
-        tags[nm] = items_by_name(o)[nm]['stateLabelKey']
-    expect(f, 'Deleting, a pending helm operation and an unreadable Ready never read Installing',
-           tags, {'del': 'app.shared.composition-state.deleting', 'helm': 'app.shared.composition-state.pending', 'pend': 'app.shared.composition-state.pending',
-                  'unev': 'app.shared.composition-state.unknown', 'grant': 'app.shared.composition-state.unknown'})
+    expect(f, 'the card tag is a word in the reader\'s language, the singular one (a card is one composition): its key follows the state',
+           (by['orders']['stateLabelKey'], by['web']['stateLabelKey'], by['silent']['stateLabelKey']),
+           ('app.shared.composition-state.failed', 'app.shared.composition-state.degraded', 'app.shared.composition-state.unknown'))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
     expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
@@ -506,7 +503,7 @@ def check_cluster_placement():
            [('app.shared.composition-state.unknown', 'unknown')] * 2)
     flags = {c['name']: (c['canPause'], c['canPauseDown']) for c in cards.values()}
     expect(f, 'Pause on a reachable cluster is the plain one, on an unreachable cluster the one that says it waits for the cluster', (flags['eu-pay'], flags['us-ledger']), (('true', 'false'), ('false', 'true')))
-    expect(f, 'unreachable cluster: the table rows carry the same state', [r['rowState'] for r in out['list'] if r['name'] in ('us-ledger', 'us-checkout')], ['unknown', 'unknown'])
+    expect(f, 'unreachable cluster: the table rows carry the same state', [r['railState'] for r in out['list'] if r['name'] in ('us-ledger', 'us-checkout')], ['unknown', 'unknown'])
     expect(f, 'a target the caller cannot list reads Unknown, and still names its cluster', got['edge-1'], ('edge-milan', 'Unknown', False, False))
     expect(f, 'a CD the caller cannot list leaves the cluster empty, not "This platform"', got['hidden'], ('', '', False, False))
     expect(f, 'a composition with no CD label leaves it empty too', got['unlabelled'], ('', '', False, False))

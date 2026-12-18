@@ -166,7 +166,7 @@ spec:
     {{/* enriches, still continueOnError, and still must not gate the feed. */}}
     - name: apiresources
       {{/* ONE DISCOVERY CALL PER GROUP THE EVENTS ACTUALLY MENTION, instead of the whole CRD */}}
-      {{/* registry. Measured on krateo-057: the old cluster-wide customresourcedefinitions list */}}
+      {{/* registry. Measured on the demo cluster: the old cluster-wide customresourcedefinitions list */}}
       {{/* fetched 16,075,217 B (15.3 MB) to keep 50,465 B (49.3 KB) — 99.69% discarded — on EVERY */}}
       {{/* call, warm or cold, because this RESTAction declares a userAccessFilter and snowplow's */}}
       {{/* raFullListServe refuses to cache a UAF-declaring RESTAction at all. A composition's */}}

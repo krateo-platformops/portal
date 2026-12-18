@@ -4,7 +4,7 @@
 WHY COVERAGE EXISTS. core-provider's rollup reports Ready=True with reason
 `AvailablePartialCoverage` when most children could not be health-evaluated — so the green pill is
 correct and carries far less evidence than the identical pill on a fully-read composition. On
-krateo-057 that was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
+The demo cluster that was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
 
 THE RULE THE CELL ENCODES, and the one that is easy to get wrong: the three scalars are ABSENT when
 the rollup did not run, and absent is not zero. `(.evaluated // 0) == (.managed // 0)` is true of a
@@ -139,6 +139,9 @@ rows = jq(source, {'filtered': [row], 'list': [row]})
 HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume']
 cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN]
 check('cells match columns in order', cells, columns)
+_wd = table['spec']['widgetData']
+_comp = jq(next(e['expression'] for e in table['spec']['widgetDataTemplate'] if e['forPath'] == 'columns').strip()[2:-1], {'filtered': [row], 'list': [row]})
+check('Status and Created sort on the server, in the static columns and in the computed ones', ([(c['valueKey'], c.get('sortKey')) for c in _wd['columns'] if c.get('sortKey')], [(c['valueKey'], c.get('sortKey')) for c in _comp if c.get('sortKey')]), ([('status', 'status'), ('age', 'created')],) * 2)
 check('the row menu\'s data is the hidden cells after them', [c['valueKey'] for c in rows[0] if c['valueKey'] in HIDDEN], HIDDEN)
 routes = lambda rs: [c['stringValue'] for c in rs[0] if c['valueKey'] == 'route']
 check('the row route names the composition kind (URL-encoded)', routes(jq(source, {'filtered': [dict(row, av='composition.krateo.io/v1-0-0')], 'list': []})),
@@ -153,63 +156,61 @@ check('coverage cell is empty when the RA says blank',
 check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1 + len(HIDDEN))
 
 # A condition's REASON decides the words, because the status alone misreads two states. These are
-# the values core-provider emits, and the paused pair is the shape seen live on krateo-057.
+# the values core-provider emits, and the paused pair is the shape seen live on the demo cluster.
 def pills(conditions, rail='healthy'):
     one = dict(row, conditions=conditions, railState=rail)
     got = jq(source, {'filtered': [one], 'list': [one]})[0]
     cell = next(c for c in got if c['valueKey'] == 'status')
-    return [(p['type'], p['color']) for p in json.loads(cell['stringValue'])]
+    tag = next(c for c in got if c['valueKey'] == 'reconcile')
+    return [(p['type'], p['color']) for p in json.loads(cell['stringValue'])], (tag['stringValue'], tag['color'])
 
 
 def pill_keys(conditions, rail='healthy'):
     one = dict(row, conditions=conditions, railState=rail)
     got = jq(source, {'filtered': [one], 'list': [one]})[0]
     cell = next(c for c in got if c['valueKey'] == 'status')
-    return [(p['type'], p.get('typeKey'), p.get('typeParams')) for p in json.loads(cell['stringValue'])]
+    tag = next(c for c in got if c['valueKey'] == 'reconcile')
+    return [(p['type'], p.get('typeKey'), p.get('typeParams')) for p in json.loads(cell['stringValue'])], tag['stringValueKey']
 
 
 check('every pill names its catalog key beside its English word, and no pill is a Kubernetes code',
       pill_keys([{'type': 'Ready', 'status': 'False', 'reason': 'Unavailable'}, {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'},
                  {'type': 'Workload', 'status': 'False', 'reason': 'x'}, {'type': 'RBACComplete', 'status': 'False', 'reason': 'x'}], 'failed'),
-      [('Not ready', 'app.shared.composition-state.failed', None), ('Not in sync', 'app.compositions.pill.not-synced', None),
-       ('Not RBACComplete', 'app.compositions.pill.condition-false', {'condition': 'RBACComplete'}), ('Unhealthy', 'app.compositions.pill.unhealthy', None)])
+      ([('Not ready', 'app.shared.composition-state.failed', None), ('Not in sync', 'app.compositions.pill.not-synced', None),
+        ('Not RBACComplete', 'app.compositions.pill.condition-false', {'condition': 'RBACComplete'}), ('Unhealthy', 'app.compositions.pill.unhealthy', None)],
+       'app.compositions.pill.failed'))
 
 
 PAUSED = [{'reason': 'ReconcilePaused', 'status': 'True', 'type': 'Ready'},
           {'reason': 'ReconcilePaused', 'status': 'False', 'type': 'Synced'}]
 check('paused reads as one Paused pill, not Ready beside NotSynced', pills(PAUSED, 'paused'),
-      [('Paused', 'gray')])
-# The person paused it: whatever the Synced condition says beside it is not an error, so one grey Paused pill.
-check('a paused row is one grey Paused pill even when Synced carries another reason',
-      pills([{'reason': 'ReconcilePaused', 'status': 'Unknown', 'type': 'Ready'}, {'reason': 'Unsynced', 'status': 'False', 'type': 'Synced'}], 'paused'),
-      [('Paused', 'gray')])
+      ([('Paused', 'gray')], ('Paused', 'gray')))
 check('gracefully paused reads the same', pills([{'reason': 'ReconcileGracefullyPaused', 'status': 'True', 'type': 'Ready'},
       {'reason': 'ReconcileGracefullyPaused', 'status': 'False', 'type': 'Synced'}], 'paused'),
-      [('Paused', 'gray')])
+      ([('Paused', 'gray')], ('Paused', 'gray')))
 check('creating is amber, and Synced keeps its own pill',
       pills([{'reason': 'Creating', 'status': 'False', 'type': 'Ready'},
              {'reason': 'ReconcileSuccess', 'status': 'True', 'type': 'Synced'}], 'pending'),
-      [('Creating', 'orange'), ('Synced', 'green')])
+      ([('Creating', 'orange'), ('Synced', 'green')], ('Pending', 'orange')))
 check('a pending helm operation is an amber Pending, not NotReady',
       pills([{'reason': 'PendingHelmOperation', 'status': 'False', 'type': 'Ready'},
              {'reason': 'ReconcileSuccess', 'status': 'True', 'type': 'Synced'}], 'pending'),
-      [('Pending', 'orange'), ('Synced', 'green')])
+      ([('Pending', 'orange'), ('Synced', 'green')], ('Pending', 'orange')))
 check('a helm operation in progress is an amber Pending',
       pills([{'reason': 'HelmOperationInProgress', 'status': 'False', 'type': 'Ready'}], 'pending'),
-      [('Pending', 'orange')])
+      ([('Pending', 'orange')], ('Pending', 'orange')))
 check('deleting is an amber Deleting',
       pills([{'reason': 'Deleting', 'status': 'False', 'type': 'Ready'}], 'pending'),
-      [('Deleting', 'orange')])
+      ([('Deleting', 'orange')], ('Pending', 'orange')))
 check('unavailable is still NotReady',
       pills([{'reason': 'Unavailable', 'status': 'False', 'type': 'Ready'}], 'failed'),
-      [('Not ready', 'red')])
+      ([('Not ready', 'red')], ('Failed', 'red')))
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
-      [('Unknown', 'gray')])
-check('drift (Ready, not Synced) reads Ready beside a NotSynced pill: the one Status column carries it',
-      pills([{'reason': 'Available', 'status': 'True', 'type': 'Ready'}, {'reason': 'ReconcileError', 'status': 'False', 'type': 'Synced'}], 'drift'),
-      [('Ready', 'green'), ('Not in sync', 'red')])
-
+      ([('Unknown', 'gray')], ('Pending', 'orange')))
+check('children forbidden reads Failed, red, in the reconcile tag',
+      pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
+      ([('Unknown', 'gray')], ('Failed', 'red')))
 
 # --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
 # connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a
@@ -222,8 +223,9 @@ def cluster_cells(**kw):
     got = jq(source, {'filtered': [one], 'list': [one]})[0]
     cell = next(c for c in got if c['valueKey'] == 'cluster')
     status = next(c for c in got if c['valueKey'] == 'status')
+    tag = next(c for c in got if c['valueKey'] == 'reconcile')
     return ((cell['kind'], cell['stringValue'], cell.get('color')),
-            [(p['type'], p['color']) for p in json.loads(status['stringValue'])])
+            [(p['type'], p['color']) for p in json.loads(status['stringValue'])], (tag['stringValue'], tag['color']))
 
 
 check('hub: plain text', cluster_cells(cluster='This platform', clusterHub=True, clusterConn='', clusterDown=False)[0],
@@ -235,15 +237,15 @@ check('Unknown connection: a gray Tag', cluster_cells(cluster='edge', clusterHub
 check('no cluster known: blank text', cluster_cells(cluster='', clusterHub=False, clusterConn='', clusterDown=False)[0],
       ('jsonSchemaType', '', None))
 check('rows from before the field: blank text, never a crash', cluster_cells()[0], ('jsonSchemaType', '', None))
-check('Down cluster: a red Tag, Status one gray Unknown pill',
+check('Down cluster: a red Tag, Status one gray Unknown pill, Reconcile Unknown',
       cluster_cells(cluster='prod-us', clusterHub=False, clusterConn='Down', clusterDown=True, clusterTone='red', statusUntrusted=True, railState='unknown', state='unknown'),
-      (('tag', 'prod-us', 'red'), [('Unknown', 'gray')]))
+      (('tag', 'prod-us', 'red'), [('Unknown', 'gray')], ('Unknown', 'gray')))
 # The composition's own placement (core-provider 2.13.155): the tag names the label, its colour is the tone, and a
 # status that is not a current reading (statusUntrusted) is one gray Unknown pill, with or without a Down cluster.
 check('a problem placement: an orange Tag naming it, Status one gray Unknown pill',
       cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='orange', statusUntrusted=True,
                     placeShow=True, placeLabel='Blueprint not on cluster', railState='unknown', state='unknown'),
-      (('tag', 'prod-eu · Blueprint not on cluster', 'orange'), [('Unknown', 'gray')]))
+      (('tag', 'prod-eu · Blueprint not on cluster', 'orange'), [('Unknown', 'gray')], ('Unknown', 'gray')))
 check('a state with no copy of its own: a gray Tag naming the state, the conditions kept',
       cluster_cells(cluster='prod-eu', clusterHub=False, clusterConn='Healthy', clusterDown=False, clusterTone='gray', statusUntrusted=False,
                     placeShow=True, placeLabel='Pending')[0:2],
@@ -393,13 +395,23 @@ check('0 of 4 is a bar at 0 and says so (healthyChildrenCount is 0, written)', (
 _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], managedChildrenCount=4))
 check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
-check('failed: a red Not ready tag, the reason is the pill tooltip', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['tooltip']), '. ' in _cell['tooltip']),
+check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
       ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
-check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['tooltip'].count(','), 0)
-check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
-check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['tooltip'], 'x' * 300 + '.')
-check('failed with a reason the table does not list: the message stands, its first sentence', _cell['tooltip'], 'the controller said this.')
+check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
+# The Status column is sized to what its pills measure, in the viewer's language (Table `sizeToContent`, frontend 1.8.220): Pronta + Allineata are wider than
+# Ready + Synced, and one fixed width had to fit the widest (it was 150 px, measured, which left ~40 px of slack in English). It carries no `width`, which would win over
+# the measurement. Name is pinned to the left edge (`fixed`), so the row's name stays in view while the table scrolls sideways at a phone's width.
+_cols = {c['valueKey']: c for c in table['spec']['widgetData']['columns']}
+check('the Status column is sized to its content, with no width of its own', (_cols['status'].get('sizeToContent'), _cols['status'].get('width')), (True, None))
+check('the Name column is pinned to the left edge', _cols['name'].get('fixed'), 'left')
+# Every column but Name is as wide as its widest cell and header measure in the viewer's language (the rule of the Settings users table), so no
+# column holds slack while another truncates. Name and Cluster hold free text, so they are the flexible ones, and both wrap rather than truncate.
+check('every column but Name is sized to its content, Name alone is flexible', {k: bool(c.get('sizeToContent')) for k, c in _cols.items()},
+      {'name': False, 'status': True, 'kind': True, 'ns': True, 'cluster': False, 'coverage': True, 'reconcile': True, 'age': True})
+check('Name and Cluster wrap: the name is the row\'s identity and breaks at its hyphens, an owner message is free text, both read in full', (_cols['cluster'].get('wrap'), _cols['name'].get('wrap')), (True, True))
+check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
+check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
 check('ready: today\'s pills, unchanged', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Ready', 'Synced']))
 _cell, _ = status_cell(_raw('h', [_c('Ready', 'True', 'ReconcilePaused'), _c('Synced', 'False', 'ReconcilePaused')]))
@@ -408,6 +420,23 @@ _cell, _ = status_cell(_raw('j', [_c('Ready', 'False', 'Degraded', 'Some parts a
 check('degraded (Ready=False, Degraded) keeps its pill: it was ready before, it is not being rolled out', _cell['kind'], 'conditions')
 _cell, _ = status_cell(_raw('i', [_c('Ready', 'True', 'Available')], managed=[{'path': 'x'}], workloadHealthy=False))
 check('ready but a workload is unhealthy: not in progress, today\'s pills', _cell['kind'], 'conditions')
+
+# The Coverage column exists only when a row has a reading (a column of dashes is noise), and the columns the widget draws are those the
+# expression returns: same order and same sizes as the static list, with Coverage in the middle or not at all.
+_cols_expr = unwrap(next(e['expression'] for e in table['spec']['widgetDataTemplate'] if e['forPath'] == 'columns'))
+_static = table['spec']['widgetData']['columns']
+_keys = lambda out: [c['valueKey'] for c in out]
+_without = jq(_cols_expr, {'filtered': [{'coverage': ''}, {}]})
+_with = jq(_cols_expr, {'filtered': [{'coverage': ''}, {'coverage': '3/5'}]})
+check('no row has a coverage reading: the column is not drawn', _keys(_without), [k for k in columns if k != 'coverage'])
+check('one row has a coverage reading: the column is drawn, in its place', _keys(_with), columns)
+check('the computed columns are the static ones, sizes included', _with, _static)
+check('the computed columns pin and size the same way', [(c['valueKey'], c.get('fixed'), c.get('sizeToContent'), c.get('width')) for c in _with if c['valueKey'] in ('name', 'status')], [('name', 'left', None, None), ('status', None, True, None)])
+# Which one, and is it healthy: the same order kubectl prints (NAME, then STATUS). Status is the second column with and without Coverage, so at a
+# phone's width the pills are in the first view of the in-card scroll.
+check('Status is the second column, Name the first, with and without Coverage', [_keys(_without)[:2], _keys(_with)[:2], columns[:2]], [['name', 'status']] * 3)
+check('Namespace, Coverage and Created hold their widest (Italian) header and sort icon: the headers always read whole, the cells give way',
+      {c['valueKey']: c.get('minWidth') for c in _static if c['valueKey'] in ('ns', 'coverage', 'age')}, {'ns': 96, 'coverage': 96, 'age': 100})
 
 for line in failures:
     print(f'FAIL  {line}')

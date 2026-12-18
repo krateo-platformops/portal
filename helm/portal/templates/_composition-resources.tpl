@@ -113,7 +113,7 @@
         # composition lives in krateo-system and its widgets in the page's own namespace
         # (krateo-alerts), and portal's demo-system Roles sit beside krateo-system ones. Joining the
         # fetched objects on the composition's namespace matched none of those, so every one read
-        # "Pending" although it was fetched (alerts-page on krateo-057: 44 of 45).
+        # "Pending" although it was fetched (alerts-page on the demo cluster: 44 of 45).
         | ($getpath | split("/")) as $q
         | (if ($q | length) >= 4 and $q[-4] == "namespaces" then $q[-3] else "" end) as $rns
         # The parent's workload projection rides on every row (_wh/_whMsg): the final

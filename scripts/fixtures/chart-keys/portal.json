@@ -60,7 +60,6 @@
       "app.compositions.stats.detail-paused",
       "app.compositions.stats.detail-unread",
       "app.shared.composition-state.degraded",
-      "app.shared.composition-state.deleting",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
       "app.shared.composition-state.healthy",

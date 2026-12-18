@@ -21,7 +21,7 @@
                 parts not ready, on a composition that was Ready before; converging, so never failed and never pending).
     healthy     Ready=True and not Synced=False.
     drift       Ready=True and Synced=False.
-    unknown     Ready=Unknown with a reason of readyUnevaluated (ZeroEvidence, ObserveFailed, GrantNotSettled): nothing can assess it. Unknown, never Pending.
+    unknown     Ready=Unknown, ZeroEvidence: nothing can assess it. Unknown, never Pending.
     pending     anything else: converging, or no verdict yet.
 
   NEEDS ATTENTION is failed, degraded and drift: the states a person should look at.
@@ -46,7 +46,7 @@ def compositionVerdict: ((.conditions // []) | if type == "array" then . else []
   | (any($c[]?; .type == "Ready" and (.reason == "ReconcilePaused" or .reason == "ReconcileGracefullyPaused"))) as $paused
   | (any($c[]?; .type == "Synced" and .status == "False")) as $unsynced
   | (($ready and ($wh == false)) or any($c[]?; .type == "Ready" and .status == "False" and .reason == "Degraded")) as $degraded
-  | (any($c[]?; .type == "Ready" and .status == "Unknown" and (.reason as $r | readyUnevaluated | any(. == $r))) and ($notready | not)) as $silent
+  | (any($c[]?; .type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence")) as $silent
   | { ready: $ready, notready: $notready, paused: $paused, unsynced: $unsynced, degraded: $degraded, silent: $silent,
       state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded"
               elif $ready and ($unsynced | not) then "healthy" elif $ready and $unsynced then "drift"

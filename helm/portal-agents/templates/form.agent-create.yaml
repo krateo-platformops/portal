@@ -16,7 +16,7 @@
 {{/* The submit reassembles spec.declarative.tools[]. The form's three multi-selects */}}
 {{/* (__tools__ / __approvals__ / __delegates__, all "<server>/<tool>" or agent-name strings) are */}}
 {{/* folded by the jq below into the real CRD shape, verified byte-for-byte against the live */}}
-{{/* `autopilot` Agent on krateo-057: */}}
+{{/* `autopilot` Agent on the demo cluster: */}}
 {{/* { "type":"McpServer","mcpServer":{ "apiGroup":"kagent.dev","kind":"RemoteMCPServer", */}}
 {{/* "name":…, "toolNames":[…], "requireApproval":[…] } } */}}
 {{/* { "type":"Agent","agent":{ "apiGroup":"kagent.dev","kind":"Agent","name":… } } */}}

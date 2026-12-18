@@ -1,0 +1,42 @@
+{{/* "Manage pins": the link at the foot of the Pinned card. A pin is added from the composition's own page (its Pin action) and changed here: this opens the same
+     Customize drawer as the header button (dashboard-customize-body), where the pinned list is edited. Disabled when personalization is unavailable. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-pinned-manage
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Manage pins
+    labelKey: app.dashboard.pinned.manage
+    type: link
+    size: middle
+    disabled: true
+    clickActionId: customize
+    actions:
+      openDrawer:
+      - id: customize
+        type: openDrawer
+        resourceRefId: dashboard-customize-body
+        title: Customize dashboard
+        titleKey: app.dashboard.customize.drawer-title
+        size: default
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .available | not }'
+  resourcesRefs:
+    items:
+    - id: dashboard-customize-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize-body
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
