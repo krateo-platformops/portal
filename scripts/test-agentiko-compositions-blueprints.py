@@ -306,20 +306,20 @@ staged_list = list(staged.values())
 def chips(**extras):
     return [(o['label'], o['count'], o['active'], o['route']) for o in jq(cards_prog, dict({'compdefs': staged_list}, **extras)).get('origins') or []]
 check('chips: All, Platform, Added with their counts', chips(),
-      [('All', 5, True, '/blueprints'), ('Platform', 3, False, '/blueprints?origin=platform'), ('Added', 2, False, '/blueprints?origin=added')])
+      [('Any', 5, True, '/blueprints'), ('Krateo platform', 3, False, '/blueprints?origin=platform'), ('Added by your team', 2, False, '/blueprints?origin=added')])
 check('chips: ?origin=added -> active, counts unchanged', chips(origin='added'),
-      [('All', 5, False, '/blueprints'), ('Platform', 3, False, '/blueprints?origin=platform'), ('Added', 2, True, '/blueprints?origin=added')])
+      [('Any', 5, False, '/blueprints'), ('Krateo platform', 3, False, '/blueprints?origin=platform'), ('Added by your team', 2, True, '/blueprints?origin=added')])
 # q=a keeps installer, acme-feedback and rds-chart (name or kind); both namespaces are in scope.
 check('chips: counts follow q and projects, routes keep them', chips(q='a', projects='team-alpha,krateo-system'),
-      [('All', 3, True, '/blueprints?q=a&projects=team-alpha%2Ckrateo-system'),
-       ('Platform', 1, False, '/blueprints?origin=platform&q=a&projects=team-alpha%2Ckrateo-system'),
-       ('Added', 2, False, '/blueprints?origin=added&q=a&projects=team-alpha%2Ckrateo-system')])
+      [('Any', 3, True, '/blueprints?q=a&projects=team-alpha%2Ckrateo-system'),
+       ('Krateo platform', 1, False, '/blueprints?origin=platform&q=a&projects=team-alpha%2Ckrateo-system'),
+       ('Added by your team', 2, False, '/blueprints?origin=added&q=a&projects=team-alpha%2Ckrateo-system')])
 check('filter: ?origin=added -> the added cards', [c['metadata']['name'] for c in jq(cards_prog, {'compdefs': staged_list, 'origin': 'added'})['cards']],
       ['acme-feedback', 'rds-chart'])
 check('filter: ?origin=platform -> the platform cards', [c['metadata']['name'] for c in jq(cards_prog, {'compdefs': staged_list, 'origin': 'Platform'})['cards']],
       ['builder-publish', 'frontend', 'installer'])
 old_link = jq(cards_prog, {'compdefs': staged_list, 'category': 'platform'})
-check('filter: an old ?category= link shows All', (len(old_link['cards']), [o['label'] for o in old_link.get('origins') or [] if o['active']]), (5, ['All']))
+check('filter: an old ?category= link shows All', (len(old_link['cards']), [o['label'] for o in old_link.get('origins') or [] if o['active']]), (5, ['Any']))
 check('filter: an unknown ?origin= shows All', len(jq(cards_prog, {'compdefs': staged_list, 'origin': 'observability'})['cards']), 5)
 check('ask: ?origin=added -> kept and said',
       (ask(jq(cards_prog, {'compdefs': staged_list, 'origin': 'added'})['askHref'])[0],
@@ -330,7 +330,7 @@ grid = [d for d in bpage if d.get('metadata', {}).get('name') == 'blueprints-gri
 check('blueprints button: keyExtras = the grid\'s', named(bpage, 'Button', 'blueprints-ask-agentiko')['spec']['keyExtras'],
       grid['spec']['keyExtras'])
 check('blueprints header: the button alone', items_of(named(bpage, 'PageHeader', 'blueprints-page-header')), ['blueprints-ask-agentiko'])
-chipw = named(bpage, 'Listy', 'blueprints-category-chips')
+chipw = named(bpage, 'Listy', 'blueprints-source-chips')  # BP-2: the origin chips are the Source group
 check('origin chips: read blueprints-cards', (chipw['spec'].get('apiRef', {}).get('name'), jq(expr_of(chipw, 'dataSource'), {'origins': [{'label': 'All', 'count': 2}]})),
       ('blueprints-cards', [{'label': 'All', 'count': 2}]))
 check('origin chips: keyExtras = the grid\'s', chipw['spec']['keyExtras'], grid['spec']['keyExtras'])
