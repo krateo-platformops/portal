@@ -98,8 +98,7 @@ def marketplace_failures(mdocs):
     mprog = mdocs[('RESTAction', 'marketplace-detail')]['spec']['filter']
     about = expr(mdocs[('Descriptions', 'descriptions-marketplace-detail-about')], 'items')
     desc = expr(mdocs[('Paragraph', 'marketplace-detail-description')], 'text')
-    title = expr(mdocs[('Card', 'card-marketplace-detail-contents')], 'title') \
-        if any(t['forPath'] == 'title' for t in mdocs[('Card', 'card-marketplace-detail-contents')]['spec'].get('widgetDataTemplate', [])) else '"What it creates"'
+    title = expr(mdocs[('Card', 'card-marketplace-detail-contents')], 'titleKey')   # the title is a computed catalog key (the installed version in its params)
     subtitle = expr(mdocs[('PageHeader', 'marketplace-detail-page-header')], 'subtitle')
     bad = []
 
@@ -124,11 +123,11 @@ def marketplace_failures(mdocs):
     # Installed 0.1.0, the page is about 0.1.1 (MKT-1); an index that is not newest-first.
     out, rows = page('acme-feedback', [entry('0.1.1'), entry('0.1.10'), entry('0.1.9')], [cd('0.1.1')])
     check('latest by version number', (out['version'], rows['Latest version']), ('0.1.10', '0.1.10'))
-    check('installed below the page: whose list it is', jq(title, out), 'What the installed 0.1.1 creates')
+    check('installed below the page: whose list it is', (jq(title, out), out['installedVersion']), ('app.marketplace.detail.creates-title-installed', '0.1.1'))
     out, rows = page('acme-feedback', [entry('0.1.1')], [cd('0.1.1')])
-    check('installed at the page\'s version', jq(title, out), 'What it creates')
+    check('installed at the page\'s version', jq(title, out), 'app.marketplace.detail.creates-title')
     out, rows = page('acme-feedback', [entry('0.1.1')], [])
-    check('not installed', jq(title, out), 'What it creates')
+    check('not installed', jq(title, out), 'app.marketplace.detail.creates-title')
     # One date: the header's age, not a raw timestamp under it (MKT-5).
     check('no Published row', 'Published' in rows, False)
     # Category: the annotation, title-cased as the card shows it; else no row (MKT-5).
@@ -161,9 +160,8 @@ def detail(prog, contents, version='0.0.0-envtest'):
 
 def latest_failures(by, prog):
     """BP-2 / BP-4: the latest version the blueprint page states, and its Details and Metadata rows."""
-    extra = expr(by[('Card', 'card-blueprint-detail-info')], 'extra')
+    extra = expr(by[('Card', 'card-blueprint-detail-info')], 'extraKey')
     info = expr(by[('Descriptions', 'descriptions-blueprint-detail-info')], 'items')
-    meta = expr(by[('Descriptions', 'descriptions-blueprint-detail-metadata')], 'items')
     bad = []
 
     def entry(name, version, owned=False):
@@ -194,14 +192,14 @@ def latest_failures(by, prog):
     out, rows, tag = page(helm_repo, {'acme-feedback': [entry('acme-feedback', '0.1.0')]},
                           live={'acme-feedback': [entry('acme-feedback', '0.1.1', owned=True), entry('acme-feedback', '0.1.0', owned=True)]})
     check('live index read: latest', (out['latestVersion'], rows['Latest version'], out['updateAvailable'], tag),
-          ('0.1.1', '0.1.1', True, 'Update available → 0.1.1'))
+          ('0.1.1', '0.1.1', True, 'app.blueprints.detail.versions-update-available'))
     check('live index read: the picker offers it', out['availableVersions'], ['0.1.0', '0.1.1'])
     # Newest by version number, not by string.
     out, rows, tag = page(dict(helm_repo, version='0.1.9'), {'acme-feedback': [entry('acme-feedback', '0.1.9'), entry('acme-feedback', '0.1.10')]})
-    check('0.1.10 is newer than 0.1.9', (out['latestVersion'], tag), ('0.1.10', 'Update available → 0.1.10'))
+    check('0.1.10 is newer than 0.1.9', (out['latestVersion'], tag), ('0.1.10', 'app.blueprints.detail.versions-update-available'))
     # Installed above the catalog: no "update" to an older version.
     out, rows, tag = page(dict(helm_repo, version='0.2.0'), {'acme-feedback': [entry('acme-feedback', '0.1.0')]})
-    check('installed above the catalog', (out['updateAvailable'], tag), (False, 'Up to date'))
+    check('installed above the catalog', (out['updateAvailable'], tag), (False, 'app.blueprints.detail.versions-uptodate'))
     # An OCI install: nothing here reads its registry, so the latest version is not known.
     oci = {'url': 'oci://ghcr.io/krateo-blueprints/charts/acme-feedback', 'version': '0.1.0'}
     out, rows, tag = page(oci, {'acme-feedback': [entry('acme-feedback', '0.1.1')]})
@@ -215,9 +213,8 @@ def latest_failures(by, prog):
     check('catalog unread', (rows['Latest version'], tag), ('not known: the catalog could not be read', ''))
     out, rows, tag = page(helm_repo, {})
     check('not in the catalog', (rows['Latest version'], tag), ('not known: this chart is not in the catalog', ''))
-    # Created is the header's, said once (BP-4).
-    check('Details has no Created', 'Created' in rows, False)
-    check('Metadata has no Created', [r['label'] for r in jq(meta, out)], ['Namespace', 'UID'])
+    # Created is a row of Details, said once: the header line carries the namespace only. Its value is the time token.
+    check('Details has Created as a time token', str(rows.get('Created', '')).startswith('{moment:'), True)
     return bad
 
 
@@ -253,18 +250,18 @@ def upgrades_failures(by, prog):
             print(f'FAIL upgrades, {label}: got {got!r}, want {want!r}')
 
     labels, up = row('Manual', [comp('a', 'v0-2-0'), comp('b')])
-    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrades', 'value': manual})
+    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual})
     check('the row follows Latest version', labels[:4], ['Chart', 'Installed version', 'Latest version', 'Upgrades'])
-    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrades', 'value': 'Automatic'})
-    check('Paused: its word', row('Paused')[1], {'label': 'Upgrades', 'value': 'Paused'})
+    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrades', 'valueStyle': 'text', 'value': 'Automatic'})
+    check('Paused: its word', row('Paused')[1], {'label': 'Upgrades', 'valueStyle': 'text', 'value': 'Paused'})
     check('no upgradePolicy (older core-provider): no row', row(None, [comp('a', 'v0-1-0')])[1], None)
     behind = [comp('a', 'v0-1-0'), comp('b', 'v0-1-0'), comp('c', 'v0-2-0'), comp('d')]
     check('two behind: counted, linked to the kind', row('Manual', behind)[1],
-          {'label': 'Upgrades', 'value': manual + ' · 2 compositions on an older version',
+          {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual + ' · 2 compositions on an older version',
            'href': '/compositions?kind=AcmeFeedback&status=all&scope=all'})
     check('one behind: singular', (row('Automatic', [comp('a', 'v0-1-0')])[1] or {}).get('value'), 'Automatic · 1 composition on an older version')
     check('compositions unreadable: nothing about them', row('Manual', behind, compsError=[{'message': 'forbidden'}])[1],
-          {'label': 'Upgrades', 'value': manual})
+          {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual})
     return bad
 
 
@@ -274,7 +271,7 @@ def main():
     prog = by[('RESTAction', 'blueprint-detail')]['spec']['filter']
     card = by[('Card', 'card-blueprint-detail-contents')]
     items_prog = expr(card, 'items')
-    col_prog = expr(by[('Flex', 'blueprint-detail-col-right')], 'items')
+    col_prog = expr(by[('Flex', 'blueprint-detail-col-left')], 'items')
     bad = []
 
     def check(label, got, want):
@@ -321,11 +318,11 @@ def main():
     none = detail(prog, None)['contents']
     check('none: older core-provider', (none['state'], none['title'], none['extra']), ('none', 'Contents not available.', '—'))
 
-    check('column: the card leads, for a reader who may not update',
-          [i['resourceRefId'] for i in jq(col_prog, {'may': {'update': False}})], ['card-blueprint-detail-contents'])
-    check('column: then the update card',
-          [i['resourceRefId'] for i in jq(col_prog, {'may': {'update': True}, 'availableVersions': ['0.3.0'], 'currentVersion': '0.3.0'})],
-          ['card-blueprint-detail-contents', 'card-blueprint-detail-update'])
+    # BPD-1 moved the card to the left column (the approved board): it leads the column for every reader, update rights do not matter.
+    check('column: the card is in the left column, ahead of the compositions, when something is recorded',
+          [i['resourceRefId'] for i in jq(col_prog, {'contents': {'state': 'known'}})][:2], ['card-blueprint-detail-contents', 'card-blueprint-detail-compositions'])
+    check('column: no card at all when nothing is recorded (no "Contents not available" box)',
+          [i['resourceRefId'] for i in jq(col_prog, {'contents': {'state': 'none'}})], ['card-blueprint-detail-compositions'])
 
     # The marketplace page: the same states, "Known once installed" before it is, and an honest
     # "not known here" when the installed blueprints could not be read.
@@ -342,7 +339,7 @@ def main():
     m_err = jq(mprog, dict(base, compdefs=[], compdefsError=[{'message': 'forbidden'}]))['contents']
     check('marketplace, installed list unreadable: not "Known once installed"', (m_err['state'], m_err['title']), ('none', 'Not known here.'))
     m_col = [i['resourceRefId'] for i in mdocs[('Flex', 'marketplace-detail-col-left')]['spec']['widgetData']['items']]
-    check('marketplace: the card follows About', m_col, ['card-marketplace-detail-about', 'card-marketplace-detail-contents'])
+    check('marketplace: what it creates, the prerequisites, then About', m_col, ['card-marketplace-detail-contents', 'card-marketplace-detail-prereqs', 'card-marketplace-detail-about'])
 
     bad.extend(latest_failures(by, prog))
     bad.extend(upgrades_failures(by, prog))
@@ -352,6 +349,22 @@ def main():
         bad.append('control')
         print('FAIL control: dropping the unknown branch did not change the unknown case')
 
+    # --- every sentence has a catalog key beside it, with its numbers as params (the Marketplace copy reads the same fields)
+    K = 'app.shared.blueprint-contents.'
+    kinds = [{'kind': 'Deployment', 'apiVersion': 'apps/v1', 'count': 2}, {'kind': 'Service', 'apiVersion': 'v1', 'count': 1}]
+    cases = {
+        'none': (None, {'titleKey': K + 'none-title', 'bodyKey': K + 'none-body'}),
+        'unknown': ({'unknown': 'no apiserver'}, {'titleKey': K + 'unknown-title', 'bodyKey': K + 'unknown-body', 'bodyParams': {'reason': 'no apiserver'}, 'hintKey': K + 'unknown-hint', 'extraKey': K + 'extra-unknown'}),
+        'empty': ({'chartVersion': '1.0.0', 'kinds': []}, {'titleKey': K + 'empty-title', 'bodyKey': K + 'empty-body', 'bodyParams': {'version': '1.0.0'}, 'extraKey': K + 'extra-kinds', 'extraParams': {'count': 0}}),
+        'known': ({'chartVersion': '0.0.0-envtest', 'kinds': kinds}, {'extraKey': K + 'extra-kinds', 'extraParams': {'count': 2}, 'footKey': K + 'foot-complete', 'footParams': {'version': '0.0.0-envtest', 'resources': 3, 'kinds': 2}}),
+        'stale': ({'chartVersion': '0.9.0', 'kinds': kinds}, {'extraKey': K + 'extra-from', 'extraParams': {'version': '0.9.0'}, 'footKey': K + 'foot-stale', 'footParams': {'version': '0.9.0', 'installed': '0.0.0-envtest'}}),
+        'omitted': ({'chartVersion': '0.0.0-envtest', 'kinds': kinds, 'omitted': 4}, {'footKey': K + 'foot-omitted', 'footParams': {'version': '0.0.0-envtest', 'omitted': 4}, 'extraParams': {'count': 6}}),
+    }
+    for name, (ct, want) in cases.items():
+        got = detail(prog, ct)['contents']
+        check(f'keys: {name}', {k: got.get(k) for k in want}, want)
+    notinst = jq(prog, {'name': 'x', 'namespace': 'krateo-system', 'compdef': None, 'catalog': {'entries': {}}, 'comps': {'items': []}})['contents']
+    check('keys: not read', (notinst['titleKey'], notinst['bodyKey']), (K + 'none-title', K + 'none-body'))
     print(f'blueprint contents: 6 states + card + column + marketplace, {len(bad)} failure(s)')
     return 1 if bad else 0
 

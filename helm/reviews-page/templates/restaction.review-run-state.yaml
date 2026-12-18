@@ -1,0 +1,57 @@
+{{/* Where the nightly review stands, for the widgets that must change while a run goes on: the banner under
+     the header, and the Run review now button ("Running...", disabled).
+
+     It is a RESTAction of its own, and small on purpose, because a widget only gets snowplow's refresh key
+     (X-Snowplow-Refresh-Key, then a push on /refreshes when what it read changes) if what it is bound to is
+     cacheable: no jq `now` (platform-reviews reads it for the time ranges, so it is resolved live and never
+     cached), no write, no Secret read, no stage error. This one reads three things as the caller and does
+     none of that:
+       - the review runs (the newest decides the banner and whether a run is in progress),
+       - the nightly review's CronJob (what Run review now instantiates, and whether it can),
+       - one proposal, only to learn whether the API is served and readable (404: not installed; 403: refused).
+     When a run starts or finishes, the reviewruns list changes, snowplow re-resolves this and the banner and the
+     button follow without a reload.
+
+     Output: banner (kind, type, title, description, params, details; null when there is nothing to say),
+     running, reviewCronJob (as platform-reviews), installed, denied. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: review-run-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: proposals
+      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals?limit=1
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: proposalsError
+    - name: runs
+      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/reviewruns
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: runsError
+    - name: cronjob
+      path: /apis/batch/v1/namespaces/{{ $.Release.Namespace }}/cronjobs/nightly-review
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: cronjobError
+  filter: |
+    {{- include "portal.reviewDefs" . | nindent 4 }}
+    {{- include "reviews.runStateDefs" . | nindent 4 }}
+    ((.proposalsError // null) | if . == null then "" else tostring end) as $perr
+    | rs_last((.runs.items) // []) as $last
+    | rs_cron(.cronjob) as $cron
+    | { installed: ($perr | test("404|not found|could not find"; "i") | not),
+        denied: ($perr | test("403|forbidden"; "i")),
+        banner: rs_banner($perr; $last; $cron),
+        running: rs_running($last),
+        reviewCronJob: rs_cronjob($cron) }

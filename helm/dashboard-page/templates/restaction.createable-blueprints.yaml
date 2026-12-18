@@ -39,6 +39,10 @@ metadata:
 spec:
   api:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "(.catalog.entries // {}) | with_entries(.value |= {description: ((.[0] // {}).description // \"\"), bases: ([ .[]? | objects | (.repoBase // ((.urls[0]? // \"\") | tostring | sub(\"/[^/]+$\"; \"\"))) | tostring | sub(\"/+$\"; \"\") | select(. != \"\") ] | unique)})") | nindent 4 }}
+    {{/* THE CALLER'S LAYOUT, for one fact the first-visit body decides next to the blueprints: whether they hid the guide
+         (`guideHidden`). Read here so the body is the one place that says "blueprints and not hidden: the guide; none: only the card"
+         (the same stage as dashboard-layout; it runs only for a widget that carries the username, identityContext). */}}
+    {{- include "dashboard.layoutStage" . | nindent 4 }}
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -124,12 +128,16 @@ spec:
             and $c.chart != "") as $same
          | (if $same then ($e.description // "") else "" end) as $desc
          | { name: $c.name, ns: $c.ns, kind: $c.kind, version: $c.version, createNs: $createNs,
-             createHref: ("/blueprints/" + $c.ns + "/" + $c.name + "/new") }
+             createHref: ("/blueprints/" + $c.ns + "/" + $c.name + "/new?from=%2Fdashboard") }
            + (if $desc != "" then {description: $desc} else {} end) ]
        | sort_by(.name)) as $out
     | ([ $cds[] | select(.resource != "") ] | length) as $ready
+    | ((.layoutCm // null) | if type == "object" and ((.metadata.name // "") != "") then ((.data // {})["layout.json"] // "") else "" end
+       | if type == "string" and . != "" then (try fromjson catch null) else null end | if type == "object" then . else {} end) as $ld
+    | ([ ($ld.sections // [])[]? | select(type == "object" and .id == "guide") ] | first // {}) as $g
     | {
         blueprints: $out,
+        guideHidden: ($g.visible == false),
         readFailed: (((.compdefsError // null) != null) and ($cds | length) == 0),
         none: (((.compdefsError // null) == null) and ($cds | length) == 0),
         noNamespace: (($ready > 0) and ($out | length) == 0),

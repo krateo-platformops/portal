@@ -45,7 +45,7 @@ spec:
       group: core.krateo.io
       resource: compositiondefinitions
       namespaceFrom: .metadata.namespace
-    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
+    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), plural: (.status.resource // \"\")}]"
     continueOnError: true
     errorKey: cdsError
   {{/* `targets`: the KubernetesTargets the CALLER may list (a namespaced Role on kubernetestargets in the */}}
@@ -93,7 +93,7 @@ spec:
   {{/* AN UNRECOGNISED Ready=Unknown WHOSE RECONCILE FAILS IS FAILED (decided 2026-11-14). Synced=False */}}
   {{/* is the reconcile's own verdict, so Ready=Unknown with any reason other than ZeroEvidence,        */}}
   {{/* together with Synced=False, is `failed`, not `pending`. alerts-page on                          */}}
-  {{/* krateo-057 read Unknown/ObserveFailed + Synced=False/ReconcileError and showed as pending, as if */}}
+  {{/* The demo cluster read Unknown/ObserveFailed + Synced=False/ReconcileError and showed as pending, as if */}}
   {{/* converging. With Synced True or absent it stays pending (a first observe in flight). The       */}}
   {{/* Dashboard inbox (cclass) and the composition header pill apply the same rule.                    */}}
   {{/* ZeroEvidence is `unknown` there (decided 2026-11-24): not a defect to point at, and not       */}}
@@ -152,7 +152,7 @@ spec:
      | (.namespace // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
     | . as $in
-    | ["projects", "scope", "status", "kind", "cluster", "q", "view"] as $keys
+    | ["projects", "scope", "status", "kind", "cluster", "q", "view", "sort", "order"] as $keys
     {{/* THE STATE IS THE PAGE'S FILTER (the /incidents dashboard's layout, mockup A4). ?status= takes
          one state or several (healthy, failed, degraded, drift, pending, unknown, paused, any
          case), `attention` (NotReady, Degraded, Drift: compositionNeedsAttention, never
@@ -195,20 +195,28 @@ spec:
          exactly as before. A status that is not a current reading (statusUntrusted) reads Unknown. */}}
     def lst: if type == "array" then . else [] end;
     ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
-    | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
+    | ((.cds | lst) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $cdPlural
+    | def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
+        | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
+            apiVersion: (.av // ""), resource: $pl,
+            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not)),
+            canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false)),
+            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "") };
+    ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
         | if $t == null then { cluster: "", ownerKnown: ((.cd // "") != "" and (.cdNs // "") != ""), clusterHub: false, clusterConn: "", clusterDown: false }
           elif $t == "" then { cluster: "This platform", ownerKnown: true, clusterHub: true, clusterConn: "", clusterDown: false }
           else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
-            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
+            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down"), clusterHref: ("/clusters/" + (.cdNs // "") + "/" + $t) } end;
       def placeNoted: . as $r | placementNote($r.placement; $r.cluster) as $n
         | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
         | $r2 + { clusterDown: (if $n.known then $n.down else $r2.clusterDown end), statusUntrusted: (if $n.known then $n.untrusted else $r2.clusterDown end), clusterTone: $tone, placeState: $n.state, placeLabel: $n.label, placeText: $n.text, placeShow: $n.show };
       def downOverride: if .statusUntrusted then . + { state: "unknown", railState: "unknown", assessable: false,
           rail: { percent: 0, state: "notAssessable", label: (if .clusterDown then "Cluster down" elif .placeShow then .placeLabel else "Cluster down" end),
-                  reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status was copied from the cluster before it went down and may be out of date.") end) } } else . end;
+                  reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status may be out of date.") end),
+                  reasonKey: (if .placeShow then "" else "app.compositions.card.cluster-down-reason" end), reasonParams: { cluster: .cluster } } } else . end;
     ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: ($silent | not), rail: (if $silent then {percent: 0, state: "notAssessable", label: "No signal", reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence") | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + ({status: ((.st // {}) + {conditions: .conditions, workloadHealthy: .wh})} | {rollout: compositionRollout(null), failure: compositionFailure})) | map(del(.st)) | map(. + placeOf) | map(placeNoted) | map(downOverride)) as $all
     | $all as $dated
     | ($dated | map(select(if $scope == "all" then true elif $scope == "platform" then .platform else (.platform | not) end))) as $scoped
@@ -220,8 +228,9 @@ spec:
          paused composition is not one, it keeps its own chip). No # comments in this
          filter: it is a folded block, which would join them to the code that follows. */}}
     | ["failed", "degraded", "drift", "paused", "unknown", "pending", "healthy"] as $order
-    | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "NotReady", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
+    | { healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "Not ready", unknown: "Unknown", pending: "Pending", attention: "Needs attention", all: "All" } as $stateNames
     | { healthy: "app.compositions.state.healthy", paused: "app.compositions.state.paused", degraded: "app.compositions.state.degraded", drift: "app.compositions.state.drift", failed: "app.compositions.state.failed", unknown: "app.compositions.state.unknown", pending: "app.compositions.state.pending", attention: "app.compositions.state.attention", all: "app.compositions.state.all" } as $stateKeys
+    | { healthy: "app.shared.composition-state.healthy", paused: "app.shared.composition-state.paused", degraded: "app.shared.composition-state.degraded", drift: "app.shared.composition-state.drift", failed: "app.shared.composition-state.failed", unknown: "app.shared.composition-state.unknown", pending: "app.shared.composition-state.pending" } as $rowStateKeys
     | def inState($sel): . as $c | ($sel | length) == 0 or any($sel[]; . == $c.railState or (. == "attention" and ($c.railState | compositionNeedsAttention)));
       def condAt($t): ((.conditions // []) | map(select(.type == $t)) | .[0].lastTransitionTime // "");
       def stateAt: if .railState == "drift" then condAt("Synced") elif .railState == "degraded" then "" else condAt("Ready") end;
@@ -233,11 +242,21 @@ spec:
       def why: if .railState == "unknown" then (.rail.reason // "")
         else ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {}) as $k
           | (($k.message // "") | tostring) as $msg
-          | if $msg != "" then $msg elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
+          | if $msg != "" then $msg elif (($k.reason // "") | IN("ReconcilePaused", "ReconcileGracefullyPaused")) then "Paused by an administrator" elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
     ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
-    | ($base | map(select(inState($statusSel)))) as $filtered
+    {{/* THE TABLE'S SERVER-SIDE ORDER (CMP-5, frontend FE-C2): ?sort=<status|created>&order=<asc|desc>, the column's sortKey. It orders the WHOLE filtered set before the
+         page is sliced, so the order holds across every page, not inside the one on screen. Status sorts in the triage order (NotReady first, Ready last), then by name;
+         created sorts by creation time. A key or direction this page does not know is ignored: the list keeps its order. The cards keep the triage order. */}}
+    | ((($in.sort // "") | tostring | ascii_downcase)) as $sortKey
+    | ((($in.order // "") | tostring | ascii_downcase)) as $sortDir
+    | (($sortKey == "status" or $sortKey == "created") and ($sortDir == "asc" or $sortDir == "desc")) as $sortOn
+    | ($base | map(select(inState($statusSel)))
+       | if $sortOn then
+           (if $sortKey == "status" then sort_by(((.railState as $r | ($order | index($r)) // 9)), .name) else sort_by(.ts // "", .name) end)
+           | (if $sortDir == "desc" then reverse else . end)
+         else . end) as $filtered
     | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
     | ($order | map({ key: ., value: (. as $s | $base | map(select(.railState == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.railState | compositionNeedsAttention)) | length), all: ($base | length) }) as $stateCounts
@@ -281,24 +300,31 @@ spec:
     | ($cf.active) as $cAct
     | ([ $all[] | select(.clusterDown) | .cluster ] | unique) as $downNames
     | ([ $cAct[] | select(. as $n | any($downNames[]; . == $n)) ]) as $selDown
-    | ([ { label: "All", active: (($cAct | length) == 0), route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
+    | ([ { label: "All", labelKey: "app.compositions.cluster.all", active: (($cAct | length) == 0), route: fx_href("/compositions"; fx_set($p; "cluster"; "")) } ]
        + [ $cf.values | sort_by((if .value == "This platform" then 0 else 1 end), .value)[] | . as $v
-           | { label: .label, active: .active,
+           | { label: .label, labelKey: (if .value == "This platform" then "app.compositions.cluster.this-platform" else "" end), active: .active,
                route: fx_href("/compositions"; fx_set($p; "cluster"; ((if .active then ($cAct - [$v.value]) else ($cAct + [$v.value]) end) | join(",")))) } ]) as $clusterChips
     | ($selDown | join(", ")) as $downList
     | ($selDown | length) as $nDown
-    | (if $nDown == 0 then { show: false, title: "", description: "" }
+    {{/* THE WAY TO THE CLUSTER (the notice's link): when exactly one Down cluster is picked and its blueprint is among
+         the rows, its page, /clusters/{namespace}/{name} (the namespace is the blueprint's, where a target resolves);
+         otherwise none, since a link to "the cluster" would name no cluster. */}}
+    | (if $nDown == 1 then ([ $all[] | select(.clusterDown and .cluster == $selDown[0]) | (.cdNs // "") | select(. != "") ] | first // "") else "" end) as $downNs
+    | (if $downNs != "" then "/clusters/" + $downNs + "/" + $selDown[0] else "" end) as $downHref
+    | (if $nDown == 0 then { show: false, title: "", description: "", href: "" }
        elif $nDown == ($cAct | length) then
-         { show: true, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
+         { show: true, href: $downHref, titleKey: "app.compositions.filter.cluster-down-title-only", descriptionKey: "app.compositions.filter.cluster-down-description-only", titleParams: { clusters: $downList, count: $nDown }, descriptionParams: { count: $nDown }, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
            description: (if $nDown == 1 then "Statuses below were copied before the cluster went down and may be out of date." else "Statuses below were copied before the clusters went down and may be out of date." end) }
-       else { show: true, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
+       else { show: true, href: $downHref, titleKey: "app.compositions.filter.cluster-down-title-some", descriptionKey: "app.compositions.filter.cluster-down-description-some", titleParams: { clusters: $downList, count: $nDown }, descriptionParams: { count: $nDown }, title: ($downList + (if $nDown == 1 then " is" else " are" end) + " Down"),
               description: ("Statuses of the compositions on " + (if $nDown == 1 then "it were copied before the cluster went down" else "them were copied before the clusters went down" end) + " and may be out of date.") } end) as $clusterNotice
     | ([ $base[] | select(.railState | compositionNeedsAttention) | . + { since: (stateAt | if . == "" then null else epoch end) } ]
        ) as $attn
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
        | ($kinds | .[0].count // 1) as $max
        | [ $kinds[0:8][] | { name: .kind,
-                             count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             label: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             labelKey: "app.compositions.by-kind.count",
+                             labelParams: { total: .count, attention: .attention, paused: .paused },
                              percent: (.count * 100 / $max | floor),
                              tone: (if .attention > 0 then "bad" else "ok" end),
                              href: fx_href("/compositions"; fx_set(fx_set($p; "kind"; .kind); "status"; "all")) } ]) as $byKind
@@ -317,10 +343,12 @@ spec:
           pendingPercent: (if $assessable > 0 then ($pending * 100 / $assessable | floor) else 0 end)
         },
         conditionCoverage: (([ $all[].conditions[]?.type ] | unique) as $types | [ $types[] | . as $t | ($all | map(select($t != "Ready" or .assessable))) as $l | ([ $l[] | select(any(.conditions[]?; .type == $t and .status == "True")) ] | length) as $tc | ([ $l[] | select(any(.conditions[]?; .type == $t)) ] | length) as $n | { type: $t, percent: (if $n > 0 then ($tc * 100 / $n | floor) else 0 end), label: (($tc | tostring) + "/" + ($n | tostring)), route: (if $t == "Ready" then "/compositions?status=failed" else "" end), note: (if $t == "Ready" and $na > 0 then ("+ " + ($na | tostring) + " not assessable (no readiness signal)") else "" end) } ]),
-        filtered: $filtered,
+        filtered: ($filtered | map(. + rowTarget)),
+        sort: (if $sortOn then { key: $sortKey, order: $sortDir } else null end),
         counts: {all: ($scoped | length), healthy: ($scoped | map(select(.state == "healthy")) | length), drift: ($scoped | map(select(.railState == "drift")) | length), pending: ($scoped | map(select(.state == "pending")) | length), unknown: ($scoped | map(select(.state == "unknown")) | length), degraded: ($scoped | map(select(.state == "degraded")) | length), failed: ($scoped | map(select(.state == "failed")) | length)},
         scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; (if $searching then "workloads" else "" end))), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
-        scopeCounts: ($dated | map(select($q == "" or (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)))) | {workloads: (map(select(.platform | not)) | length), platform: (map(select(.platform)) | length), all: length}),
+        scopeCounts: ($dated | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
+                              q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } }) | fx_apply($flt) | {workloads: (map(select(.platform | not)) | length), platform: (map(select(.platform)) | length), all: length}),
         scope: $scope,
         status: $status,
         {{/* THE DASHBOARD (mockup A4), over the scope narrowed by kind and search (`$base`): the five
@@ -336,12 +364,12 @@ spec:
         clusterNotice: $clusterNotice,
         view: (if $tableView then "table" else "" end),
         chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
-        stats: ([ { title: "NotReady", titleKey: $stateKeys.failed, v: $stateCounts.failed, detail: ("of " + ($stateCounts.all | tostring)), tone: "failed" },
+        stats: ([ { title: "Not ready", titleKey: $stateKeys.failed, v: $stateCounts.failed, detail: ("of " + ($stateCounts.all | tostring)), detailKey: "app.compositions.stats.detail-of", detailParams: { total: $stateCounts.all }, tone: "failed" },
                   { title: "Degraded", titleKey: $stateKeys.degraded, v: $stateCounts.degraded, detail: "workload or chart unhealthy", detailKey: "app.compositions.stats.detail-degraded", tone: "degraded" },
-                  { title: "Drift", titleKey: $stateKeys.drift, v: $stateCounts.drift, detail: "Synced=False", tone: "drift" },
-                  { title: "Paused", titleKey: $stateKeys.paused, v: $stateCounts.paused, detail: "ReconcilePaused", tone: "paused" },
-                  { title: "Ready", titleKey: $stateKeys.healthy, v: $stateCounts.healthy, detail: nn($base | map(select(.railState == "healthy") | .kind) | unique | length; "kind"; "kinds"), tone: "healthy" } ]
-               | map(if $failed then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.compositions.stats.detail-unread", tone: "unread", route: "" } else ({ title, titleKey, value: (.v | tostring), detail, tone, route: go(.tone; $tableView) } + (if .detailKey then { detailKey } else {} end)) end)
+                  { title: "Drift", titleKey: $stateKeys.drift, v: $stateCounts.drift, detail: "Not in sync with its chart", detailKey: "app.compositions.stats.detail-drift", tone: "drift" },
+                  { title: "Paused", titleKey: $stateKeys.paused, v: $stateCounts.paused, detail: "Paused by an administrator", detailKey: "app.compositions.stats.detail-paused", tone: "paused" },
+                  { title: "Ready", titleKey: $stateKeys.healthy, v: $stateCounts.healthy, detail: nn($base | map(select(.railState == "healthy") | .kind) | unique | length; "kind"; "kinds"), detailKey: "app.compositions.stats.detail-kinds", detailParams: { count: ($base | map(select(.railState == "healthy") | .kind) | unique | length) }, tone: "healthy" } ]
+               | map(if $failed then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.compositions.stats.detail-unread", tone: "unread", route: "" } else ({ title, titleKey, value: (.v | tostring), detail, tone, route: go(.tone; $tableView) } + (if .detailKey then { detailKey, detailParams: (.detailParams // {}) } else {} end)) end)
                {{- /* Colour marks an exception (portal.tileDefs): NotReady (red), Degraded and Drift
                     (orange) and Paused (gray), all four counting toward Needs attention (isAttention), in their colour and
                     highlighted above 0 only; Ready is neutral. */}}
@@ -351,21 +379,34 @@ spec:
                      | map({ key: ., label: $stateNames[.], labelKey: $stateKeys[.], count: ($stateCounts[.] // 0), active: (if . == "all" then $status == "all" else ($statusSel == [.]) end), route: go(.; $tableView) })),
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
-        rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | {
-                  name, ns, kind, cluster, clusterConn, placeState, placeText,
+        rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | stateAt as $atRaw | {
+                  name, ns, kind, cluster, clusterConn, placeState, placeText, clusterHref: (.clusterHref // ""),
                   stateLabel: ($stateNames[.railState] // .railState),
+                  stateLabelKey: ($rowStateKeys[.railState] // ""),
                   tone: .railState,
-                  description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "—" else cap(220) end) end),
+                  description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
+                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey elif .railState == "paused" and (why == "Paused by an administrator") then "app.compositions.stats.detail-paused" else "" end),
+                  descriptionParams: (.rail.reasonParams // {}),
                   foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
                          + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)
                                 elif $at != "" then " · " + ($stateNames[.railState] // .railState) + " since " + $at
                                 else " · created " + (.ts | utcstamp) end)
                          + (if (.coverage // "") != "" then " · " + .coverage + " children evaluated" else "" end)),
-                  routeNs: .ns, routeName: .name, route: compRoute } ],
+                  {{/* The same line by catalog key, its values apart: the namespace, where it runs, the state and the moment (a time token, shown in the reader's own time). */}}
+                  footKey: "app.compositions.card.foot",
+                  footParams: { namespace: .ns,
+                                placement: (if .cluster != "" and (.clusterHub | not) then (if .clusterDown then "down" elif .placeShow then "placed" else "named" end) else "none" end),
+                                cluster: (.cluster // ""), label: (if .placeShow then .placeLabel else "" end),
+                                state: (if (.railState | IN("healthy", "pending")) or $atRaw == "" then "created" else .railState end),
+                                at: ("{moment:" + (if (.railState | IN("healthy", "pending")) or $atRaw == "" then (.ts // "") else $atRaw end) + "}"),
+                                coverage: (.coverage // "none" | if . == "" then "none" else . end) },
+                  routeNs: .ns, routeName: .name, route: compRoute } + rowTarget
+                  {{/* A Listy row action's visibleWhenKey is shown only on the STRING "true" (the table's cells are strings already), so the cards' flags are strings. */}}
+                  | . + { hasBlueprint: (.hasBlueprint | tostring), canPause: (.canPause | tostring), canPauseDown: (.canPauseDown | tostring), canResume: (.canResume | tostring) } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]
-                  | map({ name, why: (($stateNames[.railState] // .railState) + " · {age:" + (.since | todate) + "}"), tone: .railState, href: compRoute })),
+                  | map({ name, why: (($stateNames[.railState] // .railState) + " for {age:" + (.since | todate) + "}"), whyKey: "app.compositions.longest.line", whyParams: { state: .railState, age: ("{age:" + (.since | todate) + "}") }, tone: .railState, href: compRoute })),
         q: ((.q // "") | tostring),
         projects: ((.projects // "") | tostring)
       }

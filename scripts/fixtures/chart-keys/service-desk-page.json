@@ -1,5 +1,4 @@
 {
-  "keyPrefix": "app.service-desk.",
   "fields": {
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
@@ -8,6 +7,7 @@
       "label": "app.service-desk.header.ask-agentiko"
     },
     "Button/service-desk-raise": {
+      "disabledReason": "app.service-desk.raise.disabled",
       "label": "app.service-desk.header.raise"
     },
     "Card/request-asked-card": {
@@ -29,7 +29,7 @@
       "title": "app.service-desk.cards.waiting"
     },
     "Form/request-new": {
-      "buttonConfig.primary.label": "app.service-desk.new.submit",
+      "buttonConfig.primary.label": "app.service-desk.header.raise",
       "buttonConfig.secondary.label": "app.service-desk.new.cancel"
     },
     "Input/service-desk-search": {
@@ -51,6 +51,45 @@
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
     },
+    "Result/service-desk-empty": {
+      "subTitle": [
+        "app.service-desk.empty-active.body-all",
+        "app.service-desk.empty-active.body-one",
+        "app.service-desk.empty-invalid.body",
+        "app.service-desk.empty-mine.body",
+        "app.service-desk.empty-none.body",
+        "app.service-desk.empty-search.body",
+        "app.service-desk.empty-solved.body",
+        "app.service-desk.empty-status.body-many",
+        "app.service-desk.empty-status.body-one"
+      ],
+      "title": [
+        "app.service-desk.empty-active.title",
+        "app.service-desk.empty-attention.title",
+        "app.service-desk.empty-invalid.title",
+        "app.service-desk.empty-mine.title",
+        "app.service-desk.empty-none.title",
+        "app.service-desk.empty-search.title",
+        "app.service-desk.empty-solved.title",
+        "app.service-desk.empty-status.title"
+      ]
+    },
+    "Result/service-desk-first": {
+      "subTitle": "app.service-desk.first.body",
+      "title": "app.service-desk.first.title"
+    },
+    "Result/service-desk-unavailable": {
+      "subTitle": [
+        "app.service-desk.unavailable-absent.body",
+        "app.service-desk.unavailable-denied.body",
+        "app.service-desk.unavailable-failed.body"
+      ],
+      "title": [
+        "app.service-desk.unavailable-absent.title",
+        "app.service-desk.unavailable-denied.title",
+        "app.service-desk.unavailable-failed.title"
+      ]
+    },
     "Segmented/service-desk-range": {
       "ariaLabel": "app.service-desk.toolbar.range-aria"
     },
@@ -71,5 +110,6 @@
     "Tag/request-last-known": {
       "label": "app.service-desk.request.last-known"
     }
-  }
+  },
+  "keyPrefix": "app.service-desk."
 }

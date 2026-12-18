@@ -6,7 +6,7 @@ WHAT IT GUARDS. snowplow resolves every widget with NO request extras on its Pha
 (internal/handlers/dispatchers/phase1_walk.go, "extras=nil at prewarm"). A step whose path is
 built from the route params used to dial a half-built path then — `…/builderpublishes/review-`,
 `/apis/none.krateo.io/v1/none`, `/api/v1/namespaces//configmaps/-architecture` were measured on
-krateo-057 — and continueOnError hid every 404. Each of those steps is now GATED: a
+The demo cluster — and continueOnError hid every 404. Each of those steps is now GATED: a
 `dependsOn.iterator` that yields nothing when the input is absent, which snowplow turns into zero
 requests (resolvers/restactions/api/setup.go:43-62, resolve.go:467-472). See lint-ra-paths.py for
 the idiom; that lint checks every RESTAction statically. This checks the gated ones by resolving
@@ -474,7 +474,7 @@ GATES['dashboard-inbox'] = {
 
 # composition-detail and the three RESTActions shaped like it find the composition by listing every
 # composition kind. The fixture is what snowplow serves on a running portal: more than one kind, the
-# composition's own NOT first (on krateo-057 it is one of 46), a composition of the same name in
+# composition's own NOT first (on the demo cluster it is one of 46), a composition of the same name in
 # another namespace, and every list readable cluster-wide by an admin and per namespace by a tenant.
 # 1.8.56 listed each kind per namespace; the collapse turned that into one list of the first kind,
 # and the page found nothing while the requests this test checked were all generated.
@@ -796,7 +796,7 @@ def check_nav_discovery(charts):
         f.append(f'sidebar-nav, no namespace is readable: {out}')
 
     # THE PREVIEW SANDBOX IS NOT A PAGE SOURCE. 1.8.75 listed it and admins got ten scratch pages in
-    # the sidebar on krateo-057 — Demo Day, Pod sizing, Probe and SEVEN entries labelled `Event
+    # the sidebar on the demo cluster — Demo Day, Pod sizing, Probe and SEVEN entries labelled `Event
     # sites`, every one a `page-…-<hash>` preview CR in krateo-preview. Only admins saw them,
     # because only admins may list flexes there: discovery worked as designed and the design was
     # wrong. The fixture is shaped like what was actually there, duplicate label included, because
@@ -826,7 +826,7 @@ def check_nav_discovery(charts):
     # NO PREVIEW DRAFT IS A PAGE ROOT, WHEREVER IT IS LISTED FROM. The case above holds only for a
     # caller snowplow fans out for. An admin gets ONE cluster-scope list (the collapse), and that
     # list carries the sandbox's flexes, so the namespace exclusion never runs for them: a stale
-    # draft root, page-demoday-b2da9489 in krateo-preview, was in every admin's sidebar on krateo-057
+    # draft root, page-demoday-b2da9489 in krateo-preview, was in every admin's sidebar on the demo cluster
     # with that exclusion live. The fixture is that root, labelled as the builder preview labels
     # every CR it writes; a second draft sits in team-a, a namespace nothing excludes, so the case
     # fails for a fix keyed on a namespace name. A root whose purpose label says anything else is
@@ -952,7 +952,6 @@ def check_alert_about_card(charts):
     no_agent = lambda message, status='True': {'type': 'AnalysisUnavailable', 'status': status,
                                                'reason': 'NoAnalysisAgent', 'message': message}
     person = '**Analyzed by a person.** This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here.'
-    watches = '**Watches:** all logs'
     # name: (spec, status, incidents, the Details notice, the run warning, the analysis warning)
     cases = {
         'healthy: the description alone': ({'description': desc}, {**synced, 'state': 'OK'}, [], None, None, None),
@@ -970,9 +969,9 @@ def check_alert_about_card(charts):
         'value alert firing, no incident': ({'description': desc, 'value': 'v', 'aggregation': 'sum'},
                                             {**synced, 'state': 'ALERT'}, [], None, None, None),
         'analysis failed': ({'description': desc}, {**synced, 'state': 'ALERT'}, [incident('Open', error='boom')], None, None,
-                            ('The latest analysis failed', 'Open its incident in the Incidents tab to see the error.')),
+                            ('The latest analysis failed', None)),
         'analysis produced nothing': ({'description': desc}, {**synced, 'state': 'ALERT'}, [incident('Open')], None, None,
-                                      ('The latest analysis produced no result', 'Open its incident in the Incidents tab.')),
+                                      ('The latest analysis produced no result', None)),
         'analysis still running': ({'description': desc}, {**synced, 'state': 'ALERT'}, [incident('Analyzing')], None, None, None),
         # No model analyses it (incidents-page's incident-detail rules and words): not a failure.
         'analyzed by a person, alert-provider\'s reason in status.error': (
@@ -989,11 +988,11 @@ def check_alert_about_card(charts):
             '**No analysis on this platform.** No analysis agent is installed here: a person looks into this incident.', None, None),
         'no analysis agent, read on Open and Verifying only': (
             {'description': desc}, {**synced, 'state': 'OK'}, [incident('Resolved', error='boom', conditions=[no_agent('m')])], None, None,
-            ('The latest analysis failed', 'Open its incident in the Incidents tab to see the error.')),
+            ('The latest analysis failed', None)),
         'AnalysisUnavailable False: an ordinary failure': (
             {'description': desc}, {**synced, 'state': 'ALERT'},
             [incident('Open', error='boom', conditions=[no_agent('m', status='False')])], None, None,
-            ('The latest analysis failed', 'Open its incident in the Incidents tab to see the error.')),
+            ('The latest analysis failed', None)),
     }
     problems = []
 
@@ -1005,7 +1004,8 @@ def check_alert_about_card(charts):
         _, _, out = resolve(ra, {'name': 'a1', 'namespace': 'team-a'},
                             {'alert': alert, 'incidents': {'items': incidents}, 'reports': EMPTY})
         metric = (spec.get('metricRef') or {}).get('name')
-        want = '\n\n'.join(x for x in (spec.get('description'), notice, f'**Watches:** the metric `{metric}`' if metric else watches) if x)
+        # What it watches is a fact of the card (test-alerts-filter), not a line of the description.
+        want = '\n\n'.join(x for x in (spec.get('description'), notice) if x)
         if out.get('detailsMd') != want:
             problems.append(f'{name}: detailsMd is {out.get("detailsMd")!r}, wants {want!r}')
         got = (warning(out.get('runWarning')), warning(out.get('analysisWarning')))
@@ -1017,7 +1017,7 @@ def check_alert_about_card(charts):
     alert = {'metadata': {'name': 'a1', 'annotations': {'krateo.io/paused': 'true'}},
              'spec': {'description': desc}, 'status': {**synced, 'state': 'ALERT'}}
     _, _, out = resolve(ra, {'name': 'a1', 'namespace': 'team-a'}, {'alert': alert, 'incidents': EMPTY, 'reports': EMPTY})
-    if out.get('runWarning') is not None or out.get('detailsMd') != desc + '\n\n' + watches:
+    if out.get('runWarning') is not None or out.get('detailsMd') != desc:
         problems.append(f'paused and firing: {out.get("runWarning")!r} / {out.get("detailsMd")!r}, wants no warning and the description')
     return problems
 

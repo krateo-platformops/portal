@@ -1,0 +1,17 @@
+{{/* The one line the resource-usage cards give when no pod usage was read: it comes from the pod metrics the
+     OpenTelemetry collector sends to ClickHouse, so with none there is nothing to draw. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-resource-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    text: 'No pod resource usage was read. It comes from the pod metrics the OpenTelemetry collector sends to ClickHouse: turn them on there.'
+    textKey: app.observability.resource-none.text
+    type: secondary
+  resourcesRefs:
+    items: []

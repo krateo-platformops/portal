@@ -1,0 +1,15 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-scope-managed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: Clusters, blueprints and access are managed by your platform team.
+    textKey: app.dashboard.first-visit.scope-managed
+    type: secondary
+  resourcesRefs:
+    items: []

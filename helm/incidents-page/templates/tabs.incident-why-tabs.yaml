@@ -26,9 +26,9 @@ spec:
     - forPath: items
       expression: >-
         ${ (.sections // {}) as $s
-        | (if ($s.trace // false) then [ { label: "Reasoning trace", resourceRefId: "incident-trace" } ] else [] end)
-        + (if ($s.evidence // false) then [ { label: (.evidenceLabel // "Evidence"), resourceRefId: "incident-evidence" } ] else [] end)
-        + (if ($s.gaps // false) then [ { label: "Gaps & assumptions", resourceRefId: "incident-gaps" } ] else [] end) }
+        | (if ($s.trace // false) then [ { label: "Reasoning trace", labelKey: "app.incidents.detail.reasoning-trace", resourceRefId: "incident-trace" } ] else [] end)
+        + (if ($s.evidence // false) then [ { label: (.evidenceLabel // "Evidence"), labelKey: "app.incidents.detail.tab-evidence", labelParams: { count: (.evidenceCount // 0) }, resourceRefId: "incident-evidence" } ] else [] end)
+        + (if ($s.gaps // false) then [ { label: "Gaps & assumptions", labelKey: "app.incidents.detail.tab-gaps", resourceRefId: "incident-gaps" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-trace

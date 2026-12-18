@@ -11,6 +11,7 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
+    extra: Evidence the model reported
     title: Evidence
     titleKey: app.reviews.proposal-evidence.title
     titleVariant: eyebrow
@@ -19,8 +20,10 @@ spec:
     items:
     - resourceRefId: review-proposal-evidence-table
   widgetDataTemplate:
-    - forPath: extra
-      expression: '${ ((.evidenceCount // 0) | tostring) + (if (.evidenceCount // 0) == 1 then " item" else " items" end) + ", as the model reported them" }'
+    - forPath: extraKey
+      expression: '${ "app.reviews.proposal-evidence.count" }'
+    - forPath: extraParams
+      expression: '${ { count: (.evidenceCount // 0) } }'
   resourcesRefs:
     items:
     - id: review-proposal-evidence-table

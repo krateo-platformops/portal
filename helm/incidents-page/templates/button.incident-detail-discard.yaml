@@ -1,6 +1,9 @@
-{{/* Discard: deletes the Incident CR (the controller's finalizer removes its check pods first). */}}
-{{/* Destructive, so requireConfirmation gates it; RBAC is the user's token. On success the page */}}
-{{/* returns to /incidents. The target comes from incident-detail (.incidentGvr). */}}
+{{/* Delete incident (the file keeps its old name, Discard, so the widget name stays stable): deletes */}}
+{{/* the Incident CR (the controller's finalizer removes its check pods first). Destructive, so the */}}
+{{/* confirmation says what is and is not removed; RBAC is the user's token. On */}}
+{{/* success the page returns to /incidents. The target comes from incident-detail (.incidentGvr). */}}
+{{/* It sits in the "⋯" menu, and the menu offers it only when .canDiscard is true: not while the */}}
+{{/* alert still fires on an Open incident, where deleting it would only open the next one. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,8 +18,8 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Discard
-    labelKey: app.incidents.detail.discard
+    label: Delete incident
+    labelKey: app.incidents.detail.delete
     icon: fa-trash
     type: default
     danger: true
@@ -30,11 +33,24 @@ spec:
           headers:
             - 'Accept: application/json'
           requireConfirmation: true
-          successMessage: Incident discarded
-          successMessageKey: app.incidents.detail.discarded
+          confirmation:
+            title: Delete this incident?
+            titleKey: app.incidents.delete.confirm-title
+            message: This deletes the incident and its analysis. The alert is not changed, and if it fires again a new incident is opened.
+            messageKey: app.incidents.delete.confirm-message
+            okLabel: Delete incident
+            okLabelKey: app.incidents.detail.delete
+          successMessage: Incident deleted
+          successMessageKey: app.incidents.detail.deleted
           onSuccessNavigateTo: /incidents
           loading:
             display: true
+  widgetDataTemplate:
+    {{/* The incident is data, so it sits in the confirmation's alert item, not in the translated sentence. */}}
+    - forPath: actions.rest[0].confirmation.alert
+      expression: >-
+        ${ { type: "warning", message: "Deletes:", messageKey: "app.incidents.delete.confirm-alert",
+             items: [ { label: ((.incidentGvr.name // "") + (if ((.incidentGvr.namespace // "") != "") then " · " + .incidentGvr.namespace else "" end)) } ] } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

@@ -80,6 +80,7 @@ counts = _load('counts', 'chart-counts.py')               # the count charts' sh
 NS = 'krateo-audit'                  # the chart's default page namespace
 RELEASE_NS = 'krateo-system'
 TRACE_NS = 'krateo-observability'
+SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'q', 'view']
 
 
@@ -129,6 +130,10 @@ ADMIN = Caller('admin', [('*', '*', '*', '')])                       # cluster-a
 # The grant this page reads: `list` on auditrecords.audit.krateo.io, from a RoleBinding in team-a.
 TEAM_A = Caller('j.doe', [('list', 'audit.krateo.io', 'auditrecords', 'team-a')])
 NOBODY = Caller('nobody', [])
+# The same audit grant, and the service desk's Raise a request page in the menu.
+TEAM_A_SD = Caller('s.kim', [('list', 'audit.krateo.io', 'auditrecords', 'team-a'),
+                             ('get', 'widgets.templates.krateo.io', 'flexes', SD_NS)])
+NOBODY_SD = Caller('n.sd', [('get', 'widgets.templates.krateo.io', 'flexes', SD_NS)])
 # The same grant in two namespaces, and none on the observability page set, so no trace link
 # resolves for it.
 TEAM_AB = Caller('m.ross', [('list', 'audit.krateo.io', 'auditrecords', 'team-a'),
@@ -264,7 +269,7 @@ AUDIT = [
         group='github.krateo.io', trace=TRACE_KEPT_A),
     rec(24 * 60 * 1000 + 10000, 'team-a', 'j.doe', 'POST', 'githubrepos', 'storefront-web', 'failure', 409,
         group='github.krateo.io', trace=TRACE_GONE),
-    # rest-dynamic-controller, as it writes on krateo-057: Kind only, an external host, NO user.name and
+    # rest-dynamic-controller, as it writes on the demo cluster: Kind only, an external host, NO user.name and
     # no trace context.
     rec(2 * H, 'team-a', '', 'POST', '', 'storefront-web',
         'success', 201, group='github.krateo.io', kind='Repo', action='rest.write', scope=RDC,
@@ -412,9 +417,10 @@ class FakeClickHouse:
 
 APISERVER = {
     'namespaces': {'items': [{'metadata': {'name': n}} for n in
-                             ['team-a', 'team-b', 'krateo-system', 'demo-system', NS, TRACE_NS]]},
+                             ['team-a', 'team-b', 'krateo-system', 'demo-system', NS, TRACE_NS, SD_NS]]},
     'allNamespaces': {'metadata': {'name': NS}},
     'tracePage': {'metadata': {'name': 'page-trace-detail', 'namespace': TRACE_NS}},
+    'raisePage': {'metadata': {'name': 'page-request-new', 'namespace': SD_NS}},
 }
 
 
@@ -607,9 +613,9 @@ def check_access_predicate_is_the_callers_own(c):
     expect(p, 'allNamespaces failing for an admin: narrowed to the namespaces it holds the grant in, not widened',
            sql_of([x for x in r if x[0] == 'rows'][0][1]),
            ROWS_SQL.format(window='24 HOUR', access=acc('demo-system', 'krateo-audit', 'krateo-observability',
-                                                        'krateo-system', 'team-a', 'team-b'), cond=''))
+                                                        'krateo-service-desk', 'krateo-system', 'team-a', 'team-b'), cond=''))
     # A request cannot stand in for a stage: snowplow refuses extras that name one (#1116).
-    for key in ('namespaces', 'allNamespaces', 'tracePage', 'rows', 'summary'):
+    for key in ('namespaces', 'allNamespaces', 'tracePage', 'raisePage', 'rows', 'summary'):
         try:
             records(c, {key: True}, TEAM_A)
             p.append(f'extras {key}: resolved')
@@ -637,13 +643,22 @@ def check_scope_is_the_explicit_audit_grant(c):
     expect(p, 'compositions but no audit grant in team-a: the note', out['note'], NO_GRANT_NOTE)
     freqs, fac = facets(c, {}, COMPOSITIONS_ONLY)
     expect(p, 'compositions but no audit grant: facets', (freqs, fac['scope']), ([], 'none'))
-    scope = tbi.resolved_widget(c, 'Paragraph', 'audit-scope', out, {}, 'scope line (compositions, no grant)')['spec']['widgetData']
-    expect(p, 'what the scope line says to someone with no grant', scope['text'],
-           'You see records for namespaces where you have been granted access to the audit trail, and you have '
-           'none yet. Ask an administrator for access to a namespace.')
-    expect(p, 'no grant: the records card says why once (the empty line), without the scope line',
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', out, {}, 'scope pill (compositions, no grant)')['spec']['widgetData']
+    expect(p, 'what the scope pill says to someone with no grant', (pill['label'], pill['labelKey'], pill['color']),
+           ('Your scope', 'app.audit.scope.none', 'warning'))
+    bar = lambda o, label: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', o, {}, label)['spec']['widgetData']['items']]
+    expect(p, 'no grant, Raise a request not in the menu: the pill alone, no button to nowhere', bar(out, 'scope bar (no grant)'), ['audit-scope-pill'])
+    reqs, out_sd, _ = records(c, {}, NOBODY_SD)
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out_sd, {}, 'request access (no grant)')['spec']['widgetData']
+    expect(p, 'no grant, Raise a request in the menu: Request access, to the service desk form',
+           (bar(out_sd, 'scope bar (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
+           (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
+    expect(p, 'no grant: the records card says why once (the empty line), without the scope line, and no button to nowhere',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-completeness'])
+    expect(p, 'no grant, Raise a request in the menu: the empty state carries Request access too',
+           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out_sd, {}, 'records card (no grant, menu)')['spec']['widgetData']['items']],
+           ['audit-outcome-chips', 'audit-empty', 'audit-scope-request', 'audit-completeness'])
     expect(p, 'no grant: the empty line is the note', tbi.widget(c, 'Paragraph', 'audit-empty', 'text', out, {}), NO_GRANT_NOTE)
     lister = Caller('composition-lister', [('list', 'core.krateo.io', 'compositiondefinitions', ''),
                                            ('list', 'composition.krateo.io', '*', '')])
@@ -1101,12 +1116,29 @@ def check_filter_chips(c):
            (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue'], rng['ariaLabel']),
            ('range', ['1h', '24h', '7d', '30d'], '24h', 'Range'))
     _, rec_admin, _ = records(c, ex, ADMIN)
-    scope = tbi.resolved_widget(c, 'Paragraph', 'audit-scope', rec_admin, ex, 'scope line (admin)')['spec']['widgetData']
-    expect(p, 'admin scope line', scope['text'], 'Every change made through the portal and the platform API: who made it, '
-                                                 'to which object, and the outcome. You see all namespaces.')
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_admin, ex, 'scope pill (admin)')['spec']['widgetData']
+    expect(p, 'admin scope pill', (pill['label'], pill['labelKey'], pill['color']),
+           ('Your scope', 'app.audit.scope.all', 'gray'))
+    expect(p, 'admin: no Request access, nothing to ask for',
+           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_admin, ex, 'scope bar (admin)')['spec']['widgetData']['items']],
+           ['audit-scope-pill'])
     _, rec_ab, _ = records(c, {}, TEAM_AB)
-    expect(p, 'member scope line names their namespaces', tbi.widget(c, 'Paragraph', 'audit-scope', 'text', rec_ab, {}),
-           'Records for the namespaces where you have been granted access to the audit trail: team-a, team-b.')
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_ab, {}, 'scope pill (member)')['spec']['widgetData']
+    expect(p, 'member scope pill names their namespaces', (pill['label'], pill['labelKey'], pill['labelParams']),
+           ('Your scope', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
+    expect(p, 'member without Raise a request in the menu: the pill alone',
+           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']],
+           ['audit-scope-pill'])
+    _, rec_sd, _ = records(c, {}, TEAM_A_SD)
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_sd, {}, 'request access (member, menu)')['spec']['widgetData']
+    expect(p, 'member with Raise a request in the menu: Request access to another namespace, to the service desk form',
+           (req['label'], req['labelKey'], req['actions']['navigate'][0]['path'],
+            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_sd, {}, 'scope bar (member, menu)')['spec']['widgetData']['items']]),
+           ('Request access', 'app.audit.scope.request-more', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
+    many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
+    pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
+    expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),
+           ('Your scope', 'app.audit.scope.namespaces-more', 2, 10))
     _, fac_none = facets(c, {}, NOBODY)
     tbi.resolved_widget(c, 'PageHeader', 'audit-page-header', {}, {}, 'header')
     for name in ('audit-namespace-chips', 'audit-user-chips', 'audit-outcome-chips'):
@@ -1115,7 +1147,7 @@ def check_filter_chips(c):
 
 
 def check_records_with_no_user(c):
-    """rest-dynamic-controller writes no user.name (2 rows on krateo-057). Such a record reads "—"
+    """rest-dynamic-controller writes no user.name (2 rows on the demo cluster). Such a record reads "—"
     in the User column, its chip reads "—" and filters to exactly those records, and no chip is ever
     empty."""
     p = []
@@ -1144,9 +1176,9 @@ def check_records_with_no_user(c):
     expect(p, 'the rest-dynamic-controller row: no trace (producer)', [x['trace']['stringValue'] for x in rdc],
            ['no trace (producer)'])
     # A controller writing to an external system acts for no person: its blank user is expected
-    # (installer#415). On krateo-057's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
+    # (installer#415). On the demo cluster's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
     # rows with no user — the note says nothing about missing fields, and the check passes.
-    shape057 = [
+    shape_demo = [
         rec(10 * 60 * 1000, 'team-a', 'admin', 'PATCH', 'alerts', 'a1', 'success', 200, group='observability.krateo.io',
             trace=TRACE_KEPT_SYS),
         rec(20 * 60 * 1000, 'team-a', 'admin', 'POST', 'githubrepos', 'r1', 'success', 201, group='github.krateo.io'),
@@ -1155,15 +1187,15 @@ def check_records_with_no_user(c):
         rec(40 * 60 * 1000, 'team-a', '', 'PATCH', '', 'r1', 'success', 200, group='github.krateo.io', kind='Repo',
             action='rest.write', scope=RDC, extra={'server.address': 'api.github.com'}),
     ]
-    _, out057, _ = records(c, {}, ADMIN, FakeClickHouse(rows=shape057))
-    expect(p, "057's shape: nothing counted incomplete", (out057['counts']['unread'], out057['counts']['classifiedUnread'],
-                                                         out057['check']), (0, 0, True))
-    if 'lack' in out057['noteDetail'] or 'Row-count check' in out057['noteDetail'] or 'incomplete' in out057['note']:
-        p.append(f"057's shape: the note speaks of the rest-dynamic-controller rows: {out057['note']!r} {out057['noteDetail']!r}")
-    expect(p, "057's shape: their User cells", col(table(c, out057, {}, 'audit-records (057 shape)'), 'user'),
+    _, out_demo, _ = records(c, {}, ADMIN, FakeClickHouse(rows=shape_demo))
+    expect(p, "the demo cluster's shape: nothing counted incomplete", (out_demo['counts']['unread'], out_demo['counts']['classifiedUnread'],
+                                                         out_demo['check']), (0, 0, True))
+    if 'lack' in out_demo['noteDetail'] or 'Row-count check' in out_demo['noteDetail'] or 'incomplete' in out_demo['note']:
+        p.append(f"the demo cluster's shape: the note speaks of the rest-dynamic-controller rows: {out_demo['note']!r} {out_demo['noteDetail']!r}")
+    expect(p, "the demo cluster's shape: their User cells", col(table(c, out_demo, {}, 'audit-records (demo-cluster shape)'), 'user'),
            ['admin', 'admin', '—', '—'])
     # A blank user on a SNOWPLOW record is a real gap: a caller always exists there.
-    gap = shape057 + [rec(50 * 60 * 1000, 'team-a', '', 'PATCH', 'alerts', 'a2', 'success', 200,
+    gap = shape_demo + [rec(50 * 60 * 1000, 'team-a', '', 'PATCH', 'alerts', 'a2', 'success', 200,
                           group='observability.krateo.io')]
     _, outgap, _ = records(c, {}, ADMIN, FakeClickHouse(rows=gap))
     expect(p, 'a snowplow record with no user: counted', (outgap['counts']['unread'], outgap['counts']['classifiedUnread'],
@@ -1191,7 +1223,7 @@ def check_64bit_integers_quoted_or_not(c):
                       full['stats'], full['trend'], full['byOutcome'], full['topUsers'], full['topNamespaces']))
     expect(p, 'unquoted == quoted', views[1], views[0])
     # The fixtures really are the two shapes, for rows, summary and facets: ClickHouse's default quotes
-    # 64-bit integers, krateo-057's 26.8 sends bare numbers.
+    # 64-bit integers, the demo cluster's 26.8 sends bare numbers.
     for quoted, kind in ((True, str), (False, int)):
         ch = FakeClickHouse(quoted=quoted)
         _, out, _ = records(c, {}, ADMIN, ch)
@@ -1230,7 +1262,7 @@ def check_chart_conventions(c):
     ann = c.get('Flex', 'page-audit')['metadata']['annotations']
     expect(p, 'nav', {k: v for k, v in ann.items() if k.startswith('krateo.io/nav-')},
            {'krateo.io/nav-path': '/audit', 'krateo.io/nav-label': 'Audit', 'krateo.io/nav-label-key': 'app.audit.header.title', 'krateo.io/nav-icon': 'fa-clipboard-list',
-            'krateo.io/nav-group': 'Observability', 'krateo.io/nav-group-key': 'app.portal.nav-group.observability', 'krateo.io/nav-order': '15'})
+            'krateo.io/nav-group': 'Observability', 'krateo.io/nav-group-key': 'app.portal.nav-group.observability', 'krateo.io/nav-order': '16'})
     expect(p, 'the page root names every param its widgets receive (krateo.io/filter-keys)',
            ann.get('krateo.io/filter-keys'), ','.join(KEY_EXTRAS))
     expect(p, 'and declares them itself', c.get('Flex', 'page-audit')['spec']['keyExtras'], KEY_EXTRAS)
@@ -1374,7 +1406,7 @@ def check_dashboard_layout(c):
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'the page', ids(wd(c, 'Flex', 'page-audit', out)['items']),
-           ['audit-page-header', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
+           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),
@@ -1395,11 +1427,11 @@ def check_dashboard_layout(c):
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
            ('Records', 'eyebrow', 'audit-view',
-            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-scope', 'audit-completeness']))
+            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
-           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-scope', 'audit-completeness'])
+           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness'])
     view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
     expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -1677,7 +1709,7 @@ def check_search(c):
     expect(p, 'nothing matches: the card says so', (ids(wd(c, 'Card', 'audit-list-card', none, {'q': 'zzz'})['items']),
                                                     wd(c, 'Paragraph', 'audit-empty', none, {'q': 'zzz'})['text'],
                                                     wd(c, 'Paragraph', 'audit-empty', none, {'q': 'zzz'})['type']),
-           (['audit-outcome-chips', 'audit-empty', 'audit-scope', 'audit-completeness'], 'No record matches "zzz".', 'secondary'))
+           (['audit-outcome-chips', 'audit-empty', 'audit-completeness'], 'No record matches "zzz".', 'secondary'))
     expect(p, 'nothing matches: figures are 0, not unread', [x[1] for x in figures(none)], ['0'] * 5)
     _, fz = facets(c, {'q': 'zzz'}, ADMIN)
     expect(p, 'nothing matches: the prompt says so', ask(fz['askHref'])[1].startswith(

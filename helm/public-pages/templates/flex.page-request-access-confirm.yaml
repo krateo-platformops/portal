@@ -20,15 +20,23 @@ metadata:
 spec:
   widgetData:
     allowedResources:
+      - steps
       - cards
     vertical: true
     gap: middle
     {{/* Centred, as page-request-access is, so the capped card sits in the middle. */}}
     align: center
     items:
+      - resourceRefId: request-access-confirm-trail
       - resourceRefId: request-access-confirm-card
   resourcesRefs:
     items:
+      - id: request-access-confirm-trail
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-access-confirm-trail
+        namespace: {{ .Values.namespace }}
+        resource: steps
+        verb: GET
       - id: request-access-confirm-card
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: request-access-confirm-card

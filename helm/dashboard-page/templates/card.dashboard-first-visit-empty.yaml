@@ -1,0 +1,55 @@
+{{/* WHEN THERE IS NO BLUEPRINT TO OFFER, one card that says why (restaction.createable-blueprints, P4), each in its own words and none a guess:
+       readFailed    the blueprint list could not be read: said apart, never "nothing shared";
+       noNamespace   blueprints exist, but no namespace lets the caller create from them: "You cannot create compositions yet";
+       none          the list was read and is empty: nothing is shared with them yet.
+     The Result inside carries the state's title and text as catalog messages. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    variant: outlined
+    allowedResources:
+    - results
+    items:
+    - resourceRefId: dashboard-first-visit-empty-result
+  resourcesRefs:
+    items:
+    - id: dashboard-first-visit-empty-result
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-empty-result
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+---
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-empty-result
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: No blueprints are shared with you yet
+    titleKey: app.dashboard.first-visit.none-title
+    subTitle: You create compositions from blueprints, and your platform team decides which ones you can use. When they share one with you, it appears here and the guide to your first composition starts. Ask your platform team to share a blueprint with your namespace.
+    subTitleKey: app.dashboard.first-visit.none-text
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: '${ if (.readFailed // false) then "app.dashboard.first-visit.failed-title" elif (.noNamespace // false) then "app.dashboard.first-visit.no-namespace-title" else "app.dashboard.first-visit.none-title" end }'
+  - forPath: subTitleKey
+    expression: '${ if (.readFailed // false) then "app.dashboard.first-visit.failed-text" elif (.noNamespace // false) then "app.dashboard.first-visit.no-namespace-text" else "app.dashboard.first-visit.none-text" end }'
+  resourcesRefs:
+    items: []

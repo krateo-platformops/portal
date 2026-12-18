@@ -1,0 +1,41 @@
+{{/* "Pin to dashboard" / "Unpin from dashboard", in the header's "..." menu: adds this composition to the person's own dashboard layout (its `pinned`
+     list), or takes it off. The dashboard's Pinned card shows what is pinned and its "Manage pins" opens Customize. The state is composition-pin's
+     (the person's layout, read as them): disabled with the reason when personalization is not enabled here, when the layout could not be read, when the
+     page was opened without the composition's kind (a pin names a kind, a namespace and a name), and when the list is full (20). The write is the same
+     PATCH of the person's own ConfigMap as the dashboard's buttons, merging only `data["layout.json"]`; an Agentiko-driven pin asks first and can be undone. The text is the catalog's, chosen by a computed key (the literal beside it is the
+     Pin wording and the tooltip stays empty without the key: the chart's frontend floor carries the keys). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-pin
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  identityContext: [username]
+  apiRef:
+    name: composition-pin
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Pin to dashboard
+    icon: fa-thumbtack
+    type: default
+    size: middle
+    tooltip: ""
+    disabled: true
+    clickActionId: pin
+    actions:
+  widgetDataTemplate:
+  - forPath: labelKey
+    expression: '${ if (.pinned // false) then "app.compositions.detail.unpin" else "app.compositions.detail.pin" end }'
+  - forPath: disabled
+    expression: '${ (.available // false | not) or (.known // false | not) or ((.full // false) and ((.pinned // false) | not)) }'
+  - forPath: tooltipKey
+    expression: '${ if (.available // false | not) then (if .state == "unreadable" then "app.compositions.detail.pin-unreadable" else "app.compositions.detail.pin-disabled" end) elif (.known // false | not) then "app.compositions.detail.pin-unknown" elif (.full // false) and ((.pinned // false) | not) then "app.compositions.detail.pin-full" else "" end }'
+  - forPath: actions
+    expression: '${ ((.raw // "") | if type == "string" and . != "" then (try fromjson catch {}) else {} end | if type == "object" then . else {} end) as $d | (.me // {}) as $me | (.pinned // false) as $was | { rest: [ { id: "pin", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: (if $was then "Agentiko wants to unpin a composition" else "Agentiko wants to pin a composition" end), titleKey: (if $was then "app.compositions.detail.unpin-confirm-title" else "app.compositions.detail.pin-confirm-title" end), message: (if $was then "Remove " else "Add " end + ($me.name // "") + (if $was then " from" else " to" end) + " your dashboard''s Pinned list."), messageKey: (if $was then "app.compositions.detail.unpin-confirm-message" else "app.compositions.detail.pin-confirm-message" end), messageParams: { name: ($me.name // "") }, okLabel: "Allow", okLabelKey: "app.compositions.detail.pin-confirm-ok" }, successMessage: (if $was then "Unpinned from your dashboard." else "Pinned to your dashboard." end), successMessageKey: (if $was then "app.compositions.detail.unpin-done" else "app.compositions.detail.pin-done" end), payload: { data: { "layout.json": (($d + { version: 1, pinned: (if $was then ((.pins // []) | map(select(. != $me))) else (((.pins // []) + [ $me ]) | .[0:20]) end) }) | tojson) } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: (.raw // "") } ] } } ] } }'
+  resourcesRefs:
+    items: []
+  {{- include "portal.userLayoutRef" $ | nindent 2 }}

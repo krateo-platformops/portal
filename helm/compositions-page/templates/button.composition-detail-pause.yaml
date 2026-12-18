@@ -3,6 +3,10 @@
 {{/* .detail): the label/icon flip (Pause ⇄ Resume) and the PATCH sets the opposite value. */}}
 {{/* After it fires, the engine's post-rest cache invalidation re-reads the object, so the */}}
 {{/* button flips itself. Target GVR resolved server-side (.gvr) — no hardcode. */}}
+{{/* PAUSE asks first (the rest action's `confirmation`: the words of the one write gate the engine opens */}}
+{{/* anyway, not a second dialog): stopping reconciliation is a decision. RESUME does not ask: it restores */}}
+{{/* the normal state. The composition's name and namespace are data, so they sit in the Alert's item, not */}}
+{{/* in the translated sentence. Typed-name confirmation follows FE-S1. */}}
 {{/* NOTE: on kind there's no controller for the democlaims seeds, so this fires + is */}}
 {{/* RBAC-scoped but its reconcile effect isn't observable here (verified-by-construction). */}}
 kind: Button
@@ -33,6 +37,13 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Reconciliation paused
           successMessageKey: app.compositions.detail.paused
+          confirmation:
+            title: Pause reconciling?
+            titleKey: app.compositions.detail.pause-confirm-title
+            message: Krateo stops reconciling this composition until you resume it. Changes made to it in the meantime are not applied.
+            messageKey: app.compositions.detail.pause-confirm-message
+            okLabel: Pause reconciling
+            okLabelKey: app.compositions.detail.pause-confirm-ok
           payload:
             metadata:
               annotations:
@@ -40,12 +51,24 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "Resume" else "Pause" end }'
+    - forPath: labelKey
+      expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.menu.resume" else "app.compositions.menu.pause" end }'
     - forPath: icon
       expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "fa-play" else "fa-pause" end }'
     - forPath: actions
-      expression: '${ ((((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true")) as $paused | { rest: [ { id: "toggle-pause", type: "rest", resourceRefId: "toggle-pause-composition", headers: ["Content-Type: application/merge-patch+json"], successMessage: (if $paused then "Reconciliation resumed" else "Reconciliation paused" end), payload: { metadata: { annotations: { "krateo.io/paused": (if $paused then "false" else "true" end) } } }, loading: { display: true } } ] } }'
+      expression: >-
+        ${ ((((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true")) as $paused
+        | { rest: [ ({ id: "toggle-pause", type: "rest", resourceRefId: "toggle-pause-composition",
+        headers: ["Content-Type: application/merge-patch+json"],
+        successMessage: (if $paused then "Reconciliation resumed" else "Reconciliation paused" end),
+        payload: { metadata: { annotations: { "krateo.io/paused": (if $paused then "false" else "true" end) } } },
+        loading: { display: true } }
+        + (if $paused then {} else { confirmation: { title: "Pause reconciling?", titleKey: "app.compositions.detail.pause-confirm-title",
+        message: "Krateo stops reconciling this composition until you resume it. Changes made to it in the meantime are not applied.",
+        messageKey: "app.compositions.detail.pause-confirm-message",
+        alert: { type: "warning", message: "Pauses reconciling of:", messageKey: "app.compositions.detail.pause-confirm-alert",
+        items: [ { label: ((.detail.metadata.name // "") + (if ((.detail.metadata.namespace // "") != "") then " · " + .detail.metadata.namespace else "" end)) } ] },
+        okLabel: "Pause reconciling", okLabelKey: "app.compositions.detail.pause-confirm-ok" } } end)) ] } }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

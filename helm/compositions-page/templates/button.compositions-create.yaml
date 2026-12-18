@@ -1,0 +1,34 @@
+{{/* "Create composition", in the empty state (CMP-2): opens the blueprint picker, a Drawer of the blueprints THIS caller may create a composition from
+     (restaction.createable-blueprints, read as the caller). The header's own Create composition button is the shell's (portal chart). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-create
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  widgetData:
+    label: Create composition
+    labelKey: app.compositions.empty.create
+    icon: fa-plus
+    type: primary
+    size: middle
+    clickActionId: open-picker
+    actions:
+      openDrawer:
+        - id: open-picker
+          type: openDrawer
+          resourceRefId: compositions-picker
+          title: Create composition
+          titleKey: app.compositions.picker.title
+          size: default
+  resourcesRefs:
+    items:
+      - id: compositions-picker
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

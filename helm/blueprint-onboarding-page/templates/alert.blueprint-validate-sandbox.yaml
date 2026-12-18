@@ -1,0 +1,31 @@
+{{/* Validate renders the chart with its own sandbox-values.yaml, the file the Sandbox test installs with. This says what is wrong with that file, or that the chart needs one:
+     the same rule as the Sandbox preflight (the chart's defaults must meet its values.schema.json; a chart whose inputs are the tenant's ships the values for a test). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-validate-sandbox
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: error
+    showIcon: true
+    title: The chart needs a sandbox-values.yaml
+    titleKey: app.blueprint-onboarding.validate.sandbox-needed-title
+    description: Its own default values do not meet its values.schema.json, and the chart ships no sandbox-values.yaml, so it cannot be tested. Add that file at the root of the chart with values for the inputs it requires, then register the new version.
+    descriptionKey: app.blueprint-onboarding.validate.sandbox-needed
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: '${ (.validation.sandbox.problem // "") as $p | if $p == "oversize" then "app.blueprint-onboarding.validate.sandbox-oversize-title" elif $p == "not-yaml" then "app.blueprint-onboarding.validate.sandbox-not-yaml-title" elif $p == "not-a-map" then "app.blueprint-onboarding.validate.sandbox-not-a-map-title" else "app.blueprint-onboarding.validate.sandbox-needed-title" end }'
+  - forPath: descriptionKey
+    expression: '${ (.validation.sandbox.problem // "") as $p | if $p == "oversize" then "app.blueprint-onboarding.validate.sandbox-oversize" elif $p == "not-yaml" then "app.blueprint-onboarding.validate.sandbox-not-yaml" elif $p == "not-a-map" then "app.blueprint-onboarding.validate.sandbox-not-a-map" else "app.blueprint-onboarding.validate.sandbox-needed" end }'
+  - forPath: descriptionParams
+    expression: '${ { detail: (.validation.sandbox.detail // "") } }'
+  resourcesRefs:
+    items: []

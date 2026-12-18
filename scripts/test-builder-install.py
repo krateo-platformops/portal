@@ -17,7 +17,7 @@ defect found in it so far was a jq branch nobody had evaluated:
   - the row said "Register" and the page it opened said "Install";
   - the install header read a lone "v" for every chart outside the helm index.
 Each is pinned below by what the person would see, on synthetic fixtures shaped like the
-krateo-057 objects they were found on.
+The demo cluster objects they were found on.
 
 The same builder pages also list drafts: "Your drafts" (the caller's draft records, owned by the
 server-injected username sanitized exactly as the frontend kernel's draftOwner) and "Unowned
@@ -167,10 +167,12 @@ def resolve(chart, name, responses, extras):
         if step_name not in responses:
             continue
         raw = responses[step_name]
-        if raw == 'ERROR':
+        # 'ERROR' is a refused read (a 403); 'ERROR:<text>' is a failure with that text, for a case that is not a refusal
+        # ('ERROR:context deadline exceeded' is a timeout).
+        if raw == 'ERROR' or (isinstance(raw, str) and raw.startswith('ERROR:')):
             if not step.get('continueOnError'):
                 raise RuntimeError(f'{name}: step {step_name} failed and does not continue on error')
-            data[step.get('errorKey', 'error')] = {'error': 'simulated 403 forbidden'}
+            data[step.get('errorKey', 'error')] = {'error': raw[len('ERROR:'):].strip() if raw != 'ERROR' else 'simulated 403 forbidden'}
             continue
         data[step_name] = jq(step['filter'], {step_name: raw}) if step.get('filter') else raw
     return jq(ra['spec']['filter'], data)
@@ -210,7 +212,7 @@ def resolved_widget(chart, kind, name, ra_output, extras, label):
 
 
 # ---------------------------------------------------------------------------------------------
-# Fixtures, shaped like the krateo-057 objects (github-provider-kog 0.3.1, builder-publish 1.8.x)
+# Fixtures, shaped like the the demo cluster objects (github-provider-kog 0.3.1, builder-publish 1.8.x)
 # ---------------------------------------------------------------------------------------------
 
 def registration_file(name, url, version):
@@ -273,7 +275,7 @@ def compositiondefinition_crd():
         'deploy': {'type': 'object', 'properties': {'targetRef': {
             'type': 'object', 'required': ['name'], 'properties': {'name': {'type': 'string'}}}}},
         'statusDataTemplate': {'type': 'array'},
-        # core-provider >= the upgrade-policy release, as krateo-057 serves it.
+        # core-provider >= the upgrade-policy release, as the demo cluster serves it.
         'upgradePolicy': {'type': 'string', 'default': 'Automatic', 'enum': ['Automatic', 'Manual', 'Paused']},
         'controller': {'type': 'object', 'properties': {
             'resyncInterval': {'type': 'string', 'pattern': '^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$'},
@@ -413,12 +415,12 @@ def check_install_page_links_the_change_request(chart):
         got = widget(chart, 'Paragraph', note, 'text', out, extras)
         expect(f, f'note for {name}', got, want)
         items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, extras)]
-        expect(f, f'page items for {name}', items, [*header, note, form] if want else [*header, form])
+        expect(f, f'page items for {name}', items, [*header, note, 'blueprint-install-prereq-block', form] if want else [*header, 'blueprint-install-prereq-block', form])
     # Every step failing (a person who may read none of it) still renders the page, without a note.
     failing = {k: 'ERROR' for k in ('catalog', 'operators', 'builderCds', 'builderPrs')}
     out = resolve(chart, 'blueprint-install-origin', failing, {'name': 'my-bp'})
     items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, {'name': 'my-bp'})]
-    expect(f, 'page items when every origin step fails', items, [*header, form])
+    expect(f, 'page items when every origin step fails', items, [*header, 'blueprint-install-prereq-block', form])
     # And the rows keep leading there without a `merged` field: the Install step stays reachable.
     expect(f, 'builder-prs: closed, merge unreported -> install form',
            row(chart, 'builder-prs', CLOSED, 'name', 'publish-my-bp')['url'], '/marketplace/my-bp/install')
@@ -588,7 +590,7 @@ def snapshot_catalog(blueprints, operators=None):
 
 
 def check_install_header_reads_the_live_index(chart):
-    """The Install page header names the version the form installs. On krateo-057 the openstack
+    """The Install page header names the version the form installs. On the demo cluster the openstack
     card, its Details page and the form's chart.version all read v0.3.37 from the live blueprints
     index, while the header read "stable · v0.2.0" from the catalog snapshot: the origin RESTAction
     took the bare catalog and never read the live index. The header now reads through withLive, as
@@ -679,6 +681,9 @@ def check_live_index_ownership_ignores_owner_case(chart):
     return f
 
 
+K = 'app.marketplace.install.'
+
+
 def check_a_controller_is_registered(chart):
     """/marketplace/<name>/install is the Register step of a Controller Builder publish (the
     controller deliverables row sends it there). For that chart the header, the button, the
@@ -695,13 +700,13 @@ def check_a_controller_is_registered(chart):
                            registration_file('aws-ec2-instance', 'oci://ghcr.io/x/charts/aws-ec2-instance', '0.1.0'))]
     for key in ('builderPrs', 'prs'):
         resp[key] = {'items': resp[key]['items'] + [pull_request('publish-petstore', 9, 'closed', True)]}
-    controller = {'noun': 'controller', 'title': 'Register petstore', 'button': 'Register controller',
-                  'success': 'Controller registered',
+    controller = {'noun': 'controller', 'title': (K + 'title-register', 'petstore'), 'button': K + 'register-controller',
+                  'success': K + 'controller-registered',
                   'name': 'Name for the registered controller',
                   'namespace': 'Namespace to register the controller in',
                   'note': 'Published by ' + pr_url('petstore', 9) + ', which merged. Register it once its release is green.'}
     def blueprint(name, note):
-        return {'noun': 'blueprint', 'title': 'Install ' + name, 'button': 'Install blueprint', 'success': 'Blueprint installed',
+        return {'noun': 'blueprint', 'title': (K + 'title-install', name), 'button': K + 'install-blueprint', 'success': K + 'blueprint-installed',
                 'name': 'Name for the installed blueprint',
                 'namespace': 'Namespace to install the blueprint into', 'note': note}
     cases = [('petstore', controller),
@@ -716,15 +721,15 @@ def check_a_controller_is_registered(chart):
         header = resolved_widget(chart, 'PageHeader', 'blueprint-install-page-header', origin, extras, f'install header ({name})')
         form = resolved_widget(chart, 'Form', 'blueprint-install', formdef, extras, f'install form ({name})')['spec']['widgetData']
         props = formdef['schemaSpec']['properties']
-        got = {'noun': formdef['noun'], 'title': header['spec']['widgetData']['title'],
-               'button': form['buttonConfig']['primary']['label'], 'success': form['actions']['rest'][0]['successMessage'],
+        got = {'noun': formdef['noun'], 'title': (header['spec']['widgetData']['titleKey'], header['spec']['widgetData']['titleParams']['name']),
+               'button': form['buttonConfig']['primary']['labelKey'], 'success': form['actions']['rest'][0]['successMessageKey'],
                'name': props['name']['description'], 'namespace': props['namespace']['description'],
                'note': origin['note'] if want['note'] is not None else None}
         expect(f, f'install page copy for {name}', got, want)
         expect(f, f'origin and formdef agree on {name}', origin['noun'], formdef['noun'])
     # The prewarm (no name, no responses) is the blueprint page.
     origin = resolve(chart, 'blueprint-install-origin', {}, {})
-    expect(f, 'prewarm header', widget(chart, 'PageHeader', 'blueprint-install-page-header', 'title', origin, {}), 'Install blueprint')
+    expect(f, 'prewarm header', widget(chart, 'PageHeader', 'blueprint-install-page-header', 'titleKey', origin, {}), K + 'title-install')
     return f
 
 
@@ -735,7 +740,7 @@ def check_install_applies_the_status_projection(chart):
 
     And EVERY templated payloadToOverride value is a STRING, in every case: snowplow validates the
     resolved widgetData against the Form CRD, where that field is a string, and an object there
-    refused the whole form for every install (portal 1.8.45-1.8.46 on krateo-057)."""
+    refused the whole form for every install (portal 1.8.45-1.8.46 on the demo cluster)."""
     f = []
     restaction = {'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction',
                   'metadata': {'name': 'my-bp-status', 'namespace': NS},
@@ -760,7 +765,7 @@ def check_install_applies_the_status_projection(chart):
     out, w = install(json.dumps(bundle))
     expect(f, 'projected: action', w['submitActionId'], 'submit-projected')
     expect(f, 'projected: RESTAction op payload', w['actions.rest[1].ops[0].payload'], restaction)
-    # The ref's payload base is merged OVER the op's payload, blanking metadata.name (057): the op sets
+    # The ref's payload base is merged OVER the op's payload, blanking metadata.name (the demo cluster): the op sets
     # it again, as a string, from the bundle.
     expect(f, 'projected: RESTAction name override', widget(chart, 'Form', 'blueprint-install', 'actions.rest[1].ops[0].payloadToOverride[0].value', out, extras), 'my-bp-status')
     expect(f, 'projected: RESTAction namespace override', widget(chart, 'Form', 'blueprint-install', 'actions.rest[1].ops[0].payloadToOverride[1].value', out, extras), NS)
@@ -830,10 +835,16 @@ def check_register_sets_the_upgrade_policy(chart):
     expect(f, 'controller: policy and resync are up front', [('upgradePolicy' in schema['required']), ('controller' in schema['required']),
                                                              schema['properties']['controller'].get('required')], [True, True, ['resyncInterval']])
     expect(f, 'controller: the policy field defaults to Manual', schema['properties']['upgradePolicy'].get('default'), 'Manual')
-    for needle in ('Manual', 'krateo.io/upgrade-to-version', 'Automatic would migrate every live instance',
-                   "leaves the previous version's controller running until every instance has been moved"):
+    for needle in ('Manual', 'approve the upgrade', 'moves all of them at once', 'Automatic moves every instance'):
         if needle not in schema['properties']['upgradePolicy'].get('description', ''):
             f.append(f'controller policy help lacks {needle!r}')
+    pol = schema['properties']['upgradePolicy']
+    expect(f, 'controller: the policy help is keyed and never tells a person to annotate an instance (the annotation is read on the DEFINITION)',
+           (pol.get('titleKey'), pol.get('descriptionKey'), 'annotate' in pol.get('description', '')),
+           ('app.marketplace.install.field-upgrade-policy', 'app.marketplace.install.field-upgrade-policy-description-controller', False))
+    expect(f, 'the three values of the policy are shown by catalog key, the posted value stays the raw one',
+           [(o['value'], o['labelKey']) for o in out['optionLabels'][0]['options']],
+           [('Automatic', 'app.marketplace.install.policy-automatic'), ('Manual', 'app.marketplace.install.policy-manual'), ('Paused', 'app.marketplace.install.policy-paused')])
     resync_help = schema['properties']['controller']['properties']['resyncInterval'].get('description', '')
     for needle in ('can stay for up to four hours', 'edited or deleted by hand'):
         if needle not in resync_help:
@@ -852,7 +863,7 @@ def check_register_sets_the_upgrade_policy(chart):
                ['Automatic', None, 'Automatic'])
         expect(f, f'{name}: no controller section required', 'controller' in out['schemaSpec']['required'], False)
         policy_help = out['schemaSpec']['properties']['upgradePolicy'].get('description', '')
-        if 'Automatic: every instance installed from this chart' not in policy_help:
+        if 'Automatic: every instance moves to a new version' not in policy_help:
             f.append(f'{name}: policy help does not explain Automatic')
         if 'this blueprint' in policy_help:
             f.append(f'{name}: policy help names a blueprint (page sets and index charts read it too)')
@@ -865,7 +876,7 @@ def check_register_sets_the_upgrade_policy(chart):
 def check_create_form_says_when_the_blueprint_is_not_registered_yet(chart):
     """The create form (/blueprints/<ns>/<name>/create) right after an Install, before core-provider
     has generated the kind: the CompositionDefinition has no status.apiVersion yet. That used to fail
-    the whole widget (`split cannot be applied to: null`, and on krateo-057 ~1,500 lines an hour from
+    the whole widget (`split cannot be applied to: null`, and on the demo cluster ~1,500 lines an hour from
     the background prewarm, which resolves it with no blueprint named). It must resolve, and say the
     blueprint is still being registered — and, once registered, render the chart's fields."""
     f = []
@@ -1182,7 +1193,7 @@ def check_create_form_without_a_namespace(chart):
 def check_marketplace_detail_resolves_without_a_name(chart):
     """The marketplace detail RESTAction behind /marketplace/<name> and the Install page header. The
     background prewarm resolves it with no ?extras.name, and `.entries[null]` raised "expected a
-    string for object key but got: null" — every widget on it failed, ~670 an hour on krateo-057.
+    string for object key but got: null" — every widget on it failed, ~670 an hour on the demo cluster.
     With no name it must resolve (found: false); with a name, exactly as before. Every widget on it
     is recorded for the CRD validation, in both cases."""
     f = []
@@ -1193,7 +1204,8 @@ def check_marketplace_detail_resolves_without_a_name(chart):
                  'compdefs': {'items': [{'metadata': {'name': 'my-bp', 'namespace': NS}, 'spec': {'chart': {'version': '0.1.0', 'url': 'oci://ghcr.io/krateo-blueprints/charts/my-bp'}}}]}}
     widgets = [('Button', 'marketplace-detail-action'), ('Descriptions', 'descriptions-marketplace-detail-about'),
                ('PageHeader', 'blueprint-install-page-header'), ('PageHeader', 'marketplace-detail-page-header'),
-               ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-links')]
+               ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-installed'),
+               ('Listy', 'list-marketplace-detail-versions'), ('Listy', 'list-marketplace-detail-compositions'), ('Button', 'marketplace-detail-update')]
     for label, extras in (('no name (prewarm)', {}), ('named', {'name': 'my-bp'})):
         out = resolve(chart, 'marketplace-detail', responses, extras)
         for kind, name in widgets:

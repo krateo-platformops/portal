@@ -23,8 +23,10 @@ spec:
     title: Install blueprint
     subtitle: ""
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ .title // "Install blueprint" }'
+    - forPath: titleKey
+      expression: '${ .titleKey // "app.marketplace.install.title-install" }'
+    - forPath: titleParams
+      expression: '${ .titleParams // { name: "blueprint" } }'
     {{/* Version and maturity only — the reader is committing to a specific revision, and the */}}
     {{/* category they already saw on the page they came from. Composed by the RA from the */}}
     {{/* blueprints index entry, as marketplace-detail reads it; the version part only when there */}}

@@ -29,7 +29,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [category, keyword, q, source, sort]
+  keyExtras: [category, community, q, sort]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}

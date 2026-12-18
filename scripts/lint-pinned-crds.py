@@ -10,7 +10,7 @@ Every other check in this repo validates widgets against `frontend-crds` pulled 
 differ, CI is green on a chart the live apiserver will refuse.
 
 On 2026-10-20 portal#313 added `ellipsis: true` to three Listy row templates. `ellipsis` exists in
-frontend-crds 1.8.9, which was published, so CI validated against it and passed. krateo-057 was
+frontend-crds 1.8.9, which was published, so CI validated against it and passed. The demo cluster was
 pinned at 1.8.8, which does not declare the field. The next portal tag would have delivered those
 widgets to a CRD that refuses them, and nothing in CI could have said so.
 
@@ -54,8 +54,14 @@ the scripts/test-*.py that already do it over their own fixtures (each runs unch
 scripts/_jqtrace.py, which records what every jq call on a rendered expression returned), and each
 resolved value is walked against the floor's schema at its forPath, with the rules undeclared() uses.
 A widgetDataTemplate entry no test evaluates is counted as "not evaluated (no fixture)" in the
-summary: reported, never a failure. A value is attributed by the expression's exact text, so two
-widgets that share one text share its findings.
+summary: reported, never a failure. A value belongs to a chart AND an expression's exact text: the same
+text in two charts (`${ .facts // [] }`) reads different data in each, so a value counts for a chart only
+when the test that produced it had rendered that chart. A text only one chart carries needs no telling
+apart. A shared text's value from a test that rendered none of its charts belongs to no one: it is left
+out and counted as "unplaced" in the summary. When the test had rendered SEVERAL of them, the value is one
+chart's and nothing says whose: it is a finding only when none of those charts admits it at its own floor.
+When some admit it and some do not, it counts for those that do, and the summary counts it as "undecided",
+so this gap is a number in the log. Two widgets of ONE chart that share a text share its findings.
 
 WHAT IT DOES NOT DO. It does not evaluate an expression that no test evaluates (above), and it checks
 the keys a resolved value carries, not their types (test-builder-install --crds does that, at latest).
@@ -97,8 +103,12 @@ CHARTS = tuple(sorted(os.path.basename(os.path.dirname(p))
 # observability-page reads these two flags; `portal` no longer does (the page split, #261), yet this
 # map still set one of them on `portal` — so the ~70 widgets they gate (the Performance section and
 # the snowplow SLI tab) were never checked against the pinned CRDs. Both flags, on the chart that reads them.
+# The announcements slot (dashboard-page, compositions-page) is off unless an install names its RESTAction, so a default render leaves
+# its Flex and Alerts out; its widgets (Alert titleKey/descriptionKey/rowItems/rowsFold, ...) must still be admitted by the floor's CRDs.
 EXTRA_VALUES = {'observability-page': ['observability.snowplowSli=true',
-                                       'observability.reconcileTracing=true']}
+                                       'observability.reconcileTracing=true'],
+                'dashboard-page': ['announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system'],
+                'compositions-page': ['announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system']}
 INSTALLER_GIT = 'https://github.com/krateo-platformops/installer'
 PINS_URL = ('https://raw.githubusercontent.com/krateo-platformops/installer/{ref}/'
             'chart/files/component-pins.yaml')
@@ -306,7 +316,7 @@ def expression_text(entry):
 
 def check(version, sch, rendered, resolved=None, stats=None):
     """(findings, checked) for the rendered widgets of each chart in `rendered` against `sch`.
-    `resolved` maps an expression's text to the values tests saw it produce; each is walked against the
+    `resolved` maps (chart, expression text) to the values tests saw it produce; each is walked against the
     schema at its forPath. `stats` (a dict) gains the counts of expressions evaluated / not."""
     resolved = resolved or {}
     stats = stats if stats is not None else {}
@@ -335,7 +345,7 @@ def check(version, sch, rendered, resolved=None, stats=None):
                 if miss:
                     findings.append((chart, f'{kind}/{name} widgetDataTemplate forPath {fp!r} writes {miss}'))
                     continue
-                values = resolved.get(expression_text(entry)) if fp else None
+                values = resolved.get((chart, expression_text(entry))) if fp else None
                 if not values:
                     stats['not_evaluated'] = stats.get('not_evaluated', 0) + 1
                     continue
@@ -380,11 +390,57 @@ def vtuple(v):
     return tuple(int(x) for x in v.split('.'))
 
 
-def floor_findings(rendered, load_schemas, resolved=None, stats=None):
+def admits(docs, text, value, sch):
+    """Whether every widget in `docs` that carries the expression `text` declares, in `sch`, all the keys of `value`."""
+    if not sch:
+        return False
+    for doc in docs:
+        api = str(doc.get('apiVersion', ''))
+        if not api.startswith(WIDGET_GROUP + '/'):
+            continue
+        spec = doc.get('spec') or {}
+        for entry in spec.get('widgetDataTemplate') or []:
+            fp = str((entry or {}).get('forPath') or '')
+            if not fp or expression_text(entry) != text:
+                continue
+            spec_schema = (sch.get(doc.get('kind')) or {}).get(api.split('/', 1)[1])
+            if not spec_schema:
+                return False
+            wd_schema = (spec_schema.get('properties') or {}).get('widgetData') or {}
+            node = None if undeclared_target(fp, wd_schema) else schema_at(fp, wd_schema)
+            if node and undeclared(value, node):
+                return False
+    return True
+
+
+def settle(shared, rendered, schemas_of, resolved, stats):
+    """`resolved` plus the values of `shared` ([(text, value, charts)], each ONE of those charts' value, whose is not
+    known). A value some of the charts admit is given to those: the others may never see it. A value none admits is
+    wrong whoever's it is, and is given to all of them. `schemas_of(chart)` is the schema set at the chart's floor."""
+    resolved = {key: list(values) for key, values in (resolved or {}).items()}
+    for text, value, charts in shared:
+        admitting = [c for c in charts if admits(rendered.get(c) or [], text, value, schemas_of(c))]
+        if admitting and len(admitting) < len(charts):
+            stats['undecided'] = stats.get('undecided', 0) + 1
+        for chart in admitting or charts:
+            values = resolved.setdefault((chart, text), [])
+            if value not in values:
+                values.append(value)
+    return resolved
+
+
+def floor_findings(rendered, load_schemas, resolved=None, stats=None, shared=()):
     """(findings, floors_checked, floor_by_chart): each chart's widgets against the CRDs at its own
     declared floor. `load_schemas(version)` returns ({Kind: {version: schema}}, None) or (None, why)
-    when that version cannot be pulled."""
+    when that version cannot be pulled. `resolved` and `shared` are place()'s."""
     findings, floors, floor_by_chart = [], {}, {}
+    stats = stats if stats is not None else {}
+    loaded = {}
+
+    def load(version):
+        if version not in loaded:
+            loaded[version] = load_schemas(version)
+        return loaded[version]
     for chart, docs in rendered.items():
         floor, err = floor_of(chart)
         widgets = sum(1 for d in docs if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'))
@@ -398,9 +454,11 @@ def floor_findings(rendered, load_schemas, resolved=None, stats=None):
             # it: the day it stores a newer field, nothing here or in the installer would notice.
             findings.append(f'{chart}: ships {widgets} widget(s) but declares no {FLOOR_KEY}. Add the '
                             f'first frontend-crds that admits them (">= 1.8.0" if every published one does).')
+    resolved = settle(shared, rendered, lambda c: load(floor_by_chart[c])[0] if c in floor_by_chart else None,
+                      resolved, stats)
     checked_floors = 0
     for floor, charts in sorted(floors.items()):
-        floor_sch, why = load_schemas(floor)
+        floor_sch, why = load(floor)
         if floor_sch is None:
             findings.append(f'{", ".join(charts)}: {FLOOR_KEY} ">= {floor}" is not a released, pullable '
                             f'frontend-crds version ({why}). A floor must name a published version.')
@@ -421,23 +479,49 @@ def floor_findings(rendered, load_schemas, resolved=None, stats=None):
 TRACE_TIMEOUT = 900
 
 
-def expression_texts(rendered):
-    """The distinct expression texts of every widgetDataTemplate entry in the rendered widgets."""
-    return sorted({t for docs in rendered.values() for d in docs
-                   if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/')
-                   for e in (d.get('spec') or {}).get('widgetDataTemplate') or []
-                   for t in [expression_text(e)] if t})
+def expression_owners(rendered):
+    """{expression text: the charts whose widgets carry it in a widgetDataTemplate entry}."""
+    owners = {}
+    for chart, docs in rendered.items():
+        for d in docs:
+            if not str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'):
+                continue
+            for e in (d.get('spec') or {}).get('widgetDataTemplate') or []:
+                t = expression_text(e)
+                if t:
+                    owners.setdefault(t, set()).add(chart)
+    return owners
+
+
+def place(records, owners):
+    """({(chart, text): [values]}, shared, unplaced): each recorded value given to the chart it speaks for. A text
+    one chart carries is that chart's. A text several carry is the one's the test had rendered; when it had rendered
+    several, the value goes to `shared` as (text, value, charts) for settle(), and when none, it is unplaced."""
+    resolved, shared, unplaced = {}, [], 0
+    for rec in records:
+        carriers = owners.get(rec['program'], set())
+        mine = sorted(carriers if len(carriers) == 1 else carriers & set(rec['charts']))
+        if not mine:
+            unplaced += 1
+        elif len(mine) > 1:
+            if (rec['program'], rec['value'], mine) not in shared:
+                shared.append((rec['program'], rec['value'], mine))
+        else:
+            vals = resolved.setdefault((mine[0], rec['program']), [])
+            if rec['value'] not in vals:
+                vals.append(rec['value'])
+    return resolved, shared, unplaced
 
 
 def trace_tests(wanted, scripts=None):
-    """({expression text: [resolved values]}, [problems]): every scripts/test-*.py that runs jq or loads
+    """([records of _jqtrace.py], [problems]): every scripts/test-*.py that runs jq or loads
     another test's helpers (a test can evaluate a widget's expression through either; a script whose
     text never names jq cannot), except test-lint-*.py, which test lints, run unchanged under _jqtrace. A script that fails or times out is
     NOTED, not a finding: it has its own CI job, and what it recorded before stopping still counts."""
     tmp = tempfile.mkdtemp()
     wanted_file, out_file = os.path.join(tmp, 'wanted.json'), os.path.join(tmp, 'out.jsonl')
     with open(wanted_file, 'w', encoding='utf-8') as fh:
-        json.dump(wanted, fh)
+        json.dump(sorted(wanted), fh)
     here = os.path.dirname(os.path.abspath(__file__))
     if scripts is None:
         scripts = sorted(p for p in glob.glob(os.path.join(here, 'test-*.py'))
@@ -453,14 +537,11 @@ def trace_tests(wanted, scripts=None):
                              f'{(out.stdout + out.stderr).strip().splitlines()[-1][:160] if (out.stdout + out.stderr).strip() else "no output"}')
         except subprocess.TimeoutExpired:
             notes.append(f'{os.path.basename(path)} timed out after {TRACE_TIMEOUT}s')
-    resolved = {}
+    records = []
     if os.path.exists(out_file):
-        for line in open(out_file, encoding='utf-8'):
-            rec = json.loads(line)
-            vals = resolved.setdefault(rec['program'], [])
-            if rec['value'] not in vals:
-                vals.append(rec['value'])
-    return resolved, notes
+        with open(out_file, encoding='utf-8') as fh:
+            records = [json.loads(line) for line in fh]
+    return records, notes
 
 
 def _load_schemas(version):
@@ -470,9 +551,11 @@ def _load_schemas(version):
 
 def main():
     rendered = {chart: render(chart) for chart in CHARTS}
-    resolved, notes = trace_tests(expression_texts(rendered))
+    owners = expression_owners(rendered)
+    records, notes = trace_tests(owners)
+    resolved, shared, unplaced = place(records, owners)
     stats = {}
-    findings, floored, floor_by_chart = floor_findings(rendered, _load_schemas, resolved, stats)
+    findings, floored, floor_by_chart = floor_findings(rendered, _load_schemas, resolved, stats, shared)
     widgets = sum(1 for docs in rendered.values() for d in docs
                   if str(d.get('apiVersion', '')).startswith(WIDGET_GROUP + '/'))
 
@@ -495,7 +578,7 @@ def main():
     print(f'\nlint-pinned-crds: {widgets} authored widget(s) rendered; {floored} chart(s) checked '
           f'against the frontend-crds at their own declared floor, widgetDataTemplate targets included; '
           f'expressions: {stats.get("evaluated", 0)} evaluated, {stats.get("not_evaluated", 0)} not evaluated '
-          f'(no fixture); {len(findings)} finding(s)')
+          f'(no fixture), {unplaced} value(s) unplaced, {stats.get("undecided", 0)} undecided; {len(findings)} finding(s)')
     return len(findings)
 
 

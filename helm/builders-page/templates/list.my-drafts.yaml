@@ -90,9 +90,9 @@ spec:
       navigateTo: '{prUrl}'
       rowActions:
         - actionId: discard
-          label: Remove from list
-          labelKey: app.builders.drafts.remove-from-list
-          icon: fa-xmark
+          label: Discard
+          labelKey: app.builders.drafts.discard
+          icon: fa-trash
       {{- end }}
     actions:
       {{- if eq $state "open" }}
@@ -110,6 +110,33 @@ spec:
           headers:
             - 'Accept: application/json'
           requireConfirmation: true
+          {{/* The words of that one confirmation (the action's `confirmation`: not a second dialog); the */}}
+          {{/* blast-radius facts, which name the record, fold under "What will be sent". The title names the draft */}}
+          {{/* (the clicked row's `name`, FE-S1 row parameters), and discarding an OPEN draft, whose files are lost, asks the */}}
+          {{/* person to type that name. One label, "Discard", on every hub and both states. */}}
+          {{- if eq $state "open" }}
+          confirmation:
+            title: Discard this draft?
+            titleKey: app.builders.drafts.discard-confirm-title-named
+            titleParams:
+              name: "${name}"
+            message: The draft and the files saved in it are deleted. This cannot be undone.
+            messageKey: app.builders.drafts.discard-confirm-message
+            okLabel: Discard
+            okLabelKey: app.builders.drafts.discard
+            typeToConfirm:
+              value: "${name}"
+          {{- else }}
+          confirmation:
+            title: Discard this draft?
+            titleKey: app.builders.drafts.discard-confirm-title-named
+            titleParams:
+              name: "${name}"
+            message: The draft is removed from your list. Its change request is not touched.
+            messageKey: app.builders.drafts.discard-confirm-message-published
+            okLabel: Discard
+            okLabelKey: app.builders.drafts.discard
+          {{- end }}
           payloadToOverride:
             - name: metadata.name
               value: '${ .json.recordName }'

@@ -1,0 +1,25 @@
+{{/* One line for the charts that have nothing to draw: none has data, some have not, or the read failed. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-trend-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-slo-series
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No measurements in this time range yet.
+    textKey: app.observability.slo-trend.none
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ ([ (.charts // {})[] | .state // "noSamples" ]) as $s | if ($s | any(. == "error")) then "app.observability.slo-trend.none-error" elif ($s | all(. != "ok")) then "app.observability.slo-trend.none" else "app.observability.slo-trend.some-none" end }'
+  - forPath: textParams
+    expression: '${ { count: ([ (.charts // {})[] | select((.state // "noSamples") != "ok") ] | length) } }'
+  resourcesRefs:
+    items: []
