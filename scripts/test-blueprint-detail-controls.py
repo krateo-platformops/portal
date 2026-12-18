@@ -164,14 +164,16 @@ def main():
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
 
     # 2. The Flexes mount exactly what `may` allows; no `may` keeps every control.
-    # The row (2026-12-04): only Ask Agentiko and Create, then "⋯"; Create is dropped (not greyed with no reason) when the definition failed, else it follows nothing. The menu follows `may`.
+    # The row (2026-12-04): Ask Agentiko and Create, then "⋯". ONB-2 adds Onboard before Create, ONLY while blueprint-detail's `onboard.show`; Create is dropped (not greyed with no reason) while the definition failed; it follows nothing else. The menu follows `may`.
     row_spec = get(docs, 'Flex', 'blueprint-detail-actions')['spec']
-    row = [i['resourceRefId'] for i in row_spec['widgetData']['items']]
-    if row != ['blueprint-detail-ask-agentiko', 'blueprint-detail-create', 'blueprint-detail-more'] or [t['forPath'] for t in row_spec.get('widgetDataTemplate', [])] != ['items']:
-        f.append(f'actions row: {row}, template {row_spec.get("widgetDataTemplate")} — Ask Agentiko, Create and the menu; the template only drops Create')
-    drop = row_spec['widgetDataTemplate'][0]['expression'] if row_spec.get('widgetDataTemplate') else ''
-    if 'definitionAlert' not in drop or 'blueprint-detail-more' not in drop or 'may' in drop:
-        f.append(f'actions row template: it drops Create only for a failed definition and never follows `may`: {drop}')
+    row_t = template(row_spec['widgetDataTemplate'][0]['expression'])
+    ask, onb, cre, more = 'blueprint-detail-ask-agentiko', 'blueprint-detail-onboard', 'blueprint-detail-create', 'blueprint-detail-more'
+    for data, want in (({'onboard': {'show': False}}, [ask, cre, more]), ({'onboard': {'show': True}}, [ask, onb, cre, more]), ({}, [ask, cre, more]),
+                       ({'definitionAlert': {'title': 'x'}}, [ask, more]),
+                       ({'onboard': {'show': True}, 'definitionAlert': {'title': 'x'}}, [ask, onb, more])):
+        got = [i['resourceRefId'] for i in jq(row_t, data)]
+        if got != want:
+            f.append(f'actions row for {data}: {got} != {want}')
     more = [d for d in docs if d.get('kind') == 'Dropdown' and d['metadata']['name'] == 'blueprint-detail-more']
     if not more:
         f.append('no Dropdown blueprint-detail-more: Uninstall is not under "⋯"')
