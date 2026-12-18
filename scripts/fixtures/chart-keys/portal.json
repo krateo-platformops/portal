@@ -7,6 +7,7 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.by-kind.count",
       "app.compositions.card.cluster-down-reason",
       "app.compositions.card.foot",
       "app.compositions.cluster.all",
@@ -245,6 +246,7 @@
   ],
   "fields": {
     "Button/new-composition": {
+      "actions.openDrawer[0].title": "app.portal.new-composition.picker-title",
       "label": "app.portal.action.create-composition"
     },
     "Select/project-select": {
