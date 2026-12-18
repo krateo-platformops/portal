@@ -31,10 +31,11 @@ spec:
                 | . as $p
                 | ($all | map(select(.kind == $p.kind and .ns == $p.namespace and .name == $p.name)) | .[0]) as $c
                 | if $c == null then
-                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, state: "Not available", tone: "warn", href: "" }
+                    { kind: $p.kind, namespace: $p.namespace, name: $p.name, state: "Not available", stateKey: "app.dashboard.pinned.unavailable", tone: "warn", href: "",
+                      sub: "No longer there, or not visible to you. Remove it with Manage pins.", subKey: "app.dashboard.pinned.unavailable-hint" }
                   else
                     ({ conditions: $c.conditions, wh: $c.wh } | compositionVerdict) as $v
-                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name,
+                    | { kind: $p.kind, namespace: $p.namespace, name: $p.name, sub: $p.namespace,
                         state: ($v.state | compositionStateName),
                         stateKey: ($v.state | compositionStateKey),
                         tone: (if ($v.state | compositionNeedsAttention) then "bad" else "" end),

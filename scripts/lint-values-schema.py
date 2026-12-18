@@ -59,7 +59,7 @@ CHARTS = sorted(os.path.dirname(p) for p in glob.glob(os.path.join(ROOT, 'helm',
 # the generated composition CRD, and the apiserver then materializes it into every CR spec -- so a
 # default here is injected by the APISERVER and silently beats anything the installer sets through
 # componentValues. A CMP tenant grant would have been re-asserted to ["admins"] with the page
-# simply vanishing for that tenant. Measured on 057: the live marketplacepages CRD at v1-8-78
+# simply vanishing for that tenant. Measured on the demo cluster: the live marketplacepages CRD at v1-8-78
 # carried `readerGroups` default ["admins"] and the live CR had it materialized with nothing having
 # written it. `namespace` is deliberately NOT here: a namespace is structure, and defaulting it
 # saves the installer transcribing one per component.

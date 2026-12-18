@@ -11,6 +11,15 @@
       "app.compositions.detail.pause-confirm-ok",
       "app.compositions.detail.pause-confirm-title"
     ],
+    "Button/composition-detail-pin actions": [
+      "app.compositions.detail.pin-confirm-message",
+      "app.compositions.detail.pin-confirm-ok",
+      "app.compositions.detail.pin-confirm-title",
+      "app.compositions.detail.pin-done",
+      "app.compositions.detail.unpin-confirm-message",
+      "app.compositions.detail.unpin-confirm-title",
+      "app.compositions.detail.unpin-done"
+    ],
     "Button/composition-detail-upgrade-button actions": [
       "app.compositions.upgrade.approved-done",
       "app.compositions.upgrade.confirm-message",
@@ -488,9 +497,9 @@
       "app.compositions.table.column-cluster",
       "app.compositions.table.column-coverage",
       "app.compositions.table.column-created",
+      "app.compositions.table.column-kind",
       "app.compositions.table.column-name",
-      "app.compositions.table.column-namespace",
-      "app.compositions.table.column-type"
+      "app.compositions.table.column-namespace"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.cluster.this-platform",
@@ -578,7 +587,23 @@
       "actions.rest[0].confirmation.message": "app.compositions.detail.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.detail.pause-confirm-title",
-      "actions.rest[0].successMessage": "app.compositions.detail.paused"
+      "actions.rest[0].successMessage": "app.compositions.detail.paused",
+      "label": [
+        "app.compositions.menu.pause",
+        "app.compositions.menu.resume"
+      ]
+    },
+    "Button/composition-detail-pin": {
+      "label": [
+        "app.compositions.detail.pin",
+        "app.compositions.detail.unpin"
+      ],
+      "tooltip": [
+        "app.compositions.detail.pin-disabled",
+        "app.compositions.detail.pin-full",
+        "app.compositions.detail.pin-unknown",
+        "app.compositions.detail.pin-unreadable"
+      ]
     },
     "Button/composition-detail-relations-retry": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
@@ -604,6 +629,9 @@
     "Button/compositions-create": {
       "actions.openDrawer[0].title": "app.compositions.picker.title",
       "label": "app.compositions.empty.create"
+    },
+    "Button/compositions-more-link": {
+      "label": "app.compositions.more.open-full-list"
     },
     "Button/compositions-show-platform": {
       "label": "app.compositions.empty.show-platform"
@@ -659,9 +687,6 @@
     "Card/compositions-by-kind-card": {
       "title": "app.compositions.cards.by-kind"
     },
-    "Card/compositions-by-state-card": {
-      "title": "app.compositions.cards.by-state"
-    },
     "Card/compositions-list-card": {
       "title": "app.compositions.cards.list"
     },
@@ -679,7 +704,7 @@
       "buttonConfig.primary.label": "app.compositions.edit.save"
     },
     "Input/compositions-search": {
-      "placeholder": "app.compositions.toolbar.search-placeholder"
+      "placeholder": "app.compositions.toolbar.search-placeholder-live"
     },
     "Listy/composition-incidents": {
       "footer": [
@@ -818,6 +843,16 @@
         "app.compositions.empty.state"
       ]
     },
+    "Paragraph/compositions-filter-count": {
+      "text": [
+        "app.compositions.filter.count"
+      ]
+    },
+    "Paragraph/compositions-more": {
+      "text": [
+        "app.compositions.more.shown"
+      ]
+    },
     "Paragraph/compositions-picker-note": {
       "text": [
         "app.compositions.picker.no-namespace",
@@ -841,15 +876,6 @@
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
     },
-    "PieChart/compositions-by-state": {
-      "legendLabels[0].label": "app.compositions.state.failed",
-      "legendLabels[1].label": "app.compositions.state.degraded",
-      "legendLabels[2].label": "app.compositions.state.drift",
-      "legendLabels[3].label": "app.compositions.state.paused",
-      "legendLabels[4].label": "app.compositions.state.unknown",
-      "legendLabels[5].label": "app.compositions.state.pending",
-      "legendLabels[6].label": "app.compositions.state.healthy"
-    },
     "Result/compositions-empty-state": {
       "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
@@ -871,7 +897,7 @@
     "Table/compositions-table": {
       "columns[0].title": "app.compositions.table.column-name",
       "columns[1].title": "app.compositions.status.title",
-      "columns[2].title": "app.compositions.table.column-type",
+      "columns[2].title": "app.compositions.table.column-kind",
       "columns[3].title": "app.compositions.table.column-namespace",
       "columns[4].title": "app.compositions.table.column-cluster",
       "columns[5].title": "app.compositions.table.column-coverage",
