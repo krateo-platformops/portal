@@ -134,7 +134,7 @@ spec:
       errorKey: crdsError
   {{/* NULL-SAFE. With no ?extras.name — the background prewarm resolves this RESTAction with no */}}
   {{/* route — `.entries[null]` raised "expected a string for object key but got: null" and every */}}
-  {{/* widget on it failed (~670/h on krateo-057). An absent name is found: false. */}}
+  {{/* widget on it failed (~670/h on the demo cluster). An absent name is found: false. */}}
   {{/* INSTALLED is chart identity, the rule the grid's tile uses (portal.marketplaceInstalledDefs, */}}
   {{/* _installed.tpl), not the CompositionDefinition's name: the matched CD's namespace, name and */}}
   {{/* version are what this page shows and Configure opens (UX audit MKT-2). */}}

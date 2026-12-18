@@ -96,6 +96,8 @@ spec:
         icon: '{installedIcon}'
         color: '{installedColor}'
         tooltip: '{installedTooltip}'
+        tooltipKeyField: installedTooltipKey
+        tooltipParamsField: installedTooltipParams
       {{/* Per-tile Install — a VISIBLE footer button (card variant). It NAVIGATES to the install */}}
       {{/* form for THIS row (${name} interpolated from the card's customPayload), where the user */}}
       {{/* reviews the CompositionDefinition (CRD schema, chart pre-filled) and deploys it. */}}
@@ -131,6 +133,6 @@ spec:
           path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, installedTooltipKey, installedTooltipParams, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

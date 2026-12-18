@@ -13,17 +13,24 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: core-provider found objects it did not create
+    titleKey: app.clusters.alert.seed-not-owned-title
+    description: core-provider found objects on this cluster it did not create. Blueprints and Retire are not affected.
+    descriptionKey: app.clusters.alert.seed-not-owned-description
     type: warning
     showIcon: true
   widgetDataTemplate:
     - forPath: type
       expression: '${ .seedAlert.type // "warning" }'
-    - forPath: title
-      expression: '${ if (.seedAlert.title // "") != "" then .seedAlert.title else "Seed ownership" end }'
-    - forPath: description
-      expression: '${ .seedAlert.description // "" }'
-    - forPath: rows
-      expression: '${ .seedAlert.rows // [] }'
+    - forPath: titleKey
+      expression: '${ if (.seedAlert.titleKey // "") != "" then .seedAlert.titleKey else "app.clusters.alert.seed-not-owned-title" end }'
+    - forPath: titleParams
+      expression: '${ .seedAlert.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.seedAlert.descriptionKey // "") != "" then .seedAlert.descriptionKey else "app.clusters.alert.seed-not-owned-description" end }'
+    - forPath: descriptionParams
+      expression: '${ .seedAlert.descriptionParams // {} }'
+    - forPath: rowItems
+      expression: '${ .seedAlert.rowItems // [] }'
     - forPath: details
       expression: '${ .seedAlert.details // "" }'
     - forPath: tag

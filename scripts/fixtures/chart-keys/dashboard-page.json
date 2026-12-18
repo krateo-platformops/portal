@@ -143,7 +143,7 @@
       "app.dashboard.needs.agents-gaps-title",
       "app.dashboard.needs.agents-servers-body",
       "app.dashboard.needs.agents-servers-title",
-      "app.dashboard.needs.agents-unchecked-body",
+      "app.dashboard.needs.agents-unchecked-reason",
       "app.dashboard.needs.agents-unchecked-title",
       "app.dashboard.needs.agents-unread-title",
       "app.dashboard.needs.alerts-firing-body",
@@ -204,6 +204,8 @@
       "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/dashboard-pinned": [
+      "app.dashboard.pinned.unavailable",
+      "app.dashboard.pinned.unavailable-hint",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -346,6 +348,10 @@
     "Button/dashboard-hidden-customize": {
       "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
       "label": "app.dashboard.hidden.customize"
+    },
+    "Button/dashboard-pinned-manage": {
+      "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
+      "label": "app.dashboard.pinned.manage"
     },
     "Button/dashboard-returning-all": {
       "label": "app.dashboard.returning.all-compositions"
