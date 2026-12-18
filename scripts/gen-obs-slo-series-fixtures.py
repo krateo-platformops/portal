@@ -2,7 +2,7 @@
 """Cut the fixtures of scripts/test-obs-slo-series.py from a REAL ClickHouse.
 
 The fixtures are what ClickHouse answers, not what we think it answers: this script starts a throwaway
-ClickHouse (the version krateo-057 runs), creates the three OTel tables the statements read (the exporter's
+ClickHouse (the version the demo cluster runs), creates the three OTel tables the statements read (the exporter's
 columns, the ones the statements use), inserts a day of span metrics, counters and traces that exercise each
 rule, runs every vendored statement in helm/observability-page/files/slo/series/ with the same query
 settings the RESTAction sends (default_format=JSON, output_format_json_quote_denormals=1, param_start,

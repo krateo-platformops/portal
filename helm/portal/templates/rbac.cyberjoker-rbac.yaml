@@ -39,7 +39,7 @@ metadata:
 {{/* minutes, which at HELM_MAX_HISTORY=3 rotated every rollback target out within six. */}}
 {{/* */}}
 {{/* This was diagnosed as the randAlphaNum re-rendering. It was not: release records v36 and v37 */}}
-{{/* on krateo-057 hold BYTE-IDENTICAL manifests, so the lookup guard above was already doing its */}}
+{{/* on the demo cluster hold BYTE-IDENTICAL manifests, so the lookup guard above was already doing its */}}
 {{/* job and the password was stable. The perpetual diff was this field the whole time. */}}
 data:
   password: {{ $password | b64enc | quote }}
@@ -53,7 +53,9 @@ spec:
   displayName: Cyber Joker
   avatarURL: https://i.pravatar.cc/256?img=70
   groups:
-    - devs
+    {{- range $.Values.groups.devs }}
+    - {{ . }}
+    {{- end }}
   passwordRef:
     namespace: {{ .Release.Namespace }}
     name: cyberjoker-password
@@ -83,9 +85,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-template-in-krateo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -110,9 +114,11 @@ roleRef:
   kind: Role
   name: devs-get-any-restaction-in-krateo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{/* NO CLUSTER-SCOPED PERMISSIONS. `devs` carries no ClusterRole and no ClusterRoleBinding (#261).
 
@@ -136,7 +142,7 @@ subjects:
      CRD read stays and still degrades through continueOnError, but it is no longer REQUIRED: the
      not-ready gate now accepts the namespaced jsonschema ConfigMap on its own, which is the source
      `stringSchema` (the Form's preferred input) was always built from, and which exists for every
-     reconciled CompositionDefinition — 55 of 55 on krateo-057.
+     reconciled CompositionDefinition — 55 of 55 on the demo cluster.
 
      The form steps on the ADMIN pages (alert, agent, agents-policy, controller-configure, the
      marketplace install) still read a CRD by name and still need cluster read. That is now a
@@ -183,9 +189,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-compositiondefinitions-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -197,7 +205,7 @@ metadata:
 
   `resources: ['*']` read as "any composition kind in the demo namespace", which was the intent and
   is idiomatic. It over-delivered, because `composition.krateo.io` carries the PLATFORM kinds too:
-  `installers`, `portals`, `snowplows`, `authns`. Probed on krateo-057, a member of `devs` could
+  `installers`, `portals`, `snowplows`, `authns`. Probed on the demo cluster, a member of `devs` could
   create an Installer composition in `demo-system` — and, via the sibling role below, patch it.
 
   Why an allowlist rather than subtracting the platform kinds — both reasons measured by the
@@ -245,9 +253,11 @@ roleRef:
   kind: Role
   name: devs-create-get-list-any-composition-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{/* patch, separately from create/get/list so that Role keeps its name: a developer edits the */}}
 {{/* compositions they created, and the incident page's Apply sends a composition fix as them. */}}
@@ -290,9 +300,11 @@ roleRef:
   kind: Role
   name: devs-patch-any-composition-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -318,9 +330,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-widget-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -346,9 +360,11 @@ roleRef:
   kind: Role
   name: devs-get-list-any-restaction-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -373,9 +389,11 @@ roleRef:
   kind: Role
   name: devs-get-any-configmap-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{- /*
   The audit trail of demo-system, and only demo-system. The /audit page (helm/audit-page) shows a
@@ -409,8 +427,10 @@ roleRef:
   kind: Role
   name: devs-list-auditrecords-in-demo-namespace
 subjects:
+{{- range $.Values.groups.devs }}
 - kind: Group
-  name: devs
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}
 {{- end }}

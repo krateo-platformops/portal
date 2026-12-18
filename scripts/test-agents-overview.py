@@ -287,10 +287,12 @@ def check_chips_and_cards():
         ('Specialists', 2, False, '/agents?group=specialists'), ('All', 9, False, '/agents?group=all')])
     cards = w('Listy', 'agents-cards', out)['dataSource']
     expect(f, 'Needs attention: the agents (by name), then the tool servers', [(c['title'], c['tag'], c['tone'], c['href']) for c in cards],
-           [('broken-agent', 'NotReady', 'bad', f'/agents/{NS}/broken-agent'),
+           [('broken-agent', 'Not ready', 'bad', f'/agents/{NS}/broken-agent'),
             # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1).
             ('nightly-review-agent', 'Awaiting registration', 'wait', f'/agents/{NS}/nightly-review-agent'),
-            ('cujbench-evidence', 'NotAccepted', 'bad', '')])
+            ('cujbench-evidence', 'Not accepted', 'bad', '')])
+    expect(f, 'the tags are catalog messages (a state is words, not a CamelCase code): the key beside the English', [c['tagKey'] for c in cards], ['app.agents.status.not-ready', 'app.agents.card.tag-awaiting', 'app.agents.card.tag-not-accepted'])
+    expect(f, 'the gateway gap in the footer is a key with the code', (cards[1]['footKey'], cards[1]['footParams']['gap']), ('app.agents.gateway.foot', 'unroutedNoAllow'))
     expect(f, 'a tool server card is inert: no page to open', (cards[2]['href'], cards[2]['cta'], cards[2]['kind']), ('', '', 'Tool server'))
     expect(f, 'the gap is named', cards[1]['foot'], 'Gateway: not routed · no Allow rule · owner nightly-review')
     ex = {'group': 'orchestrators'}
@@ -645,7 +647,7 @@ def check_policies_tab():
            [('All', 3, True, '/agents'), ('Healthy', 2, False, '/agents?group=healthy'),
             ('Not healthy', 1, False, '/agents?group=nothealthy'), ('Not attached', 1, False, '/agents?group=notattached')])
     # A policy may target any kind the CRD allows: tools-kagent-tools targets an AgentgatewayBackend, is Accepted
-    # and Attached on krateo-057, and read "not attached: enforces nothing" while every other kind was known.
+    # and Attached on the demo cluster, and read "not attached: enforces nothing" while every other kind was known.
     backend = {'metadata': {'name': 'agentgateway-policies-tools', 'namespace': NS},
                'spec': {'targetRefs': [{'kind': 'AgentgatewayBackend', 'name': 'agentgateway-policies-mcp-tools'}], 'traffic': {'cors': {'allowMethods': ['GET']}}},
                'status': {'ancestors': [{'conditions': [{'type': 'Attached', 'status': 'True'}]}]}}

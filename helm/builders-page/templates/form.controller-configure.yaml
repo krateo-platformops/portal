@@ -14,7 +14,7 @@
 {{/* string — none goes to /jq at all: */}}
 {{/*  - the Secret: name and key from their fields, stringData {(<key field>): <value field>}; */}}
 {{/*  - the Configuration: its name; its spec as { <field>: .json.<field>, … } over the fields it */}}
-{{/*    shows (none, on every 057 kind); then each first-scheme reference field set on its own — */}}
+{{/*    shows (none, on every demo-cluster kind); then each first-scheme reference field set on its own — */}}
 {{/*    spec.authentication.<scheme>.<ref>.name and .key from the Secret's fields, .namespace */}}
 {{/*    the install's — so the reference follows whatever name and key were typed. */}}
 {{/* No reviewBeforeSubmit and no draftActionId. No success or error message either: a set of */}}

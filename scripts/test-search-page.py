@@ -137,6 +137,11 @@ def main():
           [(dev[t]['subtitle'], dev[t]['subtitleKey'], dev[t]['subtitleParams']) for t in ('pay-edge', 'payments-api latency above SLO')],
           [('Cluster · krateo-clusters · Not available to you', 'app.search.hit.no-access', {'kind': 'cluster', 'place': 'krateo-clusters'}),
            ('Incident · krateo-system · Not available to you', 'app.search.hit.no-access', {'kind': 'incident', 'place': 'krateo-system'})])
+    sick = dict(comp, name='payments-bad', conditions=[{'type': 'Ready', 'status': 'False', 'reason': 'Unavailable'}])
+    sh = hits(dict(base, comps=[comp, sick], **tenant))
+    check('a composition that is not ready names its state by catalog key, not as an English parameter value',
+          [(sh[t]['subtitleKey'], sh[t]['subtitleParams']) for t in ('payments-db', 'payments-bad')],
+          [('app.search.hit.composition', {'place': 'shop'}), ('app.search.hit.composition-failed', {'place': 'shop'})])
     nobody = hits(dict(base))
     check('a caller with no gate answered (a refused or failed read) gets no link at all', [h['link'] for h in nobody.values()], [''] * 5)
     check('an installed blueprint is gated by the Blueprints page, not the Marketplace',

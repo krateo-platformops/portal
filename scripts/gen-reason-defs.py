@@ -108,13 +108,17 @@ import urllib.request
 # the NotRendered action and clearance detail. Text only: diffed against 2.13.171, ready-reasons.json is identical and no row, verdict, class or sinceVersion changed.
 # Then moved to the release tag 2.13.173. 2.13.173 rewords the CompositionDefinition ChartImagesRecorded meanings (Recorded, TooManyImages) to say the images are rendered with the cluster's served API versions.
 # Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
-CORE_PROVIDER_REF = '2.13.173'
+# Then moved to the release tag 2.13.176 (4fcd92bf), which carries the `action` of the KubernetesTarget table. No new reason row against 0c6bd78d: review what the regenerated maps change.
+# Then moved to the release tag 2.13.178 (47de8ed8): three ReconcileError/backoff texts reworded without "pass" (Synced=False ReconcileError, its deferred variant, and the CompositionDefinition one), and one new CompositionDefinition row, Ready=False CompositionCRDTooLarge (failed). Review what the regenerated maps change.
+CORE_PROVIDER_REF = '2.13.178'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-COMPOSITION, CD = 'ready-reasons', 'cd-ready-reasons'
-TABLES = (COMPOSITION, CD)
+COMPOSITION, CD, CLUSTER = 'ready-reasons', 'cd-ready-reasons', 'kubernetestarget-reasons'
+TABLES = (COMPOSITION, CD, CLUSTER)
+# The kind each table is about, as the shared catalog keys spell it.
+KINDS = {COMPOSITION: 'composition', CD: 'blueprint', CLUSTER: 'cluster'}
 KNOWN_SCHEMA_VERSIONS = (1,)
 VERDICTS = ('healthy', 'converging', 'failed', 'unevaluated')
 STATUSES = ('True', 'False', 'Unknown')
@@ -143,43 +147,43 @@ PILL_LABELS = {
 # reason that is not one, so a reason core-provider adds or reclassifies is decided here before it
 # reaches the page. A failed Ready reason the JSON does not list (a core-provider newer than the pin)
 # is titled CD_FAILED_TITLE_GENERIC, with no action.
-CD_FAILED_TITLE_GENERIC = "This blueprint can't be offered"
+CD_FAILED_TITLE_GENERIC = "This blueprint can’t be offered"
 CD_FAILED_TITLES = {
-    'Unavailable': "This blueprint can't be offered: its chart or its controller is temporarily not available",
-    'RemoteChartUnreachable': "This blueprint can't be offered: the remote cluster can't reach its chart",
-    'SchemaDefaultContradiction': "This blueprint can't be offered: a default in its chart's values schema is not valid",
-    'ValuesSchemaMissing': "This blueprint can't be offered: its chart has no values schema",
-    'DerivedNameTooLong': "This blueprint can't be offered: a name derived from it is too long",
-    'CreateWithheldByPolicy': "This blueprint can't be offered: its management policy doesn't allow creating it",
+    'Unavailable': "This blueprint can’t be offered: its chart or its controller is temporarily not available",
+    'RemoteChartUnreachable': "This blueprint can’t be offered: the remote cluster can’t reach its chart",
+    'SchemaDefaultContradiction': "This blueprint can’t be offered: a default in its chart’s values schema is not valid",
+    'ValuesSchemaMissing': "This blueprint can’t be offered: its chart has no values schema",
+    'DerivedNameTooLong': "This blueprint can’t be offered: a name derived from it is too long",
+    'CreateWithheldByPolicy': "This blueprint can’t be offered: its management policy doesn’t allow creating it",
     # From core-provider #816 (978c0288).
-    'ChartDigestMismatch': "This blueprint can't be offered: the chart the registry returned doesn't match its approved digest",
-    'ChartVersionMismatch': "This blueprint can't be offered: its chart version and digest name different builds",
+    'ChartDigestMismatch': "This blueprint can’t be offered: the chart the registry returned doesn’t match its approved digest",
+    'ChartVersionMismatch': "This blueprint can’t be offered: its chart version and digest name different builds",
     # From core-provider #834 (af376af3): the permanent causes Unavailable used to carry.
-    'ChartUnreadable': "This blueprint can't be offered: its chart can't be read (access refused, not found, or not a valid chart)",
-    'ScaledToZeroUndeclared': "This blueprint can't be offered: its controller has no running copies, and the blueprint isn't set to scale to zero (spec.controller.scaleToZero)",
-    'ControllerRolloutFailed': "This blueprint can't be offered: its controller's rollout gave up",
-    'ControllerNotRunning': "This blueprint can't be offered: its controller has stopped running",
-    'ServedVersionRefused': "This blueprint can't be offered: its new version can't be added: the versions still in use would make its resource definition too large for the cluster",
+    'ChartUnreadable': "This blueprint can’t be offered: its chart can’t be read (access refused, not found, or not a valid chart)",
+    'ScaledToZeroUndeclared': "This blueprint can’t be offered: its controller has no running copies, and the blueprint isn’t set to scale to zero (spec.controller.scaleToZero)",
+    # From core-provider 2.13.178: the generated CRD would exceed the store's request limit.
+    'CompositionCRDTooLarge': "This blueprint can’t be offered: its generated CRD is too large to store",
+    'ControllerRolloutFailed': "This blueprint can’t be offered: its controller’s rollout gave up",
+    'ControllerNotRunning': "This blueprint can’t be offered: its controller has stopped running",
+    'ServedVersionRefused': "This blueprint can’t be offered: its new version can’t be added: the versions still in use would make its resource definition too large for the cluster",
     # From core-provider 2.13.164: a pinned digest no controller can enforce; the two policy strings provider-runtime could not parse. Their titles do not say "can't be offered": a management policy that does not parse leaves the reconciler observing only, and an invalid deletion policy fails Ready on a definition that is still serving (cd-ready-reasons.json cases).
     # Two causes (cd-ready-reasons.json): the OWNER of a controller, whose controller does not announce chart-digest (it is stopped), and a FOLLOWER
     # sharing an older owner's controller, whose pin differs from the owner's or whose owner is unpinned (the shared controller keeps running and may
     # well enforce pins). The title claims only what both share; the action, core-provider's, says which.
-    'ChartDigestNotEnforceable': "This blueprint can't be offered: its chart pin can't be enforced",
-    'ManagementPolicyInvalid': "Changes to this blueprint aren't applied: its management policy can't be read",
-    'DeletionPolicyInvalid': "This blueprint's deletion policy is not valid",
+    'ChartDigestNotEnforceable': "This blueprint can’t be offered: its chart pin can’t be enforced",
+    'ManagementPolicyInvalid': "Changes to this blueprint aren’t applied: its management policy can’t be read",
+    'DeletionPolicyInvalid': "This blueprint’s deletion policy is not valid",
     # Ready=False while the blueprint is being DELETED, so it is not "offered" at all.
-    'TeardownAwaitingDecision': "This blueprint can't be removed: its remote cluster can't be reached",
+    'TeardownAwaitingDecision': "This blueprint can’t be removed: its remote cluster can’t be reached",
 }
 
 READY_TPL = os.path.join('helm', 'portal', 'templates', '_ready-reasons.tpl')
 CD_TPL = os.path.join('helm', 'portal', 'templates', '_cd-ready-reasons.tpl')
 ACTIONS_TPL = os.path.join('helm', 'portal', 'templates', '_reason-actions.tpl')
-KEYS_TPL = os.path.join('helm', 'portal', 'templates', '_reason-next-step-keys.tpl')
 # The page charts that include a generated define, each with the COPIED FROM copy it needs. A copy
 # found by its header alone (copies_of) is also rewritten; one named here is written when missing.
 COPIES = {
     ACTIONS_TPL: [os.path.join('helm', c, 'templates', '_reason-actions.tpl') for c in ('blueprints-page', 'compositions-page', 'dashboard-page')],
-    KEYS_TPL: [os.path.join('helm', 'compositions-page', 'templates', '_reason-next-step-keys.tpl')],
 }
 READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
@@ -194,8 +198,32 @@ _spec.loader.exec_module(copied_helpers)
 
 # ---- reading the JSON -----------------------------------------------------------------------------
 
+def validate_cluster(doc, name):
+    """The KubernetesTarget table: rows are {type, status, reason, connectionStatus, meaning, sinceVersion} and, once core-provider words
+    it, `action` (the step a person takes: the same field, with the same authority, as the other two tables)."""
+    if not isinstance(doc, dict) or doc.get('schemaVersion') not in KNOWN_SCHEMA_VERSIONS or doc.get('table') != name:
+        raise ValueError(f'{name}.json: not a table this generator knows (schemaVersion {doc.get("schemaVersion") if isinstance(doc, dict) else None!r}, table {doc.get("table") if isinstance(doc, dict) else None!r})')
+    rows = doc.get('reasons')
+    if not isinstance(rows, list) or not rows:
+        raise ValueError(f'{name}.json: no reasons (a table that lists nothing must not pass)')
+    seen = set()
+    for e in rows:
+        key = (e.get('type'), e.get('status'), e.get('reason'))
+        where = f'{name}.json {key[0]}/{key[1]}/{key[2]}'
+        if not isinstance(key[0], str) or key[1] not in STATUSES or not isinstance(key[2], str):
+            raise ValueError(f'{where}: no type, a status that is not True, False or Unknown, or no reason')
+        if key in seen:
+            raise ValueError(f'{where}: listed twice')
+        seen.add(key)
+        if not isinstance(e.get('action', ''), str):
+            raise ValueError(f'{where}: action is not a string')
+    return doc
+
+
 def validate(doc, name):
     """The table as read, or ValueError: a table this cannot read must not be generated from."""
+    if name == CLUSTER:
+        return validate_cluster(doc, name)
     if not isinstance(doc, dict):
         raise ValueError(f'{name}.json: not a JSON object')
     if doc.get('schemaVersion') not in KNOWN_SCHEMA_VERSIONS:
@@ -347,28 +375,85 @@ def kebab(part):
     return re.sub(r'[^a-z0-9]+', '-', part.lower()).strip('-')
 
 
-def next_step_key(condition, status, reason):
-    """The catalog key of a composition's next step for one (condition type, status, reason): the SHARED key app.shared.reason-composition.<type>-<status>-<reason>, each part
-    lowercase kebab, the one sentence the frontend catalog already carries for it (one source for one sentence).
-
-    The same reason code means different things under different conditions (Available, ReconcileSuccess, ScaledToZero appear on several), so the key names all three.
-    core-provider's English `action` stays the fallback for a code the catalog lacks (an unlisted code has no key)."""
-    return f'app.shared.reason-composition.{kebab(condition)}-{kebab(status)}-{kebab(reason)}'
+KEY_PATTERN = re.compile(r'^app\.shared\.reason-(composition|blueprint|cluster)\.[a-z0-9]+(-[a-z0-9]+)*$')
 
 
-def reason_actions(doc):
-    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries). keyed: a listed step with an action also carries its catalog `key`."""
+def reason_key(kind, ctype, status, reason):
+    """THE SHARED CATALOG KEY of one reason row: app.shared.reason-<kind>.<type>-<status>-<reason>, each part lowercase kebab (a reasonFrom
+    entry, which names no reason of its own, spells it `from`). Four dot segments in the catalog's own rule (app.<area>.<component>.<purpose>)."""
+    return f'app.shared.reason-{kind}.{kebab(ctype)}-{kebab(status)}-{kebab(reason) if reason else "from"}'
+
+
+def title_key(reason):
+    """THE SHARED CATALOG KEY of a failed CompositionDefinition reason's Alert title: its action's key (reason_key) with -title, so the title and the
+    action of one reason sit side by side in the catalog (released in 1.8.220, keys-requests/52; the earlier app.shared.reason-blueprint-title.*
+    family of 1.8.218 stays in the catalog for the released charts that name it, and this portal no longer does)."""
+    return reason_key('blueprint', 'Ready', 'False', reason) + '-title'
+
+
+# The key of CD_FAILED_TITLE_GENERIC, the title of a failed reason the table does not list.
+CD_FAILED_TITLE_GENERIC_KEY = 'app.shared.reason-blueprint.ready-false-unlisted-title'
+
+
+def row_condition(e):
+    return e.get('condition') or e.get('type')
+
+
+def reason_actions(doc, kind=None):
+    """({condition: {status: {reason: step}}}, {condition: {status: step}} for the reasonFrom entries). With `kind`, a step that has an action
+    carries its shared catalog key (actionKey) beside it, so a page renders key + fallback."""
     listed, fallback = {}, {}
     for e in doc['reasons']:
         step = {'action': e.get('action', '')}
+        if kind and step['action']:
+            step['actionKey'] = reason_key(kind, row_condition(e), e['status'], e.get('reason'))
         for k in ('control', 'annotation', 'actors'):
             if e.get(k) is not None:
                 step[k] = e[k]
-        if e['reason'] is None:
-            fallback.setdefault(e['condition'], {})[e['status']] = step
+        if e.get('reason') is None:
+            fallback.setdefault(row_condition(e), {})[e['status']] = step
         else:
-            listed.setdefault(e['condition'], {}).setdefault(e['status'], {})[e['reason']] = step
+            listed.setdefault(row_condition(e), {}).setdefault(e['status'], {})[e['reason']] = step
     return listed, fallback
+
+
+def shared_catalog(tables):
+    """{key: EN action} for every row that has an action, from core-provider's own text, and the list of keys that collide (it must be empty)."""
+    en, collisions = {}, []
+    for name in TABLES:
+        for e in tables[name]['reasons']:
+            if not e.get('action'):
+                continue
+            key = reason_key(KINDS[name], row_condition(e), e['status'], e.get('reason'))
+            if key in en:
+                collisions.append(key)
+            en[key] = e['action']
+    for reason, title in CD_FAILED_TITLES.items():  # a title for a reason core-provider does not list as failed is refused by cd_failed_titles, which every render runs
+        key = title_key(reason)
+        if key in en:
+            collisions.append(key)
+        en[key] = title
+    en[CD_FAILED_TITLE_GENERIC_KEY] = CD_FAILED_TITLE_GENERIC
+    return en, collisions
+
+
+IT_DRAFTS = os.path.join('scripts', 'fixtures', 'reason-actions.it-draft.json')
+EN_JSON = os.path.join('scripts', 'generated', 'shared-reasons.en.json')
+IT_JSON = os.path.join('scripts', 'generated', 'shared-reasons.it.json')
+
+
+def italian_drafts(root, en):
+    """({key: Italian draft}, [keys whose English has no draft]). The drafts are keyed by core-provider's English text, so a row whose text
+    core-provider changes loses its draft until it is translated again, and is listed (never shown a stale translation)."""
+    drafts = json.loads(read(os.path.join(root, IT_DRAFTS)))
+    it, missing = {}, []
+    for key, text in sorted(en.items()):
+        plain = text.replace('\u2019', "'")  # the drafts are keyed by the straight-apostrophe spelling of the English
+        if plain in drafts:
+            it[key] = drafts[plain]
+        else:
+            missing.append(key)
+    return it, missing
 
 
 ACTIONS_HEADER = """{{/*
@@ -378,20 +463,24 @@ ACTIONS_HEADER = """{{/*
   (the ready-reasons workflow) fails when this file is not what it would write.
 
   What a person does about a condition's reason, as core-provider words it. compositionReasonAction
-  and cdReasonAction: input a condition ({type, status, reason}); output {action, control?,
+  and cdReasonAction (and clusterReasonAction, from the KubernetesTarget table): input a condition ({type, status, reason}); output {action, actionKey?, control?,
   annotation?, actors?}, or null for a condition, status and reason the table does not list. action is
   the sentence for the screen ("" when there is nothing to do); control the on-screen label of the
   portal control that does the step; annotation {name, op, value?} the annotation it changes, for
-  Details and never in the sentence; actors who must act (you, admin, maintainers). These are the
+  Details and never in the sentence; actors who must act (you, admin, maintainers); actionKey, when
+  there is an action, the shared catalog key of its sentence (reason_key in the script:
+  app.shared.reason-<kind>.<type>-<status>-<reason>, each part lowercase kebab), so a page renders
+  key + fallback and the sentence is the catalog's, core-provider's English the source. These are the
   entry's top-level fields, which core-provider declares authoritative for on-screen text. A
   reasonFrom entry (a composition's ApiResolved=False, whose reasons are authn's own) is the fallback
   for its condition and status only, when no listed reason matches.
 
   cdReadyFailedAlert (portal#542): input a CompositionDefinition's status.conditions (array or null);
-  output the blueprint page's error Alert {title, action, reason, message} when Ready is False with a
+  output the blueprint page's error Alert {title, titleKey, action, actionKey, reason, message} when Ready is False with a
   reason whose verdict is failed, else null. title is the portal's (CD_FAILED_TITLES in the script; a
-  failed reason the table does not list reads the generic title, with action ""); action is the
-  entry's; reason and message are the condition's own. A listed Ready=False reason without a title is
+  failed reason the table does not list reads the generic title, with action "") and titleKey its shared catalog key (title_key in the script, the action's
+  key with -title; the generic title has its own), so the Alert renders key + fallback; action is the
+  entry's, and actionKey its shared catalog key ("" when there is no action); reason and message are the condition's own. A listed Ready=False reason without a title is
   not failed (Creating, Deleting converge), and the script refuses a failed one without a title, so
   "listed and untitled" means "not failed". Ready absent, not False, or with no reason (a
   core-provider older than the reason): null, never a guess. A paused definition is the caller's to
@@ -407,43 +496,22 @@ ACTIONS_HEADER = """{{/*
 
 def actions_tpl(tables):
     defs = []
-    for prefix, name in (('composition', COMPOSITION), ('cd', CD)):
-        listed, fallback = reason_actions(tables[name])
+    for prefix, name in (('composition', COMPOSITION), ('cd', CD), ('cluster', CLUSTER)):
+        listed, fallback = reason_actions(tables[name], KINDS[name])
         defs.append(f'def {prefix}ReasonActions: {jq(listed)};')
         defs.append(f'def {prefix}ReasonActionFrom: {jq(fallback)};')
         defs.append(f'def {prefix}ReasonAction: . as $c | {prefix}ReasonActions[$c.type // ""][$c.status // ""]'
                     f'[$c.reason // ""] // {prefix}ReasonActionFrom[$c.type // ""][$c.status // ""];')
     defs.append(f'def cdReadyFailedTitles: {jq(cd_failed_titles(tables[CD]))};')
+    defs.append(f'def cdReadyFailedTitleKeys: {jq({r: title_key(r) for r in cd_failed_titles(tables[CD])})};')
     defs.append('def cdReadyFailedAlert: ([ (. // [])[]? | objects | select(.type == "Ready") ][0] // {}) as $r '
                 '| ($r.reason // "") as $why '
                 '| if $r.status != "False" or $why == "" '
                 'or ((cdReasonActions.Ready.False[$why] // null) != null and (cdReadyFailedTitles[$why] // null) == null) then null '
-                f'else {{title: (cdReadyFailedTitles[$why] // {jq(CD_FAILED_TITLE_GENERIC)}), '
-                'action: ((cdReasonActions.Ready.False[$why] // {}).action // ""), reason: $why, message: ($r.message // "")} end;')
+                f'else {{title: (cdReadyFailedTitles[$why] // {jq(CD_FAILED_TITLE_GENERIC)}), titleKey: (cdReadyFailedTitleKeys[$why] // {jq(CD_FAILED_TITLE_GENERIC_KEY)}), '
+                'action: ((cdReasonActions.Ready.False[$why] // {}).action // ""), actionKey: ((cdReasonActions.Ready.False[$why] // {}).actionKey // ""), reason: $why, message: ($r.message // "")} end;')
     return ACTIONS_HEADER + '{{- define "portal.reasonActionsDefs" -}}\n' + ' '.join(defs) + '\n{{- end -}}\n'
 
-
-KEYS_HEADER = """{{/*
-  portal.nextStepKeysDefs — GENERATED by scripts/gen-reason-defs.py from core-provider's docs/ready-reasons.json at the ref pinned there. Do not edit: change the pin and run the script.
-
-  compositionNextStepKey: input a condition ({type, status, reason}); output the catalog key of its next step (app.shared.reason-composition.<type>-<status>-<reason>, lowercase kebab) or null
-  for a condition, status and reason the table does not list with an action. The sentence itself is the catalog's, in the viewer's language; core-provider's English
-  (compositionReasonAction.action) is the fallback only for a code with no key. The same reason code means different things under different conditions, so the key names all three.
-  Only the compositions page includes it: the keys belong to its catalog area. Defs only, on ONE line with no single quote, no `#` and no template delimiter.
-*/}}
-"""
-
-
-def keys_tpl(tables):
-    keys = {}
-    for e in tables[COMPOSITION]['reasons']:
-        if e['reason'] is not None and e.get('action', ''):
-            keys.setdefault(e['condition'], {}).setdefault(e['status'], {})[e['reason']] = next_step_key(e['condition'], e['status'], e['reason'])
-    d = f'def compositionNextStepKey: . as $c | {jq(keys)}[$c.type // ""][$c.status // ""][$c.reason // ""] // null;'
-    return KEYS_HEADER + '{{- define "portal.nextStepKeysDefs" -}}\n' + d + '\n{{- end -}}\n'
-
-
-# ---- the files ------------------------------------------------------------------------------------
 
 def read(path):
     with open(path, encoding='utf-8') as fh:
@@ -459,7 +527,7 @@ def replace_span(text, span, new, where):
 
 def copy_header(source_rel):
     name = source_rel.split(os.sep)[-1]
-    define = {READY_TPL: 'portal.readyReasonDefs', CD_TPL: 'portal.cdReadyDefs', ACTIONS_TPL: 'portal.reasonActionsDefs', KEYS_TPL: 'portal.nextStepKeysDefs'}[source_rel]
+    define = {READY_TPL: 'portal.readyReasonDefs', CD_TPL: 'portal.cdReadyDefs', ACTIONS_TPL: 'portal.reasonActionsDefs'}[source_rel]
     return (f'{{{{/* COPIED FROM helm/portal/templates/{name} so this chart can include {define} (a define lives in '
             'the chart that declares it). scripts/test-copied-helpers.py keeps it byte-identical. */}}\n')
 
@@ -487,13 +555,18 @@ def render(root, tables):
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
                              f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
-        KEYS_TPL: keys_tpl(tables),
     }
     out = {}
     for rel, content in sources.items():
         out[os.path.join(root, rel)] = content
         for path, header in copies_of(root, rel).items():
             out[path] = header + content
+    en, _collisions = shared_catalog(tables)
+    it, _missing = italian_drafts(root, en)
+    # The CATALOG spells an apostrophe typographically (the Italian catalog does, and in ICU a straight one is the quote character); the defs' `action` fallback stays
+    # as core-provider wrote it.
+    out[os.path.join(root, EN_JSON)] = json.dumps({k: v.replace("'", '\u2019') for k, v in en.items()}, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
+    out[os.path.join(root, IT_JSON)] = json.dumps(it, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
     return out
 
 
@@ -507,6 +580,15 @@ def check(root, tables):
             out.append((rel, list(difflib.unified_diff(have.splitlines(), want.splitlines(), rel, f'{rel} (generated)',
                                                        lineterm='', n=0))[2:14]))
     out = [(rel, [l if len(l) <= 240 else l[:240] + ' ...' for l in lines]) for rel, lines in out]
+    en, collisions = shared_catalog(tables)
+    if collisions:
+        out.append(('shared reason keys', [f'two rows spell the same key: {", ".join(sorted(set(collisions)))}']))
+    bad = [k for k in en if not KEY_PATTERN.match(k)]
+    if bad:
+        out.append(('shared reason keys', [f'not in the catalog\'s spelling: {", ".join(sorted(bad))}']))
+    _it, missing = italian_drafts(root, en)
+    if missing:
+        out.append((IT_DRAFTS, [f'no Italian draft for the current English of {len(missing)} key(s): ' + ', '.join(missing[:6]) + (' ...' if len(missing) > 6 else '')]))
     return out
 
 
@@ -518,7 +600,10 @@ def controls(root, tables):
 
     def scratch(tmp):
         shutil.copytree(os.path.join(root, 'helm'), os.path.join(tmp, 'helm'))
+        os.makedirs(os.path.join(tmp, 'scripts', 'fixtures'))
+        shutil.copy(os.path.join(root, IT_DRAFTS), os.path.join(tmp, IT_DRAFTS))
         for path, content in render(tmp, tables).items():
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w', encoding='utf-8') as fh:
                 fh.write(content)
 
@@ -623,6 +708,7 @@ def main():
             return 0
         for path, content in render(REPO, tables).items():
             if not os.path.isfile(path) or read(path) != content:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, 'w', encoding='utf-8') as fh:
                     fh.write(content)
                 print(f'wrote {os.path.relpath(path, REPO)}')

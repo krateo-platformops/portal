@@ -143,7 +143,7 @@ def main():
     tags = {r['name']: r['tag'] for r in jq(expr, staged)}
     check('filtered: the stage is the tag', (tags['blueprint-b'], tags['blueprint-f']), ('Stage 2 · 2 tenants', 'Stage 1 · Admins only'))
     plain = {r['name']: r['tag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
-    check('not filtered: an ordinary blueprint carries no tag (audit #81)', (plain['blueprint-a'], plain['blueprint-f']), ('', ''))
+    check('not filtered: an added blueprint with no record reads Needs onboarding (ONB-2), a platform one no tag (audit #81)', (plain['blueprint-a'], plain['blueprint-f']), ('Needs onboarding', ''))
     unknown = {r['name']: r['tag'] for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
     check('filtered but no stage known: an ordinary blueprint still carries no tag', unknown['blueprint-b'], '')
 
