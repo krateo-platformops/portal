@@ -1,0 +1,32 @@
+{{/* "Ask Agentiko to diagnose" inside the diagnosis (design rule A4 allows a purpose beside what the button is about): a real button where the diagnosis used to say, in words,
+     "Ask Agentiko to diagnose it." With Agentiko off the Button draws itself locked (intent: agentiko), so the
+     sentence is never false. Same seed as the header's button (cluster-detail `.askHref`, built server-side and
+     @uri-encoded); falls back to /clusters, never a 404, when it is empty. Mounted only when `.diagnosis.actions.ask`. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-diagnosis-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko to diagnose
+    labelKey: app.clusters.diagnosis.ask-agentiko
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /clusters
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/clusters" end) } ] } }'
+  resourcesRefs:
+    items: []

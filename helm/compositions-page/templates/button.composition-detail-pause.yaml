@@ -51,8 +51,8 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "Resume" else "Pause" end }'
+    - forPath: labelKey
+      expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.menu.resume" else "app.compositions.menu.pause" end }'
     - forPath: icon
       expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "fa-play" else "fa-pause" end }'
     - forPath: actions

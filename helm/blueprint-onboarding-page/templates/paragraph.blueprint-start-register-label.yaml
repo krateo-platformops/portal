@@ -1,0 +1,16 @@
+{{/* Above the paste-a-URL form on the start state (ONB-2): the second path. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-register-label
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    text: Or register a chart that is not installed
+    textKey: app.blueprint-onboarding.start.register-title
+    variant: eyebrow
+  resourcesRefs:
+    items: []

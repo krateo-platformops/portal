@@ -158,12 +158,12 @@ def check_state_chips():
 def check_stats_and_empty():
     f = []
     out = resolve({})
-    rows = [(t['title'], t['value'], t['detail'], t['tone']) for t in w('Listy', 'compositions-stats', out)['dataSource']]
+    rows = [(t['title'], t['value'], t['detail'], t['tone']) for t in out['stats']]
     expect(f, 'the figures, as drawn (words for people: no Kubernetes condition names such as Synced=False or ReconcilePaused)', rows, [('Not ready', '2', 'of 25', 'failed'), ('Degraded', '1', 'workload or chart unhealthy', 'degraded'),
                                               ('Drift', '1', 'Not in sync with its chart', 'drift'), ('Paused', '1', 'Paused by an administrator', 'paused'),
                                               ('Ready', '18', '2 kinds', 'healthy')])
     expect(f, 'a tile names its title key and, where the caption is a fixed phrase, its detail key; composed captions have none',
-           [(t['titleKey'], t.get('detailKey')) for t in w('Listy', 'compositions-stats', out)['dataSource']],
+           [(t['titleKey'], t.get('detailKey')) for t in out['stats']],
            [('app.compositions.state.failed', 'app.compositions.stats.detail-of'), ('app.compositions.state.degraded', 'app.compositions.stats.detail-degraded'),
             ('app.compositions.state.drift', 'app.compositions.stats.detail-drift'), ('app.compositions.state.paused', 'app.compositions.stats.detail-paused'), ('app.compositions.state.healthy', 'app.compositions.stats.detail-kinds')])
     expect(f, 'every state chip names its key beside its English label',
@@ -172,10 +172,7 @@ def check_stats_and_empty():
     expect(f, 'the scope chips name theirs',
            [(c['label'], c['labelKey']) for c in w('Listy', 'compositions-scope-chips', out, {})['dataSource']],
            [('My workloads', 'app.compositions.scope.chip-workloads'), ('Platform', 'app.compositions.scope.chip-platform'), ('Everything', 'app.compositions.scope.chip-all')])
-    tpl = w('Listy', 'compositions-stats', out)['itemTemplate']
     cmap = w('Listy', 'compositions-cards', out)['itemTemplate']['color']['map']
-    expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
-           ({'value': '{color}'}, '{highlight}'))
     look = lambda o: [(t['title'], t['color'], t['highlight']) for t in o['stats']]
     expect(f, 'above 0, each Needs-attention figure wears its state\'s card colour, highlighted; Ready neutral', look(out),
            [('Not ready', cmap['failed'], True), ('Degraded', cmap['degraded'], True), ('Drift', cmap['drift'], True),
@@ -210,9 +207,9 @@ def check_stats_and_empty():
     expect(f, 'none in the scope: header, scope, then one empty state; no figures, no list, no charts', items(w('Flex', 'page-compositions', none)),
            ['compositions-page-header', 'compositions-toolbar', 'compositions-empty-state', 'compositions-empty-actions'])
     expect(f, 'some in the scope, all quiet: the figures and the row stay', items(w('Flex', 'page-compositions', resolve({}, quiet)))[2:],
-           ['compositions-stats', 'compositions-main'])
+           ['compositions-main'])
     expect(f, 'a failed read is not "no compositions": the warning in the list card stays', items(w('Flex', 'page-compositions', resolve({}, [], err={'message': 'forbidden'})))[2:],
-           ['compositions-stats', 'compositions-main'])
+           ['compositions-main'])
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['textKey'], empty['textParams']['cause'], empty['type']),
@@ -221,6 +218,36 @@ def check_stats_and_empty():
            {('', 'could not be read', 'orange', True)})
     expect(f, 'nothing read: no slice, no kind', (out['byState'], out['byKind']), ([], []))
     return f
+
+
+def check_filter_count_and_kind():
+    f = []
+    out = resolve({'status': 'all', 'q': 'web'})
+    page = items(w('Flex', 'page-compositions', out, {'status': 'all', 'q': 'web'}))
+    expect(f, 'a filter applied: the match count is drawn under the chips', 'compositions-filter-count' in page, True)
+    everything = resolve({'status': 'all'})
+    expect(f, 'an explicit All chip narrows nothing: matched equals the total, so no match count ("7 of 7 match" says nothing)',
+           (everything['matched'] == everything['counts']['all'], 'compositions-filter-count' in items(w('Flex', 'page-compositions', everything, {'status': 'all'}))), (True, False))
+    expect(f, 'a narrowing filter: matched is fewer than the total, and the count is drawn', (out['matched'] < out['counts']['all'], 'compositions-filter-count' in page), (True, True))
+    expect(f, 'no filter: no match count', 'compositions-filter-count' in items(w('Flex', 'page-compositions', resolve({}))), False)
+    expect(f, 'a failed read is not counted', 'compositions-filter-count' in items(w('Flex', 'page-compositions', resolve({'q': 'x'}, [], err={'message': 'forbidden'}))), False)
+    cnt = w('Paragraph', 'compositions-filter-count', out)
+    expect(f, 'the count is a catalog message with matched over the scope', (cnt['textKey'], cnt['textParams']), ('app.compositions.filter.count', {'matched': out['matched'], 'total': out['counts']['all']}))
+    expect(f, 'one noun: the table column says Kind', [(c['title'], c['titleKey']) for c in w('Table', 'compositions-table', out)['columns'] if c['valueKey'] == 'kind'],
+           [('Kind', 'app.compositions.table.column-kind')])
+    gone = []
+    for k, n in (('Listy', 'compositions-stats'), ('PieChart', 'compositions-by-state'), ('Card', 'compositions-by-state-card')):
+        try:
+            w(k, n, out)
+            gone.append(n)
+        except LookupError:
+            pass
+    expect(f, 'the tiles and the donut are gone: the state chips are the one control', gone, [])
+    return f
+
+
+def items_by_name(out):
+    return {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
 
 
 def check_cards():
@@ -251,8 +278,12 @@ def check_cards():
     many = WORK + [comp(f'down-{i:02d}', 'WebApp', ready='False', reason='Unavailable') for i in range(50)]
     out = resolve({}, many)
     expect(f, 'past 48: the first 48, and a line for the rest',
-           (len(out['rows']), out['more'], items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-more', out)['text']),
-           (48, 6, ['compositions-state-chips', 'compositions-cards', 'compositions-more'], '48 of 54 shown here. Full list has all 54.'))
+           (len(out['rows']), out['more'], items(w('Card', 'compositions-list-card', out)), w('Paragraph', 'compositions-more', out)['textParams'], items(w('Flex', 'compositions-more-row', out))),
+           (48, 6, ['compositions-state-chips', 'compositions-cards', 'compositions-more-row'], {'shown': 48, 'total': 54}, ['compositions-more', 'compositions-more-link']))
+    link = lambda o, ex=None: w('Button', 'compositions-more-link', o, ex)['actions']['navigate'][0]['path']  # noqa: E731
+    expect(f, '"48 of N shown" links to the Full list of the same filters (the active state chip\'s route, table view set)',
+           (link(out), link(resolve({'status': 'failed', 'scope': 'all'}, many)), link(resolve({'status': 'failed', 'scope': 'all', 'view': 'table'}, many))),
+           ('/compositions?view=table', '/compositions?scope=all&status=failed&view=table', '/compositions?scope=all&status=failed&view=table'))
     return f
 
 
@@ -260,8 +291,6 @@ def check_charts():
     f = []
     ex = {'projects': 'team-a'}
     out = resolve(ex)
-    expect(f, 'by state: a slice per state that has any, triage order', [(s['state'], s['count']) for s in w('PieChart', 'compositions-by-state', out)['data']],
-           [('Not ready', 2), ('Degraded', 1), ('Drift', 1), ('Paused', 1), ('Unknown', 1), ('Pending', 1), ('Ready', 18)])
     kinds = w('Listy', 'compositions-by-kind', out)['dataSource']
     expect(f, 'by kind: largest first, the attention count, a row narrows to the kind in every state',
            [(k['name'], k['count'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
@@ -286,9 +315,9 @@ def check_charts():
            [('cache', cmap['drift']), ('orders', cmap['failed'])])
     expect(f, 'the dot\'s colour comes from the row', longest['itemTemplate']['color']['value'], '{tone}')
     expect(f, 'the side shows it while there are any', items(w('Flex', 'compositions-side', out)),
-           ['compositions-by-state-card', 'compositions-by-kind-card', 'compositions-longest-card'])
+           ['compositions-by-kind-card', 'compositions-longest-card'])
     out = resolve(ex, [c for c in WORK if c['name'] != 'cache' and c['name'] != 'acme' and c['name'] != 'orders'])
-    expect(f, 'and not without', items(w('Flex', 'compositions-side', out)), ['compositions-by-state-card', 'compositions-by-kind-card'])
+    expect(f, 'and not without', items(w('Flex', 'compositions-side', out)), ['compositions-by-kind-card'])
     return f
 
 
@@ -301,15 +330,17 @@ def check_narrowing():
     expect(f, 'its chip removes it, Clear all keeps scope and state', [(c['label'], c['href']) for c in out['chips']],
            [('Kind: WebApp', '/compositions?scope=all'), ('Clear all', '/compositions?scope=all')])
     expect(f, 'the chips sit under the scope', items(w('Flex', 'page-compositions', out, ex)),
-           ['compositions-page-header', 'compositions-toolbar', 'compositions-active-filters', 'compositions-stats', 'compositions-main'])
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-active-filters', 'compositions-filter-count', 'compositions-main'])
     expect(f, 'no narrowing, no chips row', items(w('Flex', 'page-compositions', resolve({}))),
-           ['compositions-page-header', 'compositions-toolbar', 'compositions-stats', 'compositions-main'])
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-main'])
     bar = w('Row', 'compositions-toolbar', resolve({}))
     expect(f, 'the toolbar: the scope left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('compositions-scope-group', 18, 24), ('compositions-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items(w('Flex', 'compositions-search-wrap', resolve({}))), ['compositions-search'])
     search = w('Input', 'compositions-search', resolve({}))
-    expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
+    expect(f, 'the search writes ?q= at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
+    expect(f, 'and as you type (commitWhileTyping); the placeholder no longer says press Enter', (search['commitWhileTyping'], 'Enter' in search['placeholder'], search['placeholderKey']),
+           (True, False, 'app.compositions.toolbar.search-placeholder-live'))
     out = resolve({'q': 'PUB-0', 'status': 'all'})
     expect(f, 'Observability\'s by-kind link (?q=): name or kind, any case; a removable chip',
            (len(out['filtered']), [c['label'] for c in out['chips']]), (10, ['Search: PUB-0', 'Clear all']))
@@ -450,6 +481,13 @@ def check_cluster_placement():
     expect(f, 'the hub: "This platform", no connection', got['hub-web'], ('This platform', '', True, False))
     expect(f, 'a Healthy target, read in the CD namespace', got['eu-pay'], ('prod-eu', 'Healthy', False, False))
     expect(f, 'a Down target, not the Healthy prod-us of another namespace', got['us-ledger'], ('prod-us', 'Down', False, True))
+    # On an unreachable cluster the conditions are the last ones read: neither a Ready nor a Not ready is known. The card's tag says "cannot be
+    # assessed" for both, and the filter counts both under Unknown, so a card and its chip agree.
+    cards = {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
+    expect(f, 'unreachable cluster: Ready and Not ready both read cannot be assessed on the card, and Unknown in the filter',
+           [(cards[n]['stateLabelKey'], cards[n]['tone']) for n in ('us-ledger', 'us-checkout')],
+           [('app.shared.composition-state.unknown', 'unknown')] * 2)
+    expect(f, 'unreachable cluster: the table rows carry the same state', [r['railState'] for r in out['list'] if r['name'] in ('us-ledger', 'us-checkout')], ['unknown', 'unknown'])
     expect(f, 'a target the caller cannot list reads Unknown, and still names its cluster', got['edge-1'], ('edge-milan', 'Unknown', False, False))
     expect(f, 'a CD the caller cannot list leaves the cluster empty, not "This platform"', got['hidden'], ('', '', False, False))
     expect(f, 'a composition with no CD label leaves it empty too', got['unlabelled'], ('', '', False, False))
@@ -531,8 +569,8 @@ def check_cluster_notice():
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
     page = w('Flex', 'page-compositions', fleet({'status': 'all', 'cluster': 'prod-us'}))
-    expect(f, 'the page draws the warning under the figures, above the list', items(page),
-           ['compositions-page-header', 'compositions-toolbar', 'compositions-stats', 'compositions-cluster-down', 'compositions-main'])
+    expect(f, 'the page draws the warning under the match count, above the list', items(page),
+           ['compositions-page-header', 'compositions-toolbar', 'compositions-filter-count', 'compositions-cluster-down', 'compositions-main'])
     expect(f, 'and not otherwise', 'compositions-cluster-down' in items(w('Flex', 'page-compositions', fleet())), False)
     alert = w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-us'}))
     expect(f, 'the Alert is a warning with the computed words', (alert['type'], alert['title'], alert['description']),
@@ -589,10 +627,8 @@ def check_stat_tiles_route():
     out = resolve(extras)
     def chip(state):
         return {c['key']: c['route'] for c in resolve(dict(extras, status=state))['stateChips']}.get(state)
-    tiles = w('Listy', 'compositions-stats', out, extras)
-    expect(f, 'the tiles navigate to their route', tiles['itemTemplate'].get('navigateTo'), "{route}")
-    expect(f, 'each state tile routes as its state chip (q, view, scope, kind, projects kept)',
-           [(t['title'], t['route']) for t in tiles['dataSource']],
+    expect(f, 'each state figure routes as its state chip (q, view, scope, kind, projects kept)',
+           [(t['title'], t['route']) for t in out['stats']],
            [(t['title'], chip(t['tone'])) for t in out['stats']])
     expect(f, 'the routes keep every param', out['stats'][0]['route'],
            '/compositions?projects=team-a&scope=all&status=failed&kind=WebApp&q=e&view=table')
@@ -617,7 +653,7 @@ def check_paused_never_needs_attention():
     expect(f, 'paused only: the Paused chip holds it', [i['name'] for i in resolve({'status': 'paused'}, acme)['filtered']], ['acme'])
     expect(f, 'paused only: the Paused figure counts it', [t['value'] for t in out['stats'] if t['title'] == 'Paused'], ['1'])
     expect(f, 'paused only: nothing has needed attention longest, the side has no such card',
-           (out['longest'], items(w('Flex', 'compositions-side', out))), ([], ['compositions-by-state-card', 'compositions-by-kind-card']))
+           (out['longest'], items(w('Flex', 'compositions-side', out))), ([], ['compositions-by-kind-card']))
     expect(f, 'paused only: by kind, neutral and named paused', [(k['name'], k['count'], k['tone']) for k in out['byKind']],
            [('AcmeFeedback', '1 · 1 paused', 'ok')])
     two = acme + [comp('acme-2', 'AcmeFeedback', reason='ReconcileGracefullyPaused')]
@@ -690,7 +726,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_cards, check_charts,
+CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

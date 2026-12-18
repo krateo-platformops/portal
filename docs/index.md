@@ -73,4 +73,4 @@ is [snowplow](https://github.com/krateo-platformops/snowplow).
   publish chain's Install step: renders the chart and runs its RESTAction and widget jq on
   fixtures; CI gate), `test-composition-architecture.py` (a composition's topology on its detail
   page: builder-publish rendered as CDC renders it, then the RESTAction and widget jq over
-  krateo-057 objects; CI gate).
+  The demo cluster objects; CI gate).
