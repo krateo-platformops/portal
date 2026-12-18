@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}
@@ -16,6 +16,6 @@ spec:
     text: ""
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.readFailed // false) then "app.compositions.picker.read-failed" elif (.noNamespace // false) then "app.compositions.picker.no-namespace" elif ((.pending // 0) > 0) then "app.compositions.picker.pending" else "app.compositions.picker.none" end }'
+      expression: '${ if (.readFailed // false) then "app.compositions.picker.read-failed" elif (.noMatch // false) then "app.compositions.picker.no-match" elif (.noNamespace // false) then "app.compositions.picker.no-namespace" elif ((.pending // 0) > 0) then "app.compositions.picker.pending" else "app.compositions.picker.none" end }'
   resourcesRefs:
     items: []
