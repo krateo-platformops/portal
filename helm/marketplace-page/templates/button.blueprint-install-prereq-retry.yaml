@@ -8,6 +8,8 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  {{/* `from` is a filter key of page-blueprint-install (where Cancel goes back to): every widget on the page partitions by it (F6). */}}
+  keyExtras: [from]
   widgetData:
     label: Try again
     labelKey: app.marketplace.install.prereq-retry

@@ -394,6 +394,8 @@ def check_install_page_links_the_change_request(chart):
     page they lead to must name that PR, as a link, and say what is known about how it ended."""
     f = []
     header, note, form = 'blueprint-install-page-header', 'blueprint-install-origin', 'blueprint-install-form'
+    # The wizard's steps sit under the header on every install page (steps.blueprint-install).
+    header = (header, 'blueprint-install-steps')
     cases = [
         (CLOSED, 'my-bp', 'Published by ' + pr_url('my-bp', 1) + ', now closed. Install it only if that change request merged and its release is green.'),
         (MERGED, 'my-bp', 'Published by ' + pr_url('my-bp', 1) + ', which merged. Install it once its release is green.'),
@@ -413,12 +415,12 @@ def check_install_page_links_the_change_request(chart):
         got = widget(chart, 'Paragraph', note, 'text', out, extras)
         expect(f, f'note for {name}', got, want)
         items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, extras)]
-        expect(f, f'page items for {name}', items, [header, note, 'blueprint-install-prereq-block', form] if want else [header, 'blueprint-install-prereq-block', form])
+        expect(f, f'page items for {name}', items, [*header, note, 'blueprint-install-prereq-block', form] if want else [*header, 'blueprint-install-prereq-block', form])
     # Every step failing (a person who may read none of it) still renders the page, without a note.
     failing = {k: 'ERROR' for k in ('catalog', 'operators', 'builderCds', 'builderPrs')}
     out = resolve(chart, 'blueprint-install-origin', failing, {'name': 'my-bp'})
     items = [i['resourceRefId'] for i in widget(chart, 'Flex', 'page-blueprint-install', 'items', out, {'name': 'my-bp'})]
-    expect(f, 'page items when every origin step fails', items, [header, 'blueprint-install-prereq-block', form])
+    expect(f, 'page items when every origin step fails', items, [*header, 'blueprint-install-prereq-block', form])
     # And the rows keep leading there without a `merged` field: the Install step stays reachable.
     expect(f, 'builder-prs: closed, merge unreported -> install form',
            row(chart, 'builder-prs', CLOSED, 'name', 'publish-my-bp')['url'], '/marketplace/my-bp/install')

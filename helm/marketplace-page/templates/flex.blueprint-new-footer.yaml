@@ -1,0 +1,36 @@
+{{/* /blueprints/new: the way to the full Marketplace (operators, categories, each chart's details),
+     and Cancel, back to Blueprints. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-footer
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - flexes
+    justify: space-between
+    align: center
+    wrap: true
+    gap: middle
+    items:
+    - resourceRefId: blueprint-new-marketplace-note
+    - resourceRefId: blueprint-new-actions
+  resourcesRefs:
+    items:
+    - id: blueprint-new-marketplace-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-marketplace-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-new-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

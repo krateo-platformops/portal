@@ -1,0 +1,26 @@
+{{/* The /blueprints/new header: what this page is for, and Ask Agentiko for a reader who does not
+     know which blueprint fits. No primary: choosing a card IS the action. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    title: Add new blueprint
+    subtitle: Choose the Marketplace blueprint to install on this Platform. You set its parameters in the next step.
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: blueprint-new-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: blueprint-new-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-new-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

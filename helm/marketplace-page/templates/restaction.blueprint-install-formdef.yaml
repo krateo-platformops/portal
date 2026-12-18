@@ -248,10 +248,13 @@ spec:
     | (if $noun == "controller" then "Manual" else "Automatic" end) as $policy
     | ((if $hasPolicy then { upgradePolicy: $policy } else {} end)
        + (if $hasResync and $noun == "controller" then { controller: { resyncInterval: "4h" } } else {} end)) as $specBase
+    # The name is a Kubernetes object name (DNS-1123, no dots: lowercase letters, digits and dashes,
+    # starting and ending with a letter or digit), checked in the form before the apiserver refuses it.
+    # 253, the object-name limit: two catalog charts have names longer than 63.
     | {
         schemaSpec: ($spec
           | .properties = ({
-              name: { type: "string", title: "Name", titleKey: "app.marketplace.install.field-name", description: (if $noun == "controller" then "Name for the registered controller" else "Name for the installed blueprint" end), descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-name-controller" else "app.marketplace.install.field-name-blueprint" end) },
+              name: { type: "string", title: "Name", titleKey: "app.marketplace.install.field-name", description: (if $noun == "controller" then "Name for the registered controller" else "Name for the installed blueprint" end), descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-name-controller" else "app.marketplace.install.field-name-blueprint" end), pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", maxLength: 253 },
               namespace: { type: "string", title: "Namespace", titleKey: "app.marketplace.install.field-namespace", description: (if $noun == "controller" then "Namespace to register the controller in" else "Namespace to install the blueprint into" end), descriptionKey: (if $noun == "controller" then "app.marketplace.install.field-namespace-controller" else "app.marketplace.install.field-namespace-blueprint" end), enum: $namespaces }
             } + (.properties // {}))
           | .required = (["name", "namespace"] + (.required // []))

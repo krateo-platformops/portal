@@ -1,0 +1,24 @@
+{{/* "Add new blueprint" on the /blueprints header: opens step 1 of the wizard, /blueprints/new
+     (marketplace-page page-blueprint-new), to choose a Marketplace blueprint to install. The same
+     primary button, with the same icon, as Create composition on /compositions. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-add
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Add new blueprint
+    type: primary
+    icon: fa-plus
+    size: middle
+    clickActionId: add
+    actions:
+      navigate:
+        - id: add
+          type: navigate
+          path: /blueprints/new
+  resourcesRefs:
+    items: []

@@ -1,0 +1,19 @@
+{{/* /blueprints/new: search the Marketplace blueprints by name, description or keyword (?q, read
+     by blueprints-catalog). */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    name: q
+    queryParam: q
+    placeholder: Search by name or keyword · press Enter
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []

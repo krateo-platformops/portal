@@ -1,0 +1,23 @@
+{{/* /blueprints/new footer: Cancel, back to Blueprints. Nothing has been typed yet on this step,
+     so there is nothing to lose. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-new-cancel
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q]
+  widgetData:
+    label: Cancel
+    intent: dismiss
+    size: middle
+    clickActionId: cancel
+    actions:
+      navigate:
+        - id: cancel
+          type: navigate
+          path: /blueprints
+  resourcesRefs:
+    items: []
