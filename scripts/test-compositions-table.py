@@ -4,7 +4,7 @@
 WHY COVERAGE EXISTS. core-provider's rollup reports Ready=True with reason
 `AvailablePartialCoverage` when most children could not be health-evaluated — so the green pill is
 correct and carries far less evidence than the identical pill on a fully-read composition. On
-krateo-057 that was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
+The demo cluster that was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
 
 THE RULE THE CELL ENCODES, and the one that is easy to get wrong: the three scalars are ABSENT when
 the rollup did not run, and absent is not zero. `(.evaluated // 0) == (.managed // 0)` is true of a
@@ -150,7 +150,7 @@ check('coverage cell is empty when the RA says blank',
 check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1)
 
 # A condition's REASON decides the words, because the status alone misreads two states. These are
-# the values core-provider emits, and the paused pair is the shape seen live on krateo-057.
+# the values core-provider emits, and the paused pair is the shape seen live on the demo cluster.
 def pills(conditions, rail='healthy'):
     one = dict(row, conditions=conditions, railState=rail)
     got = jq(source, {'filtered': [one], 'list': [one]})[0]

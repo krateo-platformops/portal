@@ -5,7 +5,7 @@
 {{/* computed in the browser — every cell below is emitted as the STRING the table renders, so the */}}
 {{/* widget templates are 1:1 mappers and the "not readable" states cannot be lost in translation. */}}
 {{/* */}}
-{{/* FIELD PATHS ARE v1alpha2, NOT v1alpha1. The served CRD (verified live on krateo-057: */}}
+{{/* FIELD PATHS ARE v1alpha2, NOT v1alpha1. The served CRD (verified live on the demo cluster: */}}
 {{/* remotemcpservers.kagent.dev has exactly ONE version, v1alpha2, served+storage) puts the endpoint */}}
 {{/* at .spec.url / .spec.protocol / .spec.timeout — there is NO .spec.remote wrapper, and */}}
 {{/* .status.discoveredTools[] holds OBJECTS ({name, description}), not bare strings. Reading */}}
