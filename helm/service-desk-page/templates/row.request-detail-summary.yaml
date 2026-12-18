@@ -1,5 +1,5 @@
-{{/* What was asked and the timeline side by side: both are short. Each card is as high as its own content (alignment top):
-     stretching the shorter one to the taller left an empty box. The replies, which can be long, take the full width below. Stacked when narrow. */}}
+{{/* The detail's body in two columns: what was asked with the replies under it (request-detail-main), and the timeline beside them.
+     Each takes the height of its own content (alignment top). Stacked when narrow. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,8 +13,9 @@ spec:
     alignment: top
     allowedResources:
     - cards
+    - flexes
     items:
-    - resourceRefId: request-asked-card
+    - resourceRefId: request-detail-main
       xs: 24
       lg: 12
     - resourceRefId: request-timeline-card
@@ -22,11 +23,11 @@ spec:
       lg: 12
   resourcesRefs:
     items:
-    - id: request-asked-card
+    - id: request-detail-main
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: request-asked-card
+      name: request-detail-main
       namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: flexes
       verb: GET
     - id: request-timeline-card
       apiVersion: widgets.templates.krateo.io/v1beta1
