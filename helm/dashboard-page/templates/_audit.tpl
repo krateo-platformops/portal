@@ -28,7 +28,7 @@
        outcome:   the audit library's three words (snowplow internal/support/audit Event.Outcome).
        traceId:   32 lowercase hex characters, as the exporter writes it.
      `num` reads a 64-bit integer either way ClickHouse writes it in FORMAT JSON: quoted (the
-     server default, output_format_json_quote_64bit_integers=1) or as a bare number (krateo-057,
+     server default, output_format_json_quote_64bit_integers=1) or as a bare number (the demo cluster,
      ClickHouse 26.8). */}}
 {{- define "audit.valid" -}}
 def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okKind: . == "" or test("^[A-Za-z0-9.]{1,63}$"); def okName: . == "" or test("^[A-Za-z0-9._-]{1,253}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied"; def okTraceId: test("^[0-9a-f]{32}$");

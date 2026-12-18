@@ -4,7 +4,7 @@ test-policy-form — Add policy offers the namespaces the caller may create a po
 
 agents-policy-formdef's `namespaces` stage had no filter, so the final filter iterated the List OBJECT
 (kind, apiVersion, metadata, items) and the select offered "NamespacesList" and "v1": no policy could be
-created (visual audit, 2026-11-24, krateo-057). The stage now yields names, like agent-formdef's.
+created (visual audit, 2026-11-24, the demo cluster). The stage now yields names, like agent-formdef's.
 
 Resolved by test-ra-input-gates' model of snowplow's resolver. The control drops the filter.
 JQ=gojq runs the same checks on gojq. Exit code = failed checks.

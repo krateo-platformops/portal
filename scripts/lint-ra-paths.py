@@ -6,7 +6,7 @@ WHAT HAPPENED. snowplow resolves widgets with NO request extras on its Phase-1 w
 internal/handlers/dispatchers/phase1_walk.go: "extras=nil at prewarm"), and a page's RESTAction
 reads its route params from those extras. A step path like
     ${ "/apis/…/builderpublishes/review-" + ((.name // "") | ltrimstr("p-")) }
-turns "no name" into a valid-looking path and dials it: on krateo-057 (portal 1.8.55, snowplow
+turns "no name" into a valid-looking path and dials it: on the demo cluster (portal 1.8.55, snowplow
 1.12.21) one pod made 601 GETs of `…/builderpublishes/review-`, 358 of `/apis/none.krateo.io/v1/none`
 and 67 of `/api/v1/namespaces//configmaps/-architecture` in 20 minutes, every one a 404 that
 continueOnError hid. Changing the fallback value fixes nothing: the step must not RUN.

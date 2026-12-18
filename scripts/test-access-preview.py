@@ -4,7 +4,7 @@ test-access-preview — /settings/access/<username> checks the user WITH the gro
 
 The `userinfo` stage looked the user up by `.username`, but a stage filter sees {extras, <stage>}: the
 request's params are under `.extras` there. It matched nobody, so every local user was checked without their
-groups and an administrator read "No access" ten times (visual audit, 2026-11-24, krateo-057).
+groups and an administrator read "No access" ten times (visual audit, 2026-11-24, the demo cluster).
 
 Resolved by test-ra-input-gates' model of snowplow's resolver: the SubjectAccessReviews it would post, and what
 the page reads. The control looks the user up as before. JQ=gojq runs the same checks on gojq.

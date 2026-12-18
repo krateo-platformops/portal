@@ -37,7 +37,7 @@
        namespaces     the namespaces where the caller may list auditrecords — granted with a Role and
                       RoleBinding in that namespace. Reading a namespace's audit records is therefore
                       something an administrator grants on purpose. It replaced "may list a
-                      composition kind there": on krateo-057 every CompositionDefinition lives in
+                      composition kind there": on the demo cluster every CompositionDefinition lives in
                       krateo-system, which devs and tenants cannot list, so that rule gave them
                       nothing; and it never followed audit visibility anyway.
        allNamespaces  the same grant at CLUSTER scope: one cluster-scoped object (this chart's
@@ -226,7 +226,7 @@ spec:
       continueOnError: true
       errorKey: breakdownError
   {{/* ClickHouse FORMAT JSON => {meta, data: [...], rows}. 64-bit integers (ts_ms, counts) arrive
-       as JSON strings on a default server and as numbers on 057, so both are read. The trend and
+       as JSON strings on a default server and as numbers on the demo cluster, so both are read. The trend and
        breakdown stages are read on their own: one failing leaves the table and its note standing,
        and only the figures and charts it feeds say "could not be read" (or are left out). */}}
   filter: >

@@ -12,7 +12,7 @@
              page's time range (?range=1h|6h|24h|7d, default 24h, as every other card on the tab;
              7d is the otel_traces TTL), per kind|ns|name: the newest and oldest span, the p95
              span duration and the count. No ParentSpanId filter: a composition stamped with
-             krateo.io/traceparent reconciles as a CHILD span (about 18/min roots of 85/min on 057).
+             krateo.io/traceparent reconciles as a CHILD span (about 18/min roots of 85/min on the demo cluster).
      Both apiserver stages carry a userAccessFilter, so snowplow's SA dials them and narrows per item;
      the caller needs no cluster grant (lint-caller-cluster-reads.py, #261). ClickHouse is reached
      through clickhouse-portal-endpoint; the page namespace is admins-only (OTEL-11).
@@ -112,7 +112,7 @@ spec:
        AND Timestamp > now() - INTERVAL <1 HOUR | 6 HOUR | 24 HOUR | 7 DAY> GROUP BY kind, ns, name FORMAT JSON
        The interval is one of four literals picked by ?range (anything else is 24 HOUR), so no request
        text reaches the SQL. ServiceName and SpanName lead otel_traces' sort key and the time
-       bound prunes its toDate partitions: over 7 days on 057 (~87 reconcile spans/min, 114 compositions) the
+       bound prunes its toDate partitions: over 7 days on the demo cluster (~87 reconcile spans/min, 114 compositions) the
        dating alone read 155k rows / 8.5 MiB in 32 ms; the p95 adds the Duration column. */}}
   - name: last
     endpointRef:

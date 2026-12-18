@@ -35,7 +35,7 @@
 {{/* WHY httproutes IS A SECOND STEP: targetRefs names an HTTPRoute, which tells a reader nothing. */}}
 {{/* Joining to the route's own matches turns "agentgateway-policies-llm" into "/llm/v1" — the URL */}}
 {{/* space the policy actually governs. A BARE "/" is deliberately NOT rendered: 20 of the 33 routes on */}}
-{{/* krateo-057 match path "/" and are discriminated by an exact `x-kagent-host` header, so "· /" would */}}
+{{/* The demo cluster match path "/" and are discriminated by an exact `x-kagent-host` header, so "· /" would */}}
 {{/* assert the policy governs the gateway root when it governs one header-selected backend. When the */}}
 {{/* targeted routes share a single distinct header match, that header is shown instead; when they do */}}
 {{/* not, the count alone is shown, which claims less. The join happens in the global filter against a */}}
