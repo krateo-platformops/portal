@@ -58,7 +58,7 @@ def ago(hours):
 ABSENT = object()
 
 
-def alert(name, state='OK', typ='Logs', ok_hours=None, synced=True, opens=None, since=ABSENT, observed=None):
+def alert(name, state='OK', typ='Logs', ok_hours=None, synced=True, opens=None, since=ABSENT, observed=None, suppressed=None):
     st = {'state': state, 'type': typ}
     if since is not ABSENT:
         st['stateSince'] = since
@@ -69,7 +69,9 @@ def alert(name, state='OK', typ='Logs', ok_hours=None, synced=True, opens=None, 
     if ok_hours is not None:
         st['okSince'] = ago(ok_hours)
     if opens:
-        st['conditions'] = [{'type': 'OpensIncidents', 'status': opens[0], 'reason': opens[1]}]
+        st['conditions'] = [{'type': 'OpensIncidents', 'status': opens[0], 'reason': opens[1], **({'message': opens[2]} if len(opens) > 2 else {})}]
+    if suppressed:
+        st['lastSuppressed'] = suppressed
     return {'metadata': {'name': name}, 'spec': {'displayName': name.replace('-', ' ').title(), 'description': 'watches ' + name,
                                                  'threshold': 1, 'thresholdType': 'above', 'interval': '5m'}, 'status': st}
 
@@ -420,7 +422,40 @@ def check_tile_routes():
     return f
 
 
-CHECKS = [check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
+
+def check_maintenance_and_unknown_reasons():
+    f = []
+    MW = ('False', 'MaintenanceWindow', 'suppressed for maintenance: nightly-scale-down')
+    rows = lambda *al: {r['routeName']: r for r in resolve({'status': 'all'}, alerts=list(al), incidents=[])['rows']}
+    r = rows(alert('in-window', 'ALERT', opens=MW),
+             alert('named-by-last', 'ALERT', opens=('False', 'MaintenanceWindow', 'suppressed for maintenance: later-one'), suppressed={'window': 'earlier-one', 'at': '2026-12-18T01:00:00Z'}),
+             alert('after', 'OK', opens=('True', 'Available'), suppressed={'window': 'nightly-scale-down', 'at': '2026-12-18T01:00:00Z'}),
+             alert('odd', 'ALERT', opens=('False', 'SomethingNew', 'because the provider says so')),
+             alert('odd-bare', 'ALERT', opens=('False', 'SomethingNew')),
+             alert('metric', 'ALERT', typ='Metric', opens=('False', 'AggregatedValue')),
+             alert('held', 'ALERT', opens=('False', 'Paused')))
+    expect(f, 'a maintenance window: "No · maintenance: <window>", from the message', (r['in-window']['incidents'], r['in-window']['incidentsKey'], r['in-window']['incidentsParams']),
+           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'message': MW[2]}))
+    expect(f, 'the window is the alert\'s last suppression when it names one', r['named-by-last']['incidentsParams']['window'], 'earlier-one')
+    expect(f, 'after the window the condition is True again: Yes (the old suppression adds no word)', (r['after']['incidents'], r['after']['incidentsKey']), ('Yes', 'app.alerts.incidents.yes'))
+    expect(f, 'a reason the chart does not know shows the condition\'s own message, never a bare "No"', (r['odd']['incidents'], r['odd']['incidentsParams']['why'], r['odd']['incidentsParams']['message']),
+           ('No · because the provider says so', 'message', 'because the provider says so'))
+    expect(f, 'an unknown reason with no message is a bare No (nothing to say)', (r['odd-bare']['incidents'], r['odd-bare']['incidentsParams']['why']), ('No', 'none'))
+    expect(f, 'the known reasons keep their words', (r['metric']['incidents'], r['held']['incidents']), ('No · metric', 'No · paused'))
+    return f
+
+
+def check_maintenance_on_the_alert_page():
+    f = []
+    out = tbi.resolve(CH, 'alert-detail', {'alert': alert('w', 'ALERT', opens=('False', 'MaintenanceWindow', 'suppressed for maintenance: nightly-scale-down'), suppressed={'window': 'nightly-scale-down', 'at': '2026-12-18T01:00:00Z'}),
+                                           'incidents': {'items': []}}, {'name': 'w', 'namespace': 'krateo-system'})
+    blob = repr(out)
+    expect(f, 'the alert page says the maintenance window too, with its key and window', ('No · maintenance: nightly-scale-down' in blob, 'app.alerts.incidents.no' in blob, "'window': 'nightly-scale-down'" in blob), (True, True, True))
+    odd = repr(tbi.resolve(CH, 'alert-detail', {'alert': alert('o', 'ALERT', opens=('False', 'SomethingNew', 'because the provider says so')), 'incidents': {'items': []}}, {'name': 'o', 'namespace': 'krateo-system'}))
+    expect(f, 'an unknown reason is the condition\'s message there too', 'No · because the provider says so' in odd, True)
+    return f
+
+CHECKS = [check_maintenance_on_the_alert_page, check_maintenance_and_unknown_reasons, check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
 
 
 def main():
