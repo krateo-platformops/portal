@@ -13,7 +13,7 @@ probes reach the apiserver with the caller's snowplow session JWT, which the api
 Every jq program in the RA is extracted here verbatim from the helm-rendered
 `restaction.blueprint-palette.yaml`:
 
-- **`step.crds.jq`** projects the CRD list, which is about 20 MB on krateo-057, down to
+- **`step.crds.jq`** projects the CRD list, which is about 20 MB on the demo cluster, down to
   `{group, kind, plural, version, scope, owner, statusFields, conditions}`. It drops Krateo's
   own groups (`composition.krateo.io`, `widgets.templates.krateo.io`, `templates.krateo.io`,
   `core.krateo.io`). It picks the version that is served and stored, and otherwise the first
@@ -34,9 +34,9 @@ Every jq program in the RA is extracted here verbatim from the helm-rendered
 The `step-input.*.json` files hold what snowplow puts under the step's own key before the
 step filter runs. The `iterator-input.*.json` files hold the dict the iterator reads. The
 `input.*.json` files hold the dict the top-level filter sees: each step's output under its
-name, plus any `errorKey` lists. The `*.057` step inputs and
-`input.admin.json` are slices of krateo-057, taken on 2026-09-26 and reduced to the fields
-the filters read. The `*.synthetic` inputs cover shapes 057 does not have, and say so
+name, plus any `errorKey` lists. The `*.demo` step inputs and
+`input.admin.json` are slices of the demo cluster, taken on 2026-09-26 and reduced to the fields
+the filters read. The `*.synthetic` inputs cover shapes the demo cluster does not have, and say so
 below.
 
 ## Run
@@ -48,7 +48,7 @@ for c in admin crds-403 crds-string-error compdefs-403 compdefs-refused probe-fa
     && echo "$c OK" || echo "$c FAIL"
 done
 
-for c in crds.057 crds.synthetic compdefs.057 compdefs.synthetic running.057 \
+for c in crds.demo crds.synthetic compdefs.demo compdefs.synthetic running.demo \
          mayListCrds.allowed mayListCompdefs.allowed mayListCompdefs.denied; do
   diff <(jq -S -f "step.${c%%.*}.jq" "step-input.$c.json") <(jq -S . "step-expected.$c.json") \
     && echo "step $c OK" || echo "step $c FAIL"
@@ -64,11 +64,11 @@ done
 
 | case | proves |
 |------|--------|
-| `step crds.057` | Krateo's four groups are dropped. `agents.kagent.dev` resolves to its served-and-stored `v1alpha2`. `capacityrequests` skips an unserved, unstored version. `owner` comes from the KOG annotation (`krateo-system/github-provider-kog-repository`), else from the `krateo.io/composition-name` label (`kagent-crds`, `portal`), else `null`. A kind with no status schema gets `statusFields: []`. A Cluster-scoped kind stays in the list, marked with its `scope`. |
+| `step crds.demo` | Krateo's four groups are dropped. `agents.kagent.dev` resolves to its served-and-stored `v1alpha2`. `capacityrequests` skips an unserved, unstored version. `owner` comes from the KOG annotation (`krateo-system/github-provider-kog-repository`), else from the `krateo.io/composition-name` label (`kagent-crds`, `portal`), else `null`. A kind with no status schema gets `statusFields: []`. A Cluster-scoped kind stays in the list, marked with its `scope`. |
 | `step crds.synthetic` | *(synthetic)* A kind that stores an unserved version gets its served one (`vacuum` is skipped for `v1-2-0`). A kind that serves nothing is dropped. |
-| `step compdefs.057` | `apiVersion` is the version the definition **serves** (`v1-8-40`), not the CRD's storage version. `chartVersion` and `projects` are included. |
-| `step compdefs.synthetic` | *(synthetic)* A definition whose CRD is not generated yet is dropped. `projects` lists `statusDataTemplate[].forPath`, which none of 057's 46 definitions set. |
-| `step running.057` | 23 real BuilderPublish instances become 23 `{cd, cdNs}` label pairs. |
+| `step compdefs.demo` | `apiVersion` is the version the definition **serves** (`v1-8-40`), not the CRD's storage version. `chartVersion` and `projects` are included. |
+| `step compdefs.synthetic` | *(synthetic)* A definition whose CRD is not generated yet is dropped. `projects` lists `statusDataTemplate[].forPath`, which none of the demo cluster's 46 definitions set. |
+| `step running.demo` | 23 real BuilderPublish instances become 23 `{cd, cdNs}` label pairs. |
 | `iterator running.shared-crd` | *(synthetic)* A second definition, `builder-publish-next`, serves `v1-9-0` of the same `builderpublishes` CRD, which core-provider allows (docs/design/composition-version-management.md §3). The iterator still lists that CRD once. Listing it once per definition would return the same 23 instances twice, and `builder-publish` would count 46. |
 | `step mayList*` | A SelfSubjectAccessReview answer becomes `{allowed, evaluated: true}`. |
 | `admin` | Both classes are lists. Counts are joined by label: `builder-publish` has 23 running, `mongodb` 2, `portal` 1. |
@@ -77,7 +77,7 @@ done
 | `compdefs-403` | The cyberjoker shape when the apiserver answers: `compositions` is the list's own 403. |
 | `compdefs-refused` | The cyberjoker shape on a snowplow with its cache on. The list comes back narrowed, here to empty, because cyberjoker may list definitions only in demo-system. The probe says `allowed: false`, so `compositions` is a 403 and never "none installed". |
 | `probe-failed` | Both probes failed (a 500) and both lists have items, so the probes claim nothing and each class is whatever its list returned. |
-| `probe-unauthorized` | The cyberjoker shape on krateo-057's snowplow 1.12.13, with its cache on. Both probes are answered 401, because the POST carries his snowplow session JWT. The CRD list has items, so `custom` is that list. The definition list comes back narrowed to empty, and an empty list nobody could check may be a denial, so `compositions` is the probe's own 401 and never "none installed". |
+| `probe-unauthorized` | The cyberjoker shape on the demo cluster's snowplow 1.12.13, with its cache on. Both probes are answered 401, because the POST carries his snowplow session JWT. The CRD list has items, so `custom` is that list. The definition list comes back narrowed to empty, and an empty list nobody could check may be a denial, so `compositions` is the probe's own 401 and never "none installed". |
 | `probe-unauthorized-empty` | The cost of that rule: when both probes cannot answer and both lists are empty, both classes are errors, even for an admin on a cluster with nothing installed. |
 | `running-partial` | One kind's instance list failed. Its count reads 0 and `runningPartial` is `true`, so the builder shows no count rather than a false 0. |
 | `empty` | Nothing is installed and both probes allow. The result is empty lists, not errors. |

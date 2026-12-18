@@ -163,7 +163,7 @@ US = T0_MS * 1000                          # trace A's start, in microseconds
 
 def span(start_us, sid, parent, svc, name, dur_ns, status='Unset', sub='', http='', msg=''):
     # `http` is the SQL's coalesce over the three HTTP status keys: '' when the span has none.
-    # `msg` is StatusMessage: '' when the producer wrote none (every Unset and Ok span on 057).
+    # `msg` is StatusMessage: '' when the producer wrote none (every Unset and Ok span on the demo cluster).
     return {'start_us': str(start_us), 'span_id': sid, 'parent_id': parent, 'svc': svc, 'span': name,
             'dur_ns': str(dur_ns), 'status': status, 'msg': msg, 'http': http, 'sub': sub}
 
@@ -185,11 +185,11 @@ TRACE_B_SPANS = [
     span(US - 133880000, 'b000000000000002', 'b000000000000001', 'snowplow', 'clickhouse query',                    1900000000, 'Error'),
     span(US - 133000000, 'b000000000000003', 'b000000000000001', 'snowplow', 'jq filter',                           820000),
 ]
-# A widget fetch snowplow refused, as krateo-057's ClickHouse answered the detail query for trace
+# A widget fetch snowplow refused, as the demo cluster's ClickHouse answered the detail query for trace
 # ff5a4879d0c68269b1139c9f397df304: only the browser span is Error; the gateway's two spans and
 # snowplow's carry the same 403 with StatusCode Unset. The gateway writes it as `http.status`, the
 # others as `http.response.status_code`; the SQL folds both into `http`. Unquoted 64-bit integers,
-# as 057 sends them.
+# as demo-cluster sends them.
 TRACE_C = 'ff5a4879d0c68269b1139c9f397df304'
 TRACE_C_SPANS = [
     {'start_us': 1794325039029000, 'span_id': '6d0efbb1933ac92e', 'parent_id': '', 'svc': 'krateo-frontend',
@@ -203,7 +203,7 @@ TRACE_C_SPANS = [
     {'start_us': 1794325039180670, 'span_id': 'd47b19fd2666d974', 'parent_id': '25c7e32e998d976e', 'svc': 'snowplow',
      'span': 'POST /call', 'dur_ns': 57521053, 'status': 'Unset', 'msg': '', 'http': '403', 'sub': ''},
 ]
-# An alert reconcile ClickHouse's API throttled, as krateo-057 answered the detail query for trace
+# An alert reconcile ClickHouse's API throttled, as the demo cluster answered the detail query for trace
 # c7cc78dab460075812911fc78b8da08d: the reconcile and observe spans say why (StatusMessage), the
 # HTTP GET under them carries only the 429. All three are Error. Unquoted 64-bit integers.
 TRACE_D = 'c7cc78dab460075812911fc78b8da08d'
@@ -347,7 +347,7 @@ def check_span_status_says_which_span_failed(c):
         return [(cells(r)['span']['stringValue'],) + tuple(cells(r)['status'].get(k) for k in ('kind', 'stringValue', 'color'))
                 for r in rows]
 
-    expect(p, 'a widget fetch snowplow refused (057 trace ff5a…f304)', status(TRACE_C, TRACE_C_SPANS), [
+    expect(p, 'a widget fetch snowplow refused (demo-cluster trace ff5a…f304)', status(TRACE_C, TRACE_C_SPANS), [
         ('krateo.widget.fetch', 'tag', '403 · error', 'red'),
         ('POST /content/*', 'jsonSchemaType', '403', None),
         ('POST snowplow.krateo-system.svc.cluster.local:8081', 'jsonSchemaType', '403', None),
@@ -393,7 +393,7 @@ def check_error_tag_tooltip_is_the_status_message(c):
                  cells(r)['status'].get('tooltip', 'NO TOOLTIP')) for r in rows]
 
     throttled = 'Too Many Requests for url: http://krateo-clickstack-api.krateo-system.svc:8000/api/v2/alerts'
-    expect(p, 'an alert reconcile ClickHouse throttled (057 trace c7cc…08d)', view(TRACE_D, TRACE_D_SPANS), [
+    expect(p, 'an alert reconcile ClickHouse throttled (demo-cluster trace c7cc…08d)', view(TRACE_D, TRACE_D_SPANS), [
         ('alert.reconcile', 'tag', 'error', 'observe failed: 429 Client Error: ' + throttled),
         ('alert.observe', 'tag', 'error', '429 Client Error: ' + throttled),
         ('HTTP GET', 'tag', '429 · error', 'NO TOOLTIP')])
@@ -401,7 +401,7 @@ def check_error_tag_tooltip_is_the_status_message(c):
         ('GET /call restactions/obs-log-stream', 'tag', '500 · error', 'context deadline exceeded'),
         ('clickhouse query', 'tag', 'error', 'NO TOOLTIP'),
         ('jq filter', 'jsonSchemaType', '—', 'NO TOOLTIP')])
-    expect(p, 'an Error span with no message (057 trace ff5a…f304)', [t[3] for t in view(TRACE_C, TRACE_C_SPANS)],
+    expect(p, 'an Error span with no message (demo-cluster trace ff5a…f304)', [t[3] for t in view(TRACE_C, TRACE_C_SPANS)],
            ['NO TOOLTIP'] * 4)
     expect(p, 'a span that is not Error gets none, even with a message',
            view(TRACE_A, [span(US, 'a000000000000001', '', 'snowplow', 'GET /call', 1000, 'Unset', http='200', msg='retrying'),
@@ -412,7 +412,7 @@ def check_error_tag_tooltip_is_the_status_message(c):
     # At the cap and past it. Multi-byte characters, so a byte-counting cut would show: the cap is
     # in characters, as the tooltip reads them.
     for n, label in [(TOOLTIP_CAP, 'exactly 1000 characters is kept whole'),
-                     (TOOLTIP_CAP + 1, '1001 characters'), (1173, "1173 characters (057's longest)"), (20000, '20000 characters')]:
+                     (TOOLTIP_CAP + 1, '1001 characters'), (1173, "1173 characters (the demo cluster's longest)"), (20000, '20000 characters')]:
         msg = ('é' * 7 + ' ') * (n // 8) + 'x' * (n % 8)
         assert len(msg) == n
         got = view(TRACE_B, [span(US, 'b000000000000001', '', 'snowplow', 'GET /call', 1000, 'Error', msg=msg)])[0][3]
@@ -603,7 +603,7 @@ def check_trace_page_waterfall(c):
         {'valueKey': 'status', 'title': 'Status'}])
     expect(p, "the ruler's end is the header's length", cols[1]['rulerEnd'], sub.split(' · ')[2])
     cols, bars, _ = view(TRACE_C, TRACE_C_SPANS)
-    expect(p, '057 trace ff5a…f304: only the failing span is red; two clocks drawn as recorded', bars, [
+    expect(p, 'demo-cluster trace ff5a…f304: only the failing span is red; two clocks drawn as recorded', bars, [
         ('krateo.widget.fetch', 0, 'span', 0, 54.85, 'red'),
         ('POST /content/*', 1, 'span', 67.01, 32.99, 'gray'),
         ('POST snowplow.krateo-system.svc.cluster.local:8081', 2, 'span', 67.23, 32.74, 'gray'),
@@ -819,12 +819,12 @@ def check_user_is_labelled_ai_calls(c):
 
 
 def unquoted(rows, keys):
-    """The same rows as a server with output_format_json_quote_64bit_integers=0 sends them (057)."""
+    """The same rows as a server with output_format_json_quote_64bit_integers=0 sends them (the demo cluster)."""
     return [{k: (int(v) if k in keys else v) for k, v in r.items()} for r in rows]
 
 
 def check_64bit_integers_quoted_or_not(c):
-    """057's ClickHouse sends Int64/UInt64 unquoted; the server default quotes them. Same view either way."""
+    """the demo cluster's ClickHouse sends Int64/UInt64 unquoted; the server default quotes them. Same view either way."""
     p = []
     seen = []
     for label, rows, spans_a, spans_b, facets in [

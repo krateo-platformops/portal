@@ -647,7 +647,7 @@ def check_policies_tab():
            [('All', 3, True, '/agents'), ('Healthy', 2, False, '/agents?group=healthy'),
             ('Not healthy', 1, False, '/agents?group=nothealthy'), ('Not attached', 1, False, '/agents?group=notattached')])
     # A policy may target any kind the CRD allows: tools-kagent-tools targets an AgentgatewayBackend, is Accepted
-    # and Attached on krateo-057, and read "not attached: enforces nothing" while every other kind was known.
+    # and Attached on the demo cluster, and read "not attached: enforces nothing" while every other kind was known.
     backend = {'metadata': {'name': 'agentgateway-policies-tools', 'namespace': NS},
                'spec': {'targetRefs': [{'kind': 'AgentgatewayBackend', 'name': 'agentgateway-policies-mcp-tools'}], 'traffic': {'cors': {'allowMethods': ['GET']}}},
                'status': {'ancestors': [{'conditions': [{'type': 'Attached', 'status': 'True'}]}]}}

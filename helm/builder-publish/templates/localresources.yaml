@@ -126,7 +126,7 @@ spec:
 
              1.8.28 moved the username out of a per-publish Secret and into the install-level one.
              For a publish CREATED under <=1.8.27 that is a change to an immutable field, and the
-             upgrade fails permanently: all four publishes on krateo-057 went Ready=False/Synced=False
+             upgrade fails permanently: all four publishes on the demo cluster went Ready=False/Synced=False
              the moment builder-publish reached 1.8.28, and no amount of reconciling can move them.
 
              So DO NOT RE-RENDER IT. Read back what the live object already has and emit that
