@@ -17,6 +17,9 @@
       "app.blueprints.detail.versions-pending",
       "app.blueprints.detail.versions-served"
     ],
+    "Listy/blueprints-grid dataSource": [
+      "app.blueprints.onboard.needs"
+    ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
       "app.blueprints.detail.about-appversion-none",
@@ -238,6 +241,9 @@
     },
     "Button/blueprint-detail-marketplace": {
       "label": "app.blueprints.detail.view-marketplace"
+    },
+    "Button/blueprint-detail-onboard": {
+      "label": "app.blueprints.onboard.button"
     },
     "Button/blueprint-detail-update-latest": {
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
