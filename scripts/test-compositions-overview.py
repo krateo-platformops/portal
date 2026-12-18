@@ -344,6 +344,8 @@ def check_narrowing():
     out = resolve({'q': 'PUB-0', 'status': 'all'})
     expect(f, 'Observability\'s by-kind link (?q=): name or kind, any case; a removable chip',
            (len(out['filtered']), [c['label'] for c in out['chips']]), (10, ['Search: PUB-0', 'Clear all']))
+    expect(f, 'the chips are catalog messages with their parts',
+           [(c['labelKey'], c.get('labelParams')) for c in out['chips']], [('app.shared.filters.search', {'q': 'PUB-0'}), ('app.shared.filters.clear-all', None)])
     out = resolve({'scope': 'platform', 'status': 'all'})
     expect(f, 'Platform scope: the platform set', sorted(i['name'] for i in out['filtered']), ['authn', 'snowplow'])
     return f

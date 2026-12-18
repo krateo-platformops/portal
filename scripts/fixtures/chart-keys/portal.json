@@ -16,6 +16,7 @@
       "app.compositions.filter.cluster-down-description-some",
       "app.compositions.filter.cluster-down-title-only",
       "app.compositions.filter.cluster-down-title-some",
+      "app.compositions.filters.chip-kind",
       "app.compositions.longest.line",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -64,7 +65,10 @@
       "app.shared.composition-state.healthy",
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending",
-      "app.shared.composition-state.unknown"
+      "app.shared.composition-state.unknown",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
+      "app.shared.filters.search"
     ]
   },
   "emittedPrefixes": [

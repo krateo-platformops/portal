@@ -21,11 +21,17 @@
       "app.agents.card.tag-not-registered",
       "app.agents.card.tag-ready",
       "app.agents.card.tag-registered",
+      "app.agents.filters.chip-kind",
+      "app.agents.filters.chip-owner",
+      "app.agents.filters.chip-status",
       "app.agents.gateway.foot",
       "app.agents.status.accepted-unknown",
       "app.agents.status.not-accepted",
       "app.agents.status.not-ready",
-      "app.agents.status.ready-unknown"
+      "app.agents.status.ready-unknown",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
+      "app.shared.filters.search"
     ],
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",
@@ -335,5 +341,8 @@
       "items[5].label": "app.agents.tab.request-flow"
     }
   },
-  "keyPrefix": "app.agents."
+  "keyPrefix": "app.agents.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

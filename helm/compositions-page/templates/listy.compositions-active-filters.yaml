@@ -18,6 +18,8 @@ spec:
     itemTemplate:
       rowVariant: chip
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       navigateTo: '{href}'
     dataSource: []
   widgetDataTemplate:
