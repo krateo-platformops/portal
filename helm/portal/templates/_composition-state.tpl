@@ -52,5 +52,6 @@ def compositionVerdict: ((.conditions // []) | if type == "array" then . else []
               elif $ready and ($unsynced | not) then "healthy" elif $ready and $unsynced then "drift"
               elif $silent then "unknown" else "pending" end) };
 def compositionNeedsAttention: IN("failed", "degraded", "drift");
-def compositionStateName: {healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "NotReady", unknown: "Unknown", pending: "Pending"}[.] // .;
+def compositionStateName: {healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "Not ready", unknown: "Unknown", pending: "Pending"}[.] // .;
+def compositionStateKey: ({healthy: "app.shared.composition-state.healthy", paused: "app.shared.composition-state.paused", degraded: "app.shared.composition-state.degraded", drift: "app.shared.composition-state.drift", failed: "app.shared.composition-state.failed", unknown: "app.shared.composition-state.unknown", pending: "app.shared.composition-state.pending"}[.] // "");
 {{- end -}}

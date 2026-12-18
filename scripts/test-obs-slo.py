@@ -5,7 +5,7 @@ Over the chart as rendered, and through snowplow's own path renderer:
   - every stage sends its statement from files/slo/ VERBATIM as ClickHouse's `query`, with
     default_format=JSON and output_format_json_quote_denormals=1, and the range chip's window as the
     statement's own param_start / param_end ([now - range, now + 1 s));
-  - the filter, over the real responses observability read on krateo-057 (scripts/fixtures/obs-slo,
+  - the filter, over the real responses observability read on the demo cluster (scripts/fixtures/obs-slo,
     ClickHouse 26.10, the same settings), gives the figures the mockup shows: 99.9845 % / 100 %,
     114 failed of 736,961 calls, and NO percentile while the window spans the 11 Nov layout change;
   - the rules sli-span-metrics.sql states hold: one row per layout means "layout changed", no row or a
@@ -55,10 +55,10 @@ def fx(name):
     return json.load(open(os.path.join(FIX, name + '.json'), encoding='utf-8'))
 
 
-# krateo-057 today: krateo_slo_daily does not exist, and ClickHouse answers 404 with this body (read by
+# The demo cluster today: krateo_slo_daily does not exist, and ClickHouse answers 404 with this body (read by
 # observability, 2026-11-16). snowplow records it as a Failure envelope under the errorKey.
 UNKNOWN_TABLE = {'__status__': {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'code': 404,
-                                'message': open(os.path.join(FIX, '057-unknown-table.body.txt'), encoding='utf-8').read()}}
+                                'message': open(os.path.join(FIX, 'demo-unknown-table.body.txt'), encoding='utf-8').read()}}
 WEEK = {'avail': fx('stmt1-7d'), 'apiLat': fx('stmt2-7d'), 'uiLat': fx('stmt3-7d'), 'fetch': fx('stmt4-7d'), 'burn': fx('stmt5-7d'),
         'avail30': UNKNOWN_TABLE, 'burn1h': fx('stmt5-7d')}
 
@@ -95,7 +95,7 @@ def check_requests(c):
 
 
 def check_week(c):
-    """The real 7-day responses from krateo-057: the mockup's first board."""
+    """The real 7-day responses from the demo cluster: the mockup's first board."""
     p = []
     _, out = resolve(c, {'range': '7d'})
     av = {a['key']: a for a in out['availability']}
@@ -272,7 +272,7 @@ def main():
     c = traces.render(values={})
     checks = [
         ('every stage sends its statement verbatim, with the range as its parameters', lambda: check_requests(c)),
-        ('the real 7-day responses from krateo-057 give the mockup\'s figures', lambda: check_week(c)),
+        ('the real 7-day responses from the demo cluster give the mockup\'s figures', lambda: check_week(c)),
         ('the health strip tile: the availability, or an unreadable one', lambda: check_health_tile(c)),
         ('a one-layout window gives a percentile', lambda: check_one_layout(c)),
         ('the SQL file\'s rules: overflow, straddle, le, no samples, unreadable', lambda: check_rules(c)),

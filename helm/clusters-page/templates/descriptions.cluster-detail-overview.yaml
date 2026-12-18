@@ -17,13 +17,13 @@ spec:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    column: 1
+    column: 2
     variant: form
     bordered: false
     size: small
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ .overview[]? | { label, value } + (if (.format // "") != "" then { format } else {} end) ] }'
+      expression: '${ [ .overview[]? | { label, value } + (if (.labelKey // "") != "" then { labelKey } else {} end) + (if (.valueKey // "") != "" then { valueKey, valueParams: (.valueParams // {}) } else {} end) + (if (.format // "") != "" then { format } else {} end) ] }'
   resourcesRefs:
     items: []

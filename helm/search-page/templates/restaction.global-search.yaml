@@ -153,6 +153,7 @@ spec:
               place: $ns,
               subtitle: $ns,
               state: (if $state == "healthy" then "" else ($state | compositionStateName) end),
+              stateKey: (if $state == "healthy" then "" else ($state | compositionStateKey) end),
               subtitleKey: "app.search.row.place",
               subtitleParams: { place: $ns },
               type: "composition",

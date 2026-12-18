@@ -1,15 +1,15 @@
 {{- if (.Values.observability | default dict).snowplowSli }}
-{{/* VERIFIED against live ClickHouse on krateo-057 before it was written — see portal#201. */}}
+{{/* VERIFIED against live ClickHouse on the demo cluster before it was written — see portal#201. */}}
 {{/* Mean request duration per route per time bucket, from snowplow's cumulative */}}
 {{/* http.server.request.duration histogram. Each series (service.instance.id = the pod, */}}
 {{/* Attributes = method/status/route/..., StartTimeUnix = the process) contributes its */}}
 {{/* POINT-TO-POINT increments (exported every 60 s), each in the bucket of its later point; a */}}
 {{/* series' first point counts from 0 only when the series started inside the window, else it */}}
 {{/* has no predecessor here and is dropped. It used to take max-min per (bucket, route), which */}}
-{{/* mixed every method/status series of a route and both pods across a restart: on krateo-057 */}}
+{{/* mixed every method/status series of a route and both pods across a restart: on the demo cluster */}}
 {{/* over 24h with one restart it read 2603073 /call requests at 61 ms; per series, 5651 at 6.7 ms */}}
 {{/* (sampled server spans: 8.7 ms). No clamp: within one series a counter cannot fall, and a */}}
-{{/* negative increment must show, not be hidden (none on 057). */}}
+{{/* negative increment must show, not be hidden (none on the demo cluster). */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:

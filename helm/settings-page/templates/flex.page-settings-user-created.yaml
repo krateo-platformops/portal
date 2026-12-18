@@ -1,0 +1,152 @@
+{{/* Add user, step two (route-only: /settings/users/created/{username}): the Form's navigate-on-success lands here. Says who can sign in now, and */}}
+{{/* offers the next step (access) and another user. Reads the User as the caller, so it survives a reload; it never shows the password. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-settings-user-created
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "918"
+    "krateo.io/nav-path": "/settings/users/created/{username}"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, created]
+  widgetData:
+    allowedResources:
+      - pageheaders
+      - flexes
+    vertical: true
+    gap: middle
+    items:
+      - resourceRefId: settings-user-created-header
+      - resourceRefId: settings-user-created-actions
+  resourcesRefs:
+    items:
+      - { id: settings-user-created-header, apiVersion: widgets.templates.krateo.io/v1beta1, name: settings-user-created-header, namespace: {{ $.Values.namespace }}, resource: pageheaders, verb: GET }
+      - { id: settings-user-created-actions, apiVersion: widgets.templates.krateo.io/v1beta1, name: settings-user-created-actions, namespace: {{ $.Values.namespace }}, resource: flexes, verb: GET }
+---
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-created-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, created]
+  apiRef:
+    name: settings-user-created
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: User created
+    subtitle: ""
+  widgetDataTemplate:
+  - forPath: title
+    expression: >
+      ${ if .state == "found" then .name + " can sign in."
+         elif .state == "forbidden" and .created then .name + " was created."
+         elif .state == "unread" and .created then .name + " was created."
+         elif .state == "missing" then "No user named " + .username
+         else "Could not read " + .username end }
+  - forPath: titleKey
+    expression: '${ .titleKey }'
+  - forPath: titleParams
+    expression: '${ { name: .name, username: .username } }'
+  - forPath: subtitle
+    expression: >
+      ${ if .state == "found" and .subtitleKey == "app.settings.user-created.next-no-rights" then "Giving them access needs a permission you don’t have. Ask an administrator."
+         elif .state == "found" then "Next: give them access."
+         elif .state == "forbidden" and .subtitleKey == "app.settings.user-created.forbidden-ask" then "You can’t read users, so this page can’t show more. Ask an administrator to give them access."
+         elif .state == "forbidden" then "You can’t read users, so this page can’t show more."
+         elif .state == "missing" then "That user does not exist (it may have been deleted)."
+         else "The user could not be read right now." end }
+  - forPath: subtitleKey
+    expression: '${ .subtitleKey }'
+  resourcesRefs:
+    items: []
+---
+{{/* "Give access" (primary: the next step) and "Add another user", side by side. A user that is missing only offers the second. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-created-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, created]
+  apiRef:
+    name: settings-user-created
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+    align: center
+    gap: small
+    items:
+      - resourceRefId: settings-user-created-add-another
+  widgetDataTemplate:
+  - forPath: items
+    expression: >
+      ${ (if .state == "missing" then [] else [ { resourceRefId: "settings-user-created-give-access" } ] end) + [ { resourceRefId: "settings-user-created-add-another" } ] }
+  resourcesRefs:
+    items:
+      - { id: settings-user-created-give-access, apiVersion: widgets.templates.krateo.io/v1beta1, name: settings-user-created-give-access, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
+      - { id: settings-user-created-add-another, apiVersion: widgets.templates.krateo.io/v1beta1, name: settings-user-created-add-another, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-created-give-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, created]
+  apiRef:
+    name: settings-user-created
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Give access
+    labelKey: app.settings.user-created.give-access
+    type: primary
+    disabledReason: Giving access needs permission to create roles and role bindings, which you don’t have.
+    clickActionId: give-access
+    actions:
+      navigate:
+        - id: give-access
+          type: navigate
+          path: /settings/access/
+  widgetDataTemplate:
+  - forPath: actions.navigate[0].path
+    expression: '${ "/settings/access/" + .username }'
+  {{/* Off, with its reason, unless the caller may create Roles and RoleBindings (the RESTAction's access stages). */}}
+  - forPath: disabled
+    expression: '${ .mayGrant | not }'
+  - forPath: disabledReason
+    expression: '${ { "app.settings.user-created.give-access-denied": "Giving access needs permission to create roles and role bindings, which you don’t have.", "app.settings.user-created.give-access-unchecked": "We couldn’t check whether you may give access." }[.giveKey // ""] // "" }'
+  - forPath: disabledReasonKey
+    expression: '${ .giveKey // "" }'
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-created-add-another
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Add another user
+    labelKey: app.settings.user-created.add-another
+    type: default
+    clickActionId: add-another
+    actions:
+      navigate:
+        - id: add-another
+          type: navigate
+          path: /settings/users/new
+  resourcesRefs:
+    items: []

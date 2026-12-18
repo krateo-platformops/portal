@@ -10,15 +10,15 @@ namespace: krateo-public
 # @schema
 requestAccess:
   # @schema
-  # description: Who processes the requester's details (the data controller), as it reads inside the consent sentence: "I agree that <operator> processes the details in this form ...". A name, or a phrase such as the default. Used only while `processingConsent` and `newsletterConsent` are not set.
+  # description: Who processes the requester's details (the data controller), as it reads inside the consent sentence: "I agree that <operator> processes the details in this form ...". A name. Empty (the default) says "the operator of this platform", translated in the visitor's language. Used only while `processingConsent` and `newsletterConsent` are not set.
   # type: string
   # @schema
-  operator: the operator of this platform
+  operator: ""
   # @schema
-  # description: What the requester is asking access to, as it reads inside the consent sentence: "... my request for access to <service>". Used only while `processingConsent` is not set.
+  # description: What the requester is asking access to, as it reads inside the consent sentence: "... my request for access to <service>". Empty (the default) says "this platform", translated in the visitor's language. Used only while `processingConsent` is not set.
   # type: string
   # @schema
-  service: this platform
+  service: ""
   # @schema
   # description: The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link. A single text for every language. Ignored while `processingConsentI18n` is set.
   # type: string
@@ -59,3 +59,10 @@ requestAccess:
   # type: object
   # @schema
   newsletterConsentI18n: {}
+
+# @schema
+# description: How many already-taken usernames one confirmation link accepts before it stops (identity-lifecycle `confirmation.maxFinalSubmits`, default 3). The confirm page says it before the person runs into it. Must equal the intake's own setting: the page only states it, the intake enforces it. No schema default: the default lives here.
+# type: object
+# @schema
+confirmation:
+  maxFinalSubmits: 3

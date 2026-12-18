@@ -16,11 +16,16 @@ spec:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
   widgetData:
-    text: ""
+    {{/* The fallback, shown only while the catalog has no sentence: the four sentences are keyed (textKey below). */}}
+    text: No composition is in this state.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ ([ (.stateChips // [])[] | select(.key == "paused") | .count ] | first // 0) as $paused | ({ workloads: "My workloads", platform: "the platform components", all: "any composition" }[.scope // "workloads"] // "My workloads") as $where | if .failed then "The compositions could not be read (" + (.readCause // "") + "), so nothing on this page counts them." elif (.counts.all // 0) == 0 then "There are no compositions in " + $where + "." elif .status == "attention" then "Nothing needs attention in " + $where + ": none is NotReady, Degraded or drifting." + (if $paused == 1 then " 1 paused composition is under the Paused chip." elif $paused > 1 then " " + ($paused | tostring) + " paused compositions are under the Paused chip." else "" end) else "No composition in " + $where + " is in this state." end }'
+  {{/* The same sentence by catalog key, its values apart: which scope, the read cause and how many are paused. The scope is
+       a word the message chooses by itself (select), so the Italian page names it in Italian. */}}
+  - forPath: textKey
+    expression: '${ if .failed then "app.compositions.empty.read-failed" elif (.counts.all // 0) == 0 then "app.compositions.empty.none" elif .status == "attention" then "app.compositions.empty.attention" else "app.compositions.empty.state" end }'
+  - forPath: textParams
+    expression: '${ { scope: ((.scope // "workloads") | if . == "platform" or . == "all" then . else "workloads" end), cause: ((.readCause // "") | tostring), paused: ([ (.stateChips // [])[] | select(.key == "paused") | .count ] | first // 0) } }'
   - forPath: type
     expression: '${ if .failed then "warning" else "secondary" end }'
   resourcesRefs:

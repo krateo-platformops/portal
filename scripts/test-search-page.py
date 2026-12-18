@@ -137,6 +137,11 @@ def main():
           [(dev[t]['subtitle'], dev[t]['subtitleKey'], dev[t]['subtitleParams']) for t in ('pay-edge', 'payments-api latency above SLO')],
           [('krateo-clusters · Not available to you', 'app.search.row.no-access', {'place': 'krateo-clusters'}),
            ('krateo-system · Not available to you', 'app.search.row.no-access', {'place': 'krateo-system'})])
+    sick = dict(comp, name='payments-bad', conditions=[{'type': 'Ready', 'status': 'False', 'reason': 'Unavailable'}])
+    sh = hits(dict(base, comps=[comp, sick], **tenant))
+    check('a composition that is not ready names its state by catalog key (the pill), not as an English parameter value',
+          [(sh[t]['state'], sh[t]['stateKey']) for t in ('payments-db', 'payments-bad')],
+          [('', ''), ('Not ready', 'app.shared.composition-state.failed')])
     nobody = hits(dict(base))
     check('a caller with no gate answered (a refused or failed read) gets no link at all', [h['link'] for h in nobody.values()], [''] * 5)
     check('an installed blueprint is gated by the Blueprints page, not the Marketplace',
@@ -212,7 +217,7 @@ def main():
     check('no chips when nothing matched', run(q='zzq')['chips'], [])
     check('every row carries its type word and key for the pill', sorted({(i['label'], i['labelKey']) for i in out['items']}),
           [('Blueprint', 'app.search.type.blueprint'), ('Cluster', 'app.search.type.cluster'), ('Composition', 'app.search.type.composition'), ('Incident', 'app.search.type.incident')])
-    check('a composition that is not Ready carries its state for the second pill; a Ready one carries none', sorted({(i['state'], i['tone']) for i in jq(flt, dict(base, comps=[comp, dict(comp, name='payments-bad', conditions=[{'type': 'Ready', 'status': 'False', 'reason': 'InstallFailing'}])], **everything))[0]['items'] if i['type'] == 'composition'}), [('', 'healthy'), ('NotReady', 'failed')])
+    check('a composition that is not Ready carries its state for the second pill; a Ready one carries none', sorted({(i['state'], i['tone']) for i in jq(flt, dict(base, comps=[comp, dict(comp, name='payments-bad', conditions=[{'type': 'Ready', 'status': 'False', 'reason': 'InstallFailing'}])], **everything))[0]['items'] if i['type'] == 'composition'}), [('', 'healthy'), ('Not ready', 'failed')])
     check('only a not-installed blueprint the caller may open carries a link of its own (url)', {i['title']: i.get('url', '') for i in out['items']}.get('paypal-checkout') == '/marketplace?q=paypal-checkout&spotlight=paypal-checkout' and all(not i.get('url') for i in out['items'] if i['title'] != 'paypal-checkout'), True)
     check('and not for a caller who may not open the Marketplace', [i['url'] for i in jq(flt, dict(base, **tenant))[0]['items'] if i['title'] == 'paypal-checkout'], [''])
     tmpl = row['spec']['widgetData']['itemTemplate']

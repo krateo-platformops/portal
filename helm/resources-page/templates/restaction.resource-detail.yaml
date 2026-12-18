@@ -261,11 +261,11 @@ spec:
         #   "cannot determine creation result - remove the krateo.io/external-create-pending
         #    annotation if it is safe to proceed"
         # — an instruction addressed to a human with kubectl, printed on a page that offered no
-        # way to act on it. Two publishes sat like this for 30 hours on krateo-057.
+        # way to act on it. Two publishes sat like this for 30 hours on the demo cluster.
         #
         # EXCEPTION-ONLY: every field below is empty on a healthy object, so the page composes
         # nothing. The annotation being ABSENT is the normal case and says nothing.
-        # NOT "the annotation is present" — that was the first cut and it was wrong. On krateo-057
+        # NOT "the annotation is present" — that was the first cut and it was wrong. On the demo cluster
           # ALL 17 LocalResources carry it and 8 are Synced=True/ReconcileSuccess: this provider
           # simply never clears it on the happy path. Firing on the annotation alone would have put
           # a scary warning and a DANGEROUS button on every healthy resource, where clearing it can

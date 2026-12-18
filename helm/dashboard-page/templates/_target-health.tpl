@@ -25,10 +25,13 @@
   Inputs, by def: belowFloor takes a version string; reasonLabel a Ready reason (string); targetRow a
   KubernetesTarget as the apiserver serves it; targetChoices a list of targetRow outputs.
 */}}
+{{/* The Kubernetes floor for a remote target, "major.minor", stated ONCE. The jq targetFloor below and every chart text that takes {floor} read it. */}}
+{{- define "portal.targetFloorLabel" -}}1.36{{- end -}}
+
 {{- define "portal.targetHealthDefs" -}}
 def hubLabel: "This platform (hub)";
 # The Kubernetes floor for a remote target, stated ONCE: belowFloor compares against it, every English text and every {floor} catalog param reads its label.
-def targetFloor: { major: 1, minor: 36, label: "1.36" };
+def targetFloor: ({{ include "portal.targetFloorLabel" . | quote }} | split(".") | map(tonumber)) as $f | { major: $f[0], minor: $f[1], label: {{ include "portal.targetFloorLabel" . | quote }} };
 def belowFloor: ([ ((if type == "string" then . else "" end) | capture("^v?(?<maj>[0-9]+)\\.(?<min>[0-9]+)")) ] | first) as $m | if $m == null then false else (($m.maj | tonumber) as $a | ($m.min | tonumber) as $b | ($a < targetFloor.major or ($a == targetFloor.major and $b < targetFloor.minor))) end;
 def reasonLabel: ({ "CredentialsUnreadable": "Credentials unreadable", "AuthFailed": "Credential rejected", "Unreachable": "Unreachable", "VersionTooOld": ("Below " + targetFloor.label), "TargetIsHub": "This is the platform's own cluster: deploy here with a local blueprint" }[.] // null);
 def whyLabel($msg): if ($msg | startswith("cannot build target clients")) then "Credentials unreadable" elif ($msg | startswith("target discovery failed")) then "Discovery failed" else $msg end;

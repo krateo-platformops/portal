@@ -328,7 +328,7 @@ def check_the_failed_state_is_one_alert_and_try_again():
 
 def check_session_length_is_read_from_authn():
     """The EFFECTIVE value, from authn's own ConfigMap (its env with the chart default already applied), not
-    a copy of authn's default kept here. 057's Authn composition has no env at all, so reading the
+    a copy of authn's default kept here. the demo cluster's Authn composition has no env at all, so reading the
     composition said "not available"; the ConfigMap has AUTHN_KUBECONFIG_CRT_EXPIRES_IN: 24h."""
     f = []
     cases = [('24h', 'Sign-in lasts 24 hours'), ('1h', 'Sign-in lasts 1 hour'), ('90m', 'Sign-in lasts 90 minutes'),
@@ -550,7 +550,7 @@ def check_no_field_or_env_name_is_on_screen():
 
 def check_a_row_holds_its_content_not_columns():
     """A Row's items ARE its columns: Row wraps every child in a grid column sized from the ITEM (`size`,
-    xs..xxl). A Col widget inside a Row is a column inside a column, which on 057 left the preview about
+    xs..xxl). A Col widget inside a Row is a column inside a column, which on the demo cluster left the preview about
     60 px wide and the colour labels cut to two letters. So no Row of the tab holds a Col, each item
     carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
     f = []

@@ -111,7 +111,7 @@ def main():
     check('#78 each composition result carries its state as the tone',
           {k: v['tone'] for k, v in by.items()}, {'ok': 'healthy', 'down': 'failed', 'slow': 'degraded'})
     check('#78 only a composition that is not Ready says so in words, as its second pill (exception-only)',
-          {k: (v['subtitle'], v['state']) for k, v in by.items()}, {'ok': ('team-a', ''), 'down': ('team-a', 'NotReady'), 'slow': ('team-a', 'Degraded')})
+          {k: (v['subtitle'], v['state']) for k, v in by.items()}, {'ok': ('team-a', ''), 'down': ('team-a', 'Not ready'), 'slow': ('team-a', 'Degraded')})
 
     # #79
     page = get(res, 'Flex', 'page-resource-detail')

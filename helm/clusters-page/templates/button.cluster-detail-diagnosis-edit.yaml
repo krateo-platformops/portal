@@ -1,0 +1,34 @@
+{{/* "Edit credentials" inside the diagnosis, for a cause that is the credential: the same drawer and Form as the
+     header's button (cluster-detail-edit), pointed at from the place the person is reading the fix. The primary of
+     the alert; the header's stays where it is. Mounted only when `.diagnosis.actions.edit`. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-diagnosis-edit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  widgetData:
+    label: Edit credentials
+    labelKey: app.clusters.edit.button
+    icon: fa-key
+    type: primary
+    size: middle
+    clickActionId: open-edit
+    actions:
+      openDrawer:
+        - id: open-edit
+          type: openDrawer
+          resourceRefId: edit-form
+          title: Edit credentials
+          titleKey: app.clusters.edit.drawer-title
+  resourcesRefs:
+    items:
+      - id: edit-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-edit-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

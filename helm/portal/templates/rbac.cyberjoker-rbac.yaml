@@ -39,7 +39,7 @@ metadata:
 {{/* minutes, which at HELM_MAX_HISTORY=3 rotated every rollback target out within six. */}}
 {{/* */}}
 {{/* This was diagnosed as the randAlphaNum re-rendering. It was not: release records v36 and v37 */}}
-{{/* on krateo-057 hold BYTE-IDENTICAL manifests, so the lookup guard above was already doing its */}}
+{{/* on the demo cluster hold BYTE-IDENTICAL manifests, so the lookup guard above was already doing its */}}
 {{/* job and the password was stable. The perpetual diff was this field the whole time. */}}
 data:
   password: {{ $password | b64enc | quote }}
@@ -142,7 +142,7 @@ subjects:
      CRD read stays and still degrades through continueOnError, but it is no longer REQUIRED: the
      not-ready gate now accepts the namespaced jsonschema ConfigMap on its own, which is the source
      `stringSchema` (the Form's preferred input) was always built from, and which exists for every
-     reconciled CompositionDefinition — 55 of 55 on krateo-057.
+     reconciled CompositionDefinition — 55 of 55 on the demo cluster.
 
      The form steps on the ADMIN pages (alert, agent, agents-policy, controller-configure, the
      marketplace install) still read a CRD by name and still need cluster read. That is now a
@@ -205,7 +205,7 @@ metadata:
 
   `resources: ['*']` read as "any composition kind in the demo namespace", which was the intent and
   is idiomatic. It over-delivered, because `composition.krateo.io` carries the PLATFORM kinds too:
-  `installers`, `portals`, `snowplows`, `authns`. Probed on krateo-057, a member of `devs` could
+  `installers`, `portals`, `snowplows`, `authns`. Probed on the demo cluster, a member of `devs` could
   create an Installer composition in `demo-system` — and, via the sibling role below, patch it.
 
   Why an allowlist rather than subtracting the platform kinds — both reasons measured by the

@@ -48,6 +48,8 @@ spec:
            of the row's dot. A row with no state shows one pill. */}}
       extraTag:
         text: '{state}'
+        {{/* The state word by catalog key, so it reads in the viewer's language (the shared composition-state words). */}}
+        textKeyField: stateKey
         color:
           value: '{tone}'
           map:

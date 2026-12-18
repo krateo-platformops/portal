@@ -15,7 +15,14 @@
       "app.search.type.blueprint",
       "app.search.type.cluster",
       "app.search.type.composition",
-      "app.search.type.incident"
+      "app.search.type.incident",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ]
   },
   "fields": {
@@ -44,5 +51,8 @@
       "title": "app.search.no-results.title"
     }
   },
-  "keyPrefix": "app.search."
+  "keyPrefix": "app.search.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
