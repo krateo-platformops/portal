@@ -1,0 +1,53 @@
+{{/* PIN TO DASHBOARD, the state of one composition's Pin action, read as the person. A pin is `{ kind, namespace, name }` in the `pinned` list of
+     the person's own dashboard layout (the ConfigMap `layout.namespace`/dashboard-<h>, see portal.userLayoutStage), which the dashboard's Pinned card
+     reads. This answers what the Pin button on a composition's page needs:
+
+       known       the page was opened with the composition's kind (?kind=), so the pin can be named. A pin is a kind, a namespace and a name: two kinds
+                   may share a namespace and a name, so without the kind there is nothing honest to pin and the button says so.
+       available   the person's layout ConfigMap was read (state `ready`). Where nothing provisions it (403 or 404) personalization is not enabled and
+                   the button is disabled with that note, as the dashboard's Customize is.
+       pinned      this composition is in the list already: the button unpins.
+       full        the list holds 20, the dashboard's limit: a new pin is refused, said, not dropped.
+       pins        the list as the dashboard reads it (a pin that is not three strings is read past), so the write adds to or removes from exactly what the
+                   dashboard shows. `raw` is the layout.json as stored, what an Undo puts back.
+
+     Read by a widget that declares `identityContext: [username]` and by nothing else: a widget that does not has no username, reads nothing and shares
+     one cache cell with everyone. THE WRITE is the same PATCH of the person's own ConfigMap the dashboard's own buttons make (portal.userLayoutRef). */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: composition-pin
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  {{- include "portal.userLayoutStage" . | nindent 2 }}
+  filter: |
+    (.username // "") as $u
+    | (.layoutCm // null) as $cm
+    | ((.layoutError // []) | if type == "array" then . else [.] end) as $errs
+    | (($cm | type) == "object" and (($cm.metadata.name // "") != "")) as $ok
+    | (if $ok then "ready"
+       elif $u == "" then "anonymous"
+       elif ($errs | length) > 0 and all($errs[]; type == "object" and (.code == 403 or .code == 404)) then "disabled"
+       elif ($errs | length) > 0 then "unreadable"
+       else "disabled" end) as $state
+    | (if $ok then ((($cm.data // {})["layout.json"]) // "") else "" end) as $raw
+    | (if ($raw | type) == "string" and $raw != "" then (try ($raw | fromjson) catch null) else null end) as $doc
+    | (if ($doc | type) == "object" then $doc else {} end) as $d
+    | (reduce (($d.pinned // []) | if type == "array" then . else [] end)[]? as $p ([];
+         if ($p | type) == "object" and ([ $p.kind, $p.namespace, $p.name ] | all(type == "string" and length > 0 and length <= 253))
+            and (any(.[]; . == { kind: $p.kind, namespace: $p.namespace, name: $p.name }) | not)
+         then . + [ { kind: $p.kind, namespace: $p.namespace, name: $p.name } ] else . end)
+       | .[0:20]) as $pins
+    | { kind: (.kind // ""), namespace: (.namespace // ""), name: (.name // "") } as $me
+    | { state: $state,
+        available: ($state == "ready"),
+        cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),
+        raw: $raw,
+        known: ([ $me.kind, $me.namespace, $me.name ] | all(length > 0 and length <= 253)),
+        me: $me,
+        pinned: any($pins[]; . == $me),
+        full: (($pins | length) >= 20),
+        pins: $pins }

@@ -17,7 +17,7 @@
 {{/*  - krateo.composition.gvr: a POOLED cdc hosts several Kinds in one process, where both */}}
 {{/*    resource attributes name the pool. cdc 2.13.100+ sets it on every point; '' before. */}}
 {{/* A series that STARTED inside the window counts from 0 (max), not from its first exported */}}
-{{/* point, or what it did before that first export is lost. Measured on krateo-057 over 1h */}}
+{{/* point, or what it did before that first export is lost. Measured on the demo cluster over 1h */}}
 {{/* spanning a cdc roll: 5093 queue-wait samples vs 5073 reconcile spans in otel_traces; the old */}}
 {{/* grouping read 4796. All four metrics are cumulative (AggregationTemporality 2). */}}
 {{/* Exposes {p50,p95,p99,avg,n, phases[]}. External-fetch endpointRef, ClickHouse FORMAT JSON. */}}

@@ -14,7 +14,7 @@ spec:
   widgetData:
     label: Enable for all tenants
     labelKey: app.blueprint-onboarding.expose.enable-all
-    type: primary
+    type: default
     clickActionId: enable-all
     actions:
       rest:

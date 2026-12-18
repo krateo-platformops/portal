@@ -7,7 +7,7 @@ ReconcilePaused, which read as broken. Approved mockup: https://claude.ai/artifa
 list-composition-detail-conditions (row `tone`), paragraph composition-detail-paused (the note) and
 card-composition-detail-health (whether the note leads the card) over:
 
-  paused (krateo-057 acme-feedback-controller)   both rows `paused`; the note says since when
+  paused (the demo cluster acme-feedback-controller)   both rows `paused`; the note says since when
   healthy                                         Available / ReconcileSuccess -> healthy
   converging                                      Ready=False Creating (core-provider policy run C4) -> converging, never failed
   failing                                         Synced=False ReconcileError, Workload=False -> failed

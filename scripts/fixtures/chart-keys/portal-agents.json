@@ -6,13 +6,29 @@
       "app.agents.action.delete-ok",
       "app.agents.action.delete-title"
     ],
-    "PageHeader/agent-detail-page-header tags": [
-      "app.agents.journey.awaiting"
+    "RESTAction/agent-detail": [
+      "app.agents.card.tag-ready",
+      "app.agents.journey.awaiting",
+      "app.agents.status.accepted-unknown",
+      "app.agents.status.not-accepted",
+      "app.agents.status.not-ready",
+      "app.agents.status.ready-unknown"
     ],
     "RESTAction/agents-list": [
+      "app.agents.card.tag-accepted",
+      "app.agents.card.tag-awaiting",
+      "app.agents.card.tag-not-accepted",
+      "app.agents.card.tag-not-registered",
+      "app.agents.card.tag-ready",
+      "app.agents.card.tag-registered",
       "app.agents.filters.chip-kind",
       "app.agents.filters.chip-owner",
       "app.agents.filters.chip-status",
+      "app.agents.gateway.foot",
+      "app.agents.status.accepted-unknown",
+      "app.agents.status.not-accepted",
+      "app.agents.status.not-ready",
+      "app.agents.status.ready-unknown",
       "app.shared.filters.chip",
       "app.shared.filters.clear-all",
       "app.shared.filters.search"
@@ -24,6 +40,9 @@
       "app.agents.journey.reachable-pending",
       "app.agents.journey.registered",
       "app.agents.journey.registered-waiting"
+    ],
+    "Table/agents-list dataSource": [
+      "app.agents.gateway.gap"
     ]
   },
   "fields": {
