@@ -381,7 +381,7 @@ spec:
                else null end)
             # A Verifying incident is NOT always in progress: after INCIDENT_PROVIDER_NO_VERDICT_RUNS runs
             # with no verdict, incident-provider raises ChecksUnknown=True and stops checking, and the state
-            # stays Verifying. Ticking "live" there asserted work that ended (krateo-057, 2026-11-21: one
+            # stays Verifying. Ticking "live" there asserted work that ended (the demo cluster, 2026-11-21: one
             # incident at "11501 min", its verify check last run 7 days before). Settled, not live.
             elif $state == "Verifying" then
               ([ ($st.conditions // [])[]? | select(.type == "ChecksUnknown" and .status == "True") ][0]) as $gaveUp

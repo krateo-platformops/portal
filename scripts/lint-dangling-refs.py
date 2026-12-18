@@ -6,7 +6,7 @@ Why this is separate from lint-ref-namespace: that gate checks whether a ref nam
 of namespace (a widget plural is a location, so it must be the page's namespace; anything else is
 data and must be the shell). It cannot tell whether the object is actually THERE. A ref can satisfy
 the rule and still dangle, and after #261 split every page into its own chart, four of them did --
-live on krateo-057 for the whole 1.8.78-1.8.81 window:
+live on the demo cluster for the whole 1.8.78-1.8.81 window:
 
   obs-stat-card-healthy      -> stat-healthy @ krateo-system      (it had moved to krateo-dashboard)
   obs-stat-card-failed       -> stat-failed  @ krateo-system       (likewise)
@@ -31,7 +31,7 @@ WHY NO GATE SAW THEM. Two reasons, and both are the point of this script:
      different field. That whole axis was uncovered, so when the split left 21 apiRefs naming
      `{{ $.Values.namespace }}` for `compositions-list` and `blueprints-cards`, which the shell
      still owns, the gate stayed green while the Dashboard, the Compositions table and the
-     Blueprints grid all rendered "Not found" on krateo-057. A gate that does not LOOK at a
+     Blueprints grid all rendered "Not found" on the demo cluster. A gate that does not LOOK at a
      field cannot assert anything about it.
 
 So: render every chart, in every single-flag-on state, and resolve every ref -- `resourcesRefs`

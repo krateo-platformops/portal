@@ -24,6 +24,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Cluster
+    subtitle: ''
+    subtitleKey: app.clusters.header.subtitle-not-probed
     tags:
     - label: Unknown
       color: gray
@@ -34,11 +36,13 @@ spec:
   widgetDataTemplate:
     - forPath: title
       expression: '${ .name // "cluster" }'
-    - forPath: subtitle
-      expression: '${ .subtitle // "" }'
+    - forPath: subtitleKey
+      expression: '${ if (.found // false) | not then "" elif (.subtitleKey // "") != "" then .subtitleKey else "app.clusters.header.subtitle-not-probed" end }'
+    - forPath: subtitleParams
+      expression: '${ .subtitleParams // {} }'
     {{/* The pill is one array, so the expression emits the whole shape. */}}
     - forPath: tags
-      expression: '${ [ { label: (.healthLabel // "Unknown"), color: (.healthColor // "gray") } ] }'
+      expression: '${ [ { label: (.healthLabel // "Unknown"), color: (.healthColor // "gray") } + (if (.healthKey // "") != "" then { labelKey: .healthKey } + (if ((.healthParams // {}) | length) > 0 then { labelParams: .healthParams } else {} end) else {} end) ] }'
   resourcesRefs:
     items:
     - id: cluster-detail-actions

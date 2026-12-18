@@ -38,6 +38,19 @@
         }
       }
     },
+    "layout": {
+      "title": "layout",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where each person's saved dashboard layout lives: one ConfigMap per person in this namespace, named `dashboard-` and the first 16 hex characters of the SHA-256 of their username, holding the layout in `data[\"layout.json\"]`. The Pin action on a composition's page adds the composition to that layout's `pinned` list, which the dashboard's Pinned card shows. MUST match the dashboard-page chart's `layout.namespace`. This chart never creates the namespace, the ConfigMaps or the Roles; where nothing provisions them the Pin action says personalization is not enabled. No schema default: the default lives here.",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The namespace that holds the per-person layout ConfigMaps."
+        }
+      }
+    },
     "announcements": {
       "title": "announcements",
       "type": "object",

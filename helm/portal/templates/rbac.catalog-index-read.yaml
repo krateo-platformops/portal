@@ -20,7 +20,7 @@
 {{/* NARROW BY CONSTRUCTION: `get` only, and `resourceNames` pins it to this one ConfigMap, so it */}}
 {{/* conveys no access to any other ConfigMap in the namespace. resourceNames cannot restrict `list`, */}}
 {{/* which is why `list` is deliberately absent — the step does a GET by name and needs nothing more. */}}
-{{/* The data is a public catalogue of published blueprints (two index.json keys, 293 entries on 057); */}}
+{{/* The data is a public catalogue of published blueprints (two index.json keys, 293 entries on the demo cluster); */}}
 {{/* nothing in it is sensitive. */}}
 {{/* */}}
 {{/* Bound to system:authenticated rather than a demo group, so it holds on an install with OIDC or */}}

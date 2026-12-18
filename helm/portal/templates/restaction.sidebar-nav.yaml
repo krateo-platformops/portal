@@ -101,7 +101,7 @@
   WITH ONE NAMESPACE EXCLUDED: THE PREVIEW SANDBOX. `previewSandbox.namespace` is scratch space —
   the builders' per-person drafts and the orphaned page CRs a preview leaves behind — and it is not
   a place anyone installed a page set. 1.8.75 shipped without this exclusion and admins got ten
-  scratch pages in their sidebar on krateo-057 the moment it rolled: `Demo Day`, `Pod sizing`,
+  scratch pages in their sidebar on the demo cluster the moment it rolled: `Demo Day`, `Pod sizing`,
   `Probe` and SEVEN entries all labelled `Event sites`, every one a `page-…-b2da9489` preview CR in
   krateo-preview. Only admins saw them, because only admins may list flexes there — which is the
   tell: discovery was working exactly as designed, and the design was wrong to treat the sandbox as
@@ -116,7 +116,7 @@
   per-namespace LISTs with ONE cluster-scope LIST of flexes for any caller who may list flexes
   cluster-wide, and that list holds the sandbox's flexes too. So a stale draft root,
   `page-demoday-b2da9489` in krateo-preview (nav-path /demoday, nav-label "Demo Day"), was in every
-  admin's sidebar on krateo-057 while the RESTAction there already carried the namespace
+  admin's sidebar on the demo cluster while the RESTAction there already carried the namespace
   exclusion. The `pages` filter therefore drops every flex labelled
   `krateo.io/purpose=preview-draft` — the label the builder preview stamps on every CR it writes
   (frontend ui/src/components/Agentiko/previewSandbox.ts) and that "Unowned drafts" selects on

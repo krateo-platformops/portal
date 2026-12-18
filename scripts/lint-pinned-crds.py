@@ -10,7 +10,7 @@ Every other check in this repo validates widgets against `frontend-crds` pulled 
 differ, CI is green on a chart the live apiserver will refuse.
 
 On 2026-10-20 portal#313 added `ellipsis: true` to three Listy row templates. `ellipsis` exists in
-frontend-crds 1.8.9, which was published, so CI validated against it and passed. krateo-057 was
+frontend-crds 1.8.9, which was published, so CI validated against it and passed. The demo cluster was
 pinned at 1.8.8, which does not declare the field. The next portal tag would have delivered those
 widgets to a CRD that refuses them, and nothing in CI could have said so.
 
