@@ -308,7 +308,7 @@ spec:
     # (that is what krateo-autopilot's extraAgents does), so offering it back as a delegate target
     # builds a cycle — autopilot → new agent → autopilot.
     #
-    # The test is "delegates to MORE THAN ONE agent", not "delegates at all". On krateo-057 that
+    # The test is "delegates to MORE THAN ONE agent", not "delegates at all". On the demo cluster that
     # excludes exactly autopilot (10 delegates) and autopilot-bench (3) while keeping
     # frontend-agent, which sub-delegates to snowplow-agent alone — a specialist that calls one
     # peer is a legitimate delegate target and an "any delegation at all" test wrongly hid it.

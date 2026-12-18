@@ -36,7 +36,7 @@ WHAT IT PINS, because each is a way the page could lie:
 WHAT THIS CANNOT TEST: the userAccessFilter itself. Whether snowplow drops the requests a caller may
 not list is snowplow's refilter against a live apiserver. This file covers the chart's half — what
 the page SAYS about what it got back. The fixtures follow the field list of zendesk-kog 0.2.1; the
-CRD was not served on krateo-057 when they were written.
+CRD was not served on the demo cluster when they were written.
 
 With --crds DIR or --floor, every widget resolved here is validated against its CRD.
 Usage: test-service-desk.py [--crds DIR | --floor]. SERVICE_DESK_CHART=<dir> renders another copy
@@ -631,7 +631,7 @@ def check_empty_queue(chart):
 def configs(*pairs):
     return {'items': [{'apiVersion': ZCFG, 'kind': 'ZendeskRequestConfiguration',
                        'metadata': {'name': n, 'namespace': ns},
-                       # The served v1alpha1 spec (krateo-057, zendesk-kog 0.2.2): authentication.bearer.tokenRef only.
+                       # The served v1alpha1 spec (the demo cluster, zendesk-kog 0.2.2): authentication.bearer.tokenRef only.
                        'spec': {'authentication': {'bearer': {'tokenRef': {'name': 'zendesk-request-token', 'namespace': ns, 'key': 'token'}}}}}
                       for ns, n in pairs]}
 
@@ -955,7 +955,7 @@ INC_NS, INC_NAME, INC_UID = 'krateo-system', 'krateo-composition-reconcile-error
 
 
 def incident_obj(statement=True):
-    """Shaped like krateo-057's krateo-composition-reconcile-error-20261002-194519, with the owner
+    """Shaped like the demo cluster's krateo-composition-reconcile-error-20261002-194519, with the owner
     fields incident-provider 0.10.0 adds."""
     rc = {'category': 'config', 'confidence': '0.6', 'owner': 'customer',
           'ownerEvidence': [{'kind': 'component', 'ref': 'apps/Deployment/krateo-system/core-provider'}]}
@@ -1053,12 +1053,12 @@ def check_raised_from_an_incident(chart):
     return f
 
 
-SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-057.json')
+SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-demo.json')
 
 
 def check_against_the_served_crds(chart):
-    """What the page writes and reads, against the CRDs krateo-057 serves (zendesk-kog 0.2.2, captured
-    verbatim in fixtures/zendesk-crds-served-057.json). A request body the served schema refuses, a
+    """What the page writes and reads, against the CRDs the demo cluster serves (zendesk-kog 0.2.2, captured
+    verbatim in fixtures/zendesk-crds-served-demo.json). A request body the served schema refuses, a
     status field it does not declare, or a version it does not serve is a finding here, not on the
     cluster."""
     import jsonschema

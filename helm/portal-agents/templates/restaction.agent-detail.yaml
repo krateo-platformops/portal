@@ -247,6 +247,7 @@ spec:
   
   filter: |-
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "portal.agentStatusWords" . | nindent 4 }}
     def clip($n): if ((. // "") | length) > $n then ((.[0:$n]) + "…") else (. // "") end;
     def errOf($e): if $e == null then "" else ($e | readCause) end;
     def condLabel: if .status == "True" then .type elif .status == "False" then ("Not" + .type) else (.type + "Unknown") end;
@@ -525,10 +526,14 @@ spec:
         # are any, else "Ready" (green, the other headers' Ready) from a Ready=True condition. It was
         # exception-only, so a working agent had no state in its header at all (UX audit AGT-4). No
         # conditions: no pill, never "Ready" from the absence of a condition.
-        statusLabel: ( if ($exc | length) > 0 then ( [ $exc[] | condLabel ] | join(" · ") )
+        statusLabel: ( if ($exc | length) > 0 then statusWords([ $exc[] | condLabel ])
                        elif $awaiting then "Awaiting registration"
                        elif ( [ $conds[] | select(.type == "Ready" and .status == "True") ] | length ) > 0 then "Ready"
                        else "" end ),
+        statusKey: ( if ($exc | length) > 0 then statusKeyOf([ $exc[] | condLabel ])
+                     elif $awaiting then "app.agents.journey.awaiting"
+                     elif ( [ $conds[] | select(.type == "Ready" and .status == "True") ] | length ) > 0 then "app.agents.card.tag-ready"
+                     else "" end ),
         # A pill that says the agent is waiting on someone is neutral (gray), not a warning colour.
         statusColor: ( if ( [ $exc[] | select(.status == "False") ] | length ) > 0 then "red"
                        elif ( $exc | length ) > 0 then "orange"

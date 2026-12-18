@@ -34,7 +34,7 @@
 {{/* */}}
 {{/* Sorted by server then agent so the section reads as "for each server, its consumers", which is */}}
 {{/* the question the Tool servers section is asked. defaultPageSize 50 + hideOnSinglePage keeps the */}}
-{{/* whole join on one page on a normal cluster (37 bindings on krateo-057) — this table is standing */}}
+{{/* whole join on one page on a normal cluster (37 bindings on the demo cluster) — this table is standing */}}
 {{/* in for a matrix, and a matrix split across pages answers nothing. */}}
 {{/* */}}
 {{/* The `tools` cell — the list of tool names, the one thing a matrix cell could never hold — is muted */}}

@@ -33,7 +33,7 @@
 {{/* NOTE the resource: `remotemcpservers`, NOT `toolservers`. Both CRDs are installed, but */}}
 {{/* toolservers.kagent.dev and mcpservers.kagent.dev hold ZERO objects on every cluster we run — */}}
 {{/* all 9 real tool servers are RemoteMCPServer/v1alpha2. Listing toolservers renders an */}}
-{{/* honest-but-permanently-empty table that looks like a data bug (verified live on krateo-057). */}}
+{{/* honest-but-permanently-empty table that looks like a data bug (verified live on the demo cluster). */}}
 {{/* */}}
 {{/* GATEWAY REGISTRATION — the two extra reads (httproutes, agentgatewaypolicies), and why this page */}}
 {{/* is where they belong. An Agent object going Ready says the CONTROLLER accepted it. It says */}}
@@ -151,6 +151,7 @@ spec:
     errorKey: policiesError
   filter: |
     {{ include "portal.tileDefs" . }}
+    {{- include "portal.agentStatusWords" . | nindent 4 }}
     # snowplow writes a swallowed step error to its errorKey as an ACCUMULATING SLICE
     # (accumulateErrorKey, internal/resolvers/restactions/api/resolve.go:189), each entry being the
     # apiserver Status decoded to a map or a bare message string. Flatten all three shapes; "" means
@@ -238,7 +239,8 @@ spec:
         # The gateway addresses an agent by `<name>.<namespace>`, carried in x-kagent-host. The cell
         # names the MISSING ARTEFACT (agw_gap), not a verdict, because each one is fixed elsewhere.
         | ( ($a.metadata.name // "") + "." + ($a.metadata.namespace // "") ) as $host
-        | agw_gap($host; $routedHosts; $allowExprs; $gatewayKnown) as $gw
+        | agw_gap_code($host; $routedHosts; $allowExprs; $gatewayKnown) as $gwCode
+        | agw_gap_text($gwCode) as $gw
         | {
             name:        $a.metadata.name,
             namespace:   $a.metadata.namespace,
@@ -284,16 +286,14 @@ spec:
             # carried by the subtitle, not by this cell — a per-row "unknown" would put the same
             # sentence on every line of the table.
             gateway:      $gw,
+            gatewayCode:  $gwCode,
             # An agent the gateway holds NOTHING for yet is waiting for its registration, which is the normal
             # state of a new agent: gray, not a warning colour. A half-done registration stays a fault.
             # Waiting for registration: the gateway holds nothing for it AND it reports no problem of its own.
             awaiting:     ( $gw == "not routed · no Allow rule" and ($exc | length) == 0 ),
             gatewayColor: ( if $gw == "not routed · no Allow rule" then "gray" elif $gw == "agent card refused" then "orange" elif $gw != "" then "red" else "" end ),
-            statusLabel: ( [ $exc[].label ] | join(" · ") ),
-            {{/* The same condition states in words (the tag on the card reads these; statusLabel stays the raw codes the filters and counts use), and the first two as parameters of one catalog message. */}}
-            statusWords: ( [ $exc[].label | ({ NotReady: "Not ready", NotAccepted: "Not accepted", ReadyUnknown: "Readiness unknown", AcceptedUnknown: "Acceptance unknown" }[.] // .) ] | join(" · ") ),
-            statusFirst: ( $exc[0].label // "" ),
-            statusSecond: ( $exc[1].label // "none" ),
+            statusLabel: statusWords([ $exc[].label ]),
+            statusKey:   statusKeyOf([ $exc[].label ]),
             statusColor: ( if ( [ $exc[] | select(.bad) ] | length ) > 0 then "red"
                            elif ( $exc | length ) > 0 then "orange"
                            else "" end ),
@@ -418,37 +418,26 @@ spec:
       # Accepted), warn (orange: the agent card refused, an advisory condition), ok (green). The
       # figures use the same map, so a tile and its cards read as one.
       def agentcard:
-        ( if .awaiting then { tag: "Awaiting registration", tagKey: "app.agents.chip.awaiting", tone: "wait" }
-          elif (.gateway // "") != "" then { tag: "Not registered at the gateway", tagKey: "app.agents.chip.not-registered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
-          elif (.statusLabel // "") != "" then { tag: .statusWords, tagKey: "app.agents.status.words", tagParams: { first: .statusFirst, second: .statusSecond }, tone: (if .statusColor == "red" then "bad" else "warn" end) }
-          else { tag: (if $gatewayKnown then "Registered" else "Ready" end), tagKey: (if $gatewayKnown then "app.agents.chip.registered" else "app.agents.chip.ready" end), tone: "ok" } end ) as $s
-        | ( { "not routed · no Allow rule": { t: "Waiting for registration. A platform admin still has to add its route and an Allow rule at the gateway before anything can call it.", k: "app.agents.card.fix-waiting" },
-              "not routed": { t: "Not routed at the gateway: a platform admin has to add its route.", k: "app.agents.card.fix-not-routed" },
-              "no Allow rule": { t: "The gateway has a route to it but no rule allowing it: a platform admin has to add an Allow rule.", k: "app.agents.card.fix-no-allow" },
-              "calls not allowed": { t: "The gateway only lets callers read its card: a platform admin has to allow calls to it.", k: "app.agents.card.fix-calls-not-allowed" },
-              "agent card refused": { t: "The gateway allows calls but refuses its card, so an orchestrator cannot discover it: a platform admin has to allow the card.", k: "app.agents.card.fix-card-refused" } }[.gateway // ""] ) as $fix
-        | ( (if .shipper == .name then "" else .shipper end) ) as $own
-        | { title: .name, tag: $s.tag, tagKey: $s.tagKey, tagParams: ($s.tagParams // {}), tone: $s.tone,
-            label: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
-            labelKey: ( if .orchestrator then (if .bench then "app.agents.card.kind-orchestrator-bench" else "app.agents.card.kind-orchestrator" end) else (if .bench then "app.agents.card.kind-specialist-bench" else "app.agents.card.kind-specialist" end) end ),
-            # What is wrong and what to do, in words, when the gateway is the problem; the agent's own page is one
-            # click away. Otherwise the agent's own description.
-            body: ( if $fix != null then $fix.t elif (.description // "") == "" then "No description." else .description end ),
-            bodyKey: ( if $fix != null then $fix.k elif (.description // "") == "" then "app.agents.card.no-description" else "" end ),
+        ( if (.gateway // "") != "" and .gatewayColor == "gray" then { tag: "Awaiting registration", tagKey: "app.agents.card.tag-awaiting", tone: "wait" }
+          elif (.gateway // "") != "" then { tag: "Not registered", tagKey: "app.agents.card.tag-not-registered", tone: (if .gatewayColor == "orange" then "warn" else "bad" end) }
+          elif (.statusLabel // "") != "" then { tag: .statusLabel, tagKey: (.statusKey // ""), tone: (if .statusColor == "red" then "bad" else "warn" end) }
+          else (if $gatewayKnown then { tag: "Registered", tagKey: "app.agents.card.tag-registered", tone: "ok" } else { tag: "Ready", tagKey: "app.agents.card.tag-ready", tone: "ok" } end) end ) as $s
+        | { title: .name, tag: $s.tag, tagKey: ($s.tagKey // ""), tone: $s.tone,
+            kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
+            body: (if (.description // "") == "" then "No description." else .description end),
             # "owner <x>" only when it says something: an agent shipped by the composition of its
-            # own name read "owner authn-agent" on authn-agent (UX audit AGT-5).
-            text: ( if (.gateway // "") != "" then (if $own != "" then "owner " + $own else "" end)
-                    elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
-                    else (if $own != "" then "owner " + $own else "" end) end ),
-            textKey: ( if (.gateway // "") != "" then (if $own != "" then "app.agents.card.owner" else "" end)
-                       elif (.statusLabel // "") == "" and .orchestrator then "app.agents.card.delegation"
-                       else (if $own != "" then "app.agents.card.owner" else "" end) end ),
-            textParams: ( if (.gateway // "") == "" and (.statusLabel // "") == "" and .orchestrator then { delegates: .delegates, tools: .tools, servers: .servers } else { owner: $own } end ),
-            cta: "Open agent", ctaKey: "app.agents.card.open", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
+            # own name read "owner authn-agent" on authn-agent (UX audit AGT-5); an agent with no owner says nothing, never "owner —".
+            foot: ((if (.shipper // "") == .name or (.shipper // "") == "" or .shipper == "—" then "" else "owner " + .shipper end) as $own
+                   | if (.gateway // "") != "" then "Gateway: " + .gateway + (if $own != "" then " · " + $own else "" end)
+                     elif (.statusLabel // "") == "" and .orchestrator then n(.delegates; "delegate"; "delegates") + " · " + n(.tools; "tool"; "tools") + " on " + n(.servers; "server"; "servers")
+                     else $own end),
+            footKey: (if (.gateway // "") != "" then "app.agents.gateway.foot" else "" end),
+            footParams: { gap: (.gatewayCode // ""), hasOwner: (if (.shipper // "") == .name or (.shipper // "") == "" or .shipper == "—" then "no" else "yes" end), owner: (.shipper // "") },
+            cta: "Open agent", href: ("/agents/" + .routeNs + "/" + .routeName), icon: "fa-robot" };
       # A tool server has no page (the Tool servers tab is its list), so its card is inert.
       def servercard:
-        { title: .name, tag: (if .accepted then "Accepted" else "Not accepted" end), tagKey: (if .accepted then "app.agents.card.tag-accepted" else "app.agents.card.tag-not-accepted" end), tagParams: {}, tone: (if .accepted then "ok" else "bad" end),
-          label: "Tool server", labelKey: "app.agents.card.kind-server",
+        { title: .name, tag: (if .accepted then "Accepted" else "Not accepted" end), tagKey: (if .accepted then "app.agents.card.tag-accepted" else "app.agents.card.tag-not-accepted" end), tone: (if .accepted then "ok" else "bad" end),
+          kind: "Tool server",
           body: (if .accepted then (if (.description // "") != "" then .description else n(.tools; "tool"; "tools") + " discovered" end)
                  elif .message != "" then .message else "Accepted is not True, and no message was given." end),
           bodyKey: (if .accepted then (if (.description // "") != "" then "" else "app.agents.card.server-discovered" end)

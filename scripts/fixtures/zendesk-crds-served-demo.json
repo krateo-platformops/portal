@@ -1,5 +1,5 @@
 {
- "_source": "kubectl get crd <name> -o yaml on krateo-057, 2026-11-13, zendesk-kog 0.2.2 (oasgen-generated). openAPIV3Schema of the one served version, verbatim.",
+ "_source": "kubectl get crd <name> -o yaml on the demo cluster, 2026-11-13, zendesk-kog 0.2.2 (oasgen-generated). openAPIV3Schema of the one served version, verbatim.",
  "zendeskrequestconfigurations.zendesk.ogen.krateo.io": {
   "openAPIV3Schema": {
    "properties": {

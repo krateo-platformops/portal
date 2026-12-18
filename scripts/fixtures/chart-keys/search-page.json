@@ -6,9 +6,21 @@
       "app.search.hit.blueprint-installed",
       "app.search.hit.cluster",
       "app.search.hit.composition",
-      "app.search.hit.composition-state",
+      "app.search.hit.composition-degraded",
+      "app.search.hit.composition-drift",
+      "app.search.hit.composition-failed",
+      "app.search.hit.composition-paused",
+      "app.search.hit.composition-pending",
+      "app.search.hit.composition-unknown",
       "app.search.hit.incident",
-      "app.search.hit.no-access"
+      "app.search.hit.no-access",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ]
   },
   "fields": {
@@ -34,5 +46,8 @@
       "title": "app.search.no-results.title"
     }
   },
-  "keyPrefix": "app.search."
+  "keyPrefix": "app.search.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

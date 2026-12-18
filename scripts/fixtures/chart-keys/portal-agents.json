@@ -14,8 +14,13 @@
       "app.agents.server.state",
       "app.agents.server.timeout"
     ],
-    "PageHeader/agent-detail-page-header tags": [
-      "app.agents.journey.awaiting"
+    "RESTAction/agent-detail": [
+      "app.agents.card.tag-ready",
+      "app.agents.journey.awaiting",
+      "app.agents.status.accepted-unknown",
+      "app.agents.status.not-accepted",
+      "app.agents.status.not-ready",
+      "app.agents.status.ready-unknown"
     ],
     "RESTAction/agent-formdef": [
       "app.agents.field.approvals-description",
@@ -37,20 +42,6 @@
       "app.agents.field.tools-title"
     ],
     "RESTAction/agents-list": [
-      "app.agents.card.delegation",
-      "app.agents.card.fix-calls-not-allowed",
-      "app.agents.card.fix-card-refused",
-      "app.agents.card.fix-no-allow",
-      "app.agents.card.fix-not-routed",
-      "app.agents.card.fix-waiting",
-      "app.agents.card.kind-orchestrator",
-      "app.agents.card.kind-orchestrator-bench",
-      "app.agents.card.kind-server",
-      "app.agents.card.kind-specialist",
-      "app.agents.card.kind-specialist-bench",
-      "app.agents.card.no-description",
-      "app.agents.card.open",
-      "app.agents.card.owner",
       "app.agents.card.server-discovered",
       "app.agents.card.server-foot",
       "app.agents.card.server-foot-owner",
@@ -58,18 +49,21 @@
       "app.agents.card.server-foot-reason-none",
       "app.agents.card.server-no-message",
       "app.agents.card.tag-accepted",
+      "app.agents.card.tag-awaiting",
       "app.agents.card.tag-not-accepted",
+      "app.agents.card.tag-not-registered",
+      "app.agents.card.tag-ready",
+      "app.agents.card.tag-registered",
       "app.agents.chip.all",
       "app.agents.chip.awaiting",
       "app.agents.chip.full-list",
       "app.agents.chip.needs-attention",
-      "app.agents.chip.not-registered",
       "app.agents.chip.orchestrators",
       "app.agents.chip.ready",
       "app.agents.chip.ready-reachable",
-      "app.agents.chip.registered",
       "app.agents.chip.specialists",
       "app.agents.chip.summary",
+      "app.agents.gateway.foot",
       "app.agents.pattern.bench",
       "app.agents.pattern.orchestrators",
       "app.agents.pattern.specialists",
@@ -83,7 +77,10 @@
       "app.agents.stat.ready-detail",
       "app.agents.stat.ready-detail-unchecked",
       "app.agents.stat.unread",
-      "app.agents.status.words"
+      "app.agents.status.accepted-unknown",
+      "app.agents.status.not-accepted",
+      "app.agents.status.not-ready",
+      "app.agents.status.ready-unknown"
     ],
     "RESTAction/agents-policies": [
       "app.agents.policy-chip.all",
@@ -149,6 +146,9 @@
       "app.agents.journey.reachable-pending",
       "app.agents.journey.registered",
       "app.agents.journey.registered-waiting"
+    ],
+    "Table/agents-list dataSource": [
+      "app.agents.gateway.gap"
     ]
   },
   "fields": {

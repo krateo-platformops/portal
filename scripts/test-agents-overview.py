@@ -292,20 +292,17 @@ def check_chips_and_cards():
     expect(f, 'Needs attention: the agents (by name), then the tool servers', [(c['title'], c['tag'], c['tone'], c['href']) for c in cards],
            [('broken-agent', 'Not ready', 'bad', f'/agents/{NS}/broken-agent'),
             ('cujbench-evidence', 'Not accepted', 'bad', '')])
-    cards_ = w('Listy', 'agents-cards', out)['dataSource']
-    expect(f, 'the state tags are plain words with a catalog message and its parts',
-           [(c['title'], c['tag'], c['tagKey'], c['tagParams']) for c in cards_ if c['title'] in ('broken-agent', 'cujbench-evidence')],
-           [('broken-agent', 'Not ready', 'app.agents.status.words', {'first': 'NotReady', 'second': 'none'}),
-            ('cujbench-evidence', 'Not accepted', 'app.agents.card.tag-not-accepted', {})])
+    expect(f, 'the tags are catalog messages (a state is words, not a CamelCase code): the key beside the English', [c['tagKey'] for c in cards], ['app.agents.status.not-ready', 'app.agents.card.tag-not-accepted'])
     waiting = resolve({'group': 'awaiting'})['cards']
-    # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1).
-    expect(f, 'Awaiting registration: its own group, in words that say what to do', [(c['title'], c['tag'], c['tone'], c['bodyKey']) for c in waiting],
-           [('nightly-review-agent', 'Awaiting registration', 'wait', 'app.agents.card.fix-waiting')])
-    expect(f, 'a tool server card is inert: no page to open', (cards[1]['href'], cards[1]['cta'], cards[1]['label']), ('', '', 'Tool server'))
-    expect(f, 'the owner is in the card words, with its key', (waiting[0]['text'], waiting[0]['textKey'], waiting[0]['textParams']), ('owner nightly-review', 'app.agents.card.owner', {'owner': 'nightly-review'}))
+    # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1): its own group.
+    expect(f, 'Awaiting registration: its own group, in words that say what to do', [(c['title'], c['tag'], c['tone'], c['tagKey']) for c in waiting],
+           [('nightly-review-agent', 'Awaiting registration', 'wait', 'app.agents.card.tag-awaiting')])
+    expect(f, 'the gateway gap in the footer is a key with the code', (waiting[0]['footKey'], waiting[0]['footParams']['gap']), ('app.agents.gateway.foot', 'unroutedNoAllow'))
+    expect(f, 'the gap is named', waiting[0]['foot'], 'Gateway: not routed · no Allow rule · owner nightly-review')
+    expect(f, 'a tool server card is inert: no page to open', (cards[1]['href'], cards[1]['cta'], cards[1]['kind']), ('', '', 'Tool server'))
     ex = {'group': 'orchestrators'}
     orch = w('Listy', 'agents-cards', resolve(ex), ex)['dataSource']
-    expect(f, 'Orchestrators: most delegates first, with delegates, tools and servers, green', [(c['title'], c['tag'], c['tone'], c['text']) for c in orch],
+    expect(f, 'Orchestrators: most delegates first, with delegates, tools and servers, green', [(c['title'], c['tag'], c['tone'], c['foot']) for c in orch],
            [('agentiko', 'Registered', 'ok', '9 delegates · 2 tools on 1 server'), ('frontend-agent', 'Registered', 'ok', '1 delegate · 2 tools on 1 server')])
     ex = {'group': 'all'}
     out = resolve(ex)
@@ -660,7 +657,7 @@ def check_policies_tab():
            [('All', 3, True, '/agents'), ('Healthy', 2, False, '/agents?group=healthy'),
             ('Not healthy', 1, False, '/agents?group=nothealthy'), ('Not attached', 1, False, '/agents?group=notattached')])
     # A policy may target any kind the CRD allows: tools-kagent-tools targets an AgentgatewayBackend, is Accepted
-    # and Attached on krateo-057, and read "not attached: enforces nothing" while every other kind was known.
+    # and Attached on the demo cluster, and read "not attached: enforces nothing" while every other kind was known.
     backend = {'metadata': {'name': 'agentgateway-policies-tools', 'namespace': NS},
                'spec': {'targetRefs': [{'kind': 'AgentgatewayBackend', 'name': 'agentgateway-policies-mcp-tools'}], 'traffic': {'cors': {'allowMethods': ['GET']}}},
                'status': {'ancestors': [{'conditions': [{'type': 'Attached', 'status': 'True'}]}]}}

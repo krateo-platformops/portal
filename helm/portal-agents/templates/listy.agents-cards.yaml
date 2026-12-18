@@ -32,8 +32,11 @@ spec:
       iconVariant: tile
       primaryText: '{title}'
       secondaryText: '{tag}'
-      subPrimaryText: '{label}'
-      subSecondaryText: '{text}'
+      secondaryTextKeyField: tagKey
+      subPrimaryText: '{kind}'
+      subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{body}'
       cardCta: '{cta}'
       {{/* Every agent card's CTA is "Open agent"; a tool server card has no href, so no CTA is drawn on it whatever this says. */}}

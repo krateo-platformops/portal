@@ -16,6 +16,7 @@ spec:
     title: What Validate records
     titleKey: app.blueprint-onboarding.validate.recorded-title
     variant: form
+    column: 2
     items: []
   widgetDataTemplate:
   - forPath: items

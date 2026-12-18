@@ -1,0 +1,45 @@
+{{/* The prerequisites block of the Install page: the sentence, the rows under it, and Try again when they could not be read. Bound to the formdef (and not the page itself: the formdef's `crd` step fails hard,
+     and bound at the page that would take the header down with the form), and mounted only when the formdef has `prereq`, so a chart that declares none draws nothing, not an empty frame. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-prereq-block
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: blueprint-install-formdef
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - alerts
+      - listies
+      - buttons
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .prereq == null then [] else [ { resourceRefId: "blueprint-install-prereq" }, { resourceRefId: "blueprint-install-prereq-list" } ] + (if (.prereq.retry // false) then [ { resourceRefId: "blueprint-install-prereq-retry" } ] else [] end) end }'
+  resourcesRefs:
+    items:
+      - id: blueprint-install-prereq
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-prereq
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprint-install-prereq-list
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-prereq-list
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: blueprint-install-prereq-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-prereq-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
