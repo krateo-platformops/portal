@@ -73,11 +73,11 @@ EMPTY = {'total': 0, 'healthyCount': 0, 'resources': []}
 # converging", "2 converging", both "Pending", under an amber gauge.
 PAUSED_MISSING = {'total': 2, 'healthyCount': 0, 'failedCount': 0, 'driftCount': 0, 'pendingCount': 0, 'convergingCount': 0,
                   'notFoundCount': 2, 'unreadCount': 0, 'converged': False, 'convergencePercent': 0,
-                  'composition': {'state': 'paused', 'stateLabel': 'Paused', 'pausedSince': '4 Nov 10:10 UTC', 'readyReason': 'ReconcilePaused'},
+                  'composition': {'state': 'paused', 'stateLabel': 'Paused', 'pausedSince': '4 Nov 10:10 UTC', 'pausedAt': '2026-11-04T10:10:00Z', 'readyReason': 'ReconcilePaused'},
                   'resources': [res('ConfigMap', 'acme-feedback-oas', 'notFound', 'NotFound', '/resources/krateo-system/core/v1/configmaps/acme-feedback-oas'),
                                 res('RestDefinition', 'acme-feedback-form', 'notFound', 'NotFound')]}
-PAUSED_OK = dict(HEALTHY, composition={'state': 'paused', 'pausedSince': '', 'readyReason': 'ReconcilePaused'})
-PAUSED_PENDING = dict(CONVERGING, unreadCount=0, composition={'state': 'paused', 'pausedSince': '4 Nov 10:10 UTC'})
+PAUSED_OK = dict(HEALTHY, composition={'state': 'paused', 'pausedSince': '', 'pausedAt': '', 'readyReason': 'ReconcilePaused'})
+PAUSED_PENDING = dict(CONVERGING, unreadCount=0, composition={'state': 'paused', 'pausedSince': '4 Nov 10:10 UTC', 'pausedAt': '2026-11-04T10:10:00Z'})
 # Visual audit CMP-7: nothing can assess it (Ready=Unknown, ZeroEvidence); its one child has no readiness.
 UNKNOWN = {'total': 1, 'healthyCount': 0, 'failedCount': 0, 'driftCount': 0, 'pendingCount': 0, 'convergingCount': 0, 'noReadinessCount': 1,
            'unreadCount': 0, 'converged': False, 'convergencePercent': 0,
@@ -91,7 +91,8 @@ MISSING = dict(PAUSED_MISSING, composition={'state': 'failed'})
 
 def main():
     docs = render()
-    verdict = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'text')
+    vkey = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'textKey')
+    vparams = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'textParams')
     problems = program(docs, 'Listy', 'list-composition-detail-problems', 'dataSource')
     rail = program(docs, 'Listy', 'list-composition-detail-rail', 'dataSource')
     rail_map = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'list-composition-detail-rail')['spec']['widgetData']['itemTemplate']['bar']['color']['map']
@@ -103,18 +104,32 @@ def main():
             bad += 1
             print(f'FAIL {what}: got {got!r}, want {want!r}')
 
-    check('verdict healthy', run(verdict, HEALTHY), 'All 3 resources match the desired state')
-    check('verdict broken', run(verdict, BROKEN), '2 of 9 resources need attention')
-    check('verdict converging', run(verdict, CONVERGING), '2 of 4 resources ready, the rest still converging')
-    check('verdict empty', run(verdict, EMPTY), 'This composition manages no resources it can read yet')
+    K = 'app.compositions.status.verdict-'
+
+    def verdict(data, *names):
+        """The sentence is the catalog's: the key, and the figures it needs as parameters (the plurals and the wording are in the message)."""
+        params = run(vparams, data)
+        return run(vkey, data), {n: params[n] for n in names}
+
+    check('verdict healthy', verdict(HEALTHY, 'total', 'lead'), (K + 'converged', {'total': 3, 'lead': 'none'}))
+    check('verdict broken', verdict(BROKEN, 'bad', 'total'), (K + 'attention', {'bad': 2, 'total': 9}))
+    check('verdict converging', verdict(CONVERGING, 'healthy', 'total'), (K + 'moving-rest', {'healthy': 2, 'total': 4}))
+    check('verdict empty', verdict(EMPTY, 'lead'), (K + 'none', {'lead': 'none'}))
     check('problems healthy (none)', run(problems, HEALTHY), [])
 
-    check('verdict paused, its children missing (CMP-2)', run(verdict, PAUSED_MISSING), 'Paused since 4 Nov 10:10 UTC; 2 of 2 resources are missing')
-    check('verdict paused, all there', run(verdict, PAUSED_OK), 'Paused; all 3 resources match the desired state')
-    check('verdict paused, some unread: nothing is "still converging"', run(verdict, PAUSED_PENDING), 'Paused since 4 Nov 10:10 UTC; 2 of 4 resources ready')
-    check('verdict missing, not paused', run(verdict, MISSING), '2 of 2 resources are missing')
-    check('verdict unknown health (CMP-7)', run(verdict, UNKNOWN), 'Health Unknown (ZeroEvidence); 0 of 1 resources healthy; 1 has no readiness to check')
-    check('verdict: no readiness is neither healthy nor converging (CMP-6)', run(verdict, UNJUDGED), '5 of 59 resources healthy; 54 have no readiness to check')
+    SINCE = '{moment:2026-11-04T10:10:00Z}'
+    check('verdict paused, its children missing (CMP-2): the lead is a parameter, the date a {moment:} token the browser writes',
+          verdict(PAUSED_MISSING, 'missing', 'total', 'lead', 'hasSince', 'since'), (K + 'missing', {'missing': 2, 'total': 2, 'lead': 'paused', 'hasSince': 'yes', 'since': SINCE}))
+    check('verdict paused, all there: "all" after the lead, "All" without one is the message\'s', verdict(PAUSED_OK, 'total', 'lead', 'hasSince'), (K + 'converged', {'total': 3, 'lead': 'paused', 'hasSince': 'no'}))
+    check('verdict paused, some unread: nothing is "still converging"', verdict(PAUSED_PENDING, 'healthy', 'total', 'lead', 'since'), (K + 'ready', {'healthy': 2, 'total': 4, 'lead': 'paused', 'since': SINCE}))
+    check('verdict missing, not paused', verdict(MISSING, 'missing', 'total', 'lead'), (K + 'missing', {'missing': 2, 'total': 2, 'lead': 'none'}))
+    # The Ready reason code (ZeroEvidence) is not in the sentence: a code never reaches the person, and the card's next-step line says why.
+    check('verdict unknown health (CMP-7): the lead names no reason code', (verdict(UNKNOWN, 'healthy', 'total', 'unjudged', 'lead'), 'reason' in run(vparams, UNKNOWN), 'hasReason' in run(vparams, UNKNOWN)),
+          ((K + 'unjudged', {'healthy': 0, 'total': 1, 'unjudged': 1, 'lead': 'unknown'}), False, False))
+    check('verdict: no readiness is neither healthy nor converging (CMP-6)', verdict(UNJUDGED, 'healthy', 'total', 'unjudged'), (K + 'unjudged', {'healthy': 5, 'total': 59, 'unjudged': 54}))
+    check('verdict: some still converging and some with no readiness', verdict(dict(CONVERGING, noReadinessCount=1), 'healthy', 'total', 'moving', 'unjudged'),
+          (K + 'moving', {'healthy': 2, 'total': 4, 'moving': 2, 'unjudged': 1}))
+    check('verdict empty, paused: the lead and the sentence', verdict(dict(EMPTY, composition={'state': 'paused', 'pausedAt': '2026-11-04T10:10:00Z'}), 'lead', 'hasSince'), (K + 'none', {'lead': 'paused', 'hasSince': 'yes'}))
     check('problems: missing first, each with a reason', [(p['name'], p['stateLabel'], p['why']) for p in run(problems, PAUSED_MISSING)],
           [('acme-feedback-oas', 'NotFound', 'Not in the cluster'), ('acme-feedback-form', 'NotFound', 'Not in the cluster')])
     # Audit #75: a failed composition's detail page says why, in the Ready condition's own words (the list card already did).
