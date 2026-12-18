@@ -250,6 +250,25 @@ def items_by_name(out):
     return {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
 
 
+def check_failed_card_says_the_reason_in_words():
+    f = []
+    cards = items_by_name(resolve({'status': 'all'}, items=[
+        comp('said', 'Kind', ready='False', reason='Unavailable', msg='Deployment x has no ready replica'),
+        comp('silent', 'Kind', ready='False', reason='Unavailable', msg=''),
+        comp('odd', 'Kind', ready='False', reason='AReasonNotInTheTable', msg=''),
+        comp('paused', 'Kind', ready='True', reason='ReconcilePaused', msg='')]))
+    expect(f, 'a controller message is shown verbatim and carries no catalog key (it is the controller\'s own text)',
+           (cards['said']['description'], cards['said']['descriptionKey']), ('Deployment x has no ready replica', ''))
+    expect(f, 'no message: the shared next-step sentence for that reason, with its catalog key, never "Ready=False · Unavailable"',
+           (cards['silent']['descriptionKey'], cards['silent']['description'] != '' and '=' not in cards['silent']['description']),
+           ('app.shared.reason-composition.ready-false-unavailable', True))
+    expect(f, 'a reason outside the table keeps the raw condition and has no key (the fallback is only for the unknown)',
+           (cards['odd']['description'], cards['odd']['descriptionKey']), ('Ready=False · AReasonNotInTheTable', ''))
+    expect(f, 'a paused composition (Ready=True, ReconcilePaused) says what the table says, by key',
+           (cards['paused']['descriptionKey'], '=' in cards['paused']['description']), ('app.shared.reason-composition.ready-true-reconcile-paused', False))
+    return f
+
+
 def check_cards():
     f = []
     out = resolve({'status': 'all'})
@@ -726,7 +745,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_failed_card_says_the_reason_in_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 
