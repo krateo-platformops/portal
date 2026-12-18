@@ -72,6 +72,7 @@ spec:
     type: info
     showIcon: true
     closable: true
+    compact: true
     title: ""
   widgetDataTemplate:
   - forPath: type
@@ -109,6 +110,7 @@ spec:
     type: info
     showIcon: true
     closable: false
+    compact: true
     title: More announcements
     titleKey: app.dashboard.announcements.more-title
     rowsFold:

@@ -70,8 +70,10 @@ def unwrap(expr):
 
 
 SET = ('announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system')
+CPN_EARLY = ['composition-detail-announcement-1', 'composition-detail-announcement-2', 'composition-detail-announcement-3', 'composition-detail-announcement-more']
 OFF = render('dashboard-page')
 ON = render('dashboard-page', *SET)
+CP_ON_EARLY = render('compositions-page', *SET)
 
 
 def named(docs, kind, name):
@@ -139,6 +141,7 @@ a3 = alert(3, three)
 check('the text key and its params become the Alert\'s description key and params', (a3['description'], a3['descriptionKey'], a3['descriptionParams']), ('static-site 0.3', 'app.x.text', {'n': 1}))
 a1 = alert(1, three)
 check('an item with no key: empty keys, so the literal shows', (a1['titleKey'], a1['descriptionKey']), ('', ''))
+check('every alert of the slot is compact, on both pages (the Alert\'s own dense form: tighter padding, the text on the title\'s line when it fits)', [named(d, 'Alert', n)['spec']['widgetData'].get('compact') for d, names in ((ON, ANN[1:]), (CP_ON_EARLY, CPN_EARLY)) for n in names], [True] * 8)
 check('each alert can be closed, with its icon', (a1['closable'], a1['showIcon']), (True, True))
 many = three + [item('info', 'Four'), item('warning', 'Five', titleKey='app.x.five', titleParams={'a': 1}), item('info', 'Six')]
 check('six: three alerts and the fold', [r['resourceRefId'] for r in strip(many)], ['dashboard-announcement-1', 'dashboard-announcement-2', 'dashboard-announcement-3', 'dashboard-announcement-more'])
