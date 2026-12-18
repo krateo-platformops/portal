@@ -7,6 +7,7 @@
       "app.blueprints.origin.platform"
     ],
     "RESTAction/compositions-list": [
+      "app.compositions.by-kind.count",
       "app.compositions.card.cluster-down-reason",
       "app.compositions.card.foot",
       "app.compositions.cluster.all",

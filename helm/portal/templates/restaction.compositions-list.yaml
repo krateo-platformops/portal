@@ -312,6 +312,8 @@ spec:
        | ($kinds | .[0].count // 1) as $max
        | [ $kinds[0:8][] | { name: .kind,
                              count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             countKey: "app.compositions.by-kind.count",
+                             countParams: { total: .count, attention: .attention, paused: .paused },
                              percent: (.count * 100 / $max | floor),
                              tone: (if .attention > 0 then "bad" else "ok" end),
                              href: fx_href("/compositions"; fx_set(fx_set($p; "kind"; .kind); "status"; "all")) } ]) as $byKind

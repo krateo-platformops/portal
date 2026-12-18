@@ -24,6 +24,8 @@ spec:
       bar:
         percent: '{percent}'
         label: '{count}'
+        labelKeyField: countKey
+        labelParamsField: countParams
         color:
           value: '{tone}'
           map:

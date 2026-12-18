@@ -266,6 +266,11 @@ def check_failed_card_says_the_reason_in_words():
            (cards['odd']['description'], cards['odd']['descriptionKey']), ('Ready=False · AReasonNotInTheTable', ''))
     expect(f, 'a paused composition (Ready=True, ReconcilePaused) says what the table says, by key',
            (cards['paused']['descriptionKey'], '=' in cards['paused']['description']), ('app.shared.reason-composition.ready-true-reconcile-paused', False))
+    bk = resolve({'status': 'all'})['byKind']
+    expect(f, 'the By kind panel names its count line by key; the numbers it carries are the ones its literal prints',
+           all(r['countKey'] == 'app.compositions.by-kind.count' and str(r['countParams']['total']) == r['count'].split(' ')[0]
+               and ((r['countParams']['attention'] > 0) == ('need attention' in r['count'])) and ((r['countParams']['paused'] > 0) == ('paused' in r['count'])) for r in bk) and len(bk) > 0, True)
+    expect(f, 'the bar reads that key and those params', [w('Listy', 'compositions-by-kind', resolve({'status': 'all'}))['itemTemplate']['bar'][k] for k in ('labelKeyField', 'labelParamsField')], ['countKey', 'countParams'])
     return f
 
 
