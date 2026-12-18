@@ -1,8 +1,53 @@
 {
+  "emitted": {
+    "RESTAction/global-search": [
+      "app.search.hit.blueprint-ask-install",
+      "app.search.hit.blueprint-available",
+      "app.search.hit.blueprint-installed",
+      "app.search.hit.cluster",
+      "app.search.hit.composition",
+      "app.search.hit.composition-degraded",
+      "app.search.hit.composition-drift",
+      "app.search.hit.composition-failed",
+      "app.search.hit.composition-paused",
+      "app.search.hit.composition-pending",
+      "app.search.hit.composition-unknown",
+      "app.search.hit.incident",
+      "app.search.hit.no-access",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ]
+  },
   "fields": {
+    "Button/search-ask-agentiko": {
+      "label": "app.search.no-results.ask"
+    },
+    "Button/search-clear": {
+      "label": "app.search.no-results.clear"
+    },
     "PageHeader/search-page-header": {
+      "subtitle": [
+        "app.search.header.subtitle-empty",
+        "app.search.header.subtitle-term"
+      ],
       "title": "app.search.header.title"
+    },
+    "Result/search-empty": {
+      "subTitle": "app.search.empty.subtitle",
+      "title": "app.search.empty.title"
+    },
+    "Result/search-no-results": {
+      "subTitle": "app.search.no-results.subtitle",
+      "title": "app.search.no-results.title"
     }
   },
-  "keyPrefix": "app.search."
+  "keyPrefix": "app.search.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

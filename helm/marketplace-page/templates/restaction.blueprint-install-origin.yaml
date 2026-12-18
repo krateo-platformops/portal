@@ -85,11 +85,13 @@ spec:
     # the same way (withLive | indexEntry). The live index leads for a chart a krateo-blueprints
     # repository published and the catalog snapshot is the fallback, so the header names the
     # version the form installs. Read from the bare catalog, it named the snapshot's version
-    # beside a form that installs the live one (krateo-057: "v0.2.0" over chart.version 0.3.37).
+    # beside a form that installs the live one (the demo cluster: "v0.2.0" over chart.version 0.3.37).
     # builderChart above keeps the unmerged input, as in the formdef.
     | (((withLive | indexEntry($bp)) // {}) | if type == "object" then . else {} end) as $latest
     | { noun: $noun,
         title: ($verb + " " + (if $bp != "" then $bp else $noun end)),
+        titleKey: (if $noun == "controller" then "app.marketplace.install.title-register" else "app.marketplace.install.title-install" end),
+        titleParams: { name: (if $bp != "" then $bp else $noun end) },
         subtitle: ([ (($latest.annotations // {})["krateo.io/maturity"] // empty),
                      ($latest.version // "" | if . == "" then empty else "v" + . end) ]
                    | map(select(. != null and . != "")) | join("  ·  ")),

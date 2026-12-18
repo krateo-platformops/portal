@@ -45,6 +45,7 @@ spec:
     - resourceRefId: observability-page-header
     - resourceRefId: obs-toolbar
     - resourceRefId: obs-active-search
+    - resourceRefId: obs-health-strip
     - resourceRefId: obs-main
   resourcesRefs:
     items:
@@ -65,6 +66,12 @@ spec:
       name: obs-active-search
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: obs-health-strip
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-health-strip
+      namespace: {{ $.Values.namespace }}
+      resource: rows
       verb: GET
     - id: obs-main
       apiVersion: widgets.templates.krateo.io/v1beta1

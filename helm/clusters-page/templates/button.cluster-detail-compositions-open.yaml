@@ -1,0 +1,32 @@
+{{/* "Open in Compositions →" on the compositions card: the Compositions list filtered to THIS cluster (?cluster=<name>), with
+     every scope and status shown (scope=all, status=all) so the list holds what this card says it has, not only the
+     compositions that need attention in the person's own workloads. The card lists at most 100; the list is not capped
+     that way. The name is @uri-encoded server-side. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-compositions-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open in Compositions →
+    labelKey: app.clusters.detail.open-in-compositions
+    type: link
+    size: small
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open", type: "navigate", path: ("/compositions?cluster=" + ((.name // "") | @uri) + "&scope=all&status=all") } ] } }'
+  resourcesRefs:
+    items: []

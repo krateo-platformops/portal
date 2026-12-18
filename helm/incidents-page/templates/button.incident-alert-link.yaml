@@ -28,7 +28,11 @@ spec:
           path: /alerts
   widgetDataTemplate:
     - forPath: label
-      expression: '${ "Alert: " + (.alertName // "") }'
+      expression: '${ .alertTextLabel // "Alert" }'
+    - forPath: labelKey
+      expression: '${ .alertTextKey // "app.incidents.detail.alert-label" }'
+    - forPath: labelParams
+      expression: '${ .alertTextParams // { name: "" } }'
     {{/* Falls back to the alerts list, never a 404, should it render without a route. */}}
     - forPath: actions
       expression: '${ { navigate: [ { id: "open-alert", type: "navigate", path: (if (.alertRoute // "") != "" then .alertRoute else "/alerts" end) } ] } }'

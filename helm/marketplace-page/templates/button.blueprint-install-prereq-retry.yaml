@@ -1,0 +1,32 @@
+{{/* "Try again", offered whenever a prerequisite is not met, not found or could not be read: a person installs the missing part, then checks again. A rest action is followed by the engine refetching every widget, so the sentence and the list are read
+     again; the GET changes nothing and asks for no confirmation. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-prereq-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* `from` is a filter key of page-blueprint-install (where Cancel goes back to): every widget on the page partitions by it (F6). */}}
+  keyExtras: [from]
+  widgetData:
+    label: Try again
+    labelKey: app.marketplace.install.prereq-retry
+    type: default
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: blueprint-install-origin-read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: blueprint-install-origin-read
+        apiVersion: templates.krateo.io/v1
+        name: blueprint-install-origin
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

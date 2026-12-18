@@ -36,7 +36,7 @@ WHAT IT PINS, because each is a way the page could lie:
 WHAT THIS CANNOT TEST: the userAccessFilter itself. Whether snowplow drops the requests a caller may
 not list is snowplow's refilter against a live apiserver. This file covers the chart's half — what
 the page SAYS about what it got back. The fixtures follow the field list of zendesk-kog 0.2.1; the
-CRD was not served on krateo-057 when they were written.
+CRD was not served on the demo cluster when they were written.
 
 With --crds DIR or --floor, every widget resolved here is validated against its CRD.
 Usage: test-service-desk.py [--crds DIR | --floor]. SERVICE_DESK_CHART=<dir> renders another copy
@@ -577,20 +577,23 @@ def check_unreachable_warning(chart):
 def check_failures_are_not_an_empty_queue(chart):
     f = []
     seen = set()
-    for label, err, want_title, raise_kept in [
-            ('kind not served', NOT_SERVED, 'Zendesk requests aren’t served on this cluster', False),
-            ('kind not served, as a string', 'the server could not find the requested resource', 'Zendesk requests aren’t served on this cluster', False),
-            ('denied', DENIED, 'Your access to Zendesk requests could not be confirmed', True),
-            ('denied, as a string', '403 Forbidden', 'Your access to Zendesk requests could not be confirmed', True),
-            ('failed', BROKEN, 'Zendesk requests could not be read', True)]:
+    for label, err, want_key, absent in [
+            ('kind not served', NOT_SERVED, 'app.service-desk.unavailable-absent.title', True),
+            ('kind not served, as a string', 'the server could not find the requested resource', 'app.service-desk.unavailable-absent.title', True),
+            ('denied', DENIED, 'app.service-desk.unavailable-denied.title', False),
+            ('denied, as a string', '403 Forbidden', 'app.service-desk.unavailable-denied.title', False),
+            ('failed', BROKEN, 'app.service-desk.unavailable-failed.title', False)]:
         out, ex = queue(chart, err=err)
         root = widget(chart, 'Flex', 'page-service-desk', out, ex, f'root ({label})')
         expect(f, f'{label}: the sentence replaces chips and table', ids(root['items']), ['service-desk-header', 'service-desk-unavailable'])
         res = widget(chart, 'Result', 'service-desk-unavailable', out, ex, f'unavailable ({label})')
-        expect(f, f'{label}: title', res['title'], want_title)
-        seen.add(res['title'])
+        expect(f, f'{label}: title, by catalog key', res['titleKey'], want_key)
+        seen.add(res['titleKey'])
         head = widget(chart, 'PageHeader', 'service-desk-header', out, ex, f'header ({label})')
-        expect(f, f'{label}: Raise a request', 'service-desk-raise' in ids(head['items']), raise_kept)
+        expect(f, f'{label}: Raise a request is never taken away', 'service-desk-raise' in ids(head['items']), True)
+        raise_btn = widget(chart, 'Button', 'service-desk-raise', out, ex, f'raise ({label})')
+        expect(f, f'{label}: Raise a request is disabled only where nothing can be raised, with its reason',
+               (raise_btn['disabled'], raise_btn['disabledReasonKey']), (absent, 'app.service-desk.raise.disabled'))
         expect(f, f'{label}: Ask Agentiko stays', 'service-desk-ask-agentiko' in ids(head['items']), True)
         expect(f, f'{label}: no empty-queue sentence', out['emptyTitle'], '')
         ask = widget(chart, 'Button', 'service-desk-ask-agentiko', out, ex, f'ask ({label})')
@@ -607,11 +610,17 @@ def check_empty_queue(chart):
     out, ex = queue(chart, [])
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (empty)')
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (empty)')
-    expect(f, 'the chips stay, at 0, over the sentence', (ids(root['items']), ids(card['items'])),
-           (['service-desk-header', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'], ['service-desk-state-chips', 'service-desk-empty']))
-    res = widget(chart, 'Result', 'service-desk-empty', out, ex, 'empty')
-    expect(f, 'empty title', res['title'], 'No Zendesk requests yet.')
-    expect(f, 'it says where a request goes', 'go to Zendesk' in res['subTitle'], True)
+    expect(f, 'the chips stay, at 0, over the first-request sentence and the Raise a request button', (ids(root['items']), ids(card['items'])),
+           (['service-desk-header', 'service-desk-toolbar', 'service-desk-active-search', 'service-desk-stats', 'service-desk-main'],
+            ['service-desk-state-chips', 'service-desk-first', 'service-desk-raise']))
+    res = widget(chart, 'Result', 'service-desk-first', out, ex, 'first')
+    expect(f, 'first-request title, by catalog key', (res['title'], res['titleKey']), ('No requests yet', 'app.service-desk.first.title'))
+    expect(f, 'it says where a request goes', ('filed with Zendesk' in res['subTitle'], res['subTitleKey']), (True, 'app.service-desk.first.body'))
+    btn = widget(chart, 'Button', 'service-desk-raise', out, ex, 'raise (empty)')
+    expect(f, 'the empty queue carries an enabled Raise a request', (btn['label'], btn['disabled']), ('Raise a request', False))
+    out2, ex2 = queue(chart, [zr('zr-s', conditions=FILED, zid=1, zstatus='solved')])
+    card2 = widget(chart, 'Card', 'service-desk-list-card', out2, ex2, 'list card (a chip with none, requests exist)')
+    expect(f, 'a chip with none is not the first-request state', ids(card2['items']), ['service-desk-state-chips', 'service-desk-empty'])
     head = widget(chart, 'PageHeader', 'service-desk-header', out, ex, 'header (empty)')
     expect(f, 'header actions', ids(head['items']), ['service-desk-ask-agentiko', 'service-desk-raise'])
     out, _ = queue(chart, [zr('zr-s', conditions=FILED, zid=1, zstatus='solved')])
@@ -622,7 +631,7 @@ def check_empty_queue(chart):
 def configs(*pairs):
     return {'items': [{'apiVersion': ZCFG, 'kind': 'ZendeskRequestConfiguration',
                        'metadata': {'name': n, 'namespace': ns},
-                       # The served v1alpha1 spec (krateo-057, zendesk-kog 0.2.2): authentication.bearer.tokenRef only.
+                       # The served v1alpha1 spec (the demo cluster, zendesk-kog 0.2.2): authentication.bearer.tokenRef only.
                        'spec': {'authentication': {'bearer': {'tokenRef': {'name': 'zendesk-request-token', 'namespace': ns, 'key': 'token'}}}}}
                       for ns, n in pairs]}
 
@@ -749,6 +758,20 @@ def check_create_ref_is_in_the_target_namespace(chart):
     out, ex = raise_ctx(chart, configs())
     root = widget(chart, 'Flex', 'page-request-new', out, {}, 'raise root (none)')
     expect(f, 'none: the form is not drawn, the unavailable result is', ids(root['items'])[-1], 'request-new-unavailable')
+    return f
+
+
+def check_empty_keys(chart):
+    f = []
+    cases = [('invalid', {'state': 'bogus'}, mixed()), ('mine', {'state': 'mine', 'username': 'nobody@example.test'}, mixed()),
+             ('attention', {'state': 'attention'}, [zr('zr-ok', conditions=FILED, zid=1, zstatus='open')])]
+    for kind, ex, items in cases:
+        out, extras = queue(chart, items, state=ex.get('state'), username=ex.get('username', 'claude-user1@krateo.io'))
+        res = widget(chart, 'Result', 'service-desk-empty', out, extras, f'empty ({kind})')
+        expect(f, f'{kind}: the sentence is named by key', (out['emptyKind'], res['titleKey'].startswith('app.service-desk.empty-')), (kind, True))
+    out, extras = queue(chart, [zr('zr-s', conditions=FILED, zid=1, zstatus='solved')])
+    res = widget(chart, 'Result', 'service-desk-empty', out, extras, 'empty (active, one solved)')
+    expect(f, 'active empty with one request: its own body', (out['emptyKind'], res['subTitleKey']), ('active-one', 'app.service-desk.empty-active.body-one'))
     return f
 
 
@@ -921,7 +944,7 @@ def check_ticket_desk_is_gone(chart):
     # cannot disagree about Mine.
     readers = [d for d in chart.docs if isinstance(d.get('spec'), dict)
                and (d['spec'].get('apiRef') or {}).get('name') == 'zendesk-requests']
-    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 17)
+    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 18)
     for d in readers:
             expect(f, f'{d["kind"]}/{d["metadata"]["name"]}: identity and the page\'s keys',
                    (d['spec'].get('identityContext'), d['spec'].get('keyExtras')), (['username'], ['state', 'range', 'view', 'q']))
@@ -932,7 +955,7 @@ INC_NS, INC_NAME, INC_UID = 'krateo-system', 'krateo-composition-reconcile-error
 
 
 def incident_obj(statement=True):
-    """Shaped like krateo-057's krateo-composition-reconcile-error-20261002-194519, with the owner
+    """Shaped like the demo cluster's krateo-composition-reconcile-error-20261002-194519, with the owner
     fields incident-provider 0.10.0 adds."""
     rc = {'category': 'config', 'confidence': '0.6', 'owner': 'customer',
           'ownerEvidence': [{'kind': 'component', 'ref': 'apps/Deployment/krateo-system/core-provider'}]}
@@ -1030,12 +1053,12 @@ def check_raised_from_an_incident(chart):
     return f
 
 
-SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-057.json')
+SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-demo.json')
 
 
 def check_against_the_served_crds(chart):
-    """What the page writes and reads, against the CRDs krateo-057 serves (zendesk-kog 0.2.2, captured
-    verbatim in fixtures/zendesk-crds-served-057.json). A request body the served schema refuses, a
+    """What the page writes and reads, against the CRDs the demo cluster serves (zendesk-kog 0.2.2, captured
+    verbatim in fixtures/zendesk-crds-served-demo.json). A request body the served schema refuses, a
     status field it does not declare, or a version it does not serve is a finding here, not on the
     cluster."""
     import jsonschema
@@ -1080,7 +1103,7 @@ def check_against_the_served_crds(chart):
 
 
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
+          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

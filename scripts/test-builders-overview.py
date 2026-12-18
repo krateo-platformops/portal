@@ -261,7 +261,8 @@ def check_figures():
            ('1', '0 ready to publish'))
     expect(f, 'blueprint: Registered', (bp['Registered']['value'], bp['Registered']['caption']), ('1', '0 in the marketplace'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
-    expect(f, 'blueprint: To install keeps its whole caption', bp['To install']['caption'], 'merged, not installed yet')
+    expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'In review', 'Drafts', 'Registered'])
+    expect(f, 'blueprint: To onboard keeps its whole caption', bp['To onboard']['caption'], 'registered, not approved here')
     expect(f, 'a figure of several states that all need attention opens Needs attention', bp['Drafts']['route'], '/blueprint-builder')
     return f
 
@@ -284,6 +285,19 @@ def check_cards():
     expect(f, 'Discard asks first, then deletes the card\'s own record in the sandbox',
            (rest['requireConfirmation'], target['verb'], target['resource'], name, rest['payloadToOverride'][1]['value']),
            (True, 'DELETE', 'configmaps', 'draft-page-admin-team-costs', SANDBOX))
+    # BLD-1: every DELETE of a draft carries the same label and opens a confirmation in the action's own words.
+    for name in [d['metadata']['name'] for d in CH.docs if d['kind'] == 'Listy' and (d['metadata']['name'].startswith('my-drafts-') or d['metadata']['name'].endswith('-builder-cards-drafts'))]:
+        w = CH.get('Listy', name)['spec']['widgetData']
+        act = next(a for a in w['actions']['rest'] if a['id'] == 'discard')
+        conf = act.get('confirmation', {})
+        expect(f, f'{name}: Discard is the one label', [a['label'] for a in w['itemTemplate']['rowActions'] if a['actionId'] == 'discard'], ['Discard'])
+        expect(f, f'{name}: Discard confirms in its own words', (act['requireConfirmation'], conf.get('title'), conf.get('okLabel')),
+               (True, 'Discard this draft?', 'Discard'))
+        expect(f, f'{name}: the confirmation is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+        expect(f, f'{name}: the title names the clicked draft', conf.get('titleParams'), {'name': '${name}'})
+        expect(f, f'{name}: discarding an open draft asks for its name', conf.get('typeToConfirm'), None if name.endswith('-published') else {'value': '${name}'})
+    published = CH.get('Listy', 'my-drafts-page-published')['spec']['widgetData']['actions']['rest'][0]['confirmation']['message']
+    expect(f, 'a published draft says its change request is not touched', 'change request is not touched' in published, True)
     drafts = CH.get('Listy', 'portal-builder-cards-drafts')['spec']['widgetData']
     expect(f, 'drafts can be resumed and discarded', [a['actionId'] for a in drafts['itemTemplate']['rowActions']], ['resume', 'discard'])
     # A navigate path that starts with ${ is jq over the widget, not the row: Resume must fill a
@@ -339,19 +353,34 @@ def check_search_and_charts():
            len([p for p in trend_w if 'slot' in p])), ({last}, 2))
     ttm_w = tbi.widget(CH, 'LineChart', 'portal-builder-ttm', 'data', out, {})
     merged = {p['t'] for p in out['ttm']}
-    expect(f, 'time to merge: every bucket, no merge = no data', ([p['t'] for p in ttm_w], [p['v'] for p in ttm_w if p['t'] in merged],
-           {(p['v'], p.get('slot')) for p in ttm_w if p['t'] not in merged and p['t'] != last}),
-           (sorted({p['t'] for p in trend}), [4.0], {(None, 'missing')}))
+    # A hatched band over a real point reads as a contradiction: with a median to show, the chart draws only the buckets that have one;
+    # with none, every bucket of the trend is no data (null, missing), never left out or drawn as 0.
+    expect(f, 'time to merge: with a merge, only the buckets that have a median', ([p['t'] for p in ttm_w], [p['v'] for p in ttm_w], {p.get('slot') for p in ttm_w} - {'partial', None}),
+           (sorted(merged), [4.0], set()))
+    ttm_none = tbi.widget(CH, 'LineChart', 'portal-builder-ttm', 'data', {**out, 'ttm': []}, {})
+    expect(f, 'time to merge: no merge at all, every bucket is no data', ([p['t'] for p in ttm_none], {(p['v'], p.get('slot')) for p in ttm_none if p['t'] != last}),
+           (sorted({p['t'] for p in trend}), {(None, 'missing')}))
+    for tick, name in (('scale', 'y'), ('axis', 'y')):
+        ticks = lambda o: tbi.widget(CH, 'LineChart', 'portal-builder-trend', f'{tick}.{name}.tickCount', o, {})
+        expect(f, f'trend {tick}.y.tickCount keeps counts on whole numbers', [ticks({**out, 'trend': [{**p, 'v': v} for p in out['trend'][:1] for v in (0,)]}), ticks({**out, 'trend': [{**out['trend'][0], 'v': 1}]}),
+               ticks({**out, 'trend': [{**out['trend'][0], 'v': 2}]}), ticks({**out, 'trend': [{**out['trend'][0], 'v': 9}]})], [1, 1, 2, 4])
     for name in ('portal-builder-trend', 'portal-builder-ttm'):
         spec = CH.get('LineChart', name)['spec']['widgetData']
         expect(f, f'{name}: unsmoothed, with a slot field', (spec.get('shapeField'), spec.get('area'), spec.get('slotField')), (None, None, 'slot'))
-    # G9: when nothing exists the side holds no empty chart (four \"No data\" cards beside one line), only the builder's own card.
+    # G9: when nothing exists the side holds no empty chart (four \"No data\" cards beside one line), only the builder's own card (the Blueprint Builder's is the "What makes a good blueprint" card, BLD-2).
     side = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Flex', f'{key}-builder-side', 'items', out, {})]
     expect(f, 'with something built the side holds the charts and the builder\'s own card', side('portal', out)[:3] + side('portal', out)[-1:],
            ['portal-builder-by-state-card', 'portal-builder-trend-card', 'portal-builder-ttm-card', 'unowned-drafts-card'])
-    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card'), ('blueprint', None)):
+    for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card')):
         none = overview(key, {'q': 'zzz-no-match'})
         expect(f, f'{key}: with nothing to chart the side holds no chart', side(key, none), [own] if own else [])
+    # The Blueprint Builder is laid out in bands: the list, the charts in one row, the notes, each across the full width.
+    main = lambda out: [(i['resourceRefId'].replace('blueprint-builder-', ''), i['size'], i.get('md'), i.get('xs')) for i in tbi.widget(CH, 'Row', 'blueprint-builder-main', 'items', out, {})]
+    expect(f, 'blueprint: the list full width, four charts of six each (twelve at medium widths, a full row on a phone), the notes full width last',
+           main(overview('blueprint', {'state': 'all'})),
+           [('list-card', 24, None, None), ('by-state-card', 6, 12, 24), ('trend-card', 6, 12, 24), ('ttm-card', 6, 12, 24), ('waiting-card', 6, 12, 24), ('good-card', 24, None, None)])
+    expect(f, 'blueprint: the list and the notes, and no chart, when nothing matches',
+           [m[0] for m in main(overview('blueprint', {'q': 'zzz-no-match'}))], ['list-card', 'good-card'])
     expect(f, 'the Unowned drafts card wears the eyebrow title its siblings do (C17)',
            CH.get('Card', 'unowned-drafts-card')['spec']['widgetData'].get('titleVariant'), 'eyebrow')
     expect(f, 'and its list leaves no \"No data\" body when nothing is left', CH.get('Listy', 'unowned-drafts')['spec']['widgetData'].get('hideWhenEmpty'), True)
@@ -404,7 +433,7 @@ def check_what_the_old_pages_had():
     """The three things the builder pages showed before the dashboards, still there."""
     f = []
     items = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', f'{key}-builder-list-card', 'items', out, {})]
-    # 1. The caller's published drafts, under the Summary, each with Remove from list.
+    # 1. The caller's published drafts, under the Summary, each with Discard (one label for the one DELETE).
     out = overview('portal', {'state': 'all'})
     expect(f, 'the caller\'s published drafts are counted', out['published'], 1)
     expect(f, 'under the Summary: the published drafts', items('portal', out)[-2:],
@@ -414,7 +443,7 @@ def check_what_the_old_pages_had():
     expect(f, 'not in the Full list', 'my-drafts-page-published' in items('portal', overview('portal', {'view': 'table'})), False)
     expect(f, 'none published: no section', items('blueprint', overview('blueprint', {'state': 'all'}))[-1], 'blueprint-builder-cards-tail')
     pub = CH.get('Listy', 'my-drafts-page-published')['spec']
-    expect(f, 'a published draft can be removed', [a['label'] for a in pub['widgetData']['itemTemplate']['rowActions']], ['Remove from list'])
+    expect(f, 'a published draft can be removed, under the label every hub uses', [a['label'] for a in pub['widgetData']['itemTemplate']['rowActions']], ['Discard'])
     expect(f, 'the published list declares the page', pub.get('keyExtras'), ['state', 'range', 'view', 'q'])
     # 2. Every RestDefinition, with why it is not Ready: the Controller Builder's own view.
     rd = overview('controller', {'view': 'restdefs', 'state': 'failed', 'range': '7d'})
@@ -491,8 +520,7 @@ def check_what_the_review_asked():
            ('Closed · install if merged', 'Install if merged', ''))
     expect(f, '... and its card does not say Merged',
            next(c for c in rows(out) if c['name'] == 'maybe-bp')['description'].startswith('Closed, and the provider does not report'), True)
-    tile = next(s for s in out['stats'] if s['title'] == 'To install')
-    expect(f, 'a non-zero step stands out', (tile['value'], tile['color'], tile['highlight']), ('2', 'orange', True))
+    expect(f, 'merged and not installed are the Needs a step chip (no tile: the board draws five)', (out['counts']['action'], [c['label'] for c in out['stateChips'] if c['key'] == 'action']), (2, ['Needs a step']))
     page = overview('portal', {'state': 'all'}, publishes=pubs, prs=prs)
     expect(f, 'a page closed with no merge reported is not counted merged',
            (t(page)['maybe-page']['label'], next(s for s in page['stats'] if s['title'] == 'Merged')['value']),
@@ -517,7 +545,93 @@ def check_what_the_review_asked():
 
 CHECKS = [check_states_and_sources, check_what_the_review_asked, check_what_the_old_pages_had, check_drafts_are_the_callers, check_chips_and_routes, check_full_list_shows_all, check_figures, check_cards,
           check_search_and_charts, check_widgets_declare_the_page]
+
 CH = None
+
+
+def tbi_docs_steps():
+    return [dict(a, hub=key) for key in ('blueprint', 'portal', 'controller') for a in CH.get('RESTAction', f'{key}-builder-overview')['spec']['api'] if a['name'] == 'docsLinks']
+
+
+def check_onboarding_and_the_next_step():
+    """BLD-2: a registered blueprint nobody approved here is one to onboard; the hub says its path and gives the
+    row its one next-step button. Without the records, nothing is claimed."""
+    f = []
+
+    def rec(name, approved):
+        data = {'chart.version': '0.1.0', **({'approved.digest': 'sha256:' + 'ab' * 32} if approved else {})}
+        return {'metadata': {'name': f'blueprint-record-{name}', 'namespace': 'krateo-blueprint-records'}, 'data': data}
+
+    def run(records):
+        return tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'blueprintRecords': records}, {'username': 'admin', 'state': 'all'})
+
+    # kafka-topic is the registered one in the fixtures.
+    known = by_name(run({'items': [rec('redis-cache', True)]}))
+    expect(f, 'records read, no approval: registered is to onboard, with Onboard and its route',
+           (known['kafka-topic']['label'], known['kafka-topic']['cta'], known['kafka-topic']['href']),
+           ('To onboard', 'Onboard', '/blueprints/onboard?name=kafka-topic'))
+    expect(f, 'to onboard is its own state: orange and counted as one, and not as registered (the figure and the chip count the same set)',
+           (known['kafka-topic']['color'], run({'items': []})['counts']['onboard'], [s['value'] for s in run({'items': []})['stats'] if s['title'] == 'Registered']), ('orange', 1, ['0']))
+    expect(f, 'the path of a blueprint to onboard', known['kafka-topic']['path'], 'Onboarding')
+    cards_ = {r['name']: r for r in rows(run({'items': [rec('kafka-topic', True)]}))}
+    cards_['to-onboard'] = {r['name']: r for r in rows(run({'items': []}))}['kafka-topic']
+    expect(f, 'a card\'s call to action names its catalog key (the English word stays the fallback)', [(cards_[n]['cta'], cards_[n]['ctaKey']) for n in ('to-onboard', 'kafka-topic')], [('Onboard', 'app.builders.step.onboard'), ('Open blueprint', 'app.builders.step.open-blueprint')])
+    approved = by_name(run({'items': [rec('kafka-topic', True)]}))
+    expect(f, 'approved here: still registered, green, path says so, one button to open it',
+           (approved['kafka-topic']['label'], approved['kafka-topic']['color'], approved['kafka-topic']['cta'], approved['kafka-topic']['path'], approved['kafka-topic']['ns']),
+           ('Registered', 'green', 'Open blueprint', 'Approved here', tbi.NS))
+    # The records could not be read: no claim either way (the fixture's default has no records step at all).
+    unread = by_name(tbi.resolve(CH, 'blueprint-builder-overview', {**responses()}, {'username': 'admin', 'state': 'all'}))
+    expect(f, 'records not read: registered stays registered, path says only that',
+           (unread['kafka-topic']['label'], unread['kafka-topic']['cta'], unread['kafka-topic']['path']),
+           ('Registered', 'Open blueprint', 'Registered'))
+    expect(f, 'a merged row with a change request keeps the whole-row link as its step',
+           (unread['redis-cache']['cta'], unread['redis-cache']['path']), ('Open change request', 'Community'))
+    # The table: one button per row, drawn by the row's own cell.
+    w = CH.get('Table', 'blueprint-builder-table')['spec']['widgetData']
+    expect(f, 'the blueprint table has a button per next step, each drawn by its own cell',
+           [(a['label'], a['visibleWhenKey']) for a in w['rowActions']],
+           [('Resume', 'showResume'), ('Publish', 'showPublish'), ('Install', 'showInstall'), ('Onboard', 'showOnboard'), ('Open blueprint', 'showOpenBlueprint'),
+            ('Open change request', 'showOpenChangeRequest'), ('See why', 'showSeeWhy'), ('Open', 'showOpenRow')])
+    expect(f, 'no path starts with a placeholder (it would be read as jq over the widget, not the row)',
+           [n['path'] for n in w['actions']['navigate'] if n.get('path', '').startswith('${')], [])
+    expect(f, 'the link buttons follow the row\'s own href cell, and the table has no Next step column',
+           ([(n['id'], n.get('pathValueKey')) for n in w['actions']['navigate'] if n.get('pathValueKey')], [c['valueKey'] for c in w['columns']]),
+           ([('open-change-request', 'href'), ('see-why', 'href'), ('open-row', 'href')], ['name', 'status', 'meta', 'path', 'at']))
+    cells = tbi.widget(CH, 'Table', 'blueprint-builder-table', 'dataSource', overview('blueprint', {'state': 'all'}), {})
+    chips = sorted({c['stringValue'] for row in cells for c in row if c['valueKey'] == 'status'})
+    expect(f, 'the blueprint table\'s Status chips are short, so they fit on a phone', [c for c in chips if len(c) > 12], [])
+    expect(f, 'and the short ones are the ones named', bool({'To publish', 'In review'} & set(chips)), True)
+    # BLD-2: first use, the three steps, the guide only when configured; the card of a to-onboard row says Onboard.
+    nothing = dict(prs={'items': []}, publishes={'items': []}, cds={'items': []}, records={'items': []})
+    empty = tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), **nothing, 'blueprintRecords': {'items': []}}, {'username': 'admin'})
+    ids = lambda out, card='blueprint-builder-list-card': [i['resourceRefId'] for i in tbi.widget(CH, 'Card', card, 'items', out, {})]  # noqa: E731
+    expect(f, 'first use: the three steps replace the empty line', ids(empty)[-1:], ['blueprint-builder-first-use'])
+    expect(f, 'a search that matched nothing keeps the empty line', ids({**empty, 'q': 'zzz'})[-1:], ['blueprint-builder-empty'])
+    expect(f, 'a failed read is not first use', ids({**empty, 'readError': 'x'})[-1:], ['blueprint-builder-empty'])
+    expect(f, 'the other hubs have no first-use card', [i for i in ids(tbi.resolve(CH, 'portal-builder-overview', {**responses(), **nothing}, {'username': 'admin'}), 'portal-builder-list-card') if 'first-use' in i], [])
+    fu = lambda data: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'blueprint-builder-first-use', 'items', data, {})]  # noqa: E731
+    expect(f, 'no guide URL, no link', fu({}), ['blueprint-builder-first-use-steps'])
+    expect(f, 'with a guide URL, the link', fu({'guideUrl': 'https://docs.example.io/builder'}), ['blueprint-builder-first-use-steps', 'blueprint-builder-docs-link'])
+    dl = [(a['hub'], a['path']) for a in tbi_docs_steps()]
+    expect(f, 'the guide URL is read from the shared portal-docs-links ConfigMap, as the caller, only by the Blueprint Builder', dl, [('blueprint', '/api/v1/namespaces/krateo-system/configmaps/portal-docs-links')])
+    http = tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'docsLinks': {'data': {'builderGuideUrl': 'https://docs.example.io/g'}}}, {'username': 'admin'})
+    expect(f, 'an https guide URL is emitted', http['guideUrl'], 'https://docs.example.io/g')
+    expect(f, 'anything else is no link', [tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'docsLinks': {'data': {'builderGuideUrl': u}}}, {'username': 'admin'})['guideUrl'] for u in ('javascript:alert(1)', '', '/docs')], ['', '', ''])
+    steps = CH.get('Steps', 'blueprint-builder-first-use-steps')['spec']['widgetData']['items']
+    expect(f, 'the step descriptions are whole sentences (a comma in a flow mapping would cut them)', [i['description'].endswith('.') for i in steps], [True] * 3)
+    expect(f, 'three steps, each keyed', [(i['titleKey'].startswith('app.builders.first-use.'), i['descriptionKey'].startswith('app.builders.first-use.')) for i in steps], [(True, True)] * 3)
+    onb = run({'items': []})
+    bpo = overview('blueprint', {'state': 'all'})
+    expect(f, 'one word for the state in the Blueprint Builder: In review on the tile, the chip, the row and the card, never Change request open',
+           (sorted({c['label'] for c in bpo['stateChips'] if 'review' in c['label'].lower() or 'request' in c['label'].lower()}), sorted({r['label'] for r in bpo['table'] if r['label'] in ('In review', 'Change request open')})),
+           (['In review'], ['In review']))
+    expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
+    expect(f, 'the other hubs keep their table as it was', 'rowActions' in CH.get('Table', 'portal-builder-table')['spec']['widgetData'], False)
+    return f
+
+
+CHECKS.append(check_onboarding_and_the_next_step)
 
 
 def main():

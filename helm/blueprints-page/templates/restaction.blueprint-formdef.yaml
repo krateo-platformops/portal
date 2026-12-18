@@ -41,7 +41,7 @@ spec:
     {{/* (`.compdef.metadata.namespace`), as the CALLER. #66 said core-provider writes it there; for */}}
     {{/* a LOCAL CD that was never true. core-provider (internal/tools/deploy, controllerObjectName) */}}
     {{/* puts every per-CD object, this CM included, in the CONTROLLER namespace: the CD's own for a */}}
-    {{/* remote deploy, ManagementNamespace (krateo-system) otherwise. On 057 every CD lives in */}}
+    {{/* remote deploy, ManagementNamespace (krateo-system) otherwise. On the demo cluster every CD lives in */}}
     {{/* krateo-system, so the two coincide. On demo a blueprint outside it 404s here, and a tenant */}}
     {{/* (no CRD read) gets the "still being registered" state: acmp, 2026-11-16. */}}
     {{/* Decided the same day: core-provider writes the CM NEXT TO its CD (it is the CD's */}}
@@ -87,7 +87,7 @@ spec:
     {{/* `dict.compdef` stays unset, so a bare `[.compdef.status.resource]` evaluates to `[null]`. */}}
     {{/* snowplow treats a non-string element as fail-closed: it warns, drops every namespace, and */}}
     {{/* `.namespaces` arrives empty — which the filter below silently catches with `[$blueprintNs]`, */}}
-    {{/* i.e. exactly the pre-#66 behaviour this userAccessFilter exists to replace. Measured on 057 */}}
+    {{/* i.e. exactly the pre-#66 behaviour this userAccessFilter exists to replace. Measured on the demo cluster */}}
     {{/* over 7 days: 8,401 such pairs, 19 per burst on the 45-minute keep-warm cycle, every one with */}}
     {{/* an empty traceId. With `// empty` the same call yields `[]` — a legitimate "no resources" */}}
     {{/* answer — and the named-and-ready case is unchanged at `["<plural>"]`. */}}
@@ -178,7 +178,7 @@ spec:
     # needed a ClusterRole — which is what `devs-get-list-any-customresourcedefinition-in-cluster`
     # existed for. The namespaced jsonschema ConfigMap carries the same schema in authoring order
     # and is what `stringSchema` (the Form's PREFERRED source) is built from; it is present for
-    # every reconciled CompositionDefinition (55 of 55 on krateo-057). So "not ready" now means
+    # every reconciled CompositionDefinition (55 of 55 on the demo cluster). So "not ready" now means
     # NEITHER source resolved, and a caller who cannot read CRDs gets the real form from the CM
     # instead of "This blueprint is still being registered".
     | if ($cdApiVersion | contains("/") | not)
@@ -381,6 +381,10 @@ spec:
         # Its own key, not `namespace`: that word is the route's blueprint namespace and, in a
         # blueprint's spec, its own workload target. With no create-permitted namespace anywhere
         # it is "": there is no namespace to name, so the ref has none and the form's submit is disabled.
-        createNamespace: ($nsDefault // "")
+        createNamespace: ($nsDefault // ""),
+        # WHERE CANCEL GOES (CMP-2): back to where the person started. The page they came from names itself in ?from (the blueprint page's
+        # Create does); only an in-app path is honoured (one slash, then a path: never //host, a scheme, a space or a backslash), anything
+        # else is the blueprints list, which is where this form was always cancelled to.
+        cancelTo: ((.from // "") | tostring | if test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512) then . else "/blueprints" end)
       }
       end

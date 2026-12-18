@@ -80,16 +80,16 @@ spec:
       | ($rd.metadata.name // "") as $rdName
       | (($v.schema.openAPIV3Schema.properties.spec // {}) | if type == "object" then . else {} end) as $spec
       # The Secret references the Configuration declares: every *Ref object under one scheme of
-      # spec.authentication (bearer.tokenRef on every kind krateo-057 generates). The FIRST
+      # spec.authentication (bearer.tokenRef on every kind the demo cluster generates). The FIRST
       # scheme's are the ones this form fills — each points at the Secret it writes, by the name
       # and key typed below — so they are DERIVED, not shown: a ref's own name/key/namespace
       # fields would be the Secret's name and key a second time, and could disagree with it.
       # Other schemes are left in the form, untouched.
       # OUT OF SCOPE: a scheme with two references (basic: usernameRef + passwordRef). Both are
       # pointed at the one Secret AND the one key this form writes; such a kind needs its
-      # Configuration edited after saving. Every Configuration CRD on 057 is bearer.tokenRef.
+      # Configuration edited after saving. Every Configuration CRD on the demo cluster is bearer.tokenRef.
       # Also left out of the form: a spec field whose key is not an identifier (it cannot be a
-      # plain .json.<key> path) — none exists on 057.
+      # plain .json.<key> path) — none exists on the demo cluster.
       # In key order, explicitly: jq keeps a map's insertion order and gojq sorts it, so without
       # the sort "the first scheme" would depend on which one runs this.
       | ([ (($spec.properties.authentication.properties // {}) | to_entries | sort_by(.key))[]
@@ -97,7 +97,7 @@ spec:
            | (((.value.properties // {}) | to_entries | sort_by(.key))[] | select(.key | endswith("Ref")) | { scheme: $scheme, ref: .key }) ]) as $allRefs
       | ([ $allRefs[] | select(.scheme == ($allRefs[0].scheme // "")) ]) as $refs
       # The spec the person sees: the first scheme's refs removed, then any object left with no
-      # fields (that scheme, then authentication itself) — on every 057 kind, nothing is left.
+      # fields (that scheme, then authentication itself) — on every demo-cluster kind, nothing is left.
       | (reduce $refs[] as $r ($spec; del(.properties.authentication.properties[$r.scheme].properties[$r.ref])
                                       | .properties.authentication.properties[$r.scheme].required
                                           = (((.properties.authentication.properties[$r.scheme].required // []) - [$r.ref]))))

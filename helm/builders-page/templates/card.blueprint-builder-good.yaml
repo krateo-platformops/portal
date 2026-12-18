@@ -1,0 +1,54 @@
+{{/* "What makes a good blueprint": the Blueprint Builder hub says what it is asking people to build, */}}
+{{/* so the person starting one knows the target (approved board BuildersHub, change 1). Static text: */}}
+{{/* nothing here is read, so it reads the same for everyone and in the first-use view as in the */}}
+{{/* everyday one. The criteria are the ones the builder's own guide gives; the contract is */}}
+{{/* optional and is not needed for any badge. Which criterion each blueprint meets is NOT shown: no */}}
+{{/* checker exists yet, so the hub says nothing about it rather than a guess. */}}
+{{- $points := list
+  (dict "id" "outcome" "text" "An outcome: everything a team needs for the result, with its network, access and settings." "key" "app.builders.good.outcome")
+  (dict "id" "ready" "text" "Declared readiness: each resource says when it is ready, so Ready means working." "key" "app.builders.good.ready")
+  (dict "id" "prereq" "text" "Declared prerequisites: the operator and credentials it needs on the target cluster." "key" "app.builders.good.prereq")
+  (dict "id" "contract" "text" "Optional: follow the platform contract (v2: identity, roles, usage, health, ticketing). It is shown as its own fact and is not needed for any badge." "key" "app.builders.good.contract") }}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-builder-good-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: {{ include "builders.overviewKeys" $ }}
+  widgetData:
+    title: What makes a good blueprint
+    titleKey: app.builders.good.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - paragraphs
+    items:
+    {{- range $p := $points }}
+      - resourceRefId: blueprint-builder-good-{{ $p.id }}
+    {{- end }}
+  resourcesRefs:
+    items:
+    {{- range $p := $points }}
+    {{- include "builders.ref" (dict "ctx" $ "id" (printf "blueprint-builder-good-%s" $p.id) "resource" "paragraphs") | nindent 4 }}
+    {{- end }}
+{{- range $p := $points }}
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-builder-good-{{ $p.id }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: {{ include "builders.overviewKeys" $ }}
+  widgetData:
+    text: {{ $p.text | quote }}
+    textKey: {{ $p.key }}
+  resourcesRefs:
+    items: []
+{{- end }}

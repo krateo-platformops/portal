@@ -1,8 +1,9 @@
 {{/* Firing alerts with no incident — firing Alerts (state ALERT, not paused) with no open incident,
      off incidents-list's `awaiting`: the alert and why it has none, off alert-provider's
      OpensIncidents condition (a metric or value Alert opens no incidents, a counting Alert has not
-     opened one yet, listed first). A row opens the Agentiko rail seeded to investigate that alert
-     ({askHref}). With the alerts unread, the header says so instead of an empty list. */}}
+     opened one yet, listed first), and since when it fires. A row's own click opens the alert's page ({alertRoute}), which needs
+     nothing but the page; its one button, "Investigate", opens the Agentiko rail seeded to investigate that alert ({askHref}); it is
+     drawn as the Agentiko entry point, locked when the agent is off. With the alerts unread, the header says so instead of an empty list. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,9 +26,25 @@ spec:
         value: red
       primaryText: '{name}'
       subPrimaryText: '{detail}'
-      secondaryText: '{label}'
-      navigateTo: '{askHref}'
+      subSecondaryText: '{sinceText}'
+      subSecondaryTextKeyField: sinceTextKey
+      subSecondaryTextParamsField: sinceTextParams
+      navigateTo: '{alertRoute}'
       ellipsis: true
+      rowActionsDisplay: buttons
+      rowActions:
+        - actionId: investigate
+          label: Investigate →
+          labelKey: app.incidents.awaiting.action-investigate
+          {{/* Drawn as the Agentiko entry point, like the Ask Agentiko button: locked, with a reason a keyboard reaches, when the agent
+               is not licensed or not reachable (frontend A12, #1242). */}}
+          intent: agentiko
+          type: default
+    actions:
+      navigate:
+        - id: investigate
+          type: navigate
+          path: ${askHref}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

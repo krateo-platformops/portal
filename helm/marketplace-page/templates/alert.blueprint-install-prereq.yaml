@@ -1,0 +1,30 @@
+{{/* THE PREREQUISITES, in one sentence for the worst state (installing a blueprint can need a component or a CRD pack that is not here): "N prerequisites are not met.", "... not found here.",
+     the quiet "All prerequisites are met.", or, when the platform's components could not be read, one sentence with no number. The chart declares them (krateo.io/requires-<component>,
+     charts PUBLISHING.md rule 21); a chart that declares none gets nothing (the block is not mounted). The rows are the list under it. Never blocks the install. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-prereq
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [from, name]
+  apiRef:
+    name: blueprint-install-formdef
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Prerequisites
+    titleKey: app.marketplace.install.prereq-title
+  widgetDataTemplate:
+    {{/* One sentence for the worst state. The messages carry the count as a plural and, where something is missing, what to do next. */}}
+    - forPath: titleKey
+      expression: '${ { "notmet": "app.marketplace.install.prereq-notmet", "notfound": "app.marketplace.install.prereq-notfound", "unreadable": "app.marketplace.install.prereq-unreadable", "declared": "app.marketplace.install.prereq-declared", "allmet": "app.marketplace.install.prereq-allmet" }[.prereq.state // ""] // "app.marketplace.install.prereq-title" }'
+    - forPath: titleParams
+      expression: '${ { count: (.prereq.count // 0) } }'
+    - forPath: type
+      expression: '${ .prereq.tone // "info" }'
+  resourcesRefs:
+    items: []

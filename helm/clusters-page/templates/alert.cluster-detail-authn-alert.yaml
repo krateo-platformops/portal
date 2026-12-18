@@ -13,17 +13,24 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: A blueprint needs an authn service on this cluster
+    titleKey: app.clusters.alert.authn-title
+    description: A composition on this cluster cannot reach authn.
+    descriptionKey: app.clusters.alert.authn-description
     type: error
     showIcon: true
   widgetDataTemplate:
     - forPath: type
       expression: '${ .authnAlert.type // "error" }'
-    - forPath: title
-      expression: '${ if (.authnAlert.title // "") != "" then .authnAlert.title else "A blueprint needs an authn service on this cluster" end }'
-    - forPath: description
-      expression: '${ .authnAlert.description // "" }'
-    - forPath: rows
-      expression: '${ .authnAlert.rows // [] }'
+    - forPath: titleKey
+      expression: '${ if (.authnAlert.titleKey // "") != "" then .authnAlert.titleKey else "app.clusters.alert.authn-title" end }'
+    - forPath: titleParams
+      expression: '${ .authnAlert.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.authnAlert.descriptionKey // "") != "" then .authnAlert.descriptionKey else "app.clusters.alert.authn-description" end }'
+    - forPath: descriptionParams
+      expression: '${ .authnAlert.descriptionParams // {} }'
+    - forPath: rowItems
+      expression: '${ .authnAlert.rowItems // [] }'
     - forPath: details
       expression: '${ .authnAlert.details // "" }'
     - forPath: tag

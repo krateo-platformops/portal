@@ -214,7 +214,7 @@ PRESENCE_CASES = [
     ('a legacy extensions kind', 'ingresses', 'extensions', '', 'healthy', 'Healthy', 100),
 ]
 
-# A CRD child: readiness is Established/NamesAccepted, never Ready (krateo-057 authn-crd showed
+# A CRD child: readiness is Established/NamesAccepted, never Ready (the demo cluster authn-crd showed
 # "pending" forever). The arms are core-provider#473's crdReady, so portal and composition agree.
 CRD = '/apis/apiextensions.k8s.io/v1/customresourcedefinitions/c'
 CRD_CASES = [
@@ -252,6 +252,8 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
         continue
     check(f'{label}: state', rows[0]['state'], want_state)
     check(f'{label}: stateLabel', rows[0]['stateLabel'], want_label)
+    # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
+    check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else None)
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -500,8 +502,25 @@ emitted |= group_emitted
 # below; it is listed here so the maps are checked against it.
 emitted |= {'notFound'}
 
-relations = named(docs, 'list-composition-detail-relations')
-colour_map = relations['spec']['widgetData']['itemTemplate']['color']['map']
+relations = named(docs, 'table-composition-detail-relations')
+# The tone map lives in the dataSource expression (a Table has no colour map): read it back by running the expression on one row per state.
+_REL_EXPR = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
+_REL_PROG = _REL_EXPR[len('${'):-1] if _REL_EXPR.startswith('${') else _REL_EXPR
+def _tone(state):
+    _rows = jq(_REL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': state, 'stateLabel': 'Label', 'navHref': ''}]})
+    _cell = [c for c in _rows[0] if c['valueKey'] == 'state'][0]
+    return _cell.get('color')
+_COL_EXPR = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'columns'][0]['expression']
+_COL_PROG = _COL_EXPR[len('${'):-1]
+def _cols(*states):
+    return [c['valueKey'] for c in jq(_COL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': st} for st in states]})]
+check('Relations: a table of healthy resources has no Status column (it would be a column of dashes)', (_cols('healthy', 'healthy'), _cols()), (['kind', 'name'], ['kind', 'name']))
+check('control: one resource with something to say brings the Status column back', (_cols('healthy', 'failed'), _cols('unread'), _cols('converging', 'healthy')), (['kind', 'name', 'state'],) * 3)
+check('every column titled by a catalog key', all(c.get('titleKey', '').startswith('app.compositions.') for c in jq(_COL_PROG, {'resources': [{'state': 'failed'}]})), True)
+import re as _re
+_tone_src = _re.search(r'\{([^{}]*)\} as \$tone', _REL_EXPR).group(1)
+colour_map = dict(_re.findall(r'(\w+): "(\w+)"', _tone_src))
+check('the tone map\'s own entries are what the expression paints', {s: _tone(s) for s in colour_map if s != 'healthy'}, {s: c for s, c in colour_map.items() if s != 'healthy'})
 missing = sorted(emitted - set(colour_map))
 extra = sorted(set(colour_map) - emitted)
 check('every emitted state has a colour', missing, [])
@@ -512,10 +531,16 @@ PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue'}
 check('every mapped colour is a palette name', sorted(set(colour_map.values()) - PALETTE), [])
 # The row's detail and action reach the widget, and the view says what the warning cannot see.
 _rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
-check('the relations list passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
+def _order(*states):
+    _rows = jq(_REL_PROG, {'resources': [{'kind': 'K', 'name': f'{st}-{i}', 'state': st, 'stateLabel': 'L', 'navHref': ''} for i, st in enumerate(states)]})
+    return [[c for c in r if c['valueKey'] == 'name'][0]['stringValue'] for r in _rows]
+check('the relations table lists failed, then drifted, then still coming up, then healthy, then kinds with no state (each group in the composition\'s own order)',
+      _order('healthy', 'noReadiness', 'converging', 'drift', 'healthy', 'failed', 'pending', 'unread', 'notFound'),
+      ['failed-5', 'notFound-8', 'drift-3', 'converging-2', 'pending-6', 'healthy-0', 'healthy-4', 'noReadiness-1', 'unread-7'])
+check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
 check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
-for _name in ('list-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
+for _name in ('table-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
     check(f'{_name}: never claims an edit was applied', 'applied' in json.dumps(named(docs, _name)['spec']).lower().replace('not applied', ''), False)
 
 # The label must come from the RA verbatim, not be re-cased in the widget: `ReadyNotSetAfterObserve`
@@ -530,7 +555,7 @@ check('stateLabel is passed through, not re-cased', 'ascii_upcase' in expr, Fals
 # dispatchViaInformer), so a fixture object here carries neither, as such an object would.
 #
 # It used to join on the COMPOSITION's namespace. A page chart's composition lives in krateo-system
-# and its widgets in the page's own namespace, so on krateo-057 alerts-page read 44 of its 45
+# and its widgets in the page's own namespace, so on the demo cluster alerts-page read 44 of its 45
 # children "Pending" although every one was fetched; portal's 17 demo-system Roles/RoleBindings the
 # same. The cases above could not see it: their one child sits in the composition's namespace.
 # So these children do NOT, and each carries a condition that makes a joined row distinguishable
@@ -554,6 +579,13 @@ found_all = jq(found_prog, found_in)
 found_rows = [r for r in found_all if not r.get('_meta')]
 check('found: exactly one _meta row, carrying the composition and its status', [(r['_cn'], r['_cns'], r['_st']['workloadHealthy'], 'managed' in r['_st']) for r in found_all if r.get('_meta')],
       [('alerts-page', 'krateo-system', True, True)])
+# WHEN EACH STAGE FIRST HAPPENED rides on the _meta row, from the composition's own fields (core-provider); the newer two are absent on an older composition and stay empty.
+timed_in = {'found': {'items': [{'metadata': {'name': 'a', 'namespace': 'ns', 'creationTimestamp': '2026-12-03T10:12:00Z'},
+                                 'status': {'managed': [], 'firstInstalledTime': '2026-12-03T10:17:00Z', 'firstReadyTime': '2026-12-03T10:19:00Z'}}]},
+            'extras': {'name': 'a', 'namespace': 'ns'}}
+check('found: the stage times ride on the _meta row; one core-provider has not recorded is empty, never made up',
+      [r['_st']['times'] for r in jq(found_prog, timed_in) if r.get('_meta')],
+      [{'accepted': '2026-12-03T10:12:00Z', 'installing': '', 'installed': '2026-12-03T10:17:00Z', 'ready': '2026-12-03T10:19:00Z'}])
 check('found: child namespaces come from the path, not the composition',
       [(r['_name'], r['_rns'], r['_grp']) for r in found_rows],
       [('admins-read', 'krateo-alerts', 'rbac.authorization.k8s.io'),
@@ -617,7 +649,7 @@ failures.extend(join_failures(prog))
 # NO STATED HEALTH. The rows used to state each child's health for the page header's worst-child pill
 # (frontend Listy itemTemplate.health); the pill is gone (frontend 1.8.182), and the Status panel says
 # how many resources are ready, converging or unjudged. Nothing on the row may feed it any more.
-check('the relations list states no health', 'health' in relations['spec']['widgetData']['itemTemplate'], False)
+check('the relations table states no health', 'health' in relations['spec']['widgetData'], False)
 check('the rows carry no health', '$health' in expr or 'health:' in expr, False)
 
 # ---------------------------------------------------------------------------------------------
@@ -705,7 +737,10 @@ PAUSED = [{'type': 'Ready', 'status': 'True', 'reason': 'ReconcilePaused', 'last
           {'type': 'Synced', 'status': 'False', 'reason': 'ReconcilePaused', 'lastTransitionTime': '2026-11-04T10:10:05Z'}]
 out, _ = one(unfetched('configmaps', 'core', conds_=PAUSED))
 check('the composition: Paused, since its pause', out.get('composition'), {'state': 'paused', 'stateLabel': 'Paused',
-      'pausedSince': '4 Nov 10:10 UTC', 'readyReason': 'ReconcilePaused', 'readyMessage': ''})
+      'pausedSince': '4 Nov 10:10 UTC', 'readySince': '', 'readyReason': 'ReconcilePaused', 'readyMessage': ''})
+out, _ = one(unfetched('configmaps', 'core', conds_=[{'type': 'Ready', 'status': 'True', 'reason': 'Available', 'lastTransitionTime': '2026-12-03T11:00:00Z'},
+                                                       {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]))
+check('the composition: Ready says since when (the Ready condition\'s own time); a paused one does not', out.get('composition', {}).get('readySince'), '2026-12-03T11:00:00Z')
 out, _ = one(unfetched('configmaps', 'core', conds_=[{'type': 'Ready', 'status': 'Unknown', 'reason': 'ZeroEvidence',
                                                        'message': 'Composition health is unknown: no child reports readiness'}]))
 check('the composition: Unknown (ZeroEvidence), its message', (out.get('composition', {}).get('state'), out.get('composition', {}).get('readyMessage')),
@@ -864,9 +899,8 @@ for _lbl, _e, _want in (('a Status with reason Forbidden and no code', {'kind': 
     check(f'403 by code/reason only: {_lbl}', _r['state'], _want)
 check('a row carries a catalog key only where the label is this chart\'s own word (unread)',
       sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['unread'])
-check('the relations list reads the pill from the item\'s label (so labelKey translates it)',
-      relations['spec']['widgetData']['itemTemplate']['secondaryText'], '{label}')
-check('and carries label and labelKey from the RA row', 'stateLabel end), navHref' in expr and 'labelKey: .labelKey' in expr, True)
+check('the relations table opens a row by the RA row\'s own navHref', relations['spec']['widgetData']['rowNavigateTo'], '{route}')
+check('and carries the label and, where the word is this chart\'s own, its labelKey', '.stateLabel' in expr and '.labelKey' in expr and '.navHref' in expr, True)
 
 # --floor: the relations widget must validate against the frontend-crds compositions-page declares as
 # its floor. The `health` field exists from frontend 1.8.46; a portal that emits it before that CRD is
@@ -881,7 +915,7 @@ if '--floor' in sys.argv[1:]:
     _pinned = _load('pinned', 'lint-pinned-crds.py')
     _version, _crds = _pinned.floor_crds('compositions-page')
     _tbi = _load('gates', 'test-ra-input-gates.py').tbi
-    _tbi.RESOLVED.append(('authored list-composition-detail-relations', relations))
+    _tbi.RESOLVED.append(('authored table-composition-detail-relations', relations))
     failures.extend(f'frontend-crds {_version} (compositions-page floor): {p}' for p in _tbi.validate_resolved(_crds))
     print(f'relations widget checked against frontend-crds {_version}, the floor compositions-page declares')
 
@@ -926,7 +960,19 @@ for label, st, want in [('no status.managed key (installing)', {'conditions': co
 _roll = jq(prog, {'found': [meta(conditions=conds(('Ready', 'False', 'Unavailable')), managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns'})
 check('rollout: a failed reason carries the reason table sentence in failure', (_roll['failure']['reason'], bool(_roll['failure']['sentence'])), ('Unavailable', True))
 check('rollout: no composition read, none made up', jq(prog, {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'})['rollout'], None)
-with open(os.path.join(CHART, 'templates', 'restaction.composition-resources.yaml'), encoding='utf-8') as fh:
+# WHY THERE IS NO ROLLOUT: the composition's own read failed. errorKey (foundErr) is a LIST of strings and Status objects; only the class comes out.
+_none = {'found': [], 'resources': [], 'name': 'comp', 'namespace': 'ns'}
+_rf = lambda **k: jq(prog, {**_none, **k})['readFailed']  # noqa: E731
+check('readFailed: the found step keeps its errors under foundErr', [st.get('errorKey') for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'found'], ['foundErr'])
+check('readFailed: a refusal is denied (a Status with code 403, its reason, or a bare string); any other failure is failed; no error is null',
+      [_rf(foundErr=[{'kind': 'Status', 'code': 403, 'message': 'x'}]), _rf(foundErr=[{'reason': 'Forbidden'}]), _rf(foundErr=['forbidden: user cannot get']),
+       _rf(foundErr=[{'kind': 'Status', 'code': 500}]), _rf(foundErr=['dial tcp: connection refused']), _rf(foundErr=[{'code': 404}, {'code': 403}]), _rf(), _rf(foundErr=[]), _rf(foundErr=None)],
+      ['denied', 'denied', 'denied', 'failed', 'failed', 'denied', None, None, None])
+check('readFailed: the composition WAS read: an error of another kind does not make the read a failure; the backend words are never in the output',
+      (jq(prog, {'found': [meta(conditions=READY_TRUE, managed=[])], 'resources': [], 'name': 'comp', 'namespace': 'ns', 'foundErr': [{'code': 403}]})['readFailed'],
+       'connection refused' in json.dumps(jq(prog, {**_none, 'foundErr': ['dial tcp: connection refused']}))), (None, False))
+# The classification moved to the shared define (_composition-resources.tpl); the comment travels with it.
+with open(os.path.join(CHART, 'templates', '_composition-resources.tpl'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
 
 for f in failures:

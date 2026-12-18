@@ -17,7 +17,10 @@ spec:
   widgetData:
     grid:
       gutter: 12
-      column: 1
+      column: 2
+      xs: 1
+      sm: 1
+      md: 1
     split: false
     pagination:
       pageSize: 8
@@ -26,9 +29,9 @@ spec:
       icon: fa-server
       iconVariant: tile
       primaryText: '{name}'
-      secondaryText: '{stateLabel}'
+      secondaryText: '{label}'
       subPrimaryText: '{image}'
-      subSecondaryText: '{foot}'
+      subSecondaryText: '{footer}'
       description: '{description}'
       cardCta: Open component
       cardCtaKey: app.observability.open.component

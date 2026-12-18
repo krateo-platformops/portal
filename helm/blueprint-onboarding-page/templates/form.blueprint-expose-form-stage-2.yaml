@@ -1,7 +1,8 @@
 {{/* STAGE 2: the tenants that can add the blueprint. A closed pick-list of the tenants (blueprint-expose-options), saved as one merge PATCH of blueprint-rollout:
      `<name>.stage` = selected and `<name>.tenants` = the comma list. RAISE-ONLY: the list written is the tenants already on it PLUS the ones picked, so no tenant
-     is taken off by this form whatever it shows (taking one off is a withdraw: see _expose.tpl). The person's own click writes at once; Agentiko's press asks
-     first (confirmAgentOnly). A refusal by acmp's guard is shown from its `blueprint-rollout:` prefix on. */}}
+     is taken off by this form whatever it shows (taking one off is a withdraw: see _expose.tpl). Both a person's click and Agentiko's press ask first, in the rest
+     action's own words (`confirmation`: the words of the one write confirmation the engine opens anyway, not a second dialog): who will see the blueprint (the
+     tenants picked, and the ones already on the list, named in an Alert) and that the portal cannot withdraw it. The picked tenants are named in the message from the Form's values (FE-S1). A refusal by acmp's guard is shown from its `blueprint-rollout:` prefix on. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -17,37 +18,42 @@ spec:
   widgetData:
     layout: vertical
     submitActionId: save
-    notice: Tenants already on the list stay on it. Withdrawing a blueprint is not supported yet.
-    noticeKey: app.blueprint-onboarding.expose.stage-2-notice
-    noticeVariant: alert
     buttonConfig:
       primary:
         label: Enable Stage 2
-    stringSchema: '{"type":"object","properties":{"tenants":{"type":"array","title":"Tenants in Stage 2","titleKey":"app.blueprint-onboarding.expose-fields.tenants-title","items":{"type":"string"}}}}'
+        labelKey: app.blueprint-onboarding.expose.stage-2-enable
+    stringSchema: '{"type":"object","required":["tenants"],"properties":{"tenants":{"type":"array","minItems":1,"title":"Tenants","titleKey":"app.blueprint-onboarding.expose-fields.tenants-short","items":{"type":"string"}}}}'
     autocomplete:
     - name: tenants
       resourceRefId: tenant-options
       closed: true
       fallback: manual
-    initialValues:
-      tenants: []
     actions:
       rest:
       - id: save
         type: rest
         resourceRefId: rollout-cm
-        confirmAgentOnly: true
         successMessage: Stage 2 saved.
         successMessageKey: app.blueprint-onboarding.expose.stage-2-saved
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         headers:
         - 'Content-Type: application/merge-patch+json'
         payloadToOverride: []
+        confirmation:
+          title: Offer this blueprint to the selected tenants?
+          titleKey: app.blueprint-onboarding.expose.stage-2-confirm-title
+          message: The tenants you picked will see it in their Marketplace, and tenants already on the list stay on it. The portal cannot withdraw it yet.
+          messageKey: app.blueprint-onboarding.expose.stage-2-confirm-message-named
+          {{/* The picked tenants, said as a person would ("a, b and c", "a, b, c and 4 more", "none"), filled from the Form's values at click time (FE-S1). */}}
+          messageParams:
+            tenants: "${tenants}"
+          okLabel: Offer to these tenants
+          okLabelKey: app.blueprint-onboarding.expose.stage-2-confirm-ok
   widgetDataTemplate:
-  - forPath: initialValues
-    expression: '${ { tenants: (.tenants // []) } }'
-  - forPath: buttonConfig.primary.label
-    expression: '${ if .stage >= 2 then "Add tenants" else "Enable Stage 2" end }'
+  - forPath: actions.rest[0].confirmation.alert
+    expression: '${ (.tenants // []) as $t | if ($t | length) == 0 then { type: "info", message: "No tenant is on the list yet.", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-none" } else { type: "info", message: "Already on the list:", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-list", items: (($t[0:5] | map({ label: . })) + (if ($t | length) > 5 then [ { label: ("and " + (($t | length) - 5 | tostring) + " more") } ] else [] end)) } end }'
+  - forPath: buttonConfig.primary.labelKey
+    expression: '${ if .stage >= 2 then "app.blueprint-onboarding.expose.stage-2-add-tenants" else "app.blueprint-onboarding.expose.stage-2-enable" end }'
   - forPath: actions.rest[0].payloadToOverride
     expression: '${ [ { name: ("data[\"" + .name + ".stage\"]"), value: "selected" }, { name: ("data[\"" + .name + ".tenants\"]"), value: ("${ ((" + ((.tenants // []) | tojson) + " + (.json.tenants // [])) | unique | join(\",\")) }") } ] }'
   resourcesRefs:

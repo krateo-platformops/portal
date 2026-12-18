@@ -1,5 +1,5 @@
-{{/* The rows under the incident page header: the alert chips, then the meta line (started / */}}
-{{/* analyzed / ended). */}}
+{{/* The rows under the incident page header: the alert chips, the "Next step" line (left out when the */}}
+{{/* state has none), then the meta line (started / analyzed / ended). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,17 +10,81 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - flexes
     - cards
+    - markdowns
     vertical: true
     gap: small
     items:
     - resourceRefId: incident-detail-chips
     - resourceRefId: incident-meta-card
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "incident-detail-chips" } ]
+        + (if (.nextStepKey // "") != "" then [ { resourceRefId: ("incident-next-step-" + .nextStepKey) } ] else [] end)
+        + (if ((.metaItems // []) | length) > 0 then [ { resourceRefId: "incident-meta-card" } ] else [] end) }
   resourcesRefs:
     items:
+    - id: incident-next-step-analyzing
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-analyzing
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-reanalysis
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-reanalysis
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-stale
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-stale
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-applied
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-applied
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-apply
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-apply
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-by-person
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-by-person
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-no-fix
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-no-fix
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-verifying
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-verifying
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-next-step-resolved
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-resolved
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
     - id: incident-detail-chips
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-detail-chips

@@ -14,7 +14,7 @@ RESTAction, and read correctly until it met a realistic input:
     (a string in cluster, a details-less response.Status on its httpcall fall-through), so a denial
     read as "could not be read" instead of "not readable with your access";
   - an empty descriptor indexed states[] with a null level and failed the whole resolve.
-So this renders the charts in this repo and runs their own jq over krateo-057 objects.
+So this renders the charts in this repo and runs their own jq over the demo cluster objects.
 
 HOW.
   1. builder-publish is rendered the way CDC renders it: the composition's `spec` as values plus the
@@ -625,7 +625,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'v1b: no exception on a done node', 'exception' in nodes('v1b')['arch:repository'], False)
     expect(f, 'v1b: withheld detail', nodes('v1b')['arch:pullrequest']['detail'], 'waits for all 10 LocalResource')
     expect(f, 'v1b: where it is', rows('v1b'),
-           {'State': 'S2 · seeding', 'Since': o['v1b']['since'], 'Waiting on': 'Repo publish-pod-sizing-v1b-source',
+           {'State': 'Seeding the repository', 'Since': o['v1b']['since'], 'Waiting on': 'Repo publish-pod-sizing-v1b-source',
             'Next': 'LocalResource'})
     # "Waiting on" names every resource the diagram draws, as the diagram does: no "×10".
     expect(f, 'gate open: waiting on names each file', rows('v1b-gate-open')['Waiting on'],
@@ -637,7 +637,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'demo: node names', sorted(v['name'] for v in nodes('demo').values()),
            sorted([f'publish-pod-sizing-demo-{i:03d}' for i in range(10)]
                   + ['publish-pod-sizing-demo-pr', 'publish-pod-sizing-demo-repo', 'publish-pod-sizing-demo-source']))
-    # Eight siblings (057's publish-bp-v2-20261002-1 has eight files): eight nodes, each with its full
+    # Eight siblings (the demo cluster's publish-bp-v2-20261002-1 has eight files): eight nodes, each with its full
     # name and its own value, each drawn from both parents, and the PullRequest drawn from all eight.
     eight = nodes('demo-eight-files')
     lr = [f'arch:localresources/publish-pod-sizing-demo-{i:03d}' for i in range(8)]
@@ -667,13 +667,13 @@ def check_what_the_page_says(ctx):
                    current(c), len(steps(c)))
     # One step per level the composition uses: a level whose every node is absent was never entered.
     expect(f, 'no pull request: steps', [(s['title'], s['status']) for s in steps('demo-no-pull-request')],
-           [('S1 repository-only', 'finish'), ('S2 seeding', 'finish'), ('S3 committing', 'finish')])
+           [('Repository only', 'finish'), ('Seeding the repository', 'finish'), ('Committing', 'finish')])
     expect(f, 'no pull request: level', (o['demo-no-pull-request']['level'], o['demo-no-pull-request']['state'],
            o['demo-no-pull-request']['allReady']), (2, 'committing', True))
     expect(f, 'no source: steps', [(s['title'], s['status']) for s in steps('v1b-no-source')],
-           [('S1 repository-only', 'finish'), ('S3 committing', 'process'), ('S4 change-request-open', 'wait')])
+           [('Repository only', 'finish'), ('Committing', 'process'), ('Change request open', 'wait')])
     expect(f, 'no source: current indexes the steps drawn', current('v1b-no-source'), 1)
-    expect(f, 'no source: where it is keeps the level\'s own number', rows('v1b-no-source')['State'], 'S3 · committing')
+    expect(f, 'no source: where it is names the state in words', rows('v1b-no-source')['State'], 'Committing')
     # §7: what a caller who cannot read something sees. "Not readable with your access" is said
     # exactly when the RESTAction saw a denial, and names what was denied.
     denial = {unreadable, unreadable_comp}
@@ -693,7 +693,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'current node denied (httpcall response.Status): repo', nodes('v1b-denied-current')['arch:repo']['state'], 'unreadable')
     expect(f, 'current node denied: waiting on', rows('v1b-denied-current')['Waiting on'],
            'Repo publish-pod-sizing-v1b-source (not readable with your access)')
-    expect(f, 'current node denied: level still known', rows('v1b-denied-current')['State'], 'S2 · seeding')
+    expect(f, 'current node denied: level still known', rows('v1b-denied-current')['State'], 'Seeding the repository')
     expect(f, 'proven node denied (dispatch Forbidden string, #256): repository', (nodes('v1b-denied-repository')['arch:repository']['state'],
            nodes('v1b-denied-repository')['arch:repository']['detail']), ('done', 'not readable with your access'))
     # A denial is said on the sibling that was denied, not counted onto a group node.

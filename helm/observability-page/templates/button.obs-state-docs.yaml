@@ -1,0 +1,26 @@
+{{/* "How telemetry is configured", on a failed Telemetry or Traces tab, only when the install sets `telemetryDocsUrl`. An absolute http(s) target opens in a new tab. */}}
+{{- if .Values.telemetryDocsUrl }}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-docs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    label: How telemetry is configured
+    labelKey: app.observability.state.telemetry-docs
+    icon: fa-arrow-up-right-from-square
+    type: default
+    size: middle
+    clickActionId: docs
+    actions:
+      navigate:
+        - id: docs
+          type: navigate
+          path: {{ .Values.telemetryDocsUrl | quote }}
+  resourcesRefs:
+    items: []
+{{- end }}

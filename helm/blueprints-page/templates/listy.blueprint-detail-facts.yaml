@@ -1,0 +1,31 @@
+{{/* card.blueprint-detail-verdict: the four facts, as statistic tiles (the same row variant as /compositions' counts):
+     conditions, controller, compositions, version. Each tile's words are catalog keys with their numbers as params,
+     computed in blueprint-detail (facts). The Version tile opens the update preview when a newer version exists. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: statistic
+      tileVariant: borderless
+      primaryText: '{title}'
+      secondaryText: '{text}'
+      subPrimaryText: '{detail}'
+      navigateTo: '{route}'
+      color:
+        value: '{color}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .facts // [] }'
+  resourcesRefs:
+    items: []

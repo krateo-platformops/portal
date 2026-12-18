@@ -12,6 +12,10 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ ([ (.availability // [])[] | select(.key == "krateo-frontend") ][0] // {}).budget // "" }'
+  - forPath: textKey
+    expression: '${ ([ (.availability // [])[] | select(.key == "krateo-frontend") ][0] // {}).budgetKey }'
+  - forPath: textParams
+    expression: '${ ([ (.availability // [])[] | select(.key == "krateo-frontend") ][0] // {}).budgetParams }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

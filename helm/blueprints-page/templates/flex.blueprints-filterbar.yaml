@@ -12,6 +12,7 @@ metadata:
 spec:
   widgetData:
     allowedResources:
+    - flexes
     - listies
     - inputs
     {{/* #86 §0.4 Release C (fedepini via DevTools): `justify: center` was the wrong tool — it treats the */}}
@@ -23,8 +24,16 @@ spec:
     gap: large
     wrap: true
     items:
-    - resourceRefId: blueprints-category-chips
+    - resourceRefId: blueprints-filter-group-source
     - resourceRefId: blueprints-search
+  {{/* The groups (BP-2): certification (only for a caller who may read the records), Source, Optional. */}}
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if ((.certChips // []) | length) > 0 then [ { resourceRefId: "blueprints-category-chips" } ] else [] end) + [ { resourceRefId: "blueprints-filter-group-source" }, { resourceRefId: "blueprints-filter-group-optional" }, { resourceRefId: "blueprints-search" } ] }'
   resourcesRefs:
     items:
     - id: blueprints-category-chips
@@ -32,6 +41,18 @@ spec:
       name: blueprints-category-chips
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: blueprints-filter-group-source
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-filter-group-source
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprints-filter-group-optional
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-filter-group-optional
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: blueprints-search
       apiVersion: widgets.templates.krateo.io/v1beta1

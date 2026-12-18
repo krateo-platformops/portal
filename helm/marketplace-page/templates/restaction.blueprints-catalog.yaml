@@ -1,14 +1,12 @@
 {{/* Marketplace catalog — the INSTALLABLE items, merged from TWO helm-repo */}}
 {{/* indexes: /charts/blueprints/index.yaml (~311 CompositionDefinition blueprints) AND */}}
 {{/* /charts/operators/index.yaml (~18 Kubernetes operators). Every entry is stamped with */}}
-{{/* `source: blueprint|operator` so the grid can tell them apart (the footer word) and */}}
-{{/* a type toggle can filter them. Honest fields straight off each index: name/description/ */}}
-{{/* version/url. THE FILTERS (UX audit MKT-4, approved mockup 2026-11-25): `?source=` the type */}}
-{{/* (blueprint|operator), `?category=` one of the eight categories (portal.marketplaceCategoryDefs, */}}
-{{/* _category.tpl: the annotation, else the keyword table), `?keyword=` one keyword (an old */}}
-{{/* `?category=<keyword>` link is read as it), `?q=` name/description/keywords, `?sort=` the order. */}}
-{{/* `.sources` and `.categoryFacets` feed the chips and `.keywordOptions` / `.sorts` the two */}}
-{{/* Selects, each count being what that choice shows under the other filters. */}}
+{{/* `source: blueprint|operator`, and only OUTCOME charts are listed (below). Honest fields straight off */}}
+{{/* each index: name/description/version/url. THE FILTERS: `?category=` one "what you need" value */}}
+{{/* (krateo.io/category) the outcome charts carry (an old `?category=<keyword>` link is read as the */}}
+{{/* search for it), `?community=1` includes the community charts, `?q=` name/description/keywords, */}}
+{{/* `?sort=` the order. `.categoryFacets` and `.communityToggle` feed the chips, each count being what */}}
+{{/* that choice shows under the other filters. */}}
 {{/* */}}
 {{/* REQUIRES snowplow >= 1.4.0: the external `endpointRef` GET returns text/yaml, which */}}
 {{/* snowplow converts YAML->JSON (external_fetch.go) before the jq filter runs. */}}
@@ -39,6 +37,23 @@ spec:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    {{/* THE ONBOARDING EVIDENCE for Approved here, read as the caller (see _approved.tpl); a caller who may not read it sees Community. */}}
+    - name: records
+      path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
+    - name: rollout
+      path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+      filter: '(.rollout.data // {})'
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -62,6 +77,7 @@ spec:
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.marketplaceCategoryDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
     # A /marketplace link with these params, each value @uri-encoded, the empty ones left out.
     def qstr($p): ([ $p | to_entries[] | select(.value != null and .value != "") | (.key + "=" + (.value | tostring | @uri)) ] | join("&")) as $s
       | (if $s == "" then "/marketplace" else "/marketplace?" + $s end);
@@ -85,17 +101,14 @@ spec:
     # withLive first: the live index's newly published blueprints join the catalog (_catalog.tpl).
     withLive
     | (.compdefs // []) as $cds
-    # ?category= is one of the eight categories (portal.marketplaceCategoryDefs), any case.
-    # ?keyword= is one keyword, exact. AN OLD LINK — ?category=<keyword>, as Ask Agentiko and
-    # global search wrote them before the categories — keeps working: a ?category= that is not one
-    # of the eight is read as the keyword, unless ?keyword= is set too.
-    | (((.category) // "") | tostring) as $catRaw
-    | ($catRaw | ascii_downcase) as $catLow
-    | (if any(marketplaceCategories[]; . == $catLow) then $catLow else "all" end) as $sel
-    | (((.keyword) // "") | tostring
-       | if . != "" then . elif $sel == "all" and $catRaw != "" and $catLow != "all" then $catRaw else "" end) as $kw
-    | ((.source) // "all") as $src
-    | ((.q) // "") as $q
+    | (.records // []) as $recs
+    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
+    # ?category= is one "what you need" value an outcome chart carries (krateo.io/category), any case.
+    # There is no keyword filter (the Keyword select was removed). AN OLD LINK — ?category=<keyword>, as Ask
+    # Agentiko and global search wrote them before the categories — keeps working as the search for it,
+    # which matches keywords too, unless ?q= is set (decided after the cards, below, once the values
+    # the cards carry are known).
+    | ((.q) // "") as $qIn
     | ((.spotlight) // "") as $spot
     # ?sort= reorders the grid. Only two orders the helm index actually supports:
     #   "name"   -> chart name A->Z (the default; every entry has a name)
@@ -103,7 +116,6 @@ spec:
     # The index carries NO downloads/popularity/rating field, so no "trending"/"popular"
     # sort is offered (would be fabricated). Unknown ?sort= values fall back to name.
     | (((.sort) // "name") | if . == "recent" then "recent" else "name" end) as $sort
-    | ($q | ascii_downcase) as $ql
     | (
         [ (((.catalog // {}).entries) // {}) | to_entries[] | (.value[0] + {source: "blueprint", versions: .value}) ]
         + [ (((.operators // {}).entries) // {}) | to_entries[] | (.value[0] + {source: "operator", versions: .value}) ]
@@ -144,6 +156,21 @@ spec:
               # link); empty strings when not installed.
               installedNs: ($match.ns // ""),
               installedName: ($match.name // ""),
+              # OUTCOME (MKT-1, charts PUBLISHING.md rules 17-22): a chart is a result a person shops for when its newest entry
+              # declares krateo.io/kind: outcome; nothing is inferred from what it renders. NEED is its closed krateo.io/category.
+              # CERT: krateo when the CATALOG ENTRY says certified "true" (written at each rebuild after the attestation is verified;
+              # absent is not certified; never read from an annotation), approved when the onboarding evidence says Approved here at
+              # this entry's digest (approvedHere, _approved.tpl), else community.
+              outcome: (((.annotations // {})["krateo.io/kind"] // "") == "outcome"),
+              need: (((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase),
+              needLabel: (((.annotations // {})["krateo.io/category"] // "") | tostring | gsub("-"; " ") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end),
+              cert: (if ((.certified // "") | tostring) == "true" then "krateo" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "approved" else "community" end),
+              # The same words as catalog keys, for the card's tag and footer (the grid names the key FIELDS, a row cannot take a literal key).
+              needKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment", "identity": "app.marketplace.grid.need-identity" }[((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase] // ""),
+              certKey: (if ((.certified // "") | tostring) == "true" then "app.marketplace.grid.cert-krateo" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "app.marketplace.grid.cert-approved" else "app.marketplace.grid.cert-community" end),
+              installVisible: (if $match == null then "true" else "false" end),
+              openVisible: (if $match != null then "true" else "false" end),
+              certLabel: (if ((.certified // "") | tostring) == "true" then "Krateo certified" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" else "Community" end),
               # at-a-glance "already installed" glyph on the tile (reuses the Listy status channel);
               # empty icon when not installed -> the card renders no glyph (exception-only badge).
               installedIcon: (if $match != null then "fa-circle-check" else "" end),
@@ -154,18 +181,25 @@ spec:
               # (frontend: a card action's {path} label) and its navigate action the route, written
               # without the leading slash because a path that STARTS with "${" is a jq expression
               # over the widget, not the row: the action's path is "/${actionPath}".
-              actionLabel: (if $match != null then "Configure" else "Install" end),
-              actionIcon: (if $match != null then "fa-sliders" else "fa-download" end),
+              actionLabel: (if $match != null then "Open" else "Install" end),
+              actionIcon: (if $match != null then "fa-arrow-up-right-from-square" else "fa-download" end),
               actionPath: (if $match != null then ("blueprints/" + ($match.ns // "") + "/" + ($match.name // ""))
                            else ("marketplace/" + .name + "/install") end)
             }
         ] ) as $cards
     # The facets a card passes, one boolean each, so a facet's counts can leave out its own
     # selection: a chip counts the cards it would show with the OTHER filters as they are.
+    | ((.community // "") == "1") as $community
+    | ((.category // "") | tostring) as $catRaw
+    | ($catRaw | ascii_downcase) as $catLow
+    | (if $catLow != "" and $catLow != "all" and (any($cards[]; .need == $catLow) | not) then $catRaw else "" end) as $oldKeyword
+    | (if $oldKeyword != "" then "" else $catLow end) as $needSel
+    | (if $qIn == "" then $oldKeyword else $qIn end) as $q
+    | ($q | ascii_downcase) as $ql
     | ( [ $cards[] | . + { pass: {
-            source: ($src == "all" or .source == $src),
-            category: ($sel == "all" or .categoryKey == $sel),
-            keyword: ($kw == "" or ((.keywords | index($kw)) != null)),
+            outcome: .outcome,
+            cert: ($community or .cert != "community"),
+            need: ($needSel == "" or $needSel == "all" or .need == $needSel),
             q: ($ql == ""
                 or (.name | ascii_downcase | contains($ql))
                 or (.description | ascii_downcase | contains($ql))
@@ -174,102 +208,60 @@ spec:
     # rendered grid stay in sync (the head-stat reflects what is shown, never a fabricated total).
     | ( [ $faceted[] | select(.pass | all(.[]; .)) | del(.pass) ] ) as $shown
     # Every link keeps the other params (linkWith: this page's params with one replaced).
-    | {category: (if $sel == "all" then "" else $sel end), keyword: $kw, source: (if $src == "all" then "" else $src end),
-       q: $q, sort: (if $sort == "name" then "" else $sort end)} as $params
-    # Head-stat noun: reflects the active source facet so the eyebrow reads honestly
-    # ("blueprints" / "operators" / "charts" when the catalog is mixed).
-    | (if $src == "blueprint" then "blueprints"
-       elif $src == "operator" then "operators"
-       else "charts" end) as $countLabel
-    # ASK AGENTIKO (button.marketplace-ask-agentiko): the prompt is about the cards the active
-    # facets show, and the link keeps ?category, ?source, ?q and ?sort. "Not at the catalog's
-    # latest" is a STRING INEQUALITY between the installed CompositionDefinition's chart version
-    # and the catalog entry's version — nothing here compares versions, so it never says "newer"
-    # or "behind". The two index reads and the installed-CD read each fail open under
-    # continueOnError (an empty catalog, or nothing installed), so a prompt over a failed read says
-    # it failed rather than "the catalog offers 0 charts" or "none are installed".
+    | {category: (if $needSel == "all" then "" else $needSel end),
+       community: (if $community then "1" else "" end), q: $q, sort: (if $sort == "name" then "" else $sort end)} as $params
+    | ([ $cards[] | select(.outcome) ]) as $outcomes
+    | (($cards | length) - ($outcomes | length)) as $otherEntries
+    | ([ $outcomes[] | select(.cert == "community") ] | length) as $communityTotal
+    | (if $community then 0 else ([ $faceted[] | select(passBut("cert")) | select(.outcome and .cert == "community") ] | length) end) as $communityHidden
     | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" else empty end),
          (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errCause) + ")" else empty end) ]) as $indexErrors
     | (if (.compdefsError | failed) then (.compdefsError | errCause) else "" end) as $installError
-    | ([ (if $src != "all" then (if $src == "operator" then "operators only" else "blueprints only" end) else empty end),
-         (if $sel != "all" then "category " + ($sel | marketplaceCategoryLabel) else empty end),
-         (if $kw != "" then "keyword " + ($kw | cap(60)) else empty end),
-         (if $q != "" then "matching \"" + ($q | tostring | cap(60)) + "\"" else empty end) ] | join("; ")) as $view
     | ([ $shown[] | select(.installed) ]) as $inst
-    | ([ $inst[] | select(.installedVersion != .version) ] | sort_by(.name)) as $stale
     | (if ($cards | length) == 0 and ($indexErrors | length) > 0 then
          "The Marketplace catalog could not be read: " + ($indexErrors | join("; ")) + ". Explain what that means and what to check."
        else
-         "Help me choose from the Marketplace: "
-         + (if $view != "" then "this view (" + $view + ") shows " + ($shown | length | tostring) + " of the catalog's " + ($cards | length | tostring) + " charts"
-            else "the catalog offers " + ($cards | length | tostring) + " charts" end)
-         + " (" + ([ $shown[] | select(.source == "blueprint") ] | length | tostring) + " blueprints, " + ([ $shown[] | select(.source == "operator") ] | length | tostring) + " operators)"
-         + (if $installError != "" then "; which of them are installed here could not be read (" + $installError + ")."
-            else "; " + ($inst | length | tostring) + " " + (if ($inst | length) == 1 then "is" else "are" end) + " installed here, and " + ($stale | length | tostring) + " of those " + (if ($stale | length) == 1 then "is" else "are" end) + " not at the catalog's latest version"
-              + (if ($stale | length) > 0 then " (" + ($stale | .[0:8] | map(.name + " " + (if .installedVersion != "" then .installedVersion else "unknown" end) + " → " + .version) | join(", ")) + ")" else "" end) + "." end)
-         + (if ($indexErrors | length) > 0 then " The catalog may be incomplete: " + ($indexErrors | join("; ")) + "." else "" end)
-         + " What should I install or upgrade for this platform, and why?"
+         "Help me choose from the Marketplace: it shows " + ($shown | length | tostring) + " outcome blueprints"
+         + (if $communityHidden > 0 then " (" + ($communityHidden | tostring) + " community ones are hidden)" else "" end)
+         + "; " + ($otherEntries | tostring) + " other catalog entries are single resources or operators."
+         + (if $installError != "" then " Which are installed here could not be read (" + $installError + ")." else " " + ($inst | length | tostring) + " shown here are installed." end)
+         + " What should I install for this platform, and why?"
        end) as $prompt
+    # WHAT THE COUNT LINE SAYS, one of: the result count with where the hidden entries went; or why there is no
+    # result: the catalog has no outcome yet (nothing declares krateo.io/kind: outcome), or every outcome is a
+    # community one and the toggle is off, or the filters match none.
+    | (if ($outcomes | length) == 0 then { key: "app.marketplace.grid.empty-no-outcome", params: { other: $otherEntries } }
+       elif ($shown | length) == 0 and $communityHidden > 0 then { key: "app.marketplace.grid.empty-community", params: { count: $communityHidden } }
+       elif ($shown | length) == 0 then { key: "app.marketplace.grid.empty-filters", params: {} }
+       else { key: "app.marketplace.grid.count", params: { count: ($shown | length), hidden: $communityHidden, other: $otherEntries } } end) as $countLine
     | {
         askHref: (qstr($params) | . + (if test("\\?") then "&" else "?" end) + "ask=" + ($prompt | @uri)),
-        selectedCategory: $sel,
-        selectedKeyword: $kw,
-        selectedSource: $src,
+        selectedCategory: (if $needSel == "" then "all" else $needSel end),
         selectedSort: $sort,
-        # Head-stat: real catalog cardinality. `total` = every card fetched from both indexes
-        # (unfiltered); `count` = the cards the active facets show (what the grid renders).
         total: ($cards | length),
         count: ($shown | length),
-        countLabel: $countLabel,
-        # TYPE chips (marketplace-source-toggle): All, Blueprints, Operators, each with the cards it
-        # shows under the other filters.
-        sources: ( [ $faceted[] | select(passBut("source")) ] as $base
-          | [ {key: "all", label: "All", count: ($base | length)},
-              {key: "blueprint", label: "Blueprints", count: ([ $base[] | select(.source == "blueprint") ] | length)},
-              {key: "operator", label: "Operators", count: ([ $base[] | select(.source == "operator") ] | length)} ]
-          | map(. + {active: (.key == $src), route: linkWith($params; "source"; (if .key == "all" then "" else .key end))}) ),
-        # CATEGORY chips (marketplace-category-chips): "Any category", then each category a card
-        # has, with the cards it shows under the other filters. Ordered by how many charts of the
-        # whole catalog carry it, so a chip does not move when another filter changes its count; one
-        # with no card in view is left out unless it is the selected one. A card with no category is
-        # under "Any category" only (search and Keyword find it). With no category to offer, a lone
-        # "Any category" filters nothing, so the row is empty and the Listy hides it.
-        categoryFacets: ( [ $faceted[] | select(passBut("category")) ] as $base
-          | ( [ $cards[] | .categoryKey | select(. != "") ] | group_by(.) | map({key: .[0], total: length}) | sort_by(-.total, .key)
-              | map(.key as $k | {key: $k, label: ($k | marketplaceCategoryLabel), count: ([ $base[] | select(.categoryKey == $k) ] | length),
-                                  active: ($k == $sel), route: linkWith($params; "category"; $k)})
+        outcomeTotal: ($outcomes | length),
+        otherEntries: $otherEntries,
+        communityHidden: $communityHidden,
+        countKey: $countLine.key,
+        countParams: $countLine.params,
+        countLabel: "blueprints",
+        # WHAT YOU NEED chips: "Any", then each krateo.io/category the OUTCOME charts carry, with the cards it
+        # shows under the other filters. Empty when no outcome carries one, and the Listy hides the row.
+        categoryFacets: ( [ $faceted[] | select(passBut("need")) ] as $base
+          | ( [ $outcomes[] | .need | select(. != "") ] | group_by(.) | map({key: .[0], total: length}) | sort_by(-.total, .key)
+              | map(.key as $k | {key: $k, label: (([ $outcomes[] | select(.need == $k) | .needLabel ] | first) // $k), labelKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment", "identity": "app.marketplace.grid.need-identity" }[$k] // null), count: ([ $base[] | select(.need == $k) ] | length),
+                                  active: ($k == $needSel), route: linkWith($params; "category"; $k)})
               | map(select(.count > 0 or .active)) ) as $chips
           | if ($chips | length) == 0 then []
-            else [ {key: "all", label: "Any category", active: ($sel == "all"), route: linkWith($params; "category"; "")} ] + $chips end ),
-        # KEYWORD select (marketplace-keyword): the keywords on 5 or more charts of the catalog, ONE
-        # option per distinct set of charts — keywords that pick the same charts (azure and
-        # azure-service-operator) are one option, its label joining their names in the order the
-        # charts list them and its value the first. Ordered by charts in the catalog; `count` is
-        # what the option shows under the other filters, and an option with none is left out unless
-        # it is the selected keyword.
-        keywordOptions: ( [ $faceted[] | select(passBut("keyword")) ] as $base
-          | ( [ range(0; $cards | length) as $i | $cards[$i] as $c | range(0; $c.keywords | length) as $j
-                | {kw: ($c.keywords[$j] | tostring), at: [$i, $j], chart: $c.name} ]
-              | group_by(.kw) | map({kw: .[0].kw, at: (map(.at) | min), charts: (map(.chart) | unique)})
-              | map(select((.charts | length) >= 5))
-              | group_by(.charts) | map(sort_by(.at) | {names: map(.kw), total: (.[0].charts | length), at: .[0].at}) ) as $groups
-          | [ $groups | sort_by(-.total, .at)[]
-              | .names as $names
-              | {value: $names[0], label: ($names | join(" · ")),
-                 count: ([ $base[] | select((.keywords | index($names[0])) != null) ] | length),
-                 selected: any($names[]; . == $kw)}
-              | select(.count > 0 or .selected) | del(.selected) ] ),
-        # ORDER select (marketplace-sort) — ONLY the orders the helm index data supports (name,
-        # created): {value, label} for the Select, which writes ?sort= itself.
+            else [ {key: "all", label: "Any", labelKey: "app.marketplace.grid.any", active: ($needSel == "" or $needSel == "all"), route: linkWith($params; "category"; "")} ] + $chips end ),
+        # The INCLUDE COMMUNITY toggle, one chip: solid when on. Shown only when some outcome is a community one.
+        communityToggle: (if $communityTotal == 0 then [] else [ { key: "community", label: "Include community", labelKey: "app.marketplace.grid.include-community", active: $community,
+                           route: linkWith($params; "community"; (if $community then "" else "1" end)) } ] end),
         sorts: [ {value: "name", label: "Name (A–Z)"}, {value: "recent", label: "Recently updated"} ],
         cards: (
-          # Base order per ?sort=: name A->Z (default) or created desc (most recent first).
           ( if $sort == "recent" then ($shown | sort_by(.created) | reverse)
             else ($shown | sort_by(.name)) end )
-          # ?spotlight=<name> (a global-search catalog hit's hand-off): sort the matching
-          # card FIRST and mark it via the EXISTING status-glyph channel (orange star +
-          # tooltip) — search always lands on installable-only hits, so the installed
-          # check (which this channel normally carries) is guarded, never overwritten.
           | (if $spot == "" then .
              else ( map(if (.name == $spot) and (.installed | not)
                         then . + { installedIcon: "fa-star", installedColor: "orange", installedTooltip: "Matched your search" }

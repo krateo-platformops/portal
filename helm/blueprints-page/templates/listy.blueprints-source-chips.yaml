@@ -1,0 +1,26 @@
+{{/* The Source filter group (BP-2): Any, Krateo platform, Added by your team, each with its count (blueprints-cards .origins). */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-source-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell — `origin` drives */}}
+  {{/* the active flag, `q`/`projects` the counts and the routes. The same set as the grid. */}}
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .origins // [] }'
+  resourcesRefs:
+    items: []

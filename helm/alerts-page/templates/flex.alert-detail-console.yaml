@@ -19,6 +19,7 @@ spec:
   widgetData:
     allowedResources:
     - buttons
+    - paragraphs
     gap: small
     align: center
     wrap: true
@@ -27,9 +28,21 @@ spec:
     - resourceRefId: alert-detail-hyperdx-dashboard
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.alertLink // "") != "" then [ { resourceRefId: "alert-detail-hyperdx-alert" } ] else [] end) + (if (.dashboardLink // "") != "" then [ { resourceRefId: "alert-detail-hyperdx-dashboard" } ] else [] end) }'
+      expression: '${ if (.consoleNone // "") == "url" then [ { resourceRefId: "alert-detail-console-no-url" } ] elif (.consoleNone // "") == "id" then [ { resourceRefId: "alert-detail-console-no-id" } ] else (if (.alertLink // "") != "" then [ { resourceRefId: "alert-detail-hyperdx-alert" } ] else [] end) + (if (.dashboardLink // "") != "" then [ { resourceRefId: "alert-detail-hyperdx-dashboard" } ] else [] end) end }'
   resourcesRefs:
     items:
+    - id: alert-detail-console-no-url
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-console-no-url
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: alert-detail-console-no-id
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-console-no-id
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: alert-detail-hyperdx-alert
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: alert-detail-hyperdx-alert
