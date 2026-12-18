@@ -5,7 +5,7 @@ test-settings-users — Settings > Users, resolved without a Secret.
 WHAT IT GUARDS. restaction.settings-users lists the users the cluster knows — basic-strategy User
 CRs and the User subjects of portal-managed access grants — instead of the per-user clientconfig
 Secrets it used to LIST (lint-ra-secrets.py says why no RESTAction may). Resolved on fixtures shaped
-like krateo-057 (admin and cyberjoker User CRs; grants as form.access-grant writes them):
+like the demo cluster (admin and cyberjoker User CRs; grants as form.access-grant writes them):
   1. Who is listed: the union, once each, sorted; an OIDC identity once it holds a grant; groups
      from the User CR; the grant count joined on the slugified subject label; a Group subject is
      not a user. Source names the set that listed each user: "User CR", "Grant" (a raw User
@@ -171,8 +171,9 @@ def check_admins_group_asks_a_second_confirmation():
     admins = [o for o in options if o == 'admins']
     expect(f, 'the enum holds bare group names', options, ['none', 'devs', 'admins'])
     ol = {o['name']: o['options'] for o in w['optionLabels']}['group']
-    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-'), 'demo' in o['label'] + w['schema']['properties']['group']['description']) for o in ol],
+    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-') and o['descriptionKey'] == o['labelKey'] + '-description' and bool(o['description']), 'demo' in o['label'] + o['description'] + w['schema']['properties']['group']['description']) for o in ol],
            [(v, True, True, False) for v in options])
+    expect(f, 'None is a card of its own and the initial value, so the group is required (an empty group would be a fourth state nobody can name; it posts the same as none)', ('group' in w['schema']['required'], w['initialValues']['group']), (True, 'none'))
     sel = w['submitActionSelector']
     expect(f, 'selector reads the group field', (sel['field'], sel['default']), ('group', 'submit'))
     expect(f, 'only the admins option is routed away', sel['map'], {admins[0]: 'submit-admin'})
@@ -346,7 +347,7 @@ def check_user_account_and_forms():
     admins to its own confirmation, and the password form writes the Secret the CR points at."""
     f = []
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
-    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'helpKey')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
+    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'cardKey')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
                                'secretName': 'cyberjoker-password', 'secretKey': 'password'})
     many = {'items': [user('multi', ['tenants', 'devs'])]}
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': many}, {'username': 'multi'})
@@ -368,7 +369,7 @@ def check_user_account_and_forms():
         cm = {a['id']: a for a in gw['actions']['rest']}['submit-admin']['confirmation']
         expect(f, f'group form ({st}): the words follow the cluster, claiming cluster-admin only when bound',
                (acct['state'], 'cluster-admin' in cm['message'], gw['schema']['properties']['group']['descriptionKey'], cm['messageKey']),
-               (st, st == 'bound', {'bound': 'app.settings.user-fields.group-description', 'notBound': 'app.settings.user-fields.group-description-scoped', 'unread': 'app.settings.user-fields.group-description-unknown'}[st],
+               (st, st == 'bound', 'app.settings.user-fields.group-description',
                 {'bound': 'app.settings.user-group.admin-confirm-message', 'notBound': 'app.settings.user-group.admin-confirm-message-scoped', 'unread': 'app.settings.user-group.admin-confirm-message-unknown'}[st]))
     expect(f, 'the admins confirmation has no alert box; the reassurance is a plain sentence of the message', ('alert' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation'], 'take the access back later' in {a['id']: a for a in group['actions']['rest']}['submit-admin']['confirmation']['message']), (False, True))
     acts = {a['id']: a for a in group['actions']['rest']}
@@ -478,23 +479,23 @@ def check_admins_words_follow_the_cluster():
     expect(f, 'the state from the bindings: bound; not bound (wrong role, wrong subject, a Role); empty list; denied; odd shape', [c[1]['state'] for c in cases],
            ['bound', 'notBound', 'notBound', 'unread', 'unread'])
     want = {
-        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Administrator (admins)',
-                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description'),
+        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Full cluster administrator, bound to ClusterRole cluster-admin.',
+                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-message', 'app.settings.user-fields.group-option-admins-description'),
         'notBound': ('Make this person an administrator?', 'On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group.',
-                     'Administrator (admins)', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
-                     'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description-scoped'),
-        'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'Administrator (admins)', 'app.settings.user-create.admin-confirm-title-platform',
-                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins', 'app.settings.user-fields.group-description-unknown')}
+                     'Not full administrator on this platform', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-message-scoped',
+                     'app.settings.user-fields.group-option-admins-description-scoped'),
+        'unread': ('Make this person an administrator?', 'We couldn’t check how far it reaches', 'Administrator access. How far it reaches could not be checked', 'app.settings.user-create.admin-confirm-title-platform',
+                   'app.settings.user-create.admin-confirm-message-unknown', 'app.settings.user-fields.group-option-admins-description-unknown')}
     for state, out in (cases[0], cases[1], cases[3]):
         w = form_for(out)['spec']['widgetData']
         c = {a['id']: a for a in w['actions']['rest']}['submit-admin']['confirmation']
         opt = {o['name']: o['options'] for o in w['optionLabels']}['group'][2]
         g = w['schema']['properties']['group']
-        t, m, o, tk, mk, ok, hk = want[state]
+        t, m, o, tk, mk, ok = want[state]
         expect(f, f'{state}: the dialog title, message and keys', (c['title'], m in c['message'], c['titleKey'], c['messageKey']), (t, True, tk, mk))
-        expect(f, f'{state}: the option reads the same in every state (the qualifier is in the help and the dialog)', (opt['label'], opt['labelKey']), (o, ok))
-        expect(f, f'{state}: the Group help follows, and claims cluster-admin only when bound', (g['descriptionKey'], ('cluster-admin' in g['description'])), (hk, state == 'bound'))
-        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster' in o), (state == 'bound', False))
+        expect(f, f'{state}: the admins card keeps its name and its description follows the answer', (opt['label'], opt['description'].startswith(o), opt['descriptionKey']), ('Administrator (admins)', True, ok))
+        expect(f, f'{state}: the Group help is one sentence and no more; the cards say the rest', (g['descriptionKey'], g['description']), ('app.settings.user-fields.group-description', 'Groups decide what this person can do.'))
+        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster-admin' in opt['description']), (state == 'bound', state == 'bound'))
     return f
 
 
@@ -545,6 +546,78 @@ def check_audit_trail_is_on_audit_page():
     return f
 
 
+def check_result_page_after_add_user():
+    """After a successful Add user the form navigates to /settings/users/created/{username}: a page that reads the User AS THE CALLER (so it
+    survives a reload), says only what it can see, shows no password, and says plainly when the caller may not read the User."""
+    f = []
+    out = tbi.resolve(CHART, 'settings-user-created', {'user': user('new-person')}, {'username': 'new-person'})
+    expect(f, 'a readable user is found, by display name', (out['state'], out['name'], out['titleKey']), ('found', 'new-person', 'app.settings.user-created.title'))
+    named = user('new-person'); named['spec']['displayName'] = 'New Person'
+    expect(f, 'with their display name', tbi.resolve(CHART, 'settings-user-created', {'user': named}, {'username': 'new-person'})['name'], 'New Person')
+    ra = CHART.get('RESTAction', 'settings-user-created')
+    for label, err, want in (('forbidden', {'code': 403, 'reason': 'Forbidden', 'message': 'users is forbidden: SECRET-TEXT'}, 'forbidden'),
+                             ('missing', {'code': 404, 'reason': 'NotFound'}, 'missing'), ('anything else', {'code': 500}, 'unread'), ('no code at all', 'oops', 'unread')):
+        got = tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'userError': err})
+        expect(f, f'{label}: {want}, and the error text never leaves the RESTAction', (got['state'], 'SECRET-TEXT' in str(got)), (want, False))
+    keys = {st: tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'userError': e}) for st, e in (('forbidden', {'code': 403}), ('missing', {'code': 404}), ('unread', {'code': 500}))}
+    expect(f, 'forbidden, reached by direct address or reload, does not say the user was created: its title is the neutral "could not read", the sentence under it says why',
+           {st: (k['titleKey'], k['subtitleKey']) for st, k in keys.items()},
+           {'forbidden': ('app.settings.user-created.title-unread', 'app.settings.user-created.forbidden'), 'missing': ('app.settings.user-created.title-missing', 'app.settings.user-created.missing'),
+            'unread': ('app.settings.user-created.title-unread', 'app.settings.user-created.unread')})
+    made = {st: tbi.jq(ra['spec']['filter'], {'username': 'new-person', 'created': '1', 'userError': e}) for st, e in (('forbidden', {'code': 403}), ('missing', {'code': 404}), ('unread', {'code': 500}))}
+    expect(f, 'coming from the form (created=1) a page that cannot read the user says it WAS created, then why it cannot say more',
+           {st: (k['titleKey'], k['subtitleKey']) for st, k in made.items()},
+           {'forbidden': ('app.settings.user-created.title-forbidden', 'app.settings.user-created.forbidden'), 'missing': ('app.settings.user-created.title-missing', 'app.settings.user-created.missing'),
+            'unread': ('app.settings.user-created.title-forbidden', 'app.settings.user-created.unread')})
+    expect(f, 'created is only the form\'s own flag: anything but 1 is not it', [tbi.jq(ra['spec']['filter'], {'username': 'a', 'created': c, 'userError': {'code': 403}})['created'] for c in ('1', 'true', '0', '')], [True, False, False, False])
+    # Give access: only for someone who may create Roles AND RoleBindings (the access stages), never a button that ends in a refusal
+    stages = {st['name']: st['access'] for st in ra['spec']['api'] if 'access' in st}
+    expect(f, 'two access stages: create roles and create rolebindings, cluster scope', stages,
+           {'mayRole': {'verb': 'create', 'group': 'rbac.authorization.k8s.io', 'resource': 'roles', 'namespace': ''}, 'mayBinding': {'verb': 'create', 'group': 'rbac.authorization.k8s.io', 'resource': 'rolebindings', 'namespace': ''}})
+    def grant(r, b):
+        d = {'username': 'new-person'}
+        if r is not None: d['mayRole'] = [{'verb': 'create', 'resource': 'roles', 'allowed': r}]
+        if b is not None: d['mayBinding'] = [{'verb': 'create', 'resource': 'rolebindings', 'allowed': b}]
+        o = tbi.jq(ra['spec']['filter'], d)
+        w = tbi.resolved_widget(CHART, 'Button', 'settings-user-created-give-access', o, {'username': 'new-person'}, 'give access (rights)')['spec']['widgetData']
+        return (w['disabled'], w.get('disabledReasonKey'), w.get('disabledReason'))
+    expect(f, 'Give access is on only when both are explicitly allowed; denied says so, a check that did not answer says that',
+           [grant(True, True), grant(True, False), grant(False, True), grant(None, True), grant(None, None)],
+           [(False, '', ''), (True, 'app.settings.user-created.give-access-denied', 'Giving access needs permission to create roles and role bindings, which you don’t have.'),
+            (True, 'app.settings.user-created.give-access-denied', 'Giving access needs permission to create roles and role bindings, which you don’t have.'),
+            (True, 'app.settings.user-created.give-access-unchecked', 'We couldn’t check whether you may give access.'), (True, 'app.settings.user-created.give-access-unchecked', 'We couldn’t check whether you may give access.')])
+    sub = lambda r, b: tbi.jq(ra['spec']['filter'], {'username': 'n', 'user': user('n'), 'mayRole': [{'allowed': r}], 'mayBinding': [{'allowed': b}]})['subtitleKey']
+    expect(f, 'a person who may not give access is told so under the title (the disabled button alone shows its reason only on hover)',
+           [sub(True, True), sub(False, True)], ['app.settings.user-created.next', 'app.settings.user-created.next-no-rights'])
+    subf = lambda m: tbi.jq(ra['spec']['filter'], dict({'username': 'n', 'userError': {'code': 403}}, **m))['subtitleKey']
+    expect(f, 'when the page cannot read the user AND the person may not give access, the sentence adds "ask an administrator"; allowed or not checked keeps the plain one',
+           [subf({'mayRole': [{'allowed': False}], 'mayBinding': [{'allowed': True}]}), subf({'mayRole': [{'allowed': True}], 'mayBinding': [{'allowed': True}]}), subf({})],
+           ['app.settings.user-created.forbidden-ask', 'app.settings.user-created.forbidden', 'app.settings.user-created.forbidden'])
+    expect(f, 'a user the list returns under another name is not the one asked for', tbi.jq(ra['spec']['filter'], {'username': 'a', 'user': user('b')})['state'], 'unread')
+    path = ra['spec']['api'][0]['path'].strip()[2:-1]   # the jq inside ${ ... }
+    expect(f, 'the name goes into the path only if it is a Kubernetes name', [tbi.jq(path, {'username': n}) for n in ('ok-name', 'a/../b', 'X', '')],
+           [f'/apis/basic.authn.krateo.io/v1alpha1/namespaces/{NS}/users/{n}' for n in ('ok-name', 'invalid-name', 'invalid-name', 'invalid-name')])
+    expect(f, 'nothing here reads a Secret', 'secret' in str(ra['spec']['api']).lower(), False)
+    # Redirect only after BOTH writes (Secret, then User): the frontend runs a set in order, stops at the first failure, navigates only when
+    # every write applied and says what was already applied: ui/src/hooks/runRestOps.test.ts "stop-on-first-error ... no navigate" and
+    # "only when ALL ops applied" (frontend, not testable from a chart); here, both actions are `ops` sets, never a single write.
+    form = CHART.get('Form', 'settings-user-create')['spec']['widgetData']['actions']['rest']
+    expect(f, 'both create actions are two-write sets, the Secret first', [[o['resourceRefId'] for o in a['ops']] for a in form], [['create-secret', 'create-user']] * 2)
+    expect(f, 'both create actions navigate to the result page by the form\'s username', [a.get('onSuccessNavigateTo') for a in form], ['/settings/users/created/${username}?created=1'] * 2)
+    page = CHART.get('Flex', 'page-settings-user-created')
+    expect(f, 'the page is routed by the username', page['metadata']['annotations']['krateo.io/nav-path'], '/settings/users/created/{username}')
+    for state, items, give in (('found', ['settings-user-created-give-access', 'settings-user-created-add-another'], True), ('forbidden', ['settings-user-created-give-access', 'settings-user-created-add-another'], True),
+                               ('missing', ['settings-user-created-add-another'], False)):
+        o = {'username': 'new-person', 'state': state, 'name': 'New Person', 'titleKey': 'app.settings.user-created.title', 'subtitleKey': 'app.settings.user-created.next'}
+        w = tbi.resolved_widget(CHART, 'Flex', 'settings-user-created-actions', o, {'username': 'new-person'}, f'created actions ({state})')['spec']['widgetData']
+        expect(f, f'{state}: the actions offered', [i['resourceRefId'] for i in w['items']], items)
+        tbi.resolved_widget(CHART, 'PageHeader', 'settings-user-created-header', o, {'username': 'new-person'}, f'created header ({state})')
+    b = tbi.resolved_widget(CHART, 'Button', 'settings-user-created-give-access', {'username': 'new-person', 'mayGrant': True, 'grantChecked': True}, {'username': 'new-person'}, 'give access')['spec']['widgetData']
+    expect(f, 'Give access is the one primary and goes to the person\'s access page', (b['type'], b['actions']['navigate'][0]['path']), ('primary', '/settings/access/new-person'))
+    expect(f, 'Add another is not primary (one primary per page)', CHART.get('Button', 'settings-user-created-add-another')['spec']['widgetData']['type'], 'default')
+    return f
+
+
 def check_columns_have_floors_not_fixed_widths():
     """Fixed pixel widths (320/180/190, 690px together) pushed every column but User out of sight on a phone. A floor
     (`minWidth`), or a measured width (`sizeToContent`), keeps a column readable and lets the others flex."""
@@ -564,7 +637,8 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_last_signin,
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_result_page_after_add_user,
+          check_last_signin,
           check_unread_lists_are_said, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 
 

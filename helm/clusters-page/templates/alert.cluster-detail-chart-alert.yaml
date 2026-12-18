@@ -13,17 +13,24 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: The chart is not reachable from this cluster
+    titleKey: app.clusters.alert.chart-title
+    description: A blueprint on this cluster points at a chart URL the cluster cannot pull.
+    descriptionKey: app.clusters.alert.chart-description
     type: error
     showIcon: true
   widgetDataTemplate:
     - forPath: type
       expression: '${ .chartAlert.type // "error" }'
-    - forPath: title
-      expression: '${ if (.chartAlert.title // "") != "" then .chartAlert.title else "The chart is not reachable from this cluster" end }'
-    - forPath: description
-      expression: '${ .chartAlert.description // "" }'
-    - forPath: rows
-      expression: '${ .chartAlert.rows // [] }'
+    - forPath: titleKey
+      expression: '${ if (.chartAlert.titleKey // "") != "" then .chartAlert.titleKey else "app.clusters.alert.chart-title" end }'
+    - forPath: titleParams
+      expression: '${ .chartAlert.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.chartAlert.descriptionKey // "") != "" then .chartAlert.descriptionKey else "app.clusters.alert.chart-description" end }'
+    - forPath: descriptionParams
+      expression: '${ .chartAlert.descriptionParams // {} }'
+    - forPath: rowItems
+      expression: '${ .chartAlert.rowItems // [] }'
     - forPath: details
       expression: '${ .chartAlert.details // "" }'
     - forPath: tag

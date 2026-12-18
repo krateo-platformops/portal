@@ -27,7 +27,7 @@
   appending its own `filter:` key after this include. Two keys in one YAML map decode last-wins, so
   the caller's filter silently REPLACED the configmap branch's fromjson, the projection then read
   `.entries` on the raw ConfigMap (which has none), and `// {}` turned that into an empty catalog —
-  no error, zero rows. Measured on 057: global-search and blueprint-builder-deliverables had lost
+  no error, zero rows. Measured on the demo cluster: global-search and blueprint-builder-deliverables had lost
   fromjson entirely while the five callers that append nothing kept it.
 
   The composition RE-WRAPS rather than chaining, so a caller's jq is byte-identical in both modes.

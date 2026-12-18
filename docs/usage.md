@@ -71,7 +71,7 @@ Then run the authoring gates:
 ```sh
 python3 scripts/lint-keyextras.py   # F6 cache-key declaration gate (does its own tempdir render)
 python3 scripts/test-builder-install.py   # builder Install step: the chart's own jq on fixtures (JQ=gojq for snowplow's engine)
-python3 scripts/test-composition-architecture.py   # detail-page topology: builder-publish + RESTAction + widget jq on 057 fixtures
+python3 scripts/test-composition-architecture.py   # detail-page topology: builder-publish + RESTAction + widget jq on the demo cluster fixtures
 node scripts/mockup-diff.mjs        # mockup coverage / journey / hardcoded-data audit
 ```
 

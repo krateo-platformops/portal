@@ -1,5 +1,6 @@
-{{/* "Already have an account? Sign in", under screen 1's card (approved mockup v3). A Markdown
-     widget because the line carries a link, which a Paragraph cannot. */}}
+{{/* "Already have an account? Sign in", and "Already asked? Get a new link", under screen 1's card (approved mockup v3): one line, two links.
+     A Markdown widget because the line carries links, which a Paragraph cannot. The new link opens screen 2, where the resend block is: a person
+     who has not asked yet is not shown a second form under the request form. */}}
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,7 +10,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    markdown: "Already have an account? [Sign in](/login)"
-    markdownKey: app.public.request-access.sign-in
+    markdown: "Already have an account? [Sign in](/login) · Already asked? [Get a new link](/public/request-access-confirm)"
+    markdownKey: app.public.request-access.sign-in-resend
   resourcesRefs:
     items: []

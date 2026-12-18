@@ -26,8 +26,13 @@ spec:
           warn: orange
         default: gray
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       subPrimaryText: '{detail}'
+      subPrimaryTextKeyField: detailKey
+      subPrimaryTextParamsField: detailParams
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
   widgetDataTemplate:
     - forPath: dataSource

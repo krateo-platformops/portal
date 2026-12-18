@@ -50,7 +50,7 @@ tbi = traces.tbi
 
 RA = 'obs-reconcile-by-controller'
 IV = {'1h': '1 HOUR', '6h': '6 HOUR', '24h': '24 HOUR', '7d': '7 DAY'}
-FIRST, LAST_UNTAGGED = 1794738256, 1794738347          # 2026-11-15 10:24:16Z, 10:25:47Z (krateo-057)
+FIRST, LAST_UNTAGGED = 1794738256, 1794738347          # 2026-11-15 10:24:16Z, 10:25:47Z (the demo cluster)
 ROWS = [
     {'kind': 'Installer', 'grp': 'composition.krateo.io', 'plural': 'installers', 'versions': '8', 'compositions': '1',
      'reconciles': '334', 'p95_ms': 69583, 'avg_ms': 42943},

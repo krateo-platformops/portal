@@ -13,7 +13,7 @@
 {{/* per process: (service.instance.id, Attributes, StartTimeUnix), its increase summed across */}}
 {{/* series, and a series that started inside the window counted from 0. It used to be max-min */}}
 {{/* grouped by MetricName only, i.e. across every core-provider process in the window: on */}}
-{{/* krateo-057 over 24h, seven processes (one per roll), the old query read 160869 successes (the */}}
+{{/* The demo cluster over 24h, seven processes (one per roll), the old query read 160869 successes (the */}}
 {{/* first pod's lifetime counter minus the last one's start) where the processes made 52081. */}}
 {{/* Exposes {series[], current, failures, successes, failed, window}. External-fetch endpointRef, */}}
 {{/* FORMAT JSON. */}}
