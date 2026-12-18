@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}
@@ -17,15 +17,23 @@ spec:
     vertical: true
     gap: middle
     allowedResources:
+      - inputs
       - listies
       - paragraphs
     items:
+      - resourceRefId: compositions-picker-search
       - resourceRefId: compositions-picker-list
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "compositions-picker-list" } ] else [ { resourceRefId: "compositions-picker-note" } ] end }'
+      expression: '${ [ { resourceRefId: "compositions-picker-search" } ] + (if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "compositions-picker-list" } ] else [ { resourceRefId: "compositions-picker-note" } ] end) }'
   resourcesRefs:
     items:
+      - id: compositions-picker-search
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker-search
+        namespace: {{ $.Values.namespace }}
+        resource: inputs
+        verb: GET
       - id: compositions-picker-list
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: compositions-picker-list
