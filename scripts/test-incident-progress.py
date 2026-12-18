@@ -79,7 +79,7 @@ CASES = [
     ('Verifying', incident('Verifying', completedAt='2026-11-21T12:11:19Z',
                            lastChecks={'precondition': {'exit': 0, 'since': '2026-11-21T12:11:22Z'}}),
      {'label': 'Checking the fix since', 'since': '2026-11-21T12:11:22Z', 'live': True}),
-    # krateo-057's sre-krateo-composition-reconcile-error-20261113-221259: verify gave no verdict six
+    # The demo cluster's sre-krateo-composition-reconcile-error-20261113-221259: verify gave no verdict six
     # times, incident-provider raised ChecksUnknown and stopped; the state stays Verifying. Not live.
     ('Verifying, checks gave up', incident('Verifying', completedAt='2026-11-13T22:28:17Z',
                                            lastChecks={'precondition': {'exit': '0', 'since': '2026-11-14T15:54:44Z'}},

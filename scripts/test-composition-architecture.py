@@ -14,7 +14,7 @@ RESTAction, and read correctly until it met a realistic input:
     (a string in cluster, a details-less response.Status on its httpcall fall-through), so a denial
     read as "could not be read" instead of "not readable with your access";
   - an empty descriptor indexed states[] with a null level and failed the whole resolve.
-So this renders the charts in this repo and runs their own jq over krateo-057 objects.
+So this renders the charts in this repo and runs their own jq over the demo cluster objects.
 
 HOW.
   1. builder-publish is rendered the way CDC renders it: the composition's `spec` as values plus the
@@ -637,7 +637,7 @@ def check_what_the_page_says(ctx):
     expect(f, 'demo: node names', sorted(v['name'] for v in nodes('demo').values()),
            sorted([f'publish-pod-sizing-demo-{i:03d}' for i in range(10)]
                   + ['publish-pod-sizing-demo-pr', 'publish-pod-sizing-demo-repo', 'publish-pod-sizing-demo-source']))
-    # Eight siblings (057's publish-bp-v2-20261002-1 has eight files): eight nodes, each with its full
+    # Eight siblings (the demo cluster's publish-bp-v2-20261002-1 has eight files): eight nodes, each with its full
     # name and its own value, each drawn from both parents, and the PullRequest drawn from all eight.
     eight = nodes('demo-eight-files')
     lr = [f'arch:localresources/publish-pod-sizing-demo-{i:03d}' for i in range(8)]

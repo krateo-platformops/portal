@@ -4,7 +4,7 @@
 WHY COVERAGE EXISTS. core-provider's rollup reports Ready=True with reason
 `AvailablePartialCoverage` when most children could not be health-evaluated — so the green pill is
 correct and carries far less evidence than the identical pill on a fully-read composition. On
-krateo-057 that was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
+The demo cluster that was 30 of 85 compositions, with portal-agents at 118 of 121 children unevaluated.
 
 THE RULE THE CELL ENCODES, and the one that is easy to get wrong: the three scalars are ABSENT when
 the rollup did not run, and absent is not zero. `(.evaluated // 0) == (.managed // 0)` is true of a
@@ -150,7 +150,7 @@ check('coverage cell is empty when the RA says blank',
 check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1)
 
 # A condition's REASON decides the words, because the status alone misreads two states. These are
-# the values core-provider emits, and the paused pair is the shape seen live on krateo-057.
+# the values core-provider emits, and the paused pair is the shape seen live on the demo cluster.
 def pills(conditions, rail='healthy'):
     one = dict(row, conditions=conditions, railState=rail)
     got = jq(source, {'filtered': [one], 'list': [one]})[0]
@@ -393,7 +393,17 @@ check('failed: a red NotReady tag, the reason table sentence under it', (_cell['
       ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, False))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
-check('the Status column floor is what a Ready and Synced pair needs, no more (260 pushed the table past its card)', [c.get('minWidth') for c in table['spec']['widgetData']['columns'] if c['valueKey'] == 'status'], [150])
+# The Status column is sized to what its pills measure, in the viewer's language (Table `sizeToContent`, frontend 1.8.220): Pronta + Allineata are wider than
+# Ready + Synced, and one fixed width had to fit the widest (it was 150 px, measured, which left ~40 px of slack in English). It carries no `width`, which would win over
+# the measurement. Name is pinned to the left edge (`fixed`), so the row's name stays in view while the table scrolls sideways at a phone's width.
+_cols = {c['valueKey']: c for c in table['spec']['widgetData']['columns']}
+check('the Status column is sized to its content, with no width of its own', (_cols['status'].get('sizeToContent'), _cols['status'].get('width')), (True, None))
+check('the Name column is pinned to the left edge', _cols['name'].get('fixed'), 'left')
+# Every column but Name is as wide as its widest cell and header measure in the viewer's language (the rule of the Settings users table), so no
+# column holds slack while another truncates. Name and Cluster hold free text, so they are the flexible ones, and both wrap rather than truncate.
+check('every column but Name is sized to its content, Name alone is flexible', {k: bool(c.get('sizeToContent')) for k, c in _cols.items()},
+      {'name': False, 'status': True, 'kind': True, 'ns': True, 'cluster': False, 'coverage': True, 'reconcile': True, 'age': True})
+check('Name and Cluster wrap: the name is the row\'s identity and breaks at its hyphens, an owner message is free text, both read in full', (_cols['cluster'].get('wrap'), _cols['name'].get('wrap')), (True, True))
 check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
@@ -404,6 +414,23 @@ _cell, _ = status_cell(_raw('j', [_c('Ready', 'False', 'Degraded', 'Some parts a
 check('degraded (Ready=False, Degraded) keeps its pill: it was ready before, it is not being rolled out', _cell['kind'], 'conditions')
 _cell, _ = status_cell(_raw('i', [_c('Ready', 'True', 'Available')], managed=[{'path': 'x'}], workloadHealthy=False))
 check('ready but a workload is unhealthy: not in progress, today\'s pills', _cell['kind'], 'conditions')
+
+# The Coverage column exists only when a row has a reading (a column of dashes is noise), and the columns the widget draws are those the
+# expression returns: same order and same sizes as the static list, with Coverage in the middle or not at all.
+_cols_expr = unwrap(next(e['expression'] for e in table['spec']['widgetDataTemplate'] if e['forPath'] == 'columns'))
+_static = table['spec']['widgetData']['columns']
+_keys = lambda out: [c['valueKey'] for c in out]
+_without = jq(_cols_expr, {'filtered': [{'coverage': ''}, {}]})
+_with = jq(_cols_expr, {'filtered': [{'coverage': ''}, {'coverage': '3/5'}]})
+check('no row has a coverage reading: the column is not drawn', _keys(_without), [k for k in columns if k != 'coverage'])
+check('one row has a coverage reading: the column is drawn, in its place', _keys(_with), columns)
+check('the computed columns are the static ones, sizes included', _with, _static)
+check('the computed columns pin and size the same way', [(c['valueKey'], c.get('fixed'), c.get('sizeToContent'), c.get('width')) for c in _with if c['valueKey'] in ('name', 'status')], [('name', 'left', None, None), ('status', None, True, None)])
+# Which one, and is it healthy: the same order kubectl prints (NAME, then STATUS). Status is the second column with and without Coverage, so at a
+# phone's width the pills are in the first view of the in-card scroll.
+check('Status is the second column, Name the first, with and without Coverage', [_keys(_without)[:2], _keys(_with)[:2], columns[:2]], [['name', 'status']] * 3)
+check('Namespace, Coverage and Created hold their widest (Italian) header and sort icon: the headers always read whole, the cells give way',
+      {c['valueKey']: c.get('minWidth') for c in _static if c['valueKey'] in ('ns', 'coverage', 'age')}, {'ns': 96, 'coverage': 96, 'age': 100})
 
 for line in failures:
     print(f'FAIL  {line}')

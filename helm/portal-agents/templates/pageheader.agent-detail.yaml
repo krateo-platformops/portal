@@ -51,7 +51,7 @@ spec:
     - forPath: tags
       expression: >-
         ${ (if ((.orchestratorLabel // "") != "") then [ { label: .orchestratorLabel, color: "violet" } ] else [] end)
-        + (if ((.statusLabel // "") != "") then [ ({ label: .statusLabel, color: (if ((.statusColor // "") == "") then "orange" else .statusColor end) } + (if ((.journey // {}).awaiting // false) and .statusLabel == "Awaiting registration" then { labelKey: "app.agents.journey.awaiting" } else {} end)) ] else [] end) }
+        + (if ((.statusLabel // "") != "") then [ ({ label: .statusLabel, color: (if ((.statusColor // "") == "") then "orange" else .statusColor end) } + (if ((.statusKey // "") != "") then { labelKey: .statusKey } else {} end)) ] else [] end) }
   resourcesRefs:
     items:
     - id: agent-detail-actions

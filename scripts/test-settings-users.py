@@ -5,7 +5,7 @@ test-settings-users — Settings > Users, resolved without a Secret.
 WHAT IT GUARDS. restaction.settings-users lists the users the cluster knows — basic-strategy User
 CRs and the User subjects of portal-managed access grants — instead of the per-user clientconfig
 Secrets it used to LIST (lint-ra-secrets.py says why no RESTAction may). Resolved on fixtures shaped
-like krateo-057 (admin and cyberjoker User CRs; grants as form.access-grant writes them):
+like the demo cluster (admin and cyberjoker User CRs; grants as form.access-grant writes them):
   1. Who is listed: the union, once each, sorted; an OIDC identity once it holds a grant; groups
      from the User CR; the grant count joined on the slugified subject label; a Group subject is
      not a user. Source names the set that listed each user: "User CR", "Grant" (a raw User
