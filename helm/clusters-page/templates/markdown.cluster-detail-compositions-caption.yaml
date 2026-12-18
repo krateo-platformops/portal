@@ -16,7 +16,7 @@ spec:
   widgetData:
     markdown: Some of the compositions on this cluster are listed. At most 100 are shown.
     markdownKey: app.clusters.detail.compositions-caption
-    tone: muted
+    tone: secondary
   widgetDataTemplate:
     - forPath: markdownParams
       expression: '${ .compositionsCaption // { shown: 0, total: 0, max: 100 } }'
