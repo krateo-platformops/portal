@@ -84,12 +84,12 @@ spec:
     {{/* Was paragraph.blueprint-detail-title's `forPath: text`. */}}
     - forPath: title
       expression: '${ .name }'
-    {{/* Was paragraph.blueprint-detail-subtitle's `forPath: text`, lifted verbatim. */}}
+    {{/* The namespace only: the kind is the same on every page and the creation time is a row of the Details card. */}}
     - forPath: subtitle
-      expression: '${ "CompositionDefinition · " + (.namespace // "?") + " · created " + ((.created // "") as $ts | if ($ts | length) == 0 then "?" else ("{ago:" + $ts + "}") end) }'
+      expression: '${ .namespace // "?" }'
     {{/* Was the Tag's TWO templates, fused into one branch so label and colour cannot disagree. */}}
     - forPath: tags
-      expression: '${ {{ include "portal.cdReadyDefs" . }} (.detail.status.conditions // []) as $c | ([ $c[]? | select(.type == "Ready") ][0] // {}) as $r | (($r.reason // "") | tostring) as $why | [ ( if ($c | length) == 0 then {label:"Unknown", color:"gray"} else ($c | cdState | .state) as $st | if $st == "ready" then {label:"Ready", color:"green"} elif $st == "drift" then {label:"NotSynced", color:"violet"} elif $st == "failed" then (if ((cdReadyVerdict[$why] // (if $r.status == "False" then "failed" else "" end)) == "failed") then {label:"NotReady", color:"red"} else {label:"NotSynced", color:"red"} end) elif $st == "installing" then {label:(if $why != "" then $why else "Pending" end), color:"orange"} elif $st == "unobserved" then {label:(if $why != "" then $why else "Unknown" end), color:"orange"} elif $st == "paused" then {label:"Paused", color:"gray"} else {label:"Unknown", color:"gray"} end end ) ] }'
+      expression: '${ {{ include "portal.cdReadyDefs" . }} (.detail.status.conditions // []) as $c | ([ $c[]? | select(.type == "Ready") ][0] // {}) as $r | (($r.reason // "") | tostring) as $why | [ ( if ($c | length) == 0 then {label:"Unknown", color:"gray"} else ($c | cdState | .state) as $st | if $st == "ready" then {label:"Ready", color:"green"} elif $st == "drift" then {label:"NotSynced", color:"violet"} elif $st == "failed" then (if ((cdReadyVerdict[$why] // (if $r.status == "False" then "failed" else "" end)) == "failed") then {label:"Not ready", color:"red"} else {label:"NotSynced", color:"red"} end) elif $st == "installing" then {label:(if $why != "" then $why else "Pending" end), color:"orange"} elif $st == "unobserved" then {label:(if $why != "" then $why else "Unknown" end), color:"orange"} elif $st == "paused" then {label:"Paused", color:"gray"} else {label:"Unknown", color:"gray"} end end ) ] }'
     {{/* THE STATE IS ABOUT AN OLDER SPEC (approved mockup "Older Spec Note", 2026-11-25): core-provider */}}
     {{/* >= 2.13.130 says which version its status describes (status.observedGeneration). While that is */}}
     {{/* below metadata.generation, a change was applied and not processed yet: the pill stays (still */}}

@@ -28,7 +28,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "incident-detail-chips" } ]
         + (if (.nextStepKey // "") != "" then [ { resourceRefId: ("incident-next-step-" + .nextStepKey) } ] else [] end)
-        + [ { resourceRefId: "incident-meta-card" } ] }
+        + (if ((.metaItems // []) | length) > 0 then [ { resourceRefId: "incident-meta-card" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-next-step-analyzing

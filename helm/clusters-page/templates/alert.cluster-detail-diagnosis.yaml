@@ -1,4 +1,4 @@
-{{/* The cluster's own diagnosis, above everything else, ONLY while cluster-detail has one (`.diagnosis.show`; the page root leaves it out otherwise, so nothing marks the healthy case). What failed, who fixes it, the next steps, and the target's Ready message verbatim under Details. The case is the Ready.reason (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld), or for an older core-provider that writes none, the two message prefixes it wrote; the words are the RESTAction's, so the page root and this widget read one decision. Error for a cluster that cannot be used, warning for one below Kubernetes 1.36. */}}
+{{/* The cluster's own diagnosis, with its buttons inside the box (actions), above everything else, ONLY while cluster-detail has one (`.diagnosis.show`; the page root leaves it out otherwise, so nothing marks the healthy case). What failed, who fixes it, the next steps, and the target's Ready message verbatim under Details. The case is the Ready.reason (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld), or for an older core-provider that writes none, the two message prefixes it wrote; the words are the RESTAction's, so the page root and this widget read one decision. Error for a cluster that cannot be used, warning for one below Kubernetes 1.36. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,20 +13,44 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: This cluster needs attention
+    titleKey: app.clusters.diagnosis.default-title
+    description: Read the steps below.
+    descriptionKey: app.clusters.diagnosis.default-description
     type: error
     showIcon: true
+    actions: []
   widgetDataTemplate:
     - forPath: type
       expression: '${ .diagnosis.type // "error" }'
-    - forPath: title
-      expression: '${ if (.diagnosis.title // "") != "" then .diagnosis.title else "This cluster needs attention" end }'
-    - forPath: description
-      expression: '${ .diagnosis.description // "" }'
-    - forPath: rows
-      expression: '${ .diagnosis.rows // [] }'
+    - forPath: titleKey
+      expression: '${ if (.diagnosis.titleKey // "") != "" then .diagnosis.titleKey else "app.clusters.diagnosis.default-title" end }'
+    - forPath: titleParams
+      expression: '${ .diagnosis.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.diagnosis.descriptionKey // "") != "" then .diagnosis.descriptionKey else "app.clusters.diagnosis.default-description" end }'
+    - forPath: descriptionParams
+      expression: '${ .diagnosis.descriptionParams // {} }'
+    - forPath: actions
+      expression: >-
+        ${ (if (.diagnosis.actions.edit // false) then [ { resourceRefId: "cluster-detail-diagnosis-edit" } ] else [] end)
+        + (if (.diagnosis.actions.ask // false) then [ { resourceRefId: "cluster-detail-diagnosis-ask" } ] else [] end) }
+    - forPath: rowItems
+      expression: '${ .diagnosis.rowItems // [] }'
     - forPath: details
       expression: '${ .diagnosis.details // "" }'
     - forPath: tag
       expression: '${ .diagnosis.tag // "" }'
   resourcesRefs:
-    items: []
+    items:
+      - id: cluster-detail-diagnosis-edit
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-diagnosis-edit
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: cluster-detail-diagnosis-ask
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-diagnosis-ask
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

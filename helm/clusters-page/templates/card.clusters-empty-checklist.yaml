@@ -1,0 +1,58 @@
+{{/* The empty registry, in place of everything below the header: what the registry is for (result.clusters-empty-intro),
+     the checklist with the exact command (markdown.clusters-empty-steps) and the button that registers, in the
+     message and not only in the header. A caller who may not register sees the sentence that says so where the
+     button would be (clusters-list `mayRegister`; kept when the authorizer could not say). A failed read is never
+     this: result.clusters-unavailable is. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-empty-checklist
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: outlined
+    allowedResources:
+      - results
+      - markdowns
+      - buttons
+      - paragraphs
+    items:
+      - resourceRefId: clusters-empty-intro
+      - resourceRefId: clusters-empty-steps
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "clusters-empty-intro" }, { resourceRefId: "clusters-empty-steps" } ]
+        + (if .mayRegister == false then [ { resourceRefId: "clusters-empty-no-permission" } ] else [ { resourceRefId: "register-cluster" } ] end) }
+  resourcesRefs:
+    items:
+      - id: clusters-empty-intro
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: clusters-empty-intro
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
+      - id: clusters-empty-steps
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: clusters-empty-steps
+        namespace: {{ $.Values.namespace }}
+        resource: markdowns
+        verb: GET
+      - id: clusters-empty-no-permission
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: clusters-empty-no-permission
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: register-cluster
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: register-cluster
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

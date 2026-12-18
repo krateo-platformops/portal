@@ -16,9 +16,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
-    strong: true
+    size: small
   widgetDataTemplate:
     - forPath: text
       expression: '${ .failure.sentence // "" }'
+    {{/* The sentence is core-provider's English; its shared catalog key (app.shared.reason-composition.<type>-<status>-<reason>) is the Italian. */}}
+    - forPath: textKey
+      expression: '${ .failure.sentenceKey // "" }'
   resourcesRefs:
     items: []

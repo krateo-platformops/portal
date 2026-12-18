@@ -18,7 +18,7 @@
 {{/* rule already documented in restaction.obs-log-stream.yaml. otel_logs is PARTITION BY */}}
 {{/* toDate(TimestampTime) with sorting key (ServiceName, TimestampTime, Timestamp), so a predicate */}}
 {{/* on the DateTime64 `Timestamp` prunes NOTHING and reads the whole table. Measured live on */}}
-{{/* krateo-057: `Timestamp >` read 51,278,220 rows / 604 MB in 3.56 s; `TimestampTime >` read */}}
+{{/* The demo cluster: `Timestamp >` read 51,278,220 rows / 604 MB in 3.56 s; `TimestampTime >` read */}}
 {{/* 7,686,876 rows / 193 MB in 2.57 s for an identical 24h result — 6.7x less I/O. Both steps were */}}
 {{/* timing out (`context deadline exceeded`) under concurrent load. Keep max(Timestamp) in the */}}
 {{/* SELECT: display stays on the precise DateTime64; only the WHERE moves to the partition key. */}}
@@ -75,7 +75,7 @@ spec:
        the SQL read, neutral; a failed read is "" captioned "could not be read", orange; every `route` is "": metrics of an error-only tab, no state filter),
        one card per
        grouped error (`rows`), the errors by service (`byService`) and Summary | Full list
-       (`viewChips`; the full list is the chronological stream, obs-log-stream).
+       (the full list is the chronological stream, obs-log-stream).
        THE SEARCH (?q=, case-insensitive, trimmed) keeps the grouped errors whose service or message
        contains it, and the figures follow: with a search they count the matching groups among the
        40 most frequent, and say so, since the totals step counts the whole window. `emptyText` is
@@ -87,6 +87,7 @@ spec:
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end) + (if (.captionKey // null) != null then { detailKey: .captionKey, detailParams: (.captionParams // {}) } else {} end);
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def stepRead($k; $e): ((.[$k] | type) == "object") and (.[$e] == null);
     ((.range // "24h") | tostring) as $r
@@ -124,40 +125,42 @@ spec:
     | ([ "range", "tab", "serviceName", "limit", "traceService", "traceUser", "traceStatus", "projects", "latencyBy", "status", "componentStatus", "q", "view" ]
        | map(. as $k | (($x[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) + "&") | join("")) as $keep
     | (if $r == "1h" then "1 h" elif $r == "7d" then "7 d" else "24 h" end) as $windowShort
-    | ([ $rows[] | .service // "" | select(. != "") ] | unique | length) as $services
-    | (if $q != "" then "matching the search, in the 40 most frequent" else "in the last " + $window end) as $scope
-    | ([ { title: "Error lines", value: $total, caption: $scope, tone: "error" },
-         { title: "Distinct problems", value: $distinct, caption: "grouped by service and message", tone: "error" },
-         { title: "Services erroring", value: $services, caption: (if $q != "" then "among the matching problems" else "among the 40 most frequent problems" end), tone: "error" },
-         { title: "Window read", value: $windowShort, caption: (if $r == "1h" or $r == "24h" or $r == "7d" then "the time range" else "the logs are read per 1 h, 24 h or 7 d" end), tone: "window" } ]
-       | map(if $failed and .tone != "window" then { title, value: "", caption: "could not be read", tone: "unread" } else . + { value: (.value | tostring) } end)
+    # The figures count the platform, not the search: a search narrows the cards and the list, never the tiles or the health strip.
+    | (((.tot | objects | .data) // [])[0].total // 0) as $totalAll
+    | (((.tot | objects | .data) // [])[0].distinct_problems // 0) as $distinctAll
+    | ([ $allRows[] | .service // "" | select(. != "") ] | unique | length) as $services
+    | ($allRows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })
+       | map(select(.name != "")) | sort_by(-.n, .name) | (.[0].name // "")) as $topService
+    # The total and the window are in the page's health strip and the range chip above; the tab says what only it knows.
+    | ([ { title: "Distinct problems", value: $distinctAll, caption: "grouped by service and message", tone: "error" },
+         { title: "Services erroring", value: $services, caption: "among the 40 most frequent problems", tone: "error" } ]
+       | map(if $failed then { title, value: "", caption: "could not be read", tone: "unread" } else . + { value: (.value | tostring) } end)
        | map(. + { route: "" })
-    # Colour marks an exception (portal.tileDefs): the three error counts red and highlighted above 0
-    # only; Window read is neutral.
+    # Colour marks an exception (portal.tileDefs): the error counts red and highlighted above 0
+    # only.
        | map(tilePaint({ error: "red" }; {}))) as $stats
     | (($rows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })
-        | map(select(.name != "")) | sort_by(-.n, .name) | .[0:8]) as $g
+        | sort_by(-.n, .name) | .[0:8]) as $g
        | ($g | .[0].n // 1) as $max
-       | [ $g[] | . as $s | { name, count: ((.n | tostring) + " lines"), percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
-                              route: ($x | obsHref({ serviceName: $s.name, q: $qRaw, view: "table" }; "Telemetry")) } ]) as $byService
-    | { rows: [ $rows[] | . + { level: "ERROR", occ: ("×" + ((.occurrences // 0) | tostring)),
+       | [ $g[] | . as $s | { name: (if .name == "" then "unknown service" else .name end), count: ((.n | tostring) + " lines"), percent: (if $max > 0 then (.n * 100 / $max | floor) else 0 end),
+                              route: (if $s.name == "" then "" else ($x | obsHref({ serviceName: $s.name, q: $qRaw, view: "table" }; "Telemetry")) end) } ]) as $byService
+    | { rows: [ $rows[] | . + { level: "ERROR", occ: ("×" + ((.occurrences // 0) | tostring)), occCount: ((.occurrences // 0) | tonumber? // 0),
                                 seen: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso
-                                       | if ($iso | fromdateiso8601? // null) == null then "" else "last seen {ago:" + $iso + "}" end) } ],
+                                       | if ($iso | fromdateiso8601? // null) == null then "" else "last seen {ago:" + $iso + "}" end),
+                                seenIso: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso | if ($iso | fromdateiso8601? // null) == null then "" else $iso end) } ],
         {{/* The page's health strip: the error lines in the window, opening the Telemetry tab. */}}
         health: ({ title: ("Errors · " + $windowShort), titleKey: "app.observability.health.errors-title", titleParams: { range: $windowShort } }
                  + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: ($x | obsHref({}; "Telemetry")) }
-                    else (({ value: ($total | tostring), tone: "error", route: ($x | obsHref({}; "Telemetry")) }
-                           + (if (($byService[0].name // "") != "") and $total > 0 then { detail: ("most from " + $byService[0].name), detailKey: "app.observability.health.errors-top", detailParams: { service: $byService[0].name } }
+                    else (({ value: ($totalAll | tostring), tone: "error", route: ($x | obsHref({}; "Telemetry")) }
+                           + (if $topService != "" and $totalAll > 0 then { detail: ("most from " + $topService), detailKey: "app.observability.health.errors-top", detailParams: { service: $topService } }
                               else { detail: "none logged in the window", detailKey: "app.observability.health.errors-none" } end)) | tilePaint({ error: "red" }; {})) end)),
         total: $total,
         distinct: $distinct,
         matched: ($rows | length),
         q: $qRaw,
         view: (if $tableView then "table" else "" end),
-        stats: $stats,
+        stats: ($stats | map(keyTile({ "Error lines": "app.observability.tel-tile.lines", "Distinct problems": "app.observability.tel-tile.distinct", "Services erroring": "app.observability.tel-tile.services", "Window read": "app.observability.tel-tile.window" }; { "grouped by service and message": "app.observability.tel-tile.distinct-detail", "among the matching problems": "app.observability.tel-tile.services-matching", "among the 40 most frequent problems": "app.observability.tel-tile.services-frequent", "the time range": "app.observability.tel-tile.window-range", "the logs are read per 1 h, 24 h or 7 d": "app.observability.tel-tile.window-note", "could not be read": "app.observability.health.unread" }))),
         byService: (if $failed then [] else $byService end),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: ($x | obsHref({ q: $qRaw, view: "" }; "Telemetry")) },
-                     { label: "Full list", active: $tableView, route: ($x | obsHref({ q: $qRaw, view: "table" }; "Telemetry")) } ],
         emptyText: (if $failed then "The telemetry could not be read (" + $cause + "), so nothing on this tab counts errors."
                     elif $qRaw != "" and ($allRows | length) > 0 then "No error matches \"" + $qRaw + "\"."
                     else "No error was logged in the last " + $window + "." end),

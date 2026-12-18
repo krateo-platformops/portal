@@ -14,7 +14,20 @@ readerGroups:
   - devs
 
 # @schema
-# description: Where the blueprint catalog lives (the ConfigMap in the release namespace the createable-blueprints list reads each blueprint's description from, for the Create composition picker). MUST match the portal chart's marketplace.source. No schema default: the default lives here.
+# description: Where each person's saved dashboard layout lives: one ConfigMap per person in this namespace, named `dashboard-` and the first 16 hex characters of the SHA-256 of their username, holding the layout in `data["layout.json"]`. The Pin action on a composition's page adds the composition to that layout's `pinned` list, which the dashboard's Pinned card shows. MUST match the dashboard-page chart's `layout.namespace`. This chart never creates the namespace, the ConfigMaps or the Roles; where nothing provisions them the Pin action says personalization is not enabled. No schema default: the default lives here.
+# type: object
+# @schema
+layout:
+  namespace: krateo-user-layouts
+
+# @schema
+# description: The namespace the marketplace-page chart installs its page objects into: the composition page's Marketplace entry is a link only for a caller who may list the pages there (a SelfSubjectAccessReview as the caller). MUST match the marketplace-page chart's namespace. No schema default: the default lives here.
+# type: string
+# @schema
+marketplacePageNamespace: krateo-marketplace
+
+# @schema
+# description: Where the blueprint catalog lives (the ConfigMap in the release namespace the composition page reads the blueprint's krateo.io/creates annotation from, and the createable-blueprints list reads each blueprint's description from, for the Create composition picker). MUST match the portal chart's marketplace.source. No schema default: the default lives here.
 # type: object
 # @schema
 marketplace:

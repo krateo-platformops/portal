@@ -5,7 +5,7 @@ pages say so instead of guessing.
 
 WHAT IT GUARDS. lint-ra-secrets.py proves every data-driven step's iterator applies
 portal.fetchableDefs; this resolves them and checks what that means on the page:
-  1. composition-resources: a composition managing a Secret (19 on krateo-057) requests every
+  1. composition-resources: a composition managing a Secret (19 on the demo cluster) requests every
      managed object EXCEPT the Secret; the Secret is still a row, state "unread", with no link,
      outside the convergence count, and the rail says how many were not read.
   2. resource-detail on /resources/<ns>/core/v1/secrets/<name>: discovery is read, the object is
@@ -69,9 +69,10 @@ def check_composition_resources_skip_the_secret():
            {'total': 2, 'healthyCount': 2, 'unreadCount': 1, 'convergencePercent': 100, 'converged': True})
     rail = tbi.resolved_widget(CHART, 'Listy', 'list-composition-detail-rail', out, {}, 'rail (a Secret managed)')
     expect(f, 'rail label', rail['spec']['widgetData']['dataSource'][0]['label'], '100% match · 2/2 resources · 1 not read')
-    rel = tbi.resolved_widget(CHART, 'Listy', 'list-composition-detail-relations', out, {}, 'relations (a Secret managed)')
-    expect(f, 'relations: the unread colour', rel['spec']['widgetData']['itemTemplate']['color']['map'].get('unread'), 'gray')
-    expect(f, 'relations: the Secret row', [r['stateLabel'] for r in rel['spec']['widgetData']['dataSource'] if r['name'] == 'c1-credentials'], ['Not readable'])
+    rel = tbi.resolved_widget(CHART, 'Table', 'table-composition-detail-relations', out, {}, 'relations (a Secret managed)')
+    secret_row = [r for r in rel['spec']['widgetData']['dataSource'] if any(c['valueKey'] == 'name' and c['stringValue'] == 'c1-credentials' for c in r)]
+    state_cell = {c['valueKey']: c for c in secret_row[0]}['state'] if secret_row else {}
+    expect(f, 'relations: the Secret row is an unread, gray tag', (state_cell.get('stringValue'), state_cell.get('color')), ('Not readable', 'gray'))
     return f
 
 

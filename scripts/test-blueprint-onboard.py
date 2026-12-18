@@ -146,10 +146,10 @@ def main():
     for label, url in (('uppercase', 'oci://r.example.com/charts/Blueprint_A'), ('underscore', 'oci://r.example.com/charts/blueprint_a')):
         s = state({'url': url, 'version': '1.0.0'}, resolve=OK)
         check(f'a name that is not lowercase DNS-style ({label}) is refused', (s['state'], at(s, 'failure', 'title')), ('failed', 'The chart name is not a valid blueprint name'))
-    s = state({'url': 'https://charts.example.com/blueprint-a', 'version': '1.0.0'})
-    check('only OCI charts: refused, with the reason (their digest pins the version)', (s['state'], at(s, 'failure', 'title'), at(s, 'failure', 'summary')),
-          ('failed', 'Only OCI charts can be registered', 'Only OCI charts can be registered: their digest pins the version. The chart URL must start with oci://.'))
-    for kind, u in (('a .tgz', 'https://charts.example.com/blueprint-a-1.0.0.tgz'), ('a helm repo', 'https://charts.example.com')):
+    s = state({'url': 'http://charts.example.com/blueprint-a', 'version': '1.0.0'})
+    check('only OCI and https Helm-repository charts: http is refused, with the reason', (s['state'], at(s, 'failure', 'title'), at(s, 'failure', 'summary')),
+          ('failed', 'Only OCI and https Helm-repository charts can be registered', 'Only an OCI chart (oci://) or a Helm-repository chart (https://<host>/<path>/<chart name>, not a .tgz) can be registered: their digest pins the version.'))
+    for kind, u in (('a .tgz', 'https://charts.example.com/blueprint-a-1.0.0.tgz'), ('a host with no chart path', 'https://charts.example.com')):
         check(f'{kind} is never sent to the render service', jq(STAGES['resolve']['dependsOn']['iterator'], {'url': u, 'version': '1.0.0'}), [])
     check('a version is needed', state({'url': URL, 'version': ''})['failure']['title'], 'A chart URL and a version are needed')
 
@@ -178,7 +178,7 @@ def main():
     it = STAGES['resolve']['dependsOn']['iterator']
     check('resolve runs for a typed OCI chart with no record', jq(it, {'url': URL, 'version': '0.3.1'}), [{'url': URL, 'version': '0.3.1'}])
     check('resolve does not run when a record exists', jq(it, {'url': URL, 'version': '0.3.1', 'record': record()}), [])
-    for label, d in (('not OCI', {'url': 'https://x/y', 'version': '1'}), ('no version', {'url': URL}), ('a version with a space', {'url': URL, 'version': '1 2'}), ('nothing', {})):
+    for label, d in (('not OCI or https', {'url': 'http://x/y', 'version': '1'}), ('no version', {'url': URL}), ('a version with a space', {'url': URL, 'version': '1 2'}), ('nothing', {})):
         check(f'resolve does not run: {label}', jq(it, d), [])
     # app-with-repo 0.1.3: its inputs are the tenant's (required, no default). BEFORE: POST /render answered only this error, with no digest, so step 1 failed.
     APP_URL, APP_RENDER_ERR = 'oci://registry.example.com/charts/app-with-repo', "values don't meet the specifications of the schema(s) in the following chart(s):\napp-with-repo:\n- at '/repository': missing properties 'org', 'name'\n"
@@ -282,11 +282,14 @@ def main():
     check('the render takes the chart\'s own sandbox-values.yaml as its values', jq(it2, {**base, 'validateInspect': SBX_OK}), [{'url': URL, 'version': '0.3.1', 'values': SBX_OK['sandboxValues']}])
     check('a chart with no sandbox file is rendered with no values (its defaults, as the Sandbox preflight reads it)', jq(it2, {**base, 'validateInspect': {'sandboxValuesStatus': 'none'}}), [{'url': URL, 'version': '0.3.1', 'values': {}}])
     check('a sandbox file the Sandbox would refuse is not rendered, and a chart that was not inspected is not rendered', [jq(it2, {**base, 'validateInspect': {'sandboxValuesStatus': st}}) for st in ('oversize', 'not-yaml', 'not-a-map')] + [jq(it2, base), jq(it2, {**base, 'validateInspect': {'error': 'x', 'sandboxValuesStatus': 'present'}})], [[], [], [], [], []])
-    check('validate calls the render service as a POST of the pinned chart and the sandbox values', (STAGES['validate']['endpointRef']['name'], STAGES['validate']['path'], STAGES['validate']['verb'], STAGES['validate']['payload']), ('blueprint-render-endpoint', '/render', 'POST', '${ { chart: { url: .url, version: .version }, values: .values } | tojson }'))
+    check('validate calls the render service as a POST of the pinned chart and the sandbox values', (STAGES['validate']['endpointRef']['name'], STAGES['validate']['path'], STAGES['validate']['verb'], STAGES['validate']['payload']), ('blueprint-render-endpoint', '/render', 'POST', '${ .url as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: .version } else { url: $u, version: .version } end), values: .values } | tojson }'))
     v = at(vstate(validate={**OK, 'objects': [{}, {}, {}]}), 'validation')
     check('valid: the service digest is the pin', (v['state'], [c['result'] for c in v['checks']], v['objects']), ('valid', ['Pass', 'Pass', 'Pass'], 3))
     v = at(vstate(validate={**OK, 'digest': 'sha256:' + 'ff' * 32}), 'validation')
     check('the tag moved: not the chart that was pinned, never "valid"', (v['state'], v['checks'][0]['result']), ('moved', 'The tag now points to another chart'))
+    mv = DOCS[('Descriptions', 'blueprint-validate-checks')]
+    check('a moved tag has no "Validated against" row (nothing was validated against anything); a valid one keeps it', ([i['label'] for i in tpl(mv, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'items')], [i['label'] for i in tpl(mv, vstate(validate=OK), 'items')][-1]), (['Digest pin', 'Chart renders', 'Values match values.schema.json'], 'Validated against'))
+    check('a moved tag never shows Pass next to "Nothing was validated": the render and schema rows are Not checked (they ran on the other chart)', [c['result'] for c in v['checks']], ['The tag now points to another chart', 'Not checked', 'Not checked'])
     schema_err = "values don't meet the specifications of the schema(s) in the following chart(s):\nblueprint-a:\n- at '/replicaCount': got string, want integer\n- at '/image/tag': missing property 'tag'\n"
     v = at(vstate(validate={'error': schema_err}), 'validation')
     check('values that break the schema: the errors one by one, the render itself passes', (v['state'], v['errors'], [c['result'] for c in v['checks']]),
@@ -332,10 +335,10 @@ def main():
     check('validated: what it recorded, and the way on to the Sandbox test (V1\'s button; the Contract check is not built)', vids(vstate(validate=OK, rec=done)), ['blueprint-validate-result', 'blueprint-validate-recorded', 'blueprint-validate-again', 'blueprint-onboard-continue-sandbox'])
     res = DOCS[('Alert', 'blueprint-validate-result')]
     st_invalid = vstate(validate={'error': schema_err})
-    check('the alert says Not valid with the count, and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'title'), tpl(res, st_invalid, 'rows')),
-          ('error', 'Not valid: 2 errors', ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"]))
-    check('valid: success', (tpl(res, vstate(validate=OK), 'type'), tpl(res, vstate(validate=OK), 'title')), ('success', 'Valid'))
-    check('moved: says why', tpl(res, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'title'), 'The tag now points to another chart')
+    check('the alert says Not valid with the count (key and param), and lists the errors', (tpl(res, st_invalid, 'type'), tpl(res, st_invalid, 'titleKey'), tpl(res, st_invalid, 'titleParams'), tpl(res, st_invalid, 'rows')),
+          ('error', 'app.blueprint-onboarding.validate.alert-invalid-title', {'n': '2'}, ["at '/replicaCount': got string, want integer", "at '/image/tag': missing property 'tag'"]))
+    check('valid: success', (tpl(res, vstate(validate=OK), 'type'), tpl(res, vstate(validate=OK), 'titleKey')), ('success', 'app.blueprint-onboarding.validate.alert-valid-title'))
+    check('moved: says why', tpl(res, vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}), 'titleKey'), 'app.blueprint-onboarding.validate.result-moved')
     rec_d = DOCS[('Descriptions', 'blueprint-validate-recorded')]
     check('what it records: the four keys, the time as a token', [(i['label'], i['value']) for i in tpl(rec_d, vstate(validate=OK, rec=done), 'items')],
           [('validated.version', '0.3.1'), ('validated.digest', DIGEST), ('validated.at', '{moment:2026-12-03T15:00:00Z}'), ('validated.by', 'admin-a')])
@@ -357,7 +360,7 @@ def main():
     cont = DOCS[('Button', 'blueprint-onboard-continue-validate')]
     check('Continue to validate opens step 2', tpl(cont, state({'name': 'blueprint-a'}, record=record()), 'actions.navigate[0].path'), '/blueprints/onboard?name=blueprint-a&step=validate')
     check('the registered card offers it', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-contract-box', 'blueprint-onboard-continue-validate'])
-    check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({}), 'items')][-1]),
+    check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({'name': 'blueprint-a'}), 'items')][-1]),
           ('blueprint-onboard-validate', 'blueprint-onboard-register'))
 
     # --- admin-only by RBAC, and nothing it cannot back
@@ -369,7 +372,7 @@ def main():
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-disabled', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     for f in failures:
         print('FAIL', f)

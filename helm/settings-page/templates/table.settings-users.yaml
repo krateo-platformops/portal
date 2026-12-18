@@ -91,33 +91,49 @@ spec:
         disabledReasonKey: app.settings.users.cannot-delete
     columns:
     {{/* Column widths (portal UX review, Settings: "the nested users table's header is truncated").
-         Measured on 057 at 1512px: nothing was clipped, but under fitContent the User column took
+         Measured on the demo cluster at 1512px: nothing was clipped, but under fitContent the User column took
          970px and Groups / Managed grants / Source were squeezed to ~70px at the far right, with
          "MANAGED GRANTS" wrapped onto two lines. Decision: natural widths, User capped. So User is
          capped, Groups and Managed grants are wide enough for their titles on one line, and Source
          takes what is left, so the spare width falls at the end instead of inside the name column.
          fitContent stays (no sideways scroll inside the card, P19); a longer cell still ellipsizes
          with the full value on hover.
+         With the Last sign-in column (portal#875) the floors below are set so the spare width is shared by User and Last
+         sign-in as their content asks (shot at 1240px, EN and IT): the time column needs little, so its floor is low and the
+         access-grants floor keeps that header on one line.
 
          FLOORS, NOT FIXED WIDTHS (audit #2). The fixed 320/180/190 summed to 690px, so on a 390px phone the
          table kept the User column and pushed the rest out of sight. A floor keeps each column readable and
          lets the others flex, so a phone shows the User column and at least one more, and the rest scroll in. */}}
-    - valueKey: user
+    {{/* PLAIN COLUMNS (SET-5): the person (display name, username beneath), their groups as pills, how they sign
+         in (a person with a User CR: Local account; one with only a Grant: LDAP or Single sign-on from their latest sign-in record, External identity when there is none), and how many access grants they hold. "Source" ("User CR", "Grant") and "Managed grants" were the
+         RESTAction's vocabulary; an administrator reads "Local account" and "Access grants". "Last sign-in" is the
+         latest successful sign-in from the audit record (authn#203), shown to platform admins only: a time as how
+         long ago (hover for the date), "No sign-in recorded" when the record has none (authn writes it only since 0.42.0 and the audit record keeps it up to a year, so absence proves nothing: the tooltip says so), and an
+         empty cell when it could not be read (the audit pipeline is off, or the caller is not an admin). The
+         `user` cell (the username) is not a column: the row actions and the row click read it. */}}
+    - valueKey: person
       title: User
       titleKey: app.settings.users-columns.user
-      minWidth: 140
+      minWidth: 110
+      wrap: true
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
-      minWidth: 120
+      sizeToContent: true
+    - valueKey: signin
+      title: Sign-in
+      titleKey: app.settings.users-columns.signin
+      sizeToContent: true
+    - valueKey: lastSignin
+      title: Last sign-in
+      titleKey: app.settings.users-columns.last-signin
+      sizeToContent: true
     - valueKey: grants
-      title: Managed grants
-      titleKey: app.settings.users-columns.managed-grants
-      minWidth: 150
-    - valueKey: source
-      title: Source
-      titleKey: app.settings.users-columns.source
-      minWidth: 100
+      title: Access grants
+      titleKey: app.settings.users-columns.access-grants
+      sizeToContent: true
+      minWidth: 170
     dataSource: []
     actions:
       navigate:
@@ -253,13 +269,20 @@ spec:
       ${ (.deniedPatchUser // false) as $deniedPatch | (.deniedDeleteUser // false) as $deniedDelete | (.deniedSetPassword // false) as $deniedReset
         | [ (.personas // [])[] | [
           {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.username // "")},
-          (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:(.groups|join(", "))}
-           elif ((.source // "") | contains("User CR")) and ((.grants // 0) == 0)
-             then {valueKey:"groups",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
+          ({valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else (.username // "") end)} + (if (.displayName // "") != "" and .displayName != .username then {secondaryText: (.username // "")} else {} end)),
+          (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"conditions",stringValue:([ .groups[] | {type: ., status: "True", color: "default"} ] | tojson)}
            else {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
+          (if (.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
+           elif ((.source // "") | contains("User CR")) and ((.groups // [])|length) == 0 and ((.grants // 0) == 0)
+             then {valueKey:"signin",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
+           elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
+           elif (.signInMethod // "") == "ldap" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"LDAP",stringValueKey:"app.settings.users.signin-ldap"}
+           elif (.signInMethod // "") == "sso" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"}
+           else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"External identity",stringValueKey:"app.settings.users.signin-external"} end),
+          (if (.lastSignin // "hidden") == "hidden" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:""}
+           elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"No sign-in recorded",stringValueKey:"app.settings.users.last-signin-none",tooltip:"The audit record keeps sign-ins for up to a year.",tooltipKey:"app.settings.users.last-signin-note"}
+           else {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",format:"ago",stringValue:.lastSignin} end),
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
-          (if (.disabled // false) then {valueKey:"source",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
-           else {valueKey:"source",kind:"jsonSchemaType",type:"string",stringValue:(.source // "")} end),
           {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},
           {valueKey:"isDisabled",kind:"jsonSchemaType",type:"string",stringValue:(if (.disabled // false) then "true" else "false" end)},
           {valueKey:"canDisable",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) and ((.disabled // false) | not) then "true" else "false" end)},

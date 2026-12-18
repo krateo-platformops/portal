@@ -3,7 +3,7 @@
 {{/* */}}
 {{/* Until draft records, a live page preview applied its widget CRs straight into the sandbox as */}}
 {{/* page-<slug> plus its children, labelled krateo.io/purpose=preview-draft and nothing else. */}}
-{{/* About a hundred of those roots sit on krateo-057 (09-16 → 09-24), and nobody can tell whose */}}
+{{/* About a hundred of those roots sit on the demo cluster (09-16 → 09-24), and nobody can tell whose */}}
 {{/* they are. They may be real half-finished work, so the decision was to delete none of them: */}}
 {{/* this lists them, and a person either adopts one (the builder turns it into a record of */}}
 {{/* their own) or discards it. Nothing here removes anything on its own. */}}

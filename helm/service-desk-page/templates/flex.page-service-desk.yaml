@@ -19,7 +19,7 @@
      THE NAV ANNOTATIONS ARE HALF THE RBAC STORY. The portal discovers the namespaces where the
      CALLER may `list` page roots and lists the roots in each as that caller, so a group with no
      RoleBinding in this namespace never sees the entry — see rbac.page-readers.yaml. Under
-     "Platform", nav-order 40, as before: someone raising a request has stopped and gone looking.
+     "Support", nav-order 40, as before: someone raising a request has stopped and gone looking.
 
      identityContext: [username] on this root and on every widget below that reads
      zendesk-requests: the "Mine" chip compares each request's raised-by label with the caller, and

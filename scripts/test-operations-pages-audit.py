@@ -111,7 +111,7 @@ def main():
     check('#78 each composition result carries its state as the tone',
           {k: v['tone'] for k, v in by.items()}, {'ok': 'healthy', 'down': 'failed', 'slow': 'degraded'})
     check('#78 only a composition that is not Ready says so in words (exception-only)',
-          {k: v['subtitle'] for k, v in by.items()}, {'ok': 'Composition · team-a', 'down': 'Composition · team-a · NotReady', 'slow': 'Composition · team-a · Degraded'})
+          {k: v['subtitle'] for k, v in by.items()}, {'ok': 'Composition · team-a', 'down': 'Composition · team-a · Not ready', 'slow': 'Composition · team-a · Degraded'})
 
     # #79
     page = get(res, 'Flex', 'page-resource-detail')
@@ -140,7 +140,7 @@ def main():
 
     # #90
     looks = {}
-    for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint metadata', bp, 'Descriptions', 'descriptions-blueprint-detail-metadata'),
+    for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint about', bp, 'Descriptions', 'descriptions-blueprint-detail-about'),
                                     ('marketplace about', mkt, 'Descriptions', 'descriptions-marketplace-detail-about'),
                                     ('composition metadata', comp, 'Descriptions', 'descriptions-composition-detail-metadata'), ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec')):
         wd = get(docs, kind, name)['spec']['widgetData']
