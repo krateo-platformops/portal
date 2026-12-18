@@ -12,9 +12,9 @@ metadata:
 spec:
   widgetData:
     allowedResources:
+    - flexes
     - listies
     - inputs
-    - paragraphs
     {{/* #86 §0.4 Release C (fedepini via DevTools): `justify: center` was the wrong tool — it treats the */}}
     {{/* chips-group + search as ONE block and centres THAT, so the (narrower) search box floats mid-row */}}
     {{/* instead of pinning right. Back to `space-between` (chips left, search right); keep the wider */}}
@@ -24,7 +24,7 @@ spec:
     gap: large
     wrap: true
     items:
-    - resourceRefId: blueprints-category-chips
+    - resourceRefId: blueprints-filter-group-source
     - resourceRefId: blueprints-search
   {{/* The groups (BP-2): certification (only for a caller who may read the records), Source, Optional. */}}
   keyExtras: [cert, contract, origin, projects, q]
@@ -33,7 +33,7 @@ spec:
     namespace: {{ .Release.Namespace }}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ((.certChips // []) | length) > 0 then [ { resourceRefId: "blueprints-category-chips" } ] else [] end) + [ { resourceRefId: "blueprints-filter-source-label" }, { resourceRefId: "blueprints-source-chips" }, { resourceRefId: "blueprints-filter-optional-label" }, { resourceRefId: "blueprints-contract-chip" }, { resourceRefId: "blueprints-search" } ] }'
+    expression: '${ (if ((.certChips // []) | length) > 0 then [ { resourceRefId: "blueprints-category-chips" } ] else [] end) + [ { resourceRefId: "blueprints-filter-group-source" }, { resourceRefId: "blueprints-filter-group-optional" }, { resourceRefId: "blueprints-search" } ] }'
   resourcesRefs:
     items:
     - id: blueprints-category-chips
@@ -42,29 +42,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
-    - id: blueprints-source-chips
+    - id: blueprints-filter-group-source
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprints-source-chips
+      name: blueprints-filter-group-source
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: flexes
       verb: GET
-    - id: blueprints-contract-chip
+    - id: blueprints-filter-group-optional
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprints-contract-chip
+      name: blueprints-filter-group-optional
       namespace: {{ $.Values.namespace }}
-      resource: listies
-      verb: GET
-    - id: blueprints-filter-source-label
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprints-filter-source-label
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: blueprints-filter-optional-label
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: blueprints-filter-optional-label
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: flexes
       verb: GET
     - id: blueprints-search
       apiVersion: widgets.templates.krateo.io/v1beta1
