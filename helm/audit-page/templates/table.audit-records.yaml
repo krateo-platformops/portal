@@ -35,7 +35,7 @@ spec:
     exportable: true
     rowClickActionId: view-record
     # The bounded columns (time, action, namespace, outcome, trace) are as wide as their widest cell and header in the viewer's language
-    # (`sizeToContent`); the free-text ones (user, resource, name) wrap, so every cell reads whole.
+    # (`sizeToContent`); the free-text ones (user, resource, name) wrap, so every cell reads whole; each keeps a floor (`minWidth`) so a narrow card or a phone scrolls the table sideways instead of breaking a word letter by letter.
     columns:
     - valueKey: time
       title: Time
@@ -46,6 +46,7 @@ spec:
     - valueKey: user
       title: User
       titleKey: app.audit.table.column-user
+      minWidth: 120
       wrap: true
     - valueKey: action
       title: Action
@@ -54,10 +55,12 @@ spec:
     - valueKey: resource
       title: Resource
       titleKey: app.audit.table.column-resource
+      minWidth: 170
       wrap: true
     - valueKey: name
       title: Name
       titleKey: app.audit.table.column-name
+      minWidth: 150
       wrap: true
     - valueKey: namespace
       title: Namespace
