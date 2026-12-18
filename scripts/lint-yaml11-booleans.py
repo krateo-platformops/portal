@@ -3,7 +3,7 @@
 
 WHY THIS EXISTS. observability-page 1.8.131 shipped a Table column `valueKey: n`. helm and the
 apiserver read YAML with a YAML 1.1 resolver (go-yaml v2, via sigs.k8s.io/yaml), where a bare `n` is
-the boolean false. The Table CRD wants a string, so on krateo-057 the 1.8.135 roll failed with
+the boolean false. The Table CRD wants a string, so on the demo cluster the 1.8.135 roll failed with
 `spec.widgetData.columns[3].valueKey: Invalid value: "boolean"` and the page's release went FAILED.
 Nothing in this repo could see it: `helm template` does not validate widget CRDs, and every schema
 test here parses the render with PyYAML, which reads `n` and `y` as strings. The two parsers

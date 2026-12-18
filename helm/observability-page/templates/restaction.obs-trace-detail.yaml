@@ -15,14 +15,14 @@
 {{/* THE SPAN'S HTTP STATUS CODE, under whichever key its producer writes it: */}}
 {{/* `http.response.status_code` (current semconv: krateo-frontend, snowplow, sse-proxy, */}}
 {{/* composition-dynamic-controller, kagent), `http.status_code` (the pre-1.21 semconv name: */}}
-{{/* HyperDX, nightly_review_agent) and `http.status` (agentgateway). On krateo-057 no span */}}
+{{/* HyperDX, nightly_review_agent) and `http.status` (agentgateway). On the demo cluster no span */}}
 {{/* carries more than one of them, so the order only matters if a producer ever writes two. A */}}
 {{/* missing key reads '' (Map access), so a span with none is ''. The column is a String in */}}
 {{/* SpanAttributes, so FORMAT JSON always quotes it. */}}
 {{/* */}}
 {{/* THE SPAN'S OTel StatusMessage, as `message`: why an Error span failed, in its producer's words */}}
 {{/* ("context deadline exceeded", "dial tcp …: connect: connection refused"). The trace page shows */}}
-{{/* it as the tooltip of the span's red Status tag. On krateo-057 (7 days to 2026-11-11) only */}}
+{{/* it as the tooltip of the span's red Status tag. On the demo cluster (7 days to 2026-11-11) only */}}
 {{/* Error spans carry one, and the longest is 1,173 characters (3 are over 1000), so the filter */}}
 {{/* CUTS it to 1000 characters, the last an ellipsis: one pathological message cannot bloat the */}}
 {{/* response the widgets resolve from. Not filtered further: the collector redacts JWTs, and a */}}
@@ -69,6 +69,7 @@ spec:
   {{/* or no span came back — so the button falls back to the Traces tab rather than seed a prompt */}}
   {{/* about a trace nobody read. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "obs.traces.valid" . }} {{ include "obs.traces.format" . }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     ((.traceId // "") | tostring | ascii_downcase) as $t
@@ -96,4 +97,5 @@ spec:
             + ". Where is the time going, what caused the errors, and what should I change?" end)) as $ask
     | { traceId: (if $valid then $t else "" end), valid: $valid, spans: $spans,
         truncated: $truncated, failed: $failed,
+        state: (if ($valid | not) then "invalid" elif $failed then "failed-" + (.spansError | readCauseSlug) elif ($spans | length) == 0 then "missing" else "" end),
         askHref: (if $valid and ($failed | not) and ($spans | length) > 0 then ("/observability/traces/" + $t + "?ask=" + ($ask | @uri)) else "" end) }

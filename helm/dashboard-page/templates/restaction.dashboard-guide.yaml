@@ -18,6 +18,11 @@
                                                 an object to GET (an exact `name`) or LIST (`name: <instance>`, any object of that
                                                 kind in the namespace); `condition` must also hold. NO VERSION: the served version
                                                 of the kind is resolved (stages groups, versions, checks).
+     A step may also carry the operator's own wording in other languages, as plain text beside the default
+     title/description: `translations: { "it": { "title": "...", "description": "..." } }` (only `it` is read today, the product's
+     second language; anything else is ignored). Absent, or without one of the two, the default text is used for that language. It is
+     data: never parsed as a message, so braces in it are safe. A step may instead name a catalog key for its title (`titleKey`,
+     `titleParams`, string values) when the operator ships its own catalog entry; the key wins over `translations`.
      `<user>` in a doneWhen is the signed-in username (acmp has already written namespaceTemplate into them).
 
      HOW THE CHECKS ARE READ (snowplow's contract for an iterator stage, answered from its code, 2026-12-02):
@@ -62,7 +67,11 @@ spec:
         ((.guide.data["onboarding.json"] // "") | if type == "string" and . != "" then (try fromjson catch null) else null end) as $g
         | if ($g | type) == "object" and (($g.steps // null) | type) == "array"
           then { steps: [ $g.steps[] | select(type == "object" and ((.id // "") | type) == "string")
-                          | { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
+                          | def keyOf($k): if (.[$k] | type) == "string" and .[$k] != "" then .[$k] else null end;
+                            def paramsOf($k): if (.[$k] | type) == "object" then (.[$k] | with_entries(select((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean") | .value |= tostring)) else {} end;
+                            {{/* The guide's own texts may name catalog keys (titleKey, with its string params) and its own translations (`translations.it.title`, `.description`, and `.reason` for a child step's doneWhen.reason; plain text): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
+                            { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
+                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"), translations: ((.translations // {}) | if type == "object" then ((.it // {}) | if type == "object" then { it: { title: (if (.title | type) == "string" and .title != "" then .title else null end), description: (if (.description | type) == "string" and .description != "" then .description else null end), reason: (if (.reason | type) == "string" and .reason != "" then .reason else null end) } } else {} end) else {} end),
                               doneWhen: (.doneWhen // {}) } ] }
           else null end
     {{/* THE SERVED VERSION OF EACH KIND, resolved, because a doneWhen names a group and a kind and NO version (a pinned version
@@ -160,8 +169,18 @@ spec:
         namespace: ${ .namespace }
     {{/* The platform-admin gate, defined ONCE (portal.adminAccessStage, shared with the dashboard's Tenants card). */}}
     {{- include "portal.adminAccessStage" . | nindent 4 }}
+    {{/* THE COMPOSITIONS THE CALLER MAY SEE, the same two steps as the list and the inbox (one cached read for all of them): the
+         default four-step guide (P3, portal.guideSteps) is made of what they say. */}}
+    {{- include "dashboard.compositionStages" . | nindent 4 }}
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.reasonActionsDefs" . | nindent 4 }}
+    {{- include "portal.installRecoveryDefs" . | nindent 4 }}
+    {{- include "portal.readyFailureDefs" . | nindent 4 }}
+    {{- include "dashboard.reasonKeyDefs" . | nindent 4 }}
+    {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
+    {{- include "portal.guideStepsDefs" . | nindent 4 }}
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
     ((.username // "") | if type == "string" then . else "" end) as $u
     | ((.guide // null) | if type == "object" and ((.steps // null) | type) == "array" then .steps else null end) as $steps
@@ -207,15 +226,23 @@ spec:
               | ([ $acc[] | select(.verb == $w.access.verb and .group == $w.access.group and .resource == $w.access.resource and (.namespace // "") == $ns and .allowed == true) ] | length > 0) as $ok
               | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
-         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, kind: $k,
+         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, itTitle: ($s.translations.it.title // null), itDescription: ($s.translations.it.description // null), itReason: ($s.translations.it.reason // null), kind: $k,
              done: $r.done, found: $r.found,
              checkedFrom: (if $k == "signin" then "you are signed in now"
                            elif $k == "parent" then
                              (if ($w.kind == "Namespace" and (($w.name // "") != "")) then ("Namespace " + ($w.name | sub_user) + (if (($w.labels // {}) | length) > 0 then " labelled " + (($w.labels | keys)[0]) else "" end))
-                              elif ($w.condition // null) != null then ((($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)) + ", condition " + $w.condition.type + " is " + $w.condition.status)
+                              elif ($w.condition // null) != null then ((($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)) + (if $r.done then ", condition " + $w.condition.type + " is " + $w.condition.status else ", waiting for " + $w.condition.type + " to be " + $w.condition.status end))
                               else (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) end)
                            elif $k == "access" then ("you may " + $w.access.verb + " " + $w.access.resource + " in " + (($w.access.namespace // "") | sub_user))
                            else "" end),
+             {{/* The same fact as checkedFrom, as parts the page words from its catalog (a sentence per kind, names as parameters). */}}
+             checkedBy: (if $k == "signin" then { kind: "signin" }
+                         elif $k == "parent" then
+                           (if ($w.kind == "Namespace" and (($w.name // "") != "")) then { kind: "namespace", name: ($w.name | sub_user), label: (if (($w.labels // {}) | length) > 0 then (($w.labels | keys)[0]) else "" end) }
+                            elif ($w.condition // null) != null then { kind: "condition", object: (($r.objs[0].metadata.name // "") as $n | $w.kind + (if $n != "" then " " + $n else "" end)), ctype: $w.condition.type, cstatus: $w.condition.status }
+                            else { kind: "object", object: (if ($r.objs | length) > 0 and ($w.name // "") == "<instance>" then ($w.kind + " " + $r.objs[0].metadata.name + " in " + ($w.namespace | sub_user)) else at($w) end) } end)
+                         elif $k == "access" then { kind: "access", verb: $w.access.verb, resource: $w.access.resource, namespace: (($w.access.namespace // "") | sub_user) }
+                         else null end),
              why: (if $k == "manual" then "manual" elif $k == "child" then (($w.reason // "") | if . == "" then "child cluster" else . end) else "" end),
              rf: (if ($k == "parent" and ($r.done | not) and $r.found) then ([ $r.objs[] | readyFalse | select(. != null) ] | first // null) else null end) }))
       as $rows
@@ -230,7 +257,21 @@ spec:
         | . + { rf: (if .state == "attention" or .state == "progress" then (.rf | if . == null then null else ((.reason // "") as $r | { reason: $r, message: (.message // ""), converging: ($r | isConvergingFalse) }) end) else null end) }
         | if .rf == null then del(.rf) else . end)) as $out
     | ([ $rows[] | select(.kind == "signin" or .kind == "parent" or .kind == "access") ]) as $chk
+    | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
+         | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
+         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
+             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end) } ]
+       | sort_by(.ts) | reverse) as $rolls
+    {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
+    | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus
     | { failed: ($steps == null),
+        {{/* WHICH GUIDE: the platform team's (acmp, with something to check) or the default four. A failed read of the compositions
+             says so (compositionsFailed) and the page then never claims "no composition yet". */}}
+        source: (if ($chk | length) > 0 then "acmp" else "default" end),
+        owned: ($rolls | length),
+        compositionsFailed: ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0),
+        defaultGuide: guideSteps($rolls),
+        first: ($focus | if . == null then null else . + { card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),

@@ -3,7 +3,7 @@
 
      Same object as service-desk-page's button.request-ask-agentiko; read the comment there. The
      label and `intent: agentiko` are fixed (A4); "New composition" keeps the header's one primary
-     (P6), and this sits immediately left of it.
+     (P6), and this sits immediately left of it as the SECONDARY (`type: default`, outlined: frontend with #1104).
 
      IT READS dashboard-inbox, whose `askHref` describes the inbox on screen: the sources in view
      (only the picked ones under ?source=), what each has waiting, and first of all any read that
@@ -25,6 +25,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.dashboard.ask-agentiko.label
     intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:

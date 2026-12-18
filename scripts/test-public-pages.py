@@ -87,7 +87,7 @@ def plural_of(doc):
     """The plural a ref names this object by: lower-case kind + the CRD's plural rule. Widget kinds
     are checked against their CRD's real plural with --crds; here every kind the chart renders is
     listed, so a new kind fails loudly instead of being guessed."""
-    return {'Flex': 'flexes', 'Card': 'cards', 'Form': 'forms', 'Markdown': 'markdowns',
+    return {'Flex': 'flexes', 'Card': 'cards', 'Form': 'forms', 'Markdown': 'markdowns', 'Steps': 'steps',
             'RESTAction': 'restactions'}[doc['kind']]
 
 
@@ -293,7 +293,8 @@ def check_forms_post_only_to_the_intake(chart):
     f = []
     want = {'request-access': {'submit': INTAKE + 'requests', 'checks': [], 'extras': None, 'root': 'page-request-access'},
             'request-access-confirm': {'submit': INTAKE + 'confirmations', 'checks': [INTAKE + 'username-checks'],
-                                       'extras': {'submission': 's', 'token': 't'}, 'root': 'page-request-access-confirm'}}
+                                       'extras': {'submission': 's', 'token': 't'}, 'root': 'page-request-access-confirm'},
+            'request-access-resend': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access-confirm'}}
     got = forms(chart)
     if sorted(got) != sorted(want):
         return [f'forms {sorted(got)}, want {sorted(want)}']
@@ -451,6 +452,62 @@ def check_newsletter_shows_no_optional_mark(chart):
     return f
 
 
+def check_no_dead_ends_and_a_trail(chart):
+    """SH-P1: both pages carry the three-step trail (this page is step 1 or 2), and no result state is a dead end:
+    "Check your inbox" and "with an administrator" both offer Back to sign in, "Check your inbox" also a different email,
+    and an expired link also Sign in."""
+    f = []
+    for page, trail, cur in (('page-request-access', 'request-access-trail', 0), ('page-request-access-confirm', 'request-access-confirm-trail', 1)):
+        root = chart.get('Flex', page)['spec']['widgetData']
+        if root['items'][0].get('resourceRefId') != trail:
+            f.append(f'{page}: the trail is not the first item ({root["items"][0]})')
+        w = chart.get('Steps', trail)['spec']['widgetData']
+        if (w['current'], [i['title'] for i in w['items']]) != (cur, ['Your details', 'Confirm your email', 'Approval']):
+            f.append(f'{trail}: wrong steps or current step ({w["current"]})')
+    form = chart.get('Form', 'request-access')['spec']['widgetData']
+    sent = [r for r in form['submitPost']['responses'] if r['when'].get('status') == [202]][0]['result']
+    hrefs = {(a['kind'], a.get('href')) for a in sent.get('extra', [])}
+    if hrefs != {('button', '/login'), ('reopen', None)}:
+        f.append(f'"Check your inbox" actions: {hrefs}')
+    conf = chart.get('Form', 'request-access-confirm')['spec']['widgetData']['submitPost']
+    filed = [r for r in conf['responses'] if r['when'].get('equals') == ['filed']][0]['result']
+    if {(a['kind'], a['href']) for a in filed.get('extra', [])} != {('button', '/login')}:
+        f.append(f'"filed" actions: {filed.get("extra")}')
+    rs = chart.get('Form', 'request-access-resend')['spec']['widgetData']['submitPost']
+    sent202 = [r for r in rs['responses'] if r['when'].get('status') == [202]][0]['result']
+    if 'pending' not in sent202['title'] or 'sent a new link' not in sent202['title']:
+        f.append(f'resend 202 must not say the address is known: {sent202["title"]!r}')
+    if sorted(s for r in rs['responses'] for s in r['when'].get('status', [])) != [202, 400, 429] or 'alert' not in rs['otherwise']:
+        f.append('resend: 202, 400 and 429 are mapped and anything else falls to an alert')
+    if 'retryAfterDescription' not in [r for r in rs['responses'] if r['when'].get('status') == [429]][0]['alert']:
+        f.append('resend 429 does not show the wait')
+    rf = chart.get('Form', 'request-access-resend')['spec']['widgetData']
+    if (rf.get('publicSource'), rf.get('visibleWhenSource')) != ({'path': INTAKE + 'config', 'fill': [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}]}, {'field': 'resendEnabled', 'equals': True}):
+        f.append(f'the resend form is not hidden unless the intake says resendEnabled: {rf.get("publicSource")} {rf.get("visibleWhenSource")}')
+    if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or (rf.get('publicSource') or {}).get('path') != INTAKE + 'config':
+        f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
+    if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
+        f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
+    # The request page has ONE form: the resend form is drawn inside the confirm form's expired-link Results (their `items`), and the
+    # request page says so in one line with its two links.
+    def reaches(root):
+        return {r['name'] for r in chart.get('Flex', root)['spec']['resourcesRefs']['items']}
+    if 'request-access-resend-card' in reaches('page-request-access') or 'request-access-resend-card' in reaches('page-request-access-confirm'):
+        f.append('the resend card is gone: the resend form lives in the expired-link Result')
+    line = chart.get('Markdown', 'request-access-sign-in')['spec']['widgetData']
+    if not ('](/login)' in line['markdown'] and '](/public/request-access-confirm)' in line['markdown']) or not line.get('markdownKey'):
+        f.append(f'the one line under the request form does not link Sign in and Get a new link: {line}')
+    expired = [conf['requiresExtras']['result']] + [r['result'] for r in conf['responses'] if r['when'].get('equals') == ['expired']]
+    for r in expired:
+        if r.get('items') != [{'resourceRefId': 'request-access-resend'}]:
+            f.append(f'an expired link does not carry the resend form: {r.get("items")}')
+        if any(a['kind'] == 'button' for a in r.get('extra', [])):
+            f.append(f'an expired link still has a request-again button: {r.get("extra")}')
+        if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
+            f.append(f'an expired link has no Sign in: {r.get("extra")}')
+    return f
+
+
 def check_country_carries_the_localization_marker(chart):
     """The country names are localized in the browser from the ISO code only when the property says so."""
     f = []
@@ -473,18 +530,26 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     for word in ('Krateo', 'Agentiko', 'demo'):
         if word in blob:
             f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
-    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-title',
-                                                           {'operator': 'the operator of this platform', 'service': 'this platform'}):
-        f.append(f'default processing consent is not the keyed generic sentence with its params: {proc}')
+    # No name set: the catalog's own entry for the generic wording, no parameter (a parameter would carry English into Italian).
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-default-title', None):
+        f.append(f'default processing consent is not the unnamed entry with no params: {proc}')
     if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
-        f.append(f'the English literal beside the key does not carry the params: {proc["title"]!r}')
-    if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-title', {'operator': 'the operator of this platform'}):
-        f.append(f'default newsletter consent is not keyed with its param: {news}')
-    other = schema(render('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'))
-    if (other['consentProcessing']['titleParams'], other['consentNewsletter']['titleParams']) != ({'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, {'operator': 'Acme Ltd'}):
-        f.append(f'the params are not the values: {other["consentProcessing"].get("titleParams")}')
-    if 'Acme Ltd' not in other['consentProcessing']['title'] or 'the Acme cloud' not in other['consentProcessing']['title']:
-        f.append('the English literal does not carry the values')
+        f.append(f'the English literal beside the key is not the generic sentence: {proc["title"]!r}')
+    if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-default-title', None):
+        f.append(f'default newsletter consent is not the unnamed entry with no params: {news}')
+    # A name set is the parameter of the entry that has a slot for it: both, the operator only, the service only.
+    for sets, key, params, nkey, nparams in (
+            (('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'), 'consent-processing-title', {'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
+            (('requestAccess.operator=Acme Ltd',), 'consent-processing-operator-title', {'operator': 'Acme Ltd'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
+            (('requestAccess.service=the Acme cloud',), 'consent-processing-service-title', {'service': 'the Acme cloud'}, 'consent-newsletter-default-title', None)):
+        o = schema(render(*sets))
+        got = (o['consentProcessing'].get('titleKey'), o['consentProcessing'].get('titleParams'), o['consentNewsletter'].get('titleKey'), o['consentNewsletter'].get('titleParams'))
+        want = ('app.public.request-access-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
+        if got != want:
+            f.append(f'{sets}: keys and params {got}, want {want}')
+        for name in (('Acme Ltd',) if 'operator' in sets[0] else ()) + (('the Acme cloud',) if any('service' in x for x in sets) else ()):
+            if name not in o['consentProcessing']['title']:
+                f.append(f'{sets}: the English literal does not carry {name!r}')
     own = schema(render('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
     for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
         if own[name] != {'type': 'boolean', 'title': want}:
@@ -540,7 +605,7 @@ CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails
           check_bound_to_the_public_user_only, check_roots_are_public_routes_not_nav_entries,
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
-          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark,
+          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark, check_no_dead_ends_and_a_trail,
           check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_are_generic_translated_and_overridable]
 
 

@@ -27,7 +27,7 @@ metadata:
     "krateo.io/filter-keys": "projects,q"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [contract, origin, projects, q]
+  keyExtras: [cert, contract, origin, projects, q]
   apiRef:
     name: blueprints-cards
     namespace: {{ .Release.Namespace }}

@@ -50,7 +50,7 @@ tbi = traces.tbi
 
 RA = 'obs-reconcile-by-controller'
 IV = {'1h': '1 HOUR', '6h': '6 HOUR', '24h': '24 HOUR', '7d': '7 DAY'}
-FIRST, LAST_UNTAGGED = 1794738256, 1794738347          # 2026-11-15 10:24:16Z, 10:25:47Z (krateo-057)
+FIRST, LAST_UNTAGGED = 1794738256, 1794738347          # 2026-11-15 10:24:16Z, 10:25:47Z (the demo cluster)
 ROWS = [
     {'kind': 'Installer', 'grp': 'composition.krateo.io', 'plural': 'installers', 'versions': '8', 'compositions': '1',
      'reconciles': '334', 'p95_ms': 69583, 'avg_ms': 42943},
@@ -79,14 +79,14 @@ def expect(problems, label, got, want):
 
 def card_view(c, extras, label):
     w = tbi.resolved_widget(c, 'Card', 'obs-latency-card', {}, extras, f'card ({label})')['spec']['widgetData']
-    return [i['resourceRefId'] for i in w['items']], w['extra']
+    return [i['resourceRefId'] for i in w['items']], w['extraKey']
 
 
 def check_card(c):
     f = []
-    expect(f, 'default: the composition table', card_view(c, {}, 'default'), (['obs-latency-chips', 'obs-reconcile-by-composition'], 'p95 · slowest first'))
+    expect(f, 'default: the composition table', card_view(c, {}, 'default'), (['obs-latency-chips', 'obs-reconcile-by-composition'], 'app.observability.latency-extra.composition'))
     expect(f, 'controller', card_view(c, {'latencyBy': 'controller'}, 'controller'),
-           (['obs-latency-chips', 'obs-latency-by-controller'], 'p95 · slowest first · exact, from reconcile spans'))
+           (['obs-latency-chips', 'obs-latency-by-controller'], 'app.observability.latency-extra.controller'))
     expect(f, 'an unknown value is By composition', card_view(c, {'latencyBy': 'x;drop'}, 'junk')[0], ['obs-latency-chips', 'obs-reconcile-by-composition'])
     card = c.get('Card', 'obs-latency-card')
     expect(f, 'title', card['spec']['widgetData']['title'], 'Reconcile latency')

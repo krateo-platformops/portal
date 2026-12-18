@@ -17,8 +17,11 @@ spec:
     itemTemplate:
       rowVariant: statistic
       primaryText: '{title}'
+      primaryTextKeyField: titleKey
       secondaryText: '{value}'
       subPrimaryText: '{caption}'
+      subPrimaryTextKeyField: captionKey
+      subPrimaryTextParamsField: captionParams
       navigateTo: '{route}'
       {{- /* The colour and the border come computed (builder-overview stats): a zero that would need
            attention is neutral ink and not highlighted (frontend 1.8.93 `highlight`). */}}

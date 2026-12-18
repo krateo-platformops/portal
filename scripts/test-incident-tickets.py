@@ -17,7 +17,7 @@ WHAT IT GUARDS:
     merge-patches the annotation onto this Incident, the target Close writes to.
   - the card lists the ZendeskRequests carrying `krateo.io/incident-uid: <uid>` across the namespaces
     the caller may list (a userAccessFilter), most recently updated first, with Status, Zendesk #,
-    Subject and Updated, opening the service desk's page for each; says "No Zendesk request yet.";
+    Subject and Updated, opening the service desk's page for each; says "No service desk request yet.";
     says a refused or failed read so, in both errorKey shapes; and does not render on a cluster that
     does not serve the kind (404).
   - THE STATE MAPPING IS ONE DEFINITION: incidents-page's _zendesk.tpl is byte-for-byte
@@ -26,7 +26,7 @@ WHAT IT GUARDS:
   - the page keeps one agent entry point, "Ask Agentiko →": the proposal is not a second one.
 
 HOW. As test-incident-reanalyze: the chart is rendered, incident-detail is resolved over fixtures
-shaped like krateo-057's Incidents by the model in test-platform-review.py — extended so a failed
+shaped like the demo cluster's Incidents by the model in test-platform-review.py — extended so a failed
 step's errorKey entry can be a Status object as well as a string — and the widgets are evaluated over
 its output. service-desk-page is rendered too, for the raise form the links open.
 
@@ -133,7 +133,7 @@ def resolve(chart, responses, extras=EX):
 
 
 def incident(state='Open', owner=None, evidence=None, annotations=None, missing=None, statement=True):
-    """Shaped like krateo-057's krateo-composition-reconcile-error-20261002-194519, plus the owner
+    """Shaped like the demo cluster's krateo-composition-reconcile-error-20261002-194519, plus the owner
     fields incident-provider 0.10.0 adds (docs/api.md, examples/incident)."""
     rc = {'category': 'config', 'confidence': '0.6'}
     if statement:
@@ -175,13 +175,13 @@ def listing(*items):
 EMPTY = listing()
 
 WIDGETS = (('Flex', 'page-incident-detail'), ('Card', 'incident-why-card'), ('Descriptions', 'incident-summary-desc'),
-           ('Card', 'incident-ticket-proposal'),
+           ('Flex', 'incident-ticket-proposal'), ('Markdown', 'incident-ticket-proposal-text'),
            ('Button', 'incident-ticket-proposal-raise'), ('Button', 'incident-ticket-proposal-dismiss'),
            ('Card', 'incident-tickets-card'), ('Listy', 'incident-tickets-list'), ('Button', 'incident-raise-ticket'),
            ('Flex', 'incident-detail-actions'),
-           ('Flex', 'incident-ticket-proposal-slot'), ('Flex', 'incident-tickets-slot'))
+           ('Flex', 'incident-tickets-slot'))
 
-SLOTS = ('incident-ticket-proposal-slot', 'incident-tickets-slot')
+SLOTS = ('incident-tickets-slot',)
 
 
 def page(chart, inc, tickets=EMPTY, label=''):
@@ -235,11 +235,11 @@ def base_chart():
 
 def check_owner_absent_is_todays_page(chart, base):
     f = []
-    # krateo-057 today: incident-provider 0.9.0 (no owner), and ZendeskRequest not served (a 404).
+    # The demo cluster today: incident-provider 0.9.0 (no owner), and ZendeskRequest not served (a 404).
     out, _, w = page(chart, incident(), Err(NO_CRD), 'absent')
     root = root_ids(w)
     expect(f, 'no owner, no desk: nothing new on the page', sorted(NEW_IDS & set(root)), [])
-    expect(f, 'no owner: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
+    expect(f, 'no owner: the why card holds the one tab\'s content, no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
     expect(f, 'no owner: no Summary row, no proposal', (owner_row(w), out['sections']['proposal']), (None, False))
     # With the kind served, the only addition is the requests card, right after "Why did it happen".
     out, _, w = page(chart, incident(), EMPTY, 'absent, desk')
@@ -266,9 +266,9 @@ def check_owner_krateo_and_customer(chart):
     for owner, line in (('krateo', 'Krateo: the fix belongs in a component Krateo ships'),
                         ('customer', 'Your organization: the fix belongs in your own configuration or services')):
         out, _, w = page(chart, incident(owner=owner, evidence=EVIDENCE), EMPTY, owner)
-        expect(f, f'{owner}: the Summary rows', [i['label'] for i in w['incident-summary-desc']['items']], ['Why', 'Fix', OWNER_LABEL])
+        expect(f, f'{owner}: the Summary rows', [i['label'] for i in w['incident-summary-desc']['items']], ['Fix', OWNER_LABEL])  # no Why: with no display name the title IS the root cause
         expect(f, f'{owner}: who fixes it', owner_row(w), line)
-        expect(f, f'{owner}: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
+        expect(f, f'{owner}: the why card holds the one tab\'s content, no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
         expect(f, f'{owner}: no category, confidence or evidence notes on the page',
                [x for x in ('0.6', 'The CRD generator is the only writer') if x in str(w)], [])
     # A value outside the enum (a newer writer, a typo) is not an owner.
@@ -277,7 +277,8 @@ def check_owner_krateo_and_customer(chart):
     # The owner shows even when the analysis left nothing else structured.
     out, _, w = page(chart, incident(owner='krateo', evidence=EVIDENCE, statement=False, missing=[]), EMPTY, 'no statement')
     expect(f, 'no statement: the Summary still renders for the owner', 'incident-summary-card' in root_ids(w), True)
-    expect(f, 'no statement, analysis done: Why says so', w['incident-summary-desc']['items'][0], {'label': 'Why', 'value': 'Not determined.'})
+    expect(f, 'no statement, analysis done: Why says so', w['incident-summary-desc']['items'][0],
+           {'label': 'Why', 'labelKey': 'app.incidents.summary.why', 'value': 'Not determined.', 'valueKey': 'app.incidents.summary.why-none'})
     return f
 
 
@@ -285,7 +286,7 @@ def check_owner_unknown(chart):
     f = []
     out, _, w = page(chart, incident(owner='unknown', missing=['gateway access logs for 11:14 to 11:20 UTC']), EMPTY, 'unknown')
     expect(f, 'unknown: Not determined', owner_row(w), 'Not determined')
-    expect(f, 'unknown: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
+    expect(f, 'unknown: the why card holds the one tab\'s content, no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
     expect(f, 'unknown: never a proposal', out['sections']['proposal'], False)
     expect(f, 'unknown: the manual raise stays', ('incident-tickets-card' in root_ids(w)), True)
     return f
@@ -296,23 +297,20 @@ def check_proposal_conditions(chart):
     base = dict(owner='customer', evidence=EVIDENCE)
     out, _, w = page(chart, incident(**base), EMPTY, 'proposal')
     root = root_ids(w)
-    expect(f, 'shown: under the header block, before everything else', root[:3],
-           ['incident-detail-page-header', 'incident-detail-header-block', 'incident-ticket-proposal'])
-    card = w['incident-ticket-proposal']
-    expect(f, 'shown: title and text', (card['title'], card['headerLeft']),
-           ('Agentiko suggests raising a Zendesk request for this incident',
-            'Owner: your organization. The request goes to your organisation’s Zendesk, from the service desk.'))
-    # INC-5: the wand tile alone. The frontend Card floats `icon` into the corner `extra` sits in,
-    # so a tag beside the tile draws over it.
-    expect(f, 'shown: marked as Agentiko\'s by the wand tile, with no tag over it',
-           (card['icon'], [k for k in ('extra', 'extraVariant', 'extraStatus', 'extraRefId') if k in card]),
-           ({'name': 'fa-wand-magic-sparkles', 'color': 'blue'}, []))
+    # INC-2: one service desk entry. The proposal is a row at the top of the requests card, not a callout
+    # above the analysis, and the page's root holds no second Zendesk widget.
+    expect(f, 'shown: not at the page root', 'incident-ticket-proposal' in root, False)
+    expect(f, 'shown: the first thing in the requests card', ids(w['incident-tickets-card']['items']), ['incident-ticket-proposal'])
+    expect(f, 'shown: the sentence and the two answers', ids(w['incident-ticket-proposal']['items']),
+           ['incident-ticket-proposal-text', 'incident-ticket-proposal-actions'])
+    expect(f, 'shown: the sentence is the customer entry', (w['incident-ticket-proposal-text']['markdownKey'], 'Zendesk' in w['incident-ticket-proposal-text']['markdown']),
+           ('app.incidents.tickets.proposal-customer', False))
     out, _, w = page(chart, incident(state='Verifying', **base), EMPTY, 'verifying')
     expect(f, 'Verifying: shown', out['sections']['proposal'], True)
     # Krateo-owned: the same request, for now — the send to Krateo waits for the relay.
     out, _, w = page(chart, incident(owner='krateo', evidence=EVIDENCE), EMPTY, 'krateo')
-    expect(f, 'krateo: shown, to the organisation\'s Zendesk', (out['sections']['proposal'], w['incident-ticket-proposal']['headerLeft']),
-           (True, 'Owner: Krateo. The request goes to your organisation’s Zendesk, from the service desk.'))
+    expect(f, 'krateo: shown, to the organisation\'s service desk', (out['sections']['proposal'], w['incident-ticket-proposal-text']['markdownKey']),
+           (True, 'app.incidents.tickets.proposal-krateo'))
     expect(f, 'krateo: nothing about sending to Krateo', 'Krateo support' in str(w['incident-ticket-proposal']), False)
     flips = (
         ('owner unknown', incident(owner='unknown'), EMPTY),
@@ -330,7 +328,7 @@ def check_proposal_conditions(chart):
     )
     for label, inc, tickets in flips:
         out, _, w = page(chart, inc, tickets, label)
-        expect(f, f'{label}: no proposal', (out['sections']['proposal'], 'incident-ticket-proposal' in root_ids(w)),
+        expect(f, f'{label}: no proposal', (out['sections']['proposal'], 'incident-ticket-proposal' in ids(w['incident-tickets-card']['items'])),
                (False, False))
     # Another annotation value is not a dismissal.
     out, _, _ = page(chart, incident(annotations={'krateo.io/ticket-proposal': 'later'}, **base), EMPTY, 'other value')
@@ -344,7 +342,7 @@ def check_proposal_actions(chart, desk_chart):
     flex = chart.get('Flex', 'incident-ticket-proposal-actions')['spec']['widgetData']
     expect(f, 'Review and raise, then Dismiss', ids(flex['items']), ['incident-ticket-proposal-raise', 'incident-ticket-proposal-dismiss'])
     raise_ = w['incident-ticket-proposal-raise']
-    expect(f, 'Review and raise is the callout\'s primary', (raise_['label'], raise_['type']), ('Review and raise', 'primary'))
+    expect(f, 'Review and raise is the row\'s primary', (raise_['label'], raise_['type']), ('Review and raise', 'primary'))
     href = raise_['actions']['navigate'][0]['path']
     path, _, query = href.partition('?')
     params = urllib.parse.parse_qs(query)
@@ -352,8 +350,8 @@ def check_proposal_actions(chart, desk_chart):
     expect(f, 'with this incident', params, {'incidentName': [NAME], 'incidentNamespace': [NS]})
     expect(f, 'never a ?ask= (not an Agentiko entry point)', 'ask=' in href, False)
     expect(f, 'Raise a ticket opens the same form', w['incident-raise-ticket']['actions']['navigate'][0]['path'], href)
-    expect(f, 'Raise a Zendesk request opens the same form', (w['incident-raise-ticket']['label'], w['incident-raise-ticket']['actions']['navigate'][0]['path']),
-           ('Raise a Zendesk request', href))
+    expect(f, 'Raise a service desk request opens the same form', (w['incident-raise-ticket']['label'], w['incident-raise-ticket']['actions']['navigate'][0]['path']),
+           ('Raise a service desk request', href))
     # THE ROUND TRIP: follow the link into service-desk-page's form, raise the request it builds, and
     # read it back through this page's own card. The label the form writes must be the one this page
     # selects on, or a raised request never shows here and the proposal never goes away.
@@ -427,36 +425,36 @@ def check_tickets_card(chart):
     expect(f, 'a row opens the service desk\'s page for it', tmpl['navigateTo'], '/service-desk/{namespace}/{name}')
     expect(f, 'the colour is the one _zendesk.tpl chose', (tmpl['color']['value'], all(k == v for k, v in tmpl['color']['map'].items())), ('{color}', True))
     card = w['incident-tickets-card']
-    expect(f, 'title', card['title'], 'Zendesk requests for this incident')
+    expect(f, 'title', (card['title'], card['titleKey']), ('Service desk requests', 'app.incidents.tickets.requests-title'))
     expect(f, 'rows: the list, no line', (ids(card['items']), card['headerLeft']), (['incident-tickets-list'], ''))
-    expect(f, 'Raise a Zendesk request in the header', (card['extraRefId'], w['incident-raise-ticket']['label'], w['incident-raise-ticket']['type']),
-           ('incident-raise-ticket', 'Raise a Zendesk request', 'default'))
+    expect(f, 'Raise a service desk request in the header', (card['extraRefId'], w['incident-raise-ticket']['label'], w['incident-raise-ticket']['type']),
+           ('incident-raise-ticket', 'Raise a service desk request', 'default'))
     out, _, w = page(chart, incident(), EMPTY, 'none')
-    expect(f, 'empty: No Zendesk request yet', (ids(w['incident-tickets-card']['items']), w['incident-tickets-card']['headerLeft']),
-           ([], 'No Zendesk request yet.'))
+    expect(f, 'empty: No service desk request yet', (ids(w['incident-tickets-card']['items']), w['incident-tickets-card']['headerLeft']),
+           ([], 'No service desk request yet.'))
     for label, err in (('[Status 403]', Err(DENIED)), ('[string 403]', Err(DENIED['message'])),
                        ('[Status 403, no word]', Err(status(403, 'Forbidden', 'access refused by policy')))):
         out, _, w = page(chart, incident(), err, label)
         expect(f, f'{label}: the refused line', (out['ticketsState'], w['incident-tickets-card']['headerLeft']),
-               ('denied', 'Your access to Zendesk requests could not be confirmed.'))
+               ('denied', 'Your access to service desk requests could not be confirmed.'))
         expect(f, f'{label}: still offers the raise', ('incident-tickets-card' in root_ids(w)), True)
     for label, err in (('[Status 404]', Err(NO_CRD)), ('[string 404]', Err(NO_CRD['message']))):
         out, _, w = page(chart, incident(), err, label)
         expect(f, f'{label}: kind not served, no card', (out['ticketsState'], 'incident-tickets-card' in root_ids(w)),
                ('absent', False))
     out, _, w = page(chart, incident(), Err('dial tcp 10.0.0.1:443: i/o timeout'), 'timeout')
-    expect(f, 'another failure: says so, never "No Zendesk request yet"', w['incident-tickets-card']['headerLeft'],
-           'The Zendesk requests raised for this incident could not be read (the read timed out).')
+    expect(f, 'another failure: says so, never "No service desk request yet"', w['incident-tickets-card']['headerLeft'],
+           'The service desk requests raised for this incident could not be read (the read timed out).')
     # Two entries accumulate; both are read, in order, and a Status object is read by its message.
     resp = {'incident': incident(), 'incidents': {'items': []}, 'zendeskRequests': Err(status(500, 'InternalError', 'etcd timed out'))}
     ra_out, _ = resolve(chart, resp, EX)
     expect(f, 'one Status entry: its class, not its message', ra_out['ticketsNote'],
-           'The Zendesk requests raised for this incident could not be read (the read timed out).')
+           'The service desk requests raised for this incident could not be read (the read timed out).')
     two = tbi.jq(chart.get('RESTAction', 'incident-tickets')['spec']['filter'],
                  dict(EX, incident=incident(), incidents={'items': []},
                       zendeskRequestsError=['first failure', status(500, 'InternalError', 'etcd timed out')]))
     expect(f, 'two entries: the one class', two['ticketsNote'],
-           'The Zendesk requests raised for this incident could not be read (the read timed out).')
+           'The service desk requests raised for this incident could not be read (the read timed out).')
     # A missing incident shows no card and no proposal, whatever the list holds.
     out, _, w = page(chart, Err(status(404, 'NotFound', f'incidents.observability.krateo.io "{NAME}" not found')),
                      listing(zrequest('zr-x', '2026-10-02T20:00:00Z')), 'no incident')

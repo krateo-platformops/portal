@@ -126,6 +126,7 @@ spec:
       filter: '(.burn1h.data // [])'
   filter: |
     {{ include "duration.label" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def num: if type == "string" then (tonumber? // null) elif type == "number" then . else null end;
     def failed($k): (.[$k] // null) | (. != null and . != [] and . != "");
     # ClickHouse's UNKNOWN_TABLE (code 60): the rollup table is not there yet. errorKey accumulates,
@@ -153,6 +154,7 @@ spec:
     | ({"1h": "1-hour", "6h": "6-hour", "7d": "7-day"}[$r] // "24-hour") as $adj
     | (now | floor) as $t
     | ({"1h": 3600, "6h": 21600, "7d": 604800}[$r] // 86400) as $s
+    | ($t - $s) as $s_from
     | ([ (.burn // [])[] | {key: .sli_service, value: (.burn_rate | num)} ] | from_entries) as $burn
     | ((.fetch // [])[0] // {}) as $f
     | [ {key: "snowplow", label: "API · snowplow", unit: "calls"}, {key: "krateo-frontend", label: "UI · krateo-frontend", unit: "interactions"} ] as $classes
@@ -169,6 +171,8 @@ spec:
            showBar: ($mode == "30d" and $left != null and $days >= 30),
            budgetPercent: (if $left == null then 0 elif $left <= 0 then 0 else ([$left * 100, 100] | min | round) end),
            budgetColor: (if $left != null and $left <= 0 then "red" else "gray" end),
+           budgetKey: (if $mode != "30d" or $left == null then "" elif $left <= 0 then "app.observability.slo-budget.spent" elif $days < 30 then "app.observability.slo-budget.partial" else "app.observability.slo-budget.left" end),
+           budgetParams: { days: $days, left: (if $left == null then "0" else (($left * 1000 | round) / 10 | tostring) end) },
            budget: (if $mode != "30d" or $left == null then ""
                     elif $left <= 0 then "Error budget spent: availability below 99.9 % over 30 days."
                     elif $days < 30 then "Budget from 30 days of data: " + ($days | tostring) + " of 30 so far."
@@ -179,6 +183,11 @@ spec:
                          + (if $burn1h[$c.key] != null then " · last hour burning " + (($burn1h[$c.key] * 10 | round) / 10 | tostring) + "× the budget rate"
                                 + (if $burn1h[$c.key] > 14.4 then ", above the 14.4× line the alerts page on" else "" end) else "" end)
                     end),
+           detailKey: (if $mode == "error" then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-30d" else "app.observability.slo-line.30d" end),
+           detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end),
+                           errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
+                           burn: (if $burn1h[$c.key] != null then (($burn1h[$c.key] * 10 | round) / 10 | tostring) else "none" end),
+                           hot: (if $burn1h[$c.key] != null and $burn1h[$c.key] > 14.4 then "yes" else "no" end) },
            burning: ($burn1h[$c.key] != null and $burn1h[$c.key] > 14.4)} ] as $avail30
     | [ $classes[] as $c
         | (if failed("availError") then null else ([ (.avail // [])[] | select(.sli_service == $c.key) ][0] // null) end) as $row
@@ -191,19 +200,40 @@ spec:
                     else verdict($a) + (($row.sli_errors | num // 0) | commas) + " failed of " + (($row.calls | num // 0) | commas) + " " + $c.unit
                          + (if $burn[$c.key] != null then " · " + $adj + " burn " + (($burn[$c.key] * 100 | round) / 100 | tostring) + "×" else "" end)
                          + (if $c.key == "krateo-frontend" and (($f.fetches | num) // 0) > 0 then " · widget fetches: " + (($f.failed | num // 0) | commas) + " failed of " + (($f.fetches | num) | commas) else "" end)
-                    end)} ] as $availRange
+                    end),
+           detailKey: (if failed("availError") then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-range" else "app.observability.slo-line.range" end),
+           detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end), range: $r,
+                           errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
+                           burn: (if $burn[$c.key] != null then (($burn[$c.key] * 100 | round) / 100 | tostring) else "none" end),
+                           fetch: (if $c.key == "krateo-frontend" and (($f.fetches | num) // 0) > 0 then "some" else "none" end),
+                           ffailed: ($f.failed | num // 0 | round), ftotal: ($f.fetches | num // 0 | round) }} ] as $availRange
     | (if $mode == "range" then $availRange else $avail30 end) as $avail
     | (if failed("apiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", n: 0} else latency(.apiLat // []; 500) end) as $api
     | [ {key: "krateo.page.load", label: "UI · page load"}, {key: "krateo.composition.open", label: "UI · open a composition"},
         {key: "krateo.form.submit", label: "UI · submit a form"}, {key: "krateo.page.publish", label: "UI · publish a page"} ] as $ui
     | (.uiLat // []) as $uiRows
     | {
-        window: {range: $r, label: ((if $mode == "range" then "WINDOW · " else "LATENCY WINDOW · " end) + $span + " · " + (($t - $s) | when) + " → " + ($t | when) + " UTC")},
+        window: {range: $r, labelKey: (if $mode == "range" then "app.observability.slo-window.range" else "app.observability.slo-window.latency" end),
+                 labelParams: { range: $r, from: ("{moment:" + ($s_from | todate) + "}"), to: ("{moment:" + ($t | todate) + "}") }, label: ((if $mode == "range" then "WINDOW · " else "LATENCY WINDOW · " end) + $span + " · " + (($t - $s) | when) + " → " + ($t | when) + " UTC")},
         mode: $mode,
         availTitle: (if $mode == "range" then "Availability · target ≥ 99.9 %" else "Availability · target ≥ 99.9 % over 30 days" end),
+        noteKey: (if $mode == "range" then "app.observability.slo-note.range" elif $days < 30 then "app.observability.slo-note.30d-partial" else "app.observability.slo-note.30d" end),
+        noteParams: { range: $r, days: $days },
+        availTitleKey: (if $mode == "range" then "app.observability.slo-avail.title" else "app.observability.slo-avail.title-30d" end),
         note: (if $mode == "range" then ("Availability is judged over 30 days. Until the daily rollup is enabled the longest window is 7 days, so these are " + $adj + " figures and the error budget is not shown yet.")
                else ("Availability is judged over the 30 complete days before today" + (if $mode == "30d" and $days < 30 then " (" + ($days | tostring) + " of them have data so far)" else "" end) + "; latency follows the range, " + $span + ".") end),
         availability: $avail,
+        {{/* The page's health strip: the API's availability against its 99.9 % target, opening the SLOs tab. Orange only below it. */}}
+        health: ({ title: "API availability", titleKey: "app.observability.health.availability-title", tone: "availability", route: "/observability?tab=SLOs" }
+                 + (([ $avail[] | select(.key == "snowplow") ][0] // {}) as $a
+                    | if ($a.value // "—") == "—" then { value: "—", detail: (if $mode == "error" or failed("availError") then "could not be read" else "no samples in this window" end),
+                                                        detailKey: (if $mode == "error" or failed("availError") then "app.observability.health.unread" else "app.observability.health.availability-none" end),
+                                                        color: (if $mode == "error" or failed("availError") then "orange" else "" end), highlight: ($mode == "error" or failed("availError")) }
+                      else { value: $a.value, detail: "target ≥ 99.9 % · SLOs", detailKey: "app.observability.health.availability-detail",
+                             color: (if $a.below then "orange" else "" end), highlight: ($a.below == true) } end)),
+        {{/* A FAILED availability or API-latency read is not "no samples": the tab says it could not be read, why (by class), and what to do. */}}
+        failed: (failed("availError") or failed("apiLatError")),
+        state: (if (failed("availError") or failed("apiLatError")) then "failed-" + ([ .availError, .apiLatError ] | map(select(. != null and . != [] and . != "")) | readCauseSlug) else "" end),
         layoutChanged: ($api.state == "layoutChanged"),
         latency: ([ {objective: "API · every snowplow request", target: "≤ 500 ms"} + $api ]
                   + [ $ui[] as $u | {objective: $u.label, target: "≤ 2 s"}

@@ -1,0 +1,37 @@
+{{/* "Retry" in the telemetry tab's failed state: reads the tab's RESTAction again (a GET, nothing is written) and the
+     page's widgets refresh, the same pattern as "Check again" in blueprint-onboarding-page. snowplow has no
+     per-request force-refresh, so a widget still inside its external-cache-ttl cell (20 s) can serve the same
+     answer once more; see the PR for that limit. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-retry-telemetry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-error-log-digest
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.observability.state.retry
+    type: primary
+    size: middle
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: obs-error-log-digest
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

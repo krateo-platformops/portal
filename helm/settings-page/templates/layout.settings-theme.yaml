@@ -33,20 +33,23 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    alignment: top
     allowedResources:
       - flexes
     items:
-      - { resourceRefId: settings-theme-fields, size: 24, lg: 14 }
+      - { resourceRefId: settings-theme-section-appearance, size: 24, lg: 14 }
       - { resourceRefId: settings-theme-preview-col, size: 24, lg: 10 }
+      - { resourceRefId: settings-theme-rest, size: 24 }
   resourcesRefs:
     items:
-{{- include "settings.theme.ref" (dict "id" "settings-theme-fields" "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-section-appearance" "ns" $ns "resource" "flexes") | nindent 6 }}
 {{- include "settings.theme.ref" (dict "id" "settings-theme-preview-col" "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-rest" "ns" $ns "resource" "flexes") | nindent 6 }}
 ---
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: settings-theme-fields
+  name: settings-theme-rest
   namespace: {{ $ns }}
   annotations:
     "krateo.io/verbose": "true"
@@ -58,12 +61,16 @@ spec:
       - flexes
     items:
 {{- range $s := $sections }}
+{{- if ne $s.id "appearance" }}
       - resourceRefId: settings-theme-section-{{ $s.id }}
+{{- end }}
 {{- end }}
   resourcesRefs:
     items:
 {{- range $s := $sections }}
+{{- if ne $s.id "appearance" }}
 {{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s" $s.id) "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- end }}
 {{- end }}
 ---
 kind: Flex
@@ -116,15 +123,22 @@ metadata:
 spec:
   widgetData:
     brand: Platform
+    brandKey: app.settings.theme-preview.brand
     menuItems:
       - Dashboard
       - Compositions
       - Settings
+    menuItemKeys:
+      - app.dashboard.nav.label
+      - app.compositions.header.title
+      - app.settings.header.title
     selectedIndex: 2
     heading: Compositions
+    headingKey: app.settings.theme-preview.heading
     body: Card content with body text.
     bodyKey: app.settings.theme-preview.body
     tag: Ready
+    tagKey: app.settings.theme-preview.tag
     buttonLabel: Primary button
     buttonLabelKey: app.settings.theme-preview.button
 ---
@@ -205,7 +219,7 @@ spec:
       - radios
     items:
 {{- range $f := $s.fields }}
-      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }} }
+      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }}{{ if ne $s.id "appearance" }}, lg: {{ if $f.wide }}12{{ else }}6{{ end }}{{ end }} }
 {{- end }}
   resourcesRefs:
     items:
@@ -263,8 +277,8 @@ spec:
   widgetData:
     type: info
     showIcon: true
-    title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Sign-in page below).
-    titleKey: app.settings.theme-form.logo-note
+    title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Set at install time below).
+    titleKey: app.settings.theme-form.logo-note-install
   resourcesRefs:
     items: []
 {{- end }}

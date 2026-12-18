@@ -1,6 +1,6 @@
 {{/* In place of the cards or the table when they would be empty: the alerts could not be read (and
-     why), or no alert is in the picked state; with no alert at all, the way to make the first (New
-     alert, in the header); under With unresolved incidents, that the incidents could not be read
+     why), or no alert is in the picked state; with no alert at all the card shows alerts-empty-intro and
+     alerts-empty-actions instead (ALR-2: New alert and Ask Agentiko, not "use the button top right"); under With unresolved incidents, that the incidents could not be read
      when so. Drawn as a warning when a read failed. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -19,7 +19,10 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ if .failed then "The alerts could not be read (" + (.readCause // "") + "), so nothing on this page counts them." elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif (.total // 0) == 0 then "No alerts yet. Use New alert, top right, to start watching a signal." elif .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end }'
+    expression: '${ (if .failed then (if .readSlug == "denied" then "You can’t read the alerts. Ask an administrator for access." else "The alerts can’t be read right now." end) elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end) }'
+  {{/* A failed read's text is a catalog key the RESTAction chooses (readSlug: refused or not); the other one-line texts stay literal. */}}
+  - forPath: textKey
+    expression: '${ .emptyKey // "" }'
   - forPath: type
     expression: '${ if .failed or (.status == "open-incidents" and (.incidentsFailed // false)) then "warning" else "secondary" end }'
   resourcesRefs:

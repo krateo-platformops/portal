@@ -5,7 +5,7 @@ SERIES, so a process restart or a second attribute set is not read as a reset or
 
 WHY. A cumulative counter only grows within one process; a restart starts a new series at 0, and
 each attribute set (method, status...) is a series of its own. Three RESTActions took max-min over
-groups that held several series, and each was wrong on krateo-057:
+groups that held several series, and each was wrong on the demo cluster:
 
   obs-reconcile-perf / phases   per-phase latency. Grouped by (service.instance.id, composition-gvr)
       and service.instance.id is the cdc DEPLOYMENT name: every roll's pod restart joined two
@@ -20,7 +20,7 @@ THE RULE, checked on the SQL each request sends for every range the page offers 
 snowplow's own path renderer through test-ra-input-gates' resolver, decoded exactly once):
   - the series identity is in the grouping or window partition: the resource identity, the point
     Attributes, and StartTimeUnix (OTel's start of a cumulative series; observability measured one
-    StartTimeUnix per pod per series on 057 over 24h);
+    StartTimeUnix per pod per series on the demo cluster over 24h);
   - a series that STARTED inside the window counts from 0, against the same interval as the WHERE;
   - snowplow's per-bucket mean uses point-to-point increments (lagInFrame), so nothing between two
     buckets is lost, and no max-min is left.

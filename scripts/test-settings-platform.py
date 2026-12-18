@@ -22,7 +22,7 @@ below is a jq expression or a ref nobody had evaluated:
      own card under the Theme (not a row of the Theme form: a theme reset would wipe it), the same three
      read states, create-or-update by the read, its refusal said in the apiserver's words, and its own
      narrow Role (create namespace-wide, get/update/patch on portal-language alone).
-  7. Settings is two tabs; "New user" is the Users panel's action and appears nowhere else.
+  7. Settings is three tabs (Users, Platform, Marketplace); "New user" is the Users panel's action and appears nowhere else.
   8. Nothing on screen is a field or environment name.
 Each is checked on fixtures shaped like the objects they were written against. With --crds DIR (a
 frontend-crds chart) every widget and every Theme body is also validated against its CRD.
@@ -328,7 +328,7 @@ def check_the_failed_state_is_one_alert_and_try_again():
 
 def check_session_length_is_read_from_authn():
     """The EFFECTIVE value, from authn's own ConfigMap (its env with the chart default already applied), not
-    a copy of authn's default kept here. 057's Authn composition has no env at all, so reading the
+    a copy of authn's default kept here. the demo cluster's Authn composition has no env at all, so reading the
     composition said "not available"; the ConfigMap has AUTHN_KUBECONFIG_CRT_EXPIRES_IN: 24h."""
     f = []
     cases = [('24h', 'Sign-in lasts 24 hours'), ('1h', 'Sign-in lasts 1 hour'), ('90m', 'Sign-in lasts 90 minutes'),
@@ -477,7 +477,7 @@ def check_rbac_is_narrow_and_namespaced():
 def check_settings_is_two_tabs_and_new_user_belongs_to_users():
     f = []
     tabs = CHART.get('Tabs', 'settings-tabs')['spec']['widgetData']['items']
-    expect(f, 'two tabs, in order', [(t['label'], t['resourceRefId']) for t in tabs], [('Users', 'settings-tab-users'), ('Platform', 'settings-tab-platform')])
+    expect(f, 'two tabs, in order', [(t['label'], t['resourceRefId']) for t in tabs], [('Users', 'settings-tab-users'), ('Platform', 'settings-tab-platform'), ('Marketplace', 'settings-tab-marketplace')])
     header = CHART.get('PageHeader', 'settings-page-header')['spec']
     expect(f, 'the header has no action (it would show on both tabs)', header['widgetData'].get('items'), None)
     users = CHART.get('Card', 'settings-users-card')['spec']
@@ -485,22 +485,41 @@ def check_settings_is_two_tabs_and_new_user_belongs_to_users():
     holders = sorted(d['metadata']['name'] for d in CHART.docs if 'settings-user-create-cta' in json.dumps(d.get('spec') or {}) and d['kind'] != 'Button')
     expect(f, 'and no other widget refers to it', holders, ['settings-users-card'])
     platform = [i['resourceRefId'] for i in CHART.get('Flex', 'settings-tab-platform')['spec']['widgetData']['items']]
-    expect(f, 'the Platform tab: Theme, Language, the three install-time cards, the footnote', platform,
-           ['settings-theme-card', 'settings-language-card', 'settings-signin-card', 'settings-signinpage-card', 'settings-portal-card', 'settings-platform-footnote'])
-    expect(f, 'the footnote says what is tracked elsewhere', 'Password rules and idle sign-out'
-           in CHART.get('Paragraph', 'settings-platform-footnote')['spec']['widgetData']['text'], True)
+    expect(f, 'the Platform tab: Theme, Language, one install-time panel (no footnote)', platform,
+           ['settings-theme-card', 'settings-language-card', 'settings-install-card'])
+    if any(d['metadata']['name'] == 'settings-platform-footnote' for d in CHART.docs):
+        f.append('the footnote about work tracked elsewhere is still rendered: it was internal status text')
     return f
 
 
 def check_install_time_cards_are_marked_and_read_only():
+    """One "Set at install time" panel holds the three groups of read-only facts (sign-in page rows prefixed so "Installation
+    name" is not ambiguous beside "Platform name"); it holds no control and says why it is not editable."""
     f = []
-    for name, title in (('settings-signin-card', 'Sign-in'), ('settings-signinpage-card', 'Sign-in page'), ('settings-portal-card', 'Portal')):
-        wd = CHART.get('Card', name)['spec']['widgetData']
-        expect(f, f'{name}', (wd['title'], wd['extra'], wd['extraVariant']), (title, 'Set at install time', 'tag'))
-        kinds = [r['resource'] for r in CHART.get('Card', name)['spec']['resourcesRefs']['items']]
-        expect(f, f'{name} holds no control', [k for k in kinds if k in ('forms', 'buttons', 'inputs')], [])
+    wd = CHART.get('Card', 'settings-install-card')['spec']['widgetData']
+    expect(f, 'the panel', (wd['title'], wd['extra'], wd['extraVariant']), ('Set at install time', 'Read-only here', 'tag'))
+    kinds = [r['resource'] for r in CHART.get('Card', 'settings-install-card')['spec']['resourcesRefs']['items']]
+    expect(f, 'the panel holds no control', [k for k in kinds if k in ('forms', 'buttons', 'inputs')], [])
+    for old in ('settings-signin-card', 'settings-signinpage-card', 'settings-portal-card'):
+        if any(d['metadata']['name'] == old for d in CHART.docs):
+            f.append(f'{old} is still rendered beside the merged panel')
+    out = read(ALL)
+    doc = tbi.resolved_widget(CHART, 'Descriptions', 'settings-install-facts', out, {}, 'settings-install-facts')
+    items = doc['spec']['widgetData']['items']
+    expect(f, 'the sign-in page rows say what they belong to', [i['label'] for i in items if i['label'].startswith('Sign-in page · ')][:2], ['Sign-in page · Installation name', 'Sign-in page · Logo'])
+    expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith(('app.settings.install.row-', 'app.settings.install.sign-in-page-'))], [])
+    expect(f, 'the rows are the three groups together', len(items), sum(len(v) for v in out['install'].values()))
     note = CHART.get('Paragraph', 'settings-signin-note')['spec']['widgetData']['text']
-    expect(f, 'sign-in says why it is not editable', 'installer' in note and 'not editable here' in note, True)
+    expect(f, 'sign-in says why it is not editable', 'installer' in note and 'read-only here' in note, True)
+    card = CHART.get('Card', 'settings-install-card')['spec']['widgetData']['items']
+    expect(f, 'the explanation is the panel description, above the rows', [i['resourceRefId'] for i in card], ['settings-signin-note', 'settings-install-facts'])
+    # Every value that is not the operator's own words is keyed: the three states and the session length. The operator's names,
+    # URLs, headline and highlights stay as written.
+    bare = [i['label'] for i in items if i['value'] in ('On', 'Off', 'Not set', 'Not available') and not i.get('valueKey')]
+    expect(f, 'no stock value is left unkeyed', bare, [])
+    out2 = read({**ALL, 'frontend': None, 'portal': None, 'authnConfig': {'expiresIn': '90m'}})
+    expect(f, 'the session length carries its count', {k: out2['install']['signIn'][0].get(k) for k in ('valueKey', 'valueParams')},
+           {'valueKey': 'app.settings.install.value-session-minutes', 'valueParams': {'count': 90}})
     return f
 
 
@@ -526,8 +545,7 @@ def check_no_field_or_env_name_is_on_screen():
     mine = [d for d in CHART.docs if d['kind'] in ('Card', 'Alert', 'Paragraph', 'Markdown', 'Button', 'Divider', 'ColorPicker', 'Input', 'InputNumber', 'Radio',
                                                    'ThemePreview', 'Descriptions', 'Form', 'Tabs', 'PageHeader')
             and (d['metadata']['name'].startswith('settings-theme') or d['metadata']['name'] in
-                 ('settings-signin-card', 'settings-signinpage-card', 'settings-portal-card', 'settings-signin-note',
-                  'settings-platform-footnote', 'settings-tabs', 'settings-page-header'))]
+                 ('settings-install-card', 'settings-install-facts', 'settings-signin-note', 'settings-tabs', 'settings-page-header'))]
     expect(f, 'found the Platform tab\'s widgets', len(mine) > 30, True)
     for d in mine:
         wd = copy.deepcopy((d.get('spec') or {}).get('widgetData') or {})
@@ -550,7 +568,7 @@ def check_no_field_or_env_name_is_on_screen():
 
 def check_a_row_holds_its_content_not_columns():
     """A Row's items ARE its columns: Row wraps every child in a grid column sized from the ITEM (`size`,
-    xs..xxl). A Col widget inside a Row is a column inside a column, which on 057 left the preview about
+    xs..xxl). A Col widget inside a Row is a column inside a column, which on the demo cluster left the preview about
     60 px wide and the colour labels cut to two letters. So no Row of the tab holds a Col, each item
     carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
     f = []
@@ -565,13 +583,21 @@ def check_a_row_holds_its_content_not_columns():
             if 'size' not in it:
                 f.append(f'{name}: {it["resourceRefId"]} has no size (it would share the row equally)')
     layout = CHART.get('Row', 'settings-theme-layout')['spec']['widgetData']['items']
-    expect(f, 'the form beside the preview from 992 px, each full width below', [(i['size'], i.get('lg')) for i in layout], [(24, 14), (24, 10)])
-    expect(f, 'together they fill the row', sum(i['lg'] for i in layout), 24)
+    expect(f, 'Appearance beside the preview from 992 px, each full width below, then the rest across the whole card',
+           [(i['resourceRefId'], i['size'], i.get('lg')) for i in layout],
+           [('settings-theme-section-appearance', 24, 14), ('settings-theme-preview-col', 24, 10), ('settings-theme-rest', 24, None)])
+    expect(f, 'the first two fill a row', sum(i['lg'] for i in layout if 'lg' in i), 24)
+    expect(f, 'the row aligns its items to the top, so the preview does not stretch', CHART.get('Row', 'settings-theme-layout')['spec']['widgetData'].get('alignment'), 'top')
+    rest = CHART.get('Flex', 'settings-theme-rest')['spec']['widgetData']['items']
+    expect(f, 'the other four sections lie under both, full width', [i['resourceRefId'] for i in rest],
+           ['settings-theme-section-colours', 'settings-theme-section-sidebar', 'settings-theme-section-menu', 'settings-theme-section-logo'])
     for d in rows_:
         if d['metadata']['name'].startswith('settings-theme-section-'):
             for it in d['spec']['widgetData']['items']:
                 if it['md'] not in (12, 24) or it['size'] != 24:
                     f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
+                if not d['metadata']['name'].startswith('settings-theme-section-appearance') and it.get('lg') != (12 if it['md'] == 24 else 6):
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not four up (colours) or two up (wide) from lg, in the full-width sections')
     # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
     for d in rows_:
         for it in d['spec']['widgetData']['items']:

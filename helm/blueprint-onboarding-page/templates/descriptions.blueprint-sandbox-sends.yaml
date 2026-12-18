@@ -19,6 +19,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { label: "Request", value: ("ConfigMap run-" + .name + " in namespace {{ .Values.sandboxNamespace }}") }, { label: "Its one key", value: ("blueprint: " + .name) }, { label: "Everything else", value: ("version " + (.pin.version // "") + ", digest " + ((.pin.digest // "") | if test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end) + " and values come from the validated record. The page sends nothing else.") } ] }'
+    expression: '${ [ { label: "Request", labelKey: "app.blueprint-onboarding.label.request", value: ("ConfigMap run-" + .name + " in namespace {{ .Values.sandboxNamespace }}") }, { label: "Its one key", labelKey: "app.blueprint-onboarding.label.its-one-key", value: ("blueprint: " + .name) }, { label: "Everything else", labelKey: "app.blueprint-onboarding.label.everything-else", value: ("version " + (.pin.version // "") + ", digest " + ((.pin.digest // "") | if test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end) + " and values come from the validated record. The page sends nothing else.") } ] }'
   resourcesRefs:
     items: []

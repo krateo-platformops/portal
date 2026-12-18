@@ -1,0 +1,38 @@
+{{/* The empty state's two next steps (CMP-2): create one, or widen the scope to the platform's own components, which the Platform chip counts. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-empty-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    gap: small
+    wrap: true
+    justify: center
+    allowedResources:
+      - buttons
+    items:
+      - resourceRefId: compositions-create
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "compositions-create" } ] + (if (((.scope // "workloads") | tostring) != "platform" and ((.scopeCounts.platform // 0) > 0)) then [ { resourceRefId: "compositions-show-platform" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: compositions-create
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-create
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: compositions-show-platform
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-show-platform
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

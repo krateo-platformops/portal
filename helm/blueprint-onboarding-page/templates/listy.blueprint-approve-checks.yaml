@@ -1,0 +1,37 @@
+{{/* The checks, in the order the guard reports them (rules 16 to 18 of the record contract), up to and including the FIRST one not met, whose line says
+     what to do. All met: the lines say what is true. Approving lets one version reach tenant catalogs; the guard stays the authority.
+     One line per check with a green tick (met) or a red cross (not met) before the sentence: a check is a sentence about the version, not a fact with a
+     value, so it is not drawn as a label over a value. The "Until then" line, when there is one, has no mark. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-checks
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    header: Before it can be approved
+    headerKey: app.blueprint-onboarding.approve.checks-title
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      iconVariant: inline
+      primaryTextStrong: false
+      icon: '{icon}'
+      color:
+        value: '{color}'
+      primaryText: '{text}'
+      primaryTextKeyField: textKey
+      primaryTextParamsField: textParams
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.approval.rows // [])[] | { text: .label, textKey: (.labelKey // ""), textParams: (.labelParams // {}), icon: (if .ok then "fa-check" else "fa-xmark" end), color: (if .ok then "green" else "red" end) } ] + (if (.approval.stays // "") != "" then [ { text: .approval.stays, textKey: "", textParams: {}, icon: "", color: "gray" } ] else [] end) }'
+  resourcesRefs:
+    items: []

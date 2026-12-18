@@ -1,6 +1,6 @@
 {{/* The /compositions body: the compositions on the left two thirds, the charts on the right
      third. At narrow widths, or with the Agentiko rail open, both take the full width and the
-     charts go below. */}}
+     charts go below. The Full list (?view=table) takes the full width at every size: its columns need it, and the charts go below. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,7 +9,10 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
   widgetData:
     allowedResources:
     - cards
@@ -24,6 +27,9 @@ spec:
       size: 8
       xs: 24
       lg: 8
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if .view == "table" then 24 else 16 end) as $main | (if .view == "table" then 24 else 8 end) as $side | [ { resourceRefId: "compositions-list-card", size: $main, xs: 24, lg: $main }, { resourceRefId: "compositions-side", size: $side, xs: 24, lg: $side } ] }'
   resourcesRefs:
     items:
     - id: compositions-list-card
