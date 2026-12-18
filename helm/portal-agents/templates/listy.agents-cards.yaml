@@ -34,10 +34,13 @@ spec:
       secondaryText: '{tag}'
       secondaryTextKeyField: tagKey
       subPrimaryText: '{kind}'
+      subPrimaryTextKeyField: kindKey
       subSecondaryText: '{foot}'
       subSecondaryTextKeyField: footKey
       subSecondaryTextParamsField: footParams
       description: '{body}'
+      descriptionKeyField: bodyKey
+      descriptionParamsField: bodyParams
       cardCta: '{cta}'
       {{/* Every agent card's CTA is "Open agent"; a tool server card has no href, so no CTA is drawn on it whatever this says. */}}
       cardCtaKey: app.agents.card.open

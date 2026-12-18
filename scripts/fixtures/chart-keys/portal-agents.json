@@ -42,6 +42,14 @@
       "app.agents.field.tools-title"
     ],
     "RESTAction/agents-list": [
+      "app.agents.card.delegation",
+      "app.agents.card.kind-orchestrator",
+      "app.agents.card.kind-orchestrator-bench",
+      "app.agents.card.kind-server",
+      "app.agents.card.kind-specialist",
+      "app.agents.card.kind-specialist-bench",
+      "app.agents.card.no-description",
+      "app.agents.card.owner",
       "app.agents.card.server-discovered",
       "app.agents.card.server-foot",
       "app.agents.card.server-foot-owner",

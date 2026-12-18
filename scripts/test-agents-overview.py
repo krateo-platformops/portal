@@ -300,6 +300,12 @@ def check_chips_and_cards():
     expect(f, 'the gateway gap in the footer is a key with the code', (waiting[0]['footKey'], waiting[0]['footParams']['gap']), ('app.agents.gateway.foot', 'unroutedNoAllow'))
     expect(f, 'the gap is named', waiting[0]['foot'], 'Gateway: not routed · no Allow rule · owner nightly-review')
     expect(f, 'a tool server card is inert: no page to open', (cards[1]['href'], cards[1]['cta'], cards[1]['kind']), ('', '', 'Tool server'))
+    expect(f, 'the card words are catalog messages too: the kind, the description when there is none, the delegation and owner footers, a tool server\'s',
+           ([c['kindKey'] for c in cards], cards[0]['bodyKey'], cards[1]['footKey'], cards[1]['bodyKey']),
+           (['app.agents.card.kind-specialist', 'app.agents.card.kind-server'], '', 'app.agents.card.server-foot-reason', ''))
+    orch0 = w('Listy', 'agents-cards', resolve({'group': 'orchestrators'}), {'group': 'orchestrators'})['dataSource'][0]
+    expect(f, 'an orchestrator\'s footer is the delegation message with its counts', (orch0['footKey'], orch0['footParams']['delegates'], orch0['footParams']['tools'], orch0['footParams']['servers']), ('app.agents.card.delegation', 9, 2, 1))
+    expect(f, 'the Listy reads the kind and the body keys', (w('Listy', 'agents-cards', out)['itemTemplate']['subPrimaryTextKeyField'], w('Listy', 'agents-cards', out)['itemTemplate']['descriptionKeyField']), ('kindKey', 'bodyKey'))
     ex = {'group': 'orchestrators'}
     orch = w('Listy', 'agents-cards', resolve(ex), ex)['dataSource']
     expect(f, 'Orchestrators: most delegates first, with delegates, tools and servers, green', [(c['title'], c['tag'], c['tone'], c['foot']) for c in orch],
