@@ -518,12 +518,6 @@ grid = named(mpage, 'Listy', 'marketplace-grid')['spec']
 check('grid, the card has Install and Open, each by catalog key and shown row by row', [(a['actionId'], a['label'], a['labelKey'], a['visibleWhenKey']) for a in grid['widgetData']['itemTemplate']['rowActions']],
       [('install', 'Install', 'app.shared.action.install', 'installVisible'), ('open', 'Open', 'app.marketplace.grid.action-open', 'openVisible')])
 check('grid, Install is the primary button and Open (installed) the outlined one', [(a['actionId'], a['type']) for a in grid['widgetData']['itemTemplate']['rowActions']], [('install', 'primary'), ('open', 'default')])
-_tt = {c['name']: (c['installedTooltip'], c['installedTooltipKey'], c['installedTooltipParams']) for c in run_cat(community='1')['cards']}
-check('grid, the status glyph tooltip is named by key (installed with its version; not installed has none)', (_tt['redis'], _tt['kafka'][1]),
-      (('Installed · v1.1.0', 'app.marketplace.grid.tooltip-installed-version', {'version': '1.1.0'}), ''))
-_sp = {c['name']: c['installedTooltipKey'] for c in run_cat(community='1', spotlight='kafka')['cards']}
-check('grid, a spotlighted card says why by key', _sp['kafka'], 'app.marketplace.grid.tooltip-spotlight')
-check('grid, the glyph names its tooltip key and params fields', [grid['widgetData']['itemTemplate']['status'][k] for k in ('tooltipKeyField', 'tooltipParamsField')], ['installedTooltipKey', 'installedTooltipParams'])
 check('grid, the tag and the certification footer are named by key fields', [grid['widgetData']['itemTemplate'][k] for k in ('secondaryTextKeyField', 'subSecondaryTextKeyField')], ['needKey', 'certKey'])
 check('grid, the route is the row\'s (a leading "${" would be jq over the widget)',
       [a['path'] for a in grid['widgetData']['actions']['navigate'] if a['id'] == 'install'], ['/${actionPath}'])

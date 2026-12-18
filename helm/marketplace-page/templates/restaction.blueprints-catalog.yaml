@@ -176,8 +176,6 @@ spec:
               installedIcon: (if $match != null then "fa-circle-check" else "" end),
               installedColor: (if $match != null then "green" else "" end),
               installedTooltip: (if $match != null then ("Installed" + ($match.version // "" | if . == "" then "" else " · v" + . end)) else "" end),
-              installedTooltipKey: (if $match == null then "" elif ($match.version // "") == "" then "app.marketplace.grid.tooltip-installed" else "app.marketplace.grid.tooltip-installed-version" end),
-              installedTooltipParams: { version: ($match.version // "") },
               # The card's primary action, the detail page's: Configure (the installed blueprint's
               # page) when installed, else Install. The grid's rowAction reads the label and icon
               # (frontend: a card action's {path} label) and its navigate action the route, written
@@ -266,7 +264,7 @@ spec:
             else ($shown | sort_by(.name)) end )
           | (if $spot == "" then .
              else ( map(if (.name == $spot) and (.installed | not)
-                        then . + { installedIcon: "fa-star", installedColor: "orange", installedTooltip: "Matched your search", installedTooltipKey: "app.marketplace.grid.tooltip-spotlight", installedTooltipParams: {} }
+                        then . + { installedIcon: "fa-star", installedColor: "orange", installedTooltip: "Matched your search" }
                         else . end)
                     | ([ .[] | select(.name == $spot) ] + [ .[] | select(.name != $spot) ]) )
              end)

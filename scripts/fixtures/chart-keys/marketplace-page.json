@@ -93,10 +93,7 @@
       "app.marketplace.grid.need-kubernetes-cluster",
       "app.marketplace.grid.need-network",
       "app.marketplace.grid.need-storage",
-      "app.marketplace.grid.need-virtual-machine",
-      "app.marketplace.grid.tooltip-installed",
-      "app.marketplace.grid.tooltip-installed-version",
-      "app.marketplace.grid.tooltip-spotlight"
+      "app.marketplace.grid.need-virtual-machine"
     ],
     "RESTAction/marketplace-detail": [
       "app.marketplace.detail.cert-approved-new",
