@@ -38,6 +38,10 @@ spec:
            coloured right-hand text: colour is the dot's alone, and it means what it means everywhere else. */}}
       subPrimaryText: '{subtitle}'
       navigateTo: '{link}'
+      {{/* The searched term, marked in each hit's title (Listy highlightTerm, frontend 1.8.216): global-search matches the
+           title only, so only primaryText (the default of highlightSlots) is marked, never the type/place line. The term
+           rides on every item as `searchTerm` (dataSource below), compared as plain text by the frontend. */}}
+      highlightTerm: '{searchTerm}'
       iconVariant: dot
       {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same
            portal.compositionStateDefs, copied into this chart); the name is not the colour, so the dot
@@ -59,6 +63,6 @@ spec:
         default: gray
   widgetDataTemplate:
     - forPath: dataSource
-      expression: ${ .items }
+      expression: '${ (.q // "") as $term | [ (.items // [])[] | . + { searchTerm: $term } ] }'
   resourcesRefs:
     items: []
