@@ -1677,12 +1677,12 @@ def looks(out):
 
 
 def check_dashboard_layout(c):
-    """Mockup A4: header, toolbar (filters 18/24, search 6/24), the five figures, then the records card
-    (2/3) beside the charts (1/3)."""
+    """Mockup A4: header, toolbar (filters 18/24, search 6/24), the five figures, then the records card over the full width (its
+    table has eight columns) and the charts in a row of their own beneath it."""
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'the page', ids(wd(c, 'Flex', 'page-audit', out)['items']),
-           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
+           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main', 'audit-side'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),
@@ -1696,9 +1696,9 @@ def check_dashboard_layout(c):
            (search['name'], search['queryParam'], search['allowClear'], search['size'], search['placeholder']),
            ('q', 'q', True, 'middle', 'Search records · press Enter'))
     row = wd(c, 'Row', 'audit-main', out)
-    expect(p, 'two thirds and one third, stacked when narrow',
-           (row['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in row['items']]),
-           ('top', [('audit-list-card', 16, 24, 16), ('audit-side', 8, 24, 8)]))
+    expect(p, 'the records over the full width',
+           (row['alignment'], [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']]),
+           ('top', [('audit-list-card', 24, 24)]))
     card = wd(c, 'Card', 'audit-list-card', out)
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
@@ -1713,22 +1713,24 @@ def check_dashboard_layout(c):
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(p, 'the records answer no longer builds view routes', 'viewChips' in tbl, False)
-    side = wd(c, 'Flex', 'audit-side', out)
-    expect(p, 'the charts', (side.get('vertical'), ids(side['items'])),
-           (True, ['audit-activity-card', 'audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card']))
+    side = wd(c, 'Row', 'audit-side', out)
+    expect(p, 'the charts: four, a quarter each on a wide screen, two to a row on a tablet, one under another on a phone',
+           (side['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['md'], i['lg']) for i in side['items']]),
+           ('stretch', [(n, 6, 24, 12, 6) for n in ('audit-activity-card', 'audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card')]))
     for name, title, child in (('audit-activity-card', 'Activity', 'audit-activity'), ('audit-outcomes-card', 'Outcomes', 'audit-outcomes'),
                                ('audit-users-card', 'Top users', 'audit-top-users'),
                                ('audit-namespaces-card', 'Top namespaces', 'audit-top-namespaces')):
         w = wd(c, 'Card', name, out)
         expect(p, f'{name}', (w['title'], w['titleVariant'], ids(w['items'])), (title, 'eyebrow', [child]))
     _, empty, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=[]))
-    expect(p, 'an empty window: no chart card', ids(wd(c, 'Flex', 'audit-side', empty, {}, 'side (empty window)')['items']), [])
+    expect(p, 'an empty window: no chart card', ids(wd(c, 'Row', 'audit-side', empty, {}, 'side (empty window)')['items']), [])
     _, notrend, _ = records_all(c, {}, ADMIN, broken=('trend',))
-    expect(p, 'the trend unread: its card left out, the rest stay', ids(wd(c, 'Flex', 'audit-side', notrend, {}, 'side (trend failed)')['items']),
+    expect(p, 'the trend unread: its card left out, the rest stay', ids(wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']),
            ['audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card'])
     _, nobd, _ = records_all(c, {}, ADMIN, broken=('breakdown',))
-    expect(p, 'the breakdown unread: only the activity stays', ids(wd(c, 'Flex', 'audit-side', nobd, {}, 'side (breakdown failed)')['items']),
-           ['audit-activity-card'])
+    expect(p, 'the breakdown unread: only the activity stays, over the whole row', [(i['resourceRefId'], i['size'], i['md'], i['lg']) for i in wd(c, 'Row', 'audit-side', nobd, {}, 'side (breakdown failed)')['items']],
+           [('audit-activity-card', 24, 24, 24)])
+    expect(p, 'three charts share the row, a third each', [i['lg'] for i in wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']], [8, 8, 8])
     hdr = wd(c, 'PageHeader', 'audit-page-header', {})
     expect(p, 'header: no subtitle, the button alone', ('subtitle' in hdr, ids(hdr['items'])), (False, ['audit-ask-agentiko']))
     # Every container accepts the kinds it holds (a Row takes no inputs: hence the search wrap).
