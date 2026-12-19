@@ -48,7 +48,8 @@ def main():
 
     row = docs[('Flex', 'composition-detail-actions')]['spec']['widgetData']['items']
     check('row order', [i['resourceRefId'] for i in row],
-          ['composition-detail-diagnose', 'composition-detail-sync', 'composition-detail-more'])
+          ['composition-detail-diagnose', 'composition-detail-more'])
+    check('no Refresh button: the page is pushed live, a re-read has no job', ('Button', 'composition-detail-sync') in docs, False)
     more = docs[('Dropdown', 'composition-detail-more')]
     menu = more['spec']['widgetData']
     check('menu items', [i['resourceRefId'] for i in menu['items']],
@@ -71,18 +72,12 @@ def main():
                                                        'composition-detail-pause', 'composition-detail-delete'}, True)
 
     buttons = {name: docs[('Button', name)]['spec']['widgetData'] for name in
-               ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-sync', 'composition-detail-edit']}
+               ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-edit']}
     check('one primary, and it is Edit values (on the Values card)', [(n, b['label']) for n, b in buttons.items() if b.get('type') == 'primary'],
           [('composition-detail-edit', 'Edit values')])
     check('View blueprint is a secondary button', (buttons['composition-detail-blueprint']['label'], buttons['composition-detail-blueprint']['type']), ('View blueprint', 'default'))
     cluster = docs[('Button', 'composition-detail-cluster')]['spec']['widgetData']
     check('View cluster is a secondary button', (cluster['label'], cluster['type']), ('View cluster', 'default'))
-    refresh = buttons['composition-detail-sync']
-    check('the re-read button says Refresh', (refresh['label'], refresh['icon']), ('Refresh', 'fa-arrows-rotate'))
-    action = next(a for a in refresh['actions']['rest'] if a['id'] == refresh['clickActionId'])
-    ref = next(r for r in docs[('Button', 'composition-detail-sync')]['spec']['resourcesRefsTemplate']
-               if r['template']['id'] == action['resourceRefId'])['template']
-    check('Refresh only re-reads the composition', (ref['verb'], action['successMessage']), ('GET', 'Composition refreshed'))
 
     check('the blueprint label is static', [t['forPath'] for t in docs[('Button', 'composition-detail-blueprint')]['spec']['widgetDataTemplate']], ['actions'])
 

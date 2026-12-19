@@ -650,10 +650,6 @@
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.relations.retry"
     },
-    "Button/composition-detail-sync": {
-      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
-      "label": "app.compositions.detail.refresh"
-    },
     "Button/composition-detail-upgrade-button": {
       "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
       "label": "app.compositions.upgrade.button"

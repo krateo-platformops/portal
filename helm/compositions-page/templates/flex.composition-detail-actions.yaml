@@ -22,11 +22,10 @@ spec:
     allowedResources:
       - buttons
       - dropdowns
-    {{/* THREE ACTIONS IN THE ROW (canvas CompositionDetailReady): Ask Agentiko, Refresh and "⋯". "Edit values" sits on the Values card it edits
+    {{/* TWO ACTIONS IN THE ROW (canvas CompositionDetailReady): Ask Agentiko and "⋯". There is no Refresh: the page's data is pushed live. "Edit values" sits on the Values card it edits
          (card.composition-detail-spec.yaml). View blueprint, View cluster, Pin, Pause and Delete are under "⋯" (dropdown.composition-detail-more). */}}
     items:
       - resourceRefId: composition-detail-diagnose
-      - resourceRefId: composition-detail-sync
       - resourceRefId: composition-detail-more
   {{/* THE ADDRESS, IN THE HEADER, ONCE (portal.compositionRollout: address). A composition that publishes status.url gets its Open button
        first in the row, only when the address may be opened (serving, not stale, https); the Access card keeps the address as text, with
@@ -52,12 +51,6 @@ spec:
       - id: composition-detail-diagnose
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-diagnose
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: composition-detail-sync
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-sync
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
