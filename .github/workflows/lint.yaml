@@ -1637,6 +1637,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
 
+      # The dashboard's "Since your previous sign-in" line, read-only: the person's login-times ConfigMap (get-only, stamped by authn), what arrived and cleared after
+      # previousLogin counted from the records' own timestamps, and what each state draws, every sentence by catalog key.
+      - name: Dashboard since your previous sign-in, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-since.py
+
       # DASH-4: Pin to dashboard on a composition's page: the state read as the person (ready, not enabled, unreadable, unknown kind, full), the
       # label and reasons by catalog key, and the write: add or remove exactly this composition in the person's own layout, keeping the rest.
       - name: Composition Pin to dashboard, over the chart's own jq

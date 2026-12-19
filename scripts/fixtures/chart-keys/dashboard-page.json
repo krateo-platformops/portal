@@ -23,6 +23,12 @@
       "app.dashboard.returning.change-named",
       "app.dashboard.returning.change-who"
     ],
+    "Listy/dashboard-since-list dataSource": [
+      "app.dashboard.since.incidents-cleared",
+      "app.dashboard.since.incidents-new",
+      "app.dashboard.since.proposals-decided",
+      "app.dashboard.since.proposals-new"
+    ],
     "Listy/dashboard-strip dataSource": [
       "app.dashboard.strip.detail-incident-alerts",
       "app.dashboard.strip.detail-not-checked",
@@ -861,6 +867,15 @@
     },
     "Paragraph/dashboard-scope-managed": {
       "text": "app.dashboard.first-visit.scope-managed"
+    },
+    "Paragraph/dashboard-since-note": {
+      "text": [
+        "app.dashboard.since.refused",
+        "app.dashboard.since.unreadable"
+      ]
+    },
+    "Paragraph/dashboard-since-title": {
+      "text": "app.dashboard.since.title"
     },
     "PieChart/dashboard-needs-by-source": {
       "legendLabels[0].label": "app.dashboard.needs.section",
