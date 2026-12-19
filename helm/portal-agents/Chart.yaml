@@ -38,6 +38,10 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
+  # Kyverno, only where a flag below renders one of its policies. The version is the krateo `kyverno` wrapper chart's (the installer's component name); the oldest published
+  # wrapper (3.9.2, all four 3.9.x wrap upstream chart 3.9.2 = Kyverno v1.19.2) serves policies.kyverno.io/v1 at v1, and Kyverno 1.20 serves them unchanged. The legacy kyverno.io/v1 ClusterPolicy is no longer used.
+  krateo.io/requires-kyverno: ">= 3.9.2"
+  krateo.io/requires-kyverno-reason: "creatorStamp renders a policies.kyverno.io/v1 MutatingPolicy (the Agent created-by stamp): the v1 kinds are served by Kyverno v1.19.2 (wrapper chart 3.9.2) and by 1.20; a Kyverno before the policies.kyverno.io/v1 kinds refuses the chart"
   # The first frontend-crds that admits what this chart ships: Listy itemTemplate.highlight (frontend 1.8.93), the computed tile border of the four agents-*-stats, whose colour is now `color` straight from the data (no map). Before it, Flex role (agents-filter-bar).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   # The Key fields this chart now carries (`<field>Key`, X2 step 3) are admitted by frontend-crds from 1.8.133; the CRDs are strict, so a
