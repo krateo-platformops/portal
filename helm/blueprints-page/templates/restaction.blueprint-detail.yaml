@@ -693,11 +693,13 @@ spec:
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
                   labelKey: "app.blueprints.detail.rollup-label", label: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"),
                   labelParams: { ready: $nReady, other: ($nComps - $nReady) },
-                  segments: ((($nComps - $nReady - $nBad) | if . < 0 then 0 else . end) as $nConv
-                    | [ { n: $nReady, color: "green", label: "Ready", labelKey: "app.blueprints.detail.rollup-ready" },
-                        { n: $nConv, color: "orange", label: "Converging", labelKey: "app.blueprints.detail.rollup-converging" },
-                        { n: $nBad, color: "red", label: "Failing", labelKey: "app.blueprints.detail.rollup-failing" } ]
-                    | map(select(.n > 0) | { percent: (.n * 100 / $nComps), color: .color, label: ((.n | tostring) + " " + .label), labelKey: .labelKey, labelParams: { count: .n } })) },
+                  {{/* One segment per state present, named by the SAME word the row says (compositionStateName, the one every page prints). */}}
+                  segments: ($comps | group_by(.readyColor) | map({ state: .[0].readyColor, n: length })
+                    | map(. + { order: ({ healthy: 0, pending: 1, degraded: 2, drift: 3, failed: 4, paused: 5, unknown: 6 }[.state] // 7),
+                                color: ({ healthy: "green", failed: "red", degraded: "orange", drift: "orange", pending: "orange", paused: "gray", unknown: "gray" }[.state] // "gray"),
+                                word: (.state | compositionStateName) })
+                    | sort_by(.order)
+                    | map({ percent: (.n * 100 / $nComps), color: .color, label: ((.n | tostring) + " " + .word), labelKey: ({ healthy: "app.blueprints.detail.rollup-healthy", pending: "app.blueprints.detail.rollup-pending", degraded: "app.blueprints.detail.rollup-degraded", drift: "app.blueprints.detail.rollup-drift", failed: "app.blueprints.detail.rollup-failed", paused: "app.blueprints.detail.rollup-paused", unknown: "app.blueprints.detail.rollup-unknown" }[.state] // ""), labelParams: { count: .n } })) },
         contents: $contents,
         # After a migration, compositions whose values the served version refuses (core-provider #623):
         # the "Values check" row and the Alert above the Details card (portal.migratedValuesDefs,

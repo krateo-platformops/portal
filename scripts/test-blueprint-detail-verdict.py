@@ -188,8 +188,8 @@ def main():
     check('compositions card: its count sits on the card', (jq(expr(comps_card, 'extraKey'), mixed), jq(expr(comps_card, 'extraParams'), mixed), jq(expr(comps_card, 'extraKey'), run(HEALTHY))),
           ('app.blueprints.detail.fact-compositions-count', {'count': 3}, ''))
     seg = lambda o: [(x['label'], x['color'], round(x['percent']), x['labelKey'], x['labelParams']) for x in jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'segments'), o)]
-    check('the roll-up bar is one bar in parts with a legend: Ready, Converging, Failing, each only when present', (seg(mixed), seg(conv_comps)), ([('2 Ready', 'green', 67, 'app.blueprints.detail.rollup-ready', {'count': 2}), ('1 Failing', 'red', 33, 'app.blueprints.detail.rollup-failing', {'count': 1})],
-           [('6 Ready', 'green', 86, 'app.blueprints.detail.rollup-ready', {'count': 6}), ('1 Converging', 'orange', 14, 'app.blueprints.detail.rollup-converging', {'count': 1})]))
+    check('the roll-up bar is one bar in parts with a legend, one entry per state present, named as the row names it', (seg(mixed), seg(conv_comps)), ([('2 Ready', 'green', 67, 'app.blueprints.detail.rollup-healthy', {'count': 2}), ('1 Not ready', 'red', 33, 'app.blueprints.detail.rollup-failed', {'count': 1})],
+           [('6 Ready', 'green', 86, 'app.blueprints.detail.rollup-healthy', {'count': 6}), ('1 Pending', 'orange', 14, 'app.blueprints.detail.rollup-pending', {'count': 1})]))
     check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 

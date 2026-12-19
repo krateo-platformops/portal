@@ -32,6 +32,7 @@ spec:
         + (if (.inputsView.count // 0) > 0 then [ { resourceRefId: "card-blueprint-detail-inputs" } ] else [] end)
         + (if (.contents.state // "none") != "none" then [ { resourceRefId: "card-blueprint-detail-contents" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-compositions" } ]
+        + (if (.about.show // false) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)
         + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end) }
   resourcesRefs:
     items:
@@ -56,6 +57,12 @@ spec:
       - id: card-blueprint-detail-deployed-on
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-deployed-on
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-about
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-about
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
