@@ -136,9 +136,9 @@ def main():
 
     # evidence
     ev = run()
-    check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4]), ('approved', True, ['Approved here', 'Met', 'Met', 'Met']))
+    check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4], ev['evidence']['groups']['approved']['head']), ('approved', True, ['Met', 'Met', 'Met', 'Follows contract v2'], {'titleKey': 'app.blueprints.detail.evidence-head-approved', 'params': {'met': 3, 'total': 3}, 'color': 'green'}))
     check('evidence: the contract is shown apart', row(ev, 'evidence-contract')['label'], 'Follows contract v2')
-    check('no Krateo certified row until there is data for it', [r['titleKey'] for r in ev['evidence']['rows'] if 'certified' in r['titleKey']], [])
+    check('not certified: the Krateo group says so and draws no criterion (R8: its data is one install test, nothing per criterion)', (ev['evidence']['groups']['krateo']['head']['titleKey'], ev['evidence']['groups']['krateo']['rows']), ('app.blueprints.detail.evidence-head-krateo-not', []))
     moved = run(rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:other'})
     check('sandbox at another digest is Not met and the level is Community', (row(moved, 'evidence-sandbox')['label'], moved['evidence']['level']), ('Not met', 'community'))
     self_ = run(record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
@@ -164,8 +164,17 @@ def main():
     check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
     ob = docs[('Button', 'blueprint-detail-onboard')]
     evc = docs[('Card', 'card-blueprint-detail-evidence')]
-    check('evidence card: the criteria and the rule; Open onboarding only while it is offered', ([i['resourceRefId'] for i in jq(expr(evc, 'items'), {'onboard': {'show': True}})], [i['resourceRefId'] for i in jq(expr(evc, 'items'), {'onboard': {'show': False}})]),
-          (['listy-blueprint-detail-evidence', 'paragraph-blueprint-detail-evidence-rule', 'blueprint-detail-onboard'], ['listy-blueprint-detail-evidence', 'paragraph-blueprint-detail-evidence-rule']))
+    evc = docs[('Card', 'card-blueprint-detail-evidence')]
+    G = {'evidence': {'groups': {'krateo': {'rows': [1]}, 'approved': {'rows': [1]}}}}
+    ids = lambda d: [i['resourceRefId'].replace('blueprint-detail-evidence-', '') for i in jq(expr(evc, 'items'), d)]
+    check('evidence card: grouped (heads and criteria), the contract apart, the rule, Open onboarding only while offered',
+          (ids(dict(G, onboard={'show': True})), ids(dict(G, onboard={'show': False}))),
+          (['paragraph-head-krateo', 'listy-krateo', 'paragraph-head-approved', 'listy-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule', 'blueprint-detail-onboard'],
+           ['paragraph-head-krateo', 'listy-krateo', 'paragraph-head-approved', 'listy-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule']))
+    check('evidence card: not certified draws the head alone; records unreadable draw no Approved group',
+          ids({'evidence': {'groups': {'krateo': {'rows': []}, 'approved': None}}}), ['paragraph-head-krateo', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule'])
+    cert_open = run(entry=dict(ENTRY, certified='true'))['evidence']['groups']
+    check('the heads: Krateo certified 1 of 1 (the install test), Approved here 3 of 3', (cert_open['krateo']['head']['params'], cert_open['approved']['head']['params']), ({'met': 1, 'total': 1}, {'met': 3, 'total': 3}))
     check('onboard: the button says Open onboarding', (ob_label := docs[('Button', 'blueprint-detail-onboard')]['spec']['widgetData']['labelKey']), 'app.blueprints.detail.open-onboarding')
     check('onboard: the button opens the href', jq(expr(ob, 'actions'), {'onboard': {'href': '/blueprints/onboard?name=shop'}}), {'navigate': [{'id': 'onboard', 'type': 'navigate', 'path': '/blueprints/onboard?name=shop'}]})
     # --- inputs: nested objects expand, limits show (BPD-2 follow-up) ---
@@ -244,19 +253,19 @@ def main():
     # --- Krateo certified (the catalog contract): certified:"true" on the entry; support-until; absent means not certified / unknown ---
     cert_entry = dict(ENTRY, certified='true', annotations=dict(ENTRY['annotations'], **{'krateo.io/support-until': '2027-06-30'}))
     kc = run(entry=cert_entry)
-    check('certified: the Krateo certified row leads the panel (no support window: certified is supported for good)', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['rows']][:3], kc['evidence']['level']), (['evidence-krateo', 'evidence-level', 'evidence-validated'], 'certified'))
+    check('certified: its group leads, with the one criterion the catalog entry proves (the install test; no support window, no test-report row)', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['groups']['krateo']['rows']], kc['evidence']['groups']['krateo']['head']['titleKey'], kc['evidence']['level']), (['evidence-install-test'], 'app.blueprints.detail.evidence-head-krateo', 'certified'))
     check('no certified claim: no Krateo row (not certified is not drawn as a failed criterion)', [r['titleKey'] for r in run()['evidence']['rows'] if 'krateo' in r['titleKey'] or 'support' in r['titleKey']], [])
     check('a support-until annotation draws nothing', [r['titleKey'] for r in kc['evidence']['rows'] if 'support' in r['titleKey']], [])
-    check('the level row says Krateo certified for a certified blueprint', next(r['label'] for r in kc['evidence']['rows'] if r['titleKey'].endswith('evidence-level')), 'Krateo certified')
+    check('the level is said once: no flat "Certification" row, the group heads say it', [r['titleKey'] for r in kc['evidence']['rows'] if r['titleKey'].endswith('evidence-level') or r['titleKey'].endswith('evidence-krateo')], [])
     check('certified: "false" or another value is not certified', run(entry=dict(ENTRY, certified='false'))['evidence']['level'], 'approved')
     nr = run(entry=cert_entry, record=None, recordError=[{'code': 403}], rollout={})['evidence']
-    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-krateo', 'evidence-contract']))
+    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-install-test', 'evidence-contract']))
 
     # --- the sandbox criterion for a reader who cannot read the rollout ConfigMap: visible to platform admins, never a failure ---
     hid = run(rollout={}, rolloutError=[{'code': 403, 'message': 'forbidden'}])['evidence']
     sb = next(r for r in hid['rows'] if r['titleKey'].endswith('evidence-sandbox'))
     check('rollout not readable: the sandbox row says admins only', (sb['label'], sb['detailKey'], sb['color']), ('Admins only', 'app.blueprints.detail.evidence-sandbox-admins', 'gray'))
-    check('and the level is not claimed as Community', next(r['label'] for r in hid['rows'] if r['titleKey'].endswith('evidence-level')), 'Not shown to you')
+    check('and the level is not claimed as Community', hid['groups']['approved']['head']['titleKey'], 'app.blueprints.detail.evidence-level-hidden')
     check('a 404 on the rollout is "no test yet", not hidden', next(r['label'] for r in run(rollout={}, rolloutError=[{'code': 404}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')), 'Met' if False else 'No evidence')
     # --- the running compositions' state words carry their catalog keys (a key looked up under the wrong spelling left "Not ready" English) ---
     def comp(name, ready):

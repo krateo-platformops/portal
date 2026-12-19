@@ -3,6 +3,8 @@
     "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title",
     "Paragraph/blueprint-detail-conditions-summary text",
+    "Paragraph/blueprint-detail-evidence-head-approved text",
+    "Paragraph/blueprint-detail-evidence-head-krateo text",
     "Paragraph/blueprint-detail-failed-line text",
     "Paragraph/blueprint-detail-verdict-meaning text",
     "Paragraph/blueprint-detail-verdict-title text"
@@ -52,15 +54,16 @@
       "app.blueprints.detail.evidence-contract-not-followed-detail",
       "app.blueprints.detail.evidence-contract-v2",
       "app.blueprints.detail.evidence-contract-v2-detail",
+      "app.blueprints.detail.evidence-head-approved",
+      "app.blueprints.detail.evidence-head-approved-not",
+      "app.blueprints.detail.evidence-head-krateo",
+      "app.blueprints.detail.evidence-head-krateo-not",
+      "app.blueprints.detail.evidence-install-test",
       "app.blueprints.detail.evidence-krateo",
       "app.blueprints.detail.evidence-krateo-detail",
-      "app.blueprints.detail.evidence-krateo-state",
-      "app.blueprints.detail.evidence-level",
       "app.blueprints.detail.evidence-level-approved",
       "app.blueprints.detail.evidence-level-community",
-      "app.blueprints.detail.evidence-level-count",
       "app.blueprints.detail.evidence-level-hidden",
-      "app.blueprints.detail.evidence-level-none",
       "app.blueprints.detail.evidence-met",
       "app.blueprints.detail.evidence-none",
       "app.blueprints.detail.evidence-norecord",
@@ -570,6 +573,15 @@
       "text": [
         "app.shared.blueprint-contents.unknown-title"
       ]
+    },
+    "Paragraph/blueprint-detail-evidence-contract-head": {
+      "text": "app.blueprints.detail.evidence-contract-head"
+    },
+    "Paragraph/blueprint-detail-evidence-head-approved": {
+      "text": []
+    },
+    "Paragraph/blueprint-detail-evidence-head-krateo": {
+      "text": []
     },
     "Paragraph/blueprint-detail-evidence-rule": {
       "text": "app.blueprints.detail.evidence-rule"

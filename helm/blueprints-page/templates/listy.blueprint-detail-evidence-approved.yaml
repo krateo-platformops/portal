@@ -1,0 +1,33 @@
+{{/* card.blueprint-detail-evidence: the approved group: each criterion with its name, Met / Not met / No evidence and the value found
+     (blueprint-detail's evidence.groups.approved). The words are catalog keys with params. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-evidence-approved
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{title}'
+      secondaryText: '{label}'
+      secondaryTextAsTag: true
+      subPrimaryText: '{detail}'
+      color:
+        value: '{color}'
+        map:
+          green: green
+          red: red
+        default: gray
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .evidence.groups.approved.rows // [] }'
+  resourcesRefs:
+    items: []

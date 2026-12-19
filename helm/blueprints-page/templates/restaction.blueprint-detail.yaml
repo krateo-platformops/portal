@@ -577,24 +577,27 @@ spec:
     {{/* KRATEO CERTIFIED (the data contract): `certified: "true"` on the CATALOG ENTRY of the installed version, written at each catalog rebuild only after
          the attestation is verified (absent means not certified; revocation is delisting). A certified blueprint is supported for good: there is no support window. The claim is the catalog's, so everyone who can see the blueprint sees it, whatever they may read of the onboarding records. */}}
     | (((($e.certified // "") | tostring) == "true")) as $certified
-    | (if $certified then [ { title: "Krateo certified", titleKey: "app.blueprints.detail.evidence-krateo", color: "green", label: "Certified", labelKey: "app.blueprints.detail.evidence-krateo-state",
+    | (if $certified then [ { title: "Real install test passed", titleKey: "app.blueprints.detail.evidence-install-test", color: "green", label: "Met", labelKey: "app.blueprints.detail.evidence-met",
                               detail: "Verified by Krateo when the catalog was built.", detailKey: "app.blueprints.detail.evidence-krateo-detail", source: "catalog entry: certified" } ]
        else [] end) as $krateoRows
-    | ($krateoRows + [ { title: "Certification", titleKey: "app.blueprints.detail.evidence-level", color: (if $approvedHere or $certified then "green" else "gray" end),
-           label: (if $certified then "Krateo certified" elif $approvedHere then "Approved here" elif $levelHidden then "Not shown to you" else "Community" end),
-           labelKey: (if $certified then "app.blueprints.detail.evidence-krateo" elif $approvedHere then "app.blueprints.detail.evidence-level-approved" elif $levelHidden then "app.blueprints.detail.evidence-level-hidden" else "app.blueprints.detail.evidence-level-community" end),
-           detail: (if $recState == "none" then "Not onboarded. Onboarding is the path to Approved here." else (($approvedMet | tostring) + " of 3 criteria met.") end),
-           detailKey: (if $recState == "none" then "app.blueprints.detail.evidence-level-none" else "app.blueprints.detail.evidence-level-count" end),
-           detailParams: { met: $approvedMet } } ]
-       + $approvedRows
-       + [
-           ((($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2" and $td == $cd and $cd != "") as $v2
-            | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end),
-                label: (if $v2 then "Follows contract v2" else "Does not follow the contract" end),
-                labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" else "app.blueprints.detail.evidence-contract-not-followed" end),
-                detail: (if $v2 then "Proven for this digest. Separate from certification." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
-                detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
-                source: ("blueprint-rollout: " + $bpName + ".tested-contract") }) ]) as $evidenceRows
+    {{/* The panel is GROUPED as the canvas draws it: a head per badge with its criteria, the blueprint contract apart, the rule under it. Krateo certified is the
+         catalog entry's `certified` (R8: earned by the install test, read from the entry, no support window), so its one criterion is that test; criteria whose data does
+         not exist (a test report link, who owns the repository) are not drawn. */}}
+    | (((($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2" and $td == $cd and $cd != "") as $v2
+         | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end),
+             label: (if $v2 then "Follows contract v2" else "Does not follow the contract" end),
+             labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" else "app.blueprints.detail.evidence-contract-not-followed" end),
+             detail: (if $v2 then "Proven for this digest. Separate from certification." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
+             detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
+             source: ("blueprint-rollout: " + $bpName + ".tested-contract") })) as $contractRow
+    | { krateo: (if $certified then { head: { titleKey: "app.blueprints.detail.evidence-head-krateo", params: { met: 1, total: 1 }, color: "green" }, rows: $krateoRows }
+                 else { head: { titleKey: "app.blueprints.detail.evidence-head-krateo-not", params: {}, color: "gray" }, rows: [] } end),
+        approved: (if $recState == "unreadable" then null
+                   elif $approvedHere then { head: { titleKey: "app.blueprints.detail.evidence-head-approved", params: { met: 3, total: 3 }, color: "green" }, rows: $approvedRows }
+                   elif $levelHidden then { head: { titleKey: "app.blueprints.detail.evidence-level-hidden", params: {}, color: "gray" }, rows: $approvedRows }
+                   else { head: { titleKey: "app.blueprints.detail.evidence-head-approved-not", params: { met: $approvedMet, total: 3 }, color: "gray" }, rows: $approvedRows } end),
+        contract: $contractRow } as $evGroups
+    | ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + [ $contractRow ]) as $evidenceRows
     | {
         askHref: $askHref,
         verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed")),
@@ -678,7 +681,7 @@ spec:
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
-        evidence: { show: (($recState != "unreadable" or $certified) and ($defAlert == null)), rows: (if $recState == "unreadable" then ($krateoRows + [ $evidenceRows[-1] ]) else $evidenceRows end), level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
+        evidence: { show: (($recState != "unreadable" or $certified) and ($defAlert == null)), rows: $evidenceRows, groups: $evGroups, level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
         {{/* The header's second pill: the ONE level this blueprint holds (Krateo certified, else Approved here, else Community), the evidence panel's `level`. Not drawn
              when it cannot be told: the onboarding record or the rollout is refused to the caller (Not shown to you), or the record could not be read. */}}
         badge: (if $certified then { label: "Krateo certified", labelKey: "app.blueprints.detail.evidence-krateo", color: "violet" }
