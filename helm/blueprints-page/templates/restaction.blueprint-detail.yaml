@@ -624,7 +624,7 @@ spec:
                         color: (if any($attention[]; .tone == "failed") then "red" else "orange" end) }) end)),
           ({ title: "Controller", titleKey: "app.blueprints.detail.fact-controller" }
            + (if $ca == null then { text: "Not reported", textKey: "app.blueprints.detail.fact-controller-unreported", detail: "This platform version does not report the controller.", detailKey: "app.blueprints.detail.fact-controller-unreported-detail", color: "gray" }
-              elif $ctrlLost then ({ text: "Not running", textKey: "app.blueprints.detail.fact-controller-down", detail: (($rdy.message // $rdy.reason // "") | .[0:160]), color: "red" } + $podsLine)
+              elif $ctrlLost then ({ text: "Not running", textKey: "app.blueprints.detail.fact-controller-down", color: "red" } + $podsLine)
               elif $ctrlStarting then ({ text: "Starting", textKey: "app.blueprints.detail.fact-controller-starting", color: "orange" } + $podsLine)
               elif $ca.status == "True" then ({ text: "Running", textKey: "app.blueprints.detail.fact-controller-up", color: "green" } + $podsLine)
               elif ($ca.reason // "") == "ScaledToZero" then { text: "Scaled to zero", textKey: "app.blueprints.detail.fact-controller-idle", detail: "Idle by design; it starts when it is needed.", detailKey: "app.blueprints.detail.fact-controller-idle-detail", color: "gray" }

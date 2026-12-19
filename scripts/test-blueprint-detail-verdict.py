@@ -222,8 +222,8 @@ def main():
           (creating['verdict']['state'], creating['verdict']['createBlocked'], jq(reason, creating)), ('installing', True, 'app.blueprints.detail.create-blocked-installing'))
     check('a controller that is rolling out is "Starting", not "Running"', (tile(creating, 'Controller')['text'], tile(creating, 'Controller')['color']), ('Starting', 'orange'))
     check('a controller lost for good (ControllerNotRunning) is "Not running" in red, though ControllerActive is True; the verdict, the tile and Create agree',
-          (tile(lost, 'Controller')['text'], tile(lost, 'Controller')['color'], tile(lost, 'Controller')['detail'], lost['verdict']['type'], lost['verdict']['createBlocked'], lost['verdict']['controllerDown']),
-          ('Not running', 'red', 'ImagePullBackOff', 'danger', True, True))
+          (tile(lost, 'Controller')['text'], tile(lost, 'Controller')['color'], tile(lost, 'Controller').get('detail'), lost['verdict']['type'], lost['verdict']['createBlocked'], lost['verdict']['controllerDown']),
+          ('Not running', 'red', None, 'danger', True, True))  # the full message is the Conditions card's, not repeated in the tile
     # --- a failed definition keeps what a failing blueprint most needs: the Status facts, the Conditions card, and a disabled Create that says why ---
     page_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'page-blueprint-detail')], 'items'), o)]
     right_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-right')], 'items'), o)]
