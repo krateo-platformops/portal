@@ -636,17 +636,31 @@ def check_awaiting():
            [(a['name'], a['detail']) for a in out['awaiting']],
            [('Image pull failing', 'Incident not opened yet'), ('Older provider', ''),
             ('ClickHouse disk below 20% free', 'Metric · opens no incidents'), ('LLM spend over budget', 'Value · opens no incidents')])
-    # A planned maintenance window (alert-provider 0.2.96): the Alert fires and opens none, and says which window; an unknown reason says its own message.
-    mw = alert('in-window', 'Disk pressure', opens=('False', 'MaintenanceWindow', 'suppressed for maintenance: nightly-scale-down'), typ='Logs')
-    mw2 = alert('named', 'Queue depth', opens=('False', 'MaintenanceWindow', 'suppressed for maintenance: later'), typ='Logs')
-    mw2['status']['lastSuppressed'] = {'window': 'earlier', 'at': '2026-11-09T01:00:00Z'}
+    # A planned maintenance window: the CURRENT one is status.suppressedBy (alert-provider 0.2.99), never the condition's message.
+    MSG = 'suppressed for maintenance: from-the-message'
+    def sup(name, display, by=None, msg=MSG):
+        a = alert(name, display, opens=('False', 'MaintenanceWindow', msg), typ='Logs')
+        if by is not None:
+            a['status']['suppressedBy'] = by
+        return a
+    mw = sup('open', 'Disk pressure', {'window': 'nightly-scale-down'})
+    mw2 = sup('until', 'Queue depth', {'window': 'nightly-scale-down', 'until': '2026-12-19T03:00:00Z'})
+    mw2['status']['lastSuppressed'] = {'window': 'a-past-one', 'at': '2026-11-09T01:00:00Z'}
+    mw3 = sup('absent', 'No field', None)
+    mw4 = sup('else', 'Says else', None, msg='the provider says something else')
     odd = alert('odd', 'Odd reason', opens=('False', 'SomethingNew', 'because the provider says so'), typ='Logs')
-    out2 = resolve(responses(incidents={'items': []}, alerts={'items': [mw, mw2, odd]}), {})
+    out2 = resolve(responses(incidents={'items': []}, alerts={'items': [mw, mw2, mw3, mw4, odd]}), {})
     by = {a['name']: a for a in out2['awaiting']}
-    expect(f, 'a maintenance window: the card says so and names the window (a catalog message with its window)',
-           (by['Disk pressure']['detail'], by['Disk pressure']['detailKey'], by['Disk pressure']['detailParams']),
-           ('Suppressed for maintenance: nightly-scale-down', 'app.incidents.awaiting.detail-maintenance', {'window': 'nightly-scale-down'}))
-    expect(f, 'the alert\'s last suppression names the window when it has one', by['Queue depth']['detailParams'], {'window': 'earlier'})
+    expect(f, 'a window still open: names it, no until', (by['Disk pressure']['detail'], by['Disk pressure']['detailKey'], by['Disk pressure']['detailParams']),
+           ('Suppressed for maintenance: nightly-scale-down', 'app.incidents.awaiting.detail-maintenance', {'window': 'nightly-scale-down', 'until': ''}))
+    expect(f, 'a window with until: the until key, the instant as a moment token; lastSuppressed does not name the current window',
+           (by['Queue depth']['detailKey'], by['Queue depth']['detailParams'], by['Queue depth']['detail']),
+           ('app.incidents.awaiting.detail-maintenance-until', {'window': 'nightly-scale-down', 'until': '{moment:2026-12-19T03:00:00Z}'},
+            'Suppressed for maintenance: nightly-scale-down, until {moment:2026-12-19T03:00:00Z}'))
+    expect(f, 'MaintenanceWindow with no suppressedBy invents no window (the message is not parsed)', (by['No field']['detail'], by['No field']['detailKey'], by['No field']['detailParams']),
+           ('Opens no incidents', 'app.incidents.awaiting.detail-no-incidents', {'window': '', 'until': ''}))
+    expect(f, 'a MaintenanceWindow message that says something else is not shown as a window nor parsed', (by['Says else']['detail'], by['Says else']['detailKey']),
+           ('Opens no incidents', 'app.incidents.awaiting.detail-no-incidents'))
     expect(f, 'a reason the chart does not know shows the condition\'s own message, unkeyed', (by['Odd reason']['detail'], 'detailKey' in by['Odd reason']), ('because the provider says so', False))
     prompts = {a['name']: ask(a['askHref'])[1] for a in out['awaiting']}
     expect(f, 'a metric alert\'s prompt says it never opens one', prompts['ClickHouse disk below 20% free'],

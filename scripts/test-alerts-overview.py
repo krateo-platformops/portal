@@ -425,18 +425,33 @@ def check_tile_routes():
 
 def check_maintenance_and_unknown_reasons():
     f = []
-    MW = ('False', 'MaintenanceWindow', 'suppressed for maintenance: nightly-scale-down')
+    # The CURRENT window is status.suppressedBy (alert-provider 0.2.99); the condition's message is never parsed, lastSuppressed is history.
+    MSG = 'suppressed for maintenance: from-the-message'
+    MW = ('False', 'MaintenanceWindow', MSG)
     rows = lambda *al: {r['routeName']: r for r in resolve({'status': 'all'}, alerts=list(al), incidents=[])['rows']}
-    r = rows(alert('in-window', 'ALERT', opens=MW),
-             alert('named-by-last', 'ALERT', opens=('False', 'MaintenanceWindow', 'suppressed for maintenance: later-one'), suppressed={'window': 'earlier-one', 'at': '2026-12-18T01:00:00Z'}),
+    def sup(name, by, msg=MSG):
+        a = alert(name, 'ALERT', opens=('False', 'MaintenanceWindow', msg))
+        if by is not None:
+            a['status']['suppressedBy'] = by
+        return a
+    past = alert('past-only', 'ALERT', opens=MW, suppressed={'window': 'a-past-one', 'at': '2026-12-18T01:00:00Z'})
+    r = rows(sup('in-window', {'window': 'nightly-scale-down'}),
+             sup('with-until', {'window': 'nightly-scale-down', 'until': '2026-12-19T03:00:00Z'}),
+             sup('no-field', None),
+             sup('says-else', None, 'the provider says something else'),
+             past,
              alert('after', 'OK', opens=('True', 'Available'), suppressed={'window': 'nightly-scale-down', 'at': '2026-12-18T01:00:00Z'}),
              alert('odd', 'ALERT', opens=('False', 'SomethingNew', 'because the provider says so')),
              alert('odd-bare', 'ALERT', opens=('False', 'SomethingNew')),
              alert('metric', 'ALERT', typ='Metric', opens=('False', 'AggregatedValue')),
              alert('held', 'ALERT', opens=('False', 'Paused')))
-    expect(f, 'a maintenance window: "No · maintenance: <window>", from the message', (r['in-window']['incidents'], r['in-window']['incidentsKey'], r['in-window']['incidentsParams']),
-           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'message': MW[2]}))
-    expect(f, 'the window is the alert\'s last suppression when it names one', r['named-by-last']['incidentsParams']['window'], 'earlier-one')
+    expect(f, 'a window still open: "No · maintenance: <window>" from suppressedBy.window, no until', (r['in-window']['incidents'], r['in-window']['incidentsKey'], r['in-window']['incidentsParams']),
+           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '', 'message': MSG}))
+    expect(f, 'a window with until: the until key and the instant as a moment token', (r['with-until']['incidentsKey'], r['with-until']['incidentsParams']),
+           ('app.alerts.incidents.no-until', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '{moment:2026-12-19T03:00:00Z}', 'message': MSG}))
+    expect(f, 'MaintenanceWindow with no suppressedBy invents no window: a bare No', (r['no-field']['incidents'], r['no-field']['incidentsParams']['why'], r['no-field']['incidentsParams']['window']), ('No', 'none', ''))
+    expect(f, 'a message that says something else is not parsed either', (r['says-else']['incidents'], r['says-else']['incidentsParams']['window']), ('No', ''))
+    expect(f, 'lastSuppressed is history: it never names the current window', (r['past-only']['incidents'], r['past-only']['incidentsParams']['window']), ('No', ''))
     expect(f, 'after the window the condition is True again: Yes (the old suppression adds no word)', (r['after']['incidents'], r['after']['incidentsKey']), ('Yes', 'app.alerts.incidents.yes'))
     expect(f, 'a reason the chart does not know shows the condition\'s own message, never a bare "No"', (r['odd']['incidents'], r['odd']['incidentsParams']['why'], r['odd']['incidentsParams']['message']),
            ('No · because the provider says so', 'message', 'because the provider says so'))
@@ -447,10 +462,32 @@ def check_maintenance_and_unknown_reasons():
 
 def check_maintenance_on_the_alert_page():
     f = []
-    out = tbi.resolve(CH, 'alert-detail', {'alert': alert('w', 'ALERT', opens=('False', 'MaintenanceWindow', 'suppressed for maintenance: nightly-scale-down'), suppressed={'window': 'nightly-scale-down', 'at': '2026-12-18T01:00:00Z'}),
-                                           'incidents': {'items': []}}, {'name': 'w', 'namespace': 'krateo-system'})
-    blob = repr(out)
-    expect(f, 'the alert page says the maintenance window too, with its key and window', ('No · maintenance: nightly-scale-down' in blob, 'app.alerts.incidents.no' in blob, "'window': 'nightly-scale-down'" in blob), (True, True, True))
+    def page(by, msg='suppressed for maintenance: from-the-message', last=None):
+        a = alert('w', 'ALERT', opens=('False', 'MaintenanceWindow', msg), suppressed=last)
+        if by is not None:
+            a['status']['suppressedBy'] = by
+        return tbi.resolve(CH, 'alert-detail', {'alert': a, 'incidents': {'items': []}}, {'name': 'w', 'namespace': 'krateo-system'})
+    def fact(out):
+        def walk(n):
+            if isinstance(n, dict):
+                if n.get('labelKey') == 'app.alerts.detail.fact-opens-incidents':
+                    yield n
+                for v in n.values():
+                    yield from walk(v)
+            elif isinstance(n, list):
+                for v in n:
+                    yield from walk(v)
+        return next(walk(out), {})
+    o = fact(page({'window': 'nightly-scale-down'}))
+    expect(f, 'the alert page names the open window from suppressedBy, with its key and params', (o.get('value'), o.get('valueKey'), o.get('valueParams')),
+           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '', 'message': 'suppressed for maintenance: from-the-message'}))
+    o = fact(page({'window': 'nightly-scale-down', 'until': '2026-12-19T03:00:00Z'}, last={'window': 'a-past-one', 'at': '2026-12-18T01:00:00Z'}))
+    expect(f, 'with until: the until key and a moment token; lastSuppressed does not name the current window', (o.get('valueKey'), o.get('valueParams', {}).get('until'), o.get('valueParams', {}).get('window')),
+           ('app.alerts.incidents.no-until', '{moment:2026-12-19T03:00:00Z}', 'nightly-scale-down'))
+    o = fact(page(None))
+    expect(f, 'no suppressedBy: no window is invented from the message', (o.get('value'), o.get('valueParams', {}).get('why')), ('No', 'none'))
+    o = fact(page(None, msg='the provider says something else'))
+    expect(f, 'a message that says something else is not parsed', o.get('value'), 'No')
     odd = repr(tbi.resolve(CH, 'alert-detail', {'alert': alert('o', 'ALERT', opens=('False', 'SomethingNew', 'because the provider says so')), 'incidents': {'items': []}}, {'name': 'o', 'namespace': 'krateo-system'}))
     expect(f, 'an unknown reason is the condition\'s message there too', 'No · because the provider says so' in odd, True)
     return f
