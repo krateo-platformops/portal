@@ -142,6 +142,11 @@ rules:
     resources: [jobs]
     resourceNames: [{{ $jobNames | join ", " }}]
     verbs: [get, delete]
+  # the deny-lists are read at every pass (a change while it runs is seen by its last look): that one ConfigMap, read only
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ $role }}-deny]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -309,8 +314,8 @@ spec:
                     "env": dyn([
                       {"name": dyn("ROLE"), "value": dyn("{{ .role }}")},
                       {"name": dyn("JOB"), "value": dyn("{{ .role }}-compute-" + string(variables.free[0]))},
-                      {"name": dyn("DENY_GROUPS"), "valueFrom": dyn({"configMapKeyRef": dyn({"name": dyn("{{ .role }}-deny"), "key": dyn("DENY_GROUPS")})})},
-                      {"name": dyn("DENY_CORE"), "valueFrom": dyn({"configMapKeyRef": dyn({"name": dyn("{{ .role }}-deny"), "key": dyn("DENY_CORE")})})}
+                      {"name": dyn("NAMESPACE"), "value": dyn("{{ .ns }}")},
+                      {"name": dyn("DENY_CM"), "value": dyn("{{ .role }}-deny")}
                     ]),
                     "securityContext": dyn({"allowPrivilegeEscalation": dyn(false), "readOnlyRootFilesystem": dyn(true), "capabilities": dyn({"drop": dyn(["ALL"])})}),
                     "volumeMounts": dyn([

@@ -55,6 +55,18 @@ if args[:2] == ['get', '--raw']:
 elif args[:2] == ['get', 'customresourcedefinitions']:
     log('get-crds')
     print(json.dumps({'items': st['crds']}))
+elif args[:2] == ['get', 'configmap']:
+    key = [a for a in args if a.startswith('-o')]
+    out = args[args.index('-o') + 1] if '-o' in args else (key[0][2:] if key else '')
+    cm = st['cm']
+    if 'resourceVersion' in out:
+        sys.stdout.write(cm['metadata']['resourceVersion'])
+    else:
+        sys.stdout.write(cm['data'][out.split('.data.')[1].rstrip('}')])
+    n = count('cmreads')
+    for ev in st.get('cm_events', []):
+        if ev['after_reads'] == n:
+            cm['data'] = ev['data']; cm['metadata']['resourceVersion'] = str(int(cm['metadata']['resourceVersion']) + 1); st['cm'] = cm; save('state', st)
 elif args[:2] == ['get', 'clusterrole']:
     print(json.dumps(st['role']))
     if st.get('interfere', 0) > 0:      # another writer changes the role right after this read
@@ -69,12 +81,17 @@ elif args[0] == 'replace':
     # the apiserver refuses a write that carries a resourceVersion other than the stored one; with none it writes unconditionally
     if role['metadata'].get('resourceVersion') and role['metadata'].get('resourceVersion') != st['role']['metadata'].get('resourceVersion'):
         log('replace-stale'); sys.stderr.write('Error from server (Conflict): stale\n'); sys.exit(1)
-    role['metadata']['resourceVersion'] = str(int(st['role']['metadata'].get('resourceVersion', '1')) + 1)
-    st['role'] = role; st['writes'] = st.get('writes', 0) + 1
-    log('replace', json.dumps(role.get('rules')))
-    for ev in st.get('events', []):
-        if ev['after_writes'] == st['writes']:
-            st['crds'] = ev['crds']; st['apis'] = ev['apis']; st['group_versions'] = ev['group_versions']
+    same = {k: v for k, v in role.items() if k != 'metadata'} == {k: v for k, v in st['role'].items() if k != 'metadata'} \
+        and (role['metadata'].get('annotations') or {}) == (st['role']['metadata'].get('annotations') or {})
+    if same:
+        log('replace-noop')
+    else:
+        role['metadata']['resourceVersion'] = str(int(st['role']['metadata'].get('resourceVersion', '1')) + 1)
+        st['role'] = role; st['writes'] = st.get('writes', 0) + 1
+        log('replace', json.dumps(role.get('rules')))
+        for ev in st.get('events', []):
+            if ev['after_writes'] == st['writes']:
+                st['crds'] = ev['crds']; st['apis'] = ev['apis']; st['group_versions'] = ev['group_versions']
     save('state', st)
 elif args[0] == 'annotate':
     log('annotate', args[1], args[2], args[3])
@@ -136,9 +153,9 @@ def run(state, deny_groups, deny_core, script=None, role='x-admins-read', initia
             r['rules'] = initial_rules
         if annotations:
             r['metadata']['annotations'] = dict(annotations)
-        json.dump(dict(state, role=r), open(os.path.join(fake, 'state'), 'w'))
-        env = {'PATH': bindir + os.pathsep + os.environ['PATH'], 'FAKE_DIR': fake, 'ROLE': role, 'JOB': 'x-admins-read-compute-0',
-               'WAIT_TRIES': '3', 'DENY_GROUPS': json.dumps(deny_groups), 'DENY_CORE': json.dumps(deny_core)}
+        json.dump(dict(state, role=r, cm={'metadata': {'resourceVersion': '1'}, 'data': {'DENY_GROUPS': json.dumps(deny_groups), 'DENY_CORE': json.dumps(deny_core)}}), open(os.path.join(fake, 'state'), 'w'))
+        env = {'PATH': bindir + os.pathsep + os.environ['PATH'], 'FAKE_DIR': fake, 'ROLE': role, 'NAMESPACE': 'ns', 'DENY_CM': 'deny', 'JOB': 'x-admins-read-compute-0',
+               'WAIT_TRIES': '3'}
         src = script or SCRIPT
         p = subprocess.run(['/bin/sh', src], env=env, capture_output=True, text=True, timeout=timeout)
         final = json.load(open(os.path.join(fake, 'state')))

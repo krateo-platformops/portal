@@ -12,7 +12,7 @@ changed. (A Kyverno CEL policy cannot read discovery, and Kyverno 1.20 no longer
   2. the ClusterRoleBinding targets only Group `admins` and the seeded role; with the deny-list or image unset the chart refuses;
   3. the policy is a GeneratingPolicy on CRD CREATE and UPDATE and nothing else, fills the role for the CRDs that exist when it is
      created (generateExisting), does not put a finished Job back (synchronize off), never blocks a CRD write (a GeneratingPolicy is registered as Ignore and has no failurePolicy field), and starts a Job, under the lowest free of 32 names, only while none is open (not deleted, not finished), whose ServiceAccount is the compute one, in the release namespace; a second policy, selected by a label on ConfigMap <role>-deny (the lists of the values), starts the same Job when the lists change;
-  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/delete on the 32 names a Job may take; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
+  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/delete on the 32 names a Job may take, get on the one deny ConfigMap; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
   5. no legacy kyverno.io/v1 policy and no Kyverno grant to write a ClusterRole;
   6. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
 
@@ -163,6 +163,12 @@ def behaviour(script=None):
     nwrites = len([x for x in log if x.startswith('replace ')])
     if nwrites != 2 or ('new.example.com', 'gadgets') not in cc.granted(rules) or not closes_before_last_look(log):
         f.append(f'a CRD that arrives while the Job computes must be covered (close, look, write again): writes {nwrites}')
+    # a deny-list change while the Job computes is seen by its last look (the ConfigMap is in the fingerprint) and computed again
+    st = fixture()
+    st['cm_events'] = [{'after_reads': 3, 'data': {'DENY_GROUPS': json.dumps(DENIED_GROUPS + ['apps']), 'DENY_CORE': json.dumps(DENY_CORE)}}]
+    rc, out, rules, log = run(st)
+    if rc != 0 or ('apps', 'deployments') in cc.granted(rules) or not closes_before_last_look(log):
+        f.append(f'a deny-list change while the Job computes must be computed again, not lost (rc {rc})')
     # a stale writer is refused and reads again
     st = fixture()
     st['conflicts'] = 2
@@ -275,8 +281,8 @@ def check(docs, name, script_text):
                           ('"/scripts/compute.sh"', 'run the script'), (f'"ROLE"), "value": dyn("{name}")', 'name the role'),
                           (f'"name": dyn("{name}-compute-" + string(variables.free[0]))', 'carry the lowest free name'),
                           (f'"JOB"), "value": dyn("{name}-compute-" + string(variables.free[0]))', 'know its own name (it deletes itself to close)'),
-                          (f'"configMapKeyRef": dyn({{"name": dyn("{name}-deny"), "key": dyn("DENY_GROUPS")', 'read the denied groups from the ConfigMap'),
-                          (f'"configMapKeyRef": dyn({{"name": dyn("{name}-deny"), "key": dyn("DENY_CORE")', 'read the denied core resources from the ConfigMap'),
+                          (f'"DENY_CM"), "value": dyn("{name}-deny")', 'name the ConfigMap with the deny-lists'),
+                          (f'"NAMESPACE"), "value": dyn("{NS}")', 'know its namespace'),
                           ('"terminationGracePeriodSeconds": dyn(120)', 'outlive its Job for the last look'),
                           ('"runAsNonRoot": dyn(true)', 'run unprivileged'), ('"allowPrivilegeEscalation": dyn(false)', 'forbid privilege escalation')):
             if need not in jobx:
@@ -315,8 +321,9 @@ def check(docs, name, script_text):
     if cb is None or cb['roleRef']['name'] != name + '-compute' or [(s['kind'], s['name']) for s in cb['subjects']] != [('ServiceAccount', name + '-compute')]:
         f.append('the compute ClusterRole must be bound to the compute ServiceAccount only')
     jr = pick(docs, 'Role', name + '-compute')
-    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': JOBNAMES, 'verbs': ['get', 'delete']}]:
-        f.append(f'the Job may only get/delete its own 32 Job names (resourceNames), got {(jr or {}).get("rules")}')
+    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': JOBNAMES, 'verbs': ['get', 'delete']},
+                                     {'apiGroups': [''], 'resources': ['configmaps'], 'resourceNames': [name + '-deny'], 'verbs': ['get']}]:
+        f.append(f'the Job may only get/delete its own 32 Job names and get the one deny ConfigMap (resourceNames), got {(jr or {}).get("rules")}')
     ky = pick(docs, 'Role', name + '-kyverno-jobs')
     if ky is None or ky['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'verbs': ['get', 'list', 'create', 'patch']}] or ky['metadata'].get('namespace') != NS:
         f.append(f'Kyverno gets Jobs by a Role in {NS} (get, list, create, patch), got {(ky or {}).get("rules")}')
@@ -420,7 +427,8 @@ def main():
             'a failurePolicy field (refused by the apiserver)': lambda d: get(d, 'GeneratingPolicy')['spec'].update(failurePolicy='Fail'),
             'the Job runs as another ServiceAccount': vsub('job', f'dyn("{NAME}-compute")', 'dyn("default")'),
             'the Job runs as root': vsub('job', '"runAsNonRoot": dyn(true)', '"runAsNonRoot": dyn(false)'),
-            'the Job reads its denied groups from elsewhere': vsub('job', f'"configMapKeyRef": dyn({{"name": dyn("{NAME}-deny"), "key": dyn("DENY_GROUPS")', '"configMapKeyRef": dyn({"name": dyn("other"), "key": dyn("DENY_GROUPS")'),
+            'the Job reads its deny-lists from another ConfigMap': vsub('job', f'"DENY_CM"), "value": dyn("{NAME}-deny")', '"DENY_CM"), "value": dyn("other")'),
+            'the Job may read every ConfigMap': lambda d: get(d, 'Role', NAME + '-compute')['rules'][1].pop('resourceNames'),
             'a denied group is dropped from the deny ConfigMap': lambda d: get(d, 'ConfigMap', NAME + '-deny')['data'].update(DENY_GROUPS='["x.example.com"]'),
             'secrets are not denied': lambda d: get(d, 'ConfigMap', NAME + '-deny')['data'].update(DENY_CORE='[]'),
             'the deny ConfigMap loses its selector label': lambda d: get(d, 'ConfigMap', NAME + '-deny')['metadata']['labels'].clear(),
@@ -482,9 +490,10 @@ def main():
             'a good write keeps the error note': edit(' | del(.metadata.annotations["krateo.io/compute-error"])', ''),
             'the Job does not look again after closing': edit('[ "$after" = "$before" ] && { echo "done"; exit 0; }', 'exit 0'),
             'the write has no resourceVersion (a stale writer wins)': edit('| del(.metadata.managedFields)', '| del(.metadata.managedFields, .metadata.resourceVersion)'),
-            'a refused write is not retried': edit('until write "$rules"; do', 'write "$rules" || exit 1; until true; do'),
+            'a refused write ends the Job (the event is lost)': edit('    continue\n  fi', '    exit 1\n  fi'),
+            'a deny-list change is not in the last look': edit("  kubectl get configmap \"$DENY_CM\" -n \"$NAMESPACE\" -o jsonpath='{.metadata.resourceVersion}'\n", ''),
+            'the deny-lists are read once per Job, not per pass': edit('  DENY_GROUPS=$(kubectl get', '  [ -n "${DENY_GROUPS:-}" ] || DENY_GROUPS=$(kubectl get'),
             'rules are appended to the old ones': edit(".rules = $rules", ".rules = ((.rules // []) + $rules)"),
-            'a current role is written again': edit('if [ "$(printf \'%s\' "$cur" | jq -c \'.rules // []\')" = "$1" ] && ', 'if false && '),
         }
         def one(item):
             label, fn = item
