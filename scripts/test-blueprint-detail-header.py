@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""The blueprint page's header: what the blueprint is, the level it holds, and the actions (canvas "Detail pages", BlueprintDetail).
+
+  subtitle   the first sentence of the catalog entry's description, then "CompositionDefinition in <namespace>"; without a
+             description just the second part (catalog keys beside the literals).
+  pills      the state first, then the ONE level the blueprint holds: Krateo certified (catalog entry certified), else
+             Approved here (3 of 3 onboarding criteria), else Community. Not drawn when the level cannot be told (records refused).
+  actions    Update to <latest> beside Create when the catalog lists a newer version and the caller may patch; never on a
+             failed definition.
+BLUEPRINTS_CHART=<dir> without the change is the failing control. Uses `helm` and `jq`. Exit code = failures.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location('verdict', os.path.join(HERE, 'test-blueprint-detail-verdict.py'))
+v = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(v)
+
+
+def main():
+    docs = v.render(v.CHART)
+    bad = []
+
+    def check(label, got, want):
+        if got != want:
+            bad.append(label)
+            print(f'FAIL {label}:\n  got  {got!r}\n  want {want!r}')
+
+    ra = docs[('RESTAction', 'blueprint-detail')]['spec']['filter']
+    c = v.c
+    healthy = v.HEALTHY
+
+    def run(conds=healthy, entry=None, record=None, rollout=None, versions=('1.3.0',), **extra):
+        entries = [dict({'version': x}, **(entry or {})) if x == '1.3.0' else {'version': x} for x in versions]
+        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': v.cd(conds), 'catalog': {'entries': {'shop': entries}}, 'comps': {'items': []},
+                'rollout': rollout or {}}
+        if record is not None:
+            data['record'] = record
+        data.update(extra)
+        return v.jq(ra, data)
+
+    header = docs[('PageHeader', 'blueprint-detail-page-header')]
+
+    def wd(out, path):
+        e = next(t['expression'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == path).strip()
+        return v.jq(e[2:-1], out)
+
+    # subtitle
+    out = run(entry={'description': 'Managed Postgres on Google Cloud. With a database, a user and backups.'})
+    check('subtitle: the first sentence, then the kind in the namespace', (wd(out, 'subtitle'), wd(out, 'subtitleKey'), wd(out, 'subtitleParams')),
+          ('Managed Postgres on Google Cloud · CompositionDefinition in krateo-system', 'app.blueprints.detail.subtitle', {'description': 'Managed Postgres on Google Cloud', 'namespace': 'krateo-system'}))
+    plain = run()
+    check('subtitle: no description, the second part alone', (wd(plain, 'subtitle'), wd(plain, 'subtitleKey')), ('CompositionDefinition in krateo-system', 'app.blueprints.detail.subtitle-plain'))
+
+    # pills
+    def pills(o):
+        return [(t['label'], t['color'], t.get('labelKey')) for t in wd(o, 'tags')]
+    check('community: the state, then Community', pills(plain), [('Ready', 'green', None), ('Community', 'gray', 'app.blueprints.detail.evidence-level-community')])
+    cert = run(entry={'certified': 'true'})
+    check('certified in the catalog: Krateo certified', pills(cert)[1], ('Krateo certified', 'violet', 'app.blueprints.detail.evidence-krateo'))
+    rec = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {'chart.digest': 'sha256:a', 'chart.by': 'ann', 'validated.digest': 'sha256:a', 'validated.by': 'ann', 'validated.at': '2026-12-05T10:00:00Z', 'approved.by': 'bob', 'approved.digest': 'sha256:a'}}
+    ro = {'shop.last-test': 'Passed;2026-12-05', 'shop.tested-digest': 'sha256:a'}
+    appr = run(record=rec, rollout=ro)
+    check('three criteria met: Approved here', pills(appr)[1], ('Approved here', 'green', 'app.blueprints.detail.evidence-level-approved'))
+    hidden = run(record=rec, recordError=None, rolloutError=[{'code': 403}])
+    check('rollout refused to the caller: no level is claimed', len(pills(hidden)), 1)
+    unread = run(recordError=[{'code': 500, 'message': 'boom'}])
+    check('record unreadable: no level is claimed', len(pills(unread)), 1)
+
+    # actions
+    flex = docs[('Flex', 'blueprint-detail-actions')]
+    items = next(t['expression'] for t in flex['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip()[2:-1]
+
+    def mounted(o):
+        return [i['resourceRefId'] for i in v.jq(items, o)]
+    upd = run(versions=('1.3.0', '1.4.0'), mayPatch={'allowed': True, 'evaluated': True})
+    check('newer version: Update sits beside Create', mounted(upd), ['blueprint-detail-ask-agentiko', 'blueprint-detail-update-latest', 'blueprint-detail-create', 'blueprint-detail-more'])
+    check('no newer version: no Update', 'blueprint-detail-update-latest' in mounted(plain), False)
+    denied = run(versions=('1.3.0', '1.4.0'), mayPatch={'allowed': False, 'evaluated': True})
+    check('a caller who may not patch gets no Update', 'blueprint-detail-update-latest' in mounted(denied), False)
+    failed = run([c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')], versions=('1.3.0', '1.4.0'))
+    check('a failed definition: no Update', 'blueprint-detail-update-latest' in mounted(failed), False)
+
+    print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
+    return len(bad)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

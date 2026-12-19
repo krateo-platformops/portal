@@ -666,6 +666,14 @@ spec:
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
         evidence: { show: (($recState != "unreadable" or $certified) and ($defAlert == null)), rows: (if $recState == "unreadable" then ($krateoRows + [ $evidenceRows[-1] ]) else $evidenceRows end), level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
+        {{/* The header's second pill: the ONE level this blueprint holds (Krateo certified, else Approved here, else Community), the evidence panel's `level`. Not drawn
+             when it cannot be told: the onboarding record or the rollout is refused to the caller (Not shown to you), or the record could not be read. */}}
+        badge: (if $certified then { label: "Krateo certified", labelKey: "app.blueprints.detail.evidence-krateo", color: "violet" }
+                elif $approvedHere then { label: "Approved here", labelKey: "app.blueprints.detail.evidence-level-approved", color: "green" }
+                elif $levelHidden or $recState == "unreadable" then null
+                else { label: "Community", labelKey: "app.blueprints.detail.evidence-level-community", color: "gray" } end),
+        {{/* The first sentence of the catalog entry's description: what the blueprint is, for the header's subtitle. "" when the entry declares none. */}}
+        blurb: (($e.description // "") | tostring | split("\n") | (.[0] // "") | (capture("^(?<s>.*?[.!?])(\\s|$)") | .s) // . | rtrimstr(".") | .[0:140]),
         digest: (if $cd != "" then $cd else "" end),
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
         rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if ((.compsError // null) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
