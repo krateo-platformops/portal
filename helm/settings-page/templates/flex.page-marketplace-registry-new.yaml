@@ -13,13 +13,11 @@ spec:
   widgetData:
     allowedResources:
       - pageheaders
-      - paragraphs
       - forms
     vertical: true
     gap: middle
     items:
       - resourceRefId: marketplace-registry-new-page-header
-      - resourceRefId: marketplace-registry-oci-note
       - resourceRefId: marketplace-registry-test-form
   resourcesRefs:
     items:
@@ -28,12 +26,6 @@ spec:
         name: marketplace-registry-new-page-header
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
-        verb: GET
-      - id: marketplace-registry-oci-note
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-registry-oci-note
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
         verb: GET
       - id: marketplace-registry-test-form
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -55,22 +47,6 @@ spec:
     titleKey: app.settings.registries.add-title
     subtitle: A Helm repository whose blueprints should appear in the Marketplace. You test it first, and save it from the test result.
     subtitleKey: app.settings.registries.add-subtitle
-  resourcesRefs:
-    items: []
----
-{{/* What an address may be: a Helm repository (index.yaml over http or https). An OCI registry (oci://) has no index to read. */}}
-kind: Paragraph
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: marketplace-registry-oci-note
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  widgetData:
-    text: "Only Helm repositories that serve an index.yaml over http or https can be added. OCI registries (oci://) are not supported yet."
-    textKey: app.settings.registries.add-oci-note
-    type: secondary
   resourcesRefs:
     items: []
 ---
@@ -108,9 +84,13 @@ spec:
           - value: helm
             label: Helm repository
             labelKey: app.settings.registries.type-helm-repository
+            description: Serves an index.yaml over http or https, so its blueprints can be listed.
+            descriptionKey: app.settings.registries.type-helm-description
           - value: oci
             label: OCI registry (cannot be listed)
             labelKey: app.settings.registries.type-oci
+            description: Has no index to read.
+            descriptionKey: app.settings.registries.type-oci-description
             disabled: true
             disabledReason: An OCI registry has no index, so it cannot be browsed. An OCI blueprint can still be installed by its exact address from the Blueprint Builder.
             disabledReasonKey: app.settings.registries.type-oci-reason

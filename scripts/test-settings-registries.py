@@ -283,6 +283,9 @@ def check_add_form_writes_the_probe_it_was_given():
     expect(f, 'the Type choice offers OCI greyed with a reason; no override writes a type',
            (opts['name'], [(o['value'], o.get('disabled', False), bool(o.get('disabledReasonKey'))) for o in opts['options']], any('type' in o['name'] for o in act['payloadToOverride'])),
            ('registry.type', [('helm', False, False), ('oci', True, True)], False))
+    expect(f, 'every Type option says what it means (radio cards), and the old OCI paragraph is gone',
+           ([bool(o.get('descriptionKey')) for o in opts['options']], [w for w in CHART.get('Flex', 'page-marketplace-registry-new')['spec']['resourcesRefs']['items'] if 'oci-note' in w['id']]),
+           ([True, True], []))
     return f
 
 

@@ -390,7 +390,9 @@
       "actions.rest[0].successMessage": "app.settings.registries.test-started",
       "buttonConfig.primary.label": "app.settings.registries.test-submit",
       "buttonConfig.secondary.label": "app.settings.registries.cancel",
+      "optionLabels[0].options[0].description": "app.settings.registries.type-helm-description",
       "optionLabels[0].options[0].label": "app.settings.registries.type-helm-repository",
+      "optionLabels[0].options[1].description": "app.settings.registries.type-oci-description",
       "optionLabels[0].options[1].disabledReason": "app.settings.registries.type-oci-reason",
       "optionLabels[0].options[1].label": "app.settings.registries.type-oci",
       "schema.properties.name.description": "app.settings.registries.field-name-description",
@@ -556,9 +558,6 @@
     },
     "Paragraph/access-detail-title": {
       "text": "app.settings.access.title"
-    },
-    "Paragraph/marketplace-registry-oci-note": {
-      "text": "app.settings.registries.add-oci-note"
     },
     "Paragraph/registry-test-listed": {
       "text": []
