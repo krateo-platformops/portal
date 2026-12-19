@@ -50,6 +50,12 @@ def checks(chart):
     expect('prereqs', [(p['name'], p['range'], p['why']) for p in out['prerequisites']], [('x', '>= 1 · not found here', 'because')])
     expect('versions', [(v['version'], v['label']) for v in out['versionRows']], [('1.4.0', 'Latest in this registry'), ('1.3.0', 'Installed here')])
     expect('installed version not listed is still shown', [v['version'] for v in detail(chart, ['1.4.0'], [cd('1.2.0')], [])['versionRows']], ['1.4.0', '1.2.0'])
+    expect('header badges: certified from the entry, approved only with the onboarding evidence, neither is community',
+           [(detail(chart, ['1.4.0'], [], [], certified=c)['certified'], detail(chart, ['1.4.0'], [cd('1.4.0')], [], certified=c)['approved']) for c in (True, False)], [(True, False), (False, False)])
+    nk = lambda vs, cds: (lambda o: (o['versionsNote'], o['versionsNoteParams']['version']))(detail(chart, vs, cds, []))
+    expect('versions note: the installed version the index no longer lists is explained', nk(['1.4.0'], [cd('1.2.0')]), ('unlisted', '1.2.0'))
+    expect('versions note: an index that lists a single version says so', nk(['1.1.2'], []), ('single', ''))
+    expect('versions note: nothing to say when the index lists several', nk(['1.4.0', '1.3.0'], [cd('1.3.0')]), ('', ''))
     up = detail(chart, ['1.3.0'], [cd()], [])
     expect('no update when current', up['updateTo'], '')
     expect('installed, no compositions', up['compositionsState'], 'empty')

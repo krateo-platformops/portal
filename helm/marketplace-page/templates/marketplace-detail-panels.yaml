@@ -352,14 +352,50 @@ spec:
     titleKey: app.marketplace.detail.versions-title
     items:
       - resourceRefId: list-marketplace-detail-versions
+  {{/* The note under the list only when the registry's index says something the list does not: it lists one version, or the installed version is no longer listed. */}}
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "list-marketplace-detail-versions" } ] + (if (.versionsNote // "") != "" then [ { resourceRefId: "paragraph-marketplace-detail-versions-note" } ] else [] end) }'
   resourcesRefs:
     items:
+      - id: paragraph-marketplace-detail-versions-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-versions-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: list-marketplace-detail-versions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-marketplace-detail-versions
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-versions-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ { "unlisted": "app.marketplace.detail.versions-note-installed-unlisted", "single": "app.marketplace.detail.versions-note-single" }[.versionsNote // ""] // "" }'
+    - forPath: textParams
+      expression: '${ .versionsNoteParams // {} }'
+  resourcesRefs:
+    items: []
 ---
 {{/* The versions the registry lists, newest first; the installed one is added when the registry no longer lists it. */}}
 kind: Listy

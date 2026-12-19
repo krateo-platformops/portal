@@ -60,6 +60,10 @@ spec:
       {{/* with a category tag was 48 px and one without 32 px, and the rows did not line up. */}}
       subPrimaryText: 'v{version}'
       {{/* The footer names the type in words, Blueprint or Operator, which only the tint told. */}}
+      {{/* The installed version and, when the catalog has a newer one, the update on offer: "Installed here 1.3.0 · update 1.4.0" (frontend 1.8.225 cardInstalled). */}}
+      cardInstalled:
+        version: '{installedVersion}'
+        latest: '{version}'
       subSecondaryText: '{certLabel}'
       subSecondaryTextKeyField: certKey
       {{/* The category tag: the one rule the glyph, the chips and the detail page use */}}
@@ -131,6 +135,6 @@ spec:
           path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

@@ -254,7 +254,7 @@ spec:
                                   active: ($k == $needSel), route: linkWith($params; "category"; $k)})
               | map(select(.count > 0 or .active)) ) as $chips
           | if ($chips | length) == 0 then []
-            else [ {key: "all", label: "Any", labelKey: "app.marketplace.grid.any", active: ($needSel == "" or $needSel == "all"), route: linkWith($params; "category"; "")} ] + $chips end ),
+            else [ {key: "all", label: "All", labelKey: "app.marketplace.grid.any", count: ($base | length), active: ($needSel == "" or $needSel == "all"), route: linkWith($params; "category"; "")} ] + $chips end ),
         # The INCLUDE COMMUNITY toggle, one chip: solid when on. Shown only when some outcome is a community one.
         communityToggle: (if $communityTotal == 0 then [] else [ { key: "community", label: "Include community", labelKey: "app.marketplace.grid.include-community", active: $community,
                            route: linkWith($params; "community"; (if $community then "" else "1" end)) } ] end),
