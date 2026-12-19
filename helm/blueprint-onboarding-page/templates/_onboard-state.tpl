@@ -187,6 +187,44 @@
       continueOnError: true
       errorKey: sbxPodError
 {{- end }}
+{{/* THE INPUTS A CHART LEAVES TO THE PERSON WHO INSTALLS IT. A chart whose values.schema.json requires a value it gives no default for (a repository name, a tenant) is correct: that value is typed at create time. The
+     Validate step looks at what the chart is for (it is fetchable, it renders, its schema is valid), so it renders with a type-correct stand-in for each such input and SAYS so (`validation.placeholders`).
+     A stand-in is only ever made for a REQUIRED property that neither the chart's default values nor its sandbox-values.yaml gives: it is the schema's own `default`, `const`, first `enum`, first `examples`
+     entry, or the type's plain value (the string "placeholder", the number's minimum or 0, false, [] or {} with its own required properties filled the same way). A `$ref` into the schema's own `#/` is followed.
+     Nothing here names a chart or a property; the helpers carry no single quote and no comment, so they can sit in a YAML block. The same text is included by the stage that renders and by the filter that reports. */}}
+{{- define "blueprint-onboarding.placeholderDefs" -}}
+def phRef($root): if type == "object" and has("$ref") and ((."$ref" | type) == "string") and (."$ref" | startswith("#/")) then (. as $s | ((try ($root | getpath($s."$ref"[2:] | split("/"))) catch {}) | if type == "object" then . else {} end) + ($s | del(."$ref"))) else . end;
+def phType: (.type // (if (.properties // null) != null then "object" elif (.items // null) != null then "array" else "string" end)) | if type == "array" then ([ .[] | select(. != "null") ] | first // "null") else . end;
+def phValue($root; $d): phRef($root) as $s | if ($s | type) != "object" or $d > 6 then null
+  elif ($s | has("default")) then $s.default
+  elif ($s | has("const")) then $s.const
+  elif (($s.enum // []) | type) == "array" and (($s.enum // []) | length) > 0 then $s.enum[0]
+  elif (($s.examples // []) | type) == "array" and (($s.examples // []) | length) > 0 then $s.examples[0]
+  else ($s | phType) as $t
+    | if $t == "object" then (($s.properties // {}) as $pr | reduce (($s.required // []) | if type == "array" then .[] else empty end) as $k ({}; . + { ($k): (($pr[$k] // {}) | phValue($root; $d + 1)) }))
+      elif $t == "array" then (($s.minItems // 0) as $n | if $n > 0 then [ range(0; $n) | ($s.items // {}) | phValue($root; $d + 1) ] else [] end)
+      elif $t == "integer" then ($s.minimum // (if ($s | has("exclusiveMinimum")) then ($s.exclusiveMinimum + 1) else 0 end) | floor)
+      elif $t == "number" then ($s.minimum // (if ($s | has("exclusiveMinimum")) then ($s.exclusiveMinimum + 1) else 0 end))
+      elif $t == "boolean" then false
+      elif $t == "null" then null
+      else ("placeholder" | . + ("x" * ((($s.minLength // 0) - length) | if . > 0 then . else 0 end))) end end;
+def phSays: (has("default") or has("const") or ((.enum // []) | type == "array" and length > 0) or ((.examples // []) | type == "array" and length > 0));
+def phNeeds($root; $sch; $v; $p; $d): ($sch | phRef($root)) as $s
+  | if ($s | type) != "object" or $d > 6 or ($v | type) != "object" then []
+    else (($s.properties // {}) | if type == "object" then . else {} end) as $pr
+      | (($s.required // []) | if type == "array" then [ .[] | strings ] else [] end) as $req
+      | [ ($pr | keys[]) as $k
+          | (($pr[$k] // {}) | phRef($root)) as $ks
+          | if ($v | has($k)) and $v[$k] != null then phNeeds($root; $pr[$k]; $v[$k]; $p + [$k]; $d + 1)
+            elif ($req | index($k)) != null then
+              (if ($ks | type) == "object" and ($ks | phSays | not) and (($ks | phType) == "string") and (($ks.pattern // null) | type) == "string" then [ { path: ($p + [$k]), pattern: $ks.pattern } ]
+               else (phNeeds($root; $ks; {}; $p + [$k]; $d + 1)) as $kids | if ($kids | length) > 0 then $kids else [ { path: ($p + [$k]), value: ($ks | phValue($root; $d + 1)) } ] end end)
+            else [] end ] | add // [] end;
+def phNeedsOf($i; $sb): ($i.valuesSchema // null) as $sc | if ($sc | type) != "object" then [] else ((((($i.values // {}) | if type == "object" then . else {} end)) * $sb) as $eff | phNeeds($sc; $sc; $eff; []; 0)) end;
+def phStandIns($i; $sb): [ phNeedsOf($i; $sb)[] | select(has("pattern") | not) ];
+def phMissing($i; $sb): [ phNeedsOf($i; $sb)[] | select(has("pattern")) ];
+def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.path; $x.value))) * $sb;
+{{- end }}
 {{- define "blueprint-onboarding.onboardRenderStages" }}
     {{/* The chart is looked at only when it was typed, is an OCI reference and no record exists. */}}
     {{/* A HELM-REPO CHART is resolved by the render service like an OCI one, and pinned by the sha256 of its .tgz archive the service answers as
@@ -232,10 +270,13 @@
       dependsOn:
         name: validateInspect
         iterator: >-
+          {{- include "blueprint-onboarding.placeholderDefs" . | nindent 10 }}
           [ . as $d | ($d.validateInspect // {}) as $i
             | select((($i.sandboxValuesStatus // "") | IN("present", "none")) and (($d.validateInspect.error // "") == ""))
             | ($d.record.data // {}) as $r
-            | { url: $r["chart.url"], version: $r["chart.version"], values: ($i.sandboxValues // {}) } ]
+            | (($i.sandboxValues // {}) | if type == "object" then . else {} end) as $sb
+            | select((phMissing($i; $sb) | length) == 0)
+            | { url: $r["chart.url"], version: $r["chart.version"], values: phValuesOf($i; $sb) } ]
       endpointRef:
         name: blueprint-render-endpoint
         namespace: {{ .Release.Namespace }}
@@ -249,6 +290,7 @@
 {{- end }}
 {{- define "blueprint-onboarding.onboardStateFilter" }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "blueprint-onboarding.placeholderDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
     {{/* STEP 3, THE GLOSS: one plain line per reason the mockup draws (the approved mockup's S6 to S8), keyed by the code or its fixed prefix. A code it does not draw has NO gloss: the
@@ -261,6 +303,7 @@
       elif $t == "install:helm-failed" then "gloss-helm-failed"
       elif ($t | startswith("install:not-ready:")) then "gloss-not-ready"
       elif $t == "preflight:digest-moved" then "gloss-digest-moved"
+      elif ($t | startswith("preflight:sandbox-values:")) then "gloss-sandbox-values"
       elif $t == "runner-failed" then "gloss-runner-failed"
       elif $t == "reason-malformed" then "gloss-reason-malformed"
       elif $t == "verdict-unavailable" then "gloss-verdict-unavailable"
@@ -272,6 +315,7 @@
       elif $t == "install:helm-failed" then "The blueprint could not be installed in the sandbox."
       elif ($t | startswith("install:not-ready:")) then "The blueprint was installed in the sandbox, but a workload did not become ready."
       elif $t == "preflight:digest-moved" then "The run stopped before installing: the chart at this version no longer matches the validated digest."
+      elif ($t | startswith("preflight:sandbox-values:")) then "The run stopped before installing: the chart's values, with its sandbox-values.yaml, are not accepted. If the chart requires inputs it gives no value for, Validate lists them: give them in sandbox-values.yaml and register the new version."
       elif $t == "runner-failed" then "The sandbox runner itself failed, so the blueprint was not tested."
       elif $t == "reason-malformed" then "The run failed, but the reason it recorded could not be read."
       elif $t == "verdict-unavailable" then "The blueprint installed, but the run could not get a verdict."
@@ -305,6 +349,11 @@
       | if $is then "approver" elif $forb or ($ap | length) > 0 then "other" else "unknown" end;
     {{/* A step that did not answer says its CLASS (portal.readFailureDefs), never the message: a transport error carries the whole request. */}}
     def failedSay($e; $what): ($e | errCause) as $c | if $c == "" then "" else $what + " did not answer (" + $c + ")" end;
+    {{/* THE RENDER SERVICE'S OWN WORDS. The three render stages call only that service, and it refuses a request it will not answer with a 4xx whose body is its own sentence (`{"error": "..."}`: a bad body, a bad release
+         name), which snowplow leaves under the errorKey. That sentence is the service's answer, not a transport error: it carries no request, address or query, so the page shows it. A 401, a 403, a 404, a 408 and a 429 are
+         about the caller or the path, and a 5xx or a transport string can carry the request (test-no-raw-error-text.py): those stay a class, as before. */}}
+    def serviceSay($e): ([ $e | if type == "array" then .[] else . end | select(type == "object") | select((((.code // 0) | tonumber? // 0)) as $c | $c >= 400 and $c < 500 and ([401, 403, 404, 408, 429] | index($c)) == null) | (.message // .error // "") | strings | select(. != "") ] | unique | join("; "));
+    def failedSayService($e; $what): serviceSay($e) as $m | if $m != "" then $m else failedSay($e; $what) end;
     {{/* THE CONTRACT OPT-IN as text, one wording for the Register card and the Approve facts. */}}
     def contractText($v): if $v == "v2" then "Opted in to v2" elif $v == "" then "Not opted in" else "Not opted in · the record says \"" + $v + "\"" end;
     {{/* The same states as message keys (a message for the person, no field names): [key, params]. */}}
@@ -367,7 +416,7 @@
     | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
     | ((.resolve // null) | if type == "object" then . else {} end) as $r
     | (($r.error // "") | str) as $svcErr
-    | (if $svcErr != "" then $svcErr else failedSay(.resolveError; "The chart service") end) as $err
+    | (if $svcErr != "" then $svcErr else failedSayService(.resolveError; "The chart service") end) as $err
     | (if $isRepo then (($r.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($r.digest // "") | str) end) as $digest
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
     | ((($r.metadata // {}).annotations // {}) | if type == "object" then . else {} end) as $ann
@@ -387,10 +436,10 @@
     | (($rec.data // {}) as $rd
        | ((.validate // null) | if type == "object" then . else {} end) as $v
        | (($v.error // "") | str) as $vsvc
-       | (if $vsvc != "" then $vsvc else failedSay(.validateError; "The chart service") end) as $verr0
+       | (if $vsvc != "" then $vsvc else failedSayService(.validateError; "The chart service") end) as $verr0
        | ((.validateInspect // null) | if type == "object" then . else {} end) as $vi
        | (($vi.error // "") | str) as $isvc
-       | (if $isvc != "" then $isvc else failedSay(.validateInspectError; "The chart service") end) as $ierr
+       | (if $isvc != "" then $isvc else failedSayService(.validateInspectError; "The chart service") end) as $ierr
        | (($vi.sandboxValuesStatus // "") | str) as $sbxStatus
        | (if $sbxStatus | IN("oversize", "not-yaml", "not-a-map") then "sandbox-values.yaml: " + $sbxStatus + (if (($vi.sandboxValuesDetail // "") | str) != "" then " (" + (($vi.sandboxValuesDetail // "") | str) + ")" else "" end) else "" end) as $sbxRefusal
        | (if $ierr != "" then $ierr elif $sbxRefusal != "" then $sbxRefusal else $verr0 end) as $verr
@@ -398,11 +447,16 @@
        | (if $rrepo then (($v.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($v.digest // "") | str) end) as $vdig
        | ((($rd["chart.digest"] // $rd["chart.archiveDigest"] // "")) | str) as $pinned
        | ($verr | test("don't meet the specifications of the schema"; "i")) as $schemaErr
-       | (if $sbxRefusal != "" then $sbxStatus elif $schemaErr and $sbxStatus == "none" then "needed" else "" end) as $sbxProblem
+       | (($sbxStatus | IN("present", "none")) and $isvc == "" and $ierr == "") as $inspected
+       | (($vi.sandboxValues // {}) | if type == "object" then . else {} end) as $sbv
+       | (if $inspected then [ phMissing($vi; $sbv)[] | "/" + (.path | map(tostring) | join("/")) + " [" + .pattern + "]" ] else [] end) as $missingText
+       | (if $inspected and ($v | length) > 0 and $verr == "" then [ phStandIns($vi; $sbv)[] | "/" + (.path | map(tostring) | join("/")) ] else [] end) as $giveText
+       | (if $sbxRefusal != "" then $sbxStatus elif ($missingText | length) > 0 and $verr == "" then "needs-values" elif $schemaErr and $sbxStatus == "none" then "needed" elif ($giveText | length) > 0 then "give-values" else "" end) as $sbxProblem
        | ([ $verr | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("- at ")) | ltrimstr("- ") ]) as $schemaLines
        | {
            state: (if ($rd["validated.digest"] // "") != "" and ($rd["validated.digest"] // "") == $pinned then "validated"
                    elif $verr != "" then "invalid"
+                   elif $sbxProblem == "needs-values" then "needs"
                    elif $vdig == "" then "pending"
                    elif $vdig != $pinned then "moved"
                    else "valid" end),
@@ -412,7 +466,9 @@
            checks: ([ { check: "Digest pin", checkKey: "app.blueprint-onboarding.validate.check-digest-pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
                      { check: "Chart renders", checkKey: "app.blueprint-onboarding.validate.check-chart-renders", result: (if $verr == "" and $vdig != "" and $vdig == $pinned then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
                      { check: "Values match values.schema.json", checkKey: "app.blueprint-onboarding.validate.check-values-match-schema", result: (if $verr == "" and $vdig != "" and $vdig == $pinned then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ] | map(vres)),
-           sandbox: { status: $sbxStatus, problem: $sbxProblem, detail: (($vi.sandboxValuesDetail // "") | str) },
+           placeholders: (if $inspected and ($v | length) > 0 then [ phStandIns($vi; $sbv)[] | "/" + (.path | map(tostring) | join("/")) ] else [] end),
+           missing: (if $inspected then [ phMissing($vi; $sbv)[] | { path: ("/" + (.path | map(tostring) | join("/"))), pattern: .pattern } ] else [] end),
+           sandbox: { status: $sbxStatus, problem: $sbxProblem, detail: (if $sbxProblem == "needs-values" then ($missingText | join(", ")) elif $sbxProblem == "give-values" then ($giveText | join(", ")) else (($vi.sandboxValuesDetail // "") | str) end) },
            objects: (($v.objects // []) | length),
            digest: $vdig,
            pinned: $pinned,
