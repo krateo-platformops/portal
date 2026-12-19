@@ -7,8 +7,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    text: Changing this is done by the installer and restarts the sign-in service, so it is not editable here.
-    textKey: app.settings.signin.note
+    text: Set by the installer. Changing any of these restarts the sign-in service, so they are read-only here.
+    textKey: app.settings.install.panel-description
     type: secondary
   resourcesRefs:
     items: []

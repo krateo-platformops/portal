@@ -1202,7 +1202,8 @@ def check_marketplace_detail_resolves_without_a_name(chart):
                  'compdefs': {'items': [{'metadata': {'name': 'my-bp', 'namespace': NS}, 'spec': {'chart': {'version': '0.1.0', 'url': 'oci://ghcr.io/krateo-blueprints/charts/my-bp'}}}]}}
     widgets = [('Button', 'marketplace-detail-action'), ('Descriptions', 'descriptions-marketplace-detail-about'),
                ('PageHeader', 'blueprint-install-page-header'), ('PageHeader', 'marketplace-detail-page-header'),
-               ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-links')]
+               ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-installed'),
+               ('Listy', 'list-marketplace-detail-versions'), ('Listy', 'list-marketplace-detail-compositions'), ('Button', 'marketplace-detail-update')]
     for label, extras in (('no name (prewarm)', {}), ('named', {'name': 'my-bp'})):
         out = resolve(chart, 'marketplace-detail', responses, extras)
         for kind, name in widgets:

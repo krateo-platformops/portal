@@ -1,0 +1,24 @@
+{{/* Under the compositions table: "3 of 11 shown. At most 100 are listed." The cap is the RESTAction's (`compositions` is cut at 100),
+     so the card says it instead of letting a long list look complete. The numbers are parameters of the catalog message, so the Italian text has them too.
+     Drawn only when there is something listed. */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-compositions-caption
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    markdown: Some of the compositions on this cluster are listed. At most 100 are shown.
+    markdownKey: app.clusters.detail.compositions-caption
+    tone: secondary
+  widgetDataTemplate:
+    - forPath: markdownParams
+      expression: '${ .compositionsCaption // { shown: 0, total: 0, max: 100 } }'
+  resourcesRefs:
+    items: []

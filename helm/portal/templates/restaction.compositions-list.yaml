@@ -45,7 +45,7 @@ spec:
       group: core.krateo.io
       resource: compositiondefinitions
       namespaceFrom: .metadata.namespace
-    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
+    filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), plural: (.status.resource // \"\")}]"
     continueOnError: true
     errorKey: cdsError
   {{/* `targets`: the KubernetesTargets the CALLER may list (a namespaced Role on kubernetestargets in the */}}
@@ -152,7 +152,7 @@ spec:
      | (.namespace // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
     | . as $in
-    | ["projects", "scope", "status", "kind", "cluster", "q", "view"] as $keys
+    | ["projects", "scope", "status", "kind", "cluster", "q", "view", "sort", "order"] as $keys
     {{/* THE STATE IS THE PAGE'S FILTER (the /incidents dashboard's layout, mockup A4). ?status= takes
          one state or several (healthy, failed, degraded, drift, pending, unknown, paused, any
          case), `attention` (NotReady, Degraded, Drift: compositionNeedsAttention, never
@@ -195,13 +195,20 @@ spec:
          exactly as before. A status that is not a current reading (statusUntrusted) reads Unknown. */}}
     def lst: if type == "array" then . else [] end;
     ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
-    | ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
+    | ((.cds | lst) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $cdPlural
+    | def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
+        | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
+            apiVersion: (.av // ""), resource: $pl,
+            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not)),
+            canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false)),
+            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "") };
+    ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
         | if $t == null then { cluster: "", ownerKnown: ((.cd // "") != "" and (.cdNs // "") != ""), clusterHub: false, clusterConn: "", clusterDown: false }
           elif $t == "" then { cluster: "This platform", ownerKnown: true, clusterHub: true, clusterConn: "", clusterDown: false }
           else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
-            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
+            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down"), clusterHref: ("/clusters/" + (.cdNs // "") + "/" + $t) } end;
       def placeNoted: . as $r | placementNote($r.placement; $r.cluster) as $n
         | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
@@ -235,11 +242,21 @@ spec:
       def why: if .railState == "unknown" then (.rail.reason // "")
         else ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {}) as $k
           | (($k.message // "") | tostring) as $msg
-          | if $msg != "" then $msg elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
+          | if $msg != "" then $msg elif (($k.reason // "") | IN("ReconcilePaused", "ReconcileGracefullyPaused")) then "Paused by an administrator" elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
     ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
-    | ($base | map(select(inState($statusSel)))) as $filtered
+    {{/* THE TABLE'S SERVER-SIDE ORDER (CMP-5, frontend FE-C2): ?sort=<status|created>&order=<asc|desc>, the column's sortKey. It orders the WHOLE filtered set before the
+         page is sliced, so the order holds across every page, not inside the one on screen. Status sorts in the triage order (NotReady first, Ready last), then by name;
+         created sorts by creation time. A key or direction this page does not know is ignored: the list keeps its order. The cards keep the triage order. */}}
+    | ((($in.sort // "") | tostring | ascii_downcase)) as $sortKey
+    | ((($in.order // "") | tostring | ascii_downcase)) as $sortDir
+    | (($sortKey == "status" or $sortKey == "created") and ($sortDir == "asc" or $sortDir == "desc")) as $sortOn
+    | ($base | map(select(inState($statusSel)))
+       | if $sortOn then
+           (if $sortKey == "status" then sort_by(((.railState as $r | ($order | index($r)) // 9)), .name) else sort_by(.ts // "", .name) end)
+           | (if $sortDir == "desc" then reverse else . end)
+         else . end) as $filtered
     | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
     | ($order | map({ key: ., value: (. as $s | $base | map(select(.railState == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.railState | compositionNeedsAttention)) | length), all: ($base | length) }) as $stateCounts
@@ -305,7 +322,9 @@ spec:
     | (([ $base | group_by(.kind)[] | { kind: .[0].kind, count: length, attention: (map(select(.railState | compositionNeedsAttention)) | length), paused: (map(select(.railState == "paused")) | length) } ] | sort_by(-.count, .kind)) as $kinds
        | ($kinds | .[0].count // 1) as $max
        | [ $kinds[0:8][] | { name: .kind,
-                             count: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             label: ((.count | tostring) + (if .attention > 0 then " · " + (.attention | tostring) + " need attention" else "" end) + (if .paused > 0 then " · " + (.paused | tostring) + " paused" else "" end)),
+                             labelKey: "app.compositions.by-kind.count",
+                             labelParams: { total: .count, attention: .attention, paused: .paused },
                              percent: (.count * 100 / $max | floor),
                              tone: (if .attention > 0 then "bad" else "ok" end),
                              href: fx_href("/compositions"; fx_set(fx_set($p; "kind"; .kind); "status"; "all")) } ]) as $byKind
@@ -324,7 +343,8 @@ spec:
           pendingPercent: (if $assessable > 0 then ($pending * 100 / $assessable | floor) else 0 end)
         },
         conditionCoverage: (([ $all[].conditions[]?.type ] | unique) as $types | [ $types[] | . as $t | ($all | map(select($t != "Ready" or .assessable))) as $l | ([ $l[] | select(any(.conditions[]?; .type == $t and .status == "True")) ] | length) as $tc | ([ $l[] | select(any(.conditions[]?; .type == $t)) ] | length) as $n | { type: $t, percent: (if $n > 0 then ($tc * 100 / $n | floor) else 0 end), label: (($tc | tostring) + "/" + ($n | tostring)), route: (if $t == "Ready" then "/compositions?status=failed" else "" end), note: (if $t == "Ready" and $na > 0 then ("+ " + ($na | tostring) + " not assessable (no readiness signal)") else "" end) } ]),
-        filtered: $filtered,
+        filtered: ($filtered | map(. + rowTarget)),
+        sort: (if $sortOn then { key: $sortKey, order: $sortDir } else null end),
         counts: {all: ($scoped | length), healthy: ($scoped | map(select(.state == "healthy")) | length), drift: ($scoped | map(select(.railState == "drift")) | length), pending: ($scoped | map(select(.state == "pending")) | length), unknown: ($scoped | map(select(.state == "unknown")) | length), degraded: ($scoped | map(select(.state == "degraded")) | length), failed: ($scoped | map(select(.state == "failed")) | length)},
         scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; (if $searching then "workloads" else "" end))), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
         scopeCounts: ($dated | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
@@ -360,12 +380,12 @@ spec:
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | stateAt as $atRaw | {
-                  name, ns, kind, cluster, clusterConn, placeState, placeText,
+                  name, ns, kind, cluster, clusterConn, placeState, placeText, clusterHref: (.clusterHref // ""),
                   stateLabel: ($stateNames[.railState] // .railState),
                   stateLabelKey: ($rowStateKeys[.railState] // ""),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
-                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey else "" end),
+                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey elif .railState == "paused" and (why == "Paused by an administrator") then "app.compositions.stats.detail-paused" else "" end),
                   descriptionParams: (.rail.reasonParams // {}),
                   foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
                          + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)
@@ -380,7 +400,9 @@ spec:
                                 state: (if (.railState | IN("healthy", "pending")) or $atRaw == "" then "created" else .railState end),
                                 at: ("{moment:" + (if (.railState | IN("healthy", "pending")) or $atRaw == "" then (.ts // "") else $atRaw end) + "}"),
                                 coverage: (.coverage // "none" | if . == "" then "none" else . end) },
-                  routeNs: .ns, routeName: .name, route: compRoute } ],
+                  routeNs: .ns, routeName: .name, route: compRoute } + rowTarget
+                  {{/* A Listy row action's visibleWhenKey is shown only on the STRING "true" (the table's cells are strings already), so the cards' flags are strings. */}}
+                  | . + { hasBlueprint: (.hasBlueprint | tostring), canPause: (.canPause | tostring), canPauseDown: (.canPauseDown | tostring), canResume: (.canResume | tostring) } ],
         byState: (if $failed then [] else [ $order[] | { state: $stateNames[.], count: $stateCounts[.] } | select(.count > 0) ] end),
         byKind: (if $failed then [] else $byKind end),
         longest: ([ $attn[] | select(.since != null) ] | sort_by(.since) | .[0:5]

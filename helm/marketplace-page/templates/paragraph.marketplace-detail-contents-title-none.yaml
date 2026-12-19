@@ -13,9 +13,10 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    textKey: ""
     strong: true
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ .contents.title // "" }'
+    - forPath: textKey
+      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.shared.blueprint-contents.not-installed-title" elif $s == "empty" then "app.shared.blueprint-contents.empty-title" else "app.shared.blueprint-contents.none-title" end }'
   resourcesRefs:
     items: []

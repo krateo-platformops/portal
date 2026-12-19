@@ -203,6 +203,8 @@ spec:
       subPrimaryText: '{why}'
       subPrimaryTextKeyField: whyKey
       subPrimaryTextParamsField: whyParams
+      {{- /* How long it has waited sits at the row's end: it is the figure the card is ordered by, and it fills the row. */}}
+      secondaryText: '{age}'
       navigateTo: '{href}'
     dataSource: []
   widgetDataTemplate:

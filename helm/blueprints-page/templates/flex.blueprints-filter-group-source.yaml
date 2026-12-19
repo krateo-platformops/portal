@@ -1,0 +1,33 @@
+{{/* The Source filter group: label, then its chips, kept together. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-filter-group-source
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - listies
+    - paragraphs
+    align: center
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: blueprints-filter-source-label
+    - resourceRefId: blueprints-source-chips
+  resourcesRefs:
+    items:
+    - id: blueprints-filter-source-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-filter-source-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprints-source-chips
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-source-chips
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

@@ -70,12 +70,7 @@
       "app.builders.tile.caption-unread",
       "app.builders.tile.drafts",
       "app.builders.view.full-list",
-      "app.builders.view.summary",
-      "app.builders.waiting.action",
-      "app.builders.waiting.failed",
-      "app.builders.waiting.onboard",
-      "app.builders.waiting.ready",
-      "app.builders.waiting.review"
+      "app.builders.view.summary"
     ],
     "RESTAction/controller-builder-overview": [
       "app.builders.chart.range",
@@ -139,12 +134,7 @@
       "app.builders.tile.caption-unread",
       "app.builders.tile.drafts",
       "app.builders.view.full-list",
-      "app.builders.view.summary",
-      "app.builders.waiting.action",
-      "app.builders.waiting.failed",
-      "app.builders.waiting.onboard",
-      "app.builders.waiting.ready",
-      "app.builders.waiting.review"
+      "app.builders.view.summary"
     ],
     "RESTAction/portal-builder-overview": [
       "app.builders.chart.range",
@@ -208,12 +198,7 @@
       "app.builders.tile.caption-unread",
       "app.builders.tile.drafts",
       "app.builders.view.full-list",
-      "app.builders.view.summary",
-      "app.builders.waiting.action",
-      "app.builders.waiting.failed",
-      "app.builders.waiting.onboard",
-      "app.builders.waiting.ready",
-      "app.builders.waiting.review"
+      "app.builders.view.summary"
     ],
     "Table/blueprint-builder-table dataSource": [
       "app.builders.state.to-publish"
