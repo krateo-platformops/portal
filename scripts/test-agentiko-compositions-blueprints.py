@@ -375,7 +375,7 @@ button_check('blueprint detail button', dbtn, d, 'askHref', '/blueprints')
 check('blueprint detail button: not found -> the list', jq(expr_of(dbtn, 'actions'), missing)['navigate'][0]['path'], '/blueprints')
 acts = items_of(named(bpage, 'Flex', 'blueprint-detail-actions'))
 # The canvas (Detail pages, BlueprintDetail) draws Ask Agentiko, Update to <latest>, Create composition: the update may sit between, nothing else.
-check('blueprint detail actions: Ask left of Create, only the version update between', [a for a in acts[acts.index('blueprint-detail-ask-agentiko'):acts.index('blueprint-detail-create')] if a != 'blueprint-detail-update-latest'], ['blueprint-detail-ask-agentiko'])
+check('blueprint detail actions: Ask left of Create, only the version update between', [a for a in acts[acts.index('blueprint-detail-ask-agentiko'):acts.index('blueprint-detail-create')] if a != 'blueprint-detail-update-header'], ['blueprint-detail-ask-agentiko'])
 check('blueprint detail actions: Ask comes first', acts.index('blueprint-detail-ask-agentiko'), 0)
 
 # Running compositions (visual audit BP-1, STATE-1): each row prints the state the Compositions list

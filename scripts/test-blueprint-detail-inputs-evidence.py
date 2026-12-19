@@ -294,7 +294,7 @@ def main():
     # The one detail-page look (the audit's #90): the form variant in two columns; the sentences are body font, the code values stay mono.
     for kind_name in ('descriptions-blueprint-detail-info', 'descriptions-blueprint-detail-about'):
         d = docs[('Descriptions', kind_name)]['spec']['widgetData']
-        check(f'{kind_name}: the form variant, two columns, not bordered', (d.get('variant'), d.get('column'), d.get('bordered')), ('form', 2, False))
+        check(f'{kind_name}: label and value on one line (the default variant, one pair per line), not bordered', (d.get('variant'), d.get('column'), d.get('bordered')), ('default', 1, False))
     right = docs[('Flex', 'blueprint-detail-col-right')]
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
@@ -304,6 +304,7 @@ def main():
     check('inputs table: no Required column; a required input says so under its name; no download',
           ([c['valueKey'] for c in tbl['widgetData']['columns']], cells[0][0].get('secondaryText'), cells[0][0].get('secondaryTextKey'), 'secondaryText' in cells[1][0], tbl['widgetData'].get('exportable')),
           (['name', 'type', 'default', 'description'], 'required', 'app.blueprints.detail.inputs-required-flag', False, False))
+    check('evidence rows carry a glyph by state: check, cross, question mark', ([r['icon'] for r in ev['evidence']['groups']['approved']['rows']], [r['icon'] for r in none['evidence']['groups']['approved']['rows']], row(moved, 'evidence-sandbox')['icon']), (['fa-check'] * 3, ['fa-question'] * 3, 'fa-xmark'))
     # where the inputs come from, under the table
     authored = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')]))
     inferred = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'False', 'InferredFromValues')]))

@@ -457,7 +457,7 @@ spec:
          | { type: .type,
              status: (.status | tostring),
              desc: ((if (.message // "") != "" then .message else (.reason // "") end) as $m | $m + (if $act != "" then (if ($m | test("[.!?]$")) then " " else ". " end) + $act else "" end)),
-             tone: (if (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) } ]) as $attention
+             tone: (if (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) } | . + { icon: ({ failed: "fa-xmark", converging: "fa-clock", unknown: "fa-question" }[.tone]) } ]) as $attention
     | ([ $cl[] | select(condIsProblem | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
     {{/* "1 of 1 pods ready on <cluster>": from the controller Deployment read above (status.readyReplicas of spec.replicas), for the cluster the definition's target names. */}}
     | ((.ctrlDeploy // null) | if type == "object" and .kind == "Deployment" then . else null end) as $cdep
@@ -552,10 +552,10 @@ spec:
     | def dateTok: if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T") then "{date:" + . + "}" else .[0:10] end;
       def evRow($tk; $t; $st; $dk; $d; $dp; $src; $src_new):
         { title: $t, titleKey: $tk, source: $src, sourceNew: $src_new, detail: $d, detailKey: $dk, detailParams: $dp }
-        + ({ met: { label: "Met", labelKey: "app.blueprints.detail.evidence-met", color: "green" },
-             not: { label: "Not met", labelKey: "app.blueprints.detail.evidence-not-met", color: "red" },
-             none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray" },
-             hidden: { label: "Admins only", labelKey: "app.blueprints.detail.evidence-admins-only", color: "gray" } }[$st]);
+        + ({ met: { label: "Met", labelKey: "app.blueprints.detail.evidence-met", color: "green", icon: "fa-check" },
+             not: { label: "Not met", labelKey: "app.blueprints.detail.evidence-not-met", color: "red", icon: "fa-xmark" },
+             none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray", icon: "fa-question" },
+             hidden: { label: "Admins only", labelKey: "app.blueprints.detail.evidence-admins-only", color: "gray", icon: "fa-lock" } }[$st]);
       (if $recState != "found" then [ evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName; false),
                                       evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-rollout: last-test, tested-digest"; false),
                                       evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) ]
@@ -579,14 +579,14 @@ spec:
     {{/* KRATEO CERTIFIED (the data contract): `certified: "true"` on the CATALOG ENTRY of the installed version, written at each catalog rebuild only after
          the attestation is verified (absent means not certified; revocation is delisting). A certified blueprint is supported for good: there is no support window. The claim is the catalog's, so everyone who can see the blueprint sees it, whatever they may read of the onboarding records. */}}
     | (((($e.certified // "") | tostring) == "true")) as $certified
-    | (if $certified then [ { title: "Real install test passed", titleKey: "app.blueprints.detail.evidence-install-test", color: "green", label: "Met", labelKey: "app.blueprints.detail.evidence-met",
+    | (if $certified then [ { title: "Real install test passed", titleKey: "app.blueprints.detail.evidence-install-test", color: "green", icon: "fa-check", label: "Met", labelKey: "app.blueprints.detail.evidence-met",
                               detail: "Verified by Krateo when the catalog was built.", detailKey: "app.blueprints.detail.evidence-krateo-detail", source: "catalog entry: certified" } ]
        else [] end) as $krateoRows
     {{/* The panel is GROUPED as the canvas draws it: a head per badge with its criteria, the blueprint contract apart, the rule under it. Krateo certified is the
          catalog entry's `certified` (R8: earned by the install test, read from the entry, no support window), so its one criterion is that test; criteria whose data does
          not exist (a test report link, who owns the repository) are not drawn. */}}
     | (((($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2" and $td == $cd and $cd != "") as $v2
-         | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end),
+         | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" else "fa-minus" end),
              label: (if $v2 then "Follows contract v2" else "Does not follow the contract" end),
              labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" else "app.blueprints.detail.evidence-contract-not-followed" end),
              detail: (if $v2 then "Proven for this digest. Separate from certification." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
@@ -658,6 +658,7 @@ spec:
         # the generated next step; the rest as one collapsed group, each with its True/False word.
         {{/* `summary` is the card's headline: all healthy ("9 of 9 healthy"), or how many fail or need attention and how many are healthy. A definition with no conditions has none. */}}
         conditionsView: { summaryKey: (if $nConds == 0 then "" elif ($attention | length) == 0 then "app.blueprints.detail.fact-conditions-healthy" elif all($attention[]; .tone == "failed") then "app.blueprints.detail.conditions-summary-failing" else "app.blueprints.detail.conditions-summary-attention" end),
+                          summaryIcon: (if ($attention | length) == 0 then "fa-check" elif all($attention[]; .tone == "failed") then "fa-xmark" else "fa-clock" end),
                           summaryType: (if ($attention | length) == 0 then "success" elif all($attention[]; .tone == "failed") then "danger" else "warning" end),
                           summaryParams: (if ($attention | length) == 0 then { healthy: ($restConds | length), total: $nConds } else { count: ($attention | length), healthy: ($restConds | length) } end),
                           total: $nConds, attention: $attention, rest: $restConds,

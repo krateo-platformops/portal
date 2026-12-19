@@ -15,9 +15,9 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    {{/* The one detail-page look: the form variant, two columns; the code values (chart, versions, digest) stay monospace, the sentences are `valueStyle: text`. */}}
-    variant: form
-    column: 2
+    {{/* The canvas's two-column label/value list: the label at the start of the line, its value beside it (the default definition-list variant, one pair per line). */}}
+    variant: default
+    column: 1
     bordered: false
     items: []
   {{/* No Ready or Synced row: the header's pill already reads both (UX audit BP-4). No Created row: the page header says */}}

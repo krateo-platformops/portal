@@ -388,6 +388,9 @@
       "app.shared.target-health.why-notready",
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
+    ],
+    "Table/blueprint-detail-inputs dataSource": [
+      "app.blueprints.detail.inputs-required-flag"
     ]
   },
   "emittedPrefixes": [
@@ -425,6 +428,10 @@
     },
     "Button/blueprint-detail-onboard": {
       "label": "app.blueprints.detail.open-onboarding"
+    },
+    "Button/blueprint-detail-update-header": {
+      "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "label": "app.blueprints.update.to-latest"
     },
     "Button/blueprint-detail-update-latest": {
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
@@ -539,9 +546,6 @@
     "Paragraph/blueprint-detail-compositions-unread": {
       "text": "app.blueprints.detail.compositions-unread-retry"
     },
-    "Paragraph/blueprint-detail-conditions-summary": {
-      "text": []
-    },
     "Paragraph/blueprint-detail-contents-body": {
       "text": [
         "app.shared.blueprint-contents.empty-body",
@@ -644,10 +648,9 @@
     },
     "Table/blueprint-detail-inputs": {
       "columns[0].title": "app.blueprints.detail.inputs-column-input",
-      "columns[1].title": "app.blueprints.detail.inputs-column-required",
-      "columns[2].title": "app.blueprints.detail.inputs-column-type",
-      "columns[3].title": "app.blueprints.detail.inputs-column-default",
-      "columns[4].title": "app.blueprints.detail.inputs-column-description"
+      "columns[1].title": "app.blueprints.detail.inputs-column-type",
+      "columns[2].title": "app.blueprints.detail.inputs-column-default",
+      "columns[3].title": "app.blueprints.detail.inputs-column-description"
     },
     "Table/blueprint-impact-table": {
       "columns[0].title": "app.blueprints.impact.column-change",

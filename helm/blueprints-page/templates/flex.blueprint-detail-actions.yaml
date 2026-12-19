@@ -26,7 +26,7 @@ spec:
     gap: small
     items:
       - resourceRefId: blueprint-detail-ask-agentiko
-      - resourceRefId: blueprint-detail-update-latest
+      - resourceRefId: blueprint-detail-update-header
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
   {{/* Update to the newest version sits before Create while the catalog lists one and the caller may patch. Onboarding is not here: its button is in the certification
@@ -34,7 +34,7 @@ spec:
        be created: Create is not drawn then, instead of a greyed one with no reason beside it. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-latest" } ] else [] end) + (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "blueprint-detail-create" } ] end) + [ { resourceRefId: "blueprint-detail-more" } ] }'
+      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-header" } ] else [] end) + (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "blueprint-detail-create" } ] end) + [ { resourceRefId: "blueprint-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko
@@ -43,9 +43,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
-      - id: blueprint-detail-update-latest
+      - id: blueprint-detail-update-header
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-update-latest
+        name: blueprint-detail-update-header
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

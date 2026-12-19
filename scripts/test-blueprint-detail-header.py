@@ -79,12 +79,16 @@ def main():
     def mounted(o):
         return [i['resourceRefId'] for i in v.jq(items, o)]
     upd = run(versions=('1.3.0', '1.4.0'), mayPatch={'allowed': True, 'evaluated': True})
-    check('newer version: Update sits beside Create', mounted(upd), ['blueprint-detail-ask-agentiko', 'blueprint-detail-update-latest', 'blueprint-detail-create', 'blueprint-detail-more'])
-    check('no newer version: no Update', 'blueprint-detail-update-latest' in mounted(plain), False)
+    check('newer version: Update sits beside Create', mounted(upd), ['blueprint-detail-ask-agentiko', 'blueprint-detail-update-header', 'blueprint-detail-create', 'blueprint-detail-more'])
+    check('no newer version: no Update', 'blueprint-detail-update-header' in mounted(plain), False)
     denied = run(versions=('1.3.0', '1.4.0'), mayPatch={'allowed': False, 'evaluated': True})
-    check('a caller who may not patch gets no Update', 'blueprint-detail-update-latest' in mounted(denied), False)
+    check('a caller who may not patch gets no Update', 'blueprint-detail-update-header' in mounted(denied), False)
     failed = run([c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')], versions=('1.3.0', '1.4.0'))
-    check('a failed definition: no Update', 'blueprint-detail-update-latest' in mounted(failed), False)
+    check('a failed definition: no Update', 'blueprint-detail-update-header' in mounted(failed), False)
+
+    check('Update: filled in the Versions card, default in the header (Create is the header\'s filled one)', (docs[('Button', 'blueprint-detail-update-latest')]['spec']['widgetData']['type'], docs[('Button', 'blueprint-detail-update-header')]['spec']['widgetData']['type']), ('primary', 'default'))
+    a, b = docs[('Button', 'blueprint-detail-update-latest')]['spec'], docs[('Button', 'blueprint-detail-update-header')]['spec']
+    check('the two Update buttons do the same thing', ([t['expression'] for t in a['widgetDataTemplate']], a['widgetData']['actions'], a['resourcesRefsTemplate']), ([t['expression'] for t in b['widgetDataTemplate']], b['widgetData']['actions'], b['resourcesRefsTemplate']))
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

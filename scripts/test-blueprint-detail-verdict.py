@@ -171,14 +171,16 @@ def main():
     mounted = [i['resourceRefId'] for i in jq(expr(page, 'items'), out)]
     check('the verdict card sits between the header and the grid', mounted, ['blueprint-detail-page-header', 'card-blueprint-detail-verdict', 'blueprint-detail-grid'])
     conds_card = docs[('Card', 'card-blueprint-detail-conditions')]
-    check('conditions card: the headline and the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['paragraph-blueprint-detail-conditions-summary', 'collapse-blueprint-detail-conditions-rest'])
-    summ = docs[('Paragraph', 'blueprint-detail-conditions-summary')]
-    check('conditions headline: 4 of 4 healthy, green', (jq(expr(summ, 'textKey'), out), jq(expr(summ, 'textParams'), out), jq(expr(summ, 'type'), out)), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'success'))
+    check('conditions card: the headline and the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['listy-blueprint-detail-conditions-summary', 'collapse-blueprint-detail-conditions-rest'])
+    summ = docs[('Listy', 'blueprint-detail-conditions-summary')]
+    row1 = lambda o: jq(expr(summ, 'dataSource'), o)[0]
+    check('conditions headline: a check before "4 of 4 healthy", green', (row1(out)['titleKey'], row1(out)['titleParams'], row1(out)['icon'], row1(out)['tone']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'fa-check', 'success'))
     sick2 = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')])
-    check('conditions headline: failing and healthy counts, red; a converging one is a warning', (jq(expr(summ, 'textKey'), sick2), jq(expr(summ, 'textParams'), sick2), jq(expr(summ, 'type'), sick2), jq(expr(summ, 'type'), conv)),
-          ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 4}, 'danger', 'warning'))
+    check('conditions headline: a cross and the failing and healthy counts, red; a converging one is a warning', (row1(sick2)['titleKey'], row1(sick2)['titleParams'], row1(sick2)['icon'], row1(sick2)['tone'], row1(conv)['tone']),
+          ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 4}, 'fa-xmark', 'danger', 'warning'))
+    check('the conditions that need attention carry a cross, a clock or a question mark', (sick2['conditionsView']['attention'][0]['icon'], conv['conditionsView']['attention'][0]['icon']), ('fa-xmark', 'fa-clock'))
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
-          ['paragraph-blueprint-detail-conditions-summary', 'listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
+          ['listy-blueprint-detail-conditions-summary', 'listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
     check('compositions card: the roll-up bar leads the list', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
           ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
