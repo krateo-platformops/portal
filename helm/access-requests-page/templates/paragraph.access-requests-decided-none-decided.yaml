@@ -1,0 +1,19 @@
+{{/* What the Decided card says when no request has been decided yet: one line, no filter of zeros and no empty table. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-decided
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Nothing has been decided yet.
+    textKey: app.access-requests.decided.none-decided
+    type: secondary
+  resourcesRefs:
+    items: []

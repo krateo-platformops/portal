@@ -1,0 +1,45 @@
+{{/* The status filter of the Decided card: All, Approved, Rejected, Needs attention (an approved request whose account hit a Conflict), each with how many there are among the
+     decided requests the search leaves. Written to ?status= (All is the default, so picking it removes the param). The counts come from the same read as the rows.
+     Needs the deciders Role to read `segmenteds` (identity-lifecycle#90). */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-filter
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    queryParam: status
+    ariaLabel: Filter decided requests
+    ariaLabelKey: app.access-requests.decided.filter-aria
+    defaultValue: all
+    size: small
+    options:
+    - value: all
+      label: All
+      labelKey: app.access-requests.decided.filter-all
+    - value: approved
+      label: Approved
+      labelKey: app.access-requests.decided.filter-approved
+    - value: rejected
+      label: Rejected
+      labelKey: app.access-requests.decided.filter-rejected
+    - value: attention
+      label: Needs attention
+      labelKey: app.access-requests.decided.filter-attention
+  widgetDataTemplate:
+  - forPath: options[0].labelParams
+    expression: '${ { count: (.statusCounts.all // 0) } }'
+  - forPath: options[1].labelParams
+    expression: '${ { count: (.statusCounts.approved // 0) } }'
+  - forPath: options[2].labelParams
+    expression: '${ { count: (.statusCounts.rejected // 0) } }'
+  - forPath: options[3].labelParams
+    expression: '${ { count: (.statusCounts.attention // 0) } }'
+  resourcesRefs:
+    items: []

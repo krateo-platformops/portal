@@ -1,0 +1,26 @@
+{{/* The replies, newest first: who (You or Support), when (the browser writes the time), what was said. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-replies-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: default
+      primaryText: '{who}'
+      primaryTextKeyField: whoKey
+      secondaryText: '{ago:{created}}'
+      subPrimaryText: '{body}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .replies.items // [] }'
+  resourcesRefs:
+    items: []

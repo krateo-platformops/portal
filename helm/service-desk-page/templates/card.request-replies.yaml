@@ -1,11 +1,14 @@
-{{/* Where replies will be: "Replies from Zendesk will appear here in a later version." Said
-     plainly, because the page does not read replies today (a provider surface for public comments
-     is coming), and an empty "Activity" section would look like nobody had answered. There is no
-     link to Zendesk to follow instead: the requester Zendesk records is the organisation's support
-     account, so a person could not open the request there.
-
-     THE COPY LIVES IN ONE PLACE, the paragraph below, so a line can be added under it without
-     touching anything else. No title: it is one sentence. */}}
+{{/* The request's replies, in a card of its own: what Zendesk's agents (and you) wrote, newest first, read through
+     ZendeskRequestComments (zendesk-kog, krateo-blueprints/zendesk-provider-kog#21). By state, from zendesk-request `.replies`:
+       ready      the replies, then "Older replies are in Zendesk" when the provider says there are more;
+       start      the person has not opened them yet: "Show replies" creates the ZendeskRequestComments of this request
+                  as them, and the provider fills it from Zendesk;
+       loading    created, not filled yet: said, and the page follows when it is;
+       unfiled    the request has no Zendesk number yet, so there is nothing to read;
+       unserved   this cluster does not serve the kind (the provider's comments are off): "Replies cannot be read or sent
+                  from here yet";
+       denied     the person may not read them: said in one sentence.
+     Replying from the portal is not here: the provider surface has no write for it yet. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,13 +18,30 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
   widgetData:
+    title: Replies
+    titleKey: app.service-desk.replies-card.title
+    titleVariant: eyebrow
     variant: outlined
     size: small
     allowedResources:
     - paragraphs
+    - listies
+    - buttons
     items:
     - resourceRefId: request-replies-text
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ (.replies.state // "") as $s
+        | if $s == "ready" then
+            (if ((.replies.items // []) | length) > 0 then [ { resourceRefId: "request-replies-list" } ] else [ { resourceRefId: "request-replies-text" } ] end)
+            + (if (.replies.hasMore // false) then [ { resourceRefId: "request-replies-more" } ] else [] end)
+          elif $s == "start" then [ { resourceRefId: "request-replies-text" }, { resourceRefId: "request-replies-start" } ]
+          else [ { resourceRefId: "request-replies-text" } ] end }
   resourcesRefs:
     items:
     - id: request-replies-text
@@ -29,4 +49,22 @@ spec:
       name: request-replies-text
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: request-replies-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-replies-more
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: request-replies-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-replies-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: request-replies-start
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-replies-start
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

@@ -1,0 +1,28 @@
+{{/* The sentence of a Compositions row's Pin panel: which composition the button below pins or unpins, named, as the panel's title (one
+     definition for every row) cannot. It reads the same answer as the Pin button (composition-pin, per person: identityContext), so it adds no read
+     and cannot disagree with the button about whether the composition is pinned. A composition the row could not name gets the fallback; the
+     button says why it is disabled. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-pin-summary
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, projects, scope, status, cluster, q, view, pick, sort, order]
+  identityContext: [username]
+  apiRef:
+    name: composition-pin
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* The fallback, shown only where the catalog cannot say the sentence: it does not name the composition (a literal cannot). */}}
+    text: Pin or unpin this composition on your dashboard.
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if ((.known // false) | not) then "" elif (.pinned // false) then "app.compositions.detail.unpin-confirm-message" else "app.compositions.detail.pin-confirm-message" end }'
+    - forPath: textParams
+      expression: '${ { name: (.me.name // "") } }'
+  resourcesRefs:
+    items: []
