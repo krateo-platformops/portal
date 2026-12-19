@@ -1,4 +1,4 @@
-{{/* The Values tab's typed list (composition detail redesign A1): one row per setting of the blueprint's values schema, with its type,
+{{/* The Values card's typed list (composition detail redesign A1): one row per setting of the blueprint's values schema, with its type,
      the composition's current value, the blueprint's default and a "changed" tag where they differ. From composition-values. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
