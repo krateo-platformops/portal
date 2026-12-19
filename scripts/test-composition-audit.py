@@ -161,7 +161,7 @@ def main():
     link = docs[('Button', 'composition-detail-history-link')]['spec']
     ev = docs[('Listy', 'list-composition-detail-events')]['spec']
     evrows = jq(ev['widgetDataTemplate'][0]['expression'].replace('${', '', 1).rsplit('}', 1)[0], {'list': [{'reason': 'Created', 'type': 'Normal', 'message': 'm', 'involvedObject': {'kind': 'Deployment', 'name': 'web'}, 'lastTimestamp': '2026-12-03T10:00:00Z'}]})
-    check('Recent events: the time is on the right of the row as a browser-written token, not a line beneath', (ev['widgetData']['itemTemplate']['secondaryText'], 'subSecondaryText' in ev['widgetData']['itemTemplate'], evrows[0]['when']), ('{when}', False, '{ago:2026-12-03T10:00:00Z}'))
+    check('Recent events: the time is on the right of the row as a browser-written token, not a line beneath', (ev['widgetData']['itemTemplate']['secondaryText'], 'subSecondaryText' in ev['widgetData']['itemTemplate'], evrows[0]['when'], evrows[0]['detail']), ('{when}', False, '{ago:2026-12-03T10:00:00Z}', 'm'))
     check('Resources card has no help icon in its title', 'tooltip' in docs[('Card', 'card-composition-detail-relations')]['spec']['widgetData'], False)
     check('Recent events links to the activity drawer', ([i['resourceRefId'] for i in docs[('Card', 'card-composition-detail-events')]['spec']['widgetData']['footer']], link['widgetData']['actions']['openDrawer'][0]['resourceRefId']),
           (['composition-detail-history-link'], 'history'))

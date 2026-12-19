@@ -514,7 +514,7 @@ _COL_EXPR = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] 
 _COL_PROG = _COL_EXPR[len('${'):-1]
 def _cols(*states):
     return [c['valueKey'] for c in jq(_COL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': st} for st in states]})]
-check('Relations: a table of healthy resources has no Status column (it would be a column of dashes)', (_cols('healthy', 'healthy'), _cols()), (['kind', 'name'], ['kind', 'name']))
+check('Relations: the Status column is always drawn, so every row says its state', (_cols('healthy', 'healthy'), _cols()), (['kind', 'name', 'state'], ['kind', 'name', 'state']))
 check('control: one resource with something to say brings the Status column back', (_cols('healthy', 'failed'), _cols('unread'), _cols('converging', 'healthy')), (['kind', 'name', 'state'],) * 3)
 check('every column titled by a catalog key', all(c.get('titleKey', '').startswith('app.compositions.') for c in jq(_COL_PROG, {'resources': [{'state': 'failed'}]})), True)
 import re as _re
@@ -537,6 +537,8 @@ def _order(*states):
 check('the relations table lists failed, then drifted, then still coming up, then healthy, then kinds with no state (each group in the composition\'s own order)',
       _order('healthy', 'noReadiness', 'converging', 'drift', 'healthy', 'failed', 'pending', 'unread', 'notFound'),
       ['failed-5', 'notFound-8', 'drift-3', 'converging-2', 'pending-6', 'healthy-0', 'healthy-4', 'noReadiness-1', 'unread-7'])
+_hrow = jq(_rel_expr[len('${'):-1], {'resources': [{'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'stateLabel': 'Ready'}]})[0]
+check('a healthy resource says Ready in green (canvas), not an empty cell', [(c['kind'], c['stringValue'], c.get('color')) for c in _hrow if c['valueKey'] == 'state'], [('tag', 'Ready', 'green')])
 check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
 check('the Resources card has no help icon in its title (canvas): the note about a missing warning is not drawn there', 'tooltip' in _card, False)

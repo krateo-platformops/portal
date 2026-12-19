@@ -45,7 +45,7 @@ spec:
         {{/* The synthetic Empty row falls through to a muted dot. */}}
         default: gray
       {{/* One line each, the whole text on hover (P19): the reason (×N when it repeated) as the */}}
-      {{/* title, the object and its latest message under it. */}}
+      {{/* title, its latest message under it (the object is this page's own composition, so it is not repeated). */}}
       ellipsis: true
       primaryText: '{title}'
       subPrimaryText: '{detail}'
@@ -59,6 +59,6 @@ spec:
     {{/* ts "" → formatRelativeTime passes it through blank). .namespace / .compositionId are */}}
     {{/* RA-echoed, so the message is built server-side, nothing guessed. */}}
     - forPath: dataSource
-      expression: '${ (.list // []) as $evts | if ($evts | length) == 0 then [ { title: (if (.compositionId // "") == "" then "Events cannot be correlated — this composition has no krateo.io/composition-id label" else "No events recorded for this composition" end), detail: "", type: "Empty", ts: "", when: "", route: "" } ] else ($evts | map({ message: (.message // ""), reason: (.reason // ""), type: (if (.type // "") == "Warning" then "Warning" else "Normal" end), ref: ((.involvedObject.kind // "") + "/" + (.involvedObject.name // "")), ts: (.lastTimestamp // .firstTimestamp // .eventTime // ""), route: (.route // "") }) | group_by([.reason, .ref]) | map((sort_by(.ts) | last) as $l | { title: ($l.reason + (if length > 1 then " ×" + (length | tostring) else "" end)), detail: ($l.ref + " · " + $l.message), type: $l.type, ts: $l.ts, when: (if ($l.ts | length) > 0 then "{ago:" + $l.ts + "}" else "" end), route: $l.route }) | sort_by(.ts) | reverse | .[:5]) end }'
+      expression: '${ (.list // []) as $evts | if ($evts | length) == 0 then [ { title: (if (.compositionId // "") == "" then "Events cannot be correlated — this composition has no krateo.io/composition-id label" else "No events recorded for this composition" end), detail: "", type: "Empty", ts: "", when: "", route: "" } ] else ($evts | map({ message: (.message // ""), reason: (.reason // ""), type: (if (.type // "") == "Warning" then "Warning" else "Normal" end), ref: ((.involvedObject.kind // "") + "/" + (.involvedObject.name // "")), ts: (.lastTimestamp // .firstTimestamp // .eventTime // ""), route: (.route // "") }) | group_by([.reason, .ref]) | map((sort_by(.ts) | last) as $l | { title: ($l.reason + (if length > 1 then " ×" + (length | tostring) else "" end)), detail: $l.message, type: $l.type, ts: $l.ts, when: (if ($l.ts | length) > 0 then "{ago:" + $l.ts + "}" else "" end), route: $l.route }) | sort_by(.ts) | reverse | .[:5]) end }'
   resourcesRefs:
     items: []
