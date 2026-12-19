@@ -39,3 +39,8 @@ annotations:
   # Every ClickHouse RESTAction here names the Secret clickhouse-portal-endpoint (the read-only snowplow_reader login), which
   # krateo-observability creates from 0.1.57. Installer's check-chart-requires-floors refuses a pin below it.
   krateo.io/requires-krateo-observability: ">= 0.1.57"
+  # 0.2.99 declares and writes Alert status.suppressedBy {window, until}: the Opens incidents column and fact name the window and until when from it.
+  krateo.io/requires-alert-provider: ">= 0.2.99"
+  krateo.io/requires-alert-provider-reason: "writes Alert status.suppressedBy {window, until} while a maintenance window suppresses the Alert; the alerts list and the alert page name the window and say until when from it; below it they name no window"
+  krateo.io/requires-alert-provider-crd: ">= 0.2.99"
+  krateo.io/requires-alert-provider-crd-reason: "the Alert CRD (published as the chart alert-provider-crds, released from the same tag as alert-provider; the annotation uses the installer's singular component name alert-provider-crd) that declares status.suppressedBy; a CRD without it silently drops the field, so no window is named"
