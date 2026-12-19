@@ -103,8 +103,12 @@ CHARTS = tuple(sorted(os.path.basename(os.path.dirname(p))
 # observability-page reads these two flags; `portal` no longer does (the page split, #261), yet this
 # map still set one of them on `portal` — so the ~70 widgets they gate (the Performance section and
 # the snowplow SLI tab) were never checked against the pinned CRDs. Both flags, on the chart that reads them.
+# The announcements slot (dashboard-page, compositions-page) is off unless an install names its RESTAction, so a default render leaves
+# its Flex and Alerts out; its widgets (Alert titleKey/descriptionKey/rowItems/rowsFold, ...) must still be admitted by the floor's CRDs.
 EXTRA_VALUES = {'observability-page': ['observability.snowplowSli=true',
-                                       'observability.reconcileTracing=true']}
+                                       'observability.reconcileTracing=true'],
+                'dashboard-page': ['announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system'],
+                'compositions-page': ['announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system']}
 INSTALLER_GIT = 'https://github.com/krateo-platformops/installer'
 PINS_URL = ('https://raw.githubusercontent.com/krateo-platformops/installer/{ref}/'
             'chart/files/component-pins.yaml')

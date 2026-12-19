@@ -1,4 +1,4 @@
-{{/* The decisions of a request with no expired trial: Approve (the primary) and Reject. Two flexes, not one, because one container has one primary button (composition rule P6): the card draws this one or flex.access-request-review-choices by the request's view. */}}
+{{/* The approval of a request with no expired trial: Approve (the primary). Reject is not a button: it is the form under the approvals (form.access-request-review-reject), because it takes a reason. Two flexes, not one, because one container has one primary button (composition rule P6): the card draws this one or flex.access-request-review-choices by the request's view. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,18 +18,11 @@ spec:
     ariaLabelKey: app.access-requests.review.actions-label
     items:
     - resourceRefId: access-request-review-approve
-    - resourceRefId: access-request-review-reject
   resourcesRefs:
     items:
     - id: access-request-review-approve
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-request-review-approve
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: access-request-review-reject
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-request-review-reject
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

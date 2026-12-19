@@ -1,0 +1,63 @@
+{{/* "Re-check now": asks core-provider to probe the cluster again right away, so the person does not wait for the next
+     scheduled probe after a fix. The contract is core-provider#921: set the annotation `core.krateo.io/probe-requested-at`
+     on the KubernetesTarget to a NEW value (an RFC 3339 time is recommended; the value is opaque), and core-provider echoes
+     the value it has probed for in `status.lastProbeRequest`, written with the probe it recorded. So the request is
+     answered when the echo equals what was written: no clock comparison, and the periodic probe cannot be taken for it.
+
+     The value is `{now}`, written by the browser AT CLICK TIME (frontend B6), so a second click is a new request; it only has to DIFFER from the current one.
+     While the echo lags the annotation the button is disabled and says it is checking; the widget re-resolves after the
+     write. The write is a merge-patch of one annotation as the caller, so the apiserver refuses it for a role that may not
+     patch the target (the page also leaves the button out when the authorizer says so).
+
+     Mounted only when `.diagnosis.actions.recheck`. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: cluster-detail-diagnosis-recheck
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Re-check now
+    labelKey: app.clusters.diagnosis.recheck
+    icon: fa-rotate
+    type: default
+    size: middle
+    clickActionId: recheck
+    actions:
+      rest:
+        - id: recheck
+          type: rest
+          resourceRefId: probe-target
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            apiVersion: core.krateo.io/v1alpha1
+            kind: KubernetesTarget
+          payloadToOverride:
+            - name: 'metadata.annotations["core.krateo.io/probe-requested-at"]'
+              value: '{now}'
+          successMessage: Re-check requested
+          successMessageKey: app.clusters.diagnosis.recheck-requested
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .diagnosis.actions.recheckPending // false }'
+    - forPath: labelKey
+      expression: '${ if (.diagnosis.actions.recheckPending // false) then "app.clusters.diagnosis.rechecking" else "app.clusters.diagnosis.recheck" end }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: probe-target
+        apiVersion: core.krateo.io/v1alpha1
+        resource: kubernetestargets
+        name: ${ .name }
+        namespace: ${ .namespace }
+        verb: PATCH

@@ -65,6 +65,13 @@ spec:
           icon: fa-layer-group
           visibleWhenKey: hasBlueprint
           type: default
+        {{/* Pin to dashboard (DASH-4): opens the Pin panel (a modal) with the row's composition, where the composition page's own Pin button reads and writes the
+             person's layout (a row action's payload is static, and the shared list RESTAction must not read anyone's layout). */}}
+        - actionId: pin
+          label: Pin to dashboard
+          labelKey: app.compositions.menu.pin
+          icon: fa-thumbtack
+          type: default
       cardCta: Open composition
       cardCtaKey: app.compositions.cards.open
       navigateTo: '{route}'
@@ -158,9 +165,27 @@ spec:
           type: navigate
           {{/* The placeholders are filled from the row; a path that starts with ${ would be jq over the widget instead. */}}
           path: /blueprints/${blueprintNs}/${blueprintName}
+      openModal:
+        - id: pin
+          type: openModal
+          resourceRefId: pin-panel
+          title: Pin to dashboard
+          titleKey: app.compositions.menu.pin
+          size: default
+          extras:
+            name: name
+            namespace: ns
+            kind: kind
+            apiVersion: apiVersion
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .rows // [] }'
   resourcesRefs:
-    items: []
+    items:
+      - id: pin-panel
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-pin-panel
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

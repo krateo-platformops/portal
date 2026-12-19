@@ -1,0 +1,24 @@
+{{/* What to do about the tool server, in one plain sentence (agents-servers `.detail.fix`). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-server-detail-fix
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, rowServer, rowNamespace]
+  apiRef:
+    name: agents-servers
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* The literal is a neutral fallback: the sentence itself is the catalog's, chosen by the computed key below (a keyed field is not computed). */}}
+    text: See the details above.
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ { "refused": "app.agents.server-fix.refused", "no-route": "app.agents.server-fix.no-route", "external": "app.agents.server-fix.external", "none": "app.agents.server-fix.none" }[(.detail // {}).fixCase // ""] // "" }'
+    - forPath: type
+      expression: '${ if (((.detail // {}).state // "") == "Not accepted") then "warning" else "secondary" end }'
+  resourcesRefs:
+    items: []

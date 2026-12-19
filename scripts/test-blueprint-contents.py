@@ -98,8 +98,7 @@ def marketplace_failures(mdocs):
     mprog = mdocs[('RESTAction', 'marketplace-detail')]['spec']['filter']
     about = expr(mdocs[('Descriptions', 'descriptions-marketplace-detail-about')], 'items')
     desc = expr(mdocs[('Paragraph', 'marketplace-detail-description')], 'text')
-    title = expr(mdocs[('Card', 'card-marketplace-detail-contents')], 'title') \
-        if any(t['forPath'] == 'title' for t in mdocs[('Card', 'card-marketplace-detail-contents')]['spec'].get('widgetDataTemplate', [])) else '"What it creates"'
+    title = expr(mdocs[('Card', 'card-marketplace-detail-contents')], 'titleKey')   # the title is a computed catalog key (the installed version in its params)
     subtitle = expr(mdocs[('PageHeader', 'marketplace-detail-page-header')], 'subtitle')
     bad = []
 
@@ -124,11 +123,11 @@ def marketplace_failures(mdocs):
     # Installed 0.1.0, the page is about 0.1.1 (MKT-1); an index that is not newest-first.
     out, rows = page('acme-feedback', [entry('0.1.1'), entry('0.1.10'), entry('0.1.9')], [cd('0.1.1')])
     check('latest by version number', (out['version'], rows['Latest version']), ('0.1.10', '0.1.10'))
-    check('installed below the page: whose list it is', jq(title, out), 'What the installed 0.1.1 creates')
+    check('installed below the page: whose list it is', (jq(title, out), out['installedVersion']), ('app.marketplace.detail.creates-title-installed', '0.1.1'))
     out, rows = page('acme-feedback', [entry('0.1.1')], [cd('0.1.1')])
-    check('installed at the page\'s version', jq(title, out), 'What it creates')
+    check('installed at the page\'s version', jq(title, out), 'app.marketplace.detail.creates-title')
     out, rows = page('acme-feedback', [entry('0.1.1')], [])
-    check('not installed', jq(title, out), 'What it creates')
+    check('not installed', jq(title, out), 'app.marketplace.detail.creates-title')
     # One date: the header's age, not a raw timestamp under it (MKT-5).
     check('no Published row', 'Published' in rows, False)
     # Category: the annotation, title-cased as the card shows it; else no row (MKT-5).
@@ -340,7 +339,7 @@ def main():
     m_err = jq(mprog, dict(base, compdefs=[], compdefsError=[{'message': 'forbidden'}]))['contents']
     check('marketplace, installed list unreadable: not "Known once installed"', (m_err['state'], m_err['title']), ('none', 'Not known here.'))
     m_col = [i['resourceRefId'] for i in mdocs[('Flex', 'marketplace-detail-col-left')]['spec']['widgetData']['items']]
-    check('marketplace: the card follows About', m_col, ['card-marketplace-detail-about', 'card-marketplace-detail-contents'])
+    check('marketplace: what it creates, the prerequisites, then About', m_col, ['card-marketplace-detail-contents', 'card-marketplace-detail-prereqs', 'card-marketplace-detail-about'])
 
     bad.extend(latest_failures(by, prog))
     bad.extend(upgrades_failures(by, prog))

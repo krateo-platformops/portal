@@ -1,4 +1,5 @@
-{{/* What the Waiting card says when no request is Pending (the card swaps this in for its table). */}}
+{{/* What the Waiting card says when no request is Pending (the card swaps this in for its table): the next step, with the address people ask at under it
+     (paragraph.access-requests-request-address, which has a copy button). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,8 +12,8 @@ spec:
   keyExtras: [q]
 {{- end }}
   widgetData:
-    text: Nothing is waiting for a decision.
-    textKey: app.access-requests.people.none-waiting
+    text: "Nothing is waiting for a decision. People ask for access at this address:"
+    textKey: app.access-requests.empty.next-step
     type: secondary
   resourcesRefs:
     items: []

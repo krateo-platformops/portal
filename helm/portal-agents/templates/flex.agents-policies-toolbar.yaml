@@ -1,0 +1,38 @@
+{{/* The top of the Policies tab: what a policy added here is, and the button to add one. "Add policy" used to sit in the
+     page header next to New agent, two creates that look alike; a policy is enforcement, and one created here is
+     standalone (the composition that renders the others never restores it), so the warning and the button
+     belong together, in the tab where policies live. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-policies-toolbar
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group]
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    justify: space-between
+    align: center
+    wrap: true
+    gap: middle
+    items:
+    - resourceRefId: agents-policies-standalone
+    - resourceRefId: agents-policy-new-header
+  resourcesRefs:
+    items:
+    - id: agents-policies-standalone
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-policies-standalone
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: agents-policy-new-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-policy-new-header
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

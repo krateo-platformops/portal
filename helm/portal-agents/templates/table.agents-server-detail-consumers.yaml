@@ -1,0 +1,40 @@
+{{/* The agents that use the tool server: how many of its tools each may call, and how many need a person's
+     approval first. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-server-detail-consumers
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, rowServer, rowNamespace]
+  apiRef:
+    name: agents-servers
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources: []
+    bordered: false
+    size: small
+    fitContent: true
+    pagination:
+      defaultPageSize: 10
+      hideOnSinglePage: true
+    emptyText: No agent uses this tool server.
+    emptyTextKey: app.agents.server.no-consumers
+    columns:
+    - valueKey: agent
+      title: Agent
+      titleKey: app.agents.column.agent
+    - valueKey: tools
+      title: Tools it may call
+      titleKey: app.agents.server.column-may-call
+    - valueKey: approval
+      title: Needs approval
+      titleKey: app.agents.server.column-needs-approval
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (((.detail // {}).consumers) // [])[] | [ {valueKey:"agent",kind:"jsonSchemaType",type:"string",stringValue:.agent}, {valueKey:"tools",kind:"jsonSchemaType",type:"string",stringValue:(.tools|tostring)}, {valueKey:"approval",kind:"jsonSchemaType",type:"string",stringValue:(if .needsApproval > 0 then (.needsApproval|tostring) else "—" end)} ] ] }'
+  resourcesRefs:
+    items: []

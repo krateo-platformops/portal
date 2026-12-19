@@ -268,7 +268,7 @@ spec:
         # the range, the view and the search); Opened is a total in the range, not a state.
         stats: [
           { title: "Active", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), tone: "active", key: "active" },
-          { title: "Pending", value: ($counts.pending | tostring), caption: "waiting for your reply", tone: "pending", key: "pending" },
+          { title: "Pending", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", tone: "pending", key: "pending" },
           { title: "Need attention", value: ($attention | tostring), caption: "refused, held or unknown", tone: "attention", key: "attention" },
           { title: "Opened", value: ($openedIn | tostring), caption: ("in " + $rangeText), tone: "active", key: "" },
           { title: "Solved", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), tone: "solved", key: "solved" } ]
@@ -283,10 +283,11 @@ spec:
         cards: [ $shown[] | {
           name, namespace, subject, label, color,
           meta: (.kindText + " · " + .priorityText + " priority"),
-          description: ((.description // "") | if . == "" then "—" else cap(220) end),
           foot: ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end),
                    (if .raisedBy != "" then "raised by " + .raisedBy else empty end),
                    ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · ")),
+          {{/* One line under the title: kind and priority, the number, who raised it, when it changed. The request's text stays on its page. */}}
+          line: ((.kindText + " · " + .priorityText + " priority") + " · " + ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · "))),
           markIcon: (if .state | IN("refused", "stalled", "held", "other") then "fa-triangle-exclamation" else "" end),
           markTip: (if .state == "refused" then "Zendesk refused it: open it to see why" elif .state == "stalled" then "Needs attention: open it to see why" elif .state == "held" then "Held before filing: open it to see why" elif .state == "other" then "An unexpected state: open it to see the conditions" else "" end) } ],
         byStatus: ([ $rows[] | .label ] | group_by(.) | map({ status: .[0], count: length }) | sort_by(-.count, .status)),

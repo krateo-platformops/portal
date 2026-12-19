@@ -1,0 +1,37 @@
+{{/* The Pin panel of a Compositions row (cards and table), opened as a modal: "Pin to dashboard" for the composition the row names, the
+     sentence naming it (composition-pin-summary) above the button. A row action's payload is
+     static and a pin is an append to the person's own layout, which the shared list RESTAction must not read, so the row opens this panel with the
+     row's name, namespace and kind as extras and the same Pin button the composition's own page has (composition-detail-pin: it reads the person's
+     layout, composition-pin, and writes it). Every widget here declares the page's filter keys, as every widget reachable from /compositions does. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-pin-panel
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, name, apiVersion, pick, sort, order]
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    vertical: true
+    gap: small
+    items:
+    - resourceRefId: composition-pin-summary
+    - resourceRefId: composition-detail-pin
+  resourcesRefs:
+    items:
+    - id: composition-pin-summary
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-pin-summary
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-pin
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-pin
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

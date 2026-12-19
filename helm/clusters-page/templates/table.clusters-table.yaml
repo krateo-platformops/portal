@@ -42,14 +42,14 @@ spec:
       title: Namespace
       titleKey: app.clusters.column.namespace
     - valueKey: version
-      title: K8s
-      titleKey: app.clusters.column.k8s
+      title: Kubernetes
+      titleKey: app.clusters.column.kubernetes
     - valueKey: blueprints
       title: Blueprints
       titleKey: app.clusters.column.blueprints
     - valueKey: compositions
-      title: Compos.
-      titleKey: app.clusters.column.compositions
+      title: Compositions
+      titleKey: app.clusters.column.compositions-full
     - valueKey: why
       title: Why
       titleKey: app.clusters.column.why
