@@ -31,7 +31,7 @@ annotations:
   # (frontend c3552fdb, merged with #1274); 1.8.215 does not have it and its strict schema refuses the field.
   # BarChart legendLabels (the Opened/Resolved legend words, frontend #1231) is in the CRD from the release that carries #1231.
   # #1231 ships in 1.8.215.
-  krateo.io/requires-frontend-crd: ">= 1.8.218"
+  krateo.io/requires-frontend-crd: ">= 1.8.225"
   krateo.io/requires-snowplow-crd: ">= 1.9.0"
   krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
   # PLACEHOLDER, to be set to the frontend release that ships the app.incidents.* catalog entries (frontend PR
@@ -44,7 +44,7 @@ annotations:
   # app.incidents.delete.confirm-alert, app.incidents.remediation.copy-fix, app.incidents.remediation.copied and
   # app.incidents.table.column-severity. 1.8.215 is the next release, the first with them.
   # Also the catalog entries app.incidents.chart.* (the axis titles and legend words) and app.incidents.severity.*.
-  krateo.io/requires-frontend: ">= 1.8.219"
+  krateo.io/requires-frontend: ">= 1.8.225"
   # Copy fix (INC-3) uses the `copy` action (frontend FE-D5, #1130, in 1.8.214); its two entries are among the five above.
   # The severity tag (INC-3) reads Incident status.severity (Critical, High, Medium, Low). incident-provider 0.19.0 has it in the CRD;
   # alert-provider 0.2.94 copies it from the Alert once, at open, and stamps the label observability.krateo.io/severity. Below them
@@ -55,6 +55,10 @@ annotations:
   # provider: confirmed equal versions), and a CRD that lacks the field prunes it silently, so the CRD component gets the floor too.
   krateo.io/requires-incident-provider-crd: ">= 0.19.0"
   krateo.io/requires-incident-provider-crd-reason: "the Incident CRD (published as the chart incident-provider-crds, released from the same tag as incident-provider, so the versions are always equal; the annotation uses the installer's singular component name incident-provider-crd, so do not respell it) that declares status.severity; a CRD without it silently drops the field, so no severity tag is shown"
-  krateo.io/requires-alert-provider: ">= 0.2.94"
-  krateo.io/requires-alert-provider-reason: "writes Incident status.severity (and the label observability.krateo.io/severity) once, when it opens an incident; below it no incident carries a severity and no tag is shown"
-  krateo.io/requires-frontend-reason: "the header's Next step line, the Delete incident confirmation and the refused-Apply sentence read from catalog entries a frontend before it does not have (they show the English literals); the Italian text of the incidents page's static labels (list and detail) comes with the app.incidents.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
+  # 0.2.99 declares and writes Alert status.suppressedBy {window, until}, which the awaiting rows read; it includes 0.2.94 (Incident status.severity).
+  # The Alert CRD ships in its own chart (alert-provider-crds, pinned as alert-provider-crd, released from the same tag as the provider), and a CRD that lacks the field prunes it silently, so the CRD component gets the floor too.
+  krateo.io/requires-alert-provider: ">= 0.2.99"
+  krateo.io/requires-alert-provider-reason: "writes Incident status.severity (and the label observability.krateo.io/severity) once, when it opens an incident (0.2.94: below it no incident carries a severity and no tag is shown), and Alert status.suppressedBy {window, until} while a maintenance window suppresses the Alert (0.2.99: below it an awaiting row names no window and no until)"
+  krateo.io/requires-alert-provider-crd: ">= 0.2.99"
+  krateo.io/requires-alert-provider-crd-reason: "the Alert CRD (published as the chart alert-provider-crds, released from the same tag as alert-provider; the annotation uses the installer's singular component name alert-provider-crd) that declares status.suppressedBy; a CRD without it silently drops the field, so no window is named"
+  krateo.io/requires-frontend-reason: "the header's Next step line, the Delete incident confirmation and the refused-Apply sentence read from catalog entries a frontend before it does not have (they show the English literals); the Italian text of the incidents page's static labels (list and detail) comes with the app.incidents.* catalog entries; a frontend without them shows the English literals; the titles and descriptions inside this chart's Form schemas are named by catalog key from 1.8.193 (frontend #992); the items this chart computes name their catalog keys inside the item (labelKey, titleKey, detailKey, resolved at any depth of the widget data), whose entries ship with frontend 1.8.198; a frontend before it shows the English literal beside each; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199; the Opens incidents text names the maintenance window and until when (app.alerts.incidents.*, app.incidents.awaiting.detail-maintenance*) from the catalog, and the list's Table cell writes the {moment:<ISO>} time token inside it: both are in 1.8.225, and a frontend before it shows the English literal and, in the list, the raw token"
