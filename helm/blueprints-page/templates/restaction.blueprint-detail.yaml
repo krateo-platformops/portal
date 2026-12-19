@@ -345,7 +345,7 @@ spec:
              {{/* What the row's tag says, in words ("Not ready" is the state's own name); the key is the one
                   the Compositions page's rollout column uses, where the catalog has one (the other states keep their name). */}}
              stateText: ($state | compositionStateName),
-             stateKey: ({ Ready: "app.compositions.rollout.ready", "Not ready": "app.compositions.rollout.not-ready", Paused: "app.compositions.rollout.paused" }[($state | compositionStateName)] // ""),
+             stateKey: ($state | compositionStateKey),
              readyColor: $state }
        ] | sort_by(.created) | reverse) as $comps
     # ASK AGENTIKO (button.blueprint-detail-ask-agentiko): this page's own route with an ?ask seed
@@ -638,7 +638,7 @@ spec:
               elif $nComps == 0 then { text: "None", textKey: "app.blueprints.detail.fact-compositions-none", detail: "Nothing runs from it yet.", detailKey: "app.blueprints.detail.fact-compositions-none-detail", color: "gray" }
               else ((($nComps - $nReady - $nBad) | if . < 0 then 0 else . end) as $nConv
                     | { text: (($nComps | tostring) + " · " + (if $nReady == 0 then "none Ready" else (($nReady | tostring) + " Ready") end)), textKey: "app.blueprints.detail.fact-compositions-ready", textParams: { count: $nComps, ready: $nReady },
-                        detail: ((if $nConv == 1 then "1 is converging. " elif $nConv > 1 then (($nConv | tostring) + " are converging. ") else "" end) + (if $nBad == 0 then "None failing." else (($nBad | tostring) + " cannot reconcile.") end)),
+                        detail: ((if $nConv == 1 then "1 is pending. " elif $nConv > 1 then (($nConv | tostring) + " are pending. ") else "" end) + (if $nBad == 0 then "None failing." else (($nBad | tostring) + " cannot reconcile.") end)),
                         detailKey: "app.blueprints.detail.fact-compositions-detail", detailParams: { converging: $nConv, failing: $nBad },
                         color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) }) end)),
           {{/* The version: the one installed, and, when the catalog lists a newer one, where to see what it changes (the update preview below). */}}
@@ -699,7 +699,7 @@ spec:
                                 color: ({ healthy: "green", failed: "red", degraded: "orange", drift: "orange", pending: "orange", paused: "gray", unknown: "gray" }[.state] // "gray"),
                                 word: (.state | compositionStateName) })
                     | sort_by(.order)
-                    | map({ percent: (.n * 100 / $nComps), color: .color, label: ((.n | tostring) + " " + .word), labelKey: ({ healthy: "app.blueprints.detail.rollup-healthy", pending: "app.blueprints.detail.rollup-pending", degraded: "app.blueprints.detail.rollup-degraded", drift: "app.blueprints.detail.rollup-drift", failed: "app.blueprints.detail.rollup-failed", paused: "app.blueprints.detail.rollup-paused", unknown: "app.blueprints.detail.rollup-unknown" }[.state] // ""), labelParams: { count: .n } })) },
+                    | map({ percent: (.n * 100 / $nComps), color: .color, label: ((.n | tostring) + " " + .word), labelKey: "app.blueprints.detail.rollup-state", labelParams: { count: .n, state: .state } })) },
         contents: $contents,
         # After a migration, compositions whose values the served version refuses (core-provider #623):
         # the "Values check" row and the Alert above the Details card (portal.migratedValuesDefs,

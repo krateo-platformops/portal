@@ -275,8 +275,8 @@ def main():
                 'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available' if ready == 'True' else 'ReconcileError'},
                                           {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
     crows = {r['name']: (r['stateText'], r['stateKey']) for r in run(comps={'items': [comp('a', 'True'), comp('b', 'False')]})['compositions']}
-    check('a running composition: Ready and Not ready each name their catalog key', crows,
-          {'a': ('Ready', 'app.compositions.rollout.ready'), 'b': ('Not ready', 'app.compositions.rollout.not-ready')})
+    check('a running composition: Ready and Not ready each name the shared state key', crows,
+          {'a': ('Ready', 'app.shared.composition-state.healthy'), 'b': ('Not ready', 'app.shared.composition-state.failed')})
     # --- contract wording (item 9) ---
     check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
           ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))

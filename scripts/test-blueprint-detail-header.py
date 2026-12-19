@@ -72,6 +72,19 @@ def main():
     unread = run(recordError=[{'code': 500, 'message': 'boom'}])
     check('record unreadable: no level is claimed', len(pills(unread)), 1)
 
+    # the pill and the verdict say the same thing, for every (Ready, ControllerActive) pair core-provider really writes
+    # (controlleravailability.go, scaletozero.go, cdcannouncement.go): never a green Ready over a "Not ready" page.
+    tone = {'green': 'success', 'orange': 'warning', 'red': 'danger'}
+    pairs = [('Available', ('True', 'Available'), ('True', 'Running')), ('rolling out', ('False', 'Creating'), ('True', 'Running')),
+             ('lost, transient', ('False', 'Unavailable'), ('True', 'Running')), ('lost, lasting', ('False', 'ControllerNotRunning'), ('True', 'Running')),
+             ('rollout gave up', ('False', 'ControllerRolloutFailed'), ('True', 'Running')), ('scaled to zero', ('True', 'ScaledToZero'), ('False', 'ScaledToZero')),
+             ('zero, not opted in', ('False', 'ScaledToZeroUndeclared'), ('False', 'Unavailable')), ('held', ('False', 'ChartDigestNotEnforceable'), ('False', 'ChartDigestNotEnforceable'))]
+    seen = []
+    for name, (rs, rr), (cs, cr) in pairs:
+        o = run([c('Ready', rs, rr), c('ControllerActive', cs, cr), c('Synced', 'True', 'ReconcileSuccess')])
+        seen.append((name, tone[wd(o, 'tags')[0]['color']], o['verdict']['type']))
+    check('pill and verdict agree for every state core-provider writes', [(n, p) for n, p, _ in seen], [(n, vt) for n, _, vt in seen])
+
     # actions
     flex = docs[('Flex', 'blueprint-detail-actions')]
     items = next(t['expression'] for t in flex['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip()[2:-1]

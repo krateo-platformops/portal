@@ -139,13 +139,17 @@ def main():
           ('3 · 2 Ready', {'count': 3, 'ready': 2}, {'converging': 0, 'failing': 1}, 'red'))
     conv_comps = run(HEALTHY, [comp(f'r{i}', 'True') for i in range(6)] + [comp('c', 'False', reason='Creating')])
     check('7 compositions, 6 Ready, 1 converging: "None failing" follows', (tile(conv_comps, 'Compositions')['text'], tile(conv_comps, 'Compositions')['detail'], tile(conv_comps, 'Compositions')['color']),
-          ('7 · 6 Ready', '1 is converging. None failing.', 'orange'))
+          ('7 · 6 Ready', '1 is pending. None failing.', 'orange'))
     check('no composition Ready: "none Ready"', tile(run(HEALTHY, [comp('x', 'False', reason='Unavailable')]), 'Compositions')['text'], '1 · none Ready')
     vc = comp('v', 'True'); vc['status']['helmChartVersion'] = '1.3.0'
     lst = docs[('Listy', 'blueprint-detail-compositions')]['spec']['widgetData']['itemTemplate']
     check('a composition row is one line: namespace inline beside the name, the chart version at the end; the version is empty when unknown',
           (sorted((c['namespace'], c['version']) for c in run(HEALTHY, [vc, comp('w', 'True')])['compositions']), lst.get('subPrimaryText'), lst.get('subPrimaryPlacement'), lst.get('trailingText')),
           ([('shop', ''), ('shop', '1.3.0')], '{namespace}', 'inline', '{version}'))
+    rows = {c['readyColor']: (c['stateText'], c['stateKey']) for c in conv_comps['compositions']}
+    leg = {x['labelParams']['state']: x['label'].split(' ', 1)[1] for x in jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'segments'), conv_comps)}
+    check('one word for one state: the legend names a state as its rows do, and the row key is the shared state key',
+          ({s: w for s, (w, _) in rows.items()}, {s: k for s, (_, k) in rows.items()}), (leg, {'healthy': 'app.shared.composition-state.healthy', 'pending': 'app.shared.composition-state.pending'}))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
@@ -188,8 +192,8 @@ def main():
     check('compositions card: its count sits on the card', (jq(expr(comps_card, 'extraKey'), mixed), jq(expr(comps_card, 'extraParams'), mixed), jq(expr(comps_card, 'extraKey'), run(HEALTHY))),
           ('app.blueprints.detail.fact-compositions-count', {'count': 3}, ''))
     seg = lambda o: [(x['label'], x['color'], round(x['percent']), x['labelKey'], x['labelParams']) for x in jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'segments'), o)]
-    check('the roll-up bar is one bar in parts with a legend, one entry per state present, named as the row names it', (seg(mixed), seg(conv_comps)), ([('2 Ready', 'green', 67, 'app.blueprints.detail.rollup-healthy', {'count': 2}), ('1 Not ready', 'red', 33, 'app.blueprints.detail.rollup-failed', {'count': 1})],
-           [('6 Ready', 'green', 86, 'app.blueprints.detail.rollup-healthy', {'count': 6}), ('1 Pending', 'orange', 14, 'app.blueprints.detail.rollup-pending', {'count': 1})]))
+    check('the roll-up bar is one bar in parts with a legend, one entry per state present, named as the row names it', (seg(mixed), seg(conv_comps)), ([('2 Ready', 'green', 67, 'app.blueprints.detail.rollup-state', {'count': 2, 'state': 'healthy'}), ('1 Not ready', 'red', 33, 'app.blueprints.detail.rollup-state', {'count': 1, 'state': 'failed'})],
+           [('6 Ready', 'green', 86, 'app.blueprints.detail.rollup-state', {'count': 6, 'state': 'healthy'}), ('1 Pending', 'orange', 14, 'app.blueprints.detail.rollup-state', {'count': 1, 'state': 'pending'})]))
     check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
