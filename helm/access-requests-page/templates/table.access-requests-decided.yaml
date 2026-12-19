@@ -75,7 +75,8 @@ spec:
     - valueKey: reason
       title: Reason
       titleKey: app.access-requests.table.column-reason
-      width: 220
+      minWidth: 160
+      wrap: true
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -120,6 +121,22 @@ spec:
         loading:
           display: true
   widgetDataTemplate:
+  {{/* THE COLUMNS, computed: Previous trial, Retry and Reason exist only when some row of the list has one to show (most rows have none, and a column of
+       dashes on every row takes the width the names and emails need). The static `columns` above are the full list, the fallback. */}}
+  - forPath: columns
+    expression: >
+      ${ (.decided // []) as $d
+         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username"},
+             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name"},
+             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email"},
+             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from"},
+             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision"},
+             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status"},
+             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial"} else empty end),
+             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry"} else empty end),
+             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160,wrap:true} else empty end),
+             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by"},
+             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided"} ] }
   - forPath: dataSource
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
