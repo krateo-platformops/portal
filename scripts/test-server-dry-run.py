@@ -60,7 +60,7 @@ KIND_NODE_IMAGE = os.environ.get(
     'KIND_NODE_IMAGE',
     'mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5')
 # `requires-x-crd` (an installer component) and `requires-x-crds` (an installer chart dependency, e.g. core-provider-crds) both name the CRDs of x.
-PINS_URL = 'https://raw.githubusercontent.com/krateo-platformops/installer/main/chart/files/component-pins.yaml'
+INSTALLER = 'krateo-platformops/installer'
 DEFAULT_REPO = 'oci://ghcr.io/krateo-platformops/charts'
 OASGEN_NS = 'krateo-system'
 GENERATED_WAIT = 300   # seconds a generated CRD may take to be Established
@@ -78,15 +78,31 @@ def run(cmd, **kw):
 _PINS = []
 
 
+def _get(url):
+    req = urllib.request.Request(url, headers={'Accept': 'application/vnd.github+json'})
+    if os.environ.get('GITHUB_TOKEN') and 'api.github.com' in url:
+        req.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
+    return urllib.request.urlopen(req, timeout=60).read()
+
+
 def installer_pins():
-    """{component name: entry} of the installer's component-pins.yaml on main (INSTALLER_PINS_FILE for a local copy)."""
+    """{component name: entry} of the installer's component pins at its LATEST RELEASED tag, so the job tests what clusters run
+    and an unreleased pin cannot move it. Entries are keyed on `name`; fields this script does not use are ignored.
+    chart/files/component-pins.min.yaml is read, and component-pins.yaml at the same tag when the min file lacks `repo` or
+    `requiresApiGroups` for a component it needs. INSTALLER_PINS_FILE (a local pins file) overrides, and no tag is read."""
     if not _PINS:
         path = os.environ.get('INSTALLER_PINS_FILE')
         last = None
         for attempt in range(3):
             try:
-                raw = open(path, encoding='utf-8').read() if path else urllib.request.urlopen(PINS_URL, timeout=60).read()
-                _PINS.append({c['name']: c for c in (yaml.safe_load(raw) or {}).get('components') or [] if isinstance(c, dict)})
+                if path:
+                    raw, where = open(path, encoding='utf-8').read(), path
+                else:
+                    tag = json.loads(_get(f'https://api.github.com/repos/{INSTALLER}/releases/latest'))['tag_name']
+                    where = f'installer release {tag}'
+                    raw = _get(f'https://raw.githubusercontent.com/{INSTALLER}/{tag}/chart/files/component-pins.min.yaml')
+                _PINS.append({c['name']: c for c in (yaml.safe_load(raw) or {}).get('components') or [] if isinstance(c, dict) and 'name' in c})
+                print(f'component pins read from {where}', flush=True)
                 break
             except Exception as exc:    # noqa: BLE001 - any fetch failure
                 last = f'{type(exc).__name__}: {exc}'

@@ -2315,6 +2315,8 @@ jobs:
           python-version: "3.12"
 
       - name: The apiserver admits every rendered object
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
