@@ -153,9 +153,9 @@ def main():
     # --- version ---
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))
     check('the version is the fourth fact', [f['title'] for f in upd['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
-    check('newer version: says so and opens the update preview', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailKey'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['route'], tile(upd, 'Version')['color']),
-          ('1.3.0', 'app.blueprints.detail.fact-version-update', {'latest': '1.4.0'}, '/blueprints/krateo-system/shop?to=1.4.0', 'orange'))
-    check('newest version: up to date, no link', (tile(out, 'Version')['detailKey'], 'route' in tile(out, 'Version')), ('app.blueprints.detail.fact-version-current', False))
+    check('newer version: says so', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailKey'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['color']),
+          ('1.3.0', 'app.blueprints.detail.fact-version-update', {'latest': '1.4.0'}, 'orange'))
+    check('newest version: up to date', tile(out, 'Version')['detailKey'], 'app.blueprints.detail.fact-version-current')
     check('no catalog entry: the version alone', (tile(run(HEALTHY, versions=()), 'Version')['text'], 'detailKey' in tile(run(HEALTHY, versions=()), 'Version')), ('1.3.0', False))
 
     # --- the widgets that read it ---
@@ -205,8 +205,15 @@ def main():
     check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)
 
     # the verdict row shows its sentence and meaning through the keys the RESTAction emits beside the literals
-    vit = docs[('Listy', 'blueprint-detail-verdict')]['spec']['widgetData']['itemTemplate']
-    check('the verdict row reads its sentence and meaning from the key fields', (vit.get('primaryTextKeyField'), vit.get('subPrimaryTextKeyField')), ('titleKey', 'descriptionKey'))
+    vt = docs[('Paragraph', 'blueprint-detail-verdict-title')]
+    vm = docs[('Paragraph', 'blueprint-detail-verdict-meaning')]
+    check('the verdict is the first line, coloured by its state, and reads its key from the data', (jq(expr(vt, 'textKey'), down), jq(expr(vt, 'type'), down), jq(expr(vt, 'type'), out), jq(expr(vt, 'type'), conv), jq(expr(vm, 'textKey'), down)),
+          ('app.blueprints.detail.verdict-blocked', 'danger', 'success', 'warning', 'app.blueprints.detail.verdict-meaning-blocked'))
+    vcard = docs[('Card', 'card-blueprint-detail-verdict')]
+    check('the Status card has no eyebrow title; a healthy one has no meaning line; a failed definition keeps the facts only',
+          ('title' in vcard['spec']['widgetData'], [i['resourceRefId'] for i in jq(expr(vcard, 'items'), out)], [i['resourceRefId'] for i in jq(expr(vcard, 'items'), run([c('Ready', 'True', 'Available'), c('ControllerActive', 'False', 'ControllerNotRunning', 'x')]))], [i['resourceRefId'] for i in jq(expr(vcard, 'items'), {'definitionAlert': {'title': 'x'}, 'verdict': down['verdict']})]),
+          (False, ['paragraph-blueprint-detail-verdict-title', 'listy-blueprint-detail-facts'], ['paragraph-blueprint-detail-verdict-title', 'paragraph-blueprint-detail-verdict-meaning', 'listy-blueprint-detail-facts'], ['listy-blueprint-detail-facts']))
+    check('the facts tiles do not navigate (a clickable tile keeps antd\'s frame)', 'navigateTo' in docs[('Listy', 'blueprint-detail-facts')]['spec']['widgetData']['itemTemplate'], False)
     out = run([c('Ready', 'True', 'Available')])
     check('the verdict carries its keys beside the literals', (out['verdict']['titleKey'], out['verdict']['descriptionKey']), ('app.blueprints.detail.verdict-ready', ''))  # a healthy blueprint says one sentence: the meaning line added nothing
 

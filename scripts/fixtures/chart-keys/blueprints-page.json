@@ -3,7 +3,9 @@
     "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title",
     "Paragraph/blueprint-detail-conditions-summary text",
-    "Paragraph/blueprint-detail-failed-line text"
+    "Paragraph/blueprint-detail-failed-line text",
+    "Paragraph/blueprint-detail-verdict-meaning text",
+    "Paragraph/blueprint-detail-verdict-title text"
   ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
@@ -478,9 +480,6 @@
       "extra": "app.blueprints.detail.inputs-extra",
       "title": "app.blueprints.detail.inputs-title"
     },
-    "Card/card-blueprint-detail-verdict": {
-      "title": "app.blueprints.detail.status-title"
-    },
     "Card/create-form-card": {
       "title": "app.blueprints.create.configuration-title"
     },
@@ -589,6 +588,12 @@
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"
+    },
+    "Paragraph/blueprint-detail-verdict-meaning": {
+      "text": []
+    },
+    "Paragraph/blueprint-detail-verdict-title": {
+      "text": []
     },
     "Paragraph/blueprints-filter-optional-label": {
       "text": "app.blueprints.filter.optional"

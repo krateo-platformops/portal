@@ -645,8 +645,7 @@ spec:
           {{/* The version: the one installed, and, when the catalog lists a newer one, where to see what it changes (the update preview below). */}}
           ({ title: "Version", titleKey: "app.blueprints.detail.fact-version" }
            + (if $cur == "" then { text: "—", color: "gray" }
-              elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. See what changes."), detailKey: "app.blueprints.detail.fact-version-update", detailParams: { latest: $latest },
-                                                            route: ("/blueprints/" + $bpNs + "/" + $bpName + "?to=" + ($latest | @uri)) }
+              elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. See what changes."), detailKey: "app.blueprints.detail.fact-version-update", detailParams: { latest: $latest } }
               elif $latest == $cur then { text: $cur, color: "green", detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
               else { text: $cur, color: "gray" } end))
          ] | if $defAlert != null then .[1:] else . end),
