@@ -243,6 +243,8 @@ spec:
                    then { state: "none", extra: "—", kinds: [], stale: false, foot: "", title: "Not known here.",
                           body: "Whether this blueprint is installed on this cluster could not be read, so neither could what it creates." }
                    else ($inst | blueprintContents($inst.version // "")) end),
+        certified: $certified,
+        approved: $approved,
         certKrateoKey: (if $certified then "app.marketplace.detail.cert-krateo-yes" else "app.marketplace.detail.cert-krateo-no" end),
         certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null then "app.marketplace.detail.cert-approved-new" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-no" end),
         createsRows: $createsRows,

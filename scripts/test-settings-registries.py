@@ -102,7 +102,7 @@ def check_list():
            ([c['valueKey'] for c in CHART.get('Table', 'marketplace-registries')['spec']['widgetData']['columns']].count('source'), a['registry']['secondaryText']), (0, 'Added here by priya'))
     expect(f, 'the Remove confirmation names the credentials Secret the registry points at, none when it has none',
            (a['credentialsSecret']['stringValue'], r[2]['credentialsSecret']['stringValue']), ('acme-charts-endpoint', 'none'))
-    expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['fetchedAt']['format']), ('2026-12-12T09:14:00Z', 'ago'))
+    expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['result']['secondaryText'], a['result']['secondaryVariant'], 'fetchedAt' in a), ('2026-12-12T09:14:00Z', '{moment:2026-12-14T04:30:00Z}', 'inline', False))
     expect(f, "broken: the registry's own words, red", (r[2]['result']['stringValue'], r[2]['result']['color']), ('401 Unauthorized', 'red'))
     expect(f, 'broken: a fetch that failed and left no index is "not fetched", not "0 of 0"', r[2]['listed']['stringValueKey'], 'app.settings.registries.not-fetched')
     expect(f, 'fresh: never fetched, nothing invented', (r[3]['listed']['stringValueKey'], r[3]['result']['stringValueKey']),
@@ -278,7 +278,11 @@ def check_add_form_writes_the_probe_it_was_given():
     sch = form['spec']['widgetData']['schema']
     expect(f, 'the address and credentials sit in a section titled Registry, the name stays outside it',
            (sch['required'], sch['properties']['registry']['titleKey'], sorted(sch['properties']['registry']['properties']), 'url' in sch['properties']),
-           (['name', 'registry'], 'app.settings.registries.section-registry', ['credentials', 'url'], False))
+           (['name', 'registry'], 'app.settings.registries.section-registry', ['credentials', 'type', 'url'], False))
+    opts = form['spec']['widgetData']['optionLabels'][0]
+    expect(f, 'the Type choice offers OCI greyed with a reason; no override writes a type',
+           (opts['name'], [(o['value'], o.get('disabled', False), bool(o.get('disabledReasonKey'))) for o in opts['options']], any('type' in o['name'] for o in act['payloadToOverride'])),
+           ('registry.type', [('helm', False, False), ('oci', True, True)], False))
     return f
 
 

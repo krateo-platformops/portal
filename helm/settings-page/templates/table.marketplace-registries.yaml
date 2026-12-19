@@ -84,9 +84,6 @@ spec:
       title: Last fetch
       titleKey: app.settings.registries.column-last-fetch
       minWidth: 170
-    - valueKey: fetchedAt
-      title: Fetched
-      titleKey: app.settings.registries.column-fetched
     - valueKey: enabled
       title: Enabled
       titleKey: app.settings.registries.column-enabled
@@ -274,12 +271,12 @@ spec:
             (if ($r.fetched | not) then keyed("listed"; "not fetched"; "app.settings.registries.not-fetched") | faint
              else (keyed("listed"; ($r.listed | tostring) + " of " + ($r.total | tostring); "app.settings.registries.listed-of") + { stringValueParams: { listed: $r.listed, total: $r.total } }) end),
             (if $r.generated == "" then (cell("generated"; "—") | faint) else (cell("generated"; $r.generated) + { format: "date" }) end),
-            (if $r.builtin then (cell("result"; "—") | faint)
+            (def when: if $r.lastFetch == "" then {} else { secondaryText: ("{moment:" + $r.lastFetch + "}"), secondaryVariant: "inline" } end;
+             if $r.builtin then (cell("result"; "—") | faint)
              elif ($r.enabled | not) then keyed("result"; "Never fetched (turned off)"; "app.settings.registries.result-off") | faint
              elif $r.result == "" then keyed("result"; "Waiting for the first fetch"; "app.settings.registries.result-waiting") | faint
-             elif $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" })
-             else ({ valueKey: "result", kind: "tag", stringValue: $r.result, color: "red", tooltip: $r.result }) end),
-            (if $r.lastFetch == "" then (cell("fetchedAt"; "—") | faint) else (cell("fetchedAt"; $r.lastFetch) + { format: "ago" }) end),
+             elif $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" } + when)
+             else ({ valueKey: "result", kind: "tag", stringValue: $r.result, color: "red", tooltip: $r.result } + when) end),
             (if $r.enabled then keyed("enabled"; "On"; "app.settings.registries.on") else (keyed("enabled"; "Off"; "app.settings.registries.off") | faint) end),
             cell("registryName"; $r.name),
             cell("actRmOk"; (if ($r.builtin | not) and $r.affected.state == "ok" then "true" else "false" end)),

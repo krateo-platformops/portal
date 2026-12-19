@@ -101,6 +101,19 @@ spec:
         label: Cancel
         labelKey: app.settings.registries.cancel
         navigateTo: /settings?tab=marketplace
+    {{/* TYPE: a Helm repository is the only kind with an index to list. OCI is drawn, greyed, with why (frontend 1.8.225: disabled + disabledReason on an option); it is never posted: the probe below names no type. */}}
+    optionLabels:
+      - name: registry.type
+        options:
+          - value: helm
+            label: Helm repository
+            labelKey: app.settings.registries.type-helm-repository
+          - value: oci
+            label: OCI registry (cannot be listed)
+            labelKey: app.settings.registries.type-oci
+            disabled: true
+            disabledReason: An OCI registry has no index, so it cannot be browsed. An OCI blueprint can still be installed by its exact address from the Blueprint Builder.
+            disabledReasonKey: app.settings.registries.type-oci-reason
     schema:
       type: object
       required: [name, registry]
@@ -119,6 +132,12 @@ spec:
           titleKey: app.settings.registries.section-registry
           required: [url]
           properties:
+            type:
+              type: string
+              title: Type
+              titleKey: app.settings.registries.field-type-title
+              enum: [helm, oci]
+              default: helm
             url:
               type: string
               title: URL

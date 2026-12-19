@@ -23,6 +23,11 @@
       "app.marketplace.install.prereq-state-notmet",
       "app.marketplace.install.prereq-state-unreadable"
     ],
+    "PageHeader/marketplace-detail-page-header tags": [
+      "app.marketplace.grid.cert-approved",
+      "app.marketplace.grid.cert-community",
+      "app.marketplace.grid.cert-krateo"
+    ],
     "RESTAction/blueprint-install-formdef": [
       "app.marketplace.install.creates",
       "app.marketplace.install.field-chart-name",
