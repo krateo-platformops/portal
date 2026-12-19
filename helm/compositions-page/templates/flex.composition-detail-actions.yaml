@@ -33,7 +33,7 @@ spec:
        word; none reads "Open", a catalog message. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.rollout.address.open // false) then [ { resourceRefId: (if (.rollout.address.label // "Open") == "Open" then "composition-detail-access-open-default" else "composition-detail-access-open" end) } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-more" } ] }'
+      expression: '${ (if (.rollout.address.open // false) then [ { resourceRefId: (if (.rollout.address.label // "Open") == "Open" then "composition-detail-access-open-default" else "composition-detail-access-open" end) } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-access-open

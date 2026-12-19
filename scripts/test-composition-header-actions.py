@@ -49,6 +49,9 @@ def main():
     row = docs[('Flex', 'composition-detail-actions')]['spec']['widgetData']['items']
     check('row order', [i['resourceRefId'] for i in row],
           ['composition-detail-diagnose', 'composition-detail-more'])
+    _t = next(t['expression'] for t in docs[('Flex', 'composition-detail-actions')]['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    _got = json.loads(subprocess.run([JQ, '-c', _t], input=json.dumps({'rollout': {'address': {'open': False}}}), capture_output=True, text=True, check=True).stdout)
+    check('the templated row (what is drawn) names no Refresh either', [i['resourceRefId'] for i in _got], ['composition-detail-diagnose', 'composition-detail-more'])
     check('no Refresh button: the page is pushed live, a re-read has no job', ('Button', 'composition-detail-sync') in docs, False)
     more = docs[('Dropdown', 'composition-detail-more')]
     menu = more['spec']['widgetData']
