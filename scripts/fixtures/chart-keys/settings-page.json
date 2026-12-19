@@ -468,6 +468,22 @@
     "Markdown/settings-audit-trail-link": {
       "markdown": "app.settings.audit-trail.link"
     },
+    "Markdown/settings-language-audit-link": {
+      "markdown": [
+        "app.settings.language.audit-link",
+        "app.settings.language.audit-link-changed",
+        "app.settings.language.audit-link-not-read",
+        "app.settings.language.audit-link-not-shared"
+      ]
+    },
+    "Markdown/settings-theme-audit-link": {
+      "markdown": [
+        "app.settings.theme.audit-link",
+        "app.settings.theme.audit-link-changed",
+        "app.settings.theme.audit-link-not-read",
+        "app.settings.theme.audit-link-not-shared"
+      ]
+    },
     "PageHeader/access-change-page-header": {
       "subtitle": "app.settings.access-change.subtitle",
       "title": "app.settings.access-change.title"
