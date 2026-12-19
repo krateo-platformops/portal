@@ -228,6 +228,12 @@ def main():
     lost = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')])
     check('Ready False/Creating: not healthy, so Create is disabled with the "still setting up" reason (the CRD may not be Established yet)',
           (creating['verdict']['state'], creating['verdict']['createBlocked'], jq(reason, creating)), ('installing', True, 'app.blueprints.detail.create-blocked-installing'))
+    dep = lambda n: {'kind': 'Deployment', 'spec': {'replicas': 1}, 'status': {'readyReplicas': n}}
+    up = run(HEALTHY, ctrlDeploy=dep(1))
+    check('a running controller says how many pods are ready, on which cluster (the tile is never bare)', (tile(up, 'Controller')['text'], tile(up, 'Controller')['detail'], tile(up, 'Controller')['detailKey'], tile(up, 'Controller')['detailParams']),
+          ('Running', '1 of 1 pods ready on This platform (hub).', 'app.blueprints.detail.fact-controller-pods', {'ready': 1, 'desired': 1, 'cluster': 'This platform (hub)'}))
+    lost_pods = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')], ctrlDeploy=dep(0))
+    check('a lost controller shows the pods too, not the condition message', (tile(lost_pods, 'Controller')['text'], tile(lost_pods, 'Controller')['detail']), ('Not running', '0 of 1 pods ready on This platform (hub).'))
     check('a controller that is rolling out is "Starting", not "Running"', (tile(creating, 'Controller')['text'], tile(creating, 'Controller')['color']), ('Starting', 'orange'))
     check('a controller lost for good (ControllerNotRunning) is "Not running" in red, though ControllerActive is True; the verdict, the tile and Create agree',
           (tile(lost, 'Controller')['text'], tile(lost, 'Controller')['color'], tile(lost, 'Controller').get('detail'), lost['verdict']['type'], lost['verdict']['createBlocked'], lost['verdict']['controllerDown']),
