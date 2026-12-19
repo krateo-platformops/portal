@@ -299,6 +299,11 @@ def main():
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
 
+    tbl = docs[('Table', 'blueprint-detail-inputs')]['spec']
+    cells = jq(expr(docs[('Table', 'blueprint-detail-inputs')], 'dataSource'), out)
+    check('inputs table: no Required column; a required input says so under its name; no download',
+          ([c['valueKey'] for c in tbl['widgetData']['columns']], cells[0][0].get('secondaryText'), cells[0][0].get('secondaryTextKey'), 'secondaryText' in cells[1][0], tbl['widgetData'].get('exportable')),
+          (['name', 'type', 'default', 'description'], 'required', 'app.blueprints.detail.inputs-required-flag', False, False))
     # where the inputs come from, under the table
     authored = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')]))
     inferred = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'False', 'InferredFromValues')]))

@@ -141,6 +141,10 @@ def main():
     check('7 compositions, 6 Ready, 1 converging: "None failing" follows', (tile(conv_comps, 'Compositions')['text'], tile(conv_comps, 'Compositions')['detail'], tile(conv_comps, 'Compositions')['color']),
           ('7 · 6 Ready', '1 is converging. None failing.', 'orange'))
     check('no composition Ready: "none Ready"', tile(run(HEALTHY, [comp('x', 'False', reason='Unavailable')]), 'Compositions')['text'], '1 · none Ready')
+    vc = comp('v', 'True'); vc['status']['helmChartVersion'] = '1.3.0'
+    lst = docs[('Listy', 'blueprint-detail-compositions')]['spec']['widgetData']['itemTemplate']
+    check('a composition row is one line: namespace and chart version beside the name; the version is left out when unknown', ([c['where'] for c in run(HEALTHY, [vc, comp('w', 'True')])['compositions']], lst.get('rowVariant'), lst.get('subPrimaryText')),
+          (['shop', 'shop \u00b7 1.3.0'], 'tree', '{where}'))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])

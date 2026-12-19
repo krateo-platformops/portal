@@ -343,6 +343,8 @@ spec:
              ready: ([ .status.conditions[]? | select(.type == "Ready") ][0].status // "Unknown"),
              synced: ([ .status.conditions[]? | select(.type == "Synced") ][0].status // "Unknown"),
              created: (.metadata.creationTimestamp // ""),
+             version: ((.status.helmChartVersion // "") | tostring),
+             where: ((.metadata.namespace // "") + (if ((.status.helmChartVersion // "") | tostring) != "" then " · " + ((.status.helmChartVersion // "") | tostring) else "" end)),
              navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
