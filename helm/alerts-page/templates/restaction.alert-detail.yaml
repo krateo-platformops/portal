@@ -203,13 +203,14 @@ spec:
     # OPENS INCIDENTS: alert-provider's OpensIncidents condition, in the alerts list's words.
     | ([ ($st.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {}) as $oc
     | (if $oc.status == "False" then (($oc.reason // "") as $r | if $r == "AggregatedValue" then (if $signal == "Metric" then "metric" else "value" end)
-                                      elif $r == "Paused" then "paused" elif $r == "OutsideHomeNamespace" then "namespace" elif $r == "MaintenanceWindow" then "maintenance"
+                                      elif $r == "Paused" then "paused" elif $r == "OutsideHomeNamespace" then "namespace" elif $r == "MaintenanceWindow" then (if ($st.suppressedBy.window // "") != "" then "maintenance" else "none" end)
                                       elif ($oc.message // "") != "" then "message" else "none" end) else "" end) as $opensWhy
-    # The window of a MaintenanceWindow suppression: the alert's last suppression names it, else the condition's message ("suppressed for maintenance: <window>").
-    | (($st.lastSuppressed.window // (($oc.message // "") | sub("^suppressed for maintenance: *"; "")))) as $opensWindow
+    # The window of a MaintenanceWindow suppression: status.suppressedBy.window (alert-provider 0.2.99), present only while suppressed; never read from the condition's message, and absent means no window is named. `until` is absent while the window is open.
+    | ($st.suppressedBy.window // "") as $opensWindow
+    | ($st.suppressedBy.until // "") as $opensUntil
     | (if $oc.status == "True" then "Yes"
        elif $oc.status == "False" then "No" + ({ metric: " · metric", value: " · value", paused: " · paused", namespace: " · other namespace",
-                                                 maintenance: (" · maintenance: " + $opensWindow), message: (" · " + ($oc.message // "")) }[$opensWhy] // "")
+                                                 maintenance: (" · maintenance: " + $opensWindow + (if $opensUntil != "" then ", suppressed until " + $opensUntil else "" end)), message: (" · " + ($oc.message // "")) }[$opensWhy] // "")
        else "" end) as $opensText
     # THE STATE AND WHEN IT BEGAN: status.stateSince (when .status.state last CHANGED, never moved by a
     # re-read; the field obs-alerts reads), in the words the /alerts cards use. Left out when HyperDX
@@ -275,7 +276,7 @@ spec:
                   (if $since != "" then ({ ALERT: { label: "Firing since", labelKey: "app.alerts.detail.fact-firing-since" },
                                            PENDING: { label: "Pending since", labelKey: "app.alerts.detail.fact-pending-since" },
                                            OK: { label: "OK since", labelKey: "app.alerts.detail.fact-ok-since" } }[$state] + { value: $since, format: "ago" }) else empty end),
-                  (if $opensText != "" then { label: "Opens incidents", labelKey: "app.alerts.detail.fact-opens-incidents", value: $opensText, valueKey: (if $oc.status == "True" then "app.alerts.incidents.yes" else "app.alerts.incidents.no" end), valueParams: { why: $opensWhy, window: (if $opensWhy == "maintenance" then $opensWindow else "" end), message: ($oc.message // "") } } else empty end) ]),
+                  (if $opensText != "" then { label: "Opens incidents", labelKey: "app.alerts.detail.fact-opens-incidents", value: $opensText, valueKey: (if $oc.status == "True" then "app.alerts.incidents.yes" elif $opensWhy == "maintenance" and $opensUntil != "" then "app.alerts.incidents.no-until" else "app.alerts.incidents.no" end), valueParams: { why: $opensWhy, window: (if $opensWhy == "maintenance" then $opensWindow else "" end), until: (if $opensWhy == "maintenance" and $opensUntil != "" then "{moment:" + $opensUntil + "}" else "" end), message: ($oc.message // "") } } else empty end) ]),
         runWarning: $runWarning,
         analysisWarning: $analysisWarning,
         # The Incidents tab: every unresolved incident, then the five latest ended ones, newest first
