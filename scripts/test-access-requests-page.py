@@ -1461,7 +1461,8 @@ def check_decided_words_are_keyed():
 
 def check_decided_optional_columns():
     """Previous trial, Retry and Reason are columns only when some row has one to show: a column of dashes on every row takes the width the
-    names and emails need. Reason wraps (no fixed width)."""
+    names and emails need. Reason has a minimum width, not a fixed one: a long reason is cut and the cell's tooltip holds it (no `wrap`,
+    which the chart's frontend-crds floor does not declare)."""
     f = []
     base = t_out = out_of(ITEMS)['decided']
 
@@ -1472,8 +1473,8 @@ def check_decided_optional_columns():
     expect(f, 'no row has a previous trial, a retry or a reason: none of those columns', cols(base)[0], every)
     with_reason = [dict(r, rejectReason='Duplicate of an existing request.') if r['username'] == 'spam-bot' else r for r in base]
     keys, by = cols(with_reason)
-    expect(f, 'one rejected row with a reason: the Reason column, wrapping, before Decided by', (keys, by['reason'].get('wrap'), 'width' in by['reason']),
-           (every[:6] + ['reason'] + every[6:], True, False))
+    expect(f, 'one rejected row with a reason: the Reason column, a minimum width and no fixed one, before Decided by',
+           (keys, by['reason'].get('minWidth'), 'width' in by['reason'], 'wrap' in by['reason']), (every[:6] + ['reason'] + every[6:], 160, False, False))
     retrying = [dict(r, conflictMax=3, conflictAttempts=1) if r['username'] == 'admin2' else r for r in base]
     expect(f, 'a Conflict row the controller retries: the Retry column', 'retry' in cols(retrying)[0], True)
     exhausted = [dict(r, conflictExhausted=True) if r['username'] == 'admin2' else r for r in base]
