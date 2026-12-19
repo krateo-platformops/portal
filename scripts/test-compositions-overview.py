@@ -594,11 +594,11 @@ def check_row_pin():
         pin = [a for a in menu(wd) if a['actionId'] == 'pin']
         expect(f, f'{name}: every row\'s menu offers Pin to dashboard (no flag: any composition can be pinned), by catalog key',
                [(a.get('visibleWhenKey'), a['labelKey']) for a in pin], [(None, 'app.compositions.menu.pin')])
-        drawer = [a for a in wd['actions'].get('openDrawer', []) if a['id'] == 'pin']
-        expect(f, f'{name}: Pin opens the Pin drawer with the row\'s name, namespace, kind and apiVersion as extras (the Pin button\'s inputs)',
-               [(a['resourceRefId'], a['extras']) for a in drawer], [('pin-drawer', want_extras)])
-        ref = [r for r in CH.get(kind, name)['spec']['resourcesRefs']['items'] if r['id'] == 'pin-drawer']
-        expect(f, f'{name}: the drawer reference is the composition-pin-drawer Flex', [(r['name'], r['resource']) for r in ref], [('composition-pin-drawer', 'flexes')])
+        panel = [a for a in wd['actions'].get('openModal', []) if a['id'] == 'pin']
+        expect(f, f'{name}: Pin opens the Pin panel (a modal, sized to its content) with the row\'s name, namespace, kind and apiVersion as extras',
+               [(a['resourceRefId'], a['size'], a['extras']) for a in panel], [('pin-panel', 'default', want_extras)])
+        ref = [r for r in CH.get(kind, name)['spec']['resourcesRefs']['items'] if r['id'] == 'pin-panel']
+        expect(f, f'{name}: the panel reference is the composition-pin-panel Flex', [(r['name'], r['resource']) for r in ref], [('composition-pin-panel', 'flexes')])
     return f
 
 

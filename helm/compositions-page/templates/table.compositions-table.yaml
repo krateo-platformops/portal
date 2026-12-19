@@ -191,10 +191,10 @@ spec:
           type: navigate
           {{/* The placeholders are filled from the row; a path that starts with ${ would be jq over the widget instead. */}}
           path: /blueprints/${blueprintNs}/${blueprintName}
-      openDrawer:
+      openModal:
         - id: pin
-          type: openDrawer
-          resourceRefId: pin-drawer
+          type: openModal
+          resourceRefId: pin-panel
           title: Pin to dashboard
           titleKey: app.compositions.menu.pin
           size: default
@@ -266,9 +266,9 @@ spec:
     namespace: {{ .Release.Namespace }}
   resourcesRefs:
     items:
-      - id: pin-drawer
+      - id: pin-panel
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-pin-drawer
+        name: composition-pin-panel
         namespace: {{ $.Values.namespace }}
         resource: flexes
         verb: GET
