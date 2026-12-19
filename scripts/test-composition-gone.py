@@ -150,9 +150,9 @@ def main():
     check('present: title', jq(template(header, 'title'), present), 'demo-1125')
     check('no subtitle: kind and age are in the Metadata card', ('subtitle' in header['spec']['widgetData'],
           [t['forPath'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'subtitle']), (False, []))
-    meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items'), present)
-    check('present: the Metadata card carries Kind and Created (ago)',
-          [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'ago')])
+    meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-details'), 'items'), present)
+    check('present: the Details card carries Kind and Created (moment)',
+          [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'moment')])
     check('present: tags', plain(jq(template(header, 'tags'), present)), [{'label': 'Ready', 'color': 'green'}])
     check('present: the actions stay', jq(template(header, 'items'), present), [{'resourceRefId': 'composition-detail-actions'}])
     walk = cases['no name or namespace asked for (the Phase-1 walk)']
@@ -170,7 +170,7 @@ def main():
     for label, out in (('deleted', deleted), ('refused', refused)):
         check(f'{label}: the page is the header and the one-line card', items(out), ['composition-detail-page-header', 'composition-detail-gone'])
     check('present: the page is as before', items(present),
-          ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'])
+          ['composition-detail-page-header', 'composition-detail-body'])
     check('every item the page can mount is declared', all(i in declared for o in (deleted, present) for i in items(o)), True)
 
     # The sentence.
@@ -220,16 +220,16 @@ def main():
     check('cluster Down: the pill is Unknown, gray', plain(jq(template(header, 'tags'), down)), [{'label': 'Unknown', 'color': 'gray'}])
     check('cluster: the page draws the warning only when Down',
           [items(o) for o in (hub, healthy, down)],
-          [['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],
-           ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'],
-           ['composition-detail-page-header', 'composition-detail-cluster-down', 'composition-detail-status-row', 'composition-detail-tabs']])
+          [['composition-detail-page-header', 'composition-detail-body'],
+           ['composition-detail-page-header', 'composition-detail-body'],
+           ['composition-detail-page-header', 'composition-detail-cluster-down', 'composition-detail-body']])
     check('cluster: the warning is declared by the page', 'composition-detail-cluster-down' in declared, True)
     alert = named(docs, 'Alert', 'composition-detail-cluster-down')
     check('cluster: the Alert is a warning with frame 11\'s words, no time',
           (alert['spec']['widgetData']['type'], jq(template(alert, 'title'), down), alert['spec']['widgetData']['description']),
           ('warning', 'prod-us is unreachable', 'This status was copied from the cluster before it went down and may be out of date.'))
     check('cluster: the warning shows no number', any(ch.isdigit() for ch in alert['spec']['widgetData']['description']), False)
-    meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items')
     cluster_row = lambda out: [i['value'] for i in jq(meta, out) if i['label'] == 'Cluster']
     check('cluster: the Metadata row, per case',
           [cluster_row(o) for o in (hub, healthy, down, nocd)],
@@ -242,7 +242,7 @@ def main():
     open_bp = on([dict(base, target='prod-us')], [{'name': 'prod-us', 'ns': 'krateo-system', 'conn': 'Down'}], [labelled()], [{'name': 'bp', 'ns': 'krateo-system', 'target': 'prod-us'}])
     check('blueprint: openable only when the caller lists the definition', (down['blueprintOpenable'], open_bp['blueprintOpenable']), (False, True))
     check('blueprint: a caller who cannot list it has no menu entry', 'composition-detail-blueprint' in acts(down), False)
-    meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items')
     rowof = lambda out, label: next((r for r in jq(meta, out) if r['label'] == label), {})
     check('blueprint: the Metadata row is a link for the one who can open it, plain text for the one who cannot',
           ('href' in rowof(open_bp, 'Blueprint'), rowof(open_bp, 'Blueprint').get('href'), 'href' in rowof(down, 'Blueprint')), (True, '/blueprints/krateo-system/bp', False))
@@ -302,7 +302,7 @@ def main():
         return jq(program, data)
     check('marketplace: a link only when the caller may open it and the chart is a repo name', [mk(a)['marketplace']['href'] for a in (acc(True), acc(False), [], None)] + [mk(acc(True), chart='')['marketplace']['href']],
           ['/marketplace/web-chart', '', '', '', ''])
-    meta2 = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
+    meta2 = template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items')
     mrow = lambda a: next((r for r in jq(meta2, mk(a)) if r['label'] == 'Marketplace'), {})  # noqa: E731
     check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow(acc(True)), 'href' in mrow(acc(False)), mrow(None).get('value')), (True, False, 'web-chart'))
     stage = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'composition-detail')['spec']['api']
@@ -331,9 +331,41 @@ def main():
     check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
     check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
+    # WHAT THE BLUEPRINT SAYS ABOUT ITSELF (the Built from and Details cards): description and certification from the catalog entry of the version it RUNS, and the chart.
+    def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart'):
+        o = dict(labelled(), status={'helmChartVersion': installed})
+        d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': {'entries': {'web-chart': entries}},
+             'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartUrl': url, 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
+        return jq(program, d)
+    both = [{'version': '1.0.0', 'description': 'A web app', 'certified': 'true'}, {'version': '2.0.0', 'description': 'Newer', 'certified': 'false'}]
+    b = built(both)['builtFrom']
+    check('built from: the description and certification are those of the version it RUNS, not the newest', (b['description'], b['certified'], b['installed']), ('A web app', True, '1.0.0'))
+    check('built from: an OCI chart is its address and the installed version', b['chart'], 'oci://registry.example/charts/web-chart:1.0.0')
+    check('built from: certified is only the catalog\'s "true" (absent or false is not certified)', (built([{'version': '1.0.0'}])['builtFrom']['certified'], built([{'version': '1.0.0', 'certified': 'false'}])['builtFrom']['certified']), (False, False))
+    check('built from: a registry chart is its address alone, a definition with no address its chart name',
+          (built(both, url='https://charts.example/repo')['builtFrom']['chart'], built(both, url='')['builtFrom']['chart']), ('https://charts.example/repo', 'web-chart'))
+    check('built from: an unreadable catalog says nothing (no description, not certified)', (built([])['builtFrom']['description'], built([])['builtFrom']['certified']), ('', False))
+    rows = lambda d, name: {r['label']: r for r in jq(template(named(docs, 'Descriptions', name), 'items'), d)}  # noqa: E731
+    bf = rows(built(both), 'descriptions-composition-detail-built-from')
+    check('built from card: Blueprint with the catalog\'s description, Version, Certification (Krateo certified)', (bf['Blueprint']['note'], bf['Version']['value'], bf['Certification']['value']), ('A web app', '1.0.0', 'Krateo certified'))
+    check('built from card: an uncertified blueprint has no Certification row (Community is not said here)', 'Certification' in rows(built([{'version': '1.0.0'}]), 'descriptions-composition-detail-built-from'), False)
+    dt = rows(built(both), 'descriptions-composition-detail-details')
+    check('details card: the chart, the kind and when it was created', (dt['Chart']['value'], dt['Kind']['value'], dt['Created']['format']), ('oci://registry.example/charts/web-chart:1.0.0', 'K', 'moment'))
+    check('details card: First ready is a row only once it happened', ('First ready' in dt, 'First ready' in rows(dict(built(both), detail=dict(built(both)['detail'], status={'firstReadyTime': '2026-12-03T10:19:00Z'})), 'descriptions-composition-detail-details')), (False, True))
+    check('details card: no Created by, Helm release or Written by row (the platform records none of them)', sorted(set(dt) & {'Created by', 'Helm release', 'Written by'}), [])
+    # THE RESOURCE COUNT LINE and the Workload row.
+    cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
+    check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0})
+    check('count line: four resources, one failed', cnt(total=4, healthyCount=3, failedCount=1), {'total': 4, 'evaluated': 4, 'healthy': 3, 'nosignal': 0, 'failed': 1})
+    for _n in ('built-from', 'details'):
+        _rows = jq(template(named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}'), 'items'), {'detail': {'metadata': {'uid': 'u', 'creationTimestamp': '2026-12-01T00:00:00Z', 'labels': {'krateo.io/composition-definition-name': 'bp'}}, 'kind': 'K', 'status': {'firstReadyTime': '2026-12-02T00:00:00Z'}}, 'builtFrom': {'installed': '1.0.0', 'chart': 'oci://x:1.0.0'}})
+        check(f'{_n}: every row is set in the body font, the label beside the value (labelLayout inline), not the mono rail', ({r.get('valueStyle') for r in _rows}, named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}')['spec']['widgetData']['labelLayout']), ({'text'}, 'inline'))
+    wl = lambda **kw: [(r['type'], r['status']) for r in jq(template(named(docs, 'Listy', 'list-composition-detail-conditions'), 'dataSource'), kw)]  # noqa: E731
+    check('conditions: a workload reported healthy is a third row, Workload True', wl(conditions=[{'type': 'Ready', 'status': 'True'}, {'type': 'Synced', 'status': 'True'}], workloadHealthy=True), [('Ready', 'True'), ('Synced', 'True'), ('Workload', 'True')])
+    check('conditions: none reported (null), or already synthesized unhealthy, adds no row of its own', (wl(conditions=[{'type': 'Ready', 'status': 'True'}], workloadHealthy=None), wl(conditions=[{'type': 'Workload', 'status': 'False'}], workloadHealthy=False)), ([('Ready', 'True')], [('Workload', 'False')]))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
-          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin', 'composition-detail-sync',
+          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin',
            'composition-detail-pause', 'composition-detail-delete'])
     check('cluster: every item it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
     button = named(docs, 'Button', 'composition-detail-cluster')

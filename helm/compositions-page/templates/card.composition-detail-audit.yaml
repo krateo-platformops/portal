@@ -1,4 +1,4 @@
-{{/* "Audit", in the Activity tab under Events: who changed this composition and when, from the audit
+{{/* "Audit", in the activity drawer (the link under Recent events): who changed this composition and when, from the audit
      trail (composition-audit). One line per change, newest first: what was done and how it ended
      ("Update", "Delete"), then who and when (UTC, as on /audit). A line opens /audit on
      that change; "See all N in Audit →" when the month holds more than the eight shown. A change that did

@@ -142,7 +142,9 @@ def main():
     looks = {}
     for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint about', bp, 'Descriptions', 'descriptions-blueprint-detail-about'),
                                     ('marketplace about', mkt, 'Descriptions', 'descriptions-marketplace-detail-about'),
-                                    ('composition metadata', comp, 'Descriptions', 'descriptions-composition-detail-metadata'), ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec')):
+                                    ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec'),
+                                    ('composition built from', comp, 'Descriptions', 'descriptions-composition-detail-built-from'),
+                                    ('composition details', comp, 'Descriptions', 'descriptions-composition-detail-details')):
         wd = get(docs, kind, name)['spec']['widgetData']
         looks[label] = (wd.get('variant'), wd.get('bordered'))
     check('#90 one Descriptions look on the detail pages', sorted(set(looks.values())), [('form', False)])

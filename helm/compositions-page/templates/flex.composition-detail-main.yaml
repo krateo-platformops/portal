@@ -1,0 +1,41 @@
+{{/* Left column of the composition page: Status, Values, Resources (canvas CompositionDetailReady, in that order). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-main
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - rows
+      - cards
+      - flexes
+    items:
+      - resourceRefId: composition-detail-status-row
+      - resourceRefId: card-composition-detail-spec
+      - resourceRefId: composition-detail-resources
+  resourcesRefs:
+    items:
+      - id: composition-detail-status-row
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-status-row
+        namespace: {{ $.Values.namespace }}
+        resource: rows
+        verb: GET
+      - id: card-composition-detail-spec
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-spec
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: composition-detail-resources
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-resources
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

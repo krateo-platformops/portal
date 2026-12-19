@@ -2,7 +2,7 @@
 {{/* next. Shown only while the machine is between states, under the graph — the body Row drops this */}}
 {{/* panel once all is ready, because a panel restating "done" on every healthy composition is noise. */}}
 {{/* Since is the creation time of the current state's first object, printed as the raw RFC 3339 */}}
-{{/* timestamp the metadata card's Created row uses; a relative "1m 42s" would be a client computation */}}
+{{/* timestamp the Details card's Created row uses; a relative "1m 42s" would be a client computation */}}
 {{/* and stale the moment it rendered. There is no "typical duration": nothing measures one. */}}
 {{/* A node this person could not read is named with the reason, never listed as merely pending. */}}
 {{/* "Waiting on" names every pending resource by its full name, as the diagram draws it (one node */}}

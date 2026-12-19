@@ -1,8 +1,9 @@
-{{/* COMPOSITION DETAIL REDESIGN, step 3 (approved): the "Values" tab. The values the composition was created with, as fields and as the manifest. */}}
+{{/* The drawer behind "Events and audit history": how often and how fast the composition reconciles, and who changed it (the audit trail). The events themselves are the
+     page's Recent events card. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: composition-detail-tab-values
+  name: composition-detail-activity
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
@@ -14,19 +15,19 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-composition-detail-spec
-      - resourceRefId: card-composition-detail-manifest
+      - resourceRefId: card-composition-detail-reconcile
+      - resourceRefId: card-composition-detail-audit
   resourcesRefs:
     items:
-      - id: card-composition-detail-spec
+      - id: card-composition-detail-reconcile
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-composition-detail-spec
+        name: card-composition-detail-reconcile
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-composition-detail-manifest
+      - id: card-composition-detail-audit
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-composition-detail-manifest
+        name: card-composition-detail-audit
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
