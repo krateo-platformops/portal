@@ -243,7 +243,14 @@ def main():
           [('Installed · 1.2.0', 'app.search.row.installed-version', {'version': '1.2.0'})])
     check('the compdefs read projects the chart version', 'spec.chart.version' in [s for s in ra['spec']['api'] if s['name'] == 'compdefs'][0]['filter'], True)
 
-    check('every row carries the term for the bold match, and only the name is marked (not the type pill)', ({i['term'] for i in out['items']}, row['spec']['widgetData']['itemTemplate'].get('highlightTerm'), row['spec']['widgetData']['itemTemplate'].get('highlightSlots')), ({'pay'}, '{term}', ['primaryText']))
+    check('every row carries the term for the bold match, and only the name is marked (not the type pill)', ({i['term'] for i in out['items']}, row['spec']['widgetData']['itemTemplate'].get('highlightTerm'), row['spec']['widgetData']['itemTemplate'].get('highlightSlots')), ({'pay'}, '{term}', ['primaryText', 'subSecondaryText']))
+    check('a hit found only by its description shows that description, the term in it marked; a name hit shows no such line',
+          ([i['matchedDescription'] for i in got], {i['title']: i['matchedDescription'] for i in jq(flt, dict(desc, q='bill', catalog=[
+              {'name': 'a-svc', 'category': 'x', 'description': 'handles billing'}, {'name': 'billing-core', 'category': 'x', 'description': 'billing'}]))[0]['items']},
+           (tmpl.get('subSecondaryText'), tmpl.get('subSecondaryPlacement'))),
+          (['A double-entry Ledger service'], {'a-svc': 'handles billing', 'billing-core': ''}, ('{matchedDescription}', 'left')))
+    check('a long description is cut at 200 characters', len(jq(flt, dict(desc, catalog=[{'name': 'b', 'category': 'x', 'description': 'ledger ' + 'x' * 400}]))[0]['items'][0]['matchedDescription']), 200)
+    check('the type pill is neutral: its colour is its own, not the row state colour of the dot', tmpl.get('secondaryTextColor'), {'default': 'gray'})
 
     print(f"{'FAILED' if FAILS else 'ok'}: the search page's states and links ({len(FAILS)} failure(s))")
     return 1 if FAILS else 0
