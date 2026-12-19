@@ -53,7 +53,10 @@
     ],
     "Descriptions/blueprint-validate-checks items": [
       "app.blueprint-onboarding.label.validated-against",
-      "app.blueprint-onboarding.validate.value-pinned-digest"
+      "app.blueprint-onboarding.validate.check-required-inputs",
+      "app.blueprint-onboarding.validate.value-pinned-digest",
+      "app.blueprint-onboarding.validate.value-placeholders",
+      "app.blueprint-onboarding.validate.value-placeholders-one"
     ],
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"
@@ -328,13 +331,17 @@
     },
     "Alert/blueprint-validate-sandbox": {
       "description": [
+        "app.blueprint-onboarding.validate.sandbox-give-values",
         "app.blueprint-onboarding.validate.sandbox-needed",
+        "app.blueprint-onboarding.validate.sandbox-needs-values",
         "app.blueprint-onboarding.validate.sandbox-not-a-map",
         "app.blueprint-onboarding.validate.sandbox-not-yaml",
         "app.blueprint-onboarding.validate.sandbox-oversize"
       ],
       "title": [
+        "app.blueprint-onboarding.validate.sandbox-give-values-title",
         "app.blueprint-onboarding.validate.sandbox-needed-title",
+        "app.blueprint-onboarding.validate.sandbox-needs-values-title",
         "app.blueprint-onboarding.validate.sandbox-not-a-map-title",
         "app.blueprint-onboarding.validate.sandbox-not-yaml-title",
         "app.blueprint-onboarding.validate.sandbox-oversize-title"
@@ -525,6 +532,7 @@
         "app.blueprint-onboarding.sandbox.gloss-not-ready",
         "app.blueprint-onboarding.sandbox.gloss-reason-malformed",
         "app.blueprint-onboarding.sandbox.gloss-runner-failed",
+        "app.blueprint-onboarding.sandbox.gloss-sandbox-values",
         "app.blueprint-onboarding.sandbox.gloss-verdict-negative",
         "app.blueprint-onboarding.sandbox.gloss-verdict-unavailable"
       ]

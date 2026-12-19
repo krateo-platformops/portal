@@ -41,6 +41,12 @@ annotations:
   # release that adds them: 1.8.134).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.219"
+  krateo.io/requires-snowplow-crd: ">= 1.9.0"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
+  krateo.io/requires-authn-crd: ">= 0.26.0"
+  krateo.io/requires-authn-crd-reason: "the chart ships the admin User (basic.authn.krateo.io/v1alpha1), a kind only the authn-crds chart defines; 0.26.0, the first released authn-crds, admits it (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
+  krateo.io/requires-core-provider-crds: ">= 0.36.16"
+  krateo.io/requires-core-provider-crds-reason: "the chart ships the builder-publish CompositionDefinition (core.krateo.io/v1alpha1), a kind only the core-provider-crds chart defines; 0.36.16, the first released core-provider-crds, admits it (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
   # PLACEHOLDER, to be set to the frontend release that ships the app.portal.* catalog entries (frontend PR feat/i18n-batch-b-catalog):
   # the `*Key` siblings this chart now carries name them, and a frontend without them shows the English literal.
   # 1.8.191 is the next tag at the time of writing, not a confirmed one.
