@@ -1,0 +1,4 @@
+{{- if include "announcements.on" . }}
+{{/* ANNOUNCEMENTS at the top of the dashboard, under the page header (the widgets: _announcements.tpl). */}}
+{{ include "announcements.widgets" (dict "root" . "prefix" "dashboard" "keyExtras" "[]") }}
+{{- end }}

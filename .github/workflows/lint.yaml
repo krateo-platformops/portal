@@ -315,7 +315,7 @@ jobs:
   # --version, i.e. whatever is latest at CI time. The CLUSTER runs whatever the installer pins.
   # When those differ, CI is green on a chart the live apiserver will refuse — widget CRDs are
   # strict, so an undeclared field is not tolerated. That is not hypothetical: #313 added
-  # `ellipsis` to three Listy row templates, 1.8.9 was published so CI passed, and krateo-057 was
+  # `ellipsis` to three Listy row templates, 1.8.9 was published so CI passed, and the demo cluster was
   # pinned at 1.8.8 which does not declare it. The next portal tag would have shipped widgets the
   # live CRD refuses, and only a person reading a cross-session message caught it.
   #
@@ -403,7 +403,7 @@ jobs:
           python3 scripts/lint-ref-namespace.py
 
       # The namespace rule above cannot tell whether the object is actually THERE: a ref can
-      # satisfy it and still dangle. Four did, live on 057 for the whole 1.8.78-1.8.81 window,
+      # satisfy it and still dangle. Four did, live on the demo cluster for the whole 1.8.78-1.8.81 window,
       # because nothing rendered the charts TOGETHER (the boundary is new since #261) and nothing
       # rendered with a feature flag ON -- 15 observability widgets sat in the shell behind
       # observability.reconcileTracing while the page that refs them was gated on the same flag,
@@ -416,7 +416,7 @@ jobs:
 
       # A ref that resolves can still name something the apiserver refuses: alerts-page 1.8.119
       # shipped a Select named `alerts-hasIncidents` (uppercase), referenced consistently, so every
-      # gate here passed and the page's composition hot-looped on krateo-057 until a fix release.
+      # gate here passed and the page's composition hot-looped on the demo cluster until a fix release.
       # helm template does not validate names; this runs the apiserver's DNS-1123 rule over every
       # rendered metadata.name, resourcesRefs name and apiRef name, in the same flag states.
       - name: Every rendered name is a valid Kubernetes name
@@ -426,7 +426,7 @@ jobs:
           python3 scripts/lint-k8s-names.py
 
       # observability-page 1.8.131 shipped `valueKey: n`; helm and the apiserver read YAML 1.1, where a
-      # bare n is false, so the Table CRD refused it at the 1.8.135 roll on krateo-057. Every schema
+      # bare n is false, so the Table CRD refused it at the 1.8.135 roll on the demo cluster. Every schema
       # test here parses with PyYAML, which reads n/y as strings, so none of them could see it. This
       # refuses any unquoted y/n/yes/no/on/off in a rendered chart, in the same flag states.
       - name: No chart renders an unquoted YAML 1.1 boolean word
@@ -442,6 +442,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-duplicate-keys.py
+
+      # The repository never names the old demo cluster (a comment, a fixture note or a test value): write "the demo cluster" or a placeholder.
+      # The lint runs its own control first (a file holding the name is refused).
+      - name: No file names the old demo cluster
+        run: |
+          set -euo pipefail
+          python3 scripts/lint-no-cluster-name.py
 
       # A chart whose values.yaml defaults a top-level `namespace` either ships a Namespace template or names the release
       # that creates it (Chart.yaml annotation krateo.io/namespace-owner), which the installer reads. Exactly one.
@@ -565,7 +572,7 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-builder-install.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # /controller-builder: the deliverables ladder (claim -> PR -> definition -> install ->
-          # RestDefinitions -> credentials) on 057-shaped fixtures, and the page's alignment with
+          # RestDefinitions -> credentials) on demo-cluster-shaped fixtures, and the page's alignment with
           # /blueprint-builder, widget for widget; the Configure form under the frontend's rules.
           python3 scripts/test-controller-builder.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # The three builder pages as dashboards (mockup A4): each row's lifecycle state, the
@@ -667,7 +674,7 @@ jobs:
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
   # /reviews and its proposal and run pages: three RESTActions and ~50 widgets of jq over the
-  # nightly review's Proposals and ReviewRuns. This resolves them on fixtures shaped like krateo-057
+  # nightly review's Proposals and ReviewRuns. This resolves them on fixtures shaped like the demo cluster
   # (superseded chains, legacy proposals, unanswered discovery, failed and partial runs), checks the
   # overview (facets, grouping, caps, strip, Decided and Runs, the table view; root-pages UX slice 2)
   # and the change-request claim against builder-publish's values schema, and validates every widget,
@@ -714,7 +721,7 @@ jobs:
 
   # The incident page's Apply: incident-detail's jq over status.howToFix.applyAction and the Button
   # that sends it with the mark-applied PATCH as one ops set. Resolved on incidents shaped like
-  # krateo-057's (a composition patch, a Deployment patch, a delete, script-only, applied, closed);
+  # The demo cluster's (a composition patch, a Deployment patch, a delete, script-only, applied, closed);
   # every widget, as resolved, validated against the newest released frontend CRDs.
   incident-apply:
     runs-on: ubuntu-latest
@@ -742,7 +749,7 @@ jobs:
           python3 scripts/test-incident-apply.py --crds "$RUNNER_TEMP/crds/frontend-crds"
   # The incident page's Re-run analysis: shown for Open and Verifying incidents only, its drawer form
   # merge-PATCHes spec.reanalysis {feedback} on the incident, and an unknown check result shows what
-  # the run printed. Evaluated over krateo-057-shaped Incidents, every widget validated against the
+  # the run printed. Evaluated over the demo cluster-shaped Incidents, every widget validated against the
   # newest released frontend CRDs.
   # The incident page's layout (chips, Summary, the Reasoning tabs, How to fix, the Incident and Alert
   # tabs), then its owner row (incident-provider 0.10.0), Agentiko's proposal to raise a Zendesk
@@ -1176,7 +1183,7 @@ jobs:
   # widget resolver — and `helm template` evaluates none of it. Drafts of it read correctly and were
   # wrong on realistic input (an informer-served object with no apiVersion, a denial whose object
   # name snowplow does not keep in `details`). This renders both charts and runs that jq
-  # on krateo-057 objects, then validates every topology widget CR, as authored and as resolved,
+  # on the demo cluster objects, then validates every topology widget CR, as authored and as resolved,
   # against the NEWEST RELEASED frontend-crds: snowplow refuses a resolved widget its CRD does not
   # admit (HTTP 400), so this job stays red until a frontend release carries the FlowChart CRD with
   # `variant: architecture` — which is the first half of this chart's merge order, not a flake.
@@ -1227,7 +1234,7 @@ jobs:
 
       # A composition that cannot be judged (Ready=Unknown, reason ZeroEvidence) is set aside by
       # compositions-list, and an Unknown with any other reason is not; ChildrenForbidden is failed
-      # (portal#719), with a mutation that restores the old carve-out and must be caught. Runs the RA's own jq over krateo-057's compositions.
+      # (portal#719), with a mutation that restores the old carve-out and must be caught. Runs the RA's own jq over the demo cluster's compositions.
       - name: compositions-list not-assessable bucket, over the chart's own jq
         run: |
           set -euo pipefail
@@ -1250,6 +1257,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
+
+      # The announcements slot (an optional strip of Alerts under a page header, bound to the RESTAction an install names): off by default and absent,
+      # on when named, the first three as Alerts and the rest folded, severity as the type, a catalog key beside each literal, a failed read draws nothing.
+      - name: announcements slot, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-announcements.py
 
       # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
       # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
@@ -1540,6 +1555,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
 
+
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
       # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
       # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
@@ -1564,6 +1580,21 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-inputs-evidence.py
+      # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
+      # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
+      # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
+      - name: Blueprints list empty, refused and not-ready states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprints-list-state.py
+      # The create form's Cancel returns to where the person started (CMP-2): ?from names the page, only an in-app path is honoured,
+      # anything else is the blueprints list. Runs the chart's own jq with a control.
+      - name: Create form Cancel returns to where the person started, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-create-cancel.py
 
       # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
       # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace
@@ -1575,6 +1606,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
+      # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
+      - name: Marketplace entry page, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-marketplace-entry.py
       # The Marketplace install form says what installing does, lists the prerequisites the chart declares
       # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
       - name: Marketplace install form summary, prerequisites and refusal, over the chart's own jq
@@ -1612,6 +1650,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/test-gateway-gap-codes.py
+      # The shared reason keys (scripts/gen-reason-defs.py): app.shared.reason-<kind>.<type>-<status>-<reason>, one stable key per core-provider reason row that has an
+      # action, the defs' actionKey, the generated English catalog and the Italian drafts agreeing, and no two rows sharing a key.
+      - name: Shared reason keys
+        run: python3 scripts/test-reason-keys.py
 
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
       # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
@@ -1690,7 +1732,7 @@ jobs:
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
-  # papers over a missing route param with a `//` default dials a half-built path anyway: krateo-057
+  # papers over a missing route param with a `//` default dials a half-built path anyway: the demo cluster
   # logged 601 GETs of `…/builderpublishes/review-`, 358 of `/apis/none.krateo.io/v1/none` and 67 of
   # `/api/v1/namespaces//configmaps/-architecture` in 20 minutes, all 404s continueOnError hid. A step
   # that needs its input is gated on it (a dependsOn.iterator that yields nothing without it). The
@@ -2057,7 +2099,7 @@ jobs:
           set -euo pipefail
           python3 scripts/test-vendor-sli-sql.py
 
-      # Each stage sends its statement verbatim; the filter over krateo-057's real responses gives the
+      # Each stage sends its statement verbatim; the filter over the demo cluster's real responses gives the
       # mockup's figures and the SQL file's rules; widgets validated against the CRDs at the chart's declared floor.
       - name: SLOs tab, over the chart's own jq
         run: |

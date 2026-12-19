@@ -76,7 +76,7 @@ _ts = importlib.util.spec_from_file_location('timeswitch', os.path.join(os.path.
 timeswitch = importlib.util.module_from_spec(_ts)
 _ts.loader.exec_module(timeswitch)
 NS = 'krateo-system'
-FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-057.json')
+FIXTURE = os.path.join(HERE, 'fixtures', 'dashboard-compositions-demo.json')
 SHARED = [('_agents-gateway.tpl', 'portal-agents'), ('_audit.tpl', 'audit-page')]
 GATES = ['Incidents', 'Alerts', 'Agents', 'Reviews', 'Compositions']
 ALL_GATES = GATES + ['Clusters']
@@ -269,7 +269,7 @@ def unknown(name, reason, status='Unknown'):
 
 
 with open(FIXTURE, encoding='utf-8') as fh:
-    COMPS057 = json.load(fh)
+    COMPS_DEMO = json.load(fh)
 
 AGENTS = [agent('autopilot'), agent('sre-agent'), agent('nightly-review-agent')]
 BASE_RAW = {
@@ -287,7 +287,7 @@ BASE_RAW = {
     'policies': {'items': [policy(f'autopilot.{NS}', f'sre-agent.{NS}')]},
     'crds': {'items': []},
     'definitions': {'items': [definition('a', 'True'), definition('b', 'True'), definition('c', 'False')]},
-    'allCompositions': {'items': COMPS057},
+    'allCompositions': {'items': COMPS_DEMO},
 }
 ERROR_KEYS = {'incidents': ['incidentsError'], 'alerts': ['alertsError'], 'agents': ['agentsError'],
               'reviews': ['proposalsError'], 'compositions': ['allCompositionsError']}
@@ -542,12 +542,12 @@ def _():
 @case('not Ready leaves out ZeroEvidence')
 def _():
     out = inbox()
-    check('057: two ZeroEvidence are not counted not Ready', (out['compositions']['notReady'], out['compositions']['notAssessable']), (0, 2))
+    check('the demo cluster: two ZeroEvidence are not counted not Ready', (out['compositions']['notReady'], out['compositions']['notAssessable']), (0, 2))
     extra = [unknown('inventory-not-recorded', 'InventoryNotRecorded'), unknown('children-forbidden', 'ChildrenForbidden'),
              unknown('broken', 'ApplyFailed', 'False'), unknown('creating', 'Creating', 'False'),
              unknown('helm-pending', 'PendingHelmOperation', 'False'),
              unknown('helm-running', 'HelmOperationInProgress', 'False'), unknown('deleting', 'Deleting', 'False')]
-    out = inbox(raw={'allCompositions': {'items': COMPS057 + extra}})
+    out = inbox(raw={'allCompositions': {'items': COMPS_DEMO + extra}})
     c = out['compositions']
     check('defects: InventoryNotRecorded, ChildrenForbidden, a failure and the four converging reasons are not Ready', c['notReady'], 7)
     check('defects: ZeroEvidence still set aside', c['notAssessable'], 2)
@@ -561,15 +561,15 @@ def _():
     check('defects: one card, a fault, names capped at three', (card['primaryText'], card['subPrimaryText'], card['description'], card['color']),
           ('7 compositions not Ready', 'inventory-not-recorded, children-forbidden, broken and 4 more',
            '7 not Ready', 'red'))
-    zero = [i for i in COMPS057 if i['status']['conditions'][0]['reason'] == 'ZeroEvidence']
+    zero = [i for i in COMPS_DEMO if i['status']['conditions'][0]['reason'] == 'ZeroEvidence']
     out = inbox(raw={'allCompositions': {'items': zero}})
     check('only ZeroEvidence: nothing not Ready, nothing needs anyone', (out['compositions']['notReady'], out['sources'][4]['items']), (0, 0))
     # An unrecognised Unknown whose reconcile fails (Synced=False) is failed, not pending (decided
-    # 2026-11-14): alerts-page on 057 read Unknown/ObserveFailed + Synced=False/ReconcileError.
+    # 2026-11-14): alerts-page on the demo cluster read Unknown/ObserveFailed + Synced=False/ReconcileError.
     def failing(item):
         item['status']['conditions'][1].update(status='False', reason='ReconcileError')
         return item
-    out = inbox(raw={'allCompositions': {'items': COMPS057 + [failing(unknown('alerts-page', 'ObserveFailed')),
+    out = inbox(raw={'allCompositions': {'items': COMPS_DEMO + [failing(unknown('alerts-page', 'ObserveFailed')),
                                                               unknown('first-observe', 'ObserveFailed'),
                                                               failing(unknown('children-forbidden', 'ChildrenForbidden'))]}})
     check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden is failed (portal#719)',
@@ -579,7 +579,7 @@ def _():
     check('health: a failed one is Critical, red and standing out; a converging one is Warning; ZeroEvidence is Unknown; ChildrenForbidden is Critical',
           (states['critical'], states['warning'][1:], int(states['unknown'][0]) >= 1, states['unknown'][1:]),
           (('2', 'red', True), ('orange', True), True, ('', False)))
-    scoped = inbox(extras={'projects': 'krateo-system'}, raw={'allCompositions': {'items': COMPS057}})
+    scoped = inbox(extras={'projects': 'krateo-system'}, raw={'allCompositions': {'items': COMPS_DEMO}})
     check('health: a namespace scope narrows the counts and rides the links',
           (scoped['health']['total'] <= out['health']['total'] - 3, scoped['health']['tiles'][0]['route']),
           (True, '/compositions?projects=krateo-system&scope=all&status=healthy'))
@@ -590,7 +590,7 @@ def _():
 # --- 2b. a paused composition needs no one (decided 2026-11-25) --------------------------------------
 @case('a paused composition needs no one')
 def _():
-    paused = [i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']
+    paused = [i for i in COMPS_DEMO if i['metadata']['name'] == 'acme-feedback-controller']
     check('the fixture holds one paused composition', [c['reason'] for c in paused[0]['status']['conditions'] if c['type'] == 'Ready'],
           ['ReconcilePaused'])
     quiet = dict(QUIET_RAW, allCompositions={'items': paused})
@@ -655,7 +655,7 @@ def _():
     check('Degraded (chart, Ready=False/Degraded): orange, not red', tile([chart_degraded])[0], 'warn')
     check('Degraded beside a failed one: red', tile([degraded, unknown('broken', 'ApplyFailed', 'False')])[0], 'bad')
     check('drift alone is not not Ready: no colour', tile([drifting('drifted')]), ('', ('Compositions not Ready', '0', 'of 82', None)))
-    check('a paused one: no colour', tile([i for i in COMPS057 if i['metadata']['name'] == 'acme-feedback-controller']),
+    check('a paused one: no colour', tile([i for i in COMPS_DEMO if i['metadata']['name'] == 'acme-feedback-controller']),
           ('', ('Compositions not Ready', '0', 'of 82', None)))
 
 
@@ -884,7 +884,7 @@ def _():
         'Brief me on what needs me on my platform (only Incidents): 5 open incidents'), True)
     check('?source=incidents: and nothing else', 'proposal' in prompt, False)
     out = inbox(extras={'source': 'alerts,compositions', 'projects': 'krateo-system'},
-                raw={'allCompositions': {'items': COMPS057 + [unknown('broken', 'ApplyFailed', 'False')]}})
+                raw={'allCompositions': {'items': COMPS_DEMO + [unknown('broken', 'ApplyFailed', 'False')]}})
     got = page(out)
     check('two sources: every tile stays', len(got['strip']), 5)
     check('two sources: a chip each, removing only itself, keeping ?projects', got['chips'], [
@@ -907,7 +907,7 @@ def _():
 # --- 7. facet counts and hiding --------------------------------------------------------------------------
 QUIET_RAW = {'incidents': {'items': []}, 'alerts': {'items': [alert('a', 'OK'), alert('b', 'OK')]},
              'proposals': {'items': [proposal('m', 'Merged')]}, 'servers': {'items': [server('docs')]},
-             'agents': {'items': AGENTS[:2]}, 'allCompositions': {'items': [i for i in COMPS057 if i['metadata']['name'] != 'acme-feedback-controller']}}
+             'agents': {'items': AGENTS[:2]}, 'allCompositions': {'items': [i for i in COMPS_DEMO if i['metadata']['name'] != 'acme-feedback-controller']}}
 
 
 @case('facet counts and hiding')
@@ -1153,7 +1153,7 @@ def _():
     it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False})
     check('called, no answer and no error: could not be read, not an empty week', (c['extra'], c['note'][1]), ('app.dashboard.recent.extra-failed', 'warning'))
     # The producer records `-` as the name when the request path has none (every create): the line
-    # reads the resource alone, never "tickets/-" (live check on 057, 2026-11-14).
+    # reads the resource alone, never "tickets/-" (live check on the demo cluster, 2026-11-14).
     created = ch_rows(2, 2)
     created['data'][0].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': '-'})
     created['data'][1].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': ''})
@@ -1438,8 +1438,9 @@ def _():
           (nc['itemTemplate']['rowActions'][0]['actionId'], nc['itemTemplate']['rowActions'][0]['label'], drawer['id'], drawer['extras'],
            [(r['id'], r['name'], r['namespace'], r['resource']) for r in named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['resourcesRefs']['items']]),
           ('edit-credentials', '{label}', 'edit-credentials', {'namespace': 'editNs', 'name': 'editName'}, [('edit-credentials-form', 'cluster-detail-edit-form', 'krateo-clusters', 'forms')]))
+    # The form also declares the /clusters filter params (health, q, view), so a card on that page opens it with them (CLU-2); the two that name the cluster come first.
     check('the form it opens exists in the clusters-page chart, bound to namespace and name',
-          (named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['spec']['keyExtras'], named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['metadata']['namespace']), (['namespace', 'name'], 'krateo-clusters'))
+          (named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['spec']['keyExtras'][:2], named(CLUSTERS, 'Form', 'cluster-detail-edit-form')['metadata']['namespace']), (['namespace', 'name'], 'krateo-clusters'))
     tile = [t for t in page(out)['strip'] if t[0] == 'Clusters needing attention']
     check('down: the tile', tile, [('Clusters needing attention', '1', 'of 3 clusters', 'red')])
     check('down: the prompt names it', 'Cluster prod-us is Down' in page(out)['ask'][1], True)

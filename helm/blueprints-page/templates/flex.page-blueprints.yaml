@@ -33,6 +33,7 @@ spec:
     gap: middle
     items:
     - resourceRefId: blueprints-page-header
+    - resourceRefId: blueprints-onboard-banner
     {{/* #75 §0.2: origin chips + search on one line (blueprints-filterbar), replacing the standalone */}}
     {{/* chips row + the frontend PageSearch above the grid. */}}
     - resourceRefId: blueprints-filterbar
@@ -46,7 +47,7 @@ spec:
       ${ (.state // "list") as $s
       | if $s == "empty" then [ { resourceRefId: "blueprints-page-header" }, { resourceRefId: "blueprints-empty-state" } ] + (if (.mayInstall // false) then [ { resourceRefId: "blueprints-empty-action" } ] else [] end)
         elif $s == "refused" then [ { resourceRefId: "blueprints-page-header" }, { resourceRefId: "blueprints-refused-state" } ]
-        else [ { resourceRefId: "blueprints-page-header" }, { resourceRefId: "blueprints-filterbar" }, { resourceRefId: "blueprints-active-search" }, { resourceRefId: "blueprints-grid" } ] end }
+        else [ { resourceRefId: "blueprints-page-header" }, { resourceRefId: "blueprints-onboard-banner" }, { resourceRefId: "blueprints-filterbar" }, { resourceRefId: "blueprints-active-search" }, { resourceRefId: "blueprints-grid" } ] end }
   resourcesRefs:
     items:
     - id: blueprints-page-header
@@ -54,6 +55,12 @@ spec:
       name: blueprints-page-header
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
+      verb: GET
+    - id: blueprints-onboard-banner
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-onboard-banner
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: blueprints-filterbar
       apiVersion: widgets.templates.krateo.io/v1beta1

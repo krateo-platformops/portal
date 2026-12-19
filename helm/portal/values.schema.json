@@ -245,6 +245,20 @@
         }
       }
     },
+    "compositions": {
+      "title": "compositions",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where the compositions-page chart installs its page objects (its own `namespace`): the header's Create composition button opens that chart's blueprint picker from there. Must match the compositions-page chart's `namespace`. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "pageNamespace": {
+          "type": "string",
+          "minLength": 1,
+          "title": "pageNamespace",
+          "description": "The namespace of the compositions-page chart's page objects (compositions-picker)."
+        }
+      }
+    },
     "groups": {
       "title": "groups",
       "type": "object",

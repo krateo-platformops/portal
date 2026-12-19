@@ -1,5 +1,5 @@
 {{- if (.Values.observability | default dict).snowplowSli }}
-{{/* VERIFIED against live ClickHouse on krateo-057 before it was written — see portal#201. */}}
+{{/* VERIFIED against live ClickHouse on the demo cluster before it was written — see portal#201. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
