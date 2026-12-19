@@ -1,0 +1,22 @@
+{{/* "Open the Blueprint Builder": the page header's second action (canvas C1). The single resources and operators that the grid does not list are the Builder's building blocks, so the way to them is one click from the page that says they are not here. A static navigate: no data. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-open-builder
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Open the Blueprint Builder
+    labelKey: app.marketplace.action.open-builder
+    type: default
+    size: middle
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /blueprint-builder
+  resourcesRefs:
+    items: []

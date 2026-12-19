@@ -36,15 +36,22 @@ spec:
   widgetData:
     title: Marketplace
     titleKey: app.marketplace.header.title
-    subtitle: The full blueprint and operator catalog, installable as governed compositions
+    subtitle: Blueprints that give you a working result from the form alone. Single-resource wrappers and operator installs are not listed here; authors use them as building blocks in the Blueprint Builder.
     subtitleKey: app.marketplace.header.subtitle
-    {{/* "Ask Agentiko →" is the header's only action: the page has no primary. */}}
+    {{/* "Ask Agentiko →" and "Open the Blueprint Builder": the page has no primary (canvas C1). */}}
     allowedResources:
     - buttons
     items:
     - resourceRefId: marketplace-ask-agentiko
+    - resourceRefId: marketplace-open-builder
   resourcesRefs:
     items:
+    - id: marketplace-open-builder
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: marketplace-open-builder
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: marketplace-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: marketplace-ask-agentiko

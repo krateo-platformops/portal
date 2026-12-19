@@ -24,6 +24,7 @@ spec:
     itemTemplate:
       rowVariant: chip
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
       navigateTo: '{route}'
     dataSource: []
   widgetDataTemplate:
