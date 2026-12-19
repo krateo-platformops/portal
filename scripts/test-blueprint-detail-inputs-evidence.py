@@ -271,6 +271,27 @@ def main():
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
 
+    # where the inputs come from, under the table
+    authored = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')]))
+    inferred = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'False', 'InferredFromValues')]))
+    check('inputs foot: authored / inferred / not said', (authored['inputsView']['foot'], inferred['inputsView']['foot'], out['inputsView']['foot']), ('authored', 'inferred', ''))
+    foot = docs[('Paragraph', 'blueprint-detail-inputs-foot')]
+    check('inputs foot: its sentence follows the state, with the count', (jq(expr(foot, 'textKey'), inferred), jq(expr(foot, 'textKey'), authored), jq(expr(foot, 'textParams'), authored)),
+          ('app.blueprints.detail.inputs-foot-inferred', 'app.blueprints.detail.inputs-foot-authored', {'count': 4}))
+    icard = docs[('Card', 'card-blueprint-detail-inputs')]
+    check('inputs card: the foot is mounted only when the platform says where the inputs come from', ([i['resourceRefId'] for i in jq(expr(icard, 'items'), authored)], [i['resourceRefId'] for i in jq(expr(icard, 'items'), out)]),
+          (['table-blueprint-detail-inputs', 'paragraph-blueprint-detail-inputs-foot'], ['table-blueprint-detail-inputs']))
+    # the columns, as the canvas draws them: About ends the right column; the conditions lead it while some need attention
+    left = [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)]
+    check('left column: inputs, what it creates, running compositions; no About', left, ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions'])
+    right_items = lambda o: [i['resourceRefId'] for i in jq(expr(right, 'items'), o)]
+    check('right column, healthy: evidence, versions, conditions, About', right_items(out),
+          ['card-blueprint-detail-evidence', 'card-blueprint-detail-info', 'card-blueprint-detail-conditions', 'card-blueprint-detail-about'])
+    sick = run(compdef=cd(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages', 'x')]))
+    check('right column, a condition needs attention: conditions first', right_items(sick),
+          ['card-blueprint-detail-conditions', 'card-blueprint-detail-evidence', 'card-blueprint-detail-info', 'card-blueprint-detail-about'])
+    check('right column, refused caller: About still ends it', right_items(denied)[-1], 'card-blueprint-detail-about')
+
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
 

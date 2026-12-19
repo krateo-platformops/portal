@@ -23,13 +23,22 @@ spec:
     extraParams: {}
     allowedResources:
       - tables
+      - paragraphs
     items:
       - resourceRefId: table-blueprint-detail-inputs
   widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "table-blueprint-detail-inputs" } ] + (if (.inputsView.foot // "") != "" then [ { resourceRefId: "paragraph-blueprint-detail-inputs-foot" } ] else [] end) }'
     - forPath: extraParams
       expression: '${ { count: (.inputsView.count // 0), required: (.inputsView.required // 0) } }'
   resourcesRefs:
     items:
+      - id: paragraph-blueprint-detail-inputs-foot
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-inputs-foot
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: table-blueprint-detail-inputs
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-inputs

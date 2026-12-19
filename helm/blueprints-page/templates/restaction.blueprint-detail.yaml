@@ -660,7 +660,12 @@ spec:
               others: ([ $served[] | select(. != $curV) ] | join(", ")),
               held: ([ ($d.status.servedVersionsHeld // [])[]? | objects | (.version // "") | select(. != "" and . != "*") ] | unique | join(", ")),
               pending: ([ ($d.status.servedVersionsPendingPrune // [])[]? | objects | (.version // "") | select(. != "") ] | unique | join(", ")) }),
-        inputsView: { rows: $inputRows, count: ($inputRows | length), required: ([ $inputRows[] | select(.required != "") ] | length) },
+        {{/* `foot` says where the inputs come from, under the table: authored in the blueprint (ValuesSchemaAuthored True) or inferred from the chart's values (the condition False,
+             or core-provider's marker on the schema). Said only when one of the two is known: an older core-provider reports neither, and a follower's inputs are the owner's (Unknown). */}}
+        inputsView: { rows: $inputRows, count: ($inputRows | length), required: ([ $inputRows[] | select(.required != "") ] | length),
+                      foot: (([ ($d.status.conditions // [])[]? | objects | select(.type == "ValuesSchemaAuthored") ] | first // {}) as $vsc
+                             | (((($vso["x-krateo-values-schema"] // {}) | if type == "object" then (.source // "") else "" end)) == "inferred") as $marked
+                             | if ($inputRows | length) == 0 then "" elif ($vsc.status // "") == "True" and ($marked | not) then "authored" elif ($vsc.status // "") == "False" or $marked then "inferred" else "" end) },
         about: { rows: $aboutRows, show: (($entry != null) and (($aboutRows | length) > 0)) },
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),

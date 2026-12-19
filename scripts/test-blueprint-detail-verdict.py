@@ -171,9 +171,11 @@ def main():
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
           ['listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
-    check('compositions card: the list only, no bar (the tile and the rows say it)', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
-          ['blueprint-detail-compositions'])
-    check('the roll-up bar is gone', ('Progress', 'blueprint-detail-compositions-rollup') in docs, False)
+    check('compositions card: the roll-up bar leads the list', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
+          ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
+    check('compositions card: its count sits on the card', (jq(expr(comps_card, 'extraKey'), mixed), jq(expr(comps_card, 'extraParams'), mixed), jq(expr(comps_card, 'extraKey'), run(HEALTHY))),
+          ('app.blueprints.detail.fact-compositions-count', {'count': 3}, ''))
+    check('the roll-up bar is drawn from the roll-up (share Ready, worst colour)', (jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'percent'), mixed), jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'strokeColor'), mixed)), (66, 'red'))
     check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
