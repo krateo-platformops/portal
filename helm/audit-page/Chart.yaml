@@ -23,6 +23,8 @@ annotations:
   # 1.8.133 is the first frontend-crds whose widgets declare the `<field>Key` siblings this chart now carries beside its English
   # literals (X2 step 3: frontend i18n keys); before it the strict CRDs refuse them. The earlier floor was 1.8.117.
   krateo.io/requires-frontend-crd: ">= 1.8.221"
+  krateo.io/requires-snowplow-crd: ">= 1.9.0"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
   # The first frontend whose catalog holds every app.audit.* key this chart names (lint-chart-keys-floor):
   # app.audit.table.name-in-group, the record's membership group, is first in 1.8.223.
   krateo.io/requires-frontend: ">= 1.8.223"
