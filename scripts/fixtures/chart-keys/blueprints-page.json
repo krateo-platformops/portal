@@ -7,17 +7,16 @@
   ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
-      "app.blueprints.detail.fact-version",
       "app.blueprints.detail.inputs-title",
-      "app.blueprints.detail.versions-api",
-      "app.blueprints.detail.versions-chart",
-      "app.blueprints.detail.versions-created",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
       "app.blueprints.detail.versions-installed",
       "app.blueprints.detail.versions-latest",
       "app.blueprints.detail.versions-pending",
-      "app.blueprints.detail.versions-served"
+      "app.blueprints.detail.versions-served-line",
+      "app.blueprints.detail.versions-served-only",
+      "app.blueprints.detail.versions-served-title",
+      "app.blueprints.detail.versions-upgrade-policy"
     ],
     "Listy/blueprints-grid dataSource": [
       "app.blueprints.cert.approved",
@@ -34,11 +33,11 @@
       "app.blueprints.detail.about-description",
       "app.blueprints.detail.about-description-none",
       "app.blueprints.detail.about-home",
-      "app.blueprints.detail.about-home-none",
       "app.blueprints.detail.about-keywords",
       "app.blueprints.detail.about-keywords-none",
       "app.blueprints.detail.about-maintainers",
-      "app.blueprints.detail.about-maintainers-none",
+      "app.blueprints.detail.about-none",
+      "app.blueprints.detail.about-package",
       "app.blueprints.detail.about-source",
       "app.blueprints.detail.about-source-none",
       "app.blueprints.detail.conditions-fold-all",
@@ -584,6 +583,9 @@
         "app.blueprints.detail.inputs-foot-authored",
         "app.blueprints.detail.inputs-foot-inferred"
       ]
+    },
+    "Paragraph/blueprint-detail-update-none": {
+      "text": "app.blueprints.update.none"
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"

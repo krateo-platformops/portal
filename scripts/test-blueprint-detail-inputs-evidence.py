@@ -125,7 +125,13 @@ def main():
     check('about: declared rows carry their value and a link', (about['app.blueprints.detail.about-maintainers']['value'], about['app.blueprints.detail.about-source']['href'], about['app.blueprints.detail.about-category']['value']),
           ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable'))
     sparse = run(entry={'version': '1.3.0'})['about']
-    check('about: undeclared rows are not shown, and an entry that declares none is no card', (sparse['rows'], sparse['show']), ([], False))
+    check('about: Maintainers and Home say none is declared; nothing else is invented; an entry that declares nothing is no card', ([(r['labelKey'], r['valueKey']) for r in sparse['rows']], sparse['show']),
+          ([('app.blueprints.detail.about-maintainers', 'app.blueprints.detail.about-none'), ('app.blueprints.detail.about-home', 'app.blueprints.detail.about-none')], False))
+    half = run(entry={'version': '1.3.0', 'keywords': ['a']})['about']
+    check('about: one declared row is enough for the card', (half['show'], [r['labelKey'].rsplit('-', 1)[1] for r in half['rows']]), (True, ['maintainers', 'home', 'keywords']))
+    pkg = run(compdef=dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop'}}))['about']['rows']
+    check('about: the package is the OCI address the definition pulls from', [(r['label'], r['value']) for r in pkg if r['label'] == 'Package'], [('Package', 'oci://ghcr.io/o/charts/shop')])
+    check('about: no package row for a chart not pulled from an OCI registry', [r['label'] for r in out['about']['rows'] if r['label'] == 'Package'], [])
     check('about: no catalog entry, no card', run(entry=None)['about']['show'], False)
 
     # evidence
@@ -197,7 +203,16 @@ def main():
           ('${ "/apis/" + .gv }', False, ['composition.krateo.io/v1-0-0', 'composition.krateo.io/v2-0-0']))
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
-    check('the Versions card shows the version rows', [l for l in labels if l in ('API version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['API version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
+    check('the Versions card shows the version rows', [l for l in labels if l in ('Served versions', 'Kept while in use', 'Waiting to be removed')], ['Served versions', 'Kept while in use', 'Waiting to be removed'])
+    vrows = {r['label']: r for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1']), chart='shop', currentVersion='1.3.0', latestVersion='1.4.0', latestLabel='1.4.0', digest='sha256:7d1c0000000000000000e41a', upgrades={'line': 'Manual'}))}
+    check('Versions: installed, abbreviated digest, latest in the registry, the served line and the policy', ([r for r in vrows], vrows['Digest']['value'], vrows['Served versions']['valueParams'], vrows['Upgrade policy']['value']),
+          (['Installed', 'Digest', 'Latest in registry', 'Served versions', 'Upgrade policy'], 'sha256:7d1c\u2026e41a', {'stored': 'v1-3-0', 'served': 'v1-2-1'}, 'Manual'))
+    only = {r['label']: r for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0']), chart='shop', currentVersion='1.3.0'))}
+    check('Versions: a version served alone is stored and served', (only['Served versions']['valueKey'], only['Served versions']['valueParams']), ('app.blueprints.detail.versions-served-only', {'stored': 'v1-3-0'}))
+    infc = docs[('Card', 'card-blueprint-detail-info')]
+    check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition neither', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],
+          [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0', 'definitionAlert': {'title': 'x'}})]),
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-none'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info']))
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')

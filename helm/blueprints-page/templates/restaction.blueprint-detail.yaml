@@ -509,6 +509,10 @@ spec:
     | def aboutRow($lk; $l; $nk; $n; $v; $href):
         if ($v | tostring | length) > 0 and ($v | tostring) != "null" then ({ label: $l, labelKey: $lk, value: ($v | tostring), valueStyle: "text" } + (if $href != "" then { href: $href } else {} end))
         else null end;
+      {{/* Maintainers and Home are said even when the chart declares none ("None declared in the chart"), so the row does not vanish; the others are left out when empty. */}}
+      def aboutRowOrNone($lk; $l; $v; $href):
+        if ($v | tostring | length) > 0 and ($v | tostring) != "null" then aboutRow($lk; $l; ""; ""; $v; $href)
+        else { label: $l, labelKey: $lk, value: "None declared in the chart", valueKey: "app.blueprints.detail.about-none", valueStyle: "text" } end;
       ($entry // {}) as $e
     | ((($e.annotations // {}) | if type == "object" then . else {} end)) as $ea
     | ((($e.maintainers // []) | if type == "array" then . else [] end) | map(select(type == "object") | (.name // "") + (if (.email // "") != "" then " <" + .email + ">" else "" end)) | map(select(. != "")) | join("; ")) as $maint
@@ -518,9 +522,10 @@ spec:
     | ($ea["krateo.io/source-repo"] // "") as $srcRepo
     | (if $entry == null then [] else [
         aboutRow("app.blueprints.detail.about-description"; "Description"; "app.blueprints.detail.about-description-none"; "Description: not declared"; ($e.description // ""); ""),
-        aboutRow("app.blueprints.detail.about-maintainers"; "Maintainers"; "app.blueprints.detail.about-maintainers-none"; "Maintainers: not declared"; $maint; ""),
+        aboutRowOrNone("app.blueprints.detail.about-maintainers"; "Maintainers"; $maint; ""),
         aboutRow("app.blueprints.detail.about-source"; "Source"; "app.blueprints.detail.about-source-none"; "Source: not declared"; ($src | sub("^https?://"; "")); (if ($src | startswith("http")) then $src else "" end)),
-        aboutRow("app.blueprints.detail.about-home"; "Home"; "app.blueprints.detail.about-home-none"; "Home: not declared"; (($e.home // "") | sub("^https?://"; "")); (if (($e.home // "") | startswith("http")) then $e.home else "" end)),
+        aboutRowOrNone("app.blueprints.detail.about-home"; "Home"; (($e.home // "") | sub("^https?://"; "")); (if (($e.home // "") | startswith("http")) then $e.home else "" end)),
+        aboutRow("app.blueprints.detail.about-package"; "Package"; ""; ""; (if (($chart.url // "") | startswith("oci://")) then $chart.url else "" end); ""),
         aboutRow("app.blueprints.detail.about-keywords"; "Keywords"; "app.blueprints.detail.about-keywords-none"; "Keywords: not declared"; $kw; ""),
         aboutRow("app.blueprints.detail.about-appversion"; "App version"; "app.blueprints.detail.about-appversion-none"; "App version: not declared"; ($e.appVersion // ""); ""),
         aboutRow("app.blueprints.detail.about-category"; "Category · maturity"; "app.blueprints.detail.about-category-none"; "Category · maturity: not declared"; $catMat; "") ] | map(select(. != null)) end) as $aboutRows
@@ -670,7 +675,7 @@ spec:
                       foot: (([ ($d.status.conditions // [])[]? | objects | select(.type == "ValuesSchemaAuthored") ] | first // {}) as $vsc
                              | (((($vso["x-krateo-values-schema"] // {}) | if type == "object" then (.source // "") else "" end)) == "inferred") as $marked
                              | if ($inputRows | length) == 0 then "" elif ($vsc.status // "") == "True" and ($marked | not) then "authored" elif ($vsc.status // "") == "False" or $marked then "inferred" else "" end) },
-        about: { rows: $aboutRows, show: (($entry != null) and (($aboutRows | length) > 0)) },
+        about: { rows: $aboutRows, show: (($entry != null) and any($aboutRows[]; has("valueKey") | not)) },
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
