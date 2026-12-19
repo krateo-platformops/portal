@@ -561,10 +561,9 @@
       "app.compositions.values.changed",
       "app.compositions.values.empty",
       "app.compositions.values.none",
+      "app.compositions.values.required",
       "app.compositions.values.type",
-      "app.compositions.values.type-list",
-      "app.compositions.values.type-list-required",
-      "app.compositions.values.type-required"
+      "app.compositions.values.type-list"
     ]
   },
   "emittedPrefixes": [

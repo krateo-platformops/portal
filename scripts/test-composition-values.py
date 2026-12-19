@@ -129,6 +129,10 @@ def main():
     check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
     _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
     _row = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
+    _rows2 = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)
+    _ty = [next(c for c in r if c['valueKey'] == 'type') for r in _rows2]
+    check('required is a red word after the type, by catalog key; the type itself no longer says it', ([(c['stringValue'], c.get('secondaryText'), c.get('secondaryTextKey'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _ty]),
+          [('string', 'required', 'app.compositions.values.required', 'inline', 'red'), ('string', None, None, None, None)])
     check('the name carries its key under it; a changed value carries the tag beside it; no Changed cell', ([(c['valueKey'], c.get('secondaryText'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _row if c.get('secondaryText')], [c['valueKey'] for c in _row]),
           ([('value', 'db.tier', None, None), ('current', 'changed', 'tag', 'orange')], ['value', 'type', 'current', 'default']))
     print(f'composition values: {len(bad)} failure(s)')
