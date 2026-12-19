@@ -358,7 +358,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "list-marketplace-detail-versions" } ] + (if (.versionsNoteKey // "") != "" then [ { resourceRefId: "paragraph-marketplace-detail-versions-note" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "list-marketplace-detail-versions" } ] + (if (.versionsNote // "") != "" then [ { resourceRefId: "paragraph-marketplace-detail-versions-note" } ] else [] end) }'
   resourcesRefs:
     items:
       - id: paragraph-marketplace-detail-versions-note
@@ -391,7 +391,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ .versionsNoteKey // "" }'
+      expression: '${ { "unlisted": "app.marketplace.detail.versions-note-installed-unlisted", "single": "app.marketplace.detail.versions-note-single" }[.versionsNote // ""] // "" }'
     - forPath: textParams
       expression: '${ .versionsNoteParams // {} }'
   resourcesRefs:

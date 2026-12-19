@@ -177,6 +177,9 @@
     "Button/marketplace-detail-update": {
       "label": "app.marketplace.detail.update-to"
     },
+    "Button/marketplace-open-builder": {
+      "label": "app.marketplace.action.open-builder"
+    },
     "Card/card-marketplace-detail-about": {
       "title": "app.marketplace.detail.about-title"
     },
@@ -237,6 +240,9 @@
         "app.marketplace.grid.count"
       ]
     },
+    "Paragraph/marketplace-detail-about-foot": {
+      "text": "app.marketplace.detail.about-foot"
+    },
     "Paragraph/marketplace-detail-cert-approved": {
       "text": [
         "app.marketplace.detail.cert-approved-new"
@@ -296,6 +302,12 @@
     "Paragraph/marketplace-detail-prereqs": {
       "text": [
         "app.marketplace.detail.prereq-none"
+      ]
+    },
+    "Paragraph/marketplace-detail-versions-note": {
+      "text": [
+        "app.marketplace.detail.versions-note-installed-unlisted",
+        "app.marketplace.detail.versions-note-single"
       ]
     }
   },

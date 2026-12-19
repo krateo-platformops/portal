@@ -264,9 +264,9 @@ spec:
         prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length)) == 0 then "app.marketplace.detail.prereq-none" else "app.marketplace.detail.prereq-summary" end),
         prerequisitesParams: { met: ([ $reqs[] | select(.state == "met") ] | length), notmet: ([ $reqs[] | select(.state == "notmet") ] | length), notfound: (([ $reqs[] | select(.state == "notfound") ] | length) + ($crdNames | map(select(. as $c | ($crdsFound | index($c)) == null)) | length)), unreadable: ([ $reqs[] | select(.state == "unreadable") ] | length), declared: ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length), ok: ($crdNames | map(select(. as $c | ($crdsFound | index($c)) != null)) | length) },
         versionRows: $versionList,
-        versionsNoteKey: (if ($vers | length) == 0 then ""
-                          elif ($versionRows | map(select(.listed | not)) | length) > 0 then "app.marketplace.detail.versions-note-installed-unlisted"
-                          elif ($listed | length) == 1 then "app.marketplace.detail.versions-note-single"
+        versionsNote: (if ($vers | length) == 0 then ""
+                          elif ($versionRows | map(select(.listed | not)) | length) > 0 then "unlisted"
+                          elif ($listed | length) == 1 then "single"
                           else "" end),
         versionsNoteParams: { version: ($versionRows | map(select(.listed | not)) | (first // {}).version // "") },
         maintainers: [ ($latest.maintainers // [])[] | objects | { text: (.name // .email // ""), note: (if (.name // "") != "" then (.email // "") else "" end) } | select(.text != "") ],
