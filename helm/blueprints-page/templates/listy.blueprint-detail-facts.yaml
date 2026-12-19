@@ -17,6 +17,9 @@ spec:
     itemTemplate:
       rowVariant: statistic
       tileVariant: borderless
+      tileTitleVariant: eyebrow
+      tileDividers: true
+      tileSize: compact
       primaryText: '{title}'
       secondaryText: '{text}'
       subPrimaryText: '{detail}'

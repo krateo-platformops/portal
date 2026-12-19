@@ -92,6 +92,17 @@ def main():
     a, b = docs[('Button', 'blueprint-detail-update-latest')]['spec'], docs[('Button', 'blueprint-detail-update-header')]['spec']
     check('the two Update buttons do the same thing', ([t['expression'] for t in a['widgetDataTemplate']], a['widgetData']['actions'], a['resourcesRefsTemplate']), ([t['expression'] for t in b['widgetDataTemplate']], b['widgetData']['actions'], b['resourcesRefsTemplate']))
 
+    ph = docs[('PageHeader', 'blueprint-detail-page-header')]['spec']['widgetData']
+    check('header: the state pill and the badge sit on a row of their own under the subtitle', ph.get('tagsPlacement'), 'below')
+    fw = docs[('Listy', 'blueprint-detail-facts')]['spec']['widgetData']['itemTemplate']
+    check('status facts: eyebrow labels, dividers, compact, borderless', (fw.get('tileTitleVariant'), fw.get('tileDividers'), fw.get('tileSize'), fw.get('tileVariant')), ('eyebrow', True, 'compact', 'borderless'))
+    tb = docs[('Table', 'blueprint-detail-inputs')]['spec']['widgetData']['columns']
+    check('inputs: no column sorts', [c.get('sortable') for c in tb], [False] * len(tb))
+    check('conditions: the fold opens from a link-styled header', docs[('Collapse', 'blueprint-detail-conditions-rest')]['spec']['widgetData'].get('headerVariant'), 'link')
+    for g in ('krateo', 'approved'):
+        it = docs[('Listy', f'blueprint-detail-evidence-{g}')]['spec']['widgetData']['itemTemplate']
+        check(f'evidence {g}: "Name \u00b7 Met" on one line, the value found under it', (it.get('subPrimaryText'), it.get('subPrimaryPlacement'), it.get('subSecondaryText'), it.get('subSecondaryPlacement')), ('{label}', 'inline', '{detail}', 'left'))
+
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)
 

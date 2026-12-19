@@ -124,6 +124,8 @@ def main():
     about = {r['labelKey']: r for r in out['about']['rows']}
     check('about: declared rows carry their value and a link', (about['app.blueprints.detail.about-maintainers']['value'], about['app.blueprints.detail.about-source']['href'], about['app.blueprints.detail.about-category']['value']),
           ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable'))
+    kw = about['app.blueprints.detail.about-keywords']
+    check('about: Keywords are tags, not a joined line', (kw.get('tags'), 'value' in kw, kw.get('tagColor')), (['db', 'sql'], False, 'gray'))
     sparse = run(entry={'version': '1.3.0'})['about']
     check('about: Maintainers and Home say none is declared; nothing else is invented; an entry that declares nothing is no card', ([(r['labelKey'], r['valueKey']) for r in sparse['rows']], sparse['show']),
           ([('app.blueprints.detail.about-maintainers', 'app.blueprints.detail.about-none'), ('app.blueprints.detail.about-home', 'app.blueprints.detail.about-none')], False))
@@ -294,7 +296,7 @@ def main():
     # The one detail-page look (the audit's #90): the form variant in two columns; the sentences are body font, the code values stay mono.
     for kind_name in ('descriptions-blueprint-detail-info', 'descriptions-blueprint-detail-about'):
         d = docs[('Descriptions', kind_name)]['spec']['widgetData']
-        check(f'{kind_name}: the detail-pages look (audit #90: form variant, two columns), not bordered', (d.get('variant'), d.get('column'), d.get('bordered')), ('form', 2, False))
+        check(f'{kind_name}: the detail-pages look (audit #90: form variant), the label on the value row, not bordered', (d.get('variant'), d.get('column'), d.get('labelLayout'), d.get('bordered')), ('form', 1, 'inline', False))
     right = docs[('Flex', 'blueprint-detail-col-right')]
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
@@ -304,6 +306,7 @@ def main():
     check('inputs table: no Required column; a required input says so under its name; no download',
           ([c['valueKey'] for c in tbl['widgetData']['columns']], cells[0][0].get('secondaryText'), cells[0][0].get('secondaryTextKey'), 'secondaryText' in cells[1][0], tbl['widgetData'].get('exportable')),
           (['name', 'type', 'default', 'description'], 'required', 'app.blueprints.detail.inputs-required-flag', False, False))
+    check('a required input says so in red', cells[0][0].get('secondaryColor'), 'red')
     check('evidence rows carry a glyph by state: check, cross, question mark', ([r['icon'] for r in ev['evidence']['groups']['approved']['rows']], [r['icon'] for r in none['evidence']['groups']['approved']['rows']], row(moved, 'evidence-sandbox')['icon']), (['fa-check'] * 3, ['fa-question'] * 3, 'fa-xmark'))
     # where the inputs come from, under the table
     authored = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')]))

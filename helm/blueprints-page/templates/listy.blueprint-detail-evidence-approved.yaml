@@ -17,9 +17,11 @@ spec:
       iconVariant: inline
       icon: '{icon}'
       primaryText: '{title}'
-      secondaryText: '{label}'
-      secondaryTextAsTag: true
-      subPrimaryText: '{detail}'
+      {{/* "Name · Met" on the title's own line, the value found under it. */}}
+      subPrimaryText: '{label}'
+      subPrimaryPlacement: inline
+      subSecondaryText: '{detail}'
+      subSecondaryPlacement: left
       color:
         value: '{color}'
         map:

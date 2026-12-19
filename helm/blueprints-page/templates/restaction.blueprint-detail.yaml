@@ -339,7 +339,6 @@ spec:
              synced: ([ .status.conditions[]? | select(.type == "Synced") ][0].status // "Unknown"),
              created: (.metadata.creationTimestamp // ""),
              version: ((.status.helmChartVersion // "") | tostring),
-             where: ((.metadata.namespace // "") + (if ((.status.helmChartVersion // "") | tostring) != "" then " · " + ((.status.helmChartVersion // "") | tostring) else "" end)),
              navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
@@ -523,7 +522,7 @@ spec:
         aboutRow("app.blueprints.detail.about-source"; "Source"; "app.blueprints.detail.about-source-none"; "Source: not declared"; ($src | sub("^https?://"; "")); (if ($src | startswith("http")) then $src else "" end)),
         aboutRowOrNone("app.blueprints.detail.about-home"; "Home"; (($e.home // "") | sub("^https?://"; "")); (if (($e.home // "") | startswith("http")) then $e.home else "" end)),
         aboutRow("app.blueprints.detail.about-package"; "Package"; ""; ""; (if (($chart.url // "") | startswith("oci://")) then $chart.url else "" end); ""),
-        aboutRow("app.blueprints.detail.about-keywords"; "Keywords"; "app.blueprints.detail.about-keywords-none"; "Keywords: not declared"; $kw; ""),
+        (if $kw == "" then null else { label: "Keywords", labelKey: "app.blueprints.detail.about-keywords", tags: (($e.keywords // []) | map(tostring) | map(select(. != ""))), tagColor: "gray" } end),
         aboutRow("app.blueprints.detail.about-appversion"; "App version"; "app.blueprints.detail.about-appversion-none"; "App version: not declared"; ($e.appVersion // ""); ""),
         aboutRow("app.blueprints.detail.about-category"; "Category · maturity"; "app.blueprints.detail.about-category-none"; "Category · maturity: not declared"; $catMat; "") ] | map(select(. != null)) end) as $aboutRows
     {{/* EVIDENCE (BPD-2): what exists today for "Approved here": the onboarding record (validated.*, approved.*, chart.digest) and the
@@ -693,7 +692,12 @@ spec:
         rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if ((.compsError // null) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
                   labelKey: "app.blueprints.detail.rollup-label", label: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"),
-                  labelParams: { ready: $nReady, other: ($nComps - $nReady) } },
+                  labelParams: { ready: $nReady, other: ($nComps - $nReady) },
+                  segments: ((($nComps - $nReady - $nBad) | if . < 0 then 0 else . end) as $nConv
+                    | [ { n: $nReady, color: "green", label: "Ready", labelKey: "app.blueprints.detail.rollup-ready" },
+                        { n: $nConv, color: "orange", label: "Converging", labelKey: "app.blueprints.detail.rollup-converging" },
+                        { n: $nBad, color: "red", label: "Failing", labelKey: "app.blueprints.detail.rollup-failing" } ]
+                    | map(select(.n > 0) | { percent: (.n * 100 / $nComps), color: .color, label: ((.n | tostring) + " " + .label), labelKey: .labelKey, labelParams: { count: .n } })) },
         contents: $contents,
         # After a migration, compositions whose values the served version refuses (core-provider #623):
         # the "Values check" row and the Alert above the Details card (portal.migratedValuesDefs,

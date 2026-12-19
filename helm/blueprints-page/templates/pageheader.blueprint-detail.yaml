@@ -73,6 +73,8 @@ spec:
   widgetData:
     title: Blueprint
     subtitle: CompositionDefinition
+    {{/* The state pill and the badge on a row of their own under the subtitle, as the canvas draws the badges. */}}
+    tagsPlacement: below
     tags:
     - label: Unknown
       color: gray

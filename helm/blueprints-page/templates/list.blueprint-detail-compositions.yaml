@@ -25,9 +25,8 @@ spec:
     itemLayout: horizontal
     split: false
     itemTemplate:
-      {{/* One line per composition, as the canvas draws it: the state dot, the name (a link to the composition), its namespace and chart version beside it, and the
-           state in its colour at the end. The tree row is that single line. */}}
-      rowVariant: tree
+      {{/* One line per composition, as the canvas draws it: the state dot, the name (a link to the composition) with its namespace beside it, then the chart version and the
+           state word in its colour at the end. */}}
       navigateTo: '{navHref}'
       iconVariant: dot
       color:
@@ -42,7 +41,9 @@ spec:
           unknown: gray
         default: gray
       primaryText: '{name}'
-      subPrimaryText: '{where}'
+      subPrimaryText: '{namespace}'
+      subPrimaryPlacement: inline
+      trailingText: '{version}'
       secondaryText: '{stateText}'
       secondaryTextKeyField: stateKey
   widgetDataTemplate:

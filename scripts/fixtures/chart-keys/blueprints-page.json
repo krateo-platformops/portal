@@ -38,7 +38,6 @@
       "app.blueprints.detail.about-description-none",
       "app.blueprints.detail.about-home",
       "app.blueprints.detail.about-keywords",
-      "app.blueprints.detail.about-keywords-none",
       "app.blueprints.detail.about-maintainers",
       "app.blueprints.detail.about-none",
       "app.blueprints.detail.about-package",
@@ -109,7 +108,10 @@
       "app.blueprints.detail.fact-version-current",
       "app.blueprints.detail.fact-version-update",
       "app.blueprints.detail.failed-line",
+      "app.blueprints.detail.rollup-converging",
+      "app.blueprints.detail.rollup-failing",
       "app.blueprints.detail.rollup-label",
+      "app.blueprints.detail.rollup-ready",
       "app.blueprints.detail.update-version-description",
       "app.blueprints.detail.update-version-title",
       "app.blueprints.detail.verdict-blocked",
@@ -616,9 +618,6 @@
     },
     "Paragraph/blueprints-filter-source-label": {
       "text": "app.blueprints.filter.source"
-    },
-    "Progress/blueprint-detail-compositions-rollup": {
-      "label": "app.blueprints.detail.rollup-label"
     },
     "Result/blueprints-empty-state": {
       "subTitle": [
