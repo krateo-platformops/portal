@@ -28,16 +28,15 @@ spec:
       - resourceRefId: card-blueprint-detail-info
       - resourceRefId: card-blueprint-detail-conditions
   {{/* The canvas's order: the conditions lead while some need attention (what to fix comes first); otherwise they follow the Versions card as one line.
-       Certification evidence, then Versions (About this blueprint sits under the compositions, in the wide column, so the two columns end together). A failed definition has its red notice, which says what is wrong; the conditions card would say it again, so it is left out then. */}}
+       Certification evidence, then Versions (About this blueprint sits under the compositions, in the wide column, so the two columns end together). A failed definition keeps the Conditions card: the notice says what is wrong, the card lists every condition, the failing ones first. */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ ((.definitionAlert // null) == null) as $showConds
-        | (($showConds and ((.conditionsView.attentionCount // 0) > 0)) as $condsFirst
+        ${ (((.conditionsView.attentionCount // 0) > 0) as $condsFirst
         | (if $condsFirst then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
         + (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-info" } ]
-        + (if $showConds and ($condsFirst | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)) }
+        + (if ($condsFirst | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)) }
   resourcesRefs:
     items:
       - id: card-blueprint-detail-conditions

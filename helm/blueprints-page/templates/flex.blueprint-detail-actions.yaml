@@ -30,11 +30,11 @@ spec:
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
   {{/* Update to the newest version sits before Create while the catalog lists one and the caller may patch. Onboarding is not here: its button is in the certification
-       evidence, under what is missing (card-blueprint-detail-evidence). A definition the platform cannot serve has its notice on the page, which says why nothing can
-       be created: Create is not drawn then, instead of a greyed one with no reason beside it. */}}
+       evidence, under what is missing (card-blueprint-detail-evidence). Create is always drawn: a gated action is shown disabled with its reason (blueprint-detail-create: the controller is not running,
+       the platform could not serve the blueprint, or it is still setting it up). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-header" } ] else [] end) + (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "blueprint-detail-create" } ] end) + [ { resourceRefId: "blueprint-detail-more" } ] }'
+      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-header" } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" } ] + [ { resourceRefId: "blueprint-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko

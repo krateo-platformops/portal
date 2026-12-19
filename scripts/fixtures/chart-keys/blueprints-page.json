@@ -108,7 +108,6 @@
       "app.blueprints.detail.fact-version",
       "app.blueprints.detail.fact-version-current",
       "app.blueprints.detail.fact-version-update",
-      "app.blueprints.detail.failed-line",
       "app.blueprints.detail.rollup-label",
       "app.blueprints.detail.rollup-state",
       "app.blueprints.detail.update-version-description",
@@ -588,9 +587,6 @@
     },
     "Paragraph/blueprint-detail-evidence-rule": {
       "text": "app.blueprints.detail.evidence-rule"
-    },
-    "Paragraph/blueprint-detail-failed-line": {
-      "text": []
     },
     "Paragraph/blueprint-detail-inputs-foot": {
       "text": [
