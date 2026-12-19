@@ -539,7 +539,7 @@ check('the relations table lists failed, then drifted, then still coming up, the
       ['failed-5', 'notFound-8', 'drift-3', 'converging-2', 'pending-6', 'healthy-0', 'healthy-4', 'noReadiness-1', 'unread-7'])
 check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
-check('the Relations card explains that absence confirms nothing', HELP_ABSENT in (_card.get('tooltip') or ''), True)
+check('the Resources card has no help icon in its title (canvas): the note about a missing warning is not drawn there', 'tooltip' in _card, False)
 for _name in ('table-composition-detail-relations', 'list-composition-detail-problems', 'card-composition-detail-relations'):
     check(f'{_name}: never claims an edit was applied', 'applied' in json.dumps(named(docs, _name)['spec']).lower().replace('not applied', ''), False)
 

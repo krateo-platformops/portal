@@ -661,6 +661,9 @@
     "Button/composition-detail-upgrade-open-blueprint": {
       "label": "app.compositions.upgrade.open-blueprint"
     },
+    "Button/composition-detail-upgrade-review": {
+      "label": "app.compositions.upgrade.review"
+    },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
     },
@@ -708,8 +711,7 @@
       "title": "app.compositions.reconcile.activity-title"
     },
     "Card/card-composition-detail-relations": {
-      "title": "app.compositions.relations.title",
-      "tooltip": "app.compositions.relations.tooltip"
+      "title": "app.compositions.relations.title"
     },
     "Card/card-composition-detail-resources-graph": {
       "title": "app.compositions.resources-graph.title"

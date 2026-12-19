@@ -149,7 +149,7 @@ def main():
     # The composition page's two right-column cards (Built from, Details) are drawn as the approved canvas draws them, a plain label/value list, not the form rail.
     for name in ('descriptions-composition-detail-built-from', 'descriptions-composition-detail-details'):
         wd = get(comp, 'Descriptions', name)['spec']['widgetData']
-        check(f'#90 {name} follows the canvas (plain list, no borders)', (wd.get('variant'), wd.get('bordered')), (None, False))
+        check(f'#90 {name} follows the canvas (a two-column label/value list: the default variant, bordered)', (wd.get('variant'), wd.get('bordered')), (None, True))
 
     # #92
     check('#92 the trial notice list has no frame of its own around its card rows',

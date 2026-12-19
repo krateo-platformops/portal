@@ -68,7 +68,12 @@ def main():
     check('page: no upgrade object (catalog unread), no card', 'composition-detail-upgrade' in ids(base), False)
     card_items = program(docs, 'Card', 'card-composition-detail-upgrade', 'items')
     cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
-    check('card: Manual with nothing pending carries the action', cids(up()), ['composition-detail-upgrade-text', 'composition-detail-upgrade-button'])
+    check('card: Manual with nothing pending carries the action', cids(up()), ['composition-detail-upgrade-text', 'composition-detail-upgrade-actions'])
+    acts = program(docs, 'Flex', 'composition-detail-upgrade-actions', 'items')
+    check('callout buttons: Review the update (secondary) beside the primary approval when the blueprint may be opened, the approval alone when not',
+          ([i['resourceRefId'] for i in run(acts, dict(up(), blueprintOpenable=True))], [i['resourceRefId'] for i in run(acts, dict(up(), blueprintOpenable=False))]),
+          (['composition-detail-upgrade-review', 'composition-detail-upgrade-button'], ['composition-detail-upgrade-button']))
+    check('review button goes to the blueprint, and is secondary', (run(program(docs, 'Button', 'composition-detail-upgrade-review', 'actions'), {'blueprintHref': '/blueprints/web'})['navigate'][0]['path'], next(d for d in docs if d['metadata']['name'] == 'composition-detail-upgrade-review')['spec']['widgetData']['type']), ('/blueprints/web', 'default'))
     check('card: Automatic says so and has no action', cids(up(policy='Automatic')), ['composition-detail-upgrade-text'])
     check('card: Paused says so and has no action', cids(up(policy='Paused')), ['composition-detail-upgrade-text'])
     check('card: already approved, no second action', cids(up(approved=True)), ['composition-detail-upgrade-text'])
@@ -102,8 +107,8 @@ def main():
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
     # THE GUARDS: the approval moves every composition of the blueprint.
-    check('card: a caller who may not patch the definition sees the reason above a disabled button', cids(up(mayApprove=False)), ['composition-detail-upgrade-text', 'composition-detail-upgrade-denied', 'composition-detail-upgrade-button'])
-    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), (['composition-detail-upgrade-text', 'composition-detail-upgrade-button'],) * 2)
+    check('card: a caller who may not patch the definition sees the reason above a disabled button', cids(up(mayApprove=False)), ['composition-detail-upgrade-text', 'composition-detail-upgrade-denied', 'composition-detail-upgrade-actions'])
+    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), (['composition-detail-upgrade-text', 'composition-detail-upgrade-actions'],) * 2)
     dis = lambda data: run(program(docs, 'Button', 'composition-detail-upgrade-button', 'disabled'), data)  # noqa: E731
     check('button: disabled only on an explicit no from the access review', (dis(up(mayApprove=False)), dis(up(mayApprove=True)), dis(up(mayApprove=None))), (True, False, False))
     conf = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]['confirmation']

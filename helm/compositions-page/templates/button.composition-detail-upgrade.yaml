@@ -17,7 +17,6 @@ spec:
   widgetData:
     label: Approve the upgrade
     labelKey: app.compositions.upgrade.button
-    icon: fa-arrow-up
     type: primary
     size: middle
     clickActionId: upgrade-composition

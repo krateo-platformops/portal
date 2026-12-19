@@ -18,19 +18,19 @@ spec:
   widgetData:
     title: Update available
     titleKey: app.compositions.upgrade.title
-    titleVariant: eyebrow
     {{/* Inside the Built from card (canvas CompositionDetailReady), so no border of its own. */}}
     variant: borderless
     allowedResources:
       - paragraphs
       - buttons
+      - flexes
     items:
       - resourceRefId: composition-detail-upgrade-text
   widgetDataTemplate:
     - forPath: titleParams
       expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-upgrade-text" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) else (if .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) + [ { resourceRefId: "composition-detail-upgrade-button" } ] end) else [] end) }'
+      expression: '${ [ { resourceRefId: "composition-detail-upgrade-text" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) else (if .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) + [ { resourceRefId: "composition-detail-upgrade-actions" } ] end) else [] end) }'
   resourcesRefs:
     items:
       - id: composition-detail-upgrade-text
@@ -56,6 +56,12 @@ spec:
         name: composition-detail-upgrade-denied
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
+        verb: GET
+      - id: composition-detail-upgrade-actions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-actions
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
         verb: GET
       - id: composition-detail-upgrade-button
         apiVersion: widgets.templates.krateo.io/v1beta1
