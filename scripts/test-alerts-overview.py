@@ -446,9 +446,9 @@ def check_maintenance_and_unknown_reasons():
              alert('metric', 'ALERT', typ='Metric', opens=('False', 'AggregatedValue')),
              alert('held', 'ALERT', opens=('False', 'Paused')))
     expect(f, 'a window still open: "No · maintenance: <window>" from suppressedBy.window, no until', (r['in-window']['incidents'], r['in-window']['incidentsKey'], r['in-window']['incidentsParams']),
-           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '', 'message': MSG}))
-    expect(f, 'a window with until: the until key and the instant as a moment token', (r['with-until']['incidentsKey'], r['with-until']['incidentsParams']),
-           ('app.alerts.incidents.no-until', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '{moment:2026-12-19T03:00:00Z}', 'message': MSG}))
+           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'message': MSG}))
+    expect(f, 'a window with until: the list cell (a Table takes no time token in a message) names the window only', (r['with-until']['incidentsKey'], r['with-until']['incidentsParams']),
+           ('app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'message': MSG}))
     expect(f, 'MaintenanceWindow with no suppressedBy invents no window: a bare No', (r['no-field']['incidents'], r['no-field']['incidentsParams']['why'], r['no-field']['incidentsParams']['window']), ('No', 'none', ''))
     expect(f, 'a message that says something else is not parsed either', (r['says-else']['incidents'], r['says-else']['incidentsParams']['window']), ('No', ''))
     expect(f, 'lastSuppressed is history: it never names the current window', (r['past-only']['incidents'], r['past-only']['incidentsParams']['window']), ('No', ''))

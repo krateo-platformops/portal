@@ -105,7 +105,6 @@
       "app.alerts.empty.read-denied",
       "app.alerts.empty.read-failed",
       "app.alerts.incidents.no",
-      "app.alerts.incidents.no-until",
       "app.alerts.incidents.yes",
       "app.alerts.state.all",
       "app.alerts.state.firing-plural",

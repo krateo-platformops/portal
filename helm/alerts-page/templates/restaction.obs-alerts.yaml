@@ -171,14 +171,14 @@ spec:
         | .opensNone = (.opens.status == "False")
         # The reason in a word: an aggregated Alert is a metric or a value read from rows.
         | .opensWhy = (if .opens.status == "False" then opensWhy(.opens; .type; .suppressedBy) else "" end)
-        | .incidentsUntil = (if .opensWhy == "maintenance" then (.suppressedBy.until // "") else "" end)
-        | .incidentsKey = (if .opens.status == "True" then "app.alerts.incidents.yes" elif .opens.status == "False" then (if .incidentsUntil != "" then "app.alerts.incidents.no-until" else "app.alerts.incidents.no" end) else "" end)
-        | .incidentsParams = { why: .opensWhy, window: (if .opensWhy == "maintenance" then .suppressedBy.window else "" end), until: (if .incidentsUntil != "" then "{moment:" + .incidentsUntil + "}" else "" end), message: (.opens.message // "") }
+        # The list's Table cell takes no time token inside a message (the frontend resolves tokens in Listy, Descriptions and Markdown text, not in a Table cell's keyed string), so this column names the window and the "until" is on the alert page and the incidents page.
+        | .incidentsKey = (if .opens.status == "True" then "app.alerts.incidents.yes" elif .opens.status == "False" then "app.alerts.incidents.no" else "" end)
+        | .incidentsParams = { why: .opensWhy, window: (if .opensWhy == "maintenance" then .suppressedBy.window else "" end), message: (.opens.message // "") }
         | .incidents = (if .opens.status == "True" then "Yes"
             elif .opens.status == "False" then "No" + ({ metric: " · metric", value: " · value", paused: " · paused", namespace: " · other namespace",
-                                                         maintenance: (" · maintenance: " + .incidentsParams.window + (if .incidentsUntil != "" then ", suppressed until " + .incidentsUntil else "" end)), message: (" · " + .incidentsParams.message) }[.opensWhy] // "")
+                                                         maintenance: (" · maintenance: " + .incidentsParams.window), message: (" · " + .incidentsParams.message) }[.opensWhy] // "")
             else "—" end)
-        | del(.opens) | del(.suppressedBy) | del(.opensWhy) | del(.incidentsUntil)
+        | del(.opens) | del(.suppressedBy) | del(.opensWhy)
         # The check window is already in the card's text line ("above 5 in 5 minutes"), so the footer is the state and its date only: it fits a phone.
         | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since {moment:" + (.stateSinceUtc | isoof) + "}" else "since: unknown" end)
                     elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since {moment:" + (.okSince | utcstamp | isoof) + "}"
