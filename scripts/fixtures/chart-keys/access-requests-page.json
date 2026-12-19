@@ -99,6 +99,9 @@
           "schema.properties.reason.description": "app.access-requests.review.reject-reason-description",
           "schema.properties.reason.title": "app.access-requests.review.reject-reason-title"
         },
+        "Input/access-requests-people-search": {
+          "placeholder": "app.access-requests.people.search-placeholder"
+        },
         "PageHeader/access-requests-page-header": {
           "subtitle": "app.access-requests.header.subtitle",
           "title": "app.access-requests.header.title"
@@ -109,8 +112,27 @@
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
+        },
+        "Paragraph/access-requests-none-matching": {
+          "text": "app.access-requests.people.none-matching"
+        },
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.empty.next-step"
+        },
+        "Segmented/access-requests-decided-filter": {
+          "ariaLabel": "app.access-requests.decided.filter-aria",
+          "options[0].label": "app.access-requests.decided.filter-all",
+          "options[1].label": "app.access-requests.decided.filter-approved",
+          "options[2].label": "app.access-requests.decided.filter-rejected",
+          "options[3].label": "app.access-requests.decided.filter-attention"
         },
         "Table/access-requests-decided": {
           "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
@@ -201,6 +223,11 @@
           "app.access-requests.decided.phase-user-created",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
+        ],
+        "Table/agent-clients-decided dataSource": [
+          "app.access-requests.clients.never-enabled",
+          "app.access-requests.decided.decision-approved",
+          "app.access-requests.decided.decision-rejected"
         ]
       },
       "fields": {
@@ -250,6 +277,9 @@
           "schema.properties.reason.description": "app.access-requests.review.reject-reason-description",
           "schema.properties.reason.title": "app.access-requests.review.reject-reason-title"
         },
+        "Input/access-requests-people-search": {
+          "placeholder": "app.access-requests.people.search-placeholder"
+        },
         "Input/agent-clients-search": {
           "placeholder": "app.access-requests.clients.search-placeholder"
         },
@@ -263,8 +293,27 @@
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
+        },
+        "Paragraph/access-requests-none-matching": {
+          "text": "app.access-requests.people.none-matching"
+        },
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.empty.next-step"
+        },
+        "Segmented/access-requests-decided-filter": {
+          "ariaLabel": "app.access-requests.decided.filter-aria",
+          "options[0].label": "app.access-requests.decided.filter-all",
+          "options[1].label": "app.access-requests.decided.filter-approved",
+          "options[2].label": "app.access-requests.decided.filter-rejected",
+          "options[3].label": "app.access-requests.decided.filter-attention"
         },
         "Table/access-requests-decided": {
           "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
@@ -294,6 +343,15 @@
           "columns[3].title": "app.access-requests.table.column-asked",
           "rowActions[0].label": "app.access-requests.review.action"
         },
+        "Table/agent-clients-decided": {
+          "columns[0].title": "app.access-requests.clients.column-client-id",
+          "columns[1].title": "app.access-requests.clients.column-name",
+          "columns[2].title": "app.access-requests.table.column-decision",
+          "columns[3].title": "app.access-requests.table.column-status",
+          "columns[4].title": "app.access-requests.table.column-decided-by",
+          "columns[5].title": "app.access-requests.table.column-decided",
+          "columns[6].title": "app.access-requests.clients.column-note"
+        },
         "Table/agent-clients-waiting": {
           "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-named-message",
           "actions.rest[0].confirmation.okLabel": "app.access-requests.actions.approve",
@@ -314,8 +372,8 @@
           "rowActions[2].label": "app.access-requests.actions.reject"
         },
         "Tabs/access-requests-tabs": {
-          "items[0].label": "app.access-requests.tabs.people",
-          "items[1].label": "app.access-requests.tabs.agent-clients"
+          "items[0].label": "app.access-requests.tabs.people-count",
+          "items[1].label": "app.access-requests.tabs.agent-clients-count"
         }
       },
       "name": "agent-clients",
