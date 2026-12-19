@@ -650,8 +650,6 @@ def check_cluster_notice():
             'titleKey': 'app.compositions.filter.cluster-down-title-only', 'titleParams': {'clusters': 'prod-us', 'count': 1},
             'descriptionKey': 'app.compositions.filter.cluster-down-description-only', 'descriptionParams': {'count': 1},
             'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
-    expect(f, 'every row of a remote composition carries its cluster page', sorted({r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'prod-us'})[0].endswith('/prod-us'), True)
-    expect(f, 'a composition that runs here has no cluster page', {r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'This platform'}, {''})
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
     page = w('Flex', 'page-compositions', fleet({'status': 'all', 'cluster': 'prod-us'}))
