@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [q, type]
   widgetData:
     allowedResources:
     - buttons

@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [q, type]
   apiRef:
     name: global-search
     namespace: {{ $.Values.namespace }}
@@ -17,8 +17,8 @@ spec:
     status: info
     title: Nothing matches your search
     titleKey: app.search.no-results.title
-    subTitle: Search matches names only. Check the spelling, or try a shorter word. You can only find what you are allowed to see.
-    subTitleKey: app.search.no-results.subtitle
+    subTitle: Search matches names, and the descriptions of blueprints. Check the spelling, or try a shorter word. You can only find what you are allowed to see.
+    subTitleKey: app.search.no-results.subtitle-descriptions
   widgetDataTemplate:
     {{/* The term, as the person typed it (trimmed), in the title: "Nothing matches “zzq”". */}}
     - forPath: titleParams

@@ -122,6 +122,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    {{/* SET-6: under the sample, how readable the text colour is on the card and page backgrounds (WCAG ratio), with a warning below AA. */}}
+    contrastCheck: true
     brand: Platform
     brandKey: app.settings.theme-preview.brand
     menuItems:

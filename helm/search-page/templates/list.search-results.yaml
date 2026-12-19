@@ -17,7 +17,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [q]
+  keyExtras: [q, type]
   apiRef:
     name: global-search
     namespace: {{ $.Values.namespace }}
@@ -37,6 +37,41 @@ spec:
       {{/* The type and place ("Composition · <namespace> · NotReady") is the neutral description line, not the
            coloured right-hand text: colour is the dot's alone, and it means what it means everywhere else. */}}
       subPrimaryText: '{subtitle}'
+      {{/* The type, as a pill: composition, blueprint, cluster and incident hits are told apart by a word, not by a slate dot. */}}
+      secondaryText: '{label}'
+      secondaryTextAsTag: true
+      {{/* The type pill is neutral: the dot and the state pill carry the state's colour (frontend Listy secondaryTextColor). */}}
+      secondaryTextColor:
+        default: gray
+      {{/* The matched part of each row is drawn in bold: the term, copied into each row by global-search, is marked in the
+           row's text (frontend Listy highlightTerm). Plain text, never a pattern. */}}
+      highlightTerm: '{term}'
+      highlightSlots: [primaryText, subSecondaryText]
+      {{/* A hit found only by its description (nothing in its name matches) shows that description under the row, with the
+           term marked, so the person sees why it is here. Every other hit has no such line (matchedDescription is ""). */}}
+      subSecondaryText: '{matchedDescription}'
+      subSecondaryPlacement: left
+      {{/* A composition's state, when it is not Ready (exception-only), as a second pill beside the type pill, in the colour
+           of the row's dot. A row with no state shows one pill. */}}
+      extraTag:
+        text: '{state}'
+        {{/* The state word by catalog key, so it reads in the viewer's language (the shared composition-state words). */}}
+        textKeyField: stateKey
+        color:
+          value: '{tone}'
+          map:
+            failed: red
+            degraded: orange
+            drift: orange
+            paused: gray
+            unknown: gray
+            pending: blue
+          default: gray
+      {{/* A blueprint that is only in the catalog and that the caller may open: a link at the row's right-hand end to
+           the Marketplace, where it is installed. Drawn only where `url` resolves, which is that hit alone. */}}
+      linkText: Open in Marketplace →
+      linkTextKey: app.search.row.open-marketplace
+      linkTo: '{url}'
       navigateTo: '{link}'
       iconVariant: dot
       {{/* A composition's dot is its STATE, the colours of the Compositions list's cards (same

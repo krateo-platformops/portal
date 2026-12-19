@@ -1,0 +1,19 @@
+{{/* What the Waiting card says when a search leaves no waiting request (the list is empty because of the search, not because nobody asked). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-none-matching
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No waiting request matches your search.
+    textKey: app.access-requests.people.none-matching
+    type: secondary
+  resourcesRefs:
+    items: []
