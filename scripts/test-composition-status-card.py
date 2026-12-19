@@ -231,9 +231,11 @@ def main():
     # `percent` and nothing else: no second count, no description (the resources that are not ready are the list under the steps).
     T = '2026-12-03T10:12:00Z'
     got = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 12, 'total': 14}, 'lagging': LAG}})
-    check('steps: three steps, titles only, no percent yet (the Steps field is not in a released frontend-crd; the list under the steps says what is not ready) and no count text',
-          ([(i['title'], i['status']) for i in got], 'percent' in got[2], [('time' in g or 'description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got]),
-          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], False, [False] * 3))
+    check('steps: three steps, each with the time its stage was reached (the canvas), no percent yet (the Steps field is not in a released frontend-crd; the list under the steps says what is not ready) and no count text',
+          ([(i['title'], i['status']) for i in got], 'percent' in got[2], [('description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got], [g.get('time') for g in got]),
+          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], False, [False] * 3, [{'value': T, 'format': 'moment'}] * 3))
+    got = run(steps, {'rollout': {'stages': [dict(s, at='') for s in STAGES], 'resources': None}})
+    check('steps: a stage with no recorded time has no time (never a guess)', ['time' in g for g in got], [False] * 3)
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': None}})
     check('steps: counts not known: Ready has no share, never 0 of M', ('percent' in got[2], got[2]['title']), (False, 'Ready'))
     INSTALLING = [dict(STAGES[0]), dict(STAGES[1], state='current'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
@@ -251,8 +253,16 @@ def main():
     edit = lambda data: run(program(docs, 'Button', 'composition-detail-edit', 'type'), data)  # noqa: E731
     check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
-    check('the head: the calm headline alone (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
-          (['composition-detail-rollout-line'], ['composition-detail-rollout-line']))
+    check('the head: the calm headline, then the first workload short of its replicas when there is one (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})],
+          [i['resourceRefId'] for i in run(flex, {'rollout': dict(roll['rollout'], lagging=None)})]), (['composition-detail-rollout-line', 'composition-detail-rollout-lagging'], ['composition-detail-rollout-line'], ['composition-detail-rollout-line']))
+    rel = program(docs, 'Card', 'card-composition-detail-relations', 'items')
+    rel_ids = lambda phase: [i['resourceRefId'] for i in run(rel, {'resources': [{'name': 'a'}], 'rollout': {'phase': phase}})]  # noqa: E731
+    check('resources: the count line leads the list, and the "not created yet are not listed" note follows it only while installing or failed',
+          (rel_ids('ready'), rel_ids('failed'), rel_ids('installing')),
+          (['composition-detail-relations-count', 'table-composition-detail-relations'], ['composition-detail-relations-count', 'table-composition-detail-relations', 'composition-detail-relations-note'],
+           ['composition-detail-relations-count', 'table-composition-detail-relations', 'composition-detail-relations-note']))
+    lag = program(docs, 'Paragraph', 'composition-detail-rollout-lagging', 'textParams')
+    check('the replicas line says what the dashboard says: kind/name, ready of desired', run(lag, roll), {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2})
     stages = program(docs, 'Flex', 'composition-detail-rollout-stages', 'items')
     check('the stages: drawn with a rollout; with none, or when the composition could not be read, nothing (no empty frame)',
           ([i['resourceRefId'] for i in run(stages, roll)], run(stages, {'rollout': None}), run(stages, {'rollout': None, 'readFailed': 'failed'}), run(stages, dict(roll, readFailed='denied'))),

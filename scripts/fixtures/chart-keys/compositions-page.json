@@ -838,6 +838,9 @@
         "app.compositions.relations.read-failed"
       ]
     },
+    "Paragraph/composition-detail-relations-note": {
+      "text": "app.compositions.relations.not-created-note"
+    },
     "Paragraph/composition-detail-resources-graph-note": {
       "text": [
         "app.compositions.resources-graph.declared",
@@ -855,6 +858,11 @@
         "app.compositions.rollout.converging-pending",
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since"
+      ]
+    },
+    "Paragraph/composition-detail-rollout-lagging": {
+      "text": [
+        "app.compositions.rollout.lagging"
       ]
     },
     "Paragraph/composition-detail-rollout-time": {

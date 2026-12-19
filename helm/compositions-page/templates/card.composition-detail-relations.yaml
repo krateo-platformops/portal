@@ -30,9 +30,15 @@ spec:
     {{/* Nothing to list says why, in one sentence, instead of a bare "No data" (a composition whose install has not finished records no resources yet; one that
          counts some but has no record of them says so; one whose own read failed says that, with Retry unless access was refused). */}}
     - forPath: items
-      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "composition-detail-relations-count" }, { resourceRefId: "table-composition-detail-relations" } ] elif (.readFailed // "") == "failed" then [ { resourceRefId: "composition-detail-relations-empty" }, { resourceRefId: "composition-detail-relations-retry" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
+      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "composition-detail-relations-count" }, { resourceRefId: "table-composition-detail-relations" } ] + (if (((.rollout.phase // "") == "failed") or ((.rollout.phase // "") == "installing")) then [ { resourceRefId: "composition-detail-relations-note" } ] else [] end) elif (.readFailed // "") == "failed" then [ { resourceRefId: "composition-detail-relations-empty" }, { resourceRefId: "composition-detail-relations-retry" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
   resourcesRefs:
     items:
+      - id: composition-detail-relations-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-relations-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: composition-detail-relations-count
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-relations-count
