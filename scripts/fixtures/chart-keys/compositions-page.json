@@ -64,6 +64,19 @@
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
+    "RESTAction/composition-audit": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
     "RESTAction/composition-detail": [
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
@@ -537,6 +550,9 @@
       "app.compositions.values.type-required"
     ]
   },
+  "emittedPrefixes": [
+    "app.audit."
+  ],
   "fields": {
     "Alert/composition-detail-access-alert": {
       "title": [
