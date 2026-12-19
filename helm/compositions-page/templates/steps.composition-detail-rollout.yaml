@@ -1,7 +1,8 @@
-{{/* WHERE A COMPOSITION IS IN ITS ROLLOUT, as the Status card shows it while it is being created or updated or has failed to be:
-     Accepted, Installing, Installed, and the fourth, Ready, which reads "Resources ready: N of M" once the counts are known, with the
-     first workload still short of its replicas under it. Each step carries the state portal.compositionRollout computed (done, current,
-     pending, failed), so this page, the Compositions list and the Dashboard cannot say different things. */}}
+{{/* WHERE A COMPOSITION IS IN ITS ROLLOUT, as the Status card shows it while it is being created or updated or has failed to be: THREE thin bars (ruling R7), Accepted,
+     the install (Installing / Upgrading while it runs, Installed once done, "Install" / "Upgrade" with a cross when it failed: the two stages the rollout helper keeps,
+     Installing and Installed, are one bar here) and Ready. No progress bar above them and the count is said once, in the sentence; the resources that are not ready are
+     listed under it. Each bar carries the state portal.compositionRollout computed (done, current, pending, failed), so this page, the Compositions list and the
+     Dashboard cannot say different things. Once everything is ready the steps are not drawn. */}}
 kind: Steps
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

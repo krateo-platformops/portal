@@ -319,6 +319,35 @@ def main():
     check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
     check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
+    # WHAT THE BLUEPRINT SAYS ABOUT ITSELF (the Built from and Details cards): description and certification from the catalog entry of the version it RUNS, and the chart.
+    def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart'):
+        o = dict(labelled(), status={'helmChartVersion': installed})
+        d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': {'entries': {'web-chart': entries}},
+             'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartUrl': url, 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
+        return jq(program, d)
+    both = [{'version': '1.0.0', 'description': 'A web app', 'certified': 'true'}, {'version': '2.0.0', 'description': 'Newer', 'certified': 'false'}]
+    b = built(both)['builtFrom']
+    check('built from: the description and certification are those of the version it RUNS, not the newest', (b['description'], b['certified'], b['installed']), ('A web app', True, '1.0.0'))
+    check('built from: an OCI chart is its address and the installed version', b['chart'], 'oci://registry.example/charts/web-chart:1.0.0')
+    check('built from: certified is only the catalog\'s "true" (absent or false is not certified)', (built([{'version': '1.0.0'}])['builtFrom']['certified'], built([{'version': '1.0.0', 'certified': 'false'}])['builtFrom']['certified']), (False, False))
+    check('built from: a registry chart is its address alone, a definition with no address its chart name',
+          (built(both, url='https://charts.example/repo')['builtFrom']['chart'], built(both, url='')['builtFrom']['chart']), ('https://charts.example/repo', 'web-chart'))
+    check('built from: an unreadable catalog says nothing (no description, not certified)', (built([])['builtFrom']['description'], built([])['builtFrom']['certified']), ('', False))
+    rows = lambda d, name: {r['label']: r for r in jq(template(named(docs, 'Descriptions', name), 'items'), d)}  # noqa: E731
+    bf = rows(built(both), 'descriptions-composition-detail-built-from')
+    check('built from card: Blueprint with the catalog\'s description, Version, Certification (Krateo certified)', (bf['Blueprint']['note'], bf['Version']['value'], bf['Certification']['value']), ('A web app', '1.0.0', 'Krateo certified'))
+    check('built from card: an uncertified blueprint has no Certification row (Community is not said here)', 'Certification' in rows(built([{'version': '1.0.0'}]), 'descriptions-composition-detail-built-from'), False)
+    dt = rows(built(both), 'descriptions-composition-detail-details')
+    check('details card: the chart, the kind and when it was created', (dt['Chart']['value'], dt['Kind']['value'], dt['Created']['format']), ('oci://registry.example/charts/web-chart:1.0.0', 'K', 'moment'))
+    check('details card: First ready is a row only once it happened', ('First ready' in dt, 'First ready' in rows(dict(built(both), detail=dict(built(both)['detail'], status={'firstReadyTime': '2026-12-03T10:19:00Z'})), 'descriptions-composition-detail-details')), (False, True))
+    check('details card: no Created by, Helm release or Written by row (the platform records none of them)', sorted(set(dt) & {'Created by', 'Helm release', 'Written by'}), [])
+    # THE RESOURCE COUNT LINE and the Workload row.
+    cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
+    check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0})
+    check('count line: four resources, one failed', cnt(total=4, healthyCount=3, failedCount=1), {'total': 4, 'evaluated': 4, 'healthy': 3, 'nosignal': 0, 'failed': 1})
+    wl = lambda **kw: [(r['type'], r['status']) for r in jq(template(named(docs, 'Listy', 'list-composition-detail-conditions'), 'dataSource'), kw)]  # noqa: E731
+    check('conditions: a workload reported healthy is a third row, Workload True', wl(conditions=[{'type': 'Ready', 'status': 'True'}, {'type': 'Synced', 'status': 'True'}], workloadHealthy=True), [('Ready', 'True'), ('Synced', 'True'), ('Workload', 'True')])
+    check('conditions: none reported (null), or already synthesized unhealthy, adds no row of its own', (wl(conditions=[{'type': 'Ready', 'status': 'True'}], workloadHealthy=None), wl(conditions=[{'type': 'Workload', 'status': 'False'}], workloadHealthy=False)), ([('Ready', 'True')], [('Workload', 'False')]))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
           ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin',

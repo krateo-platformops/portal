@@ -49,7 +49,8 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      {{/* .conditions = raw status.conditions + the synthesized Workload condition (RA-side). */}}
-      expression: '${ {{ include "portal.readyReasonDefs" . }} [ ((.conditions // []) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))[] | (.status | tostring) as $s | (.reason // "") as $r | { type: .type, status: $s, desc: ($r + (if ((.message // "") | length) > 0 then (" · " + .message) else "" end)), tone: (if $r == "ReconcilePaused" then "paused" elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging" elif $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end) } ] }'
+      {{/* .conditions = raw status.conditions + the synthesized Workload condition when it is unhealthy (RA-side). A workload the composition's status projection reports healthy (workloadHealthy true)
+           is the third line the canvas draws, "Workload · Healthy", added here and only here: the RA's `conditions` stays what the header pill and the list read. */}}
+      expression: '${ {{ include "portal.readyReasonDefs" . }} [ (((.conditions // []) + (if (.workloadHealthy == true) and (((.conditions // []) | map(.type) | index("Workload")) == null) then [ { type: "Workload", status: "True", reason: "Healthy" } ] else [] end)) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))[] | (.status | tostring) as $s | (.reason // "") as $r | { type: .type, status: $s, desc: ($r + (if ((.message // "") | length) > 0 then (" · " + .message) else "" end)), tone: (if $r == "ReconcilePaused" then "paused" elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging" elif $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end) } ] }'
   resourcesRefs:
     items: []

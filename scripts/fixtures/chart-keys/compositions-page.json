@@ -824,6 +824,11 @@
         "app.compositions.failure.retried"
       ]
     },
+    "Paragraph/composition-detail-relations-count": {
+      "text": [
+        "app.compositions.relations.count"
+      ]
+    },
     "Paragraph/composition-detail-relations-empty": {
       "text": [
         "app.compositions.relations.empty-counted",
