@@ -53,7 +53,9 @@ import yaml
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NS = 'krateo-system'
 OCI = 'oci://ghcr.io/krateo-platformops/charts/'
-CLUSTER = os.environ.get('KIND_CLUSTER_NAME', 'portal-server-dry-run')
+# One name per run: two runs on one machine (two sessions, or a local run beside CI's docker) used a fixed name and each one's
+# create/delete hit the other's cluster. KIND_CLUSTER_NAME still overrides it.
+CLUSTER = os.environ.get('KIND_CLUSTER_NAME') or 'portal-server-dry-run-%d' % os.getpid()
 # kind's node image by digest, through Google's Docker Hub mirror (shared runners get 429 from Docker Hub);
 # the same pin as test-registry-install-rights.sh. KIND_NODE_IMAGE overrides it locally.
 KIND_NODE_IMAGE = os.environ.get(

@@ -2314,6 +2314,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: The dry-run names its kind cluster per run
+        run: python3 scripts/test-server-dry-run-cluster-name.py
+
       - name: The apiserver admits every rendered object
         env:
           GITHUB_TOKEN: ${{ github.token }}
