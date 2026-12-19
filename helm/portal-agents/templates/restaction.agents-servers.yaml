@@ -268,6 +268,33 @@ spec:
                       elif ( $exc | length ) > 0 or $gw != null then "warn"
                       elif ( [ ($s.status.conditions // [])[] | select(.type == "Accepted" and .status == "True") ] | length ) == 0 then "warn"
                       else "ok" end ),
+              rawName: $s.metadata.name,
+              ns: $ns,
+              # THE DRAWER (?extras rowServer, rowNamespace from the tool servers table row): everything the tool
+              # server detail shows, built for the ONE picked server only, so the list rows stay small.
+              detail: ( if ((($in.rowServer // "") | tostring) == $s.metadata.name) and ((($in.rowNamespace // "") | tostring) == $ns)
+                        then ( ( [ ($s.status.conditions // [])[] | select(.type == "Accepted") | (.message // "") ] | first // "" ) as $accMsg
+                               | ( [ ($s.status.conditions // [])[] | select(.type == "Accepted" and .status == "True") ] | length > 0 ) as $acc
+                               | { name: $s.metadata.name, namespace: $ns,
+                                   state: ( if $acc then "Accepted" else "Not accepted" end ),
+                                   stateColor: ( if $acc then "green" else "red" end ),
+                                   endpoint: ( if $url == "" then "—" else $url end ),
+                                   protocol: ( ($s.spec.protocol // "") | if . == "" then "—" else . end ),
+                                   timeout: ( ($s.spec.timeout // "") | if . == "" then "—" else . end ),
+                                   description: ( ($s.spec.description // "") | tostring ),
+                                   reason: $accMsg,
+                                   fix: ( if ($acc | not) then "kagent does not accept this tool server, so no agent can call its tools. Check that its endpoint answers from inside the cluster and speaks MCP; kagent checks it again on its own."
+                                          elif $gw == "no gateway route" then "It is accepted, but no gateway route reaches it. A platform admin has to add one before agents can call it through the gateway."
+                                          elif $gw == "external endpoint" then "It is accepted and lives outside the cluster, so calls to it do not pass through the gateway."
+                                          else "Nothing to fix." end ),
+                                   fixCase: ( if ($acc | not) then "refused" elif $gw == "no gateway route" then "no-route" elif $gw == "external endpoint" then "external" else "none" end ),
+                                   tools: ( [ ($s.status.discoveredTools // [])[]
+                                              | { name: (.name // ""), description: ((.description // "") | tostring | .[0:200]) } as $t
+                                              | $t + { boundBy: ( if $agentsDenied then null else ( [ $cons[] | select(.bound | any(. == $t.name)) | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
+                                            | sort_by(.name) ),
+                                   consumers: ( if $agentsDenied then null
+                                                else ( [ $cons[] | { agent: .agent, namespace: .ans, tools: (.bound | length), needsApproval: (.approvals | length) } ] | sort_by(.agent) ) end ) } )
+                        else null end ),
               description: ( ($s.spec.description // "") | tostring | .[0:160] ),
               toolsN: ( ($s.status.discoveredTools // []) | length ),
               agentsN: ( if $agentsDenied then null else ( [ $cons[] | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
@@ -381,30 +408,37 @@ spec:
         view: (if $tableView then "table" else "" end),
         tableRows: $members,
         listCount: ($members | length),
-        stats: ( [ { title: "Tool servers", value: ($rowsOK | length), tone: "all", route: "",
-                     caption: (if $agentsDenied then "agents not readable" else n([ $rowsOK[] | select((.agentsN // 0) > 0) ] | length; "server"; "servers") + " bound by an agent" end) },
-                   { title: "Accepted", value: ($groups.accepted | length), tone: "ok", route: href("accepted"; $tableView), caption: ("of " + n($rowsOK | length; "server"; "servers")) },
-                   { title: "NotAccepted", value: ($groups.notaccepted | length), tone: "bad", route: href("notaccepted"; $tableView), caption: "kagent could not connect or list its tools" },
-                   { title: "Advisories", value: ($groups.advisory | length), tone: "warn", route: href("advisory"; $tableView), caption: "external endpoint, no gateway route or unknown" },
-                   { title: "Tools discovered", value: ([ $rowsOK[] | .toolsN ] | add // 0), tone: "all", route: "",
-                     caption: (if $agentsDenied then "agents not readable" else n($inUseN; "tool"; "tools") + " in use by agents" end) } ]
-                 | map(if $serversDenied then { title, value: "", caption: "could not be read", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
+        stats: ( [ { title: "Tool servers", titleKey: "app.agents.server-stat.tool-servers", value: ($rowsOK | length), tone: "all", route: "",
+                     detail: (if $agentsDenied then "agents not readable" else n([ $rowsOK[] | select((.agentsN // 0) > 0) ] | length; "server"; "servers") + " bound by an agent" end),
+                     detailKey: (if $agentsDenied then "app.agents.server-stat.agents-unreadable" else "app.agents.server-stat.bound" end), detailParams: { count: ([ $rowsOK[] | select((.agentsN // 0) > 0) ] | length) } },
+                   { title: "Accepted", titleKey: "app.agents.server-stat.accepted", value: ($groups.accepted | length), tone: "ok", route: href("accepted"; $tableView), detail: ("of " + n($rowsOK | length; "server"; "servers")), detailKey: "app.agents.server-stat.accepted-detail", detailParams: { count: ($rowsOK | length) } },
+                   { title: "NotAccepted", titleKey: "app.agents.server-stat.not-accepted", value: ($groups.notaccepted | length), tone: "bad", route: href("notaccepted"; $tableView), detail: "kagent could not connect or list its tools", detailKey: "app.agents.server-stat.not-accepted-detail" },
+                   { title: "Advisories", titleKey: "app.agents.server-stat.advisories", value: ($groups.advisory | length), tone: "warn", route: href("advisory"; $tableView), detail: "external endpoint, no gateway route or unknown", detailKey: "app.agents.server-stat.advisories-detail" },
+                   { title: "Tools discovered", titleKey: "app.agents.server-stat.tools-discovered", value: ([ $rowsOK[] | .toolsN ] | add // 0), tone: "all", route: "",
+                     detail: (if $agentsDenied then "agents not readable" else n($inUseN; "tool"; "tools") + " in use by agents" end),
+                     detailKey: (if $agentsDenied then "app.agents.server-stat.agents-unreadable" else "app.agents.server-stat.in-use" end), detailParams: { count: $inUseN } } ]
+                 | map(if $serversDenied then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.agents.server-stat.unread", tone: "unread", route: "" } else . + { value: (.value | tostring) } end)
                  # Colour marks an exception (portal.tileDefs): NotAccepted and Advisories in their
                  # colour and highlighted above 0 only; Tool servers, Accepted and Tools discovered
                  # are neutral.
                  | map(tilePaint({ bad: "red", warn: "orange" }; {})) ),
         # Accepted, NotAccepted and Advisories are the figures' states, named as their tiles.
-        serverChips: ( [ { k: "attention", l: "Needs attention" }, { k: "healthy", l: "Healthy" }, { k: "accepted", l: "Accepted" },
-                         { k: "notaccepted", l: "NotAccepted" }, { k: "advisory", l: "Advisories" }, { k: "all", l: "All" } ]
-                       | map({ label: .l, count: ($groups[.k] | length), active: (.k == $grp), route: href(if .k == $grpDefault then "" else .k end; $tableView) }) ),
-        viewChips: [ { label: "Summary", active: ($tableView | not), route: href(if $grpPicked != null then grpEnc($grp; false) else "" end; false) },
-                     { label: "Full list", active: $tableView, route: href(if $grpPicked != null then grpEnc($grp; true) else "" end; true) } ],
+        serverChips: ( [ { k: "attention", l: "Needs attention", lk: "app.agents.server-chip.needs-attention" }, { k: "healthy", l: "Healthy", lk: "app.agents.server-chip.healthy" }, { k: "accepted", l: "Accepted", lk: "app.agents.server-chip.accepted" },
+                         { k: "notaccepted", l: "NotAccepted", lk: "app.agents.server-chip.not-accepted" }, { k: "advisory", l: "Advisories", lk: "app.agents.server-chip.advisories" }, { k: "all", l: "All", lk: "app.agents.server-chip.all" } ]
+                       | map({ label: .l, labelKey: .lk, count: ($groups[.k] | length), active: (.k == $grp), route: href(if .k == $grpDefault then "" else .k end; $tableView) }) ),
+        viewChips: [ { label: "Summary", labelKey: "app.agents.chip.summary", active: ($tableView | not), route: href(if $grpPicked != null then grpEnc($grp; false) else "" end; false) },
+                     { label: "Full list", labelKey: "app.agents.chip.full-list", active: $tableView, route: href(if $grpPicked != null then grpEnc($grp; true) else "" end; true) } ],
         cards: [ $members[]
-                 | { title: .name, tone: .tone,
+                 | { title: .name, serverName: .rawName, serverNs: .ns, tone: .tone,
                      tag: (if .statusLabel != "" then .statusLabel elif .accepted then "Accepted" else "No Accepted condition" end),
-                     kind: ((if .protocol != "—" then .protocol + " · " else "" end) + "timeout " + .timeout),
+                     tagKey: (if .statusLabel != "" then "" elif .accepted then "app.agents.server-card.accepted" else "app.agents.server-card.no-accepted" end),
+                     label: ((if .protocol != "—" then .protocol + " · " else "" end) + "timeout " + .timeout),
+                     labelKey: (if .protocol != "—" then "app.agents.server-card.transport" else "app.agents.server-card.timeout" end),
+                     labelParams: { protocol: .protocol, timeout: .timeout },
                      body: (if .description != "" then .description + " · " + .endpoint else .endpoint end),
-                     foot: (n(.toolsN; "tool"; "tools") + " discovered · " + (if .agents == "—" then "no agent binds it" elif .agents == "not readable" then "agents not readable" else "bound by " + .agents end)) } ],
+                     text: (n(.toolsN; "tool"; "tools") + " discovered · " + (if .agents == "—" then "no agent binds it" elif .agents == "not readable" then "agents not readable" else "bound by " + .agents end)),
+                     textKey: (if .agents == "—" then "app.agents.server-card.foot-unbound" elif .agents == "not readable" then "app.agents.server-card.foot-unreadable" else "app.agents.server-card.foot-bound" end),
+                     textParams: { count: .toolsN, agents: .agents } } ],
         emptyType: (if $serversDenied then "warning" else "secondary" end),
         emptyText: (if $serversDenied then "The tool servers could not be read (" + $err.servers.why + "), so nothing on this tab counts them."
                     elif ($rowsOK | length) == 0 then "There is no tool server you can read."
@@ -437,6 +471,8 @@ spec:
                   + ( if ($gwDenied or ($gwSeen and $gwOpaque)) then ["Status does not report unrouted endpoints."] else [] end )
                   | join(" ") ),
         serverCount:   ( if $serversDenied then null else ($serverRows | length) end ),
+        # The picked server's drawer content (null when no row was picked or it is not readable).
+        detail:        ( [ $serverRows[] | select(.detail != null) | .detail ] | first // null ),
         bindingCount:  ( if $agentsDenied then null else ($bindingRows | length) end ),
         # Consumed by table.agents-servers-matrix: `matrixCols` becomes its `columns`, `matrixRows`
         # its `dataSource`. Both are null-safe -- a denied read yields an EMPTY matrix and the widget

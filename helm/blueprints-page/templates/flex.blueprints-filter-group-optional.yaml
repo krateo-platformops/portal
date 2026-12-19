@@ -1,0 +1,33 @@
+{{/* The Optional filter group: label, then its chip, kept together. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-filter-group-optional
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+    - listies
+    - paragraphs
+    align: center
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: blueprints-filter-optional-label
+    - resourceRefId: blueprints-contract-chip
+  resourcesRefs:
+    items:
+    - id: blueprints-filter-optional-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-filter-optional-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprints-contract-chip
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-contract-chip
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

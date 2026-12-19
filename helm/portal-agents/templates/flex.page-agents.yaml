@@ -59,8 +59,12 @@ metadata:
 {{/* uncached, with the same content. */}}
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
+    - alerts
     - pageheaders
     - tabs
     vertical: true
@@ -76,8 +80,17 @@ spec:
     {{/* stacked, which is also why "the sections are not clearly divided" was reported — the mockup */}}
     {{/* never divided them, it separated them into tabs. */}}
     - resourceRefId: agents-main
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "agents-page-header" } ] + (if (.failedCount // 0) > 0 then [ { resourceRefId: "agents-read-failed" } ] else [] end) + [ { resourceRefId: "agents-main" } ] }'
   resourcesRefs:
     items:
+    - id: agents-read-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-read-failed
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agents-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-page-header

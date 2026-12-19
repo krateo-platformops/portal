@@ -1,0 +1,25 @@
+{{/* The topology's explanation, one keyed line per fact (see agents-topology `notes`): what the picture shows and every exception it cannot
+     draw, each a catalog key with its own params, so it reads in the viewer's language. Replaces paragraph.agents-topology-subtitle, whose one computed
+     sentence could not carry a key. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-topology-notes
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group]
+  apiRef:
+    name: agents-topology
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    split: false
+    itemTemplate:
+      subPrimaryText: '{text}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .notes // [] }'
+  resourcesRefs:
+    items: []

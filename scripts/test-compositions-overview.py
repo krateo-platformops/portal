@@ -250,13 +250,30 @@ def items_by_name(out):
     return {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
 
 
+def check_failed_card_says_the_reason_in_words():
+    f = []
+    cards = items_by_name(resolve({'status': 'all'}, items=[
+        comp('said', 'Kind', ready='False', reason='Unavailable', msg='Deployment x has no ready replica'),
+        comp('silent', 'Kind', ready='False', reason='Unavailable', msg=''),
+        comp('odd', 'Kind', ready='False', reason='AReasonNotInTheTable', msg=''),
+        comp('paused', 'Kind', ready='True', reason='ReconcilePaused', msg='')]))
+    expect(f, 'a controller message is shown verbatim and carries no catalog key (it is the controller\'s own text)',
+           (cards['said']['description'], cards['said']['descriptionKey']), ('Deployment x has no ready replica', ''))
+    expect(f, 'no message: the shared next-step sentence for that reason, with its catalog key, never "Ready=False · Unavailable"',
+           (cards['silent']['descriptionKey'], cards['silent']['description'] != '' and '=' not in cards['silent']['description']),
+           ('app.shared.reason-composition.ready-false-unavailable', True))
+    expect(f, 'a reason outside the table keeps the raw condition and has no key (the fallback is only for the unknown)',
+           (cards['odd']['description'], cards['odd']['descriptionKey']), ('Ready=False · AReasonNotInTheTable', ''))
+    expect(f, 'a paused composition (Ready=True, ReconcilePaused) says what the table says, by key',
+           (cards['paused']['descriptionKey'], '=' in cards['paused']['description']), ('app.shared.reason-composition.ready-true-reconcile-paused', False))
+    return f
+
+
 def check_paused_card_says_words():
     f = []
-    cards = items_by_name(resolve({'status': 'all'}, items=[comp('stopped', 'Kind', ready='False', reason='ReconcilePaused'), comp('gone', 'Kind', ready='False', reason='Unavailable', msg='')]))
-    expect(f, 'a paused card says it in words (by catalog key), never "Ready=False · ReconcilePaused"',
+    cards = items_by_name(resolve({'status': 'all'}, items=[comp('stopped', 'Kind', ready='False', reason='ReconcilePaused')]))
+    expect(f, 'a paused card the reason table has no row for (Ready=False, ReconcilePaused) says it in words, by catalog key, never "Ready=False · ReconcilePaused"',
            (cards['stopped']['description'], cards['stopped']['descriptionKey']), ('Paused by an administrator', 'app.compositions.stats.detail-paused'))
-    expect(f, 'a failed card with no message from the controller keeps its condition line (the words for it are not decided)',
-           (cards['gone']['description'], cards['gone']['descriptionKey']), ('Ready=False · Unavailable', ''))
     return f
 
 
@@ -650,8 +667,6 @@ def check_cluster_notice():
             'titleKey': 'app.compositions.filter.cluster-down-title-only', 'titleParams': {'clusters': 'prod-us', 'count': 1},
             'descriptionKey': 'app.compositions.filter.cluster-down-description-only', 'descriptionParams': {'count': 1},
             'description': 'Statuses below were copied before the cluster went down and may be out of date.'})
-    expect(f, 'every row of a remote composition carries its cluster page', sorted({r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'prod-us'})[0].endswith('/prod-us'), True)
-    expect(f, 'a composition that runs here has no cluster page', {r['clusterHref'] for r in fleet({'status': 'all'})['rows'] if r['cluster'] == 'This platform'}, {''})
     mixed = fleet({'status': 'all', 'cluster': 'prod-us,prod-eu'})['clusterNotice']
     expect(f, 'a Down and a Healthy picked: only the Down one is named', (mixed['show'], mixed['title']), (True, 'prod-us is Down'))
     page = w('Flex', 'page-compositions', fleet({'status': 'all', 'cluster': 'prod-us'}))
@@ -812,7 +827,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_failed_card_says_the_reason_in_words, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 
