@@ -53,7 +53,10 @@
     ],
     "Descriptions/blueprint-validate-checks items": [
       "app.blueprint-onboarding.label.validated-against",
-      "app.blueprint-onboarding.validate.value-pinned-digest"
+      "app.blueprint-onboarding.validate.check-required-inputs",
+      "app.blueprint-onboarding.validate.value-pinned-digest",
+      "app.blueprint-onboarding.validate.value-placeholders",
+      "app.blueprint-onboarding.validate.value-placeholders-one"
     ],
     "Form/blueprint-approve-form actions.rest[0].confirmation.alert": [
       "app.blueprint-onboarding.approve.confirm-alert"

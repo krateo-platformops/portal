@@ -478,6 +478,65 @@ def main():
     stale['data'].update({'validated.digest': 'sha256:' + '00' * 32})
     check('validated at another digest is not validated', at(vstate(validate=OK, rec=stale), 'validation')['state'], 'valid')
 
+    # --- a chart that REQUIRES an input the person fills at create time (app-with-repo shape): Validate looks at the chart, not at the missing input
+    REQ_SCHEMA = {'type': 'object', 'required': ['repository', 'replicas', 'tags'], 'properties': {
+        'repository': {'type': 'object', 'required': ['org', 'name'], 'properties': {'org': {'type': 'string'}, 'name': {'type': 'string', 'enum': ['demo', 'other']}}},
+        'replicas': {'type': 'integer', 'minimum': 1}, 'tags': {'type': 'array', 'minItems': 1, 'items': {'type': 'string'}}, 'note': {'type': 'string'}}}
+    REQ_INSPECT = {'sandboxValuesStatus': 'none', 'values': {'repository': {}}, 'valuesSchema': REQ_SCHEMA, 'digest': DIGEST}
+    PH = [{'url': URL, 'version': '0.3.1', 'values': {'repository': {'org': 'placeholder', 'name': 'demo'}, 'replicas': 1, 'tags': ['placeholder']}}]
+    check('a: a required input no default gives is rendered with a type-correct stand-in (string, first enum, minimum, minItems), never left out; optional ones are not invented',
+          jq(it2, {**base, 'validateInspect': REQ_INSPECT}), PH)
+    check('a: what the chart gives (a default, the sandbox file) is never replaced by a stand-in',
+          jq(it2, {**base, 'validateInspect': {**REQ_INSPECT, 'values': {'repository': {'org': 'acme'}, 'replicas': 3}, 'sandboxValuesStatus': 'present', 'sandboxValues': {'tags': ['t']}}})[0]['values'],
+          {'repository': {'name': 'demo'}, 'tags': ['t']})
+    check('a: a schema with no required input renders exactly as before (the sandbox values, or none)', (jq(it2, {**base, 'validateInspect': SBX_OK}), jq(it2, {**base, 'validateInspect': {'sandboxValuesStatus': 'none', 'valuesSchema': {'type': 'object', 'properties': {'a': {'type': 'string'}}}}})[0]['values']), ([{'url': URL, 'version': '0.3.1', 'values': SBX_OK['sandboxValues']}], {}))
+    check('a: a $ref into the schema and a default/const/example on the input are followed', jq(it2, {**base, 'validateInspect': {'sandboxValuesStatus': 'none', 'valuesSchema': {'type': 'object', 'required': ['a', 'b', 'c'], 'definitions': {'t': {'type': 'string', 'default': 'dflt'}},
+          'properties': {'a': {'$ref': '#/definitions/t'}, 'b': {'const': 7}, 'c': {'type': 'string', 'examples': ['ex']}}}}})[0]['values'], {'a': 'dflt', 'b': 7, 'c': 'ex'})
+    v = at(vstate(validate=RENDERED, inspect=REQ_INSPECT), 'validation')
+    check('a: the chart that renders with those stand-ins is valid, and the result says which inputs got one (honest)', (v['state'], at(v, 'placeholders'), v['sandbox']['problem']), ('valid', ['/replicas', '/repository/name', '/repository/org', '/tags'], ''))
+    v = at(vstate(validate=RENDERED, inspect=SBX_OK), 'validation')
+    check('a: no stand-in used, none claimed', at(v, 'placeholders'), [])
+    v = at(vstate(inspect={'sandboxValuesStatus': 'oversize', 'digest': DIGEST, 'valuesSchema': REQ_SCHEMA}), 'validation')
+    check('a: nothing was rendered, so no stand-in is claimed', at(v, 'placeholders'), [])
+    chk = DOCS[('Descriptions', 'blueprint-validate-checks')]
+    rows = tpl(chk, vstate(validate=RENDERED, inspect=REQ_INSPECT), 'items')
+    req_row = [r for r in rows if r['label'] == 'Required inputs']
+    check('a: the Checks list says it, in words and with a key and its count', [(r['value'], r['valueKey'], r['valueParams']) for r in req_row],
+          [("Rendered with placeholders for 4 required inputs: /replicas, /repository/name, /repository/org, /tags", 'app.blueprint-onboarding.validate.value-placeholders', {'n': '4', 'paths': '/replicas, /repository/name, /repository/org, /tags'})])
+    one = tpl(chk, vstate(validate=RENDERED, inspect={**REQ_INSPECT, 'values': {'repository': {'org': 'a', 'name': 'demo'}, 'replicas': 2, 'tags': ['x']}, 'valuesSchema': {**REQ_SCHEMA, 'required': ['repository', 'replicas', 'tags', 'extra'], 'properties': {**REQ_SCHEMA['properties'], 'extra': {'type': 'boolean'}}}}), 'items')
+    check('a: one stand-in uses the singular key', [r['valueKey'] for r in one if r['label'] == 'Required inputs'], ['app.blueprint-onboarding.validate.value-placeholders-one'])
+    check('a: no stand-in, no such row', [r['label'] for r in tpl(chk, vstate(validate=RENDERED, inspect=SBX_OK), 'items') if r['label'] == 'Required inputs'], [])
+    # b: the way on. A chart that needs an input used to stop here with no Validate; with the stand-ins it is offered like any valid one.
+    vc0 = DOCS[('Card', 'blueprint-onboard-validate')]
+    check('b: Validate (the button that records it) is offered for the required-input chart, and Register of step 1 is offered for it too',
+          ([i['resourceRefId'] for i in tpl(vc0, vstate(validate=RENDERED, inspect=REQ_INSPECT), 'items')],
+           [i['resourceRefId'] for i in tpl(DOCS[('Card', 'blueprint-onboard-register')], state({'url': APP_URL, 'version': '0.1.3'}, resolve={'metadata': {'name': 'app-with-repo', 'version': '0.1.3', 'annotations': {}}, 'values': {'repository': {}}, 'valuesSchema': REQ_SCHEMA, 'digest': DIGEST}), 'items')]),
+          (['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-form'], ['blueprint-onboard-pin', 'blueprint-register-form']))
+    check('b: and the Validate write is for the SERVICE digest of the render that passed',
+          tpl(DOCS[('Form', 'blueprint-validate-form')], vstate(validate=RENDERED, inspect=REQ_INSPECT), 'actions.rest[0].payload'), {'data': {'validated.version': '0.3.1', 'validated.digest': DIGEST, 'validated.by': 'admin-a'}})
+    # c: a chart that really does not render still fails, and the page shows what the service said
+    tmpl2 = 'template: blueprint-a/templates/cm.yaml:3:9: executing "blueprint-a/templates/cm.yaml" at <.Values.x.y>: nil pointer evaluating interface {}.y'
+    v = at(vstate(validate={'error': tmpl2}, inspect=REQ_INSPECT), 'validation')
+    check('c: a chart with a real render error still fails even with stand-ins, and its error is shown verbatim', (v['state'], v['errors'], v['checks'][1]['result']), ('invalid', [tmpl2], '1 error'))
+    check('c: that card offers no Validate', [i['resourceRefId'] for i in tpl(vc0, vstate(validate={'error': tmpl2}, inspect=REQ_INSPECT), 'items')], ['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-again'])
+    check('c: the alert lists the server message', tpl(DOCS[('Alert', 'blueprint-validate-result')], vstate(validate={'error': tmpl2}, inspect=REQ_INSPECT), 'rows'), [tmpl2])
+    refusal = {'code': 400, 'message': 'invalid JSON body: unexpected end of JSON input'}
+    v = at(vstate(validate_error=[refusal], inspect=REQ_INSPECT), 'validation')
+    check('c: the render service refusing the request (a 4xx with its own sentence under the errorKey) is shown as it said it, not as "did not answer"', (v['state'], v['errors']), ('invalid', ['invalid JSON body: unexpected end of JSON input']))
+    v = at(vstate(inspect=None, inspect_error=[{'code': 400, 'error': 'base: not a chart'}]), 'validation')
+    check('c: the same on the inspect stage, and the field may be `error`', v['errors'], ['base: not a chart'])
+    s = state({'url': URL, 'version': '0.3.1'}, resolve_error=[refusal])
+    check('a: a render the service refused was not rendered, so no stand-in is claimed', at(at(vstate(validate_error=[refusal], inspect=REQ_INSPECT), 'validation'), 'placeholders'), [])
+    check('a: a render that answered with an error did run with the stand-ins, and says so', at(at(vstate(validate={'error': tmpl2}, inspect=REQ_INSPECT), 'validation'), 'placeholders'), ['/replicas', '/repository/name', '/repository/org', '/tags'])
+    check('c: step 1 shows it in the failure details too', (s['state'], s['failure']['detail']), ('failed', 'invalid JSON body: unexpected end of JSON input'))
+    for raw in ([{'code': 500, 'message': 'Get "http://render-service:8080/render": dial tcp 10.0.0.1:8080: connect: connection refused'}], ['Get "http://render-service:8080/render": EOF'], [{'code': 403, 'message': 'forbidden: secret detail'}], [{'code': 404, 'message': 'no such route /x'}]):
+        v = at(vstate(validate_error=raw, inspect=REQ_INSPECT), 'validation')
+        check(f'c: a transport string, a 5xx and a 401/403/404 stay a class and never print the raw text ({str(raw)[:30]})', ' '.join(v['errors']).count('render-service') + ' '.join(v['errors']).count('secret') + ' '.join(v['errors']).count('/x'), 0)
+    # Register itself failing: the server's sentence reaches the notification, whatever refused it
+    rgf = DOCS[('Form', 'blueprint-register-form')]['spec']['widgetData']['actions']['rest'][0]['errorMessage']
+    for m in ('configmaps "blueprint-record-blueprint-a" already exists', 'configmaps is forbidden: User "u" cannot create resource "configmaps" in API group "" in the namespace "krateo-blueprint-records"'):
+        check('c: Register shows the server message of any refusal in full', jq(expr(rgf), {'response': {'message': m}}), m)
+
     vcard = DOCS[('Card', 'blueprint-onboard-validate')]
     vids = lambda st: [i['resourceRefId'] for i in tpl(vcard, st, 'items')]  # noqa: E731
     check('valid: the result, the checks and Validate', vids(vstate(validate=OK)), ['blueprint-validate-result', 'blueprint-validate-checks', 'blueprint-validate-form'])
