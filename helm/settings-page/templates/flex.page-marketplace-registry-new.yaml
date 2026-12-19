@@ -87,12 +87,12 @@ spec:
             description: Serves an index.yaml over http or https, so its blueprints can be listed.
             descriptionKey: app.settings.registries.type-helm-description
           - value: oci
-            label: OCI registry (cannot be listed)
+            label: OCI registry
             labelKey: app.settings.registries.type-oci
-            description: Has no index to read.
+            description: An OCI blueprint can still be installed by its exact address from the Blueprint Builder.
             descriptionKey: app.settings.registries.type-oci-description
             disabled: true
-            disabledReason: An OCI registry has no index, so it cannot be browsed. An OCI blueprint can still be installed by its exact address from the Blueprint Builder.
+            disabledReason: An OCI registry has no index, so it cannot be browsed.
             disabledReasonKey: app.settings.registries.type-oci-reason
     schema:
       type: object
@@ -117,7 +117,6 @@ spec:
               title: Type
               titleKey: app.settings.registries.field-type-title
               enum: [helm, oci]
-              default: helm
             url:
               type: string
               title: URL
@@ -161,7 +160,7 @@ spec:
   {{/* those names plus "-" for a public registry; with none, it stays the text field above (type a name, the test says if it is wrong). */}}
   widgetDataTemplate:
   - forPath: initialValues
-    expression: '${ .initial // {} }'
+    expression: '${ { registry: { type: "helm" } } * (.initial // {}) }'
   - forPath: schema.properties.registry.properties.credentials
     expression: >
       ${ { type: "string", title: "Credentials", titleKey: "app.settings.registries.field-credentials-title",

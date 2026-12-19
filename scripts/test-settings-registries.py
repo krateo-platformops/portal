@@ -286,6 +286,10 @@ def check_add_form_writes_the_probe_it_was_given():
     expect(f, 'every Type option says what it means (radio cards), and the old OCI paragraph is gone',
            ([bool(o.get('descriptionKey')) for o in opts['options']], [w for w in CHART.get('Flex', 'page-marketplace-registry-new')['spec']['resourcesRefs']['items'] if 'oci-note' in w['id']]),
            ([True, True], []))
+    ra_out = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {'registryName': 'acme'})
+    iv = tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', ra_out, {'registryName': 'acme'}, 'registry-credentials')['spec']['widgetData']['initialValues']
+    expect(f, 'Helm is the initial Type through initialValues, not a schema default (that prints "default" beside the label); typed values keep their place',
+           ('default' in sch['properties']['registry']['properties']['type'], iv), (False, {'name': 'acme', 'registry': {'type': 'helm'}}))
     return f
 
 
