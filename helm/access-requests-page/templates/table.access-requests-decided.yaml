@@ -17,9 +17,7 @@ metadata:
     "krateo.io/admin-write-exempt": "reopen-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role (delete on accessrequests), never to every admin"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-requests
     namespace: {{ $.Values.namespace }}

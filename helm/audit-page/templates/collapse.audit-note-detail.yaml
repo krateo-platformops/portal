@@ -10,7 +10,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   widgetData:
     defaultActiveKey: []
     allowedResources:

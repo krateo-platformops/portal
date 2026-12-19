@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     allowedResources:
     - inputs

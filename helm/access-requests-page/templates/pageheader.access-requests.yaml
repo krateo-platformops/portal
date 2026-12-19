@@ -8,9 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     title: Access requests
     titleKey: app.access-requests.header.title

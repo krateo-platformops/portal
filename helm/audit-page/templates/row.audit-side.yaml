@@ -1,8 +1,8 @@
-{{/* The charts, one third of the row (mockup A4), top to bottom: activity by outcome over the range,
-     the outcomes, the top users and the top namespaces. All four count what the cards and the
-     table show (the range, the chips and the search). A card whose data is empty — nothing in the
-     window, or its read failed — is left out. */}}
-kind: Flex
+{{/* The charts, in a row of their own UNDER the records (the table has eight columns and needs the whole width): activity by
+     outcome over the range, the outcomes, the top users and the top namespaces. All four count what the cards and the table show (the
+     range, the chips and the search). A card whose data is empty — nothing in the window, or its read failed — is left out, and the
+     ones that stay share the row equally (a quarter each, two to a row on a tablet, one under another on a phone). */}}
+kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: audit-side
@@ -11,23 +11,23 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   apiRef:
     name: audit-records
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
-    vertical: true
-    gap: middle
+    alignment: stretch
     items:
     - resourceRefId: audit-activity-card
-    - resourceRefId: audit-outcomes-card
-    - resourceRefId: audit-users-card
-    - resourceRefId: audit-namespaces-card
+      size: 6
+      xs: 24
+      md: 12
+      lg: 6
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ([ (.trend // [])[] | .v ] | add // 0) > 0 then [ { resourceRefId: "audit-activity-card" } ] else [] end) + (if ((.byOutcome // []) | length) > 0 then [ { resourceRefId: "audit-outcomes-card" } ] else [] end) + (if ((.topUsers // []) | length) > 0 then [ { resourceRefId: "audit-users-card" } ] else [] end) + (if ((.topNamespaces // []) | length) > 0 then [ { resourceRefId: "audit-namespaces-card" } ] else [] end) }'
+    expression: '${ ( (if ([ (.trend // [])[] | .v ] | add // 0) > 0 then [ { resourceRefId: "audit-activity-card" } ] else [] end) + (if ((.byOutcome // []) | length) > 0 then [ { resourceRefId: "audit-outcomes-card" } ] else [] end) + (if ((.topUsers // []) | length) > 0 then [ { resourceRefId: "audit-users-card" } ] else [] end) + (if ((.topNamespaces // []) | length) > 0 then [ { resourceRefId: "audit-namespaces-card" } ] else [] end) ) | length as $n | (if $n == 0 then 24 else ((24 / $n) | floor) end) as $sz | map(. + { size: $sz, xs: 24, md: (if $n > 1 then 12 else 24 end), lg: $sz }) }'
   resourcesRefs:
     items:
     - id: audit-activity-card

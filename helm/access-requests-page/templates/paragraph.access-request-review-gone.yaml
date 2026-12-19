@@ -7,9 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     text: This request is no longer waiting for a decision. It was decided or removed since the list loaded.
     textKey: app.access-requests.review.gone
