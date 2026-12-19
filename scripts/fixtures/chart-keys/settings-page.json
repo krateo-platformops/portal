@@ -1,7 +1,6 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
-    "Alert/registry-test-alert title",
     "Button/registry-save actions.rest[0].successMessage",
     "Button/settings-user-created-give-access disabledReason",
     "Form/settings-user-create actions.rest[1].confirmation.message",
@@ -17,15 +16,6 @@
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
-    "Alert/registry-test-alert title": [
-      "app.settings.registries.fail-address",
-      "app.settings.registries.fail-credentials-address",
-      "app.settings.registries.fail-credentials-missing",
-      "app.settings.registries.fail-no-index",
-      "app.settings.registries.fail-redirect",
-      "app.settings.registries.fail-refused",
-      "app.settings.registries.fail-unreachable"
-    ],
     "Button/settings-user-created-give-access disabledReason": [
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked"
@@ -100,7 +90,7 @@
       "app.settings.registries.test-ok",
       "app.settings.registries.test-running",
       "app.settings.registries.test-unavailable",
-      "app.settings.registries.test-untested"
+      "app.settings.registries.test-untested-hint"
     ],
     "RESTAction/registry-probe": [
       "app.settings.registries.fail-address",
@@ -118,7 +108,7 @@
       "app.settings.registries.test-ok",
       "app.settings.registries.test-running",
       "app.settings.registries.test-unavailable",
-      "app.settings.registries.test-untested"
+      "app.settings.registries.test-untested-hint"
     ],
     "RESTAction/settings-admins-binding": [
       "app.settings.user-create.admin-confirm-message",
@@ -215,7 +205,27 @@
   ],
   "fields": {
     "Alert/registry-test-alert": {
-      "title": []
+      "description": [
+        "app.settings.registries.fail-address",
+        "app.settings.registries.fail-credentials-address",
+        "app.settings.registries.fail-credentials-missing",
+        "app.settings.registries.fail-generic",
+        "app.settings.registries.fail-no-index",
+        "app.settings.registries.fail-redirect",
+        "app.settings.registries.fail-refused",
+        "app.settings.registries.fail-unreachable",
+        "app.settings.registries.test-ok",
+        "app.settings.registries.test-running",
+        "app.settings.registries.test-unavailable",
+        "app.settings.registries.test-untested-hint"
+      ],
+      "title": [
+        "app.settings.registries.test-state-failed",
+        "app.settings.registries.test-state-ok",
+        "app.settings.registries.test-state-running",
+        "app.settings.registries.test-state-unavailable",
+        "app.settings.registries.test-state-untested"
+      ]
     },
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",
@@ -567,9 +577,6 @@
     },
     "Paragraph/access-detail-title": {
       "text": "app.settings.access.title"
-    },
-    "Paragraph/registry-test-hint": {
-      "text": "app.settings.registries.test-untested-hint"
     },
     "Paragraph/registry-test-listed": {
       "text": []

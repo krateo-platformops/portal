@@ -80,5 +80,5 @@ def registryProbeView:
                                Unreachable: "app.settings.registries.fail-unreachable", CredentialsMissing: "app.settings.registries.fail-credentials-missing",
                                CredentialsNotForThisAddress: "app.settings.registries.fail-credentials-address",
                                Redirected: "app.settings.registries.fail-redirect", InvalidAddress: "app.settings.registries.fail-address" }[.reason] // "app.settings.registries.fail-generic")
-                       else ({ succeeded: "app.settings.registries.test-ok", unavailable: "app.settings.registries.test-unavailable", waiting: "app.settings.registries.test-running", untested: "app.settings.registries.test-untested" }[.state] // "") end) };
+                       else ({ succeeded: "app.settings.registries.test-ok", unavailable: "app.settings.registries.test-unavailable", waiting: "app.settings.registries.test-running", untested: "app.settings.registries.test-untested-hint" }[.state] // "") end) };
 {{- end -}}

@@ -197,32 +197,34 @@ def check_probe_states():
            (form_for(ok, trigger=False)[1]['submitDisabled'], form_for(ok, trigger=False)[1]['actions']['rest'][1]['successMessageKey']), (False, 'app.settings.registries.saved-scheduled'))
     expect(f, 'a tested success says it is fetched now', form_for(ok)[1]['actions']['rest'][1]['successMessageKey'], 'app.settings.registries.saved')
     expect(f, 'the registry keeps the name the person typed, not the probe\'s', o['registryName'], 'acme')
-    # The result alert: Alert has `title` (not `message`), validated against the CRD with --crds, in each state.
-    for label, out, want in (('succeeded', o, ('success', 'app.settings.registries.test-ok')), ('failed', o2, ('error', 'app.settings.registries.fail-refused')),
-                             ('waiting', probe_out(stale), ('info', 'app.settings.registries.test-running')),
-                             ('unavailable', probe_out(ok, trigger=False), ('warning', 'app.settings.registries.test-unavailable'))):
+    # The result alert: a short title per state by key, the sentence under it, the registry's own answer as a row.
+    TITLE = 'app.settings.registries.test-state-'
+    for label, out, want in (('succeeded', o, ('success', TITLE + 'ok', 'app.settings.registries.test-ok')), ('failed', o2, ('error', TITLE + 'failed', 'app.settings.registries.fail-refused')),
+                             ('waiting', probe_out(stale), ('info', TITLE + 'running', 'app.settings.registries.test-running')),
+                             ('untested', tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal()}, {}), ('info', TITLE + 'untested', 'app.settings.registries.test-untested-hint')),
+                             ('unavailable', probe_out(ok, trigger=False), ('warning', TITLE + 'unavailable', 'app.settings.registries.test-unavailable'))):
         alert = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out, {'name': 'probe-x7k2q'}, f'registry-test-alert ({label})')['spec']['widgetData']
-        expect(f, f'the alert, {label}', (alert['type'], alert.get('titleKey')), want)
+        expect(f, f'the alert, {label}', (alert['type'], alert.get('titleKey'), alert.get('descriptionKey')), want)
         if not alert.get('title'):
             f.append(f'the alert, {label}, has no title')
     al = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', o2, {}, 'registry-test-alert (words)')['spec']['widgetData']
-    expect(f, 'failed says what it means and keeps the registry\'s own answer beside it', (al['title'], al['description']), ('The registry refused the request. Check the credentials.', '401 Unauthorized'))
+    expect(f, 'failed keeps the registry\'s own answer as a row under its sentence', (al['descriptionKey'], al['rows']), ('app.settings.registries.fail-refused', ['401 Unauthorized']))
     causes = {'Unauthorized': 'fail-refused', 'Forbidden': 'fail-refused', 'NotFound': 'fail-no-index', 'NotAnIndex': 'fail-no-index', 'Unreachable': 'fail-unreachable',
               'CredentialsMissing': 'fail-credentials-missing', 'CredentialsNotForThisAddress': 'fail-credentials-address', 'Redirected': 'fail-redirect', 'InvalidAddress': 'fail-address', 'HTTPError': 'fail-generic', 'Surprise': 'fail-generic'}
     got = {}
     for reason in causes:
         out_r = probe_out(probe('f', phase='Failed', message='x', reason=reason, observedGeneration=2))
         w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (cause)')['spec']['widgetData']
-        got[reason] = (w_r['titleKey'], bool(w_r['title']) and 'x' != w_r['title'])
-    expect(f, 'every cause the fetcher records has its own sentence by key, an unknown one the generic', got, {r: ('app.settings.registries.' + k, True) for r, k in causes.items()})
-    # The raw second line only for the registry's or curl's own answer; the script's own sentences are not repeated under their title.
+        got[reason] = w_r['descriptionKey']
+    expect(f, 'every cause the fetcher records has its own sentence by key, an unknown one the generic', got, {r: 'app.settings.registries.' + k for r, k in causes.items()})
+    # The raw row only for the registry's or curl's own answer; the script's own sentences are not repeated under their sentence.
     shown = {}
     for reason in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError', 'NotAnIndex', 'InvalidAddress', 'CredentialsMissing', 'CredentialsNotForThisAddress', 'FetchFailed'):
         out_r = probe_out(probe('f', phase='Failed', message='the script said this', reason=reason, observedGeneration=2))
         w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (detail)')['spec']['widgetData']
-        shown[reason] = bool(w_r.get('description'))
-    expect(f, "the second line is the registry's own answer only", shown, {r: r in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError')
-                                                                              for r in shown})
+        shown[reason] = bool(w_r.get('rows'))
+    expect(f, "the row is the registry's own answer only", shown, {r: r in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError')
+                                                                  for r in shown})
     form_init = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {'registryName': 'acme', 'registryUrl': 'https://charts.acme.example/helm', 'registryCredentials': ''})['initial']
     expect(f, 'the Add form takes them back as its initial values (empty ones left out)', form_init, {'name': 'acme', 'registry': {'url': 'https://charts.acme.example/helm'}})
     expect(f, 'with none typed it has none', tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {})['initial'], {})

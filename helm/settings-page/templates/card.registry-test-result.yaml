@@ -9,7 +9,6 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, probeName]
   widgetData:
     title: Test result
     titleKey: app.settings.registries.test-title
@@ -21,16 +20,8 @@ spec:
       - resourceRefId: registry-test-alert
       - resourceRefId: registry-test-facts
       - resourceRefId: registry-test-listed
-  {{/* What the test does, said only before there is a test to read. */}}
-  apiRef:
-    name: registry-probe
-    namespace: {{ $.Values.namespace }}
-  widgetDataTemplate:
-    - forPath: items
-      expression: '${ (if .state == "untested" then [ { resourceRefId: "registry-test-hint" } ] else [] end) + [ { resourceRefId: "registry-test-alert" }, { resourceRefId: "registry-test-facts" }, { resourceRefId: "registry-test-listed" } ] }'
   resourcesRefs:
     items:
-      - { id: registry-test-hint, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-hint, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
       - { id: registry-test-alert, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-alert, namespace: {{ $.Values.namespace }}, resource: alerts, verb: GET }
       - { id: registry-test-facts, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-facts, namespace: {{ $.Values.namespace }}, resource: descriptions, verb: GET }
       - { id: registry-test-listed, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-listed, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
@@ -50,29 +41,25 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     type: info
-    title: Waiting for the test
+    showIcon: true
+    title: Test result
+    description: ""
   widgetDataTemplate:
+  {{/* One short title per state, with the sentence under it (the RESTAction's messageKey: the cause, or what the test is doing) and, for a failure, the registry's own answer as a row. */}}
   - forPath: type
     expression: '${ if .state == "succeeded" then "success" elif .state == "failed" then "error" elif .state == "unavailable" then "warning" else "info" end }'
-  - forPath: title
-    expression: >
-      ${ if .state == "succeeded" then "The registry answered with a readable Helm index."
-         elif .state == "failed" then ({ "app.settings.registries.fail-refused": "The registry refused the request. Check the credentials.",
-                                         "app.settings.registries.fail-no-index": "No Helm index at this address. Check the URL.",
-                                         "app.settings.registries.fail-unreachable": "The registry could not be reached.",
-                                         "app.settings.registries.fail-credentials-missing": "The credentials this registry names were not found, or hold no token or password.",
-                                         "app.settings.registries.fail-credentials-address": "These credentials are not for this address, so they were not sent. The Secret must be labelled and name this address.",
-                                         "app.settings.registries.fail-redirect": "The registry redirects to another address. Use that address.",
-                                         "app.settings.registries.fail-address": "This is not a plain web address. Use http or https, a host and a path, with no user name, ? or #." }[.messageKey] // "The registry could not be read.")
-         elif .state == "unavailable" then "The test can’t run on this installation. You can still save the registry: it’s read for the first time at the next scheduled update."
-         elif .state == "untested" then "Not tested yet"
-         else ("Testing " + .url + "…") end }
   - forPath: titleKey
-    expression: '${ .messageKey }'
-  - forPath: titleParams
+    expression: '${ { "untested": "app.settings.registries.test-state-untested", "waiting": "app.settings.registries.test-state-running", "succeeded": "app.settings.registries.test-state-ok", "failed": "app.settings.registries.test-state-failed", "unavailable": "app.settings.registries.test-state-unavailable" }[.state] // "" }'
+  - forPath: descriptionKey
+    expression: >-
+      ${ { "untested": "app.settings.registries.test-untested-hint", "waiting": "app.settings.registries.test-running", "succeeded": "app.settings.registries.test-ok", "unavailable": "app.settings.registries.test-unavailable" }[.state]
+         // ({ "Unauthorized": "app.settings.registries.fail-refused", "Forbidden": "app.settings.registries.fail-refused", "NotFound": "app.settings.registries.fail-no-index", "NotAnIndex": "app.settings.registries.fail-no-index",
+               "Unreachable": "app.settings.registries.fail-unreachable", "CredentialsMissing": "app.settings.registries.fail-credentials-missing", "CredentialsNotForThisAddress": "app.settings.registries.fail-credentials-address",
+               "Redirected": "app.settings.registries.fail-redirect", "InvalidAddress": "app.settings.registries.fail-address" }[.reason] // "app.settings.registries.fail-generic") }
+  - forPath: descriptionParams
     expression: '${ { url: .url } }'
-  - forPath: description
-    expression: '${ if .detail then .message else "" end }'
+  - forPath: rows
+    expression: '${ if .detail and .message != "" then [ .message ] else [] end }'
   resourcesRefs:
     items: []
 ---
@@ -133,20 +120,5 @@ spec:
   - forPath: textParams
     expression: >
       ${ { names: (.listed | join(", ")), more: ((.listedCount - (.listed | length)) | tostring) } }
-  resourcesRefs:
-    items: []
----
-kind: Paragraph
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: registry-test-hint
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  widgetData:
-    text: Test fetch reads the registry’s index and shows what it would list. Nothing is stored by the test, and Save stays off until the test has passed.
-    textKey: app.settings.registries.test-untested-hint
-    type: secondary
   resourcesRefs:
     items: []
