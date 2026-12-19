@@ -13,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind, projects, scope, status, cluster, q, view]
+  keyExtras: [name, namespace, apiVersion, kind, projects, scope, status, cluster, q, view, pick, sort, order]
   identityContext: [username]
   apiRef:
     name: composition-pin

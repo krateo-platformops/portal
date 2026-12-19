@@ -555,7 +555,7 @@ def check_row_links():
            ('confirmation' in rest['pause'], rest['pause']['confirmation']['titleParams'], 'confirmation' in rest['resume']), (True, {'name': '${name}'}, False))
     expect(f, 'on an unreachable cluster Pause says it takes effect when the cluster is reachable again; every card button is the default type (no primary)',
            (rest['pause-down']['confirmation']['messageKey'], [a.get('type') for a in cards['itemTemplate']['rowActions']]),
-           ('app.compositions.menu.pause-confirm-message-down', ['default'] * 4))
+           ('app.compositions.menu.pause-confirm-message-down', ['default'] * 5))
     expect(f, 'the annotation each one writes (the one the detail page writes)', [a['payload']['metadata']['annotations']['krateo.io/paused'] for a in rest.values()], ['true', 'true', 'false'])
     return f
 
@@ -581,8 +581,24 @@ def check_server_sort():
     rows = tbl['dataSource']
     cells = {c['valueKey']: c.get('stringValue') for c in rows[0]} if rows else {}
     expect(f, 'a row carries its write target and menu flags as cells (for the row menu)', [k in cells for k in ('apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume', 'hasBlueprint', 'blueprintNs', 'blueprintName')], [True] * 8)
-    expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a['visibleWhenKey']) for a in tbl['rowActions']],
-           [('pause', 'canPause'), ('pause-down', 'canPauseDown'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint')])
+    expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a.get('visibleWhenKey')) for a in tbl['rowActions']],
+           [('pause', 'canPause'), ('pause-down', 'canPauseDown'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint'), ('pin', None)])
+    return f
+
+
+def check_row_pin():
+    f = []
+    want_extras = {'name': 'name', 'namespace': 'ns', 'kind': 'kind', 'apiVersion': 'apiVersion'}
+    for kind, name, menu in (('Listy', 'compositions-cards', lambda x: x['itemTemplate']['rowActions']), ('Table', 'compositions-table', lambda x: x['rowActions'])):
+        wd = w(kind, name, fleet())
+        pin = [a for a in menu(wd) if a['actionId'] == 'pin']
+        expect(f, f'{name}: every row\'s menu offers Pin to dashboard (no flag: any composition can be pinned), by catalog key',
+               [(a.get('visibleWhenKey'), a['labelKey']) for a in pin], [(None, 'app.compositions.menu.pin')])
+        drawer = [a for a in wd['actions'].get('openDrawer', []) if a['id'] == 'pin']
+        expect(f, f'{name}: Pin opens the Pin drawer with the row\'s name, namespace, kind and apiVersion as extras (the Pin button\'s inputs)',
+               [(a['resourceRefId'], a['extras']) for a in drawer], [('pin-drawer', want_extras)])
+        ref = [r for r in CH.get(kind, name)['spec']['resourcesRefs']['items'] if r['id'] == 'pin-drawer']
+        expect(f, f'{name}: the drawer reference is the composition-pin-drawer Flex', [(r['name'], r['resource']) for r in ref], [('composition-pin-drawer', 'flexes')])
     return f
 
 
@@ -812,7 +828,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_row_pin, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

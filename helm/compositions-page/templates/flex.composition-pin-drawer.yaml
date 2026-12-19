@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, name]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, name, apiVersion, pick, sort, order]
   widgetData:
     allowedResources:
     - buttons
