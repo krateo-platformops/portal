@@ -13,10 +13,12 @@ spec:
     name: agents-list
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: The Full list has the rest.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .moreText // "" }'
+  - forPath: textKey
+    expression: '${ { "all": "app.agents.more.all", "agents": "app.agents.more.agents" }[if (.moreText // "") == "" then "" else (.moreKind // "") end] // "" }'
+  - forPath: textParams
+    expression: '${ .moreParams // {} }'
   resourcesRefs:
     items: []

@@ -1,0 +1,34 @@
+{{/* "How a request flows" on the Topology tab: the static seven-hop explainer that used to be a tab of its own
+     (Request flow), opened in a drawer from where it is needed. It explains the picture under it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-topology-help
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group]
+  widgetData:
+    label: How a request flows
+    labelKey: app.agents.topology.help
+    icon: fa-circle-question
+    type: link
+    size: middle
+    clickActionId: open-flow
+    actions:
+      openDrawer:
+        - id: open-flow
+          type: openDrawer
+          resourceRefId: agents-flow-block
+          title: How a request flows
+          titleKey: app.agents.topology.help-title
+          size: large
+  resourcesRefs:
+    items:
+      - id: agents-flow-block
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agents-flow-block
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

@@ -1,0 +1,33 @@
+{{/* The tool server's own facts for the drawer: its state, where it lives and how it is reached. The reason kagent
+     gave for not accepting it, when it did not, is the last row: it is the server's own text, so it sits in a
+     row of its own and is never the main message (the fix paragraph under it is). */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-server-detail-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, rowServer, rowNamespace]
+  apiRef:
+    name: agents-servers
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: true
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ (.detail // null) as $d
+        | if $d == null then []
+          else ( [ { label: "State", labelKey: "app.agents.server.state", value: $d.state },
+                   { label: "Endpoint", labelKey: "app.agents.server.endpoint", value: $d.endpoint },
+                   { label: "Protocol", labelKey: "app.agents.server.protocol", value: $d.protocol },
+                   { label: "Timeout", labelKey: "app.agents.server.timeout", value: $d.timeout } ]
+                 + ( if ($d.description // "") != "" then [ { label: "Description", labelKey: "app.agents.server.description", value: $d.description } ] else [] end )
+                 + ( if ($d.reason // "") != "" then [ { label: "Details", labelKey: "app.agents.server.details", value: $d.reason } ] else [] end ) ) end }
+  resourcesRefs:
+    items: []

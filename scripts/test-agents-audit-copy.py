@@ -174,18 +174,17 @@ for label, runtime in (('a CRD node with no default', {'type': 'string', 'enum':
 # --- /agents: one sentence, no tile restated, no header exception ---------------------------------
 lst = named(docs, 'RESTAction', 'agents-list')['spec']['filter']
 hdr = named(docs, 'PageHeader', 'agents-page-header')
-tags = template(hdr, 'tags')
 orch = agent('autopilot', READY, tools=[{'type': 'Agent', 'agent': {'name': 'k8s-agent'}}])
 gateway = {'routes': {'items': [route('autopilot.krateo-system')]}, 'policies': {'items': [policy('autopilot.krateo-system')]}}
 out = jq(lst, {'agents': {'items': [orch, agent('k8s-agent', READY)]}, 'models': MODELS, 'servers': {'items': []}, **gateway})
 check('list: k8s-agent is unregistered (the fixture bites)', out['unregisteredCount'], 1)
 check('list: the subtitle is one sentence', out['subtitle'].count('.'), 1)
 check('list: the subtitle carries no count and no agent name', bool(re.search(r'\d|k8s-agent|autopilot|registered', out['subtitle'])), False)
-check('list: an unregistered agent is not a header tag', jq(tags, out), [])
 check('list: the static header subtitle is that sentence too', hdr['spec']['widgetData']['subtitle'], out['subtitle'])
+check('list: the static subtitle is keyed', hdr['spec']['widgetData'].get('subtitleKey'), 'app.agents.header.subtitle')
 out = jq(lst, {'agentsError': [{'code': 500, 'message': 'etcdserver: request timed out'}], 'models': MODELS, 'servers': {'items': []}, **gateway})
-check('list: a failed read is still stated first', out['subtitle'].startswith("Some of this page's reads FAILED"), True)
-check('list: a failed read is the one header tag, and it names its object', jq(tags, out), [{'label': 'Some reads failed', 'color': 'red'}])
+check('list: a failed read leaves the subtitle alone and is the Alert\'s', (out['subtitle'].startswith('Some of this page'), out['readsFailedText'].startswith('Agents')), (False, True))
+check('list: the failed-read Alert is drawn by the page only when a read failed', (jq(named(docs, 'Flex', 'page-agents')['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1], out)[1:2], jq(named(docs, 'Flex', 'page-agents')['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1], {'failedCount': 0})), ([{'resourceRefId': 'agents-read-failed'}], [{'resourceRefId': 'agents-page-header'}, {'resourceRefId': 'agents-main'}]))
 
 # --- /agents/{ns}/{name}: said once, plainly -------------------------------------------------------
 det = named(docs, 'RESTAction', 'agent-detail')['spec']['filter']
@@ -259,6 +258,7 @@ check('topology, no gateway: no header name in the copy', bool(JARGON.search(out
 check('topology, no gateway: the copy says it is the reader\'s view', out['subtitle'].startswith('No agent gateway is visible to you'), True)
 title = named(docs, 'Paragraph', 'agents-topology-title')['spec']['widgetData']
 check('topology: the heading is a name, not a claim', (title['text'], 'every' in title['text'].lower()), ('Gateway topology', False))
+check('topology, no gateway: the page note is a catalog key', [(n['textKey'], 'text' in n) for n in out['notes']], [('app.agents.topology-note.no-gateway', True)])
 out = jq(topo, {'agentsError': [{'code': 500, 'message': 'boom'}]})
 check('topology, a failed read stays an error', out['subtitleType'], 'danger')
 

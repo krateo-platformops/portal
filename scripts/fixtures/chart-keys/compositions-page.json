@@ -736,6 +736,9 @@
       "itemTemplate.rowActions[3].label": "app.compositions.menu.open-blueprint",
       "itemTemplate.rowActions[4].label": "app.compositions.menu.pin"
     },
+    "Listy/compositions-picker-list": {
+      "itemTemplate.linkText": "app.compositions.picker.use"
+    },
     "Listy/list-composition-detail-problems": {
       "footer": [
         "app.compositions.status.more-on-resources"

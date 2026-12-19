@@ -335,24 +335,24 @@ spec:
             shown: $shown,
             shownCount: ($shown | length),
             shownByRole: ( reduce ($shown[]) as $r ({}; .[$r.role] = ((.[$r.role] // 0) + 1)) ),
-            stateChips: ( [ { k: "all", l: "All" }, { k: "healthy", l: "Healthy" },
-                            { k: "nothealthy", l: "Not healthy" }, { k: "notattached", l: "Not attached" } ]
-                          | map({ label: .l, count: ($groups[.k] | length), active: (.k == $grp), route: href(.k) }) ),
+            stateChips: ( [ { k: "all", l: "All", lk: "app.agents.policy-chip.all" }, { k: "healthy", l: "Healthy", lk: "app.agents.policy-chip.healthy" },
+                            { k: "nothealthy", l: "Not healthy", lk: "app.agents.policy-chip.not-healthy" }, { k: "notattached", l: "Not attached", lk: "app.agents.policy-chip.not-attached" } ]
+                          | map({ label: .l, labelKey: .lk, count: ($groups[.k] | length), active: (.k == $grp), route: href(.k) }) ),
             emptyType: (if $policiesOK then "secondary" else "warning" end),
             emptyText: ( if ($policiesOK | not) then "The gateway policies could not be read, so nothing on this tab counts them."
                          elif .total == 0 then "There is no gateway policy you can read."
                          else ({ healthy: "No policy is healthy.", nothealthy: "Every policy is healthy.",
                                  notattached: "Every policy is attached.", all: "" }[$grp]) end ),
-            stats: ( [ { title: "Policies", value: .total, tone: "all", route: "",
-                         caption: ("in " + (.roleCount | tostring) + (if .roleCount == 1 then " role" else " roles" end)) },
-                       { title: "Healthy", value: ($groups.healthy | length), tone: "ok", route: href("healthy"),
-                         caption: "accepted and attached by the gateway" },
-                       { title: "Not healthy", value: ($groups.nothealthy | length), tone: "bad", route: href("nothealthy"),
-                         caption: "a condition not True" },
-                       { title: "Not attached", value: ($groups.notattached | length), tone: "warn", route: href("notattached"),
-                         caption: "no targetRef or selector: enforces nothing" } ]
+            stats: ( [ { title: "Policies", titleKey: "app.agents.policy-stat.policies", value: .total, tone: "all", route: "",
+                         detail: ("in " + (.roleCount | tostring) + (if .roleCount == 1 then " role" else " roles" end)), detailKey: "app.agents.policy-stat.policies-detail", detailParams: { count: .roleCount } },
+                       { title: "Healthy", titleKey: "app.agents.policy-stat.healthy", value: ($groups.healthy | length), tone: "ok", route: href("healthy"),
+                         detail: "accepted and attached by the gateway", detailKey: "app.agents.policy-stat.healthy-detail" },
+                       { title: "Not healthy", titleKey: "app.agents.policy-stat.not-healthy", value: ($groups.nothealthy | length), tone: "bad", route: href("nothealthy"),
+                         detail: "a condition not True", detailKey: "app.agents.policy-stat.not-healthy-detail" },
+                       { title: "Not attached", titleKey: "app.agents.policy-stat.not-attached", value: ($groups.notattached | length), tone: "warn", route: href("notattached"),
+                         detail: "no targetRef or selector: enforces nothing", detailKey: "app.agents.policy-stat.not-attached-detail" } ]
                      | map(if $policiesOK then . + { value: (.value | tostring) }
-                           else { title, value: "", caption: "could not be read", tone: "unread", route: "" } end)
+                           else { title, titleKey, value: "", detail: "could not be read", detailKey: "app.agents.policy-stat.unread", tone: "unread", route: "" } end)
                      # Colour marks an exception (portal.tileDefs): Not healthy and Not attached in
                      # their colour and highlighted above 0 only; Policies and Healthy are neutral.
                      | map(tilePaint({ bad: "red", warn: "orange" }; {})) ) }
