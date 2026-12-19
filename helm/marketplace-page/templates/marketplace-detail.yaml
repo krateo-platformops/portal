@@ -264,6 +264,11 @@ spec:
         prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length)) == 0 then "app.marketplace.detail.prereq-none" else "app.marketplace.detail.prereq-summary" end),
         prerequisitesParams: { met: ([ $reqs[] | select(.state == "met") ] | length), notmet: ([ $reqs[] | select(.state == "notmet") ] | length), notfound: (([ $reqs[] | select(.state == "notfound") ] | length) + ($crdNames | map(select(. as $c | ($crdsFound | index($c)) == null)) | length)), unreadable: ([ $reqs[] | select(.state == "unreadable") ] | length), declared: ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length), ok: ($crdNames | map(select(. as $c | ($crdsFound | index($c)) != null)) | length) },
         versionRows: $versionList,
+        versionsNoteKey: (if ($vers | length) == 0 then ""
+                          elif ($versionRows | map(select(.listed | not)) | length) > 0 then "app.marketplace.detail.versions-note-installed-unlisted"
+                          elif ($listed | length) == 1 then "app.marketplace.detail.versions-note-single"
+                          else "" end),
+        versionsNoteParams: { version: ($versionRows | map(select(.listed | not)) | (first // {}).version // "") },
         maintainers: [ ($latest.maintainers // [])[] | objects | { text: (.name // .email // ""), note: (if (.name // "") != "" then (.email // "") else "" end) } | select(.text != "") ],
         askHref: (if ($vers | length) > 0 then
           ("/marketplace/" + $n + "?ask="
@@ -551,8 +556,15 @@ spec:
     items:
       - resourceRefId: marketplace-detail-description
       - resourceRefId: descriptions-marketplace-detail-about
+      - resourceRefId: marketplace-detail-about-foot
   resourcesRefs:
     items:
+      - id: marketplace-detail-about-foot
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-about-foot
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: marketplace-detail-description
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-detail-description
@@ -652,3 +664,21 @@ spec:
       expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/marketplace" end) } ] } }'
   resourcesRefs:
     items: []
+---
+{{/* What the About rows are made of, said once under them (canvas C2): the registry's own entry, and nothing a registry does not carry. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-about-foot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: 'Everything here comes from the registry entry. No ratings, downloads, screenshots, readme or licence: the index has none.'
+    textKey: app.marketplace.detail.about-foot
+    type: secondary
+  resourcesRefs:
+    items: []
+
