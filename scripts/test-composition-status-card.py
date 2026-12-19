@@ -308,6 +308,7 @@ def main():
     t0 = {'rollout': {'phase': 'installing', 'stages': stg(installing='2026-12-16T06:08:29Z')}}
     check('time: a 0-second age is still the whole-phrase token (the sentence cannot say "just now ago")', (tk(t0), tp(t0)['when']), ('app.compositions.rollout.time-started', '{ago:2026-12-16T06:08:29Z}'))
     mounted = lambda d: [i['resourceRefId'] for i in run(line, d)]  # noqa: E731
+    check('line: a Ready composition says since when ONCE (the headline carries the date and the age), no second time beside it', mounted(dict(d_rdy, total=3, rollout={'phase': 'ready', 'stages': [], 'resources': {'ready': 3, 'total': 3}})), ['composition-detail-rollout-headline'])
     check('line: the time is mounted when recorded and absent when not (never a blank or a made-up time)', ('composition-detail-rollout-time' in mounted(d_conv), 'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'converging', 'stages': stg(installed='')}}),
           'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'failed', 'stages': stg(installed=TT)}})), (True, False, False))
     # THE COUNT ONCE: in the converging state (12 of 14) the card says the count in exactly one place: the headline. The steps carry the share as `percent` (a bar), the evidence

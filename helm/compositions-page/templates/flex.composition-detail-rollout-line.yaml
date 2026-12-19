@@ -22,7 +22,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | (($ph == "ready") and (.rollout.syncFailed // false) and (.rollout.resources != null) and ((.total // 0) > 0)) as $pillSaysIt | (if $pillSaysIt then [] else [ { resourceRefId: "composition-detail-rollout-headline" } ] end) + (if $ts != "" then [ { resourceRefId: "composition-detail-rollout-time" } ] else [] end) }'
+      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | (($ph == "ready") and (.rollout.syncFailed // false) and (.rollout.resources != null) and ((.total // 0) > 0)) as $pillSaysIt | (if $pillSaysIt then [] else [ { resourceRefId: "composition-detail-rollout-headline" } ] end) + (if $ts != "" and $ph != "ready" then [ { resourceRefId: "composition-detail-rollout-time" } ] else [] end) }'
   resourcesRefs:
     items:
       - id: composition-detail-rollout-headline
