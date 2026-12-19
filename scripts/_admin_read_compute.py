@@ -6,7 +6,7 @@ a fixture is enough to run the REAL script, not a copy of its logic. The stand-i
   get customresourcedefinitions -o json                   the fixture's CRDs
   get clusterrole <role> -o json                          the role as the last `replace` left it
   replace -f -                                            stores the role (a Conflict first, if asked)
-  annotate job <name> krateo.io/closing=<v> --overwrite   recorded
+  delete job <name> / annotate clusterrole <role> k=v      recorded (the Job closes itself by deleting its Job)
 Everything it is asked is appended to a log, so a test can read what the script did and in what order.
 
 `events` lets a scenario change the cluster while the script runs: {after_n_writes: callable(state)} fires after the Nth
@@ -78,6 +78,11 @@ elif args[0] == 'replace':
     save('state', st)
 elif args[0] == 'annotate':
     log('annotate', args[1], args[2], args[3])
+    if args[1] == 'clusterrole':
+        st['role'].setdefault('metadata', {}).setdefault('annotations', {})[args[3].split('=', 1)[0]] = args[3].split('=', 1)[1]
+        save('state', st)
+elif args[0] == 'delete':
+    log('delete', args[1], args[2])
 else:
     sys.stderr.write('fake kubectl: unexpected ' + ' '.join(args) + '\n'); sys.exit(2)
 '''
@@ -114,7 +119,7 @@ def cluster(core, groups, crds=()):
         'group_versions': gv, 'crds': list(crds)}
 
 
-def run(state, deny_groups, deny_core, script=None, role='x-admins-read', initial_rules=None, timeout=60):
+def run(state, deny_groups, deny_core, script=None, role='x-admins-read', initial_rules=None, annotations=None, info=None, timeout=60):
     """-> (exit code, stdout+stderr, the role's rules at the end, the log lines)."""
     d = tempfile.mkdtemp()
     try:
@@ -129,13 +134,17 @@ def run(state, deny_groups, deny_core, script=None, role='x-admins-read', initia
         r = {'metadata': {'name': role, 'resourceVersion': '1'}}
         if initial_rules is not None:
             r['rules'] = initial_rules
+        if annotations:
+            r['metadata']['annotations'] = dict(annotations)
         json.dump(dict(state, role=r), open(os.path.join(fake, 'state'), 'w'))
-        env = {'PATH': bindir + os.pathsep + os.environ['PATH'], 'FAKE_DIR': fake, 'ROLE': role, 'JOB': 'x-admins-read-compute-a',
+        env = {'PATH': bindir + os.pathsep + os.environ['PATH'], 'FAKE_DIR': fake, 'ROLE': role, 'JOB': 'x-admins-read-compute',
                'WAIT_TRIES': '3', 'DENY_GROUPS': json.dumps(deny_groups), 'DENY_CORE': json.dumps(deny_core)}
         src = script or SCRIPT
         p = subprocess.run(['/bin/sh', src], env=env, capture_output=True, text=True, timeout=timeout)
         final = json.load(open(os.path.join(fake, 'state')))
         log = open(os.path.join(fake, 'log')).read().splitlines() if os.path.exists(os.path.join(fake, 'log')) else []
+        if info is not None:
+            info['role'] = final['role']
         return p.returncode, p.stdout + p.stderr, final['role'].get('rules'), log
     finally:
         shutil.rmtree(d, ignore_errors=True)

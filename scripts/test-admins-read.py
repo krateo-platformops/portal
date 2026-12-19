@@ -11,9 +11,9 @@ changed. (A Kyverno CEL policy cannot read discovery, and Kyverno 1.20 no longer
   1. the seeded ClusterRole has NO `rules` key (the Job owns it; helm's three-way merge never resets it);
   2. the ClusterRoleBinding targets only Group `admins` and the seeded role; with the deny-list or image unset the chart refuses;
   3. the policy is a GeneratingPolicy on CRD CREATE and UPDATE and nothing else, fills the role for the CRDs that exist when it is
-     created (generateExisting), does not put a finished Job back (synchronize off), never blocks a CRD write (a GeneratingPolicy is registered as Ignore and has no failurePolicy field), and starts a Job whose ServiceAccount is the compute one, in the release namespace, with the deny-lists of the values;
-  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/patch on its own three
-     Jobs; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
+     created (generateExisting), does not put a finished Job back (synchronize off), never blocks a CRD write (a GeneratingPolicy is registered as Ignore and has no failurePolicy field), and starts ONE Job, named for the role, only while none exists, whose ServiceAccount is the compute one, in the release namespace; a second policy, selected by a label on ConfigMap <role>-deny (the lists of the values), starts the same Job when the lists change;
+  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/delete on its own one
+     Job; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
   5. no legacy kyverno.io/v1 policy and no Kyverno grant to write a ClusterRole;
   6. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
 
@@ -22,8 +22,7 @@ changed. (A Kyverno CEL policy cannot read discovery, and Kyverno 1.20 no longer
      minus core secrets, every subresource (pods/exec, a VM console), every denied group; a version whose API is down adds nothing;
   8. a group served at several versions, each kind at its own version (composition.krateo.io), is covered at every version;
   9. a CRD that is established but not yet served is waited for: no write ever lacks it;
- 10. a CRD that arrives while the Job computes is covered: the Job marks itself closing, sees the change, reopens, writes again, and
-     closes last; a stale writer is refused and read again; a current role is not rewritten; stale rules are replaced, never appended to;
+ 10. a CRD that arrives while the Job computes is covered: the Job deletes its own Job after it wrote and BEFORE its last look at the CRDs, sees the change, computes and writes again; a stale writer is refused and read again; a current role is not rewritten; stale rules are replaced, never appended to;
      a CRD that never gets served makes the Job fail without writing.
 
 Then it proves the checks can fail: each in-memory mutation of the render, and each edit of the script, must produce a finding.
@@ -34,6 +33,7 @@ Usage: test-admins-read.py [--repo DIR]   (DIR = another checkout, e.g. main, to
 if __name__ == '__main__':
     import _args
     _args.check(valued=('--repo',))
+import concurrent.futures
 import copy
 import json
 import os
@@ -50,7 +50,7 @@ NS = ar.NS
 WRITE = {'create', 'update', 'patch', 'delete', 'deletecollection', 'escalate', 'bind', 'impersonate', 'approve',
          'sign', 'use', '*'}
 READ = ['get', 'list', 'watch']
-SLOTS = [f'{NAME}-compute-{s}' for s in 'abc']
+JOBNAME = f'{NAME}-compute'
 DENIED_GROUPS = ['generators.external-secrets.io', 'k8s.keycloak.org', 'oidc.authn.krateo.io', 'ldap.authn.krateo.io',
                  'oauth.authn.krateo.io']
 DENY_CORE = ['secrets']
@@ -100,6 +100,8 @@ def behaviour(script=None):
     def run(state, **kw):
         return cc.run(state, kw.pop('deny_groups', DENIED_GROUPS), kw.pop('deny_core', DENY_CORE), script=script, role=NAME, **kw)
 
+    if "trap '' TERM" not in open(script or cc.SCRIPT, encoding='utf-8').read():
+        f.append('the pod must ignore TERM: it outlives its deleted Job for the last look at the CRDs')
     # 7, 8: the whole computation
     st = fixture()
     rc, out, rules, log = run(st)
@@ -121,10 +123,9 @@ def behaviour(script=None):
         f.append('the role reaches a subresource')
     if sum(1 for r in rules or [] if r['apiGroups'] == ['']) != 1:
         f.append('the core group must be exactly one rule')
-    # the last thing the script does is mark itself closing
-    ann = [x for x in log if x.startswith('annotate')]
-    if not ann or not ann[-1].endswith('closing=true'):
-        f.append(f'the Job must end closing, got {ann}')
+    # the Job closes (deletes its own Job) after the write and BEFORE its last look at the CRDs: that order is what loses no event
+    if not closes_before_last_look(log):
+        f.append(f'the Job must delete its own Job after it wrote and before its last look at the CRDs, got {log[-6:]}')
     # a different deny-list is honoured (the lists are the values', not the script's)
     rc, out, rules2, _ = run(st, deny_groups=['apps'], deny_core=['secrets', 'configmaps'])
     g2 = cc.granted(rules2)
@@ -160,10 +161,9 @@ def behaviour(script=None):
     nxt['group_versions']['new.example.com/v1'] = {'resources': cc.res('gadgets')}
     st['events'] = [{'after_writes': 1, 'crds': nxt['crds'], 'apis': nxt['apis'], 'group_versions': nxt['group_versions']}]
     rc, out, rules, log = run(st)
-    ann = [x.split()[-1] for x in log if x.startswith('annotate')]
     nwrites = len([x for x in log if x.startswith('replace ')])
-    if ann != ['krateo.io/closing=true', 'krateo.io/closing=false', 'krateo.io/closing=true'] or nwrites != 2 or ('new.example.com', 'gadgets') not in cc.granted(rules):
-        f.append(f'a CRD that arrives while the Job computes must be covered (closing, reopen, write again, close last): annotations {ann}, writes {nwrites}')
+    if nwrites != 2 or ('new.example.com', 'gadgets') not in cc.granted(rules) or not closes_before_last_look(log):
+        f.append(f'a CRD that arrives while the Job computes must be covered (close, look, write again): writes {nwrites}')
     # a stale writer is refused and reads again
     st = fixture()
     st['conflicts'] = 2
@@ -185,7 +185,33 @@ def behaviour(script=None):
     rc3, _, rules3, _ = run(st, initial_rules=[{'apiGroups': ['*'], 'resources': ['*'], 'verbs': ['*']}])
     if rules3 != rules:
         f.append(f'stale rules must be replaced, never appended to: {rules3}')
+    # the note a failed run left on the role goes with the next good write, even when the rules did not change
+    info = {}
+    st = fixture()
+    rc, _, rules, _ = run(st)
+    run(st, initial_rules=rules, annotations={'krateo.io/compute-error': 'exit 1: x'}, info=info)
+    if 'krateo.io/compute-error' in ((info.get('role') or {}).get('metadata') or {}).get('annotations', {}):
+        f.append('a good write must remove the compute-error note from the role')
+    # a Job that fails frees its name and says so on the role; the next good run removes it
+    st = fixture()
+    st['lag'] = 10 ** 6
+    st['lag_groups'] = ['late.example.com']
+    rc, out, rules, log = run(st)
+    if not any(x.startswith('annotate clusterrole') and 'krateo.io/compute-error' in x for x in log) or not any(x.startswith('delete job') for x in log):
+        f.append('a failing Job must delete its own Job and annotate the role with krateo.io/compute-error')
     return f
+
+
+def closes_before_last_look(log):
+    """After every write, the Job deletes its Job before it reads the CRDs again."""
+    for i, x in enumerate(log):
+        if x.startswith('replace '):
+            rest = log[i + 1:]
+            d = next((k for k, y in enumerate(rest) if y.startswith('delete job')), None)
+            g = next((k for k, y in enumerate(rest) if y == 'get-crds'), None)
+            if d is None or (g is not None and g < d):
+                return False
+    return True
 
 
 def role_and_binding(docs, name):
@@ -196,13 +222,6 @@ def role_and_binding(docs, name):
 
 def pick(docs, kind, name):
     return next((d for d in docs if d['kind'] == kind and d['metadata']['name'] == name), None)
-
-
-def policy_env(pol, key):
-    """The JSON value the policy's Job template sets for env `key` (a CEL string literal holding JSON)."""
-    expr = next(v['expression'] for v in pol['spec']['variables'] if v['name'] == 'job')
-    m = re.search(r'"name": dyn\("%s"\), "value": dyn\(("(?:[^"\\]|\\.)*")\)' % key, expr)
-    return json.loads(json.loads(m.group(1))) if m else None
 
 
 def check(docs, name, script_text):
@@ -229,43 +248,61 @@ def check(docs, name, script_text):
     if pick(docs, 'ClusterRole', name + '-kyverno') is None or any(
             set(r['verbs']) & WRITE for r in pick(docs, 'ClusterRole', name + '-kyverno')['rules']):
         f.append(f'ClusterRole {name}-kyverno must exist and only read (the trigger kind): Kyverno never writes a ClusterRole')
-    # 3: the policy
+    # 3: the policies: one on CRDs, one on the deny-list ConfigMap, both starting the SAME Job
     pol = pick(docs, 'GeneratingPolicy', name)
+    dpol = pick(docs, 'GeneratingPolicy', name + '-deny')
     if pol is None:
         return f + [f'no GeneratingPolicy {name} rendered: nothing computes the role']
-    if pol['apiVersion'] != 'policies.kyverno.io/v1':
-        f.append(f'the policy must be policies.kyverno.io/v1, got {pol["apiVersion"]}')
+    if dpol is None:
+        f.append(f'no GeneratingPolicy {name}-deny rendered: a change of the deny-lists would recompute only where a policy change re-runs a policy')
+    for pl in (pol, dpol):
+        if pl is None:
+            continue
+        pn = pl['metadata']['name']
+        if pl['apiVersion'] != 'policies.kyverno.io/v1':
+            f.append(f'{pn} must be policies.kyverno.io/v1, got {pl["apiVersion"]}')
+        spec = pl['spec']
+        ev = spec.get('evaluation') or {}
+        if (ev.get('generateExisting') or {}).get('enabled') is not True:
+            f.append(f'{pn}: generateExisting must be on: the role is filled for what exists when the policy is created or changed (install, upgrade)')
+        if (ev.get('synchronize') or {}).get('enabled') is not False:
+            f.append(f'{pn}: synchronize must be off: a finished Job must not be put back')
+        if 'failurePolicy' in spec:
+            f.append(f'{pn}: a GeneratingPolicy has no failurePolicy (the apiserver refuses the field; Kyverno registers its webhook as Ignore, which is what keeps a Kyverno outage from blocking a write)')
+        if [g['expression'] for g in spec.get('generate') or []] != [f'generator.Apply("{NS}", variables.job)']:
+            f.append(f'{pn} must generate only the Job, in {NS}: {spec.get("generate")}')
+        jobx = next((v['expression'] for v in spec.get('variables') or [] if v['name'] == 'job'), '')
+        for need, why in ((f'"serviceAccountName": dyn("{name}-compute")', 'run as the compute ServiceAccount'),
+                          ('"/scripts/compute.sh"', 'run the script'), (f'"ROLE"), "value": dyn("{name}")', 'name the role'),
+                          (f'"name": dyn("{name}-compute")', 'carry the one name that is its guard'),
+                          (f'"JOB"), "value": dyn("{name}-compute")', 'know its own name (it deletes itself to close)'),
+                          (f'"configMapKeyRef": dyn({{"name": dyn("{name}-deny"), "key": dyn("DENY_GROUPS")', 'read the denied groups from the ConfigMap'),
+                          (f'"configMapKeyRef": dyn({{"name": dyn("{name}-deny"), "key": dyn("DENY_CORE")', 'read the denied core resources from the ConfigMap'),
+                          ('"terminationGracePeriodSeconds": dyn(120)', 'outlive its Job for the last look'),
+                          ('"runAsNonRoot": dyn(true)', 'run unprivileged'), ('"allowPrivilegeEscalation": dyn(false)', 'forbid privilege escalation')):
+            if need not in jobx:
+                f.append(f'{pn}: the Job must {why}')
+        if any(x in jobx for x in ('secretKeyRef', 'secretName', '"secret"')):
+            f.append(f'{pn}: the Job template mounts or reads a Secret')
+        ex = next((v['expression'] for v in spec.get('variables') or [] if v['name'] == 'exists'), '')
+        if f'j.metadata.name == "{name}-compute"' not in ex or 'variables.exists ? []' not in jobx:
+            f.append(f'{pn}: a Job is started only while none of that name exists')
     spec = pol['spec']
     rr = (spec.get('matchConstraints') or {}).get('resourceRules') or []
     if rr != [{'apiGroups': ['apiextensions.k8s.io'], 'apiVersions': ['v1'], 'operations': ['CREATE', 'UPDATE'], 'resources': ['customresourcedefinitions']}]:
         f.append(f'the policy must fire on CustomResourceDefinition CREATE and UPDATE and nothing else (an APIService trigger is inert under Kyverno\'s default resourceFilters), got {rr}')
-    ev = spec.get('evaluation') or {}
-    if (ev.get('generateExisting') or {}).get('enabled') is not True:
-        f.append('generateExisting must be on: the role is filled for the CRDs that exist when the policy is created or changed (install, upgrade, a deny-list change)')
-    if (ev.get('synchronize') or {}).get('enabled') is not False:
-        f.append('synchronize must be off: a finished Job must not be put back')
-    if 'failurePolicy' in spec:
-        f.append('a GeneratingPolicy has no failurePolicy (the apiserver refuses the field; Kyverno registers its webhook as Ignore, which is what keeps a Kyverno outage from blocking a CRD write)')
-    if [g['expression'] for g in spec.get('generate') or []] != [f'generator.Apply("{NS}", variables.job)']:
-        f.append(f'the policy must generate only the Job, in {NS}: {spec.get("generate")}')
-    jobx = next((v['expression'] for v in spec.get('variables') or [] if v['name'] == 'job'), '')
-    for need, why in ((f'"serviceAccountName": dyn("{name}-compute")', 'run as the compute ServiceAccount'),
-                      ('"/scripts/compute.sh"', 'run the script'), (f'"ROLE"), "value": dyn("{name}")', 'name the role'),
-                      ('"runAsNonRoot": dyn(true)', 'run unprivileged'), ('"allowPrivilegeEscalation": dyn(false)', 'forbid privilege escalation')):
-        if need not in jobx:
-            f.append(f'the Job must {why}')
-    if policy_env(pol, 'DENY_GROUPS') != DENIED_GROUPS_VALUES or policy_env(pol, 'DENY_CORE') != DENY_CORE:
-        f.append(f'the Job must carry the deny-lists of the values, got {policy_env(pol, "DENY_GROUPS")} and {policy_env(pol, "DENY_CORE")}')
-    if any(x in jobx for x in ('secretKeyRef', 'secretName', '"secret"')):
-        f.append('the Job template mounts or reads a Secret')
+    if dpol is not None:
+        mc = dpol['spec'].get('matchConstraints') or {}
+        if mc.get('resourceRules') != [{'apiGroups': [''], 'apiVersions': ['v1'], 'operations': ['CREATE', 'UPDATE'], 'resources': ['configmaps']}] \
+                or mc.get('objectSelector') != {'matchLabels': {'krateo.io/admins-read-deny': 'true'}}:
+            f.append(f'{name}-deny must fire on ConfigMap CREATE/UPDATE selected by the label krateo.io/admins-read-deny (never on every ConfigMap), got {mc}')
+    dcm = pick(docs, 'ConfigMap', name + '-deny')
+    if dcm is None or json.loads(dcm['data'].get('DENY_GROUPS', 'null')) != DENIED_GROUPS_VALUES or json.loads(dcm['data'].get('DENY_CORE', 'null')) != DENY_CORE \
+            or (dcm['metadata'].get('labels') or {}).get('krateo.io/admins-read-deny') != 'true' or dcm['metadata'].get('namespace') != NS:
+        f.append(f'ConfigMap {name}-deny must carry the deny-lists of the values, the selector label, in {NS}')
     cm = pick(docs, 'ConfigMap', name + '-compute-script')
     if cm is None or cm['data'].get('compute.sh') != script_text:
         f.append(f'ConfigMap {name}-compute-script must carry compute.sh as it is in the repo')
-    # the slots: three Jobs at most, open one at a time
-    allx = ' '.join(v['expression'] for v in spec['variables'])
-    for need in ('["a","b","c"]', 'krateo.io/closing', 'size(variables.free) == 0'):
-        if need not in allx:
-            f.append(f'the policy must keep the open/closing guard ({need})')
     # 4: the Job's grant
     comp = pick(docs, 'ClusterRole', name + '-compute')
     want = [{'apiGroups': ['apiextensions.k8s.io'], 'resources': ['customresourcedefinitions'], 'verbs': ['get', 'list']},
@@ -276,8 +313,8 @@ def check(docs, name, script_text):
     if cb is None or cb['roleRef']['name'] != name + '-compute' or [(s['kind'], s['name']) for s in cb['subjects']] != [('ServiceAccount', name + '-compute')]:
         f.append('the compute ClusterRole must be bound to the compute ServiceAccount only')
     jr = pick(docs, 'Role', name + '-compute')
-    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': SLOTS, 'verbs': ['get', 'patch']}]:
-        f.append(f'the Job may only get/patch its own three Jobs (resourceNames), got {(jr or {}).get("rules")}')
+    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': [JOBNAME], 'verbs': ['get', 'delete']}]:
+        f.append(f'the Job may only get/delete its own one Job (resourceNames), got {(jr or {}).get("rules")}')
     ky = pick(docs, 'Role', name + '-kyverno-jobs')
     if ky is None or ky['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'verbs': ['get', 'list', 'create', 'patch']}] or ky['metadata'].get('namespace') != NS:
         f.append(f'Kyverno gets Jobs by a Role in {NS} (get, list, create, patch), got {(ky or {}).get("rules")}')
@@ -381,12 +418,18 @@ def main():
             'a failurePolicy field (refused by the apiserver)': lambda d: get(d, 'GeneratingPolicy')['spec'].update(failurePolicy='Fail'),
             'the Job runs as another ServiceAccount': vsub('job', f'dyn("{NAME}-compute")', 'dyn("default")'),
             'the Job runs as root': vsub('job', '"runAsNonRoot": dyn(true)', '"runAsNonRoot": dyn(false)'),
-            'the deny-list is dropped from the Job': vsub('job', 'DENY_GROUPS', 'X'),
-            'a denied group is dropped from the Job\'s list': vsub('job', 'k8s.keycloak.org', 'x.example.com'),
-            'secrets are not denied for the Job': vsub('job', 'secrets', 'x'),
+            'the Job reads its denied groups from elsewhere': vsub('job', f'"configMapKeyRef": dyn({{"name": dyn("{NAME}-deny"), "key": dyn("DENY_GROUPS")', '"configMapKeyRef": dyn({"name": dyn("other"), "key": dyn("DENY_GROUPS")'),
+            'a denied group is dropped from the deny ConfigMap': lambda d: get(d, 'ConfigMap', NAME + '-deny')['data'].update(DENY_GROUPS='["x.example.com"]'),
+            'secrets are not denied': lambda d: get(d, 'ConfigMap', NAME + '-deny')['data'].update(DENY_CORE='[]'),
+            'the deny ConfigMap loses its selector label': lambda d: get(d, 'ConfigMap', NAME + '-deny')['metadata']['labels'].clear(),
+            'no policy watches the deny-lists': lambda d: d.remove(get(d, 'GeneratingPolicy', NAME + '-deny')),
+            'the deny policy fires on every ConfigMap': lambda d: get(d, 'GeneratingPolicy', NAME + '-deny')['spec']['matchConstraints'].pop('objectSelector'),
+            'the deny policy fires on CREATE only': lambda d: get(d, 'GeneratingPolicy', NAME + '-deny')['spec']['matchConstraints']['resourceRules'][0].update(operations=['CREATE']),
+            'the deny policy is not filled at install': lambda d: get(d, 'GeneratingPolicy', NAME + '-deny')['spec']['evaluation']['generateExisting'].update(enabled=False),
             'the Job mounts a Secret': vsub('job', '"emptyDir": dyn({})', '"secret": dyn({})'),
-            'no guard against a pile of Jobs': vsub('open', 'krateo.io/closing', 'x/y'),
-            'a Job may be started with no free slot': vsub('job', 'size(variables.free) == 0', 'false'),
+            'a Job is started whatever exists (a pile of Jobs)': vsub('job', 'variables.exists ? []', 'false ? []'),
+            'the guard looks at another Job name': vsub('exists', f'{NAME}-compute', 'other'),
+            'the Job may not outlive its Job for the last look': vsub('job', '"terminationGracePeriodSeconds": dyn(120)', '"terminationGracePeriodSeconds": dyn(1)'),
             'the Job may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1].pop('resourceNames'),
             'the Job may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1]['verbs'].append('delete'),
             'the Job loses escalate (cannot write a role that grants more than it holds)': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1]['verbs'].remove('escalate'),
@@ -394,7 +437,7 @@ def main():
             'the Job may write CRDs': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][0]['verbs'].append('update'),
             'the compute role is bound to every ServiceAccount': lambda d: get(d, 'ClusterRoleBinding', NAME + '-compute')['subjects'].append(
                 {'kind': 'ServiceAccount', 'name': 'default', 'namespace': NS}),
-            'the Job may patch every Job': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0].pop('resourceNames'),
+            'the Job may delete every Job': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0].pop('resourceNames'),
             'the Job may create Jobs': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0]['verbs'].append('create'),
             'Kyverno gets Jobs cluster-wide': lambda d: get(d, 'Role', NAME + '-kyverno-jobs')['metadata'].pop('namespace'),
             'Kyverno may delete Jobs': lambda d: get(d, 'Role', NAME + '-kyverno-jobs')['rules'][0]['verbs'].append('delete'),
@@ -426,27 +469,31 @@ def main():
             'an API that is down breaks the run': edit("    [ -n \"$res\" ] || res='[]'\n", ''),
             'no wait for a CRD that is not yet served': edit('[ -z "$miss" ] && break', 'break'),
             'a denied CRD that is not served is waited for': edit('select(.spec.group as $g | $deny | index($g) | not)', 'select(true)'),
-            'the Job never marks itself closing': edit('kubectl annotate job "$JOB" krateo.io/closing=true --overwrite >/dev/null', ':'),
+            'the Job never closes (deletes its Job) before its last look': edit('  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null\n  after', '  after'),
+            'the Job closes only after its last look': edit('  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null\n  after=$(fingerprint)', '  after=$(fingerprint)\n  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null'),
+            'a failing Job keeps its name': edit('  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null 2>&1 || true\n}', '  :\n}'),
+            'a failing Job says nothing on the role': edit('kubectl annotate clusterrole "$ROLE" "krateo.io/compute-error=exit $rc: $LAST_ERR" --overwrite >/dev/null 2>&1 || true', ':'),
+            'a good write keeps the error note': edit(' | del(.metadata.annotations["krateo.io/compute-error"])', ''),
             'the Job does not look again after closing': edit('[ "$after" = "$before" ] && { echo "done"; exit 0; }', 'exit 0'),
-            'the Job does not reopen': edit('kubectl annotate job "$JOB" krateo.io/closing=false --overwrite >/dev/null', ':'),
             'the write has no resourceVersion (a stale writer wins)': edit('| del(.metadata.managedFields)', '| del(.metadata.managedFields, .metadata.resourceVersion)'),
             'a refused write is not retried': edit('until write "$rules"; do', 'write "$rules" || exit 1; until true; do'),
             'rules are appended to the old ones': edit(".rules = $rules", ".rules = ((.rules // []) + $rules)"),
-            'a current role is written again': edit('if [ "$(printf \'%s\' "$cur" | jq -c \'.rules // []\')" = "$1" ]; then', 'if false; then'),
+            'a current role is written again': edit('if [ "$(printf \'%s\' "$cur" | jq -c \'.rules // []\')" = "$1" ] && ', 'if false && '),
         }
-        for label, fn in script_controls.items():
+        def one(item):
+            label, fn = item
             try:
                 mutated = fn(open(script_path, encoding='utf-8').read())
             except AssertionError as e:
-                fails.append(f'CONTROL BROKEN (the mutation no longer applies): {label}: {e}')
-                continue
-            with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as t:
-                t.write(mutated)
+                return f'CONTROL BROKEN (the mutation no longer applies): {label}: {e}'
+            with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as t_:
+                t_.write(mutated)
             try:
-                if not behaviour(t.name):
-                    fails.append(f'CONTROL FAILED: the behaviour check did not notice: {label}')
+                return None if behaviour(t_.name) else f'CONTROL FAILED: the behaviour check did not notice: {label}'
             finally:
-                os.unlink(t.name)
+                os.unlink(t_.name)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            fails += [x for x in ex.map(one, script_controls.items()) if x]
         total = len(controls) + len(script_controls)
         print(f'controls: {total - sum(1 for x in fails if x.startswith("CONTROL"))}/{total} mutations caught')
 

@@ -3,14 +3,29 @@
 #   core group: the /api/v1 resources minus subresources, minus $DENY_CORE;
 #   every other group of /apis minus $DENY_GROUPS: one rule per SERVED VERSION, with the top-level resources of
 #   /apis/<group>/<version> (no subresource: no pods/exec-like GET), readable (get or list).
-# Environment: ROLE, DENY_GROUPS (JSON array), DENY_CORE (JSON array), JOB (this Job's name, to mark it closing),
+# Environment: ROLE, DENY_GROUPS (JSON array), DENY_CORE (JSON array), JOB (this Job's name, deleted to close it),
 # WAIT_TRIES (optional: how many 2-second looks to give a CRD that is established but not yet in discovery, default 60).
 #
-# Several of these Jobs may run for a moment (the policy that starts them only starts one while none is open), so the
-# write is an optimistic-concurrency replace: it carries the role's resourceVersion, and a stale writer is refused and
-# reads again. The last event wins in two ways: this script does not finish while the CRDs it computed from have changed
-# (it marks its Job closing, which tells the policy this Job no longer takes events, and THEN compares), and it does not
-# write until every CRD that is established is served in discovery (a CRD that was just created is not served yet).
+# THE JOB EXISTS ONLY WHILE IT STILL TAKES EVENTS. The policy that starts it creates it when no Job of this name exists, so an event
+# that finds the Job is covered by it, and one that does not start a new one. This script therefore deletes its own Job (the
+# "closing" step, name-limited in RBAC) after it has written, and only THEN looks at the CRDs again: an event that found the Job
+# is older than that look and is seen by it; an event after the delete starts a new Job. The pod outlives its Job for that last look
+# (it ignores TERM and has a long grace period). If the CRDs moved, it computes again; a new Job may run beside it, which is harmless:
+# the write carries the role's resourceVersion, so a stale writer is refused and reads again. It also does not write until every
+# CRD that is established is served in discovery (a CRD just created is not served yet).
+# A Job that fails frees its name too (the next event must be able to start one), and says so on the role it could not compute
+# (annotation krateo.io/compute-error, removed by the next successful write), because its pod goes with it.
+trap '' TERM
+LAST_ERR=""
+finish() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    kubectl annotate clusterrole "$ROLE" "krateo.io/compute-error=exit $rc: $LAST_ERR" --overwrite >/dev/null 2>&1 || true
+  fi
+  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+}
+trap finish EXIT
+die() { LAST_ERR="$*"; echo "$*" >&2; exit 1; }
 set -eu
 : "${ROLE:?}" "${DENY_GROUPS:?}" "${DENY_CORE:?}" "${JOB:?}"
 VERBS='["get","list","watch"]'
@@ -52,8 +67,10 @@ missing() {
 write() {
   # the role as it is now, with its resourceVersion; the replace is refused if the role changed since (a concurrent writer)
   cur=$(kubectl get clusterrole "$ROLE" -o json)
-  if [ "$(printf '%s' "$cur" | jq -c '.rules // []')" = "$1" ]; then echo "role $ROLE already current"; return 0; fi
-  printf '%s' "$cur" | jq --argjson rules "$1" '.rules = $rules | del(.metadata.managedFields)' | kubectl replace -f -
+  if [ "$(printf '%s' "$cur" | jq -c '.rules // []')" = "$1" ] && [ -z "$(printf '%s' "$cur" | jq -r '.metadata.annotations["krateo.io/compute-error"] // empty')" ]; then
+    echo "role $ROLE already current"; return 0
+  fi
+  printf '%s' "$cur" | jq --argjson rules "$1" '.rules = $rules | del(.metadata.managedFields) | del(.metadata.annotations["krateo.io/compute-error"])' | kubectl replace -f -
 }
 
 while :; do
@@ -65,18 +82,17 @@ while :; do
     [ -z "$miss" ] && break
     attempt=$((attempt + 1))
     echo "established CRDs not yet served in discovery: $(echo $miss | tr '\n' ' ') (try $attempt)"
-    [ "$attempt" -lt "${WAIT_TRIES:-60}" ] || { echo "giving up waiting for: $miss" >&2; exit 1; }
+    [ "$attempt" -lt "${WAIT_TRIES:-60}" ] || die "giving up waiting for CRDs not served in discovery: $miss"
     sleep 2
   done
   n=0
   until write "$rules"; do
-    n=$((n + 1)); [ "$n" -lt 10 ] || { echo "could not write $ROLE" >&2; exit 1; }
+    n=$((n + 1)); [ "$n" -lt 10 ] || die "could not write $ROLE"
     sleep 1
   done
   # closing: from here the policy starts another Job for the next event; then look whether the CRDs moved meanwhile
-  kubectl annotate job "$JOB" krateo.io/closing=true --overwrite >/dev/null
+  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null
   after=$(fingerprint)
   [ "$after" = "$before" ] && { echo "done"; exit 0; }
   echo "CRDs changed while computing: again"
-  kubectl annotate job "$JOB" krateo.io/closing=false --overwrite >/dev/null
 done

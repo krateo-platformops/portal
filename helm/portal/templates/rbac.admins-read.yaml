@@ -25,14 +25,20 @@
      blueprint has its own in composition.krateo.io), and a version that discovery does not prefer is the only place such a
      kind is listed. RBAC ignores the version, so a kind served at two versions is in two rules, which grants nothing more.
      No write verb, no nonResourceURLs (discovery is open to every authenticated user already).
-     BURSTS (an operator installs fifty CRDs): the policy starts a Job only while no Job is OPEN, and a Job is open until it
-     marks itself closing (an annotation) just before its last look at the CRDs. A Job that finds the CRDs changed since it
-     started reopens and computes again; so the last event is always covered, by an open Job that looks after it or by the Job
-     it starts. At most three Jobs exist (the names -a, -b, -c), one open at a time (one more for the moment a closing one
-     overlaps). Overlapping Jobs write the role with a resourceVersion, so a stale write is refused and read again. A Job
-     does not write until every established CRD is served in discovery (a CRD just created is not yet).
+     BURSTS (an operator installs fifty CRDs) AND NO LOST EVENT: the policy creates the Job when no Job of that name exists, and
+     the Job deletes its own Job (it may delete that one name, nothing else) after it has written and BEFORE its last look at the
+     CRDs; the pod ignores TERM, so it outlives its Job for that look. So the Job exists exactly while it still takes events: an event
+     that finds it is older than its last look and is seen by it (the Job computes again when the CRDs moved), an event after the delete
+     starts a new Job, so no event is dropped and at most one Job is taking events. Two Jobs may overlap for a moment (a new one
+     starts while the old pod finishes its last look): the write carries the role's resourceVersion, so a stale writer is refused
+     and reads again. A Job does not write until every established CRD is served in discovery (a CRD just created is not yet).
+     A Job that fails frees its name as well and says so in the annotation krateo.io/compute-error of the role (removed by the
+     next successful write): the role is then as stale as before it, until the next event.
+     THE DENY-LISTS reach the Job from ConfigMap {{ $role }}-deny, which a second policy (same Job) watches by an object selector, so a
+     change of adminReadDenyGroups or adminReadDenyCoreResources recomputes at once on every Kyverno, not only where a policy change
+     re-runs a policy.
      The Job's ServiceAccount reads CRDs, and may get/update/patch/escalate ONLY this one ClusterRole (resourceNames) and
-     get/patch its own three Jobs. `escalate` is needed because the role grants more than the ServiceAccount holds itself (RBAC
+     get/delete its own Job. `escalate` is needed because the role grants more than the ServiceAccount holds itself (RBAC
      refuses to write a role that grants what the writer lacks, unless the writer may escalate), and by resourceNames it is the
      narrowest way. No Secret is readable by it.
      Kyverno's background controller needs to read CRDs (the trigger) and, in THIS namespace only, to list and create Jobs.
@@ -77,9 +83,7 @@ roleRef:
 {{- if not $img }}{{ fail "adminGroupReadAccess needs adminReadImage (the image of the Job that computes the role: kubectl and jq, pinned by digest)" }}{{ end }}
 {{- $kySa := .Values.adminReadKyvernoServiceAccount | default dict }}
 {{- $ns := .Release.Namespace }}
-{{- $slots := list "a" "b" "c" }}
-{{- $jobNames := list }}
-{{- range $slots }}{{ $jobNames = append $jobNames (printf "%s-compute-%s" $role .) }}{{ end }}
+{{- if gt (len $role) 30 }}{{ fail (printf "the release name makes the role name %q longer than 30 characters; the compute Job's name must stay under 63" $role) }}{{ end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -123,7 +127,7 @@ subjects:
     name: {{ $role }}-compute
     namespace: {{ $ns }}
 ---
-# A Job marks itself closing (annotation): get and patch on its own three Jobs, nothing else.
+# A Job closes itself by deleting its own Job: get and delete on that one name, nothing else.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -132,8 +136,8 @@ metadata:
 rules:
   - apiGroups: [batch]
     resources: [jobs]
-    resourceNames: [{{ $jobNames | join ", " }}]
-    verbs: [get, patch]
+    resourceNames: [{{ $role }}-compute]
+    verbs: [get, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -188,6 +192,17 @@ rules:
     resources: [customresourcedefinitions]
     verbs: [get, list, watch]
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $role }}-deny
+  namespace: {{ $ns }}
+  labels:
+    krateo.io/admins-read-deny: "true"
+data:
+  DENY_GROUPS: {{ $denyGroups | toJson | quote }}
+  DENY_CORE: {{ $denyCore | toJson | quote }}
+---
 apiVersion: policies.kyverno.io/v1
 kind: GeneratingPolicy
 metadata:
@@ -197,7 +212,7 @@ metadata:
     policies.kyverno.io/description: >-
       Starts the Job that computes the rules of ClusterRole {{ $role }} from API discovery (/api/v1 and /apis) minus the credential
       deny-list, whenever a CustomResourceDefinition is created or updated, and for every CRD that exists when this policy is
-      created or changed. Starts one only while none is open.
+      created or changed. Starts one only while none exists.
 spec:
   # No failurePolicy: a GeneratingPolicy has no such field, and Kyverno registers its webhook as Ignore, so a Kyverno outage never
   # blocks a CRD write.
@@ -213,49 +228,77 @@ spec:
         apiVersions: [v1]
         operations: [CREATE, UPDATE]
         resources: [customresourcedefinitions]
+{{ include "adminsRead.jobPolicyBody" (dict "role" $role "ns" $ns "img" $img) }}
+---
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
+metadata:
+  name: {{ $role }}-deny
+  annotations:
+    policies.kyverno.io/title: Admins read everything but credentials, deny-list changes
+    policies.kyverno.io/description: >-
+      Starts the same Job when ConfigMap {{ $role }}-deny (the deny-lists of adminGroupReadAccess) is created or changed, so a change of
+      the lists recomputes the role at once on every Kyverno version. Selected by the label krateo.io/admins-read-deny on the object, so
+      the webhook sees no other ConfigMap.
+spec:
+  evaluation:
+    skipBackgroundRequests: false
+    generateExisting:
+      enabled: true
+    synchronize:
+      enabled: false
+  matchConstraints:
+    objectSelector:
+      matchLabels:
+        krateo.io/admins-read-deny: "true"
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [configmaps]
+{{ include "adminsRead.jobPolicyBody" (dict "role" $role "ns" $ns "img" $img) }}
+{{- end }}
+{{- define "adminsRead.jobPolicyBody" }}
+  matchConditions:
+    - name: in-release-namespace-and-ours
+      expression: >-
+        object.kind == "CustomResourceDefinition" || (object.metadata.namespace == "{{ .ns }}" && object.metadata.name == "{{ .role }}-deny")
   variables:
-    # the Jobs of this role: a Job is OPEN until it finished or marked itself closing
-    - name: mine
+    # the Job exists exactly while it still takes events (it deletes itself before its last look at the CRDs)
+    - name: exists
       expression: >-
-        dyn(resource.List("batch/v1", "jobs", "{{ $ns }}").items).filter(j, j.metadata.name.startsWith("{{ $role }}-compute-"))
-    - name: open
-      expression: >-
-        variables.mine.exists(j,
-          !(has(j.status) && has(j.status.conditions) && j.status.conditions.exists(c, c.type in ["Complete", "Failed"] && c.status == "True"))
-          && !(has(j.metadata.annotations) && "krateo.io/closing" in j.metadata.annotations && j.metadata.annotations["krateo.io/closing"] == "true"))
-    - name: free
-      expression: >-
-        {{ $slots | toJson }}.filter(s, !variables.mine.exists(j, j.metadata.name == "{{ $role }}-compute-" + s))
+        dyn(resource.List("batch/v1", "jobs", "{{ .ns }}").items).exists(j, j.metadata.name == "{{ .role }}-compute")
     - name: job
       expression: >-
-        variables.open || size(variables.free) == 0 ? [] : [
+        variables.exists ? [] : [
           {
             "apiVersion": dyn("batch/v1"),
             "kind": dyn("Job"),
             "metadata": dyn({
-              "name": dyn("{{ $role }}-compute-" + variables.free[0]),
-              "namespace": dyn("{{ $ns }}"),
-              "labels": dyn({"app.kubernetes.io/name": dyn("{{ $role }}-compute")})
+              "name": dyn("{{ .role }}-compute"),
+              "namespace": dyn("{{ .ns }}"),
+              "labels": dyn({"app.kubernetes.io/name": dyn("{{ .role }}-compute")})
             }),
             "spec": dyn({
               "backoffLimit": dyn(2),
               "activeDeadlineSeconds": dyn(600),
               "ttlSecondsAfterFinished": dyn(10),
               "template": dyn({
-                "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("{{ $role }}-compute")})}),
+                "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("{{ .role }}-compute")})}),
                 "spec": dyn({
-                  "serviceAccountName": dyn("{{ $role }}-compute"),
+                  "serviceAccountName": dyn("{{ .role }}-compute"),
                   "restartPolicy": dyn("Never"),
+                  "terminationGracePeriodSeconds": dyn(120),
                   "securityContext": dyn({"runAsNonRoot": dyn(true), "runAsUser": dyn(65532), "seccompProfile": dyn({"type": dyn("RuntimeDefault")})}),
                   "containers": dyn([{
                     "name": dyn("compute"),
-                    "image": dyn({{ $img | quote }}),
+                    "image": dyn({{ .img | quote }}),
                     "command": dyn(["/bin/sh", "/scripts/compute.sh"]),
                     "env": dyn([
-                      {"name": dyn("ROLE"), "value": dyn("{{ $role }}")},
-                      {"name": dyn("JOB"), "value": dyn("{{ $role }}-compute-" + variables.free[0])},
-                      {"name": dyn("DENY_GROUPS"), "value": dyn({{ $denyGroups | toJson | quote }})},
-                      {"name": dyn("DENY_CORE"), "value": dyn({{ $denyCore | toJson | quote }})}
+                      {"name": dyn("ROLE"), "value": dyn("{{ .role }}")},
+                      {"name": dyn("JOB"), "value": dyn("{{ .role }}-compute")},
+                      {"name": dyn("DENY_GROUPS"), "valueFrom": dyn({"configMapKeyRef": dyn({"name": dyn("{{ .role }}-deny"), "key": dyn("DENY_GROUPS")})})},
+                      {"name": dyn("DENY_CORE"), "valueFrom": dyn({"configMapKeyRef": dyn({"name": dyn("{{ .role }}-deny"), "key": dyn("DENY_CORE")})})}
                     ]),
                     "securityContext": dyn({"allowPrivilegeEscalation": dyn(false), "readOnlyRootFilesystem": dyn(true), "capabilities": dyn({"drop": dyn(["ALL"])})}),
                     "volumeMounts": dyn([
@@ -264,7 +307,7 @@ spec:
                     ])
                   }]),
                   "volumes": dyn([
-                    {"name": dyn("scripts"), "configMap": dyn({"name": dyn("{{ $role }}-compute-script")})},
+                    {"name": dyn("scripts"), "configMap": dyn({"name": dyn("{{ .role }}-compute-script")})},
                     {"name": dyn("tmp"), "emptyDir": dyn({})}
                   ])
                 })
@@ -273,5 +316,5 @@ spec:
           }
         ]
   generate:
-    - expression: generator.Apply("{{ $ns }}", variables.job)
+    - expression: generator.Apply("{{ .ns }}", variables.job)
 {{- end }}
