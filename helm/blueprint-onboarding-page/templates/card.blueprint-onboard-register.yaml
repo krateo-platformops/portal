@@ -1,4 +1,4 @@
-{{/* Step 1 · Register. What it holds depends on the state of blueprint-onboard-state:
+{{/* Step 1 · Register. What it holds depends on the state (read from blueprint-onboard-render, which carries the render-service lookup this step shows):
        form        the two inputs
        failed      the failure (the private-registry case is named) and the inputs again
        resolved    the pin (chart, version, digest) and Register
@@ -15,7 +15,7 @@ spec:
   keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
-    name: blueprint-onboard-state
+    name: blueprint-onboard-render
     namespace: {{ $.Values.namespace }}
   widgetData:
     {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the

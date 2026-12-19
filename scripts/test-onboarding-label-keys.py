@@ -4,7 +4,7 @@
 WHAT HAPPENED. The Italian sheets of the sandbox result and the approve facts showed "Result", "Run", "Finished at", "Approved by", "Metering"... in English: the
 items were written as `{ label: "Result", value: ... }` with no `labelKey`, and nothing failed, because a literal label is valid in every other check.
 
-WHAT THIS CHECKS. In every Descriptions template of the chart and in the RESTAction that builds their rows (blueprint-onboard-state), each item object that has a `label:` and
+WHAT THIS CHECKS. In every Descriptions template of the chart and in the RESTAction that builds their rows (_onboard-state.tpl, shared by blueprint-onboard-state and blueprint-onboard-render), each item object that has a `label:` and
 goes on to a `value:`, `lines:` or `ok:` (a row of a Descriptions or of the Approve checks) also has a `labelKey:` before that. Two kinds of label are
 not words and need no key: a record key name shown as it is (`validated.at`, `last-test`: lowercase identifiers joined by dots or dashes). Buttons (`label: ... primary:`)
 are not rows and name their key in their own widget. A control proves the check can fail: the same templates with one `labelKey` removed are refused.
@@ -58,7 +58,7 @@ def scan(files):
 
 def main():
     # the Descriptions widgets, and the RESTAction that builds the rows they show (the form, button and option labels are other widgets' fields)
-    files = sorted(f for f in glob.glob(os.path.join(TPL, '*.yaml')) if os.path.basename(f) == 'restaction.blueprint-onboard-state.yaml' or re.search(r'^kind: Descriptions$', open(f).read(), re.M))
+    files = sorted(f for f in glob.glob(os.path.join(TPL, '*.yaml')) + glob.glob(os.path.join(TPL, '*.tpl')) if os.path.basename(f) == '_onboard-state.tpl' or re.search(r'^kind: Descriptions$', open(f).read(), re.M))
     fail = 0
     bad = scan(files)
     for name, line in bad:

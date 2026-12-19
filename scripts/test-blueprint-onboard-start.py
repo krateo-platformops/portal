@@ -61,7 +61,7 @@ def expr(doc, path):
 def main():
     docs = render()
     ra = docs[('RESTAction', 'blueprint-onboard-state')]
-    stages = {s['name']: s for s in ra['spec']['api']}
+    stages = {s['name']: s for s in docs[('RESTAction', 'blueprint-onboard-render')]['spec']['api']}   # every stage, the render-service POSTs included
     inst = lambda n, url='oci://ghcr.io/o/charts/x', v='1.0.0', ready='True': {'name': n, 'namespace': 'krateo-system', 'created': '2026-12-01T00:00:00Z', 'url': url, 'version': v, 'repo': '', 'ready': ready}
 
     def state(installed=None, records=None, extras=None, **err):
@@ -156,8 +156,8 @@ def main():
     page = docs[('Flex', 'page-blueprint-onboard')]
     items = lambda out: [i['resourceRefId'] for i in jq(expr(page, 'items'), out)]
     check('the start page: header, rail, installed, the form, what it gives', items(state([inst('a')], [])),
-          ['blueprint-onboard-header', 'blueprint-onboard-rail', 'blueprint-start-installed', 'blueprint-start-register-label', 'blueprint-onboard-register', 'blueprint-start-gives'])
-    check('with a name the page is as before', items(state([], [], {'name': 'a'}))[:3], ['blueprint-onboard-header', 'blueprint-onboard-rail', 'blueprint-onboard-register'])
+          ['blueprint-onboard-header', 'blueprint-onboard-rail-register', 'blueprint-start-installed', 'blueprint-start-register-label', 'blueprint-onboard-register', 'blueprint-start-gives'])
+    check('with a name the page is as before', items(state([], [], {'name': 'a'}))[:3], ['blueprint-onboard-header', 'blueprint-onboard-rail-register', 'blueprint-onboard-register'])
     check('every mounted id is declared', all(i in [r['id'] for r in page['spec']['resourcesRefs']['items']] for i in items(state([inst('a')], []))), True)
 
     card = docs[('Card', 'blueprint-start-installed')]

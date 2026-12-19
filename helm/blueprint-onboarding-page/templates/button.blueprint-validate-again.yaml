@@ -1,4 +1,4 @@
-{{/* Validate again: reads the state again (a GET of the RESTAction, which refreshes the page's widgets), as the portal's other Try again buttons do. */}}
+{{/* Validate again: reads the state again (a GET of blueprint-onboard-render, the RESTAction that holds the render-service calls this step shows, so they run again), as the portal's other Try again buttons do. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,7 +24,7 @@ spec:
     items:
       - id: onboard-state-read
         apiVersion: templates.krateo.io/v1
-        name: blueprint-onboard-state
+        name: blueprint-onboard-render
         namespace: {{ $.Values.namespace }}
         resource: restactions
         verb: GET

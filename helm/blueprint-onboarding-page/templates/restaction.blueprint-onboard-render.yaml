@@ -1,0 +1,2 @@
+{{/* The same state plus the three calls to the render service (POST /inspect, POST /inspect, POST /render). A RESTAction that declares a non-GET stage is never stored by snowplow, so it is never pushed to an open page: only the widgets whose data is a render result read this one. Why: _onboard-state.tpl. */}}
+{{ include "blueprint-onboarding.onboardState" (dict "root" $ "name" "blueprint-onboard-render" "render" true) }}
