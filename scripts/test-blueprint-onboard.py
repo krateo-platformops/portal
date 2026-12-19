@@ -262,6 +262,14 @@ def render_dependence(ra_filter, docs):
         return out
     R1, R0 = reach(S1), reach(S0)
     differ = [i for i in range(len(S1)) if S1[i] != S0[i]]
+    # THE RULE the chart keeps: in every view where a record exists, every widget the page places reads blueprint-onboard-state, except on the Validate step, where the widgets that show a render
+    # result read blueprint-onboard-render. "A record exists" is the state's own `registered`. Judged from the page tree over the generated inputs, never from a list.
+    placed = {}   # (step, widget) -> the RESTAction it reads, for the inputs whose state is registered
+    for i in range(len(S1)):
+        if S1[i].get('state') == 'registered':   # a record exists for the blueprint the page is on
+            for n in R1[i] | R0[i]:
+                if n in readers:
+                    placed.setdefault((withs[i].get('step') or '1', n), widgets[n]['spec']['apiRef']['name'])
     res = {n: {'reached': False, 'depends': None} for n in readers}
     for n in readers:
         res[n]['reached'] = any(n in R1[i] or n in R0[i] for i in range(len(S1)))
@@ -275,7 +283,8 @@ def render_dependence(ra_filter, docs):
             if hit is not None:
                 res[n]['depends'] = (withs[idx[hit]].get('step'), bool(withs[idx[hit]].get('record')), sorted(set(withs[idx[hit]]) & set(RENDER_KEYS)))
                 break
-    return res
+    rule = sorted((s, n, ra) for (s, n), ra in placed.items() if ra != 'blueprint-onboard-state' and not (s == 'validate' and res[n]['depends']))
+    return res, rule
 
 
 def main():
@@ -543,10 +552,11 @@ def main():
           ({n: s == STAGES[n] for n, s in only_state.items()}, sorted(set(STAGES) - set(only_state))),
           ({n: True for n in only_state}, ['resolve', 'validate', 'validateInspect']))
     check('the two differ in their name only otherwise', ({k: v for k, v in RA['metadata'].items() if k != 'name'}, RA['apiVersion'], RA['kind']), ({k: v for k, v in RR['metadata'].items() if k != 'name'}, RR['apiVersion'], RR['kind']))
-    deps = render_dependence(RR['spec']['filter'], DOCS)   # the render RESTAction's own answer: the one a render result can reach
+    deps, rule = render_dependence(RR['spec']['filter'], DOCS)   # the render RESTAction's own answer: the one a render result can reach
     reads = lambda n: DOCS[next(k for k in DOCS if k[1] == n and k[0] != 'RESTAction' and isinstance(at(DOCS[k], 'spec', 'apiRef'), dict))]['spec']['apiRef']['name']  # noqa: E731
     check('a widget that reads blueprint-onboard-state resolves the same with and without the render results (the three answers and their errors), over the inputs the page can be in',
           sorted(n for n in deps if reads(n) == 'blueprint-onboard-state' and deps[n]['depends']), [])
+    check('where a record exists, every widget the page places reads blueprint-onboard-state, except on the Validate step, where only the widgets that show a render result read blueprint-onboard-render', rule, [])
     check('a widget that reads blueprint-onboard-render depends on a render result in at least one input (else it belongs on blueprint-onboard-state)',
           sorted(n for n in deps if reads(n) == 'blueprint-onboard-render' and not deps[n]['depends']), [])
     check('the widgets that read blueprint-onboard-render are exactly the ones whose data is a render result (a new one has to be decided here)',
@@ -565,6 +575,17 @@ def main():
         check(f'step {stp or "1"}: a record places the GET-only rail, no record the render one',
               (placed(state({'name': 'blueprint-a', 'step': stp}, record=record())), placed(state({'name': 'blueprint-a', 'step': stp})), placed(state({'url': URL, 'version': '0.3.1', 'step': stp}, resolve=OK))),
               ('blueprint-onboard-rail', 'blueprint-onboard-rail-register', 'blueprint-onboard-rail-register'))
+    reg_live, pin_live = DOCS[('Card', 'blueprint-onboard-register-live')], DOCS[('Descriptions', 'blueprint-onboard-pin-live')]
+    norm = lambda d, n: {**d, 'metadata': {k: v for k, v in d['metadata'].items() if k != 'name'}, 'spec': {**d['spec'], 'apiRef': None, 'resourcesRefs': [{**i, 'name': 'P' if i['name'].startswith(n) else i['name']} for i in d['spec']['resourcesRefs']['items']]}}  # noqa: E731
+    check('the live card and the live pin are the same widgets as the others but for their name, the RESTAction they read and the pin the card holds',
+          (norm(reg_live, 'blueprint-onboard-pin') == norm(DOCS[('Card', 'blueprint-onboard-register')], 'blueprint-onboard-pin'), norm(pin_live, 'x') == norm(DOCS[('Descriptions', 'blueprint-onboard-pin')], 'x')), (True, True))
+    check('the live card holds the live pin, the other the other', ([i['name'] for i in reg_live['spec']['resourcesRefs']['items'] if i['id'] == 'blueprint-onboard-pin'], [i['name'] for i in DOCS[('Card', 'blueprint-onboard-register')]['spec']['resourcesRefs']['items'] if i['id'] == 'blueprint-onboard-pin']),
+          (['blueprint-onboard-pin-live'], ['blueprint-onboard-pin']))
+    check('the live card and pin read the GET-only state', (reg_live['spec']['apiRef']['name'], pin_live['spec']['apiRef']['name']), ('blueprint-onboard-state', 'blueprint-onboard-state'))
+    last = lambda s: tpl(flex, s, 'items')[-1]['resourceRefId']  # noqa: E731
+    check('step 1: a record places the live register card; no record (form, failed, resolved) the other',
+          (last(state({'name': 'blueprint-a'}, record=record())), last(state({'name': 'blueprint-a'})), last(state({'url': URL, 'version': '0.3.1'}, resolve=OK)), last(state({'url': URL, 'version': '9'}, resolve={'error': 'x'}))),
+          ('blueprint-onboard-register-live', 'blueprint-onboard-register', 'blueprint-onboard-register', 'blueprint-onboard-register'))
     check('both rails are in the page\'s resourcesRefs', sorted(i['id'] for i in flex['spec']['resourcesRefs']['items'] if i['resource'] == 'steps'), ['blueprint-onboard-rail', 'blueprint-onboard-rail-register'])
     check('the widgets of the Sandbox and Approve steps, the page and its header read blueprint-onboard-state',
           sorted(n for n in deps if n.startswith(('blueprint-sandbox-', 'blueprint-approve-', 'page-blueprint-onboard', 'blueprint-onboard-header', 'blueprint-onboard-sandbox', 'blueprint-onboard-approve')) and reads(n) != 'blueprint-onboard-state'), [])

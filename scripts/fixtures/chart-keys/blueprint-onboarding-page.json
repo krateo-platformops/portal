@@ -37,6 +37,12 @@
       "app.blueprint-onboarding.label.digest",
       "app.blueprint-onboarding.label.version"
     ],
+    "Descriptions/blueprint-onboard-pin-live items": [
+      "app.blueprint-onboarding.label.chart",
+      "app.blueprint-onboarding.label.contract",
+      "app.blueprint-onboarding.label.digest",
+      "app.blueprint-onboarding.label.version"
+    ],
     "Descriptions/blueprint-sandbox-sends items": [
       "app.blueprint-onboarding.label.everything-else",
       "app.blueprint-onboarding.label.its-one-key",
@@ -427,6 +433,9 @@
       "title": "app.blueprint-onboarding.approve.summary-title"
     },
     "Descriptions/blueprint-onboard-pin": {
+      "title": "app.blueprint-onboarding.register.pin-title"
+    },
+    "Descriptions/blueprint-onboard-pin-live": {
       "title": "app.blueprint-onboarding.register.pin-title"
     },
     "Descriptions/blueprint-sandbox-sends": {
