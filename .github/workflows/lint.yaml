@@ -2294,6 +2294,32 @@ jobs:
       - name: The chart installs with the rights of a fresh installation
         run: bash scripts/test-registry-install-rights.sh
 
+  # Every object every chart renders is admitted by a real apiserver (kubectl apply --dry-run=server on a throwaway kind
+  # cluster) against the CRDs the chart declares it needs (krateo.io/requires-*-crd, installed at exactly the floor). portal 1.8.307
+  # shipped a Button with `actions: null`: the apiserver prunes the null, the CRD requires the field, the chart could never install.
+  # lint-pinned-crds checks widget KEYS only; this is the apiserver itself. kind, kubectl and docker are on the runner image.
+  server-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+
+      - name: The apiserver admits every rendered object
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-server-dry-run.py
+
   lint-result:
     if: always()
     needs:
@@ -2343,6 +2369,7 @@ jobs:
       - public-pages
       - access-requests-page
       - registry-install-rights
+      - server-dry-run
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
