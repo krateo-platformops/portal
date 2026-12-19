@@ -819,6 +819,17 @@ class Analyzer:
             out.append(s)
         return out
 
+    def del_top_keys(self, node):
+        """The keys `del(...)` removes when its argument is only literal top-level fields (`.a`, `.a, .b`), else None."""
+        if node[0] == 'paren':
+            return self.del_top_keys(node[1])
+        if node[0] == 'comma':
+            a, b = self.del_top_keys(node[1]), self.del_top_keys(node[2])
+            return None if a is None or b is None else a | b
+        if node[0] == 'idx' and node[1] == ('id',) and node[2][0] == 'lit':
+            return frozenset({node[2][1]})
+        return None
+
     def lhs_path(self, node, ctx, env, funcs):
         """The left side of `=`: a write target, so `.x = 1` reads nothing; its index sub-expressions do."""
         if node[0] == 'idx':
@@ -934,6 +945,11 @@ class Analyzer:
             self.lhs_path(args[0], ctx, env, funcs)
             return O
         if name == 'del' and len(args) == 1:
+            # `del(.a, .b)` on the root: the keys are removed from what follows, so a later `.a` reads a key that
+            # is absent, never a request extra (the same effect, for the reader, as a key the program adds)
+            top = self.del_top_keys(args[0])
+            if top is not None and isr(ctx):
+                return ('R+', added(ctx) | top)
             self.lhs_path(args[0], ctx, env, funcs)
             return O
         if name == 'debug' or name == 'stderr' or name == 'tojson' or name == 'tostring':
