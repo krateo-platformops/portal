@@ -538,6 +538,7 @@ check('the relations table lists failed, then drifted, then still coming up, the
       _order('healthy', 'noReadiness', 'converging', 'drift', 'healthy', 'failed', 'pending', 'unread', 'notFound'),
       ['failed-5', 'notFound-8', 'drift-3', 'converging-2', 'pending-6', 'healthy-0', 'healthy-4', 'noReadiness-1', 'unread-7'])
 _hrow = jq(_rel_expr[len('${'):-1], {'resources': [{'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'stateLabel': 'Ready'}]})[0]
+check('no Resources column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in jq(_COL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': 'failed'}]})], [False] * 3)
 check('a healthy resource says Ready in green (canvas), not an empty cell', [(c['kind'], c['stringValue'], c.get('color')) for c in _hrow if c['valueKey'] == 'state'], [('tag', 'Ready', 'green')])
 check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']

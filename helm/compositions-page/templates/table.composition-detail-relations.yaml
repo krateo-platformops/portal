@@ -44,7 +44,7 @@ spec:
          (the sort is stable, so each group keeps the composition's own order). */}}
     {{/* EVERY ROW SAYS ITS STATE (canvas CompositionDetailReady: "Ready" on each resource, green), so the count line above is backed by the rows. */}}
     - forPath: columns
-      expression: '${ [ {valueKey: "kind", title: "Kind", titleKey: "app.compositions.table.column-kind"}, {valueKey: "name", title: "Name", titleKey: "app.compositions.table.column-name"} ] + [ {valueKey: "state", title: "Status", titleKey: "app.compositions.status.title"} ] }'
+      expression: '${ [ {valueKey: "kind", sortable: false, title: "Kind", titleKey: "app.compositions.table.column-kind"}, {valueKey: "name", sortable: false, title: "Name", titleKey: "app.compositions.table.column-name"} ] + [ {valueKey: "state", sortable: false, title: "Status", titleKey: "app.compositions.status.title"} ] }'
     - forPath: dataSource
       {{/* THE TONE MAP IS THE DECOUPLING, and it must list EVERY state the RA can emit. There is deliberately no fallback: a state
            absent from it yields a null colour, which the Table refuses, so the gap is loud and scripts/test-composition-resources.py
