@@ -50,7 +50,8 @@ CLUSTER = os.environ.get('KIND_CLUSTER_NAME', 'portal-server-dry-run')
 KIND_NODE_IMAGE = os.environ.get(
     'KIND_NODE_IMAGE',
     'mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5')
-REQUIRES = re.compile(r'^krateo\.io/requires-(.+)-crd$')
+# `requires-x-crd` (an installer component) and `requires-x-crds` (an installer chart dependency, e.g. core-provider-crds) both name the CRDs of x.
+REQUIRES = re.compile(r'^krateo\.io/requires-(.+?)-crds?$')
 FLOOR = re.compile(r'^>=\s*(\d+\.\d+\.\d+)$')
 WORKERS = 8
 # CRD charts may declare a kubeVersion (core-provider needs >= 1.36); the kind node image above is 1.37.
