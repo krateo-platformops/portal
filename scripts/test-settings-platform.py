@@ -800,7 +800,19 @@ def check_language_editors_have_a_narrow_namespaced_role():
     return f
 
 
-CHECKS = [check_the_theme_read_has_three_states, check_the_form_opens_on_every_field, check_the_submit_action_follows_the_read,
+def check_save_model_and_contrast():
+    """SET-6: the Platform tab's forms use the unsaved-changes bar (frontend unsavedChangesBar: a bar pinned to the bottom of the window once a
+    value changed, with Discard and Save), and the theme sample checks the text's contrast before the theme is saved (ThemePreview contrastCheck)."""
+    f = []
+    w = {(d['kind'], d['metadata']['name']): d['spec']['widgetData'] for d in CHART.docs if 'widgetData' in (d.get('spec') or {})}
+    expect(f, 'the theme and language forms show the unsaved-changes bar, Save disabled while nothing changed',
+           [(w[('Form', n)].get('unsavedChangesBar'), w[('Form', n)].get('submitDisabledWhenPristine')) for n in ('settings-theme-form', 'settings-language-form')],
+           [(True, True), (True, True)])
+    expect(f, 'the theme sample checks the contrast of the text it shows', w[('ThemePreview', 'settings-theme-preview')].get('contrastCheck'), True)
+    return f
+
+
+CHECKS = [check_save_model_and_contrast, check_the_theme_read_has_three_states, check_the_form_opens_on_every_field, check_the_submit_action_follows_the_read,
           check_save_rebuilds_the_themes_nesting, check_cleared_fields_are_removed_by_update_and_never_sent_by_create,
           check_save_confirmation_lists_every_field, check_reset_replaces_the_spec_with_nothing, check_the_theme_card_follows_the_read,
           check_the_failed_state_is_one_alert_and_try_again, check_session_length_is_read_from_authn,
