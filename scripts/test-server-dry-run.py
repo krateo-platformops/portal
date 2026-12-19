@@ -22,6 +22,13 @@ WHAT THIS DOES.
   A kind no declared CRD provides is a finding like any other refusal ("no matches for kind"): the chart forgot a
   requires-*-crd floor. Nothing is skipped or allow-listed.
 
+OPERATOR-GENERATED CRDs. Some kinds have no CRD chart: a KOG provider chart ships RestDefinitions and oasgen-provider GENERATES
+the CRD at runtime. A chart declares `krateo.io/requires-<provider>: ">= X"` for it; the provider is recognised by the installer's
+component-pins.yaml (main), which names its chart repo and says `requiresApiGroups: [ogen.krateo.io]`. For such a floor the job
+installs oasgen-provider(-crds) at the floor the provider chart declares (`krateo.io/requires-oasgen-provider`), renders the
+provider chart at EXACTLY the floor, applies the RestDefinitions (and the ConfigMaps holding their OpenAPI documents) that
+generate a kind the group's objects use, waits (bounded) until the generated CRD is Established, and only then dry-runs.
+
 Prints a summary line (charts, groups, objects checked, refused). Exit code 1 when any object is refused. Creates a
 throwaway kind cluster (kind, kubectl, helm and docker on PATH) with its own kubeconfig, and deletes it on exit.
 Usage: test-server-dry-run.py [--chart NAME]...   (--chart limits the run to those charts; default every chart)
@@ -31,6 +38,7 @@ if __name__ == '__main__':
     _args.check(valued=('--chart',))
 import concurrent.futures
 import glob
+import json
 import os
 import re
 import shutil
@@ -38,6 +46,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 import yaml
 
@@ -51,6 +60,10 @@ KIND_NODE_IMAGE = os.environ.get(
     'KIND_NODE_IMAGE',
     'mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5')
 # `requires-x-crd` (an installer component) and `requires-x-crds` (an installer chart dependency, e.g. core-provider-crds) both name the CRDs of x.
+PINS_URL = 'https://raw.githubusercontent.com/krateo-platformops/installer/main/chart/files/component-pins.yaml'
+DEFAULT_REPO = 'oci://ghcr.io/krateo-platformops/charts'
+OASGEN_NS = 'krateo-system'
+GENERATED_WAIT = 300   # seconds a generated CRD may take to be Established
 REQUIRES = re.compile(r'^krateo\.io/requires-(.+?)-crds?$')
 FLOOR = re.compile(r'^>=\s*(\d+\.\d+\.\d+)$')
 WORKERS = 8
@@ -62,20 +75,48 @@ def run(cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
-def crd_floors(chart_dir):
-    """{component: version} the chart's Chart.yaml declares, e.g. `krateo.io/requires-snowplow-crd` -> {'snowplow': '1.12.92'}."""
-    meta = yaml.safe_load(open(os.path.join(chart_dir, 'Chart.yaml'), encoding='utf-8')) or {}
-    out, bad = {}, []
-    for key, raw in (meta.get('annotations') or {}).items():
-        m = REQUIRES.match(key)
-        if not m:
-            continue
-        f = FLOOR.match(str(raw).strip())
-        if f:
-            out[m.group(1)] = f.group(1)
+_PINS = []
+
+
+def installer_pins():
+    """{component name: entry} of the installer's component-pins.yaml on main (INSTALLER_PINS_FILE for a local copy)."""
+    if not _PINS:
+        path = os.environ.get('INSTALLER_PINS_FILE')
+        last = None
+        for attempt in range(3):
+            try:
+                raw = open(path, encoding='utf-8').read() if path else urllib.request.urlopen(PINS_URL, timeout=60).read()
+                _PINS.append({c['name']: c for c in (yaml.safe_load(raw) or {}).get('components') or [] if isinstance(c, dict)})
+                break
+            except Exception as exc:    # noqa: BLE001 - any fetch failure
+                last = f'{type(exc).__name__}: {exc}'
+                time.sleep(3 * (attempt + 1))
         else:
-            bad.append(f'{key}: {raw!r} is not ">= X.Y.Z"')
-    return out, bad
+            raise SystemExit(f'could not read the installer pins: {last}')
+    return _PINS[0]
+
+
+def floors_of(chart_dir):
+    """(crd, generated, problems) from the chart's `krateo.io/requires-*` annotations.
+    crd: {component: version} of the CRD floors (`requires-x-crd` / `requires-x-crds`).
+    generated: {component: version} of floors on a provider whose CRDs oasgen-provider generates (the installer pins it with
+    requiresApiGroups ogen.krateo.io)."""
+    meta = yaml.safe_load(open(os.path.join(chart_dir, 'Chart.yaml'), encoding='utf-8')) or {}
+    crd, gen, bad = {}, {}, []
+    for key, raw in (meta.get('annotations') or {}).items():
+        m = re.match(r'^krateo\.io/requires-(.+)$', key)
+        if not m or m.group(1).endswith('-reason'):
+            continue
+        name, f = m.group(1), FLOOR.match(str(raw).strip())
+        crdm = REQUIRES.match(key)
+        if crdm:
+            if f:
+                crd[crdm.group(1)] = f.group(1)
+            else:
+                bad.append(f'{key}: {raw!r} is not ">= X.Y.Z"')
+        elif f and 'ogen.krateo.io' in (installer_pins().get(name) or {}).get('requiresApiGroups', []):
+            gen[name] = f.group(1)
+    return crd, gen, bad
 
 
 def render(chart_dir, work):
@@ -123,12 +164,53 @@ def pull(component, version, work, cache):
     return cache[key]
 
 
+def pull_provider(component, version, work, cache):
+    """(chart dir, None) of an operator-generated provider's chart at `version`, from the repo the installer pins name."""
+    key = ('gen', component, version)
+    if key not in cache:
+        entry = installer_pins().get(component) or {}
+        repo = entry.get('repo') or DEFAULT_REPO
+        d = os.path.join(work, f'gen-{component}-{version}')
+        os.makedirs(d)
+        out = run(['helm', 'pull', f"{repo}/{entry.get('chart') or component}", '--version', version, '--untar', '-d', d])
+        cache[key] = ((None, out.stderr.strip()[-300:]) if out.returncode else (os.path.join(d, entry.get('chart') or component), None))
+    return cache[key]
+
+
+def oasgen_floor(chart_dir):
+    meta = yaml.safe_load(open(os.path.join(chart_dir, 'Chart.yaml'), encoding='utf-8')) or {}
+    f = FLOOR.match(str((meta.get('annotations') or {}).get('krateo.io/requires-oasgen-provider', '')).strip())
+    return f.group(1) if f else None
+
+
+def generating_defs(component, chart_dir, objects):
+    """The RestDefinitions (and the ConfigMaps their OpenAPI documents come from) of the provider chart that generate a kind
+    `objects` use, and the (group, kind) pairs they generate."""
+    out = run(['helm', 'template', component, chart_dir, '--namespace', OASGEN_NS, '--kube-version', KUBE_VERSION])
+    if out.returncode:
+        raise SystemExit(f'helm template of provider {component} failed:\n{out.stderr[-600:]}')
+    docs = [d for d in yaml.safe_load_all(out.stdout) if isinstance(d, dict)]
+    used = {((o.get('apiVersion') or '').split('/')[0], o['kind']) for o in objects}
+    versions = {}
+    for o in objects:
+        g, _, v = (o.get('apiVersion') or '').partition('/')
+        versions.setdefault((g, o['kind']), set()).add(v)
+    chosen, pairs = [], set()
+    for d in docs:
+        if d['kind'] == 'RestDefinition' and (d['spec'].get('resourceGroup'), d['spec']['resource']['kind']) in used:
+            chosen.append(d)
+            pairs.add((d['spec']['resourceGroup'], d['spec']['resource']['kind'], frozenset(versions[(d['spec']['resourceGroup'], d['spec']['resource']['kind'])])))
+    wanted = {m.group(1) for d in chosen for m in [re.match(r'configmap://[^/]+/([^/]+)/', d['spec'].get('oasPath', ''))] if m}
+    return chosen + [d for d in docs if d['kind'] == 'ConfigMap' and d['metadata']['name'] in wanted], pairs
+
+
 class Cluster:
     def __init__(self, work):
         self.kubeconfig = os.path.join(work, 'kubeconfig')
         # kubectl caches API discovery on disk; a cache from the previous group would still map a kind whose CRD was removed.
         self.cache = os.path.join(work, 'kubectl-cache')
         self.applied = []     # CRD names currently installed by this run
+        self.generated = []   # (RestDefinition name, generated CRD name) applied by this run
 
     def create(self):
         out = run(['kind', 'create', 'cluster', '--name', CLUSTER, '--image', KIND_NODE_IMAGE,
@@ -170,6 +252,61 @@ class Cluster:
                     raise SystemExit(f'{res} is Established but does not answer a list')
         shutil.rmtree(self.cache, ignore_errors=True)
 
+    def helm(self, *args):
+        return run(['helm', '--kubeconfig', self.kubeconfig, *args])
+
+    def install_oasgen(self, version):
+        """oasgen-provider-crds and oasgen-provider at `version` (the floor the provider chart declares), in the cluster."""
+        for chart in ('oasgen-provider-crds', 'oasgen-provider'):
+            out = self.helm('upgrade', '--install', chart, f'{DEFAULT_REPO}/{chart}', '--version', version,
+                            '-n', OASGEN_NS, '--create-namespace', '--wait', '--timeout', '8m')
+            if out.returncode:
+                raise SystemExit(f'installing {chart} {version} failed:\n{out.stderr[-800:]}')
+
+    def drop_generated(self):
+        """Remove the RestDefinitions applied for the previous group and the CRDs oasgen generated from them."""
+        for rd, crd in self.generated:
+            self.k('delete', 'restdefinition', rd, '-n', OASGEN_NS, '--ignore-not-found', '--wait=true', '--timeout=120s')
+            self.k('delete', 'crd', crd, '--ignore-not-found', '--wait=true', '--timeout=120s')
+        self.generated = []
+
+    def set_generated(self, docs, pairs):
+        """Apply the RestDefinitions and ConfigMaps, then wait (bounded) until every generated CRD is Established."""
+        self.drop_generated()
+        self.ensure_namespaces({OASGEN_NS})
+        out = self.k('apply', '--server-side', '--force-conflicts', '-f', '-', input=yaml.safe_dump_all(docs))
+        if out.returncode:
+            raise SystemExit('applying the RestDefinitions failed:\n' + out.stderr[-800:])
+        rds = {(d['spec']['resourceGroup'], d['spec']['resource']['kind']): d['metadata']['name'] for d in docs if d['kind'] == 'RestDefinition'}
+        for group, kind, versions in sorted(pairs, key=lambda p: p[:2]):
+            deadline, crd = time.time() + GENERATED_WAIT, None
+            while time.time() < deadline and crd is None:
+                got = self.k('get', 'crd', '-o', 'json')
+                if got.returncode == 0:
+                    for item in json.loads(got.stdout)['items']:
+                        if item['spec']['group'] == group and item['spec']['names']['kind'] == kind:
+                            crd = item['metadata']['name']
+                if crd is None:
+                    time.sleep(3)
+            if crd is None:
+                st = self.k('get', 'restdefinition', rds[(group, kind)], '-n', OASGEN_NS, '-o', 'jsonpath={.status.conditions}').stdout
+                raise SystemExit(f'oasgen-provider did not generate the CRD for {kind}.{group} within {GENERATED_WAIT}s; RestDefinition status: {st[:600]}')
+            self.generated.append((rds[(group, kind)], crd))
+            out = self.k('wait', '--for=condition=Established', f'--timeout={GENERATED_WAIT}s', f'crd/{crd}')
+            if out.returncode:
+                raise SystemExit(f'generated CRD {crd} not Established within {GENERATED_WAIT}s:\n{out.stderr[-400:]}')
+            # Established is not served yet: wait until the CRD serves the version the objects use and answers a list.
+            plural = json.loads(self.k('get', 'crd', crd, '-o', 'json').stdout)['spec']['names']['plural']
+            for v in sorted(versions):
+                while time.time() < deadline + GENERATED_WAIT:
+                    served = json.loads(self.k('get', 'crd', crd, '-o', 'json').stdout)['spec']['versions']
+                    if any(x['name'] == v and x.get('served') for x in served) and self.k('get', f'{plural}.{v}.{group}', '-A').returncode == 0:
+                        break
+                    time.sleep(3)
+                else:
+                    raise SystemExit(f'generated CRD {crd} does not serve {v} within {GENERATED_WAIT}s')
+        shutil.rmtree(self.cache, ignore_errors=True)
+
     def ensure_namespaces(self, namespaces):
         for ns in sorted(namespaces):
             if self.k('get', 'namespace', ns).returncode:
@@ -179,11 +316,16 @@ class Cluster:
 
     def dry_run(self, obj):
         """None when the apiserver admits the object, else its message."""
-        out = self.k('apply', '--server-side', '--force-conflicts', '--dry-run=server', '-f', '-',
-                     input=yaml.safe_dump(obj))
-        if out.returncode == 0:
-            return None
-        msg = ' '.join(out.stderr.split())
+        for attempt in range(30):
+            out = self.k('apply', '--server-side', '--force-conflicts', '--dry-run=server', '-f', '-', input=yaml.safe_dump(obj))
+            if out.returncode == 0:
+                return None
+            msg = ' '.join(out.stderr.split())
+            # A CRD that was just Established can be unknown to the apiserver's apply for a few seconds ("There can be a delay
+            # between when CustomResourceDefinitions are created and when they are available"): that is not a refusal yet.
+            if 'There can be a delay between when CustomResourceDefinitions' not in msg:
+                break
+            time.sleep(2)
         return re.sub(r'^Error from server \(\w+\): ', '', msg) or 'refused'
 
 
@@ -220,21 +362,41 @@ def main():
             if objs is None:
                 problems.append(f'{c}: helm template failed: {err}')
                 continue
-            floors, bad = crd_floors(os.path.join(REPO, 'helm', c))
+            crd, gen, bad = floors_of(os.path.join(REPO, 'helm', c))
             problems += [f'{c}: {b}' for b in bad]
             rendered[c] = objs
-            groups.setdefault(tuple(sorted(floors.items())), []).append(c)
-        for key in groups:
-            for chart, ver in key:
+            groups.setdefault((tuple(sorted(crd.items())), tuple(sorted(gen.items()))), []).append(c)
+        for (crd_key, gen_key), members in groups.items():
+            for chart, ver in crd_key:
                 path, err = pull(chart, ver, work, cache)
                 if path is None:
-                    problems.append(f'{", ".join(groups[key])}: cannot get the CRDs of {chart} {ver}: {err}')
+                    problems.append(f'{", ".join(members)}: cannot get the CRDs of {chart} {ver}: {err}')
+            for comp, ver in gen_key:
+                path, err = pull_provider(comp, ver, work, cache)
+                if path is None:
+                    problems.append(f'{", ".join(members)}: cannot get the provider chart {comp} {ver}: {err}')
         cluster.create()
-        for key, members in sorted(groups.items()):
-            files = [cache[(c, v)][0] for c, v in key if cache.get((c, v), (None,))[0]]
-            print(f'group {", ".join(f"{c} {v}" for c, v in key) or "(no CRDs declared)"}: {", ".join(members)}', flush=True)
+        for (crd_key, gen_key), members in sorted(groups.items()):
+            files = [cache[(c, v)][0] for c, v in crd_key if cache.get((c, v), (None,))[0]]
+            names = [f'{c} {v}' for c, v in crd_key] + [f'{c} {v} (generated by oasgen-provider)' for c, v in gen_key]
+            print(f'group {", ".join(names) or "(no CRDs declared)"}: {", ".join(members)}', flush=True)
             cluster.set_crds(files)
             cluster.ensure_namespaces(set().union(*[namespaces_of(rendered[c]) for c in members]))
+            if gen_key:
+                objs = [o for c in members for o in rendered[c]]
+                provs = [(comp, pull_provider(comp, ver, work, cache)[0]) for comp, ver in gen_key]
+                floor = max((oasgen_floor(d) for _, d in provs if oasgen_floor(d)), key=lambda v: tuple(map(int, v.split('.'))), default=None)
+                if floor is None:
+                    raise SystemExit('a provider chart declares no krateo.io/requires-oasgen-provider floor: ' + ', '.join(c for c, _ in provs))
+                cluster.install_oasgen(floor)
+                docs, pairs = [], set()
+                for comp, d in provs:
+                    got, p = generating_defs(comp, d, objs)
+                    docs += got
+                    pairs |= p
+                cluster.set_generated(docs, pairs)
+            else:
+                cluster.drop_generated()
             jobs = [(c, o) for c in members for o in rendered[c]]
             with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
                 for (c, o), msg in zip(jobs, ex.map(lambda j: cluster.dry_run(j[1]), jobs)):
