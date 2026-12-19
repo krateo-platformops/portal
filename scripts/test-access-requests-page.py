@@ -1587,7 +1587,31 @@ def check_decided_optional_columns():
     return f
 
 
-CHECKS = [check_decided_optional_columns, check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
+def check_empty_decided_is_one_line():
+    """An empty Decided list is one line, never an empty table: a search that leaves nothing decided says so; a status with no
+    request keeps the filter (so it can be changed back) above the line; nothing decided at all is its own line, with no filter of zeros."""
+    f = []
+    def items(extras):
+        ra = out_of(ITEMS, extras)
+        doc = tbi.resolved_widget(CHART, 'Card', 'access-requests-decided-card', ra, extras, 'decided card')
+        return [i['resourceRefId'] for i in doc['spec']['widgetData']['items']]
+    expect(f, 'rows: the filter and the table', items({}), ['access-requests-decided-filter', 'access-requests-decided'])
+    expect(f, 'a search that leaves rows, a status with none: the filter, then the line', items({'pq': 'taylor', 'status': 'rejected'}),
+           ['access-requests-decided-filter', 'access-requests-decided-none-with-status'])
+    expect(f, 'a search that leaves nothing decided: the line alone', items({'pq': 'zzz'}), ['access-requests-decided-none-matching'])
+    ra = tbi.resolve(CHART, RA, {'requests': {'items': [i for i in ITEMS if i['spec'].get('decision', 'Pending') == 'Pending']}}, {})
+    expect(f, 'nothing decided yet: its own line', [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Card', 'access-requests-decided-card', ra, {}, 'decided card')['spec']['widgetData']['items']],
+           ['access-requests-decided-none-decided'])
+    words = {d['metadata']['name']: (d['spec']['widgetData']['text'], d['spec']['widgetData']['textKey']) for d in CHART.docs
+             if d['kind'] == 'Paragraph' and d['metadata']['name'].startswith('access-requests-decided-none-')}
+    expect(f, 'each line is a catalog message beside its English', words, {
+        'access-requests-decided-none-matching': ('No decided request matches your search.', 'app.access-requests.decided.none-matching'),
+        'access-requests-decided-none-with-status': ('No decided request has this status.', 'app.access-requests.decided.none-with-status'),
+        'access-requests-decided-none-decided': ('Nothing has been decided yet.', 'app.access-requests.decided.none-decided')})
+    return f
+
+
+CHECKS = [check_empty_decided_is_one_line, check_decided_optional_columns, check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_reject_takes_an_optional_reason, check_conflict_retry_state, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,

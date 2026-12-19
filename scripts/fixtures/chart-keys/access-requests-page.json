@@ -112,6 +112,15 @@
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
+        },
         "Paragraph/access-requests-none-matching": {
           "text": "app.access-requests.people.none-matching"
         },
@@ -283,6 +292,15 @@
         },
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
+        },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
         },
         "Paragraph/access-requests-none-matching": {
           "text": "app.access-requests.people.none-matching"

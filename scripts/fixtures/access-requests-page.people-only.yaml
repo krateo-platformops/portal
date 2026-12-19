@@ -323,12 +323,16 @@ spec:
     allowedResources:
     - segmenteds
     - tables
+    - paragraphs
     items:
     - resourceRefId: access-requests-decided-filter
     - resourceRefId: access-requests-decided
   widgetDataTemplate:
   - forPath: titleParams
     expression: '${ { count: (.decidedCount // 0) } }'
+  
+  - forPath: items
+    expression: '${ if (.decidedCount // 0) > 0 then [ { resourceRefId: "access-requests-decided-filter" }, { resourceRefId: "access-requests-decided" } ] elif (.statusCounts.all // 0) > 0 then [ { resourceRefId: "access-requests-decided-filter" }, { resourceRefId: "access-requests-decided-none-with-status" } ] elif (.searching // false) then [ { resourceRefId: "access-requests-decided-none-matching" } ] else [ { resourceRefId: "access-requests-decided-none-decided" } ] end }'
   resourcesRefs:
     items:
     - id: access-requests-decided-filter
@@ -342,6 +346,24 @@ spec:
       name: access-requests-decided
       namespace: krateo-access-requests
       resource: tables
+      verb: GET
+    - id: access-requests-decided-none-matching
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-matching
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-decided-none-with-status
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-with-status
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-decided-none-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-decided
+      namespace: krateo-access-requests
+      resource: paragraphs
       verb: GET
 ---
 # Source: access-requests-page/templates/card.access-requests-waiting.yaml
@@ -771,6 +793,66 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ if (.useCase // "") == "" then "—" else .useCase end }'
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-decided-none-decided.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-decided
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    text: Nothing has been decided yet.
+    textKey: app.access-requests.decided.none-decided
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-decided-none-matching.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-matching
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    text: No decided request matches your search.
+    textKey: app.access-requests.decided.none-matching
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-decided-none-with-status.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-with-status
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    text: No decided request has this status.
+    textKey: app.access-requests.decided.none-with-status
+    type: secondary
   resourcesRefs:
     items: []
 ---
