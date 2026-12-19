@@ -1,8 +1,9 @@
-{{/* COMPOSITION DETAIL REDESIGN, step 3 (approved): the "Resources" tab. What the composition is made of: its topology, and the same resources as a list with each one's state. */}}
+{{/* The page's Resources section (canvas CompositionDetailReady): what the composition is made of, its topology (only when the blueprint
+     provides one, ruling R4) and the same resources as a list with each one's state. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: composition-detail-tab-resources
+  name: composition-detail-resources
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"

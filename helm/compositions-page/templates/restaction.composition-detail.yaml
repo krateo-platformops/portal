@@ -85,7 +85,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartUrl: (.spec.chart.url // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
       continueOnError: true
       errorKey: cdsError
     {{- include "compositions.namedKindStage" . | nindent 4 }}
@@ -292,6 +292,10 @@ spec:
     | (if $base != "" then $base
        elif $healthDown then (if $healthReason == "Creating" then "health-creating" else "health" end)
        else "" end) as $mstate
+    {{/* THE CATALOG ENTRY OF THE VERSION THIS COMPOSITION RUNS (else the one its definition serves): what the blueprint says about itself (`creates`, `builtFrom`). */}}
+    | ([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
+    | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
+    | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0]) // {}) as $entry
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -382,13 +386,22 @@ spec:
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
           | ((((.mayMarketplace // {}) | if type == "array" then (.[0] // {}) else . end).allowed) == true) as $ok
           | { chart: ($cr.chart // ""), href: (if $ok and ($cr.chart // "") != "" then ("/marketplace/" + $cr.chart) else "" end) }),
+        {{/* WHAT THE BLUEPRINT SAYS ABOUT ITSELF, for the page's "Built from" and "Details" cards: its description and its certification, read from the catalog entry of the
+             version this composition runs (`certified: "true"` there is Krateo certified; absent is not, never a guess), and the chart this composition was installed from
+             (an OCI chart is its address and the installed version, a registry chart its address). "Approved here" is not here: it is read from the onboarding records, which
+             this page does not read. */}}
+        builtFrom: {
+          description: (($entry.description // "") | tostring),
+          certified: ((($entry.certified // "") | tostring) == "true"),
+          installed: ($st.helmChartVersion // ""),
+          chart: (($cr.chartUrl // "") as $u | ($st.helmChartVersion // "") as $v
+                  | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
+        },
         {{/* WHAT THE CHART CREATES, from the catalog entry of the version this composition runs (else the one the definition serves). `known` is false when the entry
              carries no krateo.io/creates; `items` are {count, group, kind} parsed from its lines (a line that does not parse is left out, never guessed); `existing` is how
              many managed resources the composition has now. */}}
-        creates: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-          | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
-          | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0])) as $entry
-          | ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
+        creates: (
+          ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
           | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
           | { known: ($raw != "" and ($items | length) > 0), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),

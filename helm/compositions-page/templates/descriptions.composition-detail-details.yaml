@@ -1,0 +1,26 @@
+{{/* The composition's own facts (shaped server-side by the composition-detail RA): Kind, UID, when it was created and first ready, the chart it was installed
+     from, what manages it. A row whose value is not known is left out, never filled in. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: descriptions-composition-detail-details
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      {{/* Not here, because the platform does not record them: who created the composition, the Helm release name and what wrote it (core-provider's version). */}}
+      expression: '${ (.detail.metadata.labels // {}) as $l | [ { label: "Kind", labelKey: "app.compositions.details.kind", value: (.detail.kind // "") }, { label: "UID", labelKey: "app.compositions.details.uid", value: (.detail.metadata.uid // "") }, { label: "Created", labelKey: "app.compositions.details.created", value: (.detail.metadata.creationTimestamp // ""), format: "moment" }, { label: "First ready", labelKey: "app.compositions.details.first-ready", value: (.detail.status.firstReadyTime // ""), format: "moment" }, { label: "Chart", labelKey: "app.compositions.details.chart", value: (.builtFrom.chart // "") }, { label: "Managed by", labelKey: "app.compositions.details.managed-by", value: ($l["app.kubernetes.io/managed-by"] // "") } ] | map(select(.value != "")) }'
+  resourcesRefs:
+    items: []

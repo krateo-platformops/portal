@@ -36,6 +36,23 @@
       "app.compositions.detail.state-seeding",
       "app.compositions.topology.where-state"
     ],
+    "Descriptions/descriptions-composition-detail-built-from items": [
+      "app.compositions.built-from.blueprint",
+      "app.compositions.built-from.certification",
+      "app.compositions.built-from.certified",
+      "app.compositions.built-from.cluster",
+      "app.compositions.built-from.last-mirrored",
+      "app.compositions.built-from.marketplace",
+      "app.compositions.built-from.version"
+    ],
+    "Descriptions/descriptions-composition-detail-details items": [
+      "app.compositions.details.chart",
+      "app.compositions.details.created",
+      "app.compositions.details.first-ready",
+      "app.compositions.details.kind",
+      "app.compositions.details.managed-by",
+      "app.compositions.details.uid"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -599,6 +616,14 @@
       "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
       "label": "app.compositions.detail.edit-values"
     },
+    "Button/composition-detail-history-link": {
+      "actions.openDrawer[0].title": "app.compositions.activity.title",
+      "label": "app.compositions.events.history-link"
+    },
+    "Button/composition-detail-manifest-link": {
+      "actions.openDrawer[0].title": "app.compositions.manifest.title",
+      "label": "app.compositions.details.manifest-link"
+    },
     "Button/composition-detail-pause": {
       "actions.rest[0].confirmation.message": "app.compositions.detail.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.pause-confirm-ok",
@@ -660,8 +685,14 @@
     "Card/card-composition-detail-audit": {
       "title": "app.compositions.audit.title"
     },
+    "Card/card-composition-detail-built-from": {
+      "title": "app.compositions.built-from.title"
+    },
+    "Card/card-composition-detail-details": {
+      "title": "app.compositions.details.title"
+    },
     "Card/card-composition-detail-events": {
-      "title": "app.compositions.events.title"
+      "title": "app.compositions.events.recent-title"
     },
     "Card/card-composition-detail-health": {
       "collapseLabel": "app.compositions.conditions.collapse",
@@ -671,9 +702,6 @@
       "collapseLabel": "app.compositions.manifest.collapse",
       "expandLabel": "app.compositions.manifest.expand",
       "title": "app.compositions.manifest.title"
-    },
-    "Card/card-composition-detail-metadata": {
-      "title": "app.compositions.metadata.title"
     },
     "Card/card-composition-detail-reconcile": {
       "extra": "app.compositions.reconcile.activity-extra",
@@ -974,12 +1002,6 @@
       "columns[2].title": "app.compositions.values.column-current",
       "columns[3].title": "app.compositions.values.column-default",
       "columns[4].title": "app.compositions.values.column-changed"
-    },
-    "Tabs/composition-detail-tabs": {
-      "items[0].label": "app.compositions.tabs.resources",
-      "items[1].label": "app.compositions.tabs.values",
-      "items[2].label": "app.compositions.tabs.activity",
-      "items[3].label": "app.compositions.tabs.conditions-metadata"
     },
     "Tag/composition-detail-access-plan": {
       "label": "app.compositions.access-plan.active"

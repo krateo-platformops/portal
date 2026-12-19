@@ -19,7 +19,8 @@ spec:
     title: Update available
     titleKey: app.compositions.upgrade.title
     titleVariant: eyebrow
-    variant: outlined
+    {{/* Inside the Built from card (canvas CompositionDetailReady), so no border of its own. */}}
+    variant: borderless
     allowedResources:
       - paragraphs
       - buttons
