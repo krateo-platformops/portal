@@ -1,0 +1,27 @@
+{{/* card.blueprint-detail-conditions: the card's headline, one line: all healthy ("9 of 9 healthy"), or how many fail and how many are healthy.
+     Its sentence and colour come from blueprint-detail's conditionsView.summary. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-conditions-summary
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    textKey: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .conditionsView.summary.key // "" }'
+    - forPath: textParams
+      expression: '${ .conditionsView.summary.params // {} }'
+    - forPath: type
+      expression: '${ .conditionsView.summary.type // "secondary" }'
+  resourcesRefs:
+    items: []

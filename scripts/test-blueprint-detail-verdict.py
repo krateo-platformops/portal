@@ -167,9 +167,14 @@ def main():
     mounted = [i['resourceRefId'] for i in jq(expr(page, 'items'), out)]
     check('the verdict card sits between the header and the grid', mounted, ['blueprint-detail-page-header', 'card-blueprint-detail-verdict', 'blueprint-detail-grid'])
     conds_card = docs[('Card', 'card-blueprint-detail-conditions')]
-    check('conditions card: only the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['collapse-blueprint-detail-conditions-rest'])
+    check('conditions card: the headline and the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['paragraph-blueprint-detail-conditions-summary', 'collapse-blueprint-detail-conditions-rest'])
+    summ = docs[('Paragraph', 'blueprint-detail-conditions-summary')]
+    check('conditions headline: 4 of 4 healthy, green', (jq(expr(summ, 'textKey'), out), jq(expr(summ, 'textParams'), out), jq(expr(summ, 'type'), out)), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'success'))
+    sick2 = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')])
+    check('conditions headline: failing and healthy counts, red; a converging one is a warning', (jq(expr(summ, 'textKey'), sick2), jq(expr(summ, 'textParams'), sick2), jq(expr(summ, 'type'), sick2), jq(expr(summ, 'type'), conv)),
+          ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 4}, 'danger', 'warning'))
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
-          ['listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
+          ['paragraph-blueprint-detail-conditions-summary', 'listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
     check('compositions card: the roll-up bar leads the list', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
           ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
