@@ -35,6 +35,10 @@ spec:
     size: middle
     rowActionsDisplay: buttons
     rowActions:
+    - actionId: copyClientId
+      label: Copy client ID
+      labelKey: app.access-requests.clients.copy-client-id
+      type: default
     - actionId: approve
       label: Approve
       labelKey: app.access-requests.actions.approve
@@ -64,6 +68,10 @@ spec:
       titleKey: app.access-requests.clients.column-note
     dataSource: []
     actions:
+      copy:
+      - id: copyClientId
+        type: copy
+        text: ${clientId}
       rest:
       - id: approve
         type: rest
@@ -79,10 +87,15 @@ spec:
         - name: metadata.namespace
           value: {{ $.Values.namespace | quote }}
         confirmation:
-          title: Enable this agent client?
-          titleKey: app.access-requests.clients.approve-title
-          message: Keycloak enables the client. The agent can then sign in as whoever logs in with it, with the scopes it registered; no scopes are added. A decision is final.
-          messageKey: app.access-requests.clients.approve-message
+          title: Enable client ${clientId}?
+          titleKey: app.access-requests.clients.approve-named-title
+          titleParams:
+            clientId: ${clientId}
+          message: Keycloak enables client ${clientId}. The agent can then sign in as whoever logs in with it, with the scopes it registered (${scopes}); no scopes are added. A decision is final.
+          messageKey: app.access-requests.clients.approve-named-message
+          messageParams:
+            clientId: ${clientId}
+            scopes: ${scopes}
           okLabel: Approve
           okLabelKey: app.access-requests.actions.approve
         successMessage: Client approved. Keycloak is enabling it.
@@ -104,10 +117,14 @@ spec:
         - name: metadata.namespace
           value: {{ $.Values.namespace | quote }}
         confirmation:
-          title: Reject this agent client?
-          titleKey: app.access-requests.clients.reject-title
-          message: The client stays disabled in Keycloak; it is not deleted. A decision is final.
-          messageKey: app.access-requests.clients.reject-message
+          title: Reject client ${clientId}?
+          titleKey: app.access-requests.clients.reject-named-title
+          titleParams:
+            clientId: ${clientId}
+          message: Client ${clientId} stays disabled in Keycloak; it is not deleted. A decision is final.
+          messageKey: app.access-requests.clients.reject-named-message
+          messageParams:
+            clientId: ${clientId}
           okLabel: Reject
           okLabelKey: app.access-requests.actions.reject
         successMessage: Client rejected
