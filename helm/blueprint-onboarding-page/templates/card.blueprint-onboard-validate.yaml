@@ -13,7 +13,7 @@ spec:
   keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
-    name: blueprint-onboard-state
+    name: blueprint-onboard-render
     namespace: {{ $.Values.namespace }}
   widgetData:
     {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the
