@@ -82,8 +82,8 @@ spec:
       title: Currently served
       titleKey: app.agents.column.currently-served
     - valueKey: approvals
-      title: HITL
-      titleKey: app.agents.column.hitl
+      title: Needs approval
+      titleKey: app.agents.column.needs-approval
     - valueKey: tools
       title: Tools
       titleKey: app.agents.column.tools
