@@ -120,7 +120,19 @@ def resolve(chart, name, responses, extras):
         if it:
             items = tbi.jq(it, data)
             items = items if isinstance(items, list) else []
+        collected = []
         for item in items:
+            if 'access' in step:
+                # An `access` stage (snowplow #1730): the caller's own RBAC, no request. One entry per element, `{verb, group, resource, namespace, name, allowed}`;
+                # `responses[stage]` is allowed (bool), an Err (the stage failed: an error entry and no result) or absent (no answer).
+                blk = {k: (tbi.jq(expr(v), item) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
+                dialled.append('access:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('namespace', '')))
+                raw = responses.get(sname)
+                if isinstance(raw, Err):
+                    data.setdefault(key, []).append(raw.value)
+                elif raw is not None:
+                    collected.append({'verb': blk['verb'], 'group': blk['group'], 'resource': blk['resource'], 'namespace': blk.get('namespace', ''), 'name': blk.get('name', ''), 'allowed': raw})
+                continue
             path = tbi.jq(expr(step['path']), item) if expr(step['path']) else step['path']
             dialled.append(path)
             if sname not in responses:
@@ -131,6 +143,8 @@ def resolve(chart, name, responses, extras):
                 data.setdefault(key, []).append(raw.value)
                 continue
             data[sname] = raw
+        if 'access' in step:
+            data[sname] = collected   # a list, [] for an empty iterator
     return tbi.jq(ra['spec']['filter'], data), dialled
 
 
@@ -901,25 +915,27 @@ def check_request_page(chart):
     btn = widget(chart, 'Button', 'request-replies-start', out, ex2, 'replies start')
     body = btn['actions']['rest'][0]['payload']
     expect(f, 'replies: the POST body names the configuration and the Zendesk number', (body['kind'], body['spec']['request_id'], body['spec']['configurationRef']['name']), ('ZendeskRequestComments', 4821, 'zendesk-acme'))
-    # May the caller open the replies? Asked as the caller; the button is withheld only on an explicit NO.
+    # May the caller open the replies? An access stage, as the caller; the button is withheld only on an explicit NO.
     probe = chart.get('RESTAction', 'zendesk-request')['spec']['api'][2]
-    pl = json.loads(tbi.jq(expr(probe['payload']), {'namespace': 'acme-retail', 'name': 'zr-p'}))
-    expect(f, 'the probe asks create on zendeskrequestcomments in the request\'s namespace, as the caller',
-           (probe['name'], 'userAccessFilter' in probe, 'endpointRef' in probe, pl['spec']['resourceAttributes']),
-           ('mayReply', False, False, {'group': 'zendesk.ogen.krateo.io', 'resource': 'zendeskrequestcomments', 'verb': 'create', 'namespace': 'acme-retail', 'name': 'zr-p'}))
+    expect(f, 'the may-reply check is an access stage (no verb, path, payload, headers or endpointRef, so the RESTAction stays stored and pushed) asking create on zendeskrequestcomments in the request\'s namespace, with NO name (snowplow drops a name for create)',
+           (probe['name'], [k for k in ('verb', 'path', 'payload', 'headers', 'endpointRef', 'userAccessFilter') if k in probe], probe['access'], probe.get('continueOnError'), probe.get('errorKey')),
+           ('mayReply', [], {'verb': 'create', 'group': 'zendesk.ogen.krateo.io', 'resource': 'zendeskrequestcomments', 'namespace': '${ .namespace }'}, True, 'mayReplyError'))
+    expect(f, 'every stage of zendesk-request is a GET or an access stage', [s['name'] for s in chart.get('RESTAction', 'zendesk-request')['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'], [])
     nf = Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found'))
-    for label, may, want_state in [('explicit no', {'status': {'allowed': False}}, 'noreply'), ('yes', {'status': {'allowed': True}}, 'start'),
-                                   ('probe failed', None, 'start')]:
+    for label, may, want_state in [('explicit no', False, 'noreply'), ('yes', True, 'start'), ('the check failed (an error entry, no result)', Err({'message': 'evaluation failed', 'code': 500}), 'start'),
+                                   ('no answer', None, 'start')]:
         resp = {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf}
         if may is not None:
             resp['mayReply'] = may
         o = resolve(chart, 'zendesk-request', resp, {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
         expect(f, f'replies: not opened yet, the caller may open them: {label}', (o['replies']['state'], o['replyCreate'] is not None),
                (want_state, want_state == 'start'))
-    o = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf, 'mayReply': {'status': {'allowed': False}}},
+    o = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf, 'mayReply': False},
                 {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
     card = widget(chart, 'Card', 'request-replies-card', o, {'name': 'zr-p', 'namespace': 'acme-retail'}, 'replies (noreply)')
     expect(f, 'replies: a caller who may not open them gets the sentence and no button', [i['resourceRefId'] for i in card['items']], ['request-replies-text'])
+    o, dl = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf}, {'name': '', 'namespace': ''})
+    expect(f, 'replies: no request named is no check (an empty iterator answers an empty list) and nothing to open', ([d for d in dl if d.startswith('access:')], o['replies']['state'], o['replyCreate']), ([], 'none', None))
     out, ex2 = rep(comments=Err(status(403, 'Forbidden', 'zendeskrequestcomments is forbidden')))
     expect(f, 'replies: refused', out['replies']['state'], 'denied')
     cobj = {'metadata': {'name': 'zr-p'}, 'status': {'has_more': True, 'comments': [
@@ -977,7 +993,7 @@ def check_request_read_is_gated_and_as_the_caller(chart):
     _, _, dialled = detail(chart, obj=None, name='', ns='')
     expect(f, 'no route params, nothing dialled (prewarm)', dialled, [])
     _, _, dialled = detail(chart, obj=zr('zr-a'))
-    expect(f, 'the reads: the request, then its replies, both as the caller, then whether the caller may open the replies', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a', '/apis/zendesk.ogen.krateo.io/v1/namespaces/acme-retail/zendeskrequestcomments/zr-a', '/apis/authorization.k8s.io/v1/selfsubjectaccessreviews'])
+    expect(f, 'the reads: the request, then its replies, both as the caller, then whether the caller may open the replies', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a', '/apis/zendesk.ogen.krateo.io/v1/namespaces/acme-retail/zendeskrequestcomments/zr-a', 'access:create:zendeskrequestcomments:acme-retail'])
     step = chart.get('RESTAction', 'zendesk-request')['spec']['api'][0]
     expect(f, 'a request is read with the caller\'s own credential', ('userAccessFilter' in step, 'endpointRef' in step), (False, False))
     for ra, res, ver in [('zendesk-requests', 'zendeskrequests', ZAPI), ('request-raise-context', 'zendeskrequestconfigurations', ZCFG)]:
