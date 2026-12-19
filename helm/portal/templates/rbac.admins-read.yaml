@@ -25,15 +25,17 @@
      blueprint has its own in composition.krateo.io), and a version that discovery does not prefer is the only place such a
      kind is listed. RBAC ignores the version, so a kind served at two versions is in two rules, which grants nothing more.
      No write verb, no nonResourceURLs (discovery is open to every authenticated user already).
-     BURSTS (an operator installs fifty CRDs) AND NO LOST EVENT: the policy creates the Job when no Job of that name exists, and
-     the Job deletes its own Job (it may delete that one name, nothing else) after it has written and BEFORE its last look at the
-     CRDs; the pod ignores TERM, so it outlives its Job for that look. So the Job exists exactly while it still takes events: an event
-     that finds it is older than its last look and is seen by it (the Job computes again when the CRDs moved), an event after the delete
-     starts a new Job, so no event is dropped and at most one Job is taking events. Two Jobs may overlap for a moment (a new one
-     starts while the old pod finishes its last look): the write carries the role's resourceVersion, so a stale writer is refused
-     and reads again. A Job does not write until every established CRD is served in discovery (a CRD just created is not yet).
-     A Job that fails frees its name as well and says so in the annotation krateo.io/compute-error of the role (removed by the
-     next successful write): the role is then as stale as before it, until the next event.
+     BURSTS (an operator installs fifty CRDs) AND NO LOST EVENT: a Job is OPEN until it deletes its own Job (it may delete the 32
+     names the policy gives a Job, nothing else), which it does after it wrote and BEFORE its last look at the CRDs; its pod ignores
+     TERM, so it outlives its Job for that look (a deleted Job lingers, with a deletionTimestamp, until its pod is gone). The policy
+     starts a Job only when none is open, and names it with the lowest free index of the 32, so evaluations that run together
+     see the same state and choose the same name (one Job), and a new Job never waits for the name of a closed one. An event that
+     finds a Job open is older than that Job's last look and is seen by it (it computes again when the CRDs moved); an event that finds
+     none starts a new Job. So no event is dropped, and at most one Job is open. Several closed Jobs may still be finishing their
+     last look; only 32 of them at once could leave a trigger without a name, and each of those has already looked. The write carries the
+     role's resourceVersion, so a stale writer is refused and reads again. A Job does not write until every established CRD is
+     served in discovery (a CRD just created is not yet). A Job that fails frees its name as well and says so in the annotation
+     krateo.io/compute-error of the role (removed by the next successful write): the role is then as stale as before it, until the next event.
      THE DENY-LISTS reach the Job from ConfigMap {{ $role }}-deny, which a second policy (same Job) watches by an object selector, so a
      change of adminReadDenyGroups or adminReadDenyCoreResources recomputes at once on every Kyverno, not only where a policy change
      re-runs a policy.
@@ -83,6 +85,8 @@ roleRef:
 {{- if not $img }}{{ fail "adminGroupReadAccess needs adminReadImage (the image of the Job that computes the role: kubectl and jq, pinned by digest)" }}{{ end }}
 {{- $kySa := .Values.adminReadKyvernoServiceAccount | default dict }}
 {{- $ns := .Release.Namespace }}
+{{- $jobNames := list }}
+{{- range $i := until 32 }}{{ $jobNames = append $jobNames (printf "%s-compute-%d" $role $i) }}{{ end }}
 {{- if gt (len $role) 30 }}{{ fail (printf "the release name makes the role name %q longer than 30 characters; the compute Job's name must stay under 63" $role) }}{{ end }}
 apiVersion: v1
 kind: ServiceAccount
@@ -127,7 +131,7 @@ subjects:
     name: {{ $role }}-compute
     namespace: {{ $ns }}
 ---
-# A Job closes itself by deleting its own Job: get and delete on that one name, nothing else.
+# A Job closes itself by deleting its own Job: get and delete on the 32 names the policy may give a Job, nothing else.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -136,7 +140,7 @@ metadata:
 rules:
   - apiGroups: [batch]
     resources: [jobs]
-    resourceNames: [{{ $role }}-compute]
+    resourceNames: [{{ $jobNames | join ", " }}]
     verbs: [get, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -212,7 +216,7 @@ metadata:
     policies.kyverno.io/description: >-
       Starts the Job that computes the rules of ClusterRole {{ $role }} from API discovery (/api/v1 and /apis) minus the credential
       deny-list, whenever a CustomResourceDefinition is created or updated, and for every CRD that exists when this policy is
-      created or changed. Starts one only while none exists.
+      created or changed. Starts one only while none is open.
 spec:
   # No failurePolicy: a GeneratingPolicy has no such field, and Kyverno registers its webhook as Ignore, so a Kyverno outage never
   # blocks a CRD write.
@@ -264,18 +268,26 @@ spec:
       expression: >-
         object.kind == "CustomResourceDefinition" || (object.metadata.namespace == "{{ .ns }}" && object.metadata.name == "{{ .role }}-deny")
   variables:
-    # the Job exists exactly while it still takes events (it deletes itself before its last look at the CRDs)
-    - name: exists
+    - name: mine
       expression: >-
-        dyn(resource.List("batch/v1", "jobs", "{{ .ns }}").items).exists(j, j.metadata.name == "{{ .role }}-compute")
+        dyn(resource.List("batch/v1", "jobs", "{{ .ns }}").items).filter(j, j.metadata.name.startsWith("{{ .role }}-compute-"))
+    # a Job is OPEN until it was deleted (it deletes itself before its last look at the CRDs) or finished
+    - name: open
+      expression: >-
+        variables.mine.exists(j, !has(j.metadata.deletionTimestamp)
+          && !(has(j.status) && has(j.status.conditions) && j.status.conditions.exists(c, c.type in ["Complete", "Failed"] && c.status == "True")))
+    # the lowest index no Job (open, closing or finishing) holds: concurrent evaluations see the same state, so choose the same name
+    - name: free
+      expression: >-
+        {{ until 32 | toJson }}.filter(i, !variables.mine.exists(j, j.metadata.name == "{{ .role }}-compute-" + string(i)))
     - name: job
       expression: >-
-        variables.exists ? [] : [
+        variables.open || size(variables.free) == 0 ? [] : [
           {
             "apiVersion": dyn("batch/v1"),
             "kind": dyn("Job"),
             "metadata": dyn({
-              "name": dyn("{{ .role }}-compute"),
+              "name": dyn("{{ .role }}-compute-" + string(variables.free[0])),
               "namespace": dyn("{{ .ns }}"),
               "labels": dyn({"app.kubernetes.io/name": dyn("{{ .role }}-compute")})
             }),
@@ -296,7 +308,7 @@ spec:
                     "command": dyn(["/bin/sh", "/scripts/compute.sh"]),
                     "env": dyn([
                       {"name": dyn("ROLE"), "value": dyn("{{ .role }}")},
-                      {"name": dyn("JOB"), "value": dyn("{{ .role }}-compute")},
+                      {"name": dyn("JOB"), "value": dyn("{{ .role }}-compute-" + string(variables.free[0]))},
                       {"name": dyn("DENY_GROUPS"), "valueFrom": dyn({"configMapKeyRef": dyn({"name": dyn("{{ .role }}-deny"), "key": dyn("DENY_GROUPS")})})},
                       {"name": dyn("DENY_CORE"), "valueFrom": dyn({"configMapKeyRef": dyn({"name": dyn("{{ .role }}-deny"), "key": dyn("DENY_CORE")})})}
                     ]),

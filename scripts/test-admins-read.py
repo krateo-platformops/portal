@@ -11,9 +11,8 @@ changed. (A Kyverno CEL policy cannot read discovery, and Kyverno 1.20 no longer
   1. the seeded ClusterRole has NO `rules` key (the Job owns it; helm's three-way merge never resets it);
   2. the ClusterRoleBinding targets only Group `admins` and the seeded role; with the deny-list or image unset the chart refuses;
   3. the policy is a GeneratingPolicy on CRD CREATE and UPDATE and nothing else, fills the role for the CRDs that exist when it is
-     created (generateExisting), does not put a finished Job back (synchronize off), never blocks a CRD write (a GeneratingPolicy is registered as Ignore and has no failurePolicy field), and starts ONE Job, named for the role, only while none exists, whose ServiceAccount is the compute one, in the release namespace; a second policy, selected by a label on ConfigMap <role>-deny (the lists of the values), starts the same Job when the lists change;
-  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/delete on its own one
-     Job; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
+     created (generateExisting), does not put a finished Job back (synchronize off), never blocks a CRD write (a GeneratingPolicy is registered as Ignore and has no failurePolicy field), and starts a Job, under the lowest free of 32 names, only while none is open (not deleted, not finished), whose ServiceAccount is the compute one, in the release namespace; a second policy, selected by a label on ConfigMap <role>-deny (the lists of the values), starts the same Job when the lists change;
+  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/delete on the 32 names a Job may take; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
   5. no legacy kyverno.io/v1 policy and no Kyverno grant to write a ClusterRole;
   6. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
 
@@ -50,7 +49,7 @@ NS = ar.NS
 WRITE = {'create', 'update', 'patch', 'delete', 'deletecollection', 'escalate', 'bind', 'impersonate', 'approve',
          'sign', 'use', '*'}
 READ = ['get', 'list', 'watch']
-JOBNAME = f'{NAME}-compute'
+JOBNAMES = [f'{NAME}-compute-{i}' for i in range(32)]
 DENIED_GROUPS = ['generators.external-secrets.io', 'k8s.keycloak.org', 'oidc.authn.krateo.io', 'ldap.authn.krateo.io',
                  'oauth.authn.krateo.io']
 DENY_CORE = ['secrets']
@@ -274,8 +273,8 @@ def check(docs, name, script_text):
         jobx = next((v['expression'] for v in spec.get('variables') or [] if v['name'] == 'job'), '')
         for need, why in ((f'"serviceAccountName": dyn("{name}-compute")', 'run as the compute ServiceAccount'),
                           ('"/scripts/compute.sh"', 'run the script'), (f'"ROLE"), "value": dyn("{name}")', 'name the role'),
-                          (f'"name": dyn("{name}-compute")', 'carry the one name that is its guard'),
-                          (f'"JOB"), "value": dyn("{name}-compute")', 'know its own name (it deletes itself to close)'),
+                          (f'"name": dyn("{name}-compute-" + string(variables.free[0]))', 'carry the lowest free name'),
+                          (f'"JOB"), "value": dyn("{name}-compute-" + string(variables.free[0]))', 'know its own name (it deletes itself to close)'),
                           (f'"configMapKeyRef": dyn({{"name": dyn("{name}-deny"), "key": dyn("DENY_GROUPS")', 'read the denied groups from the ConfigMap'),
                           (f'"configMapKeyRef": dyn({{"name": dyn("{name}-deny"), "key": dyn("DENY_CORE")', 'read the denied core resources from the ConfigMap'),
                           ('"terminationGracePeriodSeconds": dyn(120)', 'outlive its Job for the last look'),
@@ -284,9 +283,12 @@ def check(docs, name, script_text):
                 f.append(f'{pn}: the Job must {why}')
         if any(x in jobx for x in ('secretKeyRef', 'secretName', '"secret"')):
             f.append(f'{pn}: the Job template mounts or reads a Secret')
-        ex = next((v['expression'] for v in spec.get('variables') or [] if v['name'] == 'exists'), '')
-        if f'j.metadata.name == "{name}-compute"' not in ex or 'variables.exists ? []' not in jobx:
-            f.append(f'{pn}: a Job is started only while none of that name exists')
+        vx = {v['name']: v['expression'] for v in spec.get('variables') or []}
+        if 'deletionTimestamp' not in vx.get('open', '') or '"Complete", "Failed"' not in vx.get('open', '') \
+                or 'variables.open || size(variables.free) == 0 ? []' not in jobx:
+            f.append(f'{pn}: a Job is started only while none is open (not deleted, not finished)')
+        if f'!variables.mine.exists(j, j.metadata.name == "{name}-compute-" + string(i))' not in vx.get('free', '') or '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]' not in vx.get('free', ''):
+            f.append(f'{pn}: a new Job takes the lowest of 32 names no Job holds (so a closed Job that lingers never holds it up)')
     spec = pol['spec']
     rr = (spec.get('matchConstraints') or {}).get('resourceRules') or []
     if rr != [{'apiGroups': ['apiextensions.k8s.io'], 'apiVersions': ['v1'], 'operations': ['CREATE', 'UPDATE'], 'resources': ['customresourcedefinitions']}]:
@@ -313,8 +315,8 @@ def check(docs, name, script_text):
     if cb is None or cb['roleRef']['name'] != name + '-compute' or [(s['kind'], s['name']) for s in cb['subjects']] != [('ServiceAccount', name + '-compute')]:
         f.append('the compute ClusterRole must be bound to the compute ServiceAccount only')
     jr = pick(docs, 'Role', name + '-compute')
-    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': [JOBNAME], 'verbs': ['get', 'delete']}]:
-        f.append(f'the Job may only get/delete its own one Job (resourceNames), got {(jr or {}).get("rules")}')
+    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': JOBNAMES, 'verbs': ['get', 'delete']}]:
+        f.append(f'the Job may only get/delete its own 32 Job names (resourceNames), got {(jr or {}).get("rules")}')
     ky = pick(docs, 'Role', name + '-kyverno-jobs')
     if ky is None or ky['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'verbs': ['get', 'list', 'create', 'patch']}] or ky['metadata'].get('namespace') != NS:
         f.append(f'Kyverno gets Jobs by a Role in {NS} (get, list, create, patch), got {(ky or {}).get("rules")}')
@@ -427,8 +429,11 @@ def main():
             'the deny policy fires on CREATE only': lambda d: get(d, 'GeneratingPolicy', NAME + '-deny')['spec']['matchConstraints']['resourceRules'][0].update(operations=['CREATE']),
             'the deny policy is not filled at install': lambda d: get(d, 'GeneratingPolicy', NAME + '-deny')['spec']['evaluation']['generateExisting'].update(enabled=False),
             'the Job mounts a Secret': vsub('job', '"emptyDir": dyn({})', '"secret": dyn({})'),
-            'a Job is started whatever exists (a pile of Jobs)': vsub('job', 'variables.exists ? []', 'false ? []'),
-            'the guard looks at another Job name': vsub('exists', f'{NAME}-compute', 'other'),
+            'a Job is started whatever is open (a pile of Jobs)': vsub('job', 'variables.open ||', 'false ||'),
+            'a deleted Job still counts as open (its event is lost)': vsub('open', '!has(j.metadata.deletionTimestamp)', 'true'),
+            'a finished Job counts as open': vsub('open', '"Complete", "Failed"', '"X"'),
+            'a new Job must have the name of one already there': vsub('free', '!variables.mine.exists', 'variables.mine.exists'),
+            'only one name (a closing Job holds the trigger up)': vsub('free', '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]', '[0]'),
             'the Job may not outlive its Job for the last look': vsub('job', '"terminationGracePeriodSeconds": dyn(120)', '"terminationGracePeriodSeconds": dyn(1)'),
             'the Job may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1].pop('resourceNames'),
             'the Job may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1]['verbs'].append('delete'),
@@ -438,6 +443,7 @@ def main():
             'the compute role is bound to every ServiceAccount': lambda d: get(d, 'ClusterRoleBinding', NAME + '-compute')['subjects'].append(
                 {'kind': 'ServiceAccount', 'name': 'default', 'namespace': NS}),
             'the Job may delete every Job': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0].pop('resourceNames'),
+            'the Job may delete only one name': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0]['resourceNames'].pop(),
             'the Job may create Jobs': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0]['verbs'].append('create'),
             'Kyverno gets Jobs cluster-wide': lambda d: get(d, 'Role', NAME + '-kyverno-jobs')['metadata'].pop('namespace'),
             'Kyverno may delete Jobs': lambda d: get(d, 'Role', NAME + '-kyverno-jobs')['rules'][0]['verbs'].append('delete'),

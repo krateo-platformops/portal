@@ -137,7 +137,7 @@ def run(state, deny_groups, deny_core, script=None, role='x-admins-read', initia
         if annotations:
             r['metadata']['annotations'] = dict(annotations)
         json.dump(dict(state, role=r), open(os.path.join(fake, 'state'), 'w'))
-        env = {'PATH': bindir + os.pathsep + os.environ['PATH'], 'FAKE_DIR': fake, 'ROLE': role, 'JOB': 'x-admins-read-compute',
+        env = {'PATH': bindir + os.pathsep + os.environ['PATH'], 'FAKE_DIR': fake, 'ROLE': role, 'JOB': 'x-admins-read-compute-0',
                'WAIT_TRIES': '3', 'DENY_GROUPS': json.dumps(deny_groups), 'DENY_CORE': json.dumps(deny_core)}
         src = script or SCRIPT
         p = subprocess.run(['/bin/sh', src], env=env, capture_output=True, text=True, timeout=timeout)
