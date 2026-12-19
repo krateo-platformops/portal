@@ -1,6 +1,6 @@
-{{/* The /clusters body: the clusters on the left two thirds, the side cards on the right third.
-     At narrow widths, or with the Agentiko rail open, both take the full width and the side cards
-     go below (as row.compositions-main). */}}
+{{/* The /clusters body: the clusters on the left two thirds and, only while some cluster is Down, the Down-the-longest
+     card on the right third; with none Down the clusters take the whole width. At narrow widths, or with the Agentiko
+     rail open, both take the full width and the card goes below (as row.compositions-main). */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,20 +10,24 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
-    - flexes
     alignment: top
     items:
     - resourceRefId: clusters-list-card
       size: 16
       xs: 24
       lg: 16
-    - resourceRefId: clusters-side
-      size: 8
-      xs: 24
-      lg: 8
+  widgetDataTemplate:
+  - forPath: items
+    expression: >-
+      ${ if ((.downLongest // []) | length) > 0
+         then [ { resourceRefId: "clusters-list-card", size: 16, xs: 24, lg: 16 }, { resourceRefId: "clusters-down-longest-card", size: 8, xs: 24, lg: 8 } ]
+         else [ { resourceRefId: "clusters-list-card", size: 24, xs: 24, lg: 24 } ] end }
   resourcesRefs:
     items:
     - id: clusters-list-card
@@ -32,9 +36,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: clusters-side
+    - id: clusters-down-longest-card
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: clusters-side
+      name: clusters-down-longest-card
       namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: cards
       verb: GET

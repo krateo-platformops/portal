@@ -84,6 +84,7 @@ ALLOWED = {
     ('agent-formdef', 'crd'): 'Agents is an admin page; the kagent Agent CRD by name feeds the create form',
     ('agents-policy-formdef', 'crd'): 'Agents policies is an admin page; the AgentgatewayPolicy CRD by name',
     ('controller-configure-formdef', 'crd'): 'Controller Builder is an admin page; the RestDefinition CRD by name',
+    ('marketplace-detail', 'crds'): 'Marketplace entry page is an admin page (readerGroups: admins); the prerequisite check reads each CRD a chart declares in krateo.io/requires-crd BY NAME, as the caller, and a CRD it cannot read reads as not found here',
     ('blueprint-install-formdef', 'crds'): 'Marketplace install is an admin page; the prerequisite check reads each CRD a chart declares in krateo.io/requires-crd BY NAME, as the caller; one it cannot read reads as not found here',
     ('blueprint-install-formdef', 'crd'): 'Marketplace install is an admin page; the CompositionDefinition CRD by name',
     ('blueprint-palette', 'crds'): 'Blueprint Builder is an admin page; the palette is a LIST of every non-krateo '

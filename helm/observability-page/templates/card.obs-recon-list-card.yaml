@@ -21,16 +21,22 @@ spec:
     variant: outlined
     extraRefId: obs-recon-view
     allowedResources:
+    - alerts
     - segmenteds
     - listies
     - tables
     - paragraphs
+    - results
+    - flexes
     items:
     - resourceRefId: obs-recon-state-chips
     - resourceRefId: obs-recon-cards
   widgetDataTemplate:
+  {{/* Nothing was counted when the read failed: no filter chips (above) and no Summary | Full list switch, there is nothing to filter or switch. */}}
+  - forPath: extraRefId
+    expression: '${ if .failed then "" else "obs-recon-view" end }'
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-recon-state-chips" } ] + (if (.note // "") != "" then [ { resourceRefId: "obs-recon-note" } ] else [] end) + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-recon-empty" } ] elif .view == "table" then [ { resourceRefId: "obs-recon-table" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-recon-cards" }, { resourceRefId: "obs-recon-more" } ] else [ { resourceRefId: "obs-recon-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-recon-state-chips" } ] end) + (if (.note // "") != "" then [ { resourceRefId: "obs-recon-note" } ] else [] end) + (if .failed then [ { resourceRefId: "obs-reconciliation-unavailable" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-recon-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-reconciliation" else "obs-state-actions-empty" end) } ] elif .view == "table" then [ { resourceRefId: "obs-recon-table" } ] elif (.more // 0) > 0 then [ { resourceRefId: "obs-recon-cards" }, { resourceRefId: "obs-recon-more" } ] else [ { resourceRefId: "obs-recon-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-recon-view
@@ -74,4 +80,22 @@ spec:
       name: obs-recon-empty
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: obs-reconciliation-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-reconciliation-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: obs-state-actions-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-empty
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: obs-state-actions-search-reconciliation
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-search-reconciliation
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

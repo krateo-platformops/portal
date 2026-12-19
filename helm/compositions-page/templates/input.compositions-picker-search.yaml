@@ -1,0 +1,21 @@
+{{/* The picker's search (CMP-2, item 14): narrows the blueprints the caller may create from, by name and description. It writes ?pick= (not ?q=, which is the
+     list's own search), commits 300 ms after the last key (frontend#1181), and the picker's RESTAction (createable-blueprints) applies it. */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-picker-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  widgetData:
+    name: pick
+    queryParam: pick
+    commitWhileTyping: true
+    placeholder: Search blueprints
+    placeholderKey: app.compositions.picker.search-placeholder
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []

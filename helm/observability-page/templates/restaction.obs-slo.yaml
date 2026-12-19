@@ -126,6 +126,7 @@ spec:
       filter: '(.burn1h.data // [])'
   filter: |
     {{ include "duration.label" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def num: if type == "string" then (tonumber? // null) elif type == "number" then . else null end;
     def failed($k): (.[$k] // null) | (. != null and . != [] and . != "");
     # ClickHouse's UNKNOWN_TABLE (code 60): the rollup table is not there yet. errorKey accumulates,
@@ -230,6 +231,9 @@ spec:
                                                         color: (if $mode == "error" or failed("availError") then "orange" else "" end), highlight: ($mode == "error" or failed("availError")) }
                       else { value: $a.value, detail: "target ≥ 99.9 % · SLOs", detailKey: "app.observability.health.availability-detail",
                              color: (if $a.below then "orange" else "" end), highlight: ($a.below == true) } end)),
+        {{/* A FAILED availability or API-latency read is not "no samples": the tab says it could not be read, why (by class), and what to do. */}}
+        failed: (failed("availError") or failed("apiLatError")),
+        state: (if (failed("availError") or failed("apiLatError")) then "failed-" + ([ .availError, .apiLatError ] | map(select(. != null and . != [] and . != "")) | readCauseSlug) else "" end),
         layoutChanged: ($api.state == "layoutChanged"),
         latency: ([ {objective: "API · every snowplow request", target: "≤ 500 ms"} + $api ]
                   + [ $ui[] as $u | {objective: $u.label, target: "≤ 2 s"}

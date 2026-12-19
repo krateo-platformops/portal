@@ -1,0 +1,6 @@
+{{- if include "announcements.on" . }}
+{{/* ANNOUNCEMENTS on the composition page, under its header (the widgets: _announcements.tpl). The RESTAction named by values `announcements.apiRef`
+     reads the page's own request extras (name, namespace, apiVersion, kind) and `blueprint` when the address carries it, which scopes the answer to
+     that composition's blueprint; without it the answer is the home set. keyExtras partition the cache cell by all of them. */}}
+{{ include "announcements.widgets" (dict "root" . "prefix" "composition-detail" "keyExtras" "[name, namespace, apiVersion, kind, blueprint]") }}
+{{- end }}
