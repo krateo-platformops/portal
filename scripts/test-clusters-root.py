@@ -156,19 +156,20 @@ def resolve(chart, responses, extras=None):
             elements = elements if isinstance(elements, list) else []
         collected = []
         for el in elements:
+            if 'access' in step:
+                # An `access` stage (snowplow #1730): the caller's own RBAC, no request. One entry per element, `{verb, group, resource, namespace, name, allowed}`;
+                # `responses` maps (namespace, name) to allowed (bool), an Err (the stage failed: an error entry and no result) or absent (no answer).
+                blk = {k: (tbi.jq(expr(v), el) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
+                dialled.append('access:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('name', '')))
+                ans = (responses.get(name) or {}).get((el['namespace'], el['name']))
+                if isinstance(ans, Err):
+                    data.setdefault(key, []).append(ans.value)
+                elif ans is not None:
+                    collected.append([{'verb': blk['verb'], 'group': blk['group'], 'resource': blk['resource'], 'namespace': blk['namespace'], 'name': blk.get('name', ''), 'allowed': ans}])
+                continue
             path = tbi.jq(expr(step['path']), el) if expr(step['path']) else step['path']
             if it:
                 dialled.append(path)
-            if name == 'mayPatchEach':
-                # One SelfSubjectAccessReview per cluster: `responses` maps (namespace, name) to allowed (bool), an Err, or absent (not asked).
-                ans = (responses.get('mayPatchEach') or {}).get((el['namespace'], el['name']))
-                if ans is None or isinstance(ans, Err):
-                    if isinstance(ans, Err):
-                        data.setdefault(key, []).append(ans.value)
-                    continue
-                body = {'spec': {'resourceAttributes': {'namespace': el['namespace'], 'name': el['name']}}, 'status': {'allowed': ans}}
-                collected.append([tbi.jq(step['filter'], {name: body})])
-                continue
             if name not in responses:
                 continue
             raw = responses[name]
@@ -181,7 +182,7 @@ def resolve(chart, responses, extras=None):
             out = tbi.jq(step['filter'], {name: {'items': raw}}) if step.get('filter') else raw
             collected.append(out)
         if it:
-            if collected:
+            if collected or 'access' in step:
                 data[name] = [x for part in collected for x in part]
         elif collected:
             data[name] = collected[0]
@@ -247,9 +248,11 @@ def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',
 
 
 def dialled_reviews(chart):
+    """What the mayPatchEach stage asks per cluster: an access stage (no verb, path, payload or endpointRef, so the RESTAction stays stored and pushed) for patch on kubernetestargets, by name."""
     step = [x for x in chart.get('RESTAction', 'clusters-list')['spec']['api'] if x['name'] == 'mayPatchEach'][0]
-    attrs = json.loads(tbi.jq(expr(step['payload']), {'namespace': 'n', 'name': 'x'}))['spec']['resourceAttributes']
-    return [('PATCH-review' if (attrs['verb'], step['verb']) == ('patch', 'POST') else 'wrong', attrs['resource'])]
+    a = step['access']
+    bare = not any(k in step for k in ('verb', 'path', 'payload', 'endpointRef', 'headers'))
+    return [('PATCH-access' if (bare, a['verb'], a['group'], a.get('name')) == (True, 'patch', 'core.krateo.io', '${ .name }') else 'wrong', a['resource'])]
 
 
 def row(out, name):
@@ -274,9 +277,9 @@ def check_mixed_health(chart):
     expect(f, 'composition counts', {r['name']: r['compositionCount'] for r in out['rows']},
            {'prod-us': 3, 'edge-milan': 0, 'lab-35': 0, 'prod-eu': 5, 'staging': 3})
     expect(f, 'only remote blueprints\' Kinds are read, each once',
-           sorted(d for d in dialled if 'selfsubjectaccessreviews' not in d), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
+           sorted(d for d in dialled if not d.startswith('access:')), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
                                     ('webs', 'dbs', 'apis', 'caches', 'pays', 'labs', 'strays')]))
-    expect(f, 'and one access review per cluster', len([d for d in dialled if 'selfsubjectaccessreviews' in d]), 5)
+    expect(f, 'and one access check per cluster, patch by name', sorted(d for d in dialled if d.startswith('access:')), sorted('access:patch:kubernetestargets:' + n for n in ('prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging')))
     expect(f, 'versions as the target reports them', {r['name']: r['version'] for r in out['rows']},
            {'prod-us': 'v1.36.1', 'edge-milan': '', 'lab-35': 'v1.35.5', 'prod-eu': 'v1.36.2', 'staging': 'v1.36.0'})
     expect(f, 'below 1.36 is read from the version', {r['name']: r['belowFloor'] for r in out['rows']},
@@ -473,8 +476,18 @@ def check_search_and_routes(chart):
                             ('never asked', None, {'auth': 'false', 'net': 'false'})):
         o, d = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'}, may_patch=mp)
         expect(f, f'Edit credentials, {label}: cannotPatch per card', {c['name']: c['cannotPatch'] for c in o['cards']}, want)
+    # An access stage answers per element, and each entry names its own namespace and name: the same cluster name in two namespaces is two answers, never one.
+    two = [target('twin', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('twin', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed', ns='team-payments')]
+    o, d = run(chart, two, [], {}, {'health': 'all'}, may_patch={('krateo-system', 'twin'): False, ('team-payments', 'twin'): True})
+    expect(f, 'Edit credentials: the answer of each namespace is matched on its own namespace and name', {(c['namespace'], c['name']): c['cannotPatch'] for c in o['cards']},
+           {('krateo-system', 'twin'): 'true', ('team-payments', 'twin'): 'false'})
+    o, d = run(chart, two, [], {}, {'health': 'all'}, may_patch={('krateo-system', 'twin'): Err(UNAVAILABLE_503), ('team-payments', 'twin'): False})
+    expect(f, 'Edit credentials: one check failed (an error entry, no result) leaves that card enabled and does not touch the other', {(c['namespace'], c['name']): c['cannotPatch'] for c in o['cards']},
+           {('krateo-system', 'twin'): 'false', ('team-payments', 'twin'): 'true'})
+    o, d = run(chart, [], [], {}, {'health': 'all'}, may_patch={})
+    expect(f, 'Edit credentials: no cluster is no check (an empty iterator answers an empty list) and no card', ([x for x in d if x.startswith('access:')], o['cards']), ([], []))
     expect(f, 'one review per cluster, as the caller, patch on that target (the request the edit form makes)',
-           [d for d in dialled_reviews(chart)], [('PATCH-review', 'kubernetestargets')])
+           [d for d in dialled_reviews(chart)], [('PATCH-access', 'kubernetestargets')])
     lc = widget_data(chart, 'Listy', 'clusters-cards', ac, {'health': 'all'}, 'cards (edit credentials)')
     it = lc['itemTemplate']
     expect(f, 'the card action is Edit credentials, visible by credentialCause, and opens the edit form with the row as its route params',
