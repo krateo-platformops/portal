@@ -229,6 +229,7 @@ def main():
     right_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-right')], 'items'), o)]
     check('failed definition: the red notice, then the Status card; no failed-line paragraph', [r for r in page_items(lost) if r in ('alert-blueprint-detail-definition-failed', 'card-blueprint-detail-verdict', 'blueprint-detail-failed-line')],
           ['alert-blueprint-detail-definition-failed', 'card-blueprint-detail-verdict'])
+    check('failed definition: all four facts, the Conditions one first ("1 failing")', [f['title'] for f in lost['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
     check('failed definition: the Conditions card leads the right column', right_items(lost)[0], 'card-blueprint-detail-conditions')
     check('failed definition: Create is drawn, disabled, and says the controller is not running', (lost['verdict']['createBlocked'], jq(reason, lost)), (True, 'app.blueprints.detail.create-blocked-controller'))
     check('the Status card under the notice holds the facts only (the notice already says the sentence)', [i['resourceRefId'] for i in jq(expr(docs[('Card', 'card-blueprint-detail-verdict')], 'items'), lost)], ['listy-blueprint-detail-facts'])
