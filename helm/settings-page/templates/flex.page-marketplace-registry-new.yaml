@@ -1,5 +1,6 @@
-{{/* Settings → Marketplace → Add registry (route-only, like Add user). Step one of two: name the registry and TEST it. A registry is */}}
-{{/* only saved from its test result (page-marketplace-registry-test), so a registry nobody has read is never added. */}}
+{{/* Settings → Marketplace → Add registry (route-only, like Add user): ONE page. The Form on the left, whose "Test fetch" starts a probe and hands the page its */}}
+{{/* name (extra probeName); the result panel on the right and the Form's own Save follow that probe's status, which the fetcher Job writes, so Save is on only */}}
+{{/* for a registry somebody has read, and editing the form drops the probe (clearExtrasOnEdit): an answer about what was typed does not outlive it. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,26 +14,78 @@ spec:
   widgetData:
     allowedResources:
       - pageheaders
-      - forms
+      - rows
     vertical: true
     gap: middle
     items:
       - resourceRefId: marketplace-registry-new-page-header
+      - resourceRefId: marketplace-registry-new-grid
+  resourcesRefs:
+    items:
+      - { id: marketplace-registry-new-page-header, apiVersion: widgets.templates.krateo.io/v1beta1, name: marketplace-registry-new-page-header, namespace: {{ $.Values.namespace }}, resource: pageheaders, verb: GET }
+      - { id: marketplace-registry-new-grid, apiVersion: widgets.templates.krateo.io/v1beta1, name: marketplace-registry-new-grid, namespace: {{ $.Values.namespace }}, resource: rows, verb: GET }
+---
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registry-new-grid
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - flexes
+    alignment: top
+    items:
+      - resourceRefId: marketplace-registry-new-form-col
+        size: 14
+        xs: 24
+        lg: 14
+      - resourceRefId: marketplace-registry-new-result-col
+        size: 10
+        xs: 24
+        lg: 10
+  resourcesRefs:
+    items:
+      - { id: marketplace-registry-new-form-col, apiVersion: widgets.templates.krateo.io/v1beta1, name: marketplace-registry-new-form-col, namespace: {{ $.Values.namespace }}, resource: flexes, verb: GET }
+      - { id: marketplace-registry-new-result-col, apiVersion: widgets.templates.krateo.io/v1beta1, name: marketplace-registry-new-result-col, namespace: {{ $.Values.namespace }}, resource: flexes, verb: GET }
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registry-new-form-col
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - forms
+    vertical: true
+    items:
       - resourceRefId: marketplace-registry-test-form
   resourcesRefs:
     items:
-      - id: marketplace-registry-new-page-header
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-registry-new-page-header
-        namespace: {{ $.Values.namespace }}
-        resource: pageheaders
-        verb: GET
-      - id: marketplace-registry-test-form
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-registry-test-form
-        namespace: {{ $.Values.namespace }}
-        resource: forms
-        verb: GET
+      - { id: marketplace-registry-test-form, apiVersion: widgets.templates.krateo.io/v1beta1, name: marketplace-registry-test-form, namespace: {{ $.Values.namespace }}, resource: forms, verb: GET }
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registry-new-result-col
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - cards
+    vertical: true
+    items:
+      - resourceRefId: registry-test-card
+  resourcesRefs:
+    items:
+      - { id: registry-test-card, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-card, namespace: {{ $.Values.namespace }}, resource: cards, verb: GET }
 ---
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -45,7 +98,7 @@ spec:
   widgetData:
     title: Add a registry
     titleKey: app.settings.registries.add-title
-    subtitle: A Helm repository whose blueprints should appear in the Marketplace. You test it first, and save it from the test result.
+    subtitle: A Helm repository whose blueprints should appear in the Marketplace. Test it, then save it.
     subtitleKey: app.settings.registries.add-subtitle
   resourcesRefs:
     items: []
@@ -62,17 +115,22 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [registryName, registryUrl, registryCredentials]
+  keyExtras: [registryName, registryUrl, registryCredentials, probeName, name]
   apiRef:
     name: registry-credentials
     namespace: {{ $.Values.namespace }}
   widgetData:
     layout: vertical
-    submitActionId: test
-    buttonConfig:
-      primary:
+    submitActionId: save
+    clearExtrasOnEdit: [probeName]
+    secondaryActions:
+      - actionId: test
         label: Test fetch
         labelKey: app.settings.registries.test-submit
+    buttonConfig:
+      primary:
+        label: Save registry
+        labelKey: app.settings.registries.save
       secondary:
         label: Cancel
         labelKey: app.settings.registries.cancel
@@ -153,12 +211,42 @@ spec:
           successMessageKey: app.settings.registries.test-started
           errorMessage: The test could not be started. Open Details for the reason.
           errorMessageKey: app.settings.registries.test-failed
-          onSuccessNavigateTo: '${ "/settings/marketplace/registries/test/" + .response.metadata.name }'
+          onSuccessSetExtras:
+            probeName: '${ .response.metadata.name }'
+          loading:
+            display: true
+        - id: save
+          type: rest
+          resourceRefId: create-registry
+          headers:
+            - 'Content-Type: application/json'
+          payload:
+            apiVersion: marketplace.krateo.io/v1alpha1
+            kind: MarketplaceRegistry
+            spec:
+              type: helm
+              enabled: true
+          payloadToOverride:
+            - { name: metadata.name, value: '${ .json.name }' }
+            - { name: metadata.namespace, value: '{{ $.Release.Namespace }}' }
+            - { name: spec.url, value: '${ .json.registry.url }' }
+            - name: spec.credentialsRef
+              value: '${ if ((.json.registry.credentials // "") | length) > 0 and .json.registry.credentials != "-" then { name: .json.registry.credentials } else null end }'
+          successMessage: Registry added. It is fetched now.
+          successMessageKey: app.settings.registries.saved
+          errorMessage: '${ if ((.response.code // 0) == 409) then "A registry with this name already exists." else "The registry was not saved. Open Details for the reason." end }'
+          errorMessageKey: app.settings.registries.save-failed
+          onSuccessNavigateTo: /settings?tab=marketplace
           loading:
             display: true
   {{/* THE CREDENTIALS PICKER. With the fetcher's list of labelled Secret names (restaction.registry-credentials) the field is a Select of */}}
   {{/* those names plus "-" for a public registry; with none, it stays the text field above (type a name, the test says if it is wrong). */}}
   widgetDataTemplate:
+  {{/* SAVE FOLLOWS THE PROBE'S OWN STATUS (read through restaction.registry-credentials, by the extras probeName): on for a current success, or for a probe this installation cannot run (no Kyverno policy: the first fetch comes on the schedule). */}}
+  - forPath: submitDisabled
+    expression: '${ ((.probe.state == "succeeded") or (.probe.state == "unavailable" and .probe.found)) | not }'
+  - forPath: actions.rest[1].successMessageKey
+    expression: '${ if .probe.state == "unavailable" then "app.settings.registries.saved-scheduled" else "app.settings.registries.saved" end }'
   - forPath: initialValues
     expression: '${ { registry: { type: "helm" } } * (.initial // {}) }'
   - forPath: schema.properties.registry.properties.credentials
@@ -172,5 +260,10 @@ spec:
       - id: create-probe
         apiVersion: marketplace.krateo.io/v1alpha1
         resource: registryprobes
+        namespace: {{ $.Release.Namespace }}
+        verb: POST
+      - id: create-registry
+        apiVersion: marketplace.krateo.io/v1alpha1
+        resource: marketplaceregistries
         namespace: {{ $.Release.Namespace }}
         verb: POST

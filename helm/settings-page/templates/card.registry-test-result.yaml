@@ -1,0 +1,152 @@
+{{/* Settings → Marketplace → Add registry: the RESULT PANEL beside the form. One Card holding what the probe the form started says, read through */}}
+{{/* restaction.registry-probe by the extras probeName: not tested yet, testing (the fetcher Job has not written its status), the registry's own refusal, */}}
+{{/* or what it would list. The Form's Save reads the same status (restaction.registry-credentials), not an extra the POST cannot know. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, probeName]
+  widgetData:
+    title: Test result
+    titleKey: app.settings.registries.test-title
+    allowedResources:
+      - alerts
+      - descriptions
+      - paragraphs
+    items:
+      - resourceRefId: registry-test-alert
+      - resourceRefId: registry-test-facts
+      - resourceRefId: registry-test-listed
+  {{/* What the test does, said only before there is a test to read. */}}
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if .state == "untested" then [ { resourceRefId: "registry-test-hint" } ] else [] end) + [ { resourceRefId: "registry-test-alert" }, { resourceRefId: "registry-test-facts" }, { resourceRefId: "registry-test-listed" } ] }'
+  resourcesRefs:
+    items:
+      - { id: registry-test-hint, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-hint, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
+      - { id: registry-test-alert, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-alert, namespace: {{ $.Values.namespace }}, resource: alerts, verb: GET }
+      - { id: registry-test-facts, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-facts, namespace: {{ $.Values.namespace }}, resource: descriptions, verb: GET }
+      - { id: registry-test-listed, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-listed, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
+---
+{{/* The state in one sentence, in the registry's own words when it refused. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, probeName]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    title: Waiting for the test
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ if .state == "succeeded" then "success" elif .state == "failed" then "error" elif .state == "unavailable" then "warning" else "info" end }'
+  - forPath: title
+    expression: >
+      ${ if .state == "succeeded" then "The registry answered with a readable Helm index."
+         elif .state == "failed" then ({ "app.settings.registries.fail-refused": "The registry refused the request. Check the credentials.",
+                                         "app.settings.registries.fail-no-index": "No Helm index at this address. Check the URL.",
+                                         "app.settings.registries.fail-unreachable": "The registry could not be reached.",
+                                         "app.settings.registries.fail-credentials-missing": "The credentials this registry names were not found, or hold no token or password.",
+                                         "app.settings.registries.fail-credentials-address": "These credentials are not for this address, so they were not sent. The Secret must be labelled and name this address.",
+                                         "app.settings.registries.fail-redirect": "The registry redirects to another address. Use that address.",
+                                         "app.settings.registries.fail-address": "This is not a plain web address. Use http or https, a host and a path, with no user name, ? or #." }[.messageKey] // "The registry could not be read.")
+         elif .state == "unavailable" then "The test can’t run on this installation. You can still save the registry: it’s read for the first time at the next scheduled update."
+         elif .state == "untested" then "Not tested yet"
+         else ("Testing " + .url + "…") end }
+  - forPath: titleKey
+    expression: '${ .messageKey }'
+  - forPath: titleParams
+    expression: '${ { url: .url } }'
+  - forPath: description
+    expression: '${ if .detail then .message else "" end }'
+  resourcesRefs:
+    items: []
+---
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, probeName]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: >
+      ${ if .state != "succeeded" then []
+         else [
+           { label: "Charts in the index", labelKey: "app.settings.registries.test-charts", value: (.chartsFound | tostring) },
+           { label: "Index dated", labelKey: "app.settings.registries.test-index-dated", value: (if .indexGenerated == "" then "—" else .indexGenerated end) } + (if .indexGenerated == "" then {} else { format: "date" } end),
+           { label: "Would be listed", labelKey: "app.settings.registries.test-would-list", value: (.listedCount | tostring) },
+           { label: "Not listed", labelKey: "app.settings.registries.test-not-listed", value: (.notListedCount | tostring) },
+           { label: "Name clashes", labelKey: "app.settings.registries.test-clashes", value: (if (.clashes | length) == 0 then "—" else (.clashes | join(", ")) end) }
+         ] + (if .chartsSkipped > 0 then [ { label: "Skipped (invalid entries)", labelKey: "app.settings.registries.test-skipped", value: (.chartsSkipped | tostring) } ] else [] end) end }
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-listed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, probeName]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  {{/* The names carry their own label. The status keeps the first 20, so a longer list says how many more there are. */}}
+  - forPath: text
+    expression: >
+      ${ if .state != "succeeded" or (.listed | length) == 0 then ""
+         elif (.listedCount - (.listed | length)) > 0 then "Charts that would be listed: " + (.listed | join(", ")) + " and " + ((.listedCount - (.listed | length)) | tostring) + " more"
+         else "Charts that would be listed: " + (.listed | join(", ")) end }
+  - forPath: textKey
+    expression: '${ .listedKey }'
+  - forPath: textParams
+    expression: >
+      ${ { names: (.listed | join(", ")), more: ((.listedCount - (.listed | length)) | tostring) } }
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-hint
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Test fetch reads the registry’s index and shows what it would list. Nothing is stored by the test, and Save stays off until the test has passed.
+    textKey: app.settings.registries.test-untested-hint
+    type: secondary
+  resourcesRefs:
+    items: []

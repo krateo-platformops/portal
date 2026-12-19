@@ -84,6 +84,24 @@
       "app.settings.install.value-session-minutes",
       "app.settings.install.value-session-seconds"
     ],
+    "RESTAction/registry-credentials": [
+      "app.settings.registries.fail-address",
+      "app.settings.registries.fail-credentials-address",
+      "app.settings.registries.fail-credentials-missing",
+      "app.settings.registries.fail-generic",
+      "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-redirect",
+      "app.settings.registries.fail-refused",
+      "app.settings.registries.fail-unreachable",
+      "app.settings.registries.saved",
+      "app.settings.registries.saved-scheduled",
+      "app.settings.registries.test-listed-names",
+      "app.settings.registries.test-listed-names-more",
+      "app.settings.registries.test-ok",
+      "app.settings.registries.test-running",
+      "app.settings.registries.test-unavailable",
+      "app.settings.registries.test-untested"
+    ],
     "RESTAction/registry-probe": [
       "app.settings.registries.fail-address",
       "app.settings.registries.fail-credentials-address",
@@ -98,8 +116,9 @@
       "app.settings.registries.test-listed-names",
       "app.settings.registries.test-listed-names-more",
       "app.settings.registries.test-ok",
+      "app.settings.registries.test-running",
       "app.settings.registries.test-unavailable",
-      "app.settings.registries.test-waiting"
+      "app.settings.registries.test-untested"
     ],
     "RESTAction/settings-admins-binding": [
       "app.settings.user-create.admin-confirm-message",
@@ -216,22 +235,6 @@
       "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
       "actions.rest[0].successMessage": "app.settings.access-revoke.success"
     },
-    "Button/registry-change-address": {
-      "label": "app.settings.registries.change-address"
-    },
-    "Button/registry-save": {
-      "actions.rest[0].confirmation.message": "app.settings.registries.save-confirm-message",
-      "actions.rest[0].confirmation.okLabel": "app.settings.registries.save-confirm-ok",
-      "actions.rest[0].confirmation.title": "app.settings.registries.save-confirm-title",
-      "actions.rest[0].errorMessage": "app.settings.registries.save-failed",
-      "actions.rest[0].successMessage": [],
-      "label": "app.settings.registries.save"
-    },
-    "Button/registry-test-again": {
-      "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
-      "actions.rest[0].successMessage": "app.settings.registries.test-started",
-      "label": "app.settings.registries.test-again"
-    },
     "Button/settings-registry-add-cta": {
       "label": "app.settings.registries.add"
     },
@@ -264,6 +267,9 @@
     },
     "Card/access-preview-card": {
       "title": "app.settings.access-preview.title-person"
+    },
+    "Card/registry-test-card": {
+      "title": "app.settings.registries.test-title"
     },
     "Card/settings-install-card": {
       "extra": "app.settings.install.read-only",
@@ -388,7 +394,12 @@
     "Form/marketplace-registry-test-form": {
       "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
       "actions.rest[0].successMessage": "app.settings.registries.test-started",
-      "buttonConfig.primary.label": "app.settings.registries.test-submit",
+      "actions.rest[1].errorMessage": "app.settings.registries.save-failed",
+      "actions.rest[1].successMessage": [
+        "app.settings.registries.saved",
+        "app.settings.registries.saved-scheduled"
+      ],
+      "buttonConfig.primary.label": "app.settings.registries.save",
       "buttonConfig.secondary.label": "app.settings.registries.cancel",
       "optionLabels[0].options[0].description": "app.settings.registries.type-helm-description",
       "optionLabels[0].options[0].label": "app.settings.registries.type-helm-repository",
@@ -402,7 +413,8 @@
       "schema.properties.registry.properties.type.title": "app.settings.registries.field-type-title",
       "schema.properties.registry.properties.url.description": "app.settings.registries.field-url-description",
       "schema.properties.registry.properties.url.title": "app.settings.registries.field-url-title",
-      "schema.properties.registry.title": "app.settings.registries.section-registry"
+      "schema.properties.registry.title": "app.settings.registries.section-registry",
+      "secondaryActions[0].label": "app.settings.registries.test-submit"
     },
     "Form/settings-language-form": {
       "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",
@@ -527,9 +539,6 @@
       "subtitle": "app.settings.registries.add-subtitle",
       "title": "app.settings.registries.add-title"
     },
-    "PageHeader/registry-test-page-header": {
-      "title": "app.settings.registries.test-title"
-    },
     "PageHeader/settings-page-header": {
       "subtitle": "app.settings.header.subtitle",
       "title": "app.settings.header.title"
@@ -558,6 +567,9 @@
     },
     "Paragraph/access-detail-title": {
       "text": "app.settings.access.title"
+    },
+    "Paragraph/registry-test-hint": {
+      "text": "app.settings.registries.test-untested-hint"
     },
     "Paragraph/registry-test-listed": {
       "text": []
