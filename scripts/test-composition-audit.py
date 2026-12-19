@@ -155,9 +155,12 @@ def main():
     _, c = view({'namespaces': [NS], 'allNamespaces': False, 'records': ch([{}, {}], 2)})
     check('all of the month shown: no See all', c['footer'][0], '')
 
-    tab = docs[('Flex', 'composition-detail-tab-activity')]['spec']['widgetData']['items']
-    check('the Activity tab: Reconcile activity, then Events, then Audit', [i['resourceRefId'] for i in tab],
-          ['card-composition-detail-reconcile', 'card-composition-detail-events', 'card-composition-detail-audit'])
+    tab = docs[('Flex', 'composition-detail-activity')]['spec']['widgetData']['items']
+    check('the activity drawer: Reconcile activity, then Audit (the events are the page\'s Recent events card)', [i['resourceRefId'] for i in tab],
+          ['card-composition-detail-reconcile', 'card-composition-detail-audit'])
+    link = docs[('Button', 'composition-detail-history-link')]['spec']
+    check('Recent events links to the activity drawer', ([i['resourceRefId'] for i in docs[('Card', 'card-composition-detail-events')]['spec']['widgetData']['footer']], link['widgetData']['actions']['openDrawer'][0]['resourceRefId']),
+          (['composition-detail-history-link'], 'history'))
 
     print(f'composition audit: {bad} failure(s)')
     return 1 if bad else 0

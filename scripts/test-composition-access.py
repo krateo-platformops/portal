@@ -200,16 +200,15 @@ def main():
     state('a plan with no address still shows', {'visible': True, 'open': False, 'message': ''}, plan='team')
     state('a composition publishing neither gets no card', {'visible': False}, plan='')
 
-    # The page mounts the card only when visible, and leaves its other rows alone.
-    page = named(docs, 'page-composition-detail') if any(d.get('metadata', {}).get('name') == 'page-composition-detail' for d in docs) \
-        else next(d for d in docs if d.get('kind') == 'Flex' and 'composition-detail-page-header' in str(d['spec']['widgetData'].get('items')))
+    # The right column mounts the card only when visible, and leaves its other cards alone.
+    page = named(docs, 'composition-detail-side')
     expr = unwrap(next(t['expression'] for t in page['spec']['widgetDataTemplate'] if t['forPath'] == 'items'))
     static = [i['resourceRefId'] for i in page['spec']['widgetData']['items']]
-    check('the page without the card is the static list',
+    check('the column without the card is the static list',
           [i['resourceRefId'] for i in jq(expr, {'access': {'visible': False}})], static)
-    check('the page keeps every row and only adds the card', sorted(
-        i['resourceRefId'] for i in jq(expr, {'access': {'visible': True}})), sorted(static + ['composition-detail-access']))
-    check('the page refs include the card', 'composition-detail-access' in
+    check('the column keeps every card and only adds the Access card, first', [i['resourceRefId'] for i in jq(expr, {'access': {'visible': True}})],
+          ['composition-detail-access'] + static)
+    check('the column refs include the card', 'composition-detail-access' in
           [r['id'] for r in page['spec']['resourcesRefs']['items']], True)
 
     # The card's items, for the Button above all: it must not exist unless the gate passed.
@@ -296,7 +295,7 @@ def main():
     hdr = lambda **kw: [i['resourceRefId'].removeprefix('composition-detail-') for i in jq(hdr_ids, access(program, **kw))]  # noqa: E731
     check('the header: Open first on an open address (own label, or the default), none otherwise',
           (hdr(url=URL, urlLabel='Open your Krateo'), hdr(url=URL), hdr(api='False', url=URL), hdr(url='http://x.example'), hdr()),
-          (['access-open', 'diagnose', 'edit', 'more'], ['access-open-default', 'diagnose', 'edit', 'more'], ['diagnose', 'edit', 'more'], ['diagnose', 'edit', 'more'], ['diagnose', 'edit', 'more']))
+          (['access-open', 'diagnose', 'sync', 'more'], ['access-open-default', 'diagnose', 'sync', 'more'], ['diagnose', 'sync', 'more'], ['diagnose', 'sync', 'more'], ['diagnose', 'sync', 'more']))
     # ONE RULE, TWO READERS: the Access card's `access` and the header's address say the same about whether an address opens, and which.
     for kw in (dict(url=URL), dict(url=URL, urlLabel='Go'), dict(api='False', url=URL), dict(url='http://x.example'), dict(url=URL, unrefreshedFields=['url']),
                dict(ready=DEGRADED_STATE, url=URL), dict(ready=('False', 'Creating'), url=URL), dict(ready=None, url=URL), dict(url=URL, api='False', api_reason='ApiPartiallyResolved')):

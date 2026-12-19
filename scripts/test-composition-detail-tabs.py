@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""The composition detail page's structure (approved redesign, step 3: tabs), over the rendered chart.
+"""The composition detail page's structure (the approved canvas: one page, a right column), over the rendered chart.
 
-Walks the page from its root and asserts two things a later edit could silently break:
-  - the order: header, Status card, (Access when shown), then the four tabs, in their approved order;
-  - NO CARD IS LOST: every card the page had before the tabs is still reachable from the root.
+Walks the page from its root and asserts what a later edit could silently break:
+  - the order: header, then ONE body of two columns; no Tabs widget anywhere;
+  - the left column: Status, Values, Resources; the right: (Access when shown), Built from, Conditions, Recent events, Details;
+  - NO CARD IS LOST: every card the page had before is still reachable from the root (the activity and the manifest through the drawers of two links).
 """
 if __name__ == '__main__':
     import _args
     _args.check()
+import json
 import os
 import subprocess
 import sys
@@ -17,15 +19,14 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHART = os.path.join(os.path.dirname(HERE), 'helm', 'compositions-page')
-PLURAL_KIND = {'cards': 'Card', 'flexes': 'Flex', 'rows': 'Row', 'tabs': 'Tabs', 'pageheaders': 'PageHeader', 'listies': 'Listy'}
+PLURAL_KIND = {'cards': 'Card', 'flexes': 'Flex', 'rows': 'Row', 'pageheaders': 'PageHeader', 'listies': 'Listy', 'buttons': 'Button'}
 
 CARDS = {
     'card-composition-detail-status', 'card-composition-detail-architecture', 'card-composition-detail-relations',
     'card-composition-detail-spec', 'card-composition-detail-manifest', 'card-composition-detail-events',
-    'card-composition-detail-reconcile', 'card-composition-detail-health', 'card-composition-detail-metadata',
-    'card-composition-detail-audit',
+    'card-composition-detail-reconcile', 'card-composition-detail-health', 'card-composition-detail-details',
+    'card-composition-detail-audit', 'card-composition-detail-built-from', 'card-composition-detail-upgrade',
 }
-TABS = ['Resources', 'Values', 'Activity', 'Conditions & metadata']
 
 
 def render():
@@ -55,10 +56,26 @@ def main():
             print(f'FAIL {what}: got {got!r}, want {want!r}')
 
     root = docs[('Flex', 'page-composition-detail')]
-    check('page order', [i['resourceRefId'] for i in root['spec']['widgetData']['items']],
-          ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-tabs'])
-    tabs = docs[('Tabs', 'composition-detail-tabs')]['spec']['widgetData']['items']
-    check('tab labels', [t['label'] for t in tabs], TABS)
+    check('page order', [i['resourceRefId'] for i in root['spec']['widgetData']['items']], ['composition-detail-page-header', 'composition-detail-body'])
+    check('no Tabs widget on the page', sorted(k for k in docs if k[0] == 'Tabs'), [])
+    body = docs[('Row', 'composition-detail-body')]['spec']['widgetData']['items']
+    check('the body is two columns, 15 : 9', [(i['resourceRefId'], i['size']) for i in body], [('composition-detail-main', 15), ('composition-detail-side', 9)])
+    check('left column', [i['resourceRefId'] for i in docs[('Flex', 'composition-detail-main')]['spec']['widgetData']['items']],
+          ['composition-detail-status-row', 'card-composition-detail-spec', 'composition-detail-resources'])
+    side = docs[('Flex', 'composition-detail-side')]
+    check('right column', [i['resourceRefId'] for i in side['spec']['widgetData']['items']],
+          ['card-composition-detail-built-from', 'card-composition-detail-health', 'card-composition-detail-events', 'card-composition-detail-details'])
+    expr = next(t['expression'] for t in side['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+
+    def column(data):
+        return [i['resourceRefId'] for i in json.loads(subprocess.run([os.environ.get('JQ', 'jq'), '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
+    check('right column: no address, no Access card', 'composition-detail-access' in column({'access': {'visible': False}}), False)
+    check('right column: an address puts the Access card first', column({'access': {'visible': True}})[0], 'composition-detail-access')
+    built = docs[('Card', 'card-composition-detail-built-from')]
+    bexpr = next(t['expression'] for t in built['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    bitems = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run([os.environ.get('JQ', 'jq'), '-c', bexpr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]  # noqa: E731
+    check('Built from: the upgrade approval leads while the composition is behind', bitems({'upgrade': {'behind': True}}), ['composition-detail-upgrade', 'descriptions-composition-detail-built-from'])
+    check('Built from: not behind, rows only', bitems({'upgrade': {'behind': False}}), ['descriptions-composition-detail-built-from'])
 
     reached, seen = set(), set()
     stack = [('Flex', 'page-composition-detail')]
@@ -75,12 +92,12 @@ def main():
                 stack.append((kind, ref['name']))
     check('every card still reachable from the page', sorted(CARDS - reached), [])
 
-    print(f'composition detail tabs: {bad} failure(s)')
+    print(f'composition detail page: {bad} failure(s)')
     return 1 if bad else 0
 
 
 def check_events_empty(docs):
-    """Visual audit ACT-1: the Activity tab's empty feed said "No streamed events for this composition
+    """Visual audit ACT-1: the events feed's empty state said "No streamed events for this composition
     — check kubectl events -n <ns>", sending the reader out of the portal. It says what is so."""
     import json
     lst = docs[('Listy', 'list-composition-detail-events')]
