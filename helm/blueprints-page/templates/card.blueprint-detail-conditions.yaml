@@ -26,9 +26,15 @@ spec:
       - resourceRefId: collapse-blueprint-detail-conditions-rest
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.conditionsView.attentionCount // 0) > 0 then [ { resourceRefId: "listy-blueprint-detail-conditions-attention" } ] else [] end) + (if (.conditionsView.restCount // 0) > 0 then [ { resourceRefId: "collapse-blueprint-detail-conditions-rest" } ] else [] end) }'
+      expression: '${ (if (.conditionsView.summaryKey // "") != "" then [ { resourceRefId: "listy-blueprint-detail-conditions-summary" } ] else [] end) + (if (.conditionsView.attentionCount // 0) > 0 then [ { resourceRefId: "listy-blueprint-detail-conditions-attention" } ] else [] end) + (if (.conditionsView.restCount // 0) > 0 then [ { resourceRefId: "collapse-blueprint-detail-conditions-rest" } ] else [] end) }'
   resourcesRefs:
     items:
+      - id: listy-blueprint-detail-conditions-summary
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-conditions-summary
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
       - id: listy-blueprint-detail-conditions-attention
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-conditions-attention

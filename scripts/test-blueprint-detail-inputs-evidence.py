@@ -124,15 +124,23 @@ def main():
     about = {r['labelKey']: r for r in out['about']['rows']}
     check('about: declared rows carry their value and a link', (about['app.blueprints.detail.about-maintainers']['value'], about['app.blueprints.detail.about-source']['href'], about['app.blueprints.detail.about-category']['value']),
           ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable'))
+    kw = about['app.blueprints.detail.about-keywords']
+    check('about: Keywords are tags, not a joined line', (kw.get('tags'), 'value' in kw, kw.get('tagColor')), (['db', 'sql'], False, 'gray'))
     sparse = run(entry={'version': '1.3.0'})['about']
-    check('about: undeclared rows are not shown, and an entry that declares none is no card', (sparse['rows'], sparse['show']), ([], False))
+    check('about: Maintainers and Home say none is declared; nothing else is invented; an entry that declares nothing is no card', ([(r['labelKey'], r['valueKey']) for r in sparse['rows']], sparse['show']),
+          ([('app.blueprints.detail.about-maintainers', 'app.blueprints.detail.about-none'), ('app.blueprints.detail.about-home', 'app.blueprints.detail.about-none')], False))
+    half = run(entry={'version': '1.3.0', 'keywords': ['a']})['about']
+    check('about: one declared row is enough for the card', (half['show'], [r['labelKey'].rsplit('-', 1)[1] for r in half['rows']]), (True, ['maintainers', 'home', 'keywords']))
+    pkg = run(compdef=dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop'}}))['about']['rows']
+    check('about: the package is the OCI address the definition pulls from', [(r['label'], r['value']) for r in pkg if r['label'] == 'Package'], [('Package', 'oci://ghcr.io/o/charts/shop')])
+    check('about: no package row for a chart not pulled from an OCI registry', [r['label'] for r in out['about']['rows'] if r['label'] == 'Package'], [])
     check('about: no catalog entry, no card', run(entry=None)['about']['show'], False)
 
     # evidence
     ev = run()
-    check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4]), ('approved', True, ['Approved here', 'Met', 'Met', 'Met']))
+    check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4], ev['evidence']['groups']['approved']['head']), ('approved', True, ['Met', 'Met', 'Met', 'Follows contract v2'], {'titleKey': 'app.blueprints.detail.evidence-head-approved', 'params': {'met': 3, 'total': 3}, 'color': 'green'}))
     check('evidence: the contract is shown apart', row(ev, 'evidence-contract')['label'], 'Follows contract v2')
-    check('no Krateo certified row until there is data for it', [r['titleKey'] for r in ev['evidence']['rows'] if 'certified' in r['titleKey']], [])
+    check('not certified: the Krateo group says so and draws no criterion (R8: its data is one install test, nothing per criterion)', (ev['evidence']['groups']['krateo']['head']['titleKey'], ev['evidence']['groups']['krateo']['rows']), ('app.blueprints.detail.evidence-head-krateo-not', []))
     moved = run(rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:other'})
     check('sandbox at another digest is Not met and the level is Community', (row(moved, 'evidence-sandbox')['label'], moved['evidence']['level']), ('Not met', 'community'))
     self_ = run(record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
@@ -150,13 +158,26 @@ def main():
         data.update(out_kwargs)
         return jq(ra, data)
     notfound = [{'code': 404, 'message': 'not found'}]
-    check('onboard: offered with no record, an OCI chart and install access', (oci({'recordError': notfound, 'mayCreate': {'allowed': True, 'evaluated': True}})['onboard']['show'],
+    check('onboard: offered with no record, an OCI chart and install access', (oci({'recordError': notfound, 'mayCreate': [{'allowed': True}]})['onboard']['show'],
           oci({'recordError': notfound})['onboard']['href']), (True, '/blueprints/onboard?name=shop&url=oci%3A%2F%2Fghcr.io%2Fo%2Fcharts%2Fshop&version=1.3.0'))
-    check('onboard: not for a caller refused install access', oci({'recordError': notfound, 'mayCreate': {'allowed': False, 'evaluated': True}})['onboard']['show'], False)
+    check('onboard: not for a caller refused install access', oci({'recordError': notfound, 'mayCreate': [{'allowed': False}]})['onboard']['show'], False)
     check('onboard: not once there is a record', oci({'record': REC})['onboard']['show'], False)
     check('onboard: not when the record could not be read', oci({'recordError': [{'code': 403}]})['onboard']['show'], False)
     check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
     ob = docs[('Button', 'blueprint-detail-onboard')]
+    evc = docs[('Card', 'card-blueprint-detail-evidence')]
+    evc = docs[('Card', 'card-blueprint-detail-evidence')]
+    G = {'evidence': {'groups': {'krateo': {'rows': [1]}, 'approved': {'rows': [1]}}}}
+    ids = lambda d: [i['resourceRefId'].replace('blueprint-detail-evidence-', '') for i in jq(expr(evc, 'items'), d)]
+    check('evidence card: grouped (heads and criteria), the contract apart, the rule, Open onboarding only while offered',
+          (ids(dict(G, onboard={'show': True})), ids(dict(G, onboard={'show': False}))),
+          (['paragraph-head-krateo', 'listy-krateo', 'paragraph-head-approved', 'listy-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule', 'blueprint-detail-onboard'],
+           ['paragraph-head-krateo', 'listy-krateo', 'paragraph-head-approved', 'listy-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule']))
+    check('evidence card: not certified draws the head alone; records unreadable draw no Approved group',
+          ids({'evidence': {'groups': {'krateo': {'rows': []}, 'approved': None}}}), ['paragraph-head-krateo', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule'])
+    cert_open = run(entry=dict(ENTRY, certified='true'))['evidence']['groups']
+    check('the heads: Krateo certified 1 of 1 (the install test), Approved here 3 of 3', (cert_open['krateo']['head']['params'], cert_open['approved']['head']['params']), ({'met': 1, 'total': 1}, {'met': 3, 'total': 3}))
+    check('onboard: the button says Open onboarding', (ob_label := docs[('Button', 'blueprint-detail-onboard')]['spec']['widgetData']['labelKey']), 'app.blueprints.detail.open-onboarding')
     check('onboard: the button opens the href', jq(expr(ob, 'actions'), {'onboard': {'href': '/blueprints/onboard?name=shop'}}), {'navigate': [{'id': 'onboard', 'type': 'navigate', 'path': '/blueprints/onboard?name=shop'}]})
     # --- inputs: nested objects expand, limits show (BPD-2 follow-up) ---
     deep = {'type': 'object', 'required': ['db'], 'properties': {
@@ -193,7 +214,16 @@ def main():
           ('${ "/apis/" + .gv }', False, ['composition.krateo.io/v1-0-0', 'composition.krateo.io/v2-0-0']))
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
-    check('the Versions card shows the version rows', [l for l in labels if l in ('API version', 'Also served', 'Kept while in use', 'Waiting to be removed')], ['API version', 'Also served', 'Kept while in use', 'Waiting to be removed'])
+    check('the Versions card shows the version rows', [l for l in labels if l in ('Served versions', 'Kept while in use', 'Waiting to be removed')], ['Served versions', 'Kept while in use', 'Waiting to be removed'])
+    vrows = {r['label']: r for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1']), chart='shop', currentVersion='1.3.0', latestVersion='1.4.0', latestLabel='1.4.0', digest='sha256:7d1c0000000000000000e41a', upgrades={'line': 'Manual'}))}
+    check('Versions: installed, abbreviated digest, latest in the registry, the served line and the policy', ([r for r in vrows], vrows['Digest']['value'], vrows['Served versions']['valueParams'], vrows['Upgrade policy']['value']),
+          (['Installed', 'Digest', 'Latest in registry', 'Served versions', 'Upgrade policy'], 'sha256:7d1c\u2026e41a', {'stored': 'v1-3-0', 'served': 'v1-2-1'}, 'Manual'))
+    only = {r['label']: r for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0']), chart='shop', currentVersion='1.3.0'))}
+    check('Versions: a version served alone is stored and served', (only['Served versions']['valueKey'], only['Served versions']['valueParams']), ('app.blueprints.detail.versions-served-only', {'stored': 'v1-3-0'}))
+    infc = docs[('Card', 'card-blueprint-detail-info')]
+    check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition neither', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],
+          [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0', 'definitionAlert': {'title': 'x'}})]),
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-none'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info']))
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')
@@ -225,19 +255,19 @@ def main():
     # --- Krateo certified (the catalog contract): certified:"true" on the entry; support-until; absent means not certified / unknown ---
     cert_entry = dict(ENTRY, certified='true', annotations=dict(ENTRY['annotations'], **{'krateo.io/support-until': '2027-06-30'}))
     kc = run(entry=cert_entry)
-    check('certified: the Krateo certified row leads the panel (no support window: certified is supported for good)', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['rows']][:3], kc['evidence']['level']), (['evidence-krateo', 'evidence-level', 'evidence-validated'], 'certified'))
+    check('certified: its group leads, with the one criterion the catalog entry proves (the install test; no support window, no test-report row)', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['groups']['krateo']['rows']], kc['evidence']['groups']['krateo']['head']['titleKey'], kc['evidence']['level']), (['evidence-install-test'], 'app.blueprints.detail.evidence-head-krateo', 'certified'))
     check('no certified claim: no Krateo row (not certified is not drawn as a failed criterion)', [r['titleKey'] for r in run()['evidence']['rows'] if 'krateo' in r['titleKey'] or 'support' in r['titleKey']], [])
     check('a support-until annotation draws nothing', [r['titleKey'] for r in kc['evidence']['rows'] if 'support' in r['titleKey']], [])
-    check('the level row says Krateo certified for a certified blueprint', next(r['label'] for r in kc['evidence']['rows'] if r['titleKey'].endswith('evidence-level')), 'Krateo certified')
+    check('the level is said once: no flat "Certification" row, the group heads say it', [r['titleKey'] for r in kc['evidence']['rows'] if r['titleKey'].endswith('evidence-level') or r['titleKey'].endswith('evidence-krateo')], [])
     check('certified: "false" or another value is not certified', run(entry=dict(ENTRY, certified='false'))['evidence']['level'], 'approved')
     nr = run(entry=cert_entry, record=None, recordError=[{'code': 403}], rollout={})['evidence']
-    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-krateo', 'evidence-contract']))
+    check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-install-test', 'evidence-contract']))
 
     # --- the sandbox criterion for a reader who cannot read the rollout ConfigMap: visible to platform admins, never a failure ---
     hid = run(rollout={}, rolloutError=[{'code': 403, 'message': 'forbidden'}])['evidence']
     sb = next(r for r in hid['rows'] if r['titleKey'].endswith('evidence-sandbox'))
     check('rollout not readable: the sandbox row says admins only', (sb['label'], sb['detailKey'], sb['color']), ('Admins only', 'app.blueprints.detail.evidence-sandbox-admins', 'gray'))
-    check('and the level is not claimed as Community', next(r['label'] for r in hid['rows'] if r['titleKey'].endswith('evidence-level')), 'Not shown to you')
+    check('and the level is not claimed as Community', hid['groups']['approved']['head']['titleKey'], 'app.blueprints.detail.evidence-level-hidden')
     check('a 404 on the rollout is "no test yet", not hidden', next(r['label'] for r in run(rollout={}, rolloutError=[{'code': 404}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')), 'Met' if False else 'No evidence')
     # --- the running compositions' state words carry their catalog keys (a key looked up under the wrong spelling left "Not ready" English) ---
     def comp(name, ready):
@@ -245,8 +275,8 @@ def main():
                 'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available' if ready == 'True' else 'ReconcileError'},
                                           {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
     crows = {r['name']: (r['stateText'], r['stateKey']) for r in run(comps={'items': [comp('a', 'True'), comp('b', 'False')]})['compositions']}
-    check('a running composition: Ready and Not ready each name their catalog key', crows,
-          {'a': ('Ready', 'app.compositions.rollout.ready'), 'b': ('Not ready', 'app.compositions.rollout.not-ready')})
+    check('a running composition: Ready and Not ready each name the shared state key', crows,
+          {'a': ('Ready', 'app.shared.composition-state.healthy'), 'b': ('Not ready', 'app.shared.composition-state.failed')})
     # --- contract wording (item 9) ---
     check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
           ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))
@@ -266,10 +296,38 @@ def main():
     # The one detail-page look (the audit's #90): the form variant in two columns; the sentences are body font, the code values stay mono.
     for kind_name in ('descriptions-blueprint-detail-info', 'descriptions-blueprint-detail-about'):
         d = docs[('Descriptions', kind_name)]['spec']['widgetData']
-        check(f'{kind_name}: the form variant, two columns, not bordered', (d.get('variant'), d.get('column'), d.get('bordered')), ('form', 2, False))
+        check(f'{kind_name}: the detail-pages look (audit #90: form variant), the label on the value row, not bordered', (d.get('variant'), d.get('column'), d.get('labelLayout'), d.get('bordered')), ('form', 1, 'inline', False))
     right = docs[('Flex', 'blueprint-detail-col-right')]
     check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
+
+    tbl = docs[('Table', 'blueprint-detail-inputs')]['spec']
+    cells = jq(expr(docs[('Table', 'blueprint-detail-inputs')], 'dataSource'), out)
+    check('inputs table: no Required column; a required input says so under its name; no download',
+          ([c['valueKey'] for c in tbl['widgetData']['columns']], cells[0][0].get('secondaryText'), cells[0][0].get('secondaryTextKey'), 'secondaryText' in cells[1][0], tbl['widgetData'].get('exportable')),
+          (['name', 'type', 'default', 'description'], 'required', 'app.blueprints.detail.inputs-required-flag', False, False))
+    check('a required input says so in red', cells[0][0].get('secondaryColor'), 'red')
+    check('evidence rows carry a glyph by state: check, cross, question mark', ([r['icon'] for r in ev['evidence']['groups']['approved']['rows']], [r['icon'] for r in none['evidence']['groups']['approved']['rows']], row(moved, 'evidence-sandbox')['icon']), (['fa-check'] * 3, ['fa-question'] * 3, 'fa-xmark'))
+    # where the inputs come from, under the table
+    authored = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')]))
+    inferred = run(compdef=cd(HEALTHY + [c('ValuesSchemaAuthored', 'False', 'InferredFromValues')]))
+    check('inputs foot: authored / inferred / not said', (authored['inputsView']['foot'], inferred['inputsView']['foot'], out['inputsView']['foot']), ('authored', 'inferred', ''))
+    foot = docs[('Paragraph', 'blueprint-detail-inputs-foot')]
+    check('inputs foot: its sentence follows the state, with the count', (jq(expr(foot, 'textKey'), inferred), jq(expr(foot, 'textKey'), authored), jq(expr(foot, 'textParams'), authored)),
+          ('app.blueprints.detail.inputs-foot-inferred', 'app.blueprints.detail.inputs-foot-authored', {'count': 4}))
+    icard = docs[('Card', 'card-blueprint-detail-inputs')]
+    check('inputs card: the foot is mounted only when the platform says where the inputs come from', ([i['resourceRefId'] for i in jq(expr(icard, 'items'), authored)], [i['resourceRefId'] for i in jq(expr(icard, 'items'), out)]),
+          (['table-blueprint-detail-inputs', 'paragraph-blueprint-detail-inputs-foot'], ['table-blueprint-detail-inputs']))
+    # the columns, as the canvas draws them: About ends the LEFT column (under the compositions, in the wide column, so the two end together); the conditions lead the right one while some need attention
+    left = [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)]
+    check('left column: inputs, what it creates, running compositions, About', left, ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions', 'card-blueprint-detail-about'])
+    right_items = lambda o: [i['resourceRefId'] for i in jq(expr(right, 'items'), o)]
+    check('right column, healthy: evidence, versions, conditions', right_items(out),
+          ['card-blueprint-detail-evidence', 'card-blueprint-detail-info', 'card-blueprint-detail-conditions'])
+    sick = run(compdef=cd(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages', 'x')]))
+    check('right column, a condition needs attention: conditions first', right_items(sick),
+          ['card-blueprint-detail-conditions', 'card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
+    check('left column, refused caller: About still ends it', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), denied)][-1], 'card-blueprint-detail-about')
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

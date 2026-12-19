@@ -1,0 +1,17 @@
+{{/* card.blueprint-detail-evidence: how a level is earned, once, under the criteria: a badge is shown only when every criterion under it is met; everything
+     else reads Community, and nothing is rated or counted. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-evidence-rule
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: A badge is shown only when every criterion under it is met. Everything else reads Community. No ratings or install counts are used.
+    textKey: app.blueprints.detail.evidence-rule
+    type: secondary
+    size: small
+  resourcesRefs:
+    items: []

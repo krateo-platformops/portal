@@ -191,7 +191,7 @@ def latest_failures(by, prog):
     # The live index holds 0.1.1, the ConfigMap catalog 0.1.0: the Marketplace says 0.1.1, so does this page.
     out, rows, tag = page(helm_repo, {'acme-feedback': [entry('acme-feedback', '0.1.0')]},
                           live={'acme-feedback': [entry('acme-feedback', '0.1.1', owned=True), entry('acme-feedback', '0.1.0', owned=True)]})
-    check('live index read: latest', (out['latestVersion'], rows['Latest version'], out['updateAvailable'], tag),
+    check('live index read: latest', (out['latestVersion'], rows['Latest in registry'], out['updateAvailable'], tag),
           ('0.1.1', '0.1.1', True, 'app.blueprints.detail.versions-update-available'))
     check('live index read: the picker offers it', out['availableVersions'], ['0.1.0', '0.1.1'])
     # Newest by version number, not by string.
@@ -204,17 +204,17 @@ def latest_failures(by, prog):
     oci = {'url': 'oci://ghcr.io/krateo-blueprints/charts/acme-feedback', 'version': '0.1.0'}
     out, rows, tag = page(oci, {'acme-feedback': [entry('acme-feedback', '0.1.1')]})
     check('OCI install: not known, no tag', (out['latestVersion'], out['updateAvailable'], tag), ('', False, ''))
-    check('OCI install: the row says why, and what the Marketplace lists', rows['Latest version'],
+    check('OCI install: the row says why, and what the Marketplace lists', rows['Latest in registry'],
           'not known: installed from an OCI registry, which is not read here (the Marketplace lists acme-feedback 0.1.1 from its own catalog)')
     out, rows, tag = page(dict(oci, url='oci://ghcr.io/krateo-platformops/charts/observability-page'), {})
-    check('OCI install, nothing of that name in the catalog', rows['Latest version'], 'not known: installed from an OCI registry, which is not read here')
+    check('OCI install, nothing of that name in the catalog', rows['Latest in registry'], 'not known: installed from an OCI registry, which is not read here')
     # The catalog could not be read.
     out, rows, tag = page(helm_repo, {}, catalogError=[{'message': 'configmaps "blueprints-catalog-index" not found'}])
-    check('catalog unread', (rows['Latest version'], tag), ('not known: the catalog could not be read', ''))
+    check('catalog unread', (rows['Latest in registry'], tag), ('not known: the catalog could not be read', ''))
     out, rows, tag = page(helm_repo, {})
-    check('not in the catalog', (rows['Latest version'], tag), ('not known: this chart is not in the catalog', ''))
-    # Created is a row of Details, said once: the header line carries the namespace only. Its value is the time token.
-    check('Details has Created as a time token', str(rows.get('Created', '')).startswith('{moment:'), True)
+    check('not in the catalog', (rows['Latest in registry'], tag), ('not known: this chart is not in the catalog', ''))
+    # The Versions card (canvas, Detail pages): installed, latest in the registry, served versions, upgrade policy. No Created row: the card is about versions.
+    check('Versions has no Created row', 'Created' in rows, False)
     return bad
 
 
@@ -241,7 +241,7 @@ def upgrades_failures(by, prog):
                 'comps': {'items': list(comps)}, **more}
         items = jq(info, jq(prog, data))
         labels = [i['label'] for i in items]
-        up = [i for i in items if i['label'] == 'Upgrades']
+        up = [i for i in items if i['label'] == 'Upgrade policy']
         return labels, (up[0] if up else None)
 
     def check(label, got, want):
@@ -250,18 +250,18 @@ def upgrades_failures(by, prog):
             print(f'FAIL upgrades, {label}: got {got!r}, want {want!r}')
 
     labels, up = row('Manual', [comp('a', 'v0-2-0'), comp('b')])
-    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual})
-    check('the row follows Latest version', labels[:4], ['Chart', 'Installed version', 'Latest version', 'Upgrades'])
-    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrades', 'valueStyle': 'text', 'value': 'Automatic'})
-    check('Paused: its word', row('Paused')[1], {'label': 'Upgrades', 'valueStyle': 'text', 'value': 'Paused'})
+    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': manual})
+    check('the row follows Latest in registry', labels[:4], ['Installed', 'Latest in registry', 'Served versions', 'Upgrade policy'])
+    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': 'Automatic'})
+    check('Paused: its word', row('Paused')[1], {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': 'Paused'})
     check('no upgradePolicy (older core-provider): no row', row(None, [comp('a', 'v0-1-0')])[1], None)
     behind = [comp('a', 'v0-1-0'), comp('b', 'v0-1-0'), comp('c', 'v0-2-0'), comp('d')]
     check('two behind: counted, linked to the kind', row('Manual', behind)[1],
-          {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual + ' · 2 compositions on an older version',
+          {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': manual + ' · 2 compositions on an older version',
            'href': '/compositions?kind=AcmeFeedback&status=all&scope=all'})
     check('one behind: singular', (row('Automatic', [comp('a', 'v0-1-0')])[1] or {}).get('value'), 'Automatic · 1 composition on an older version')
     check('compositions unreadable: nothing about them', row('Manual', behind, compsError=[{'message': 'forbidden'}])[1],
-          {'label': 'Upgrades', 'valueStyle': 'text', 'value': manual})
+          {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': manual})
     return bad
 
 

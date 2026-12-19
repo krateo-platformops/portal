@@ -1566,6 +1566,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
+          python3 scripts/test-blueprint-detail-header.py
 
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
