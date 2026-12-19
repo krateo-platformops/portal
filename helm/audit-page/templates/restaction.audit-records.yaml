@@ -37,7 +37,7 @@
        namespaces     the namespaces where the caller may list auditrecords — granted with a Role and
                       RoleBinding in that namespace. Reading a namespace's audit records is therefore
                       something an administrator grants on purpose. It replaced "may list a
-                      composition kind there": on krateo-057 every CompositionDefinition lives in
+                      composition kind there": on the demo cluster every CompositionDefinition lives in
                       krateo-system, which devs and tenants cannot list, so that rule gave them
                       nothing; and it never followed audit visibility anyway.
        allNamespaces  the same grant at CLUSTER scope: one cluster-scoped object (this chart's
@@ -117,7 +117,7 @@
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $kept := include "audit.sql.kept" . -}}
 {{- $unread := include "audit.sql.unread" . -}}
-{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS kept, count() OVER () AS matched FROM krateo_audit WHERE " $kept -}}
+{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS kept, count() OVER () AS matched FROM krateo_audit WHERE " (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) $kept -}}
 {{- $summarySelect := printf "SELECT count() AS total, countIf(%s) AS previews, countIf(NOT %s AND %s) AS unread, countIf(NOT %s AND %s) AS linked, countIf(NOT %s AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " $dry $dry $unread $dry $kept $dry -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
@@ -127,7 +127,7 @@
 {{- $parts := list -}}
 {{- range $i, $d := list (list "ns" "k8s.namespace.name") (list "user" "user.name") (list "outcome" "outcome") -}}
 {{- $head := printf "%sSELECT * FROM (SELECT '%s' AS dim, LogAttributes['%s'] AS val, count() AS n FROM krateo_audit WHERE " (ternary "" " UNION ALL " (eq $i 0)) (index $d 0) (index $d 1) -}}
-{{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $nsC + $usrC + $ocC + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY val ORDER BY n DESC, val LIMIT 12)")) -}}
+{{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY val ORDER BY n DESC, val LIMIT 12)")) -}}
 {{- end -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -178,7 +178,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $rowsSelect }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " ORDER BY Timestamp DESC LIMIT 200 FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $rowsSelect }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " ORDER BY Timestamp DESC LIMIT 200 FORMAT JSON" }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -191,7 +191,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -205,7 +205,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendFrom }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $qC + "{{ include "audit.enc" " GROUP BY b, outcome ORDER BY b FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendFrom }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " GROUP BY b, outcome ORDER BY b FORMAT JSON" }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -226,24 +226,24 @@ spec:
       continueOnError: true
       errorKey: breakdownError
   {{/* ClickHouse FORMAT JSON => {meta, data: [...], rows}. 64-bit integers (ts_ms, counts) arrive
-       as JSON strings on a default server and as numbers on 057, so both are read. The trend and
+       as JSON strings on a default server and as numbers on the demo cluster, so both are read. The trend and
        breakdown stages are read on their own: one failing leaves the table and its note standing,
        and only the figures and charts it feeds say "could not be read" (or are left out). */}}
   filter: >
     {{ include "portal.tileDefs" . }} {{ include "audit.valid" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.q.valid" . }} {{ include "audit.href" . }} {{ include "audit.buckets" . }}
     . as $x
     | ((.range // "24h") | tostring) as $range
-    | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), q: ((.q // "") | qText)} as $f
+    | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring), q: ((.q // "") | qText)} as $f
     | (((.view // "") | tostring) == "table") as $tableView
     | ({{ include "audit.access" . }}) as $a
-    | [ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.q | okQ) then empty else "search" end) ] as $rejected
+    | [ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.kd | okKind) then empty else "kind" end), (if ($f.nm | okName) then empty else "name" end), (if ($f.q | okQ) then empty else "search" end) ] as $rejected
     | (($rejected | length) == 0 and ($a.all or ($a.acc | length) > 0)) as $queried
     | (.tracePage == true) as $canOpen
     | [ ((.rows | objects | .data) // [])[]
         | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: ((.code // "") | tostring),
-            server: (.server // ""), affected: (.affected // ""), traceId: (.trace_id // ""),
+            server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (.denial // ""), statusReason: (.status_reason // ""), traceId: (.trace_id // ""),
             kept: (((.kept // 0) | tostring) == "1" or .kept == true), untraced: ((.no_trace // "") == "true"),
             matched: (.matched | num) }
         | . + { conforming: ((.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit") and (.namespace != "" or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) and (.resource != "" or .kind != "" or .server != "")
@@ -258,7 +258,7 @@ spec:
     | (($rows[0].matched) // 0) as $matched
     | ([ $rows[] | select(.conforming | not) ] | length) as $classifiedUnread
     | ($matched == $shown and (if $matched <= 200 then (($rows | length) == $matched and $classifiedUnread == $c.unread) else ($rows | length) == 200 end)) as $checkOk
-    | ($f.ns != "" or $f.usr != "" or $f.oc != "" or $f.q != "") as $filtered
+    | ($f.ns != "" or $f.usr != "" or $f.oc != "" or $f.kd != "" or $f.nm != "" or $f.q != "") as $filtered
     | (if $rejected == ["search"] then
          "The search is longer than 200 characters or holds a control character, so nothing was read."
        elif ($rejected | length) > 0 then
@@ -273,9 +273,9 @@ spec:
              + (if $matched > 200 then "; the latest 200 are shown." else "." end))),
             (if $c.previews > 0 then (($c.previews | tostring) + (if $c.previews == 1 then " preview (a dry run) is" else " previews (dry runs) are" end) + " not shown.") else empty end),
             (if $canOpen then
-               "\"open ↗\" appears only when the request's trace was kept. In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record links" else " records link" end) + " to a trace."
+               "\"Trace linked\" means the request's trace was kept. In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record links" else " records link" end) + " to a trace."
              else
-               "In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record has" else " records have" end) + " a kept trace (\"kept\"). It opens on the trace page, which your groups cannot read."
+               "In this range, " + ($c.linked | tostring) + " of " + ($shown | tostring) + (if $shown == 1 then " record has" else " records have" end) + " a kept trace (\"Trace linked\"). It opens on the trace page, which your groups cannot read."
              end),
             "Traces are kept for 7 days, so older records have no link. External-system writes (rest-dynamic-controller) usually have no trace yet.",
             (if $c.untraced > 0 then (($c.untraced | tostring) + (if $c.untraced == 1 then " record was" else " records were" end) + " written with no trace context.") else empty end),
@@ -294,6 +294,9 @@ spec:
     | (if ($noteParts | type) == "string" then $noteParts
        else $noteParts[0] + (if ($checkOk | not) then " The counts disagree; the details say how."
                              elif $c.unread > 0 then " Some records are incomplete; the details say which fields." else "" end) end) as $note
+    | (if ($noteParts | type) == "string" then null
+       else { count: $shown, filtered: ($filtered | tostring), range: $range, over: (($matched > 200) | tostring),
+              caveat: (if ($checkOk | not) then "disagree" elif $c.unread > 0 then "incomplete" else "none" end) } end) as $noteParams
     | (if ($noteParts | type) == "string" then "" else ($noteParts[1:] | join(" ")) end) as $noteDetail
     | (if ($rejected | length) > 0 or ($queried | not) or $failed then $note
        elif $f.q != "" then "No record matches \"" + $f.q + "\"."
@@ -310,16 +313,16 @@ spec:
         denied: ([ $bdOc[] | select(.name == "denied") | .count ] | add // 0),
         other: ([ $bdOc[] | select(.name != "success" and .name != "failure" and .name != "denied") | .count ] | add // 0) } as $oc
     | def rangeDetailKey: if . == "1h" then "app.audit.stats.detail-range-1h" elif . == "7d" then "app.audit.stats.detail-range-7d" elif . == "30d" then "app.audit.stats.detail-range-30d" else "app.audit.stats.detail-range-24h" end;
-      def share($n): if $shown > 0 and $n > 0 then (($n * 100 / $shown) | if . < 1 then "under 1%" else (round | tostring) + "%" end) + " of records" else "" end;
+      def shareDetail($n): if $shown > 0 and $n > 0 then (($n * 100 / $shown) as $p | { detail: ((if $p < 1 then "under 1%" else ($p | round | tostring) + "%" end) + " of records"), detailKey: (if $p < 1 then "app.audit.stats.detail-share-under-one" else "app.audit.stats.detail-share" end), detailParams: (if $p < 1 then {} else { percent: ($p | round) } end) }) else { detail: "" } end;
       ([ { title: "Records", titleKey: "app.audit.records.title", value: $shown, detail: ("in " + ($range | rangeLabel)), detailKey: ($range | rangeDetailKey), tone: "records", src: "summary" },
-        { title: "Success", titleKey: "app.audit.outcome.success", value: $oc.success, detail: share($oc.success), tone: "success", src: "breakdown", oc: "success" },
-        { title: "Failure", titleKey: "app.audit.outcome.failure", value: $oc.failure, detail: share($oc.failure), tone: "failure", src: "breakdown", oc: "failure" },
-        { title: "Denied", titleKey: "app.audit.outcome.denied", value: $oc.denied, detail: share($oc.denied), tone: "denied", src: "breakdown", oc: "denied" },
+        ({ title: "Success", titleKey: "app.audit.outcome.success", value: $oc.success, tone: "success", src: "breakdown", oc: "success" } + shareDetail($oc.success)),
+        ({ title: "Failure", titleKey: "app.audit.outcome.failure", value: $oc.failure, tone: "failure", src: "breakdown", oc: "failure" } + shareDetail($oc.failure)),
+        ({ title: "Denied", titleKey: "app.audit.outcome.denied", value: $oc.denied, tone: "denied", src: "breakdown", oc: "denied" } + shareDetail($oc.denied)),
         { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: $c.untraced, detail: (if $c.untraced > 0 then "written with no trace context" else "" end), detailKey: (if $c.untraced > 0 then "app.audit.stats.detail-untraced" else null end), tone: "untraced", src: "summary" } ]
       | map(if ($queried | not) then { title, titleKey, value: "", detail: "nothing was read", detailKey: "app.audit.stats.detail-not-read", tone: "unread", route: "" }
             elif (.src == "summary" and $failed) or (.src == "breakdown" and $bdFailed) then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.audit.stats.detail-unread", tone: "unread", route: "" }
             else ({ title, titleKey, value: (.value | tostring), detail, tone,
-                   route: ((.oc // "") as $o | if $o != "" then ($x | auditHref({auditOutcome: $o})) else "" end) } + (if .detailKey then { detailKey } else {} end)) end)
+                   route: ((.oc // "") as $o | if $o != "" then ($x | auditHref({auditOutcome: $o})) else "" end) } + (if .detailKey then { detailKey } else {} end) + (if .detailParams then { detailParams } else {} end)) end)
       {{- /* Colour marks an exception (portal.tileDefs): Failure and Denied in their colour and
            highlighted above 0 only; Records, Success and Untraced are neutral. */}}
       | map(tilePaint({ failure: "red", denied: "orange" }; {}))) as $stats
@@ -359,6 +362,7 @@ spec:
         rejected: $rejected,
         failed: $failed,
         note: $note,
+        noteParams: $noteParams,
         noteDetail: $noteDetail,
         q: $f.q,
         view: (if $tableView then "table" else "" end),
@@ -369,6 +373,7 @@ spec:
         emptyWarn: (($rejected | length) > 0 or $failed),
         trend: (if ($queried | not) or $trendFailed then [] else $trend end),
         trendUnit: $b.unit,
+        trendUnitKey: ({ minute: "app.audit.cards.activity-per-5-minutes", day: "app.audit.cards.activity-per-day" }[$b.unit] // "app.audit.cards.activity-per-hour"),
         trendFailed: $trendFailed,
         byOutcome: (if ($queried | not) or $bdFailed then [] else $byOutcome end),
         topUsers: (if ($queried | not) or $bdFailed then [] else $topUsers end),

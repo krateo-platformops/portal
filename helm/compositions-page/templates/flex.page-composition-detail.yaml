@@ -20,6 +20,9 @@ spec:
     gap: middle
     allowedResources:
       - alerts
+{{- if include "announcements.on" . }}
+      - flexes
+{{- end }}
       - pageheaders
       - rows
       - listies
@@ -27,6 +30,9 @@ spec:
       - tabs
     items:
       - resourceRefId: composition-detail-page-header
+{{- if include "announcements.on" . }}
+      - resourceRefId: composition-detail-announcements
+{{- end }}
       {{/* COMPOSITION DETAIL REDESIGN, step 1 (approved): the Status card leads, right under the
            header, and holds this composition's incidents, so they no longer sit apart above it. */}}
       - resourceRefId: composition-detail-status-row
@@ -53,8 +59,10 @@ spec:
              [ { resourceRefId: "composition-detail-page-header" }, { resourceRefId: "composition-detail-gone" } ]
            else
              [ { resourceRefId: "composition-detail-page-header" } ]
+             {{ if include "announcements.on" . }}+ [ { resourceRefId: "composition-detail-announcements" } ]{{ end }}
              + (if (.placement.show // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
              + [ { resourceRefId: "composition-detail-status-row" } ]
+             + (if (.upgrade.behind // false) then [ { resourceRefId: "composition-detail-upgrade" } ] else [] end)
              + (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end)
              + [ { resourceRefId: "composition-detail-tabs" } ]
            end }
@@ -72,12 +80,26 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET
+      - id: composition-detail-upgrade
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-upgrade
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: composition-detail-access
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-access
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
+{{- if include "announcements.on" . }}
+      - id: composition-detail-announcements
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-announcements
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+{{- end }}
       - id: composition-detail-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-page-header

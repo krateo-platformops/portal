@@ -1,0 +1,16 @@
+{{/* The caption over the service names of the empty state (ALR-2). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-services-label
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    text: 'Services with telemetry in the last hour:'
+    textKey: app.alerts.empty.services
+    type: secondary
+  resourcesRefs:
+    items: []

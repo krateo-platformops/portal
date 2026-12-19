@@ -19,8 +19,9 @@ spec:
     titleKey: app.observability.slo-trend.{{ $c.name }}-title
     titleVariant: eyebrow
     variant: outlined
-    headerLeft: {{ $c.note | quote }}
-    headerLeftKey: app.observability.slo-trend.{{ $c.name }}-note
+    {{/* What the chart is made of: in the (?) help of the card, not a paragraph under the title. */}}
+    tooltip: {{ $c.note | quote }}
+    tooltipKey: app.observability.slo-trend.{{ $c.name }}-note
     allowedResources:
     - linecharts
     - alerts

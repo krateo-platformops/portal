@@ -35,10 +35,12 @@ spec:
     allowedResources:
       - pageheaders
       - alerts
+      - paragraphs
       - rows
       - cards
     items:
       - resourceRefId: blueprint-detail-page-header
+      - resourceRefId: card-blueprint-detail-verdict
       - resourceRefId: blueprint-detail-grid
   {{/* Between them, only when core-provider reports status.schemaDefaults (portal#576), the neutral notice */}}
   {{/* "Form defaults differ from the chart's values"; absent field, no notice. */}}
@@ -53,10 +55,17 @@ spec:
         + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
         + (if (.chartImagesAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-chart-images" } ] else [] end)
         + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
+        + (if (.definitionAlert // null) != null then (if (.failedLine.show // false) then [ { resourceRefId: "blueprint-detail-failed-line" } ] else [] end) else [ { resourceRefId: "card-blueprint-detail-verdict" } ] end)
         + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
   resourcesRefs:
     items:
+      - id: blueprint-detail-failed-line
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-failed-line
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: blueprint-detail-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-page-header
@@ -92,6 +101,12 @@ spec:
         name: alert-blueprint-detail-defaults-folded
         namespace: {{ $.Values.namespace }}
         resource: alerts
+        verb: GET
+      - id: card-blueprint-detail-verdict
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-verdict
+        namespace: {{ $.Values.namespace }}
+        resource: cards
         verb: GET
       - id: blueprint-detail-grid
         apiVersion: widgets.templates.krateo.io/v1beta1

@@ -1,6 +1,8 @@
-{{/* The Language panel's header link to /audit, as the Theme's: snowplow audits every POST/PATCH on /call with */}}
-{{/* the caller's identity, and /audit reads them. The ConfigMap's managedFields name the HTTP client, not the */}}
-{{/* person, so this panel does not print "last changed by"; the trail has the person. */}}
+{{/* The Language panel's header link to /audit, contextual: "Last changed by <person>, <when> · Changes to the language →", from the
+     audit trail (restaction.settings-language-audit says what is read, and who may read it). The person is in the
+     trail, not in the object's managedFields (those name the HTTP client). Four states, by the key: changed, the
+     trail is not shared with the caller, it could not be read, no write in 30 days (just the link, to /audit
+     filtered to this object). The English literal stays as the fallback; only the key and its values are computed. */}}
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,7 +11,18 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: settings-language-audit
+    namespace: {{ $.Values.namespace }}
   widgetData:
-    markdown: "[**Audit trail →**](/audit)"
+    markdown: "[**Changes to the language →**](/audit)"
+    markdownKey: app.settings.language.audit-link
+    markdownParams:
+      url: /audit
+  widgetDataTemplate:
+    - forPath: markdownKey
+      expression: '${ if .state == "changed" then "app.settings.language.audit-link-changed" elif .state == "not-shared" then "app.settings.language.audit-link-not-shared" elif .state == "not-read" then "app.settings.language.audit-link-not-read" else "app.settings.language.audit-link" end }'
+    - forPath: markdownParams
+      expression: '${ if .state == "changed" then { user: .user, when: .when, url: .href } else { url: .href } end }'
   resourcesRefs:
     items: []

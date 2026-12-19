@@ -2,7 +2,7 @@
      the five figures and the row of the list and the charts (audit #77): a stat band is for a page where
      the count is the question, and means nothing at zero, and two stock "No data" panels above a one-line
      sentence explain nothing. The header (Create composition, Ask Agentiko) and the scope chips stay, so
-     the next step is one click: create one, or widen the scope. It is never drawn on a failed read; the
+     the next step is one click, in the buttons under the message: create one, or widen the scope. It is never drawn on a failed read; the
      list card's own sentence says that. */}}
 kind: Result
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -12,7 +12,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
@@ -20,7 +20,7 @@ spec:
     status: info
     title: There are no compositions here yet.
     titleKey: app.compositions.empty.title
-    subTitle: Create composition, above, installs one from a blueprint. The scope chips show the platform components and everything else you can read.
-    subTitleKey: app.compositions.empty.subtitle
+    subTitle: A composition is one running service, such as a database or a web app, made from a blueprint. The scope chips show the platform components and everything else you can read.
+    subTitleKey: app.compositions.empty.subtitle-actions
   resourcesRefs:
     items: []

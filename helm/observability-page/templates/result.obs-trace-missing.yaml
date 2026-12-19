@@ -1,0 +1,21 @@
+{{/* What the trace page says when the store holds no span for the id. Its English text is the static fallback of its catalog keys, so it is right with or without the catalog. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-trace-missing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [traceId]
+  apiRef:
+    name: obs-trace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: "No such trace"
+    titleKey: app.observability.trace-state.missing-title
+    subTitle: "No span with this trace id is in the store. Traces are kept for a limited time, and the id may be wrong."
+    subTitleKey: app.observability.trace-state.missing
+  resourcesRefs:
+    items: []

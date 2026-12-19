@@ -23,7 +23,7 @@ FlowChart (`variant: architecture`) and "Where it is".
   - `objs.iterator.jq`, `objs.path.jq`, `objs.filter.jq`: every rendered object a present node
     names, at its `status.managed` path. A withheld node is not fetched.
   - `filter.jq`: the final filter.
-- **krateo-057 objects, read-only, 2026-09-26.** managedFields are dropped, and so is the objects'
+- **the demo cluster objects, read-only, 2026-09-26.** managedFields are dropped, and so is the objects'
   `spec`, which no program reads.
   - `composition.demo.json` and `objects.demo.json`: `publish-pod-sizing-demo`, finished, 13
     managed objects.
@@ -96,7 +96,7 @@ v0.13.0` and a `main` that calls `cli.Run()` builds it. Upstream gojq is a diffe
 | `graph-v2` | A graph shape this portal does not know (`v: 2`): no architecture, and no one, admins included, is told their access is the problem. |
 | `no-extras` | No extras (snowplow's Phase-1 walk): `architecture: false`, not a denial, and no stage runs — the `arch` step is gated on the extras, so nothing is requested. |
 | `empty-descriptor` | A chart that declares no resources: `nodes: []`, all ready, level null. The body says so in one sentence rather than leaving an empty titled card. |
-| `demo-eight-files` | Eight sibling LocalResources, the shape of 057's `publish-bp-v2-20261002-1`: eight nodes, one per file, each with its full name and its own `targetCommitId`, each drawn from the Repository and the Repo, and the PullRequest drawn from all eight. Never one `LOCALRESOURCE ×8` node, never a prefix-trimmed name. |
+| `demo-eight-files` | Eight sibling LocalResources, the shape of the demo cluster's `publish-bp-v2-20261002-1`: eight nodes, one per file, each with its full name and its own `targetCommitId`, each drawn from the Repository and the Repo, and the PullRequest drawn from all eight. Never one `LOCALRESOURCE ×8` node, never a prefix-trimmed name. |
 | `demo-no-pull-request` | `pullRequest.create=false` (stop at the pushed branch): the PullRequest is absent, the composition is all ready at S3 `committing`, and the strip draws S1–S3 only, never a change request that does not exist. |
 | `v1b-no-source` | No source to seed from: the Repo is absent, so the strip draws S1, S3, S4, each with its level's own number, and `current` points at S3 among the steps drawn. |
 
@@ -105,7 +105,7 @@ The gate cases (in `cases.json`, evaluated over composition-detail's own output)
 | gate | items |
 |------|-------|
 | `v1b-rendered`, `demo-rendered` | The card. CDC records the ConfigMap in `status.managed` once the chart renders it. |
-| `v1b-today` | `[]`: 057 before this release, when composition-architecture is never called. |
+| `v1b-today` | `[]`: the demo cluster before this release, when composition-architecture is never called. |
 | `no-architecture` | `[]`: frontend-agent manages a ConfigMap, but not `<name>-architecture`. |
 | `not-found` | `[]`: composition-detail cannot resolve the composition for this caller. |
 

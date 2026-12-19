@@ -12,9 +12,12 @@
      WITHOUT a `rules` key and the policy owns that key: helm's three-way merge leaves a field that neither the old nor
      the new manifest sets, so a `helm upgrade` never resets what the policy computed.
      What the policy writes, and nothing else: get/list/watch; core group = the /api/v1 resources minus subresources and
-     minus adminReadDenyCoreResources; every other group = one rule per group /apis lists minus adminReadDenyGroups, with
-     the top-level resources /apis/<group>/<version> lists (a foreach step with a per-group apiCall), so no subresource
-     (a VM console, pods/exec) is granted. No write verb, no nonResourceURLs (discovery is open to every authenticated
+     minus adminReadDenyCoreResources; every other group /apis lists minus adminReadDenyGroups = one rule per SERVED VERSION
+     of the group, with the top-level resources /apis/<group>/<version> lists (a foreach step with one apiCall per version),
+     so no subresource (a VM console, pods/exec) is granted. Every served version, never only the preferred one: the kinds
+     of one group need not share a version (each blueprint has its own in composition.krateo.io), and a version that
+     discovery does not prefer is the only place such a kind is listed. RBAC ignores the version, so a kind served at two
+     versions is in two rules, which grants nothing more. No write verb, no nonResourceURLs (discovery is open to every authenticated
      user already).
      Kyverno's background controller needs three grants, in the ClusterRole below (aggregated into its own role): read
      CRDs (the trigger) and ClusterRoles (to find its target), and on THIS ClusterRole only get/update/patch/escalate. `escalate`, scoped by
@@ -26,8 +29,7 @@
      LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline
      credentials" fixes that). The role is refreshed when a CustomResourceDefinition is created or updated and when this policy changes,
      NOT on APIService events (Kyverno's default resourceFilters exclude APIService, platform-wide): a NEW aggregated
-     API group stays unreadable until the next CRD event, never over-granted. A resource that exists only in a
-     group's non-preferred version is not listed. Kyverno must be installed (CRDs kyverno.io/v1).
+     API group stays unreadable until the next CRD event, never over-granted. Kyverno must be installed (CRDs kyverno.io/v1).
      `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
      admins sign in through an identity provider runs with it off, and then the group holds only the
      page-namespace reads of each page chart: the data reads the pages make would come back forbidden, and a
@@ -46,9 +48,11 @@ kind: ClusterRoleBinding
 metadata:
   name: {{ $role }}
 subjects:
+{{- range $.Values.groups.admins }}
 - kind: Group
-  name: admins
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 roleRef:
   kind: ClusterRole
   name: {{ $role }}
@@ -104,19 +108,19 @@ spec:
             urlPath: /api/v1
             jmesPath: |-
               resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list')) && !contains(`{{ $denyCore | toJson }}`, name)].name | sort(@)
-        # every other group the cluster serves, minus the deny-list, with the version discovery prefers.
-        - name: servedGroups
+        # every version of every other group the cluster serves, minus the deny-list: [{groupVersion: "<group>/<version>"}].
+        - name: servedGroupVersions
           apiCall:
             urlPath: /apis
             jmesPath: |-
-              groups[?!contains(`{{ $denyGroups | toJson }}`, name)].{name: name, version: preferredVersion.version} | sort_by(@, &name)
+              groups[?!contains(`{{ $denyGroups | toJson }}`, name)].versions[].{groupVersion: groupVersion} | sort_by(@, &groupVersion)
       mutate:
         mutateExistingOnPolicyUpdate: true
         targets:
           - apiVersion: rbac.authorization.k8s.io/v1
             kind: ClusterRole
             name: {{ $role }}
-        # One update of the role: the first step REPLACES the rules with the core rule, each later step appends one group.
+        # One update of the role: the first step REPLACES the rules with the core rule, each later step appends one group version.
         foreach:
           - list: "`[1]`"
             patchesJson6902: |-
@@ -126,12 +130,12 @@ spec:
                   - apiGroups: [""]
                     resources: {{ "{{" }} coreResources {{ "}}" }}
                     verbs: [get, list, watch]
-          - list: servedGroups
+          - list: servedGroupVersions
             context:
-              # that group's resources: top-level only (no subresource, so no `pods/exec`-like get), readable.
+              # that group version's resources: top-level only (no subresource, so no `pods/exec`-like get), readable.
               - name: groupResources
                 apiCall:
-                  urlPath: "/apis/{{ "{{" }} element.name {{ "}}" }}/{{ "{{" }} element.version {{ "}}" }}"
+                  urlPath: "/apis/{{ "{{" }} element.groupVersion {{ "}}" }}"
                   jmesPath: |-
                     resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list'))].name | sort(@)
                   default: []
@@ -144,7 +148,7 @@ spec:
               - op: add
                 path: /rules/-
                 value:
-                  apiGroups: ["{{ "{{" }} element.name {{ "}}" }}"]
+                  apiGroups: ["{{ "{{" }} split(element.groupVersion, '/')[0] {{ "}}" }}"]
                   resources: {{ "{{" }} groupResources {{ "}}" }}
                   verbs: [get, list, watch]
 {{- end }}

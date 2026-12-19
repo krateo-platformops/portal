@@ -21,9 +21,17 @@ metadata:
 spec:
   {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
   widgetData:
+    {{- /* The Blueprint Builder's cards sit two to a row from the medium width up (one card is a short block, and a full-width one leaves its middle empty). */}}
     grid:
       gutter: 12
+      {{- if eq $key "blueprint" }}
+      column: 2
+      xs: 1
+      sm: 1
+      md: 2
+      {{- else }}
       column: 1
+      {{- end }}
     split: false
     pagination:
       pageSize: 8
@@ -33,9 +41,16 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
       subPrimaryText: '{meta}'
+      subPrimaryTextKeyField: metaKey
+      subPrimaryTextParamsField: metaParams
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       description: '{description}'
+      descriptionKeyField: descKey
+      descriptionParamsField: descParams
       navigateTo: '{href}'
       {{- if eq $part "drafts" }}
       rowActionsDisplay: buttons
@@ -50,6 +65,7 @@ spec:
           icon: fa-trash
       {{- else }}
       cardCta: '{cta}'
+      cardCtaKeyField: ctaKey
       {{- end }}
       {{- /* The state's colour, sent with the row (builders.stateColors). */}}
       color:
@@ -73,11 +89,15 @@ spec:
           {{- /* The same words as list.my-drafts (see there for why the draft is not named yet). */}}
           confirmation:
             title: Discard this draft?
-            titleKey: app.builders.drafts.discard-confirm-title
+            titleKey: app.builders.drafts.discard-confirm-title-named
+            titleParams:
+              name: "${name}"
             message: The draft and the files saved in it are deleted. This cannot be undone.
             messageKey: app.builders.drafts.discard-confirm-message
             okLabel: Discard
             okLabelKey: app.builders.drafts.discard
+            typeToConfirm:
+              value: "${name}"
           payloadToOverride:
             - name: metadata.name
               value: '${ .json.recordName }'

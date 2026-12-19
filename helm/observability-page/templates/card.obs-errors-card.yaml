@@ -23,26 +23,32 @@ spec:
     title: Recurring errors
     titleVariant: eyebrow
     variant: outlined
-    extraRefId: obs-tel-view-chips
+    extraRefId: obs-tel-view
     allowedResources:
+    - alerts
+    - segmenteds
     - listies
     - flexes
     - tables
     - paragraphs
+    - results
     items:
     - resourceRefId: obs-error-log-list
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ if .view == "table" then "Error & warning stream" else "Recurring errors" end }'
+  {{/* Nothing was counted when the read failed: no filter chips (above) and no Summary | Full list switch, there is nothing to filter or switch. */}}
+  - forPath: extraRefId
+    expression: '${ if .failed then "" else "obs-tel-view" end }'
+  - forPath: titleKey
+    expression: '${ if .view == "table" then "app.observability.errors-card.title-stream" else "app.observability.errors-card.title-recurring" end }'
   - forPath: items
-    expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
+    expression: '${ if .view == "table" then [ { resourceRefId: "obs-svc-filter-note" }, { resourceRefId: "obs-limit-group" }, { resourceRefId: "obs-log-stream" } ] elif .failed then [ { resourceRefId: "obs-telemetry-unavailable" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-tel-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-telemetry" else "obs-state-actions-empty" end) } ] else [ { resourceRefId: "obs-error-log-list" } ] end }'
   resourcesRefs:
     items:
-    - id: obs-tel-view-chips
+    - id: obs-tel-view
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-tel-view-chips
+      name: obs-tel-view
       namespace: {{ $.Values.namespace }}
-      resource: listies
+      resource: segmenteds
       verb: GET
     - id: obs-error-log-list
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -73,4 +79,22 @@ spec:
       name: obs-log-stream
       namespace: {{ $.Values.namespace }}
       resource: tables
+      verb: GET
+    - id: obs-telemetry-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-telemetry-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: obs-state-actions-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-empty
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: obs-state-actions-search-telemetry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-search-telemetry
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

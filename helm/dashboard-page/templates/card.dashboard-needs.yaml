@@ -334,5 +334,9 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ .needs.bySource // [] }'
+  - forPath: colorMap
+    expression: '${ ([ (.needs.bySource // [])[] | .source ]) as $present | { Incidents: "red", Alerts: "orange", Agents: "violet", "Platform review": "cyan", Compositions: "magenta", Clusters: "slate" } | with_entries(select(.key as $k | $present | index($k))) }'
+  - forPath: legendLabels
+    expression: '${ ([ (.needs.bySource // [])[] | .source ]) as $present | [ { value: "Incidents", source: "incidents" }, { value: "Alerts", source: "alerts" }, { value: "Agents", source: "agents" }, { value: "Platform review", source: "reviews" }, { value: "Compositions", source: "compositions" }, { value: "Clusters", source: "clusters" } ] | map(select(.value as $v | $present | index($v))) | map({ value: .value, label: .value, labelKey: "app.dashboard.needs.section", labelParams: { source: .source } }) }'
   resourcesRefs:
     items: []

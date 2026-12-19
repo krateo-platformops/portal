@@ -250,7 +250,7 @@ def check_widgets():
     ex = {'range': '3d', 'kind': 'Agent', 'q': 'a b', 'group': 'all', 'from': '1', 'to': '2'}
     chips = resolve(responses([row('a')]), ex)['rangeChips']
     expect(f, 'a range chip keeps the filters and the tab, and drops a picked range', [(c['label'], c['active'], c['route']) for c in chips if c['label'] in ('1h', '3d')],
-           [('1h', False, '/agents?kind=Agent&q=a%20b&group=all&tab=Token+usage&range=1h'), ('3d', True, '/agents?kind=Agent&q=a%20b&group=all&tab=Token+usage&range=3d')])
+           [('1h', False, '/agents?kind=Agent&q=a%20b&group=all&tab=spend&range=1h'), ('3d', True, '/agents?kind=Agent&q=a%20b&group=all&tab=spend&range=3d')])
     return f
 
 
@@ -347,8 +347,9 @@ def check_call_identity_text():
 # agent's HTTP client span (ServiceName = the agent), the gateway's own span, and the gateway's access row, which carries
 # the gateway span's ids.
 BASE = 1700000000
-# 26.8-alpine, the multi-arch index digest. CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
-CLICKHOUSE_IMAGE = 'clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
+# 26.8-alpine, the multi-arch index digest, through Google's Docker Hub mirror (shared runners get 429 from Docker Hub).
+# CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
+CLICKHOUSE_IMAGE = 'mirror.gcr.io/clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
 TABLES = (
     "CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, ServiceName String, "
     "LogAttributes Map(String, String)) ENGINE = Memory;\n"

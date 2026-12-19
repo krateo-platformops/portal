@@ -1,0 +1,43 @@
+{{/* The conditions as a checklist (BPD-1, approved board): the ones that need attention first, each with the
+     platform's own message and the next step; the rest as one collapsed line ("Show the 9 conditions"). Both
+     are mounted only when they have something to say. Same blueprint-detail read as the rest of the page. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-conditions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Conditions
+    titleKey: app.blueprints.detail.conditions-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+      - collapses
+    items:
+      - resourceRefId: listy-blueprint-detail-conditions-attention
+      - resourceRefId: collapse-blueprint-detail-conditions-rest
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.conditionsView.attentionCount // 0) > 0 then [ { resourceRefId: "listy-blueprint-detail-conditions-attention" } ] else [] end) + (if (.conditionsView.restCount // 0) > 0 then [ { resourceRefId: "collapse-blueprint-detail-conditions-rest" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: listy-blueprint-detail-conditions-attention
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-conditions-attention
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: collapse-blueprint-detail-conditions-rest
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-conditions-rest
+        namespace: {{ $.Values.namespace }}
+        resource: collapses
+        verb: GET

@@ -11,6 +11,9 @@ the key is silent: the entry renders, in English, for everyone. So, over every r
     would resolve into a label and unhide a route that was meant to be hidden);
   - the key follows the catalog's scheme `app.<area>.<component>.<purpose>` (lowercase, kebab inside a segment);
   - THE SAME FOR THE GROUP HEADING: `krateo.io/nav-group` pairs with `krateo.io/nav-group-key`, held to the same rules;
+  - THE GROUP IS IN THE STATED ORDER: every `nav-group` a shipped root names is in the portal chart's `nav.groupOrder`
+    (helm/portal/values.yaml). A group not listed there still draws, but after the listed ones, in no declared place: a
+    new page with a new (or misspelt, or renamed) group would land at the bottom of the sidebar unnoticed;
   - the key has an entry in the frontend catalog, English AND Italian, and the English entry IS the `nav-label`, so
     the literal the sidebar falls back to and the text the catalog says cannot drift apart or point at another text.
 
@@ -97,6 +100,25 @@ def check(docs, en, it):
     return found
 
 
+def check_group_order(docs, order):
+    """The findings for a page root whose `nav-group` is not in the stated group order."""
+    found = []
+    for doc in docs:
+        meta = doc.get('metadata') or {}
+        group = (meta.get('annotations') or {}).get(GROUP)
+        if group and group not in order:
+            found.append(f"{doc.get('kind')} {meta.get('namespace', '?')}/{meta.get('name')}: {GROUP} {group!r} is not in nav.groupOrder {order}: "
+                         'add it there, at the place the sidebar should draw it')
+    return found
+
+
+def shipped_group_order():
+    """`nav.groupOrder` as helm/portal/values.yaml ships it."""
+    import yaml
+    with open(os.path.join(HERE, '..', 'helm', 'portal', 'values.yaml'), encoding='utf-8') as fh:
+        return (yaml.safe_load(fh).get('nav') or {}).get('groupOrder') or []
+
+
 def load(catalog):
     """(en, it): from the directory `catalog`, else the frontend's main."""
     out = []
@@ -143,6 +165,15 @@ def main():
             findings.append(f'control "{name}": {got} finding(s), expected {want}')
     if len(check([root], sample_en, {})) != 1:
         findings.append('control "a key with no Italian entry" was not caught')
+    order = shipped_group_order()
+    findings += check_group_order(docs, order)
+    in_order = {**group, 'metadata': {**group['metadata'], 'annotations': {GROUP: 'Support'}}}
+    for name, doc, want in (('a group in the order', in_order, 0), ('a group the order lacks', {**in_order, 'metadata': {**in_order['metadata'], 'annotations': {GROUP: 'Platform'}}}, 1)):
+        got = len(check_group_order([doc], ['Operations', 'Support']))
+        if got != want:
+            findings.append(f'control "{name}": {got} finding(s), expected {want}')
+    if not order:
+        findings.append('nav.groupOrder is empty in helm/portal/values.yaml: the lint is looking at nothing')
     labelled = [d for d in docs if LABEL in ((d.get('metadata') or {}).get('annotations') or {})]
     grouped = [d for d in docs if GROUP in ((d.get('metadata') or {}).get('annotations') or {})]
     if not grouped:

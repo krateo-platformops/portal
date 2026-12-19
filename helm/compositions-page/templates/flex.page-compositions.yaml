@@ -5,12 +5,14 @@
        - the scope (My workloads, Platform, Everything) and, on the same row, the search; the kind
          or search the page is narrowed to, as removable chips;
        - with no composition in the scope, one explained empty state (result.compositions-empty-state)
-         in place of everything below the scope: five zero figures and two empty charts say nothing;
-       - the five figures: NotReady, Degraded, Drift, Paused, Ready;
-       - a warning under them, only while the cluster filter names a cluster that is Down;
-       - one row: the compositions on the left two thirds (the state chips, Needs attention by
-         default, then one card per composition, or with ?view=table the server-paged table), the
-         charts on the right third (by state, by kind, needing attention longest).
+         in place of everything below the scope: empty lists and charts say nothing;
+       - how many compositions match the filters, only while one is applied;
+       - a warning, only while the cluster filter names a cluster that is Down;
+       - one row: the compositions on the left two thirds (the state chips, which carry the counts and
+         are the one state control, Needs attention by default, then one card per composition, or with
+         ?view=table the server-paged table), the charts on the right third (by kind, needing attention
+         longest). The five stat tiles and the by-state donut were a second and third control for the
+         state chips' one fact (CMP-3).
 
      #68: this page-root is tenant-readable — a namespace-scoped tenant must see the Compositions
      menu item and its OWN Krateos, so it may never move to an admin-only namespace (#261). Every
@@ -33,16 +35,17 @@ metadata:
     "krateo.io/nav-label-key": "app.compositions.header.title"
     "krateo.io/nav-order": "2"
     "krateo.io/nav-path": "/compositions"
-    "krateo.io/filter-keys": "projects,namespace,scope,status,kind,cluster,q,view"
+    "krateo.io/filter-keys": "projects,namespace,scope,status,kind,cluster,q,view,pick,sort,order"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
   widgetData:
     allowedResources:
     - alerts
+    - paragraphs
     - pageheaders
     - flexes
     - listies
@@ -53,13 +56,12 @@ spec:
     items:
     - resourceRefId: compositions-page-header
     - resourceRefId: compositions-toolbar
-    - resourceRefId: compositions-stats
     - resourceRefId: compositions-main
   {{/* A link that narrows the page by kind or search (Observability's by-kind rows, this page's
        By kind chart) gets its removable chips under the scope; nothing else does. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then [ { resourceRefId: "compositions-empty-state" } ] else [ { resourceRefId: "compositions-stats" } ] + (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
+    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.filteredAny // false) and ((.failed // false) | not) and ((.counts.all // 0) > 0) and ((.matched // 0) != (.counts.all // 0))) then [ { resourceRefId: "compositions-filter-count" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then [ { resourceRefId: "compositions-empty-state" }, { resourceRefId: "compositions-empty-actions" } ] else (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
   resourcesRefs:
     items:
     - id: compositions-page-header
@@ -74,6 +76,12 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET
+    - id: compositions-filter-count
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-filter-count
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: compositions-active-filters
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: compositions-active-filters
@@ -86,17 +94,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET
+    - id: compositions-empty-actions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-empty-actions
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: compositions-empty-state
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: compositions-empty-state
       namespace: {{ $.Values.namespace }}
       resource: results
-      verb: GET
-    - id: compositions-stats
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: compositions-stats
-      namespace: {{ $.Values.namespace }}
-      resource: listies
       verb: GET
     - id: compositions-main
       apiVersion: widgets.templates.krateo.io/v1beta1

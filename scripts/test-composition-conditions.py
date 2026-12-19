@@ -7,7 +7,7 @@ ReconcilePaused, which read as broken. Approved mockup: https://claude.ai/artifa
 list-composition-detail-conditions (row `tone`), paragraph composition-detail-paused (the note) and
 card-composition-detail-health (whether the note leads the card) over:
 
-  paused (krateo-057 acme-feedback-controller)   both rows `paused`; the note says since when
+  paused (the demo cluster acme-feedback-controller)   both rows `paused`; the note says since when
   healthy                                         Available / ReconcileSuccess -> healthy
   converging                                      Ready=False Creating (core-provider policy run C4) -> converging, never failed
   failing                                         Synced=False ReconcileError, Workload=False -> failed
@@ -79,7 +79,10 @@ ROWS = [
     # chart renders and leaves the running release as it is. Both Unknown: gray, never red.
     ('grant not settled', [c('Ready', 'Unknown', 'GrantNotSettled', message='the grant has been pending for 6m'),
                            c('ChartRenderable', 'Unknown', 'GrantNotSettled'), c('Synced', 'True', 'ReconcileSuccess')],
-     ['unknown', 'unknown', 'healthy']),
+     ['unknown', 'healthy', 'unknown']),
+    # DET-3: the three that matter lead (Ready, Synced, Workload), the rest follow in their own order.
+    ('three that matter lead', [c('Zeta', 'True', 'Fine'), c('Workload', 'False', 'Unhealthy'), c('Synced', 'True', 'ReconcileSuccess'), c('Ready', 'True', 'Available'), c('Alpha', 'True', 'Fine')],
+     ['healthy', 'healthy', 'failed', 'healthy', 'healthy']),
 ]
 
 
@@ -103,7 +106,9 @@ def main():
     for label, conds, want in ROWS:
         got = jq(rows_prog, {'conditions': conds})
         check(f'{label}: tones', [r['tone'] for r in got], want)
-        check(f'{label}: True/False kept', [r['status'] for r in got], [x['status'] for x in conds])
+        if label == 'three that matter lead':
+            check(f'{label}: order', [r['type'] for r in got], ['Ready', 'Synced', 'Workload', 'Zeta', 'Alpha'])
+        check(f'{label}: True/False kept', sorted(r['status'] for r in got), sorted(x['status'] for x in conds))
 
     detail = lambda conds, paused: {'detail': {'metadata': {'annotations': {'krateo.io/paused': 'true'} if paused else {}},
                                                'status': {'conditions': conds}}}

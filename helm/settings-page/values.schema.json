@@ -10,15 +10,85 @@
       "title": "editorGroups",
       "type": "array"
     },
+    "marketplace": {
+      "type": "object",
+      "description": "The Marketplace settings tab. These must equal the portal chart's marketplace.* (scripts/test-settings-registries.py checks it). No schema default.",
+      "properties": {
+        "indexConfigMapName": {
+          "type": "string",
+          "description": "The ConfigMap the registry fetcher writes."
+        },
+        "builtinConfigMapName": {
+          "type": "string",
+          "description": "The installer's catalog ConfigMap the built-in registry's counts come from."
+        },
+        "listedAnnotation": {
+          "type": "string",
+          "description": "The chart annotation that makes the Marketplace list a chart when its value is listedValue."
+        },
+        "builtinRegistry": {
+          "type": "object",
+          "description": "The built-in registry the installer sets, shown as the first row.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Name shown for the built-in registry."
+            },
+            "url": {
+              "type": "string",
+              "description": "Its address, shown in the list."
+            }
+          }
+        },
+        "credentialsListConfigMapName": {
+          "type": "string",
+          "description": "The ConfigMap the fetcher writes with the names of the credential Secrets (the portal chart's marketplace.registries.credentialsListConfigMapName)."
+        },
+        "listedValue": {
+          "type": "string",
+          "description": "The value of listedAnnotation that makes the Marketplace list a chart."
+        }
+      }
+    },
     "namespace": {
       "default": "krateo-settings",
-      "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for \u2014 a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows them and the page body 403s on a deep link. The release itself stays wherever the composition is created; only the page objects live here.",
+      "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for — a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows them and the page body 403s on a deep link. The release itself stays wherever the composition is created; only the page objects live here.",
       "minLength": 1,
       "title": "namespace",
       "type": "string"
     },
+    "groups": {
+      "title": "groups",
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The group names the Settings pages compare with and write, each role a LIST of names (an install can carry the bare name and the full path at once while it moves from one to the other), as the identity provider's `groups` claim spells them: `admins` (the groups bound to cluster-admin: the Users form's Administrator choice, and the admin confirmation) and `devs` (the Developer choice). They MUST equal the portal chart's groups.admins and groups.devs. The Users forms write the whole list of the chosen role into the user's groups. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "admins": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "admins",
+          "description": "The groups bound to cluster-admin."
+        },
+        "devs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": "devs",
+          "description": "The Developer choice's groups."
+        }
+      }
+    },
     "readerGroups": {
-      "description": "Groups granted read of these pages in `namespace`. A group listed here sees /settings in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default \u2014 keeping it out is the point of the split (#261). No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
+      "description": "Groups granted read of these pages in `namespace`. A group listed here sees /settings in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261). No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
       "items": {
         "type": "string"
       },

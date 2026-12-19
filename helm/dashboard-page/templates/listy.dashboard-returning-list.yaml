@@ -29,6 +29,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | { name: .name, kind: .kind, route: .route, color: .status.color, label: .status.label, labelKey: .status.key, labelParams: (.status.params // {}), when: (if (.ts // "") == "" then "" else "{ago:" + .ts + "}" end) } ] }'
+    expression: '${ [ (.rows // [])[] | { name: .name, kind: .kind, route: .route, color: .status.color, label: .status.label, labelKey: .status.key, labelParams: (.status.params // {}), when: (if (.ts // "") == "" then "" else "{moment:" + .ts + "}" end) } ] }'
   resourcesRefs:
     items: []

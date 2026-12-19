@@ -1,0 +1,32 @@
+{{/* The update actions of the Versions card (BPD-2): Update to <latest> and Preview the impact, side by side. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-update-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, to]
+  widgetData:
+    allowedResources:
+      - buttons
+    vertical: false
+    gap: small
+    items:
+      - resourceRefId: blueprint-detail-update-latest
+      - resourceRefId: blueprint-detail-update-preview
+  resourcesRefs:
+    items:
+      - id: blueprint-detail-update-latest
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-update-latest
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: blueprint-detail-update-preview
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-update-preview
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

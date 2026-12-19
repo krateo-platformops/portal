@@ -1,15 +1,162 @@
 {
   "emitted": {
-    "PageHeader/agent-detail-page-header tags": [
-      "app.agents.journey.awaiting"
+    "Button/agent-detail-delete actions.rest[0].confirmation": [
+      "app.agents.action.delete-delegated",
+      "app.agents.action.delete-message",
+      "app.agents.action.delete-ok",
+      "app.agents.action.delete-title"
+    ],
+    "Descriptions/agents-server-detail-facts items": [
+      "app.agents.server.description",
+      "app.agents.server.details",
+      "app.agents.server.endpoint",
+      "app.agents.server.protocol",
+      "app.agents.server.state",
+      "app.agents.server.timeout"
+    ],
+    "RESTAction/agent-detail": [
+      "app.agents.card.tag-ready",
+      "app.agents.journey.awaiting",
+      "app.agents.status.accepted-unknown",
+      "app.agents.status.not-accepted",
+      "app.agents.status.not-ready",
+      "app.agents.status.ready-unknown"
+    ],
+    "RESTAction/agent-formdef": [
+      "app.agents.field.approvals-description",
+      "app.agents.field.approvals-title",
+      "app.agents.field.delegates-description",
+      "app.agents.field.delegates-title",
+      "app.agents.field.description-description",
+      "app.agents.field.description-title",
+      "app.agents.field.model-description",
+      "app.agents.field.model-title",
+      "app.agents.field.name-description",
+      "app.agents.field.name-title",
+      "app.agents.field.namespace-description",
+      "app.agents.field.namespace-title",
+      "app.agents.field.runtime-title",
+      "app.agents.field.system-message-description",
+      "app.agents.field.system-message-title",
+      "app.agents.field.tools-description",
+      "app.agents.field.tools-title"
+    ],
+    "RESTAction/agents-list": [
+      "app.agents.card.delegation",
+      "app.agents.card.kind-orchestrator",
+      "app.agents.card.kind-orchestrator-bench",
+      "app.agents.card.kind-server",
+      "app.agents.card.kind-specialist",
+      "app.agents.card.kind-specialist-bench",
+      "app.agents.card.no-description",
+      "app.agents.card.owner",
+      "app.agents.card.server-discovered",
+      "app.agents.card.server-foot",
+      "app.agents.card.server-foot-owner",
+      "app.agents.card.server-foot-reason",
+      "app.agents.card.server-foot-reason-none",
+      "app.agents.card.server-no-message",
+      "app.agents.card.tag-accepted",
+      "app.agents.card.tag-awaiting",
+      "app.agents.card.tag-not-accepted",
+      "app.agents.card.tag-not-registered",
+      "app.agents.card.tag-ready",
+      "app.agents.card.tag-registered",
+      "app.agents.chip.all",
+      "app.agents.chip.awaiting",
+      "app.agents.chip.full-list",
+      "app.agents.chip.needs-attention",
+      "app.agents.chip.orchestrators",
+      "app.agents.chip.ready",
+      "app.agents.chip.ready-reachable",
+      "app.agents.chip.specialists",
+      "app.agents.chip.summary",
+      "app.agents.gateway.foot",
+      "app.agents.pattern.bench",
+      "app.agents.pattern.orchestrators",
+      "app.agents.pattern.specialists",
+      "app.agents.stat.agents",
+      "app.agents.stat.agents-detail",
+      "app.agents.stat.attention-detail",
+      "app.agents.stat.awaiting-detail",
+      "app.agents.stat.cannot-be-called",
+      "app.agents.stat.cannot-be-called-detail",
+      "app.agents.stat.not-checked",
+      "app.agents.stat.ready-detail",
+      "app.agents.stat.ready-detail-unchecked",
+      "app.agents.stat.unread",
+      "app.agents.status.accepted-unknown",
+      "app.agents.status.not-accepted",
+      "app.agents.status.not-ready",
+      "app.agents.status.ready-unknown"
+    ],
+    "RESTAction/agents-policies": [
+      "app.agents.policy-chip.all",
+      "app.agents.policy-chip.healthy",
+      "app.agents.policy-chip.not-attached",
+      "app.agents.policy-chip.not-healthy",
+      "app.agents.policy-stat.healthy",
+      "app.agents.policy-stat.healthy-detail",
+      "app.agents.policy-stat.not-attached",
+      "app.agents.policy-stat.not-attached-detail",
+      "app.agents.policy-stat.not-healthy",
+      "app.agents.policy-stat.not-healthy-detail",
+      "app.agents.policy-stat.policies",
+      "app.agents.policy-stat.policies-detail",
+      "app.agents.policy-stat.unread"
+    ],
+    "RESTAction/agents-servers": [
+      "app.agents.chip.full-list",
+      "app.agents.chip.summary",
+      "app.agents.server-card.accepted",
+      "app.agents.server-card.foot-bound",
+      "app.agents.server-card.foot-unbound",
+      "app.agents.server-card.foot-unreadable",
+      "app.agents.server-card.no-accepted",
+      "app.agents.server-card.timeout",
+      "app.agents.server-card.transport",
+      "app.agents.server-chip.accepted",
+      "app.agents.server-chip.advisories",
+      "app.agents.server-chip.all",
+      "app.agents.server-chip.healthy",
+      "app.agents.server-chip.needs-attention",
+      "app.agents.server-chip.not-accepted",
+      "app.agents.server-stat.accepted",
+      "app.agents.server-stat.accepted-detail",
+      "app.agents.server-stat.advisories",
+      "app.agents.server-stat.advisories-detail",
+      "app.agents.server-stat.agents-unreadable",
+      "app.agents.server-stat.bound",
+      "app.agents.server-stat.in-use",
+      "app.agents.server-stat.not-accepted",
+      "app.agents.server-stat.not-accepted-detail",
+      "app.agents.server-stat.tool-servers",
+      "app.agents.server-stat.tools-discovered",
+      "app.agents.server-stat.unread"
+    ],
+    "RESTAction/agents-topology": [
+      "app.agents.topology-note.base",
+      "app.agents.topology-note.bench",
+      "app.agents.topology-note.cannot-draw",
+      "app.agents.topology-note.gateways-unread",
+      "app.agents.topology-note.no-gateway",
+      "app.agents.topology-note.not-drawn",
+      "app.agents.topology-note.reachability-unknown",
+      "app.agents.topology-note.reads-failed",
+      "app.agents.topology-note.smaller-servers",
+      "app.agents.topology-note.unrouted"
     ],
     "Steps/agent-detail-journey items": [
       "app.agents.journey.created",
       "app.agents.journey.created-detail",
+      "app.agents.journey.created-detail-by",
       "app.agents.journey.reachable",
       "app.agents.journey.reachable-pending",
       "app.agents.journey.registered",
       "app.agents.journey.registered-waiting"
+    ],
+    "Table/agents-list dataSource": [
+      "app.agents.gateway.gap"
     ]
   },
   "fields": {
@@ -27,11 +174,36 @@
       "description": "app.agents.policy-create.alert-body",
       "title": "app.agents.policy-create.alert-title"
     },
+    "Alert/agents-read-failed": {
+      "description": "app.agents.read-failed.text",
+      "title": "app.agents.read-failed.title"
+    },
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
     },
     "Button/agent-detail-copy-request": {
       "label": "app.agents.journey.copy-request"
+    },
+    "Button/agent-detail-delete": {
+      "actions.rest[0].successMessage": "app.agents.action.deleted",
+      "disabledReason": [
+        "app.agents.action.delete-denied"
+      ],
+      "label": "app.agents.action.delete"
+    },
+    "Button/agent-detail-duplicate": {
+      "disabledReason": [
+        "app.agents.action.duplicate-denied"
+      ],
+      "label": "app.agents.action.duplicate"
+    },
+    "Button/agent-detail-edit": {
+      "actions.openDrawer[0].title": "app.agents.action.edit-drawer-title",
+      "disabledReason": [
+        "app.agents.action.edit-byo",
+        "app.agents.action.edit-denied"
+      ],
+      "label": "app.agents.action.edit"
     },
     "Button/agents-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
@@ -44,6 +216,10 @@
     },
     "Button/agents-policy-new-header": {
       "label": "app.agents.action.add-policy"
+    },
+    "Button/agents-topology-help": {
+      "actions.openDrawer[0].title": "app.agents.topology.help-title",
+      "label": "app.agents.topology.help"
     },
     "Card/agent-create-form-card": {
       "title": "app.agents.create.form-card-title"
@@ -134,6 +310,9 @@
     "Collapse/agent-detail-registration-technical": {
       "items[0].label": "app.agents.detail.technical-details"
     },
+    "Dropdown/agent-detail-more": {
+      "ariaLabel": "app.agents.action.more-aria"
+    },
     "Flex/agents-filter-bar": {
       "ariaLabel": "app.agents.filter-bar.aria"
     },
@@ -149,6 +328,12 @@
       "fieldInputs[2].placeholder": "app.agents.create.system-message-placeholder",
       "notice": "app.agents.create.form-card-hint"
     },
+    "Form/agent-edit": {
+      "actions.rest[0].successMessage": "app.agents.action.edit-saved",
+      "buttonConfig.primary.label": "app.agents.action.edit-save",
+      "fieldInputs[0].placeholder": "app.agents.create.description-placeholder",
+      "fieldInputs[1].placeholder": "app.agents.create.system-message-placeholder"
+    },
     "Form/agents-policy-create": {
       "actions.rest[0].errorMessage": "app.agents.policy-create.error",
       "actions.rest[0].successMessage": "app.agents.policy-create.success",
@@ -162,11 +347,19 @@
     "Input/agents-search": {
       "placeholder": "app.agents.search.placeholder"
     },
+    "Listy/agents-cards": {
+      "itemTemplate.cardCta": "app.agents.card.open"
+    },
+    "Listy/agents-servers-cards": {
+      "actions.openDrawer[0].title": "app.agents.server.drawer-title",
+      "itemTemplate.rowActions[0].label": "app.agents.server.details-action"
+    },
     "PageHeader/agent-create-page-header": {
       "subtitle": "app.agents.create.intro",
       "title": "app.agents.create.title"
     },
     "PageHeader/agents-page-header": {
+      "subtitle": "app.agents.header.subtitle",
       "title": "app.agents.header.title"
     },
     "PageHeader/agents-policies-page-header": {
@@ -179,11 +372,42 @@
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"
     },
+    "Paragraph/agents-empty": {
+      "text": [
+        "app.agents.empty.failed",
+        "app.agents.empty.filters",
+        "app.agents.empty.group-all",
+        "app.agents.empty.group-attention",
+        "app.agents.empty.group-orchestrators",
+        "app.agents.empty.group-ready",
+        "app.agents.empty.group-specialists",
+        "app.agents.empty.none",
+        "app.agents.empty.search",
+        "app.agents.empty.table-agents-only"
+      ]
+    },
     "Paragraph/agents-flow-subtitle": {
       "text": "app.agents.flow.subtitle"
     },
     "Paragraph/agents-flow-title": {
       "text": "app.agents.flow.title"
+    },
+    "Paragraph/agents-more": {
+      "text": [
+        "app.agents.more.agents",
+        "app.agents.more.all"
+      ]
+    },
+    "Paragraph/agents-policies-standalone": {
+      "text": "app.agents.policies.standalone"
+    },
+    "Paragraph/agents-server-detail-fix": {
+      "text": [
+        "app.agents.server-fix.external",
+        "app.agents.server-fix.no-route",
+        "app.agents.server-fix.none",
+        "app.agents.server-fix.refused"
+      ]
     },
     "Paragraph/agents-servers-bindings-detail-title": {
       "text": "app.agents.servers.bindings-detail-title"
@@ -207,6 +431,11 @@
     },
     "Paragraph/agents-topology-title": {
       "text": "app.agents.topology.heading"
+    },
+    "PieChart/agents-health": {
+      "legendLabels[0].label": "app.agents.health.healthy",
+      "legendLabels[1].label": "app.agents.health.awaiting",
+      "legendLabels[2].label": "app.agents.health.attention"
     },
     "Select/agents-kind": {
       "label": "app.agents.filter.kind-label",
@@ -251,15 +480,42 @@
       "columns[4].title": "app.agents.column.endpoint",
       "columns[5].title": "app.agents.column.route"
     },
+    "Table/agents-list": {
+      "columns[0].title": "app.agents.column.agent",
+      "columns[10].title": "app.agents.list-column.at-gateway",
+      "columns[11].title": "app.agents.column.status",
+      "columns[1].title": "app.agents.list-column.pattern",
+      "columns[2].title": "app.agents.column.what-for",
+      "columns[3].title": "app.agents.list-column.model",
+      "columns[4].title": "app.agents.list-column.runtime",
+      "columns[5].title": "app.agents.column.tools",
+      "columns[6].title": "app.agents.list-column.servers",
+      "columns[7].title": "app.agents.list-column.delegates",
+      "columns[8].title": "app.agents.list-column.needs-approval",
+      "columns[9].title": "app.agents.list-column.owner"
+    },
+    "Table/agents-server-detail-consumers": {
+      "columns[0].title": "app.agents.column.agent",
+      "columns[1].title": "app.agents.server.column-may-call",
+      "columns[2].title": "app.agents.server.column-needs-approval",
+      "emptyText": "app.agents.server.no-consumers"
+    },
+    "Table/agents-server-detail-tools": {
+      "columns[0].title": "app.agents.server.column-tool",
+      "columns[1].title": "app.agents.server.column-what",
+      "columns[2].title": "app.agents.server.column-used-by",
+      "emptyText": "app.agents.server.no-tools"
+    },
     "Table/agents-servers-bindings": {
       "columns[0].title": "app.agents.column.tool-server",
       "columns[1].title": "app.agents.column.agent",
       "columns[2].title": "app.agents.column.bound",
       "columns[3].title": "app.agents.column.currently-served",
-      "columns[4].title": "app.agents.column.hitl",
+      "columns[4].title": "app.agents.column.needs-approval",
       "columns[5].title": "app.agents.column.tools"
     },
     "Table/agents-servers-list": {
+      "actions.openDrawer[0].title": "app.agents.server.drawer-title",
       "columns[0].title": "app.agents.column.tool-server",
       "columns[1].title": "app.agents.column.endpoint",
       "columns[2].title": "app.agents.column.protocol",
@@ -267,15 +523,15 @@
       "columns[4].title": "app.agents.column.discovered",
       "columns[5].title": "app.agents.column.in-use",
       "columns[6].title": "app.agents.column.agents",
-      "columns[7].title": "app.agents.column.status"
+      "columns[7].title": "app.agents.column.status",
+      "rowActions[0].label": "app.agents.server.details-action"
     },
     "Tabs/agents-main": {
-      "items[0].label": "app.agents.tab.overview",
-      "items[1].label": "app.agents.tab.topology",
-      "items[2].label": "app.agents.tab.tool-servers",
-      "items[3].label": "app.agents.tab.policies",
-      "items[4].label": "app.agents.tab.token-usage",
-      "items[5].label": "app.agents.tab.request-flow"
+      "items[0].label": "app.agents.tab.agents",
+      "items[1].label": "app.agents.tab.tool-servers",
+      "items[2].label": "app.agents.tab.policies",
+      "items[3].label": "app.agents.tab.topology",
+      "items[4].label": "app.agents.tab.spend"
     }
   },
   "keyPrefix": "app.agents."

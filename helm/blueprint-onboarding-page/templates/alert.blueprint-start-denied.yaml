@@ -1,0 +1,19 @@
+{{/* Start state, the read was refused (403): the title and what to do, no Retry (trying again cannot change a refusal). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-denied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: You can't list the installed blueprints
+    titleKey: app.blueprint-onboarding.start.denied-title
+    description: Ask an administrator for access.
+    descriptionKey: app.blueprint-onboarding.start.denied-detail
+  resourcesRefs:
+    items: []

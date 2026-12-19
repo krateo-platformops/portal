@@ -1,0 +1,32 @@
+{{- if include "accessrequests.agentClients" $ }}
+{{/* ACCESS REQUESTS COUNTS: how many requests wait for a decision on each tab, for the tab titles ("People (3)", "Agent clients (1)"), read as the CALLER.
+
+     The People list is read exactly as restaction.access-requests reads it, NOT continueOnError, so a person who may not look is not told "0". The Agent clients
+     list is `continueOnError`: where that kind is not served or not readable, the People count must still draw, and the Agent clients count is then 0 (the tab itself
+     shows its own failed state). A People request is waiting when it is Pending or Approved and awaiting the prior-trial choice; a client when its decision AND
+     its phase are Pending, as restaction.agent-client-requests counts them. Counts only: no row, no name leaves this read. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests-counts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/accessrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+  - name: clients
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/agentclientrequests
+    verb: GET
+    continueOnError: true
+    headers:
+    - 'Accept: application/json'
+  filter: |
+    {{- include "accessrequests.rowDefs" $ | nindent 4 }}
+    { peopleWaiting: ([ (.requests.items // [])[] | row | select(.decision == "Pending" or .awaitingChoice) ] | length),
+      clientsWaiting: ([ ((.clients | if type == "object" then .items else null end) // [])[] | select(((.spec.decision | s) | if . == "" then "Pending" else . end) == "Pending" and ((.status.phase | s) == "Pending")) ] | length) }
+{{- end }}

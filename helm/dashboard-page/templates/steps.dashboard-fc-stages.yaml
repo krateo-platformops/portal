@@ -13,7 +13,7 @@ spec:
     name: dashboard-guide
     namespace: {{ $.Values.namespace }}
   widgetData:
-    orientation: vertical
+    orientation: horizontal
     size: small
     items: []
   widgetDataTemplate:

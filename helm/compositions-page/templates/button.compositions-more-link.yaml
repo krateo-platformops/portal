@@ -1,0 +1,31 @@
+{{/* "Open the Full list": the link beside "48 of N shown", to the same filters as a table, which pages through every one (CMP-3). The address is the active state
+     chip's own route (compositions-list builds it, keeping scope, kind, search and projects) with the table view set; with no single chip active, the
+     Full list of the page's address as it is. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-more-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: Open the Full list
+    labelKey: app.compositions.more.open-full-list
+    type: link
+    size: small
+    clickActionId: open-full-list
+    actions:
+      navigate:
+        - id: open-full-list
+          type: navigate
+          path: /compositions?view=table
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ ([ (.stateChips // [])[] | select(.active) | .route ][0] // "/compositions") as $r | { navigate: [ { id: "open-full-list", type: "navigate", path: (if ($r | test("[?&]view=table")) then $r elif ($r | contains("?")) then $r + "&view=table" else $r + "?view=table" end) } ] } }'
+  resourcesRefs:
+    items: []
