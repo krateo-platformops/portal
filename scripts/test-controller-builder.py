@@ -398,7 +398,8 @@ ALIGNED = [
      {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)',
       'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none',
       'titleKey': 'the Blueprint Builder\'s heading is keyed (request 59); the other builders\' are not yet'}),
-    ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts', {}),
+    ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts',
+     {'grid': 'the Blueprint Builder\'s cards sit two to a row from the medium width up (no useless empty space); the Controller Builder keeps one column'}),
     ('Table', 'blueprint-builder-table', 'controller-builder-table',
      {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
     ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header', {}),
@@ -423,6 +424,9 @@ def check_mirrors_the_blueprint_builder():
         if 'bands' in allowed:
             # Only what both share: a Row, aligned to the top. Everything else is the layout, which differs on purpose.
             sa, sb = ({'widgetData': {'alignment': s_['widgetData'].get('alignment')}} for s_ in (sa, sb))
+        if 'grid' in allowed:
+            for s_ in (sa, sb):
+                s_['widgetData'].pop('grid', None)
         if 'titleKey' in allowed:
             sa['widgetData'].pop('titleKey', None)
         if 'allowedResources' in allowed:

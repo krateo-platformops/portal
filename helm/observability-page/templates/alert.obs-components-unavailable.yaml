@@ -1,0 +1,48 @@
+{{/* In place of the components tab's list when its read FAILED (not when it is merely empty): a Result that says what
+     could not be read and why, by class (denied / unreachable / unexpected, never the backend's own words), and
+     obs-state-actions-failed beneath it says what to do next. */}}
+{{/* The Components tab could not be read: one compact warning across the card, naming the cause by class, with the way on beside it (Retry re-reads this tab's own RESTAction; Open Incidents). When access was refused there is nothing to retry: the line says to ask an administrator and draws no buttons. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-components-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-components
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Components can't be read right now
+    titleKey: app.observability.components-state.title
+    description: This tab could not be read.
+    actions:
+    - resourceRefId: obs-state-retry-components
+    - resourceRefId: obs-state-incidents
+  widgetDataTemplate:
+  - forPath: descriptionKey
+    expression: >-
+      ${ { "denied": "app.observability.components-state.denied", "unreachable": "app.observability.components-state.unreachable", "unexpected": "app.observability.components-state.unexpected" }[(if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end)] // "" }
+  {{/* Refused: nothing to retry, so no buttons; the line says who can fix it. */}}
+  - forPath: actions
+    expression: '${ if (if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end) == "denied" then [] else [ { resourceRefId: "obs-state-retry-components" }, { resourceRefId: "obs-state-incidents" } ] end }'
+  - forPath: rowItems
+    expression: '${ if (if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end) == "denied" then [ { text: "Ask an administrator to grant access.", textKey: "app.observability.state.ask-admin" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: obs-state-retry-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-components
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-incidents
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-incidents
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

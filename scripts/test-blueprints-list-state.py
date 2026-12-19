@@ -128,7 +128,7 @@ def main():
 
     page = docs[('Flex', 'page-blueprints')]
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]
-    check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
+    check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
     check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-action'])
     check('empty for anyone else: the sentence only', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
     check('refused: the sentence, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state'])
@@ -143,6 +143,11 @@ def main():
           ['app.blueprints.refused.denied', 'app.blueprints.refused.unreachable', 'app.blueprints.refused.unexpected'])
     check('refused never prints the backend text', 'message' in json.dumps(jq(ra, {'compdefs': [], 'compdefsError': [{'code': 403, 'message': 'secret text'}]})), False)
 
+    banner = docs[('Flex', 'blueprints-onboard-banner')]
+    check('banner: drawn only when some added blueprint has no record', ([i['resourceRefId'] for i in jq(expr(banner, 'items'), {'notOnboarded': 2})], jq(expr(banner, 'items'), {'notOnboarded': 0}), jq(expr(banner, 'items'), {})),
+          (['blueprints-onboard-alert', 'blueprints-onboard-review'], [], []))
+    check('banner: the count is a parameter of one catalog message', jq(expr(docs[('Alert', 'blueprints-onboard-alert')], 'titleParams'), {'notOnboarded': 2}), {'count': 2})
+
     # tiles
     grid = docs[('Listy', 'blueprints-grid')]
     rows = jq(expr(grid, 'dataSource'), {'cards': [
@@ -152,12 +157,23 @@ def main():
     check('tiles: Create only when Ready', [(r['name'], r['creatable'], r['notCreatable']) for r in rows], [('ok', 'true', 'false'), ('bad', 'false', 'true'), ('wait', 'false', 'true')])
     acts = grid['spec']['widgetData']['itemTemplate']['rowActions']
     chip = jq(expr(grid, 'dataSource'), {'cards': [
-        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': 'Not onboarded'},
-        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'platform', 'stage': 'Not onboarded'},
-        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': 'Stage 1 · Admins only'},
-        {'metadata': {'name': 'd', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'stage': ''}]})
-    check('tiles: "Needs onboarding" only on an added blueprint with no record (ONB-2)', [(r['name'], r['tag'], r['tagKey']) for r in chip],
-          [('a', 'Needs onboarding', 'app.blueprints.onboard.needs'), ('b', '', ''), ('c', '', ''), ('d', '', '')])
+        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'approved', 'stage': 'Stage 3 · All tenants'},
+        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'community', 'stage': 'Not onboarded'},
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'platform', 'cert': '', 'stage': ''}]})
+    check('tiles carry their certification and, for an admin, the stage in the footer (BP-2)', [(r['name'], r['tag'], r['tagKey'], r['detail']) for r in chip],
+          [('a', 'Approved here', 'app.blueprints.cert.approved', 'n · Stage 3 · All tenants'), ('b', 'Community', 'app.blueprints.cert.community', 'n · Not onboarded'), ('c', '', '', 'n')])
+    out_rows = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'SQLInstance', 'createsMore': 9, 'stageKey': 'app.blueprints.stage.selected-line', 'stageCount': 3, 'stage': 'Stage 2 · 3 tenants'},
+        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'Deployment', 'createsMore': 0, 'stageKey': '', 'stage': ''},
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': '', 'createsMore': 0, 'provisions': 'Shop', 'stageKey': '', 'stage': ''}]})
+    ct = jq(expr(grid, 'dataSource'), {'cards': [{'metadata': {'name': 'k', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'cert': 'certified'}]})
+    check('a Krateo certified tile reads so (highest evidence first)', (ct[0]['tag'], ct[0]['tagKey']), ('Krateo certified', 'app.blueprints.cert.certified'))
+    check('tile outcome sentence: first kind and how many more, keyed with params (BP-2)', [(r['description'], r['descriptionKey'], r['descriptionParams']) for r in out_rows],
+          [('Creates SQLInstance + 9 more kinds', 'app.blueprints.tile.creates-more', {'kind': 'SQLInstance', 'count': 9}),
+           ('Creates Deployment', 'app.blueprints.tile.creates-one', {'kind': 'Deployment', 'count': 0}),
+           ('provisions · Shop', '', {'kind': '', 'count': 0})])
+    check('stage line is keyed with its numbers; no stage, only the namespace (BP-2)', [(r['detail'], r['detailKey'], r['detailParams']['count']) for r in out_rows],
+          [('n · Stage 2 · 3 tenants', 'app.blueprints.stage.selected-line', 3), ('n', '', 0), ('n', '', 0)])
     check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [

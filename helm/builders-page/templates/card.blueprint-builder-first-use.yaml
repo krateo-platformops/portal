@@ -40,7 +40,7 @@ metadata:
 spec:
   keyExtras: {{ include "builders.overviewKeys" $ }}
   widgetData:
-    orientation: vertical
+    orientation: horizontal
     size: small
     current: 0
     items:

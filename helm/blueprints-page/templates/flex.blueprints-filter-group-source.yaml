@@ -1,35 +1,33 @@
-{{/* The label "Health" and the chips beside it, one row that wraps when narrow
-     (as flex.compositions-scope-group). */}}
+{{/* The Source filter group: label, then its chips, kept together. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: clusters-health-group
+  name: blueprints-filter-group-source
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [health, q, view]
   widgetData:
     allowedResources:
     - listies
     - paragraphs
-    gap: small
     align: center
+    gap: small
     wrap: true
     items:
-    - resourceRefId: clusters-health-label
-    - resourceRefId: clusters-health-chips
+    - resourceRefId: blueprints-filter-source-label
+    - resourceRefId: blueprints-source-chips
   resourcesRefs:
     items:
-    - id: clusters-health-label
+    - id: blueprints-filter-source-label
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: clusters-health-label
+      name: blueprints-filter-source-label
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: clusters-health-chips
+    - id: blueprints-source-chips
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: clusters-health-chips
+      name: blueprints-source-chips
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET

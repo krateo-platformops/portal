@@ -1,0 +1,40 @@
+{{/* The "not onboarded" notice for admins (BP-2, approved board): how many added blueprints have no onboarding record, and the way to the
+     onboarding start page, which nothing linked to before. Empty (nothing drawn) for a caller who may not read the records, and when every
+     added blueprint is onboarded: the Flex is mounted always and fills itself from blueprints-cards' `notOnboarded`. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-onboard-banner
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    allowedResources:
+      - alerts
+      - buttons
+    vertical: false
+    align: center
+    gap: middle
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.notOnboarded // 0) > 0 then [ { resourceRefId: "blueprints-onboard-alert" }, { resourceRefId: "blueprints-onboard-review" } ] else [] end }'
+  resourcesRefs:
+    items:
+      - id: blueprints-onboard-alert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprints-onboard-alert
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprints-onboard-review
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprints-onboard-review
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
