@@ -609,8 +609,20 @@ spec:
         facts: ([
           ({ title: "Conditions", titleKey: "app.blueprints.detail.fact-conditions" }
            + (if $nConds == 0 then { text: "—", detail: "The platform reports no conditions yet.", detailKey: "app.blueprints.detail.fact-conditions-none", color: "gray" }
-              elif ($attention | length) == 0 then { text: (($restConds | length | tostring) + " of " + ($nConds | tostring)), textKey: "app.blueprints.detail.fact-conditions-ratio", textParams: { healthy: ($restConds | length), total: $nConds }, detail: "All healthy", detailKey: "app.blueprints.detail.fact-conditions-ratio-ok", color: "green" }
-              else { text: ($attention | length | tostring), detail: ((if ($attention | length) == 1 then "Needs attention · " else "Need attention · " end) + ($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy"), detailKey: "app.blueprints.detail.fact-conditions-attention-rest", detailParams: { count: ($attention | length), healthy: ($restConds | length), total: $nConds }, color: (if any($attention[]; .tone == "failed") then "red" else "orange" end) } end)),
+              elif ($attention | length) == 0 then
+                {{/* "9 of 9 healthy", and the three things that decide whether the blueprint can serve, each as the platform reports it: the sentence is only
+                     drawn when all three conditions are reported (an older core-provider reports fewer), otherwise the plain "no condition needs attention". */}}
+                ({ text: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy"), textKey: "app.blueprints.detail.fact-conditions-healthy", textParams: { healthy: ($restConds | length), total: $nConds }, color: "green" }
+                 + (([ "SchemaFullyEnforced", "ControllerActive", "ValuesSchemaAuthored" ] | map(. as $t | [ $cl[] | select(.type == $t) ] | first // null)) as $three
+                    | if all($three[]; . != null) then
+                        { detail: ((if $three[0].status == "True" then "Schema enforced" else "Schema not enforced" end) + ", " + (if $three[1].status == "True" then "controller active" else "controller not active" end) + ", " + (if $three[2].status == "True" then "values schema authored" else "values schema inferred" end) + "."),
+                          detailKey: "app.blueprints.detail.fact-conditions-three",
+                          detailParams: { schema: (if $three[0].status == "True" then "yes" else "no" end), controller: (if $three[1].status == "True" then "yes" else "no" end), authored: (if $three[2].status == "True" then "yes" else "no" end) } }
+                      else { detail: "No condition needs attention.", detailKey: "app.blueprints.detail.fact-conditions-ok" } end))
+              else ((if all($attention[]; .tone == "failed") then { text: (($attention | length | tostring) + " failing"), textKey: "app.blueprints.detail.fact-conditions-failing", textParams: { count: ($attention | length) } }
+                     else { text: (($attention | length | tostring) + (if ($attention | length) == 1 then " needs attention" else " need attention" end)), textKey: "app.blueprints.detail.fact-conditions-attention", textParams: { count: ($attention | length) } } end)
+                    + { detail: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy. Details below."), detailKey: "app.blueprints.detail.fact-conditions-rest", detailParams: { healthy: ($restConds | length), total: $nConds },
+                        color: (if any($attention[]; .tone == "failed") then "red" else "orange" end) }) end)),
           ({ title: "Controller", titleKey: "app.blueprints.detail.fact-controller" }
            + (if $ca == null then { text: "Not reported", textKey: "app.blueprints.detail.fact-controller-unreported", detail: "This platform version does not report the controller.", detailKey: "app.blueprints.detail.fact-controller-unreported-detail", color: "gray" }
               elif $ca.status == "True" then ({ text: "Running", textKey: "app.blueprints.detail.fact-controller-up", color: "green" } + $podsLine)
@@ -620,7 +632,18 @@ spec:
           ({ title: "Compositions", titleKey: "app.blueprints.detail.fact-compositions" }
            + (if $compsError != "" then { text: "—", color: "orange" }
               elif $nComps == 0 then { text: "None", textKey: "app.blueprints.detail.fact-compositions-none", detail: "Nothing runs from it yet.", detailKey: "app.blueprints.detail.fact-compositions-none-detail", color: "gray" }
-              else { text: ($nComps | tostring), detail: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"), detailKey: "app.blueprints.detail.fact-compositions-state", detailParams: { ready: $nReady, other: ($nComps - $nReady) }, color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) } end))
+              else ((($nComps - $nReady - $nBad) | if . < 0 then 0 else . end) as $nConv
+                    | { text: (($nComps | tostring) + " · " + (if $nReady == 0 then "none Ready" else (($nReady | tostring) + " Ready") end)), textKey: "app.blueprints.detail.fact-compositions-ready", textParams: { count: $nComps, ready: $nReady },
+                        detail: ((if $nConv == 1 then "1 is converging. " elif $nConv > 1 then (($nConv | tostring) + " are converging. ") else "" end) + (if $nBad == 0 then "None failing." else (($nBad | tostring) + " cannot reconcile.") end)),
+                        detailKey: "app.blueprints.detail.fact-compositions-detail", detailParams: { converging: $nConv, failing: $nBad },
+                        color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) }) end)),
+          {{/* The version: the one installed, and, when the catalog lists a newer one, where to see what it changes (the update preview below). */}}
+          ({ title: "Version", titleKey: "app.blueprints.detail.fact-version" }
+           + (if $cur == "" then { text: "—", color: "gray" }
+              elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. See what changes."), detailKey: "app.blueprints.detail.fact-version-update", detailParams: { latest: $latest },
+                                                            route: ("/blueprints/" + $bpNs + "/" + $bpName + "?to=" + ($latest | @uri)) }
+              elif $latest == $cur then { text: $cur, color: "green", detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
+              else { text: $cur, color: "gray" } end))
          ] | if $defAlert != null then .[1:] else . end),
         # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
         # the generated next step; the rest as one collapsed group, each with its True/False word.

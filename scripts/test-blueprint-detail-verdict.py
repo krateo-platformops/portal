@@ -118,7 +118,14 @@ def main():
 
     # --- the checklist ---
     check('healthy: the False informational condition is not a problem', (out['conditionsView']['attentionCount'], out['conditionsView']['restCount']), (0, 4))
-    check('healthy: tile reads 4 of 4 healthy', (tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ({'healthy': 4, 'total': 4}, 'green'))
+    check('healthy: tile reads 4 of 4 healthy', (tile(out, 'Conditions')['textKey'], tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'green'))
+    check('healthy, three conditions not all reported: the plain sentence', tile(out, 'Conditions')['detailKey'], 'app.blueprints.detail.fact-conditions-ok')
+    three = run(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')])
+    check('healthy: schema, controller and values schema, as reported', (tile(three, 'Conditions')['detail'], tile(three, 'Conditions')['detailParams']),
+          ('Schema not enforced, controller active, values schema authored.', {'schema': 'no', 'controller': 'yes', 'authored': 'yes'}))
+    two = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages'), c('ReplicasAvailable', 'False', 'Unavailable')])
+    check('failing conditions: "2 failing" and how many are healthy', (tile(two, 'Conditions')['text'], tile(two, 'Conditions')['textKey'], tile(two, 'Conditions')['detailKey'], tile(two, 'Conditions')['detailParams']),
+          ('2 failing', 'app.blueprints.detail.fact-conditions-failing', 'app.blueprints.detail.fact-conditions-rest', {'healthy': 4, 'total': 6}))
     cv = down['conditionsView']
     check('controller down: the failing conditions lead, each with a message', [(a['type'], a['tone']) for a in cv['attention']], [('Ready', 'failed'), ('ControllerActive', 'failed')])
     check('the platform message and the generated next step are both there', 'the controller has 0 of 1 replicas' in cv['attention'][1]['desc'], True)
@@ -128,8 +135,12 @@ def main():
 
     # --- compositions ---
     mixed = run(HEALTHY, [comp('a', 'True'), comp('b', 'True'), comp('c', 'False', reason='Unavailable')])
-    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['text'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
-          ('3', {'ready': 2, 'other': 1}, 'red'))
+    check('compositions tile counts, says how many are ready and colours the worst', (tile(mixed, 'Compositions')['text'], tile(mixed, 'Compositions')['textParams'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
+          ('3 · 2 Ready', {'count': 3, 'ready': 2}, {'converging': 0, 'failing': 1}, 'red'))
+    conv_comps = run(HEALTHY, [comp(f'r{i}', 'True') for i in range(6)] + [comp('c', 'False', reason='Creating')])
+    check('7 compositions, 6 Ready, 1 converging: "None failing" follows', (tile(conv_comps, 'Compositions')['text'], tile(conv_comps, 'Compositions')['detail'], tile(conv_comps, 'Compositions')['color']),
+          ('7 · 6 Ready', '1 is converging. None failing.', 'orange'))
+    check('no composition Ready: "none Ready"', tile(run(HEALTHY, [comp('x', 'False', reason='Unavailable')]), 'Compositions')['text'], '1 · none Ready')
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
@@ -141,7 +152,11 @@ def main():
 
     # --- version ---
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))
-    check('the version is in the Versions card, not a Status tile', ([f['title'] for f in upd['facts']], [f['title'] for f in out['facts']]), (['Conditions', 'Controller', 'Compositions'], ['Conditions', 'Controller', 'Compositions']))
+    check('the version is the fourth fact', [f['title'] for f in upd['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
+    check('newer version: says so and opens the update preview', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailKey'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['route'], tile(upd, 'Version')['color']),
+          ('1.3.0', 'app.blueprints.detail.fact-version-update', {'latest': '1.4.0'}, '/blueprints/krateo-system/shop?to=1.4.0', 'orange'))
+    check('newest version: up to date, no link', (tile(out, 'Version')['detailKey'], 'route' in tile(out, 'Version')), ('app.blueprints.detail.fact-version-current', False))
+    check('no catalog entry: the version alone', (tile(run(HEALTHY, versions=()), 'Version')['text'], 'detailKey' in tile(run(HEALTHY, versions=()), 'Version')), ('1.3.0', False))
 
     # --- the widgets that read it ---
     create = docs[('Button', 'blueprint-detail-create')]
