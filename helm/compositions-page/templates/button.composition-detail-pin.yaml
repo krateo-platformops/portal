@@ -26,7 +26,7 @@ spec:
     tooltip: ""
     disabled: true
     clickActionId: pin
-    actions:
+    actions: {}
   widgetDataTemplate:
   - forPath: labelKey
     expression: '${ if (.pinned // false) then "app.compositions.detail.unpin" else "app.compositions.detail.pin" end }'
