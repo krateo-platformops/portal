@@ -592,6 +592,17 @@
         "app.compositions.detail.remote-title-unnamed"
       ]
     },
+    "Alert/composition-detail-upgrade-alert": {
+      "description": [
+        "app.compositions.upgrade.approved",
+        "app.compositions.upgrade.approved-progress",
+        "app.compositions.upgrade.automatic",
+        "app.compositions.upgrade.manual",
+        "app.compositions.upgrade.manual-counted",
+        "app.compositions.upgrade.paused"
+      ],
+      "title": "app.compositions.upgrade.title"
+    },
     "Alert/compositions-cluster-down": {
       "description": [],
       "title": []
@@ -719,9 +730,6 @@
     },
     "Card/card-composition-detail-status": {
       "title": "app.compositions.status.title"
-    },
-    "Card/card-composition-detail-upgrade": {
-      "title": "app.compositions.upgrade.title"
     },
     "Card/composition-detail-access": {
       "title": "app.compositions.access.title"
@@ -887,16 +895,6 @@
     "Paragraph/composition-detail-upgrade-denied": {
       "text": "app.compositions.upgrade.denied"
     },
-    "Paragraph/composition-detail-upgrade-text": {
-      "text": [
-        "app.compositions.upgrade.approved",
-        "app.compositions.upgrade.approved-progress",
-        "app.compositions.upgrade.automatic",
-        "app.compositions.upgrade.manual",
-        "app.compositions.upgrade.manual-counted",
-        "app.compositions.upgrade.paused"
-      ]
-    },
     "Paragraph/composition-detail-upgrade-waiting": {
       "text": [
         "app.compositions.upgrade.preparing",
@@ -1011,8 +1009,7 @@
       "columns[0].title": "app.compositions.values.column-value",
       "columns[1].title": "app.compositions.values.column-type",
       "columns[2].title": "app.compositions.values.column-current",
-      "columns[3].title": "app.compositions.values.column-default",
-      "columns[4].title": "app.compositions.values.column-changed"
+      "columns[3].title": "app.compositions.values.column-default"
     },
     "Tag/composition-detail-access-plan": {
       "label": "app.compositions.access-plan.active"

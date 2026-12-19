@@ -16,12 +16,13 @@ spec:
   widgetData:
     column: 1
     variant: form
+    labelLayout: inline
     bordered: false
     size: small
     items: []
   widgetDataTemplate:
     - forPath: items
       {{/* Not here, because the platform does not record them: who created the composition, the Helm release name and what wrote it (core-provider's version). */}}
-      expression: '${ (.detail.metadata.labels // {}) as $l | [ { label: "Kind", labelKey: "app.compositions.details.kind", value: (.detail.kind // "") }, { label: "UID", labelKey: "app.compositions.details.uid", value: (.detail.metadata.uid // "") }, { label: "Created", labelKey: "app.compositions.details.created", value: (.detail.metadata.creationTimestamp // ""), format: "moment" }, { label: "First ready", labelKey: "app.compositions.details.first-ready", value: (.detail.status.firstReadyTime // ""), format: "moment" }, { label: "Chart", labelKey: "app.compositions.details.chart", value: (.builtFrom.chart // "") }, { label: "Managed by", labelKey: "app.compositions.details.managed-by", value: ($l["app.kubernetes.io/managed-by"] // "") } ] | map(select(.value != "")) }'
+      expression: '${ (.detail.metadata.labels // {}) as $l | [ { label: "Kind", labelKey: "app.compositions.details.kind", value: (.detail.kind // "") }, { label: "UID", labelKey: "app.compositions.details.uid", value: (.detail.metadata.uid // "") }, { label: "Created", labelKey: "app.compositions.details.created", value: (.detail.metadata.creationTimestamp // ""), format: "moment" }, { label: "First ready", labelKey: "app.compositions.details.first-ready", value: (.detail.status.firstReadyTime // ""), format: "moment" }, { label: "Chart", labelKey: "app.compositions.details.chart", value: (.builtFrom.chart // "") }, { label: "Managed by", labelKey: "app.compositions.details.managed-by", value: ($l["app.kubernetes.io/managed-by"] // "") } ] | map(select(.value != "") | . + {valueStyle: "text"}) }'
   resourcesRefs:
     items: []

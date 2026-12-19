@@ -125,7 +125,12 @@ def main():
           ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-differ', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
     table = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
-          [(k, True, True) for k in ('value', 'type', 'current', 'default', 'changed')])
+          [(k, True, True) for k in ('value', 'type', 'current', 'default')])
+    check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
+    _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
+    _row = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
+    check('the name carries its key under it; a changed value carries the tag beside it; no Changed cell', ([(c['valueKey'], c.get('secondaryText'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _row if c.get('secondaryText')], [c['valueKey'] for c in _row]),
+          ([('value', 'db.tier', None, None), ('current', 'changed', 'tag', 'orange')], ['value', 'type', 'current', 'default']))
     print(f'composition values: {len(bad)} failure(s)')
     return 1 if bad else 0
 

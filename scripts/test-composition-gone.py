@@ -357,6 +357,9 @@ def main():
     cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
     check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0})
     check('count line: four resources, one failed', cnt(total=4, healthyCount=3, failedCount=1), {'total': 4, 'evaluated': 4, 'healthy': 3, 'nosignal': 0, 'failed': 1})
+    for _n in ('built-from', 'details'):
+        _rows = jq(template(named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}'), 'items'), {'detail': {'metadata': {'uid': 'u', 'creationTimestamp': '2026-12-01T00:00:00Z', 'labels': {'krateo.io/composition-definition-name': 'bp'}}, 'kind': 'K', 'status': {'firstReadyTime': '2026-12-02T00:00:00Z'}}, 'builtFrom': {'installed': '1.0.0', 'chart': 'oci://x:1.0.0'}})
+        check(f'{_n}: every row is set in the body font, the label beside the value (labelLayout inline), not the mono rail', ({r.get('valueStyle') for r in _rows}, named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}')['spec']['widgetData']['labelLayout']), ({'text'}, 'inline'))
     wl = lambda **kw: [(r['type'], r['status']) for r in jq(template(named(docs, 'Listy', 'list-composition-detail-conditions'), 'dataSource'), kw)]  # noqa: E731
     check('conditions: a workload reported healthy is a third row, Workload True', wl(conditions=[{'type': 'Ready', 'status': 'True'}, {'type': 'Synced', 'status': 'True'}], workloadHealthy=True), [('Ready', 'True'), ('Synced', 'True'), ('Workload', 'True')])
     check('conditions: none reported (null), or already synthesized unhealthy, adds no row of its own', (wl(conditions=[{'type': 'Ready', 'status': 'True'}], workloadHealthy=None), wl(conditions=[{'type': 'Workload', 'status': 'False'}], workloadHealthy=False)), ([('Ready', 'True')], [('Workload', 'False')]))
