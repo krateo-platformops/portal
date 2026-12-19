@@ -100,6 +100,7 @@
       "app.blueprints.detail.fact-controller-pods",
       "app.blueprints.detail.fact-controller-pool-pods",
       "app.blueprints.detail.fact-controller-remote",
+      "app.blueprints.detail.fact-controller-starting",
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",
       "app.blueprints.detail.fact-controller-unreported-detail",
@@ -408,7 +409,8 @@
     "Button/blueprint-detail-create": {
       "disabledReason": [
         "app.blueprints.detail.create-blocked-controller",
-        "app.blueprints.detail.create-blocked-failed"
+        "app.blueprints.detail.create-blocked-failed",
+        "app.blueprints.detail.create-blocked-installing"
       ],
       "label": "app.blueprints.detail.create-composition"
     },

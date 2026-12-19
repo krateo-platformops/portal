@@ -215,6 +215,15 @@ def main():
     reason = expr(create, 'disabledReasonKey')
     check('Create explains itself: controller or failed', (jq(reason, down), jq(reason, run([c('Ready', 'False', 'ChartUnreadable')]))),
           ('app.blueprints.detail.create-blocked-controller', 'app.blueprints.detail.create-blocked-failed'))
+    # --- what core-provider really writes for a controller that is rolling out or has been lost (ControllerActive stays True: replicas are declared) ---
+    creating = run([c('Ready', 'False', 'Creating', 'rolling out'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')])
+    lost = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')])
+    check('Ready False/Creating: not healthy, so Create is disabled with the "still setting up" reason (the CRD may not be Established yet)',
+          (creating['verdict']['state'], creating['verdict']['createBlocked'], jq(reason, creating)), ('installing', True, 'app.blueprints.detail.create-blocked-installing'))
+    check('a controller that is rolling out is "Starting", not "Running"', (tile(creating, 'Controller')['text'], tile(creating, 'Controller')['color']), ('Starting', 'orange'))
+    check('a controller lost for good (ControllerNotRunning) is "Not running" in red, though ControllerActive is True; the verdict, the tile and Create agree',
+          (tile(lost, 'Controller')['text'], tile(lost, 'Controller')['color'], tile(lost, 'Controller')['detail'], lost['verdict']['type'], lost['verdict']['createBlocked'], lost['failedLine']['ctl']),
+          ('Not running', 'red', 'ImagePullBackOff', 'danger', True, 'stopped'))
     check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)
 
     # the verdict row shows its sentence and meaning through the keys the RESTAction emits beside the literals
