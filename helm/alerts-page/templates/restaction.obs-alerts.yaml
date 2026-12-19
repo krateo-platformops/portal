@@ -51,19 +51,32 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{/* EVERY NAMESPACE THE CALLER MAY READ, no namespace written here: the cluster-wide list under a userAccessFilter
+         (as compositions-list does). snowplow lists as its own account and keeps the items in the namespaces where the
+         CALLER may list them: a tenant sees its own namespace's alerts, an administrator every namespace's. */}}
     - name: alerts
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/alerts
+      path: /apis/observability.krateo.io/v1alpha1/alerts
       verb: GET
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: alerts
+        namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: alertsError
     {{/* An Incident is ~26 KB; this keeps three strings of each, so the filter below never holds */}}
     {{/* the analysis text. */}}
     - name: incidents
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/incidents
+      path: /apis/observability.krateo.io/v1alpha1/incidents
       verb: GET
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
+        namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: incidentsError
-      filter: '[ (.incidents.items // [])[] | { alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), state: (.status.state // "Analyzing"), at: (.spec.triggeredAt // .metadata.creationTimestamp // "") } ]'
+      filter: '[ (.incidents.items // [])[] | { alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), state: (.status.state // "Analyzing"), at: (.spec.triggeredAt // .metadata.creationTimestamp // "") } ]'
     {{/* WHERE THE CALLER MAY CREATE AN ALERT (ALR-2): the namespaces they may create alerts in, the list the
          create form offers (alert-formdef's `namespaces`, the same userAccessFilter). New alert is drawn
          disabled, with the reason, when it is empty. A read that failed leaves New alert enabled: the form
@@ -130,7 +143,7 @@ spec:
         | if length == 0 then "/alerts" else "/alerts?" + join("&") end;
       (.incidentsError != null) as $incidentsFailed
     | ((.incidents // []) | if type == "array" then . else [] end) as $incidents
-    | ([ $incidents[] | select(.state != "Resolved" and .state != "Closed") | .alert ]
+    | ([ $incidents[] | select(.state != "Resolved" and .state != "Closed") | ((.ns // "{{ $.Release.Namespace }}") + "/" + .alert) ]
        | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $openBy
     | now as $now
     | ([ ((.alerts.items) // [])[] | {
@@ -156,7 +169,7 @@ spec:
         okSince: (.status.okSince // ""),
         stateSince: (.status.stateSince // ""),
         stateSinceUtc: ((.status.stateSince // "") | utcstamp),
-        openIncidents: (if $incidentsFailed then null else ($openBy[.metadata.name // ""] // 0) end),
+        openIncidents: (if $incidentsFailed then null else ($openBy[(.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")] // 0) end),
         opens: ([ (.status.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {})
       } | .stateKey = (if .evaluated then (.state | ascii_downcase) else "not-evaluated" end)
         | .stateLabel = (($stateNames[.stateKey] // .state) + (if .paused then " · paused" else "" end))
@@ -212,13 +225,13 @@ spec:
     # INCIDENTS OPENED, per bucket over the range, the newest bucket the current hour or day.
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
     | ((($now / $b.size) | floor) * $b.size - ($b.n - 1) * $b.size) as $start
-    | ([ $incidents[] | { alert, t: (.at | epoch) } | select(.t != null and .t >= $start) ]) as $inRange
+    | ([ $incidents[] | { alert, ns: (.ns // "{{ $.Release.Namespace }}"), t: (.at | epoch) } | select(.t != null and .t >= $start) ]) as $inRange
     | ([ $inRange[] | ((.t - $start) / $b.size | floor) ]) as $openedB
     | ([ range(0; $b.n) as $i | { t: ($start + $i * $b.size), series: "Incidents opened", v: ([ $openedB[] | select(. == $i) ] | length) } ]) as $incidentTrend
-    | ($allRows | map({ key: .routeName, value: { name, href: ("/alerts/" + .routeNs + "/" + .routeName) } }) | from_entries) as $byRoute
-    | ([ $inRange | group_by(.alert)[] | { alert: .[0].alert, count: length } ] | sort_by(-.count, .alert) | .[0:5]) as $top
+    | ($allRows | map({ key: (.routeNs + "/" + .routeName), value: { name, href: ("/alerts/" + .routeNs + "/" + .routeName) } }) | from_entries) as $byRoute
+    | ([ $inRange | group_by(.ns + "/" + .alert)[] | { alert: .[0].alert, ns: .[0].ns, count: length } ] | sort_by(-.count, .ns, .alert) | .[0:5]) as $top
     | (([ $top[] | .count ] | max) // 1) as $topMax
-    | ([ $top[] | ($byRoute[.alert] // null) as $r
+    | ([ $top[] | ($byRoute[.ns + "/" + .alert] // null) as $r
          | { name: (if $r != null then $r.name elif .alert != "" then .alert else "(no alert)" end),
              count: (.count | tostring), percent: ((.count * 100 / $topMax) | round),
              href: (if $r != null then $r.href else "" end) } ]) as $topIncidents
@@ -253,6 +266,9 @@ spec:
        # second, identically labelled "Ask Agentiko →" button is offered here instead. Not on a failed read.
        + (if $failed then "" else " If I want a new alert instead, help me author it: what to watch (the telemetry query), the threshold and comparison, and the evaluation interval, then create it once I confirm." end)) as $viewPrompt
     | {
+        {{/* The namespaces the list spans, and the line the page says about them (one is named, several are counted); a card names its namespace only when there is more than one. */}}
+        namespaces: ($allRows | map(.routeNs) | unique),
+        scope: (($allRows | map(.routeNs) | unique) as $n | if $failed then { kind: "none" } elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 } elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) } else { kind: "none" } end),
         rows: $shown,
         matched: ($shown | length),
         total: ($rows | length),

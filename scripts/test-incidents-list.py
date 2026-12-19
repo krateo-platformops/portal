@@ -62,6 +62,7 @@ if __name__ == '__main__':
     _args.check(valued=('--crds',))
 import datetime
 import importlib.util
+import json
 import os
 import sys
 from urllib.parse import parse_qs
@@ -482,7 +483,7 @@ def check_layout():
     f = []
     out = resolve(responses(), {})
     expect(f, 'the page', items_of('Flex', 'page-incidents', out),
-           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-awaiting-row', 'incidents-list-card', 'incidents-charts'])
+           ['incidents-page-header', 'incidents-scope', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-awaiting-row', 'incidents-list-card', 'incidents-charts'])
     bar = widget_data('Row', 'incidents-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('incidents-range-group', 18, 24), ('incidents-search-wrap', 6, 24)])
@@ -845,7 +846,69 @@ def check_ordinal():
     return f
 
 
-CHECKS = [check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
+
+# --- every namespace the caller may read (a tenant sees its own, an admin all) -----------------------------------------
+def in_ns(items, ns):
+    return [dict(i, metadata=dict(i['metadata'], namespace=ns)) for i in items]
+
+
+def uaf(items, readable):
+    """What snowplow's userAccessFilter does with the cluster-wide list: keep the items in namespaces the caller may list."""
+    return [i for i in items if i['metadata'].get('namespace') in readable]
+
+
+TENANT_INC = in_ns([incident('inc-web', 'Open', '2026-11-08T10:00:00Z', alert='api-latency', cause='image pull failed')], 'team-a')
+OTHER_INC = in_ns([incident('inc-web', 'Open', '2026-11-08T11:00:00Z', alert='api-latency', cause='disk full on team-b volume'),
+                   incident('inc-db', 'Open', '2026-11-08T12:00:00Z', alert='api-latency', cause='team-b secret leak risk')], 'team-b')
+NS_ALERTS = in_ns([alert('api-latency', 'Latency of team A')], 'team-a') + in_ns([alert('api-latency', 'Latency of team B')], 'team-b')
+
+
+def check_tenant_reads_its_namespace_only():
+    f = []
+    ra = CH.get('RESTAction', 'incidents-list')
+    steps = {st['name']: st for st in ra['spec']['api']}
+    for name, res in (('incidents', 'incidents'), ('alerts', 'alerts')):
+        st = steps[name]
+        expect(f, f'{name}: the cluster-wide list, no namespace written in the path', st['path'], f'/apis/observability.krateo.io/v1alpha1/{res}')
+        expect(f, f'{name}: refiltered to what the caller may list', st['userAccessFilter'],
+               {'verb': 'list', 'group': 'observability.krateo.io', 'resource': res, 'namespaceFrom': '.metadata.namespace'})
+    raw = {'incidents': {'items': TENANT_INC + OTHER_INC}, 'alerts': {'items': NS_ALERTS}}
+    mine = {'incidents': {'items': uaf(raw['incidents']['items'], {'team-a'})}, 'alerts': {'items': uaf(raw['alerts']['items'], {'team-a'})}}
+    out = resolve(mine, {})
+    expect(f, 'the tenant: only its own incident, whatever other namespaces hold', [(r['namespace'], r['name']) for r in out['rows']], [('team-a', 'inc-web')])
+    expect(f, 'the tenant: the title is its own alert\'s, never another namespace\'s', [r['title'] for r in out['rows']], ['Latency of team A'])
+    expect(f, 'the tenant: the figures count its incident only', (out['counts']['all'], out['counts']['open']), (1, 1))
+    expect(f, 'the tenant: the page names its namespace', out['scope'], {'kind': 'one', 'namespace': 'team-a', 'count': 1})
+    expect(f, 'the tenant: no namespace on the card (one namespace, the line says it)', widget_data('Listy', 'incidents-cards', out)['dataSource'][0]['tag'], '')
+    expect(f, 'the tenant: no card names another tenant\'s text anywhere', 'team-b' in json.dumps(out), False)
+    # the CONTROL: the filter is what keeps them out. Unfiltered, the other tenant's incidents are in the output.
+    leak = resolve(raw, {})
+    expect(f, 'control: without the filter the other namespace would show', sorted((r['namespace'], r['name']) for r in leak['rows']),
+           [('team-a', 'inc-web'), ('team-b', 'inc-db'), ('team-b', 'inc-web')])
+    return f
+
+
+def check_admin_reads_every_namespace():
+    f = []
+    raw = {'incidents': {'items': TENANT_INC + OTHER_INC}, 'alerts': {'items': NS_ALERTS}}
+    out = resolve(raw, {})
+    expect(f, 'an administrator: every namespace, newest first', [(r['namespace'], r['name']) for r in out['rows']], [('team-b', 'inc-db'), ('team-b', 'inc-web'), ('team-a', 'inc-web')])
+    expect(f, 'the same incident name in two namespaces is two incidents, each with its own alert title',
+           sorted((r['namespace'], r['title']) for r in out['rows'] if r['name'] == 'inc-web'), [('team-a', 'Latency of team A'), ('team-b', 'Latency of team B')])
+    expect(f, 'an alert\'s places are counted per namespace: team-b\'s inc-web is its 1st, inc-db its 2nd; team-a\'s inc-web its 1st',
+           sorted((r['namespace'], r['name'], r['ordinal']) for r in out['rows']), [('team-a', 'inc-web', '1st'), ('team-b', 'inc-db', '2nd'), ('team-b', 'inc-web', '1st')])
+    expect(f, 'the page says how many namespaces it reads', out['scope'], {'kind': 'many', 'namespace': '', 'count': 2})
+    expect(f, 'a card names its namespace when the list spans more than one', [c['tag'] for c in widget_data('Listy', 'incidents-cards', out)['dataSource']], [' · '.join(x) if x[0] else x[1] for x in [('', 'team-b'), ('', 'team-b'), ('', 'team-a')]])
+    expect(f, 'every card opens its own namespace\'s incident', sorted(r['namespace'] + '/' + r['name'] for r in out['rows']), ['team-a/inc-web', 'team-b/inc-db', 'team-b/inc-web'])
+    sc = widget_data('Paragraph', 'incidents-scope', out)
+    expect(f, 'the line is a catalog message', (sc['textKey'], sc['textParams']), ('app.incidents.scope.many', {'namespace': '', 'count': 2}))
+    one = widget_data('Paragraph', 'incidents-scope', resolve({'incidents': {'items': TENANT_INC}, 'alerts': {'items': NS_ALERTS[:1]}}, {}))
+    expect(f, 'one namespace is named', (one['textKey'], one['textParams']), ('app.incidents.scope.one', {'namespace': 'team-a', 'count': 1}))
+    nothing = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {})
+    expect(f, 'no incident anywhere: no line (nothing to say it of)', (nothing['scope']['kind'], items_of('Flex', 'page-incidents', nothing)[:2]), ('none', ['incidents-page-header', 'incidents-toolbar']))
+    return f
+
+CHECKS = [check_tenant_reads_its_namespace_only, check_admin_reads_every_namespace, check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
           check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_columns_without_values_are_absent, check_display_names, check_filter_keys]
 
 

@@ -108,6 +108,14 @@ def resolve(chart, name, responses, extras, reverse=False):
         sname, key = step['name'], step.get('errorKey', 'error')
         if sname not in responses:
             continue
+        if 'access' in step:
+            # An access review as the caller has no path to dial: its answer is the response ({'allowed': True|False}, or 'ERROR:<message>').
+            raw = responses[sname]
+            if isinstance(raw, str) and raw.startswith('ERROR:'):
+                data.setdefault(key, []).append(raw[6:])
+            else:
+                data[sname] = raw
+            continue
         it = (step.get('dependsOn') or {}).get('iterator')
         if it:
             items = tbi.jq(it, data)

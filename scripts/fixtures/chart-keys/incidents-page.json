@@ -151,6 +151,23 @@
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
     },
+    "Alert/incident-no-analysis": {
+      "description": [
+        "app.incidents.no-analysis.text-agent",
+        "app.incidents.no-analysis.text-available",
+        "app.incidents.no-analysis.text-not-confined",
+        "app.incidents.no-analysis.text-person"
+      ],
+      "title": [
+        "app.incidents.no-analysis.title-agent",
+        "app.incidents.no-analysis.title-available",
+        "app.incidents.no-analysis.title-not-confined",
+        "app.incidents.no-analysis.title-person"
+      ]
+    },
+    "Alert/incident-no-analysis-other": {
+      "title": "app.incidents.no-analysis.title-not-confined"
+    },
     "BarChart/incidents-trend": {
       "axis.y.title": "app.incidents.chart.incidents",
       "legendLabels[0].label": "app.incidents.chart.opened",
@@ -160,6 +177,9 @@
       "label": [
         "app.incidents.detail.alert-label"
       ]
+    },
+    "Button/incident-composition-link": {
+      "label": "app.incidents.detail.composition-link"
     },
     "Button/incident-detail-close": {
       "actions.rest[0].successMessage": "app.incidents.detail.closed",
@@ -332,6 +352,12 @@
     },
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
+    },
+    "Paragraph/incidents-scope": {
+      "text": [
+        "app.incidents.scope.many",
+        "app.incidents.scope.one"
+      ]
     },
     "Segmented/incidents-range": {
       "ariaLabel": "app.incidents.toolbar.range-aria"

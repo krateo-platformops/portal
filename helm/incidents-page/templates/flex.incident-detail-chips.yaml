@@ -34,6 +34,7 @@ spec:
         ${ [ (if (.alertName // "") == "" then empty
               elif (.alertRoute // "") != "" then "incident-alert-link"
               else "incident-alert-text" end),
+             (if (.compRoute // "") != "" then "incident-composition-link" else empty end),
              (if (.alertOkFor // "") != "" then "incident-alert-oksince" else empty end),
              (if (.ordinalLabel // "") != "" then "incident-alert-ordinal" else empty end),
              (if (.startedLabel // "") != "" then "incident-started" else empty end) ] as $facts
@@ -48,6 +49,12 @@ spec:
     - id: incident-alert-link
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-alert-link
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: incident-composition-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-composition-link
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

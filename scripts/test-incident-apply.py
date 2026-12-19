@@ -122,11 +122,15 @@ def runs_list(*items):
     return {'apiVersion': 'observability.krateo.io/v1alpha1', 'kind': 'IncidentApplyList', 'items': list(items)}
 
 
+# A caller who may change the incident: the three access reviews the page draws its buttons from.
+OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}}
+
+
 def resolve(chart, inc, label, applies=NO_CRD):
     ex = {'name': inc['metadata']['name'], 'namespace': NS}
     out = tpr.resolved(chart, 'incident-detail', {'incident': inc, 'incidents': {'items': [inc]},
                                                    'incidentApplies': applies,
-                                                   'alert': 'ERROR:alerts "sre-pod-crashloop" not found'}, ex)
+                                                   'alert': 'ERROR:alerts "sre-pod-crashloop" not found'} | OWNER, ex)
     w = {n: tbi.resolved_widget(chart, k, n, out, ex, f'{label}: {k} {n}')['spec'].get('widgetData', {})
          for k, n in WIDGETS}
     return out, w

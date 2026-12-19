@@ -33,7 +33,7 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{tag}'
-      subPrimaryText: '{type}'
+      subPrimaryText: '{typeTag}'
       subSecondaryText: '{detail}'
       description: '{description}'
       cardCta: Open alert
@@ -55,6 +55,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | . + { description: (if (.description // "") == "" then "—" else .description end) } ] }'
+    expression: '${ ((.namespaces // []) | length > 1) as $multi | [ (.rows // [])[] | . + { typeTag: (if $multi then ([ .type, .routeNs ] | map(select(. != "")) | join(" · ")) else .type end), description: (if (.description // "") == "" then "—" else .description end) } ] }'
   resourcesRefs:
     items: []
