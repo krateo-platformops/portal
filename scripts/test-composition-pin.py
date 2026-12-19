@@ -160,7 +160,7 @@ def main():
     cm = named(docs, 'Button', 'composition-detail-pin')['spec']['resourcesRefsTemplate'][0]['template']
     check('the write targets the layout namespace', cm['namespace'], 'krateo-user-layouts')
     chart = yaml.safe_load(open(os.path.join(REPO, 'helm', 'compositions-page', 'Chart.yaml').replace('CHART_VERSION', '0'), encoding='utf-8').read().replace('CHART_VERSION', '0'))
-    check('the chart names the snowplow it needs (sha256, api-ref-on-error)', chart['annotations']['krateo.io/requires-snowplow'], '>= 1.12.89')
+    check('the chart names the snowplow it needs (sha256, api-ref-on-error, and the access stage kind of composition-detail: 1.12.92)', chart['annotations']['krateo.io/requires-snowplow'], '>= 1.12.92')
 
     # The Compositions rows (cards and table) open a panel (a modal) with the same Pin button, handing it the row's name, namespace and kind as extras,
     # under a sentence that names the composition (the panel's title, one definition for every row, cannot).
