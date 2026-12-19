@@ -164,13 +164,13 @@ def main():
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
 
     # 2. The Flexes mount exactly what `may` allows; no `may` keeps every control.
-    # The row (2026-12-04): Ask Agentiko and Create, then "⋯". ONB-2 adds Onboard before Create, ONLY while blueprint-detail's `onboard.show`; Create is dropped (not greyed with no reason) while the definition failed; it follows nothing else. The menu follows `may`.
+    # The row (2026-12-04): Ask Agentiko and Create, then "⋯". Onboarding is not in it (it is under the certification evidence); Create is dropped (not greyed with no reason) while the definition failed; it follows nothing else. The menu follows `may`.
     row_spec = get(docs, 'Flex', 'blueprint-detail-actions')['spec']
     row_t = template(row_spec['widgetDataTemplate'][0]['expression'])
     ask, onb, cre, more = 'blueprint-detail-ask-agentiko', 'blueprint-detail-onboard', 'blueprint-detail-create', 'blueprint-detail-more'
-    for data, want in (({'onboard': {'show': False}}, [ask, cre, more]), ({'onboard': {'show': True}}, [ask, onb, cre, more]), ({}, [ask, cre, more]),
+    for data, want in (({'onboard': {'show': False}}, [ask, cre, more]), ({'onboard': {'show': True}}, [ask, cre, more]), ({}, [ask, cre, more]),
                        ({'definitionAlert': {'title': 'x'}}, [ask, more]),
-                       ({'onboard': {'show': True}, 'definitionAlert': {'title': 'x'}}, [ask, onb, more])):
+                       ({'onboard': {'show': True}, 'definitionAlert': {'title': 'x'}}, [ask, more])):
         got = [i['resourceRefId'] for i in jq(row_t, data)]
         if got != want:
             f.append(f'actions row for {data}: {got} != {want}')

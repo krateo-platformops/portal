@@ -52,10 +52,10 @@ def main():
 
     # subtitle
     out = run(entry={'description': 'Managed Postgres on Google Cloud. With a database, a user and backups.'})
-    check('subtitle: the first sentence, then the kind in the namespace', (wd(out, 'subtitle'), wd(out, 'subtitleKey'), wd(out, 'subtitleParams')),
-          ('Managed Postgres on Google Cloud · CompositionDefinition in krateo-system', 'app.blueprints.detail.subtitle', {'description': 'Managed Postgres on Google Cloud', 'namespace': 'krateo-system'}))
+    check('subtitle: the first sentence, then the kind in the namespace', (wd(out, 'subtitleKey'), wd(out, 'subtitleParams')),
+          ('app.blueprints.detail.subtitle', {'description': 'Managed Postgres on Google Cloud', 'namespace': 'krateo-system'}))
     plain = run()
-    check('subtitle: no description, the second part alone', (wd(plain, 'subtitle'), wd(plain, 'subtitleKey')), ('CompositionDefinition in krateo-system', 'app.blueprints.detail.subtitle-plain'))
+    check('subtitle: no description, the second part alone', (wd(plain, 'subtitleParams'), wd(plain, 'subtitleKey')), ({'description': '', 'namespace': 'krateo-system'}, 'app.blueprints.detail.subtitle-plain'))
 
     # pills
     def pills(o):

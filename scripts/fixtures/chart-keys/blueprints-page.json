@@ -2,6 +2,7 @@
   "dataKeys": [
     "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title",
+    "Paragraph/blueprint-detail-conditions-summary text",
     "Paragraph/blueprint-detail-failed-line text"
   ],
   "emitted": {
@@ -42,6 +43,8 @@
       "app.blueprints.detail.about-source-none",
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
+      "app.blueprints.detail.conditions-summary-attention",
+      "app.blueprints.detail.conditions-summary-failing",
       "app.blueprints.detail.evidence-admins-only",
       "app.blueprints.detail.evidence-contract",
       "app.blueprints.detail.evidence-contract-not-followed",
@@ -75,14 +78,18 @@
       "app.blueprints.detail.evidence-validated-moved",
       "app.blueprints.detail.evidence-validated-none",
       "app.blueprints.detail.fact-compositions",
+      "app.blueprints.detail.fact-compositions-detail",
       "app.blueprints.detail.fact-compositions-none",
       "app.blueprints.detail.fact-compositions-none-detail",
-      "app.blueprints.detail.fact-compositions-state",
+      "app.blueprints.detail.fact-compositions-ready",
       "app.blueprints.detail.fact-conditions",
-      "app.blueprints.detail.fact-conditions-attention-rest",
+      "app.blueprints.detail.fact-conditions-attention",
+      "app.blueprints.detail.fact-conditions-failing",
+      "app.blueprints.detail.fact-conditions-healthy",
       "app.blueprints.detail.fact-conditions-none",
-      "app.blueprints.detail.fact-conditions-ratio",
-      "app.blueprints.detail.fact-conditions-ratio-ok",
+      "app.blueprints.detail.fact-conditions-ok",
+      "app.blueprints.detail.fact-conditions-rest",
+      "app.blueprints.detail.fact-conditions-three",
       "app.blueprints.detail.fact-controller",
       "app.blueprints.detail.fact-controller-down",
       "app.blueprints.detail.fact-controller-idle",
@@ -94,6 +101,9 @@
       "app.blueprints.detail.fact-controller-unreported",
       "app.blueprints.detail.fact-controller-unreported-detail",
       "app.blueprints.detail.fact-controller-up",
+      "app.blueprints.detail.fact-version",
+      "app.blueprints.detail.fact-version-current",
+      "app.blueprints.detail.fact-version-update",
       "app.blueprints.detail.failed-line",
       "app.blueprints.detail.rollup-label",
       "app.blueprints.detail.update-version-description",
@@ -410,7 +420,7 @@
       "label": "app.blueprints.detail.view-marketplace"
     },
     "Button/blueprint-detail-onboard": {
-      "label": "app.blueprints.onboard.button"
+      "label": "app.blueprints.detail.open-onboarding"
     },
     "Button/blueprint-detail-update-latest": {
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
@@ -432,6 +442,9 @@
       "title": "app.blueprints.detail.about-title"
     },
     "Card/card-blueprint-detail-compositions": {
+      "extra": [
+        "app.blueprints.detail.fact-compositions-count"
+      ],
       "title": "app.blueprints.detail.compositions-title"
     },
     "Card/card-blueprint-detail-conditions": {
@@ -506,6 +519,12 @@
     "PageHeader/blueprint-create-page-header": {
       "title": "app.blueprints.create.title"
     },
+    "PageHeader/blueprint-detail-page-header": {
+      "subtitle": [
+        "app.blueprints.detail.subtitle",
+        "app.blueprints.detail.subtitle-plain"
+      ]
+    },
     "PageHeader/blueprints-page-header": {
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
@@ -518,6 +537,9 @@
     },
     "Paragraph/blueprint-detail-compositions-unread": {
       "text": "app.blueprints.detail.compositions-unread-retry"
+    },
+    "Paragraph/blueprint-detail-conditions-summary": {
+      "text": []
     },
     "Paragraph/blueprint-detail-contents-body": {
       "text": [
@@ -551,8 +573,17 @@
         "app.shared.blueprint-contents.unknown-title"
       ]
     },
+    "Paragraph/blueprint-detail-evidence-rule": {
+      "text": "app.blueprints.detail.evidence-rule"
+    },
     "Paragraph/blueprint-detail-failed-line": {
       "text": []
+    },
+    "Paragraph/blueprint-detail-inputs-foot": {
+      "text": [
+        "app.blueprints.detail.inputs-foot-authored",
+        "app.blueprints.detail.inputs-foot-inferred"
+      ]
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"
@@ -562,6 +593,9 @@
     },
     "Paragraph/blueprints-filter-source-label": {
       "text": "app.blueprints.filter.source"
+    },
+    "Progress/blueprint-detail-compositions-rollup": {
+      "label": "app.blueprints.detail.rollup-label"
     },
     "Result/blueprints-empty-state": {
       "subTitle": [

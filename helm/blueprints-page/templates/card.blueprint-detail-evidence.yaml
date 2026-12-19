@@ -21,10 +21,28 @@ spec:
     variant: outlined
     allowedResources:
       - listies
+      - paragraphs
+      - buttons
     items:
       - resourceRefId: listy-blueprint-detail-evidence
+  {{/* The rule under the criteria; while the platform offers onboarding (a caller who may install, no onboarding record yet), the way to it. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "listy-blueprint-detail-evidence" }, { resourceRefId: "paragraph-blueprint-detail-evidence-rule" } ] + (if (.onboard.show // false) then [ { resourceRefId: "blueprint-detail-onboard" } ] else [] end) }'
   resourcesRefs:
     items:
+      - id: paragraph-blueprint-detail-evidence-rule
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-rule
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: blueprint-detail-onboard
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-onboard
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: listy-blueprint-detail-evidence
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-evidence

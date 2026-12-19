@@ -72,7 +72,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Blueprint
-    subtitle: ""
+    subtitle: CompositionDefinition
     tags:
     - label: Unknown
       color: gray
@@ -85,8 +85,6 @@ spec:
     - forPath: title
       expression: '${ .name }'
     {{/* The namespace only: the kind is the same on every page and the creation time is a row of the Details card. */}}
-    - forPath: subtitle
-      expression: '${ if ((.blurb // "") != "") then (.blurb + " · CompositionDefinition in " + (.namespace // "?")) else ("CompositionDefinition in " + (.namespace // "?")) end }'
     - forPath: subtitleKey
       expression: '${ if ((.blurb // "") != "") then "app.blueprints.detail.subtitle" else "app.blueprints.detail.subtitle-plain" end }'
     - forPath: subtitleParams

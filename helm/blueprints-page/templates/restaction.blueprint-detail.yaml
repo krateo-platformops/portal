@@ -648,10 +648,9 @@ spec:
         # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
         # the generated next step; the rest as one collapsed group, each with its True/False word.
         {{/* `summary` is the card's headline: all healthy ("9 of 9 healthy"), or how many fail or need attention and how many are healthy. A definition with no conditions has none. */}}
-        conditionsView: { summary: (if $nConds == 0 then null
-                                    elif ($attention | length) == 0 then { key: "app.blueprints.detail.fact-conditions-healthy", type: "success", params: { healthy: ($restConds | length), total: $nConds } }
-                                    elif all($attention[]; .tone == "failed") then { key: "app.blueprints.detail.conditions-summary-failing", type: "danger", params: { count: ($attention | length), healthy: ($restConds | length) } }
-                                    else { key: "app.blueprints.detail.conditions-summary-attention", type: "warning", params: { count: ($attention | length), healthy: ($restConds | length) } } end),
+        conditionsView: { summaryKey: (if $nConds == 0 then "" elif ($attention | length) == 0 then "app.blueprints.detail.fact-conditions-healthy" elif all($attention[]; .tone == "failed") then "app.blueprints.detail.conditions-summary-failing" else "app.blueprints.detail.conditions-summary-attention" end),
+                          summaryType: (if ($attention | length) == 0 then "success" elif all($attention[]; .tone == "failed") then "danger" else "warning" end),
+                          summaryParams: (if ($attention | length) == 0 then { healthy: ($restConds | length), total: $nConds } else { count: ($attention | length), healthy: ($restConds | length) } end),
                           total: $nConds, attention: $attention, rest: $restConds,
                           attentionCount: ($attention | length), restCount: ($restConds | length),
                           foldKey: (if ($attention | length) > 0 then "app.blueprints.detail.conditions-fold-rest" else "app.blueprints.detail.conditions-fold-all" end),

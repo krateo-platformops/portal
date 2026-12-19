@@ -157,6 +157,10 @@ def main():
     check('onboard: not when the record could not be read', oci({'recordError': [{'code': 403}]})['onboard']['show'], False)
     check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
     ob = docs[('Button', 'blueprint-detail-onboard')]
+    evc = docs[('Card', 'card-blueprint-detail-evidence')]
+    check('evidence card: the criteria and the rule; Open onboarding only while it is offered', ([i['resourceRefId'] for i in jq(expr(evc, 'items'), {'onboard': {'show': True}})], [i['resourceRefId'] for i in jq(expr(evc, 'items'), {'onboard': {'show': False}})]),
+          (['listy-blueprint-detail-evidence', 'paragraph-blueprint-detail-evidence-rule', 'blueprint-detail-onboard'], ['listy-blueprint-detail-evidence', 'paragraph-blueprint-detail-evidence-rule']))
+    check('onboard: the button says Open onboarding', (ob_label := docs[('Button', 'blueprint-detail-onboard')]['spec']['widgetData']['labelKey']), 'app.blueprints.detail.open-onboarding')
     check('onboard: the button opens the href', jq(expr(ob, 'actions'), {'onboard': {'href': '/blueprints/onboard?name=shop'}}), {'navigate': [{'id': 'onboard', 'type': 'navigate', 'path': '/blueprints/onboard?name=shop'}]})
     # --- inputs: nested objects expand, limits show (BPD-2 follow-up) ---
     deep = {'type': 'object', 'required': ['db'], 'properties': {
