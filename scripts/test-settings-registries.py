@@ -64,16 +64,18 @@ BUILTIN = {'data': {'blueprints-index.json': cm(entries('a', 'b', unlisted=3), '
 INDEX = {'data': {'acme.json': cm(entries('x', 'y', 'z', unlisted=2))}}
 
 
-def reg(name, url, enabled=True, status=None, by=None):
+def reg(name, url, enabled=True, status=None, by=None, cred=None):
     o = {'metadata': {'name': name, 'annotations': {'marketplace.krateo.io/created-by': by} if by else {}},
          'spec': {'url': url, 'enabled': enabled}}
+    if cred:
+        o['spec']['credentialsRef'] = {'name': cred}
     if status:
         o['status'] = status
     return o
 
 
 REGS = {'items': [
-    reg('acme', 'https://charts.acme.example/helm', status={'ok': True, 'result': 'OK', 'lastFetchTime': '2026-12-14T04:30:00Z', 'entriesTotal': 5, 'indexGenerated': '2026-12-12T09:14:00Z'}, by='priya'),
+    reg('acme', 'https://charts.acme.example/helm', status={'ok': True, 'result': 'OK', 'lastFetchTime': '2026-12-14T04:30:00Z', 'entriesTotal': 5, 'indexGenerated': '2026-12-12T09:14:00Z'}, by='priya', cred='acme-charts-endpoint'),
     reg('broken', 'https://broken.example', status={'ok': False, 'result': '401 Unauthorized', 'lastFetchTime': '2026-12-14T07:50:00Z'}),
     reg('fresh', 'https://fresh.example'),
     reg('parked', 'https://parked.example', enabled=False, status={'ok': False, 'result': 'Disabled'}),
@@ -91,11 +93,15 @@ def check_list():
     r = rows(out)
     expect(f, 'registries in order', [x['registry']['stringValue'] for x in r], ['krateo-blueprints', 'acme', 'broken', 'fresh', 'parked'])
     b = r[0]
-    expect(f, 'built-in: source, listed, no actions', (b['source']['stringValueKey'], b['listed']['stringValueParams'], b['actRmNone']['stringValue'], b['actOff']['stringValue']),
+    expect(f, 'built-in: source, listed, no actions', (b['registry']['secondaryTextKey'], b['listed']['stringValueParams'], b['actRmNone']['stringValue'], b['actOff']['stringValue']),
            ('app.settings.registries.source-builtin', {'listed': 2, 'total': 5}, 'false', 'false'))
     a = r[1]
-    expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['source']['stringValueParams'], a['result']['stringValue'], a['result']['color']),
+    expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['registry']['secondaryTextParams'], a['result']['stringValue'], a['result']['color']),
            ({'listed': 3, 'total': 5}, {'name': 'priya'}, 'OK', 'green'))
+    expect(f, 'the name carries who added it as its own second line, and there is no Source column',
+           ([c['valueKey'] for c in CHART.get('Table', 'marketplace-registries')['spec']['widgetData']['columns']].count('source'), a['registry']['secondaryText']), (0, 'Added here by priya'))
+    expect(f, 'the Remove confirmation names the credentials Secret the registry points at, none when it has none',
+           (a['credentialsSecret']['stringValue'], r[2]['credentialsSecret']['stringValue']), ('acme-charts-endpoint', 'none'))
     expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['fetchedAt']['format']), ('2026-12-12T09:14:00Z', 'ago'))
     expect(f, "broken: the registry's own words, red", (r[2]['result']['stringValue'], r[2]['result']['color']), ('401 Unauthorized', 'red'))
     expect(f, 'broken: a fetch that failed and left no index is "not fetched", not "0 of 0"', r[2]['listed']['stringValueKey'], 'app.settings.registries.not-fetched')
@@ -134,6 +140,9 @@ def check_writes():
     removes = [k for k in acts if k.startswith('registry-remove-')]
     expect(f, 'four Remove entries, one per state', sorted(removes), ['registry-remove-nocount', 'registry-remove-none', 'registry-remove-ok', 'registry-remove-unread'])
     expect(f, 'every Remove is a DELETE of a sentinel ref', sorted({(refs[acts[k]['resourceRefId']]['verb'], refs[acts[k]['resourceRefId']]['name']) for k in removes}), [('DELETE', 'select-a-registry')])
+    expect(f, 'every Remove confirmation says which credentials Secret stays (a param of its own, never a guess)',
+           sorted((acts[k]['confirmation']['messageKey'], 'credentials' in acts[k]['confirmation'].get('messageParams', {})) for k in removes),
+           [('app.settings.registries.remove-confirm-nocount', True), ('app.settings.registries.remove-confirm-none', True), ('app.settings.registries.remove-confirm-ok', True), ('app.settings.registries.remove-confirm-unread', True)])
     expect(f, 'every Remove asks for the typed name', sorted({str(acts[k]['confirmation'].get('typeToConfirm')) for k in removes}), ["{'value': '${registryName}'}"])
     expect(f, 'no Remove message branches on a row placeholder (it would resolve before the click)', [k for k in removes if 'select' in acts[k]['confirmation']['message'] or 'plural' in acts[k]['confirmation']['message']], [])
     expect(f, 'turn-off is a merge patch of spec.enabled', (acts['registry-turn-off']['payload'], acts['registry-turn-off']['headers']),

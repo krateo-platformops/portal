@@ -138,7 +138,7 @@ spec:
         rows: (
           [ { name: "{{ $m.builtinRegistry.name }}", builtin: true, url: "{{ $m.builtinRegistry.url }}",
               listed: $b.listed, total: $b.total, generated: $b.generated,
-              result: "", lastFetch: "", enabled: true, addedBy: "", fetched: true, affected: { state: "none", blueprints: 0, compositions: 0, names: "" } } ]
+              result: "", lastFetch: "", enabled: true, addedBy: "", credentials: "", fetched: true, affected: { state: "none", blueprints: 0, compositions: 0, names: "" } } ]
           + [ ((.regs | objects | .items) // [])[]
               | (.metadata.name) as $n
               | (stats($n + ".json")) as $s
@@ -150,6 +150,7 @@ spec:
                   lastFetch: (.status.lastFetchTime // ""),
                   enabled: (.spec.enabled != false),
                   addedBy: ((.metadata.annotations // {})["marketplace.krateo.io/created-by"] // ""),
+                  credentials: ((.spec.credentialsRef.name // "") | tostring),
                   fetched: ((.status.ok == true) or ((($idx[$n + ".json"] // "") | length) > 0)),
                   affected: affected((.spec.url // "") | sub("/+$"; "")) } ] )
       }
