@@ -16,6 +16,9 @@ version: CHART_VERSION
 appVersion: CHART_VERSION
 home: https://krateo.io
 icon: https://raw.githubusercontent.com/krateo-platformops/.github/main/brand/logo.svg
+annotations:
+  krateo.io/requires-github-provider-kog: ">= 0.21.1"
+  krateo.io/requires-github-provider-kog-reason: "the chart renders a github.krateo.io Repository (v2022-11-28), a kind oasgen-provider GENERATES from the provider's RestDefinitions; 0.21.1 is the lowest release whose generated Repository admits it that the dry run can install (it is the first chart that declares its oasgen-provider floor, krateo.io/requires-oasgen-provider; older ones were not tried), latest 0.24.0 confirmed (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
 keywords:
   - krateo
   - autopilot
