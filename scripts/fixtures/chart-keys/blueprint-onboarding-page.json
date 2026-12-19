@@ -331,13 +331,17 @@
     },
     "Alert/blueprint-validate-sandbox": {
       "description": [
+        "app.blueprint-onboarding.validate.sandbox-give-values",
         "app.blueprint-onboarding.validate.sandbox-needed",
+        "app.blueprint-onboarding.validate.sandbox-needs-values",
         "app.blueprint-onboarding.validate.sandbox-not-a-map",
         "app.blueprint-onboarding.validate.sandbox-not-yaml",
         "app.blueprint-onboarding.validate.sandbox-oversize"
       ],
       "title": [
+        "app.blueprint-onboarding.validate.sandbox-give-values-title",
         "app.blueprint-onboarding.validate.sandbox-needed-title",
+        "app.blueprint-onboarding.validate.sandbox-needs-values-title",
         "app.blueprint-onboarding.validate.sandbox-not-a-map-title",
         "app.blueprint-onboarding.validate.sandbox-not-yaml-title",
         "app.blueprint-onboarding.validate.sandbox-oversize-title"
@@ -528,6 +532,7 @@
         "app.blueprint-onboarding.sandbox.gloss-not-ready",
         "app.blueprint-onboarding.sandbox.gloss-reason-malformed",
         "app.blueprint-onboarding.sandbox.gloss-runner-failed",
+        "app.blueprint-onboarding.sandbox.gloss-sandbox-values",
         "app.blueprint-onboarding.sandbox.gloss-verdict-negative",
         "app.blueprint-onboarding.sandbox.gloss-verdict-unavailable"
       ]

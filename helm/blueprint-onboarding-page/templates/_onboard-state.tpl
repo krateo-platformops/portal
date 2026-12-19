@@ -208,16 +208,22 @@ def phValue($root; $d): phRef($root) as $s | if ($s | type) != "object" or $d > 
       elif $t == "boolean" then false
       elif $t == "null" then null
       else ("placeholder" | . + ("x" * ((($s.minLength // 0) - length) | if . > 0 then . else 0 end))) end end;
+def phSays: (has("default") or has("const") or ((.enum // []) | type == "array" and length > 0) or ((.examples // []) | type == "array" and length > 0));
 def phNeeds($root; $sch; $v; $p; $d): ($sch | phRef($root)) as $s
   | if ($s | type) != "object" or $d > 6 or ($v | type) != "object" then []
     else (($s.properties // {}) | if type == "object" then . else {} end) as $pr
       | (($s.required // []) | if type == "array" then [ .[] | strings ] else [] end) as $req
       | [ ($pr | keys[]) as $k
+          | (($pr[$k] // {}) | phRef($root)) as $ks
           | if ($v | has($k)) and $v[$k] != null then phNeeds($root; $pr[$k]; $v[$k]; $p + [$k]; $d + 1)
-            elif ($req | index($k)) != null then [ { path: ($p + [$k]), value: (($pr[$k] // {}) | phValue($root; $d + 1)) } ]
+            elif ($req | index($k)) != null then
+              (if ($ks | type) == "object" and ($ks | phSays | not) and (($ks | phType) == "string") and (($ks.pattern // null) | type) == "string" then [ { path: ($p + [$k]), pattern: $ks.pattern } ]
+               else (phNeeds($root; $ks; {}; $p + [$k]; $d + 1)) as $kids | if ($kids | length) > 0 then $kids else [ { path: ($p + [$k]), value: ($ks | phValue($root; $d + 1)) } ] end end)
             else [] end ] | add // [] end;
 def phNeedsOf($i; $sb): ($i.valuesSchema // null) as $sc | if ($sc | type) != "object" then [] else ((((($i.values // {}) | if type == "object" then . else {} end)) * $sb) as $eff | phNeeds($sc; $sc; $eff; []; 0)) end;
-def phValuesOf($i; $sb): (reduce phNeedsOf($i; $sb)[] as $x ({}; setpath($x.path; $x.value))) * $sb;
+def phStandIns($i; $sb): [ phNeedsOf($i; $sb)[] | select(has("pattern") | not) ];
+def phMissing($i; $sb): [ phNeedsOf($i; $sb)[] | select(has("pattern")) ];
+def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.path; $x.value))) * $sb;
 {{- end }}
 {{- define "blueprint-onboarding.onboardRenderStages" }}
     {{/* The chart is looked at only when it was typed, is an OCI reference and no record exists. */}}
@@ -269,6 +275,7 @@ def phValuesOf($i; $sb): (reduce phNeedsOf($i; $sb)[] as $x ({}; setpath($x.path
             | select((($i.sandboxValuesStatus // "") | IN("present", "none")) and (($d.validateInspect.error // "") == ""))
             | ($d.record.data // {}) as $r
             | (($i.sandboxValues // {}) | if type == "object" then . else {} end) as $sb
+            | select((phMissing($i; $sb) | length) == 0)
             | { url: $r["chart.url"], version: $r["chart.version"], values: phValuesOf($i; $sb) } ]
       endpointRef:
         name: blueprint-render-endpoint
@@ -296,6 +303,7 @@ def phValuesOf($i; $sb): (reduce phNeedsOf($i; $sb)[] as $x ({}; setpath($x.path
       elif $t == "install:helm-failed" then "gloss-helm-failed"
       elif ($t | startswith("install:not-ready:")) then "gloss-not-ready"
       elif $t == "preflight:digest-moved" then "gloss-digest-moved"
+      elif ($t | startswith("preflight:sandbox-values:")) then "gloss-sandbox-values"
       elif $t == "runner-failed" then "gloss-runner-failed"
       elif $t == "reason-malformed" then "gloss-reason-malformed"
       elif $t == "verdict-unavailable" then "gloss-verdict-unavailable"
@@ -307,6 +315,7 @@ def phValuesOf($i; $sb): (reduce phNeedsOf($i; $sb)[] as $x ({}; setpath($x.path
       elif $t == "install:helm-failed" then "The blueprint could not be installed in the sandbox."
       elif ($t | startswith("install:not-ready:")) then "The blueprint was installed in the sandbox, but a workload did not become ready."
       elif $t == "preflight:digest-moved" then "The run stopped before installing: the chart at this version no longer matches the validated digest."
+      elif ($t | startswith("preflight:sandbox-values:")) then "The run stopped before installing: the chart's values, with its sandbox-values.yaml, are not accepted. If the chart requires inputs it gives no value for, Validate lists them: give them in sandbox-values.yaml and register the new version."
       elif $t == "runner-failed" then "The sandbox runner itself failed, so the blueprint was not tested."
       elif $t == "reason-malformed" then "The run failed, but the reason it recorded could not be read."
       elif $t == "verdict-unavailable" then "The blueprint installed, but the run could not get a verdict."
@@ -438,11 +447,16 @@ def phValuesOf($i; $sb): (reduce phNeedsOf($i; $sb)[] as $x ({}; setpath($x.path
        | (if $rrepo then (($v.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($v.digest // "") | str) end) as $vdig
        | ((($rd["chart.digest"] // $rd["chart.archiveDigest"] // "")) | str) as $pinned
        | ($verr | test("don't meet the specifications of the schema"; "i")) as $schemaErr
-       | (if $sbxRefusal != "" then $sbxStatus elif $schemaErr and $sbxStatus == "none" then "needed" else "" end) as $sbxProblem
+       | (($sbxStatus | IN("present", "none")) and $isvc == "" and $ierr == "") as $inspected
+       | (($vi.sandboxValues // {}) | if type == "object" then . else {} end) as $sbv
+       | (if $inspected then [ phMissing($vi; $sbv)[] | "/" + (.path | map(tostring) | join("/")) + " [" + .pattern + "]" ] else [] end) as $missingText
+       | (if $inspected and ($v | length) > 0 and $verr == "" then [ phStandIns($vi; $sbv)[] | "/" + (.path | map(tostring) | join("/")) ] else [] end) as $giveText
+       | (if $sbxRefusal != "" then $sbxStatus elif ($missingText | length) > 0 and $verr == "" then "needs-values" elif $schemaErr and $sbxStatus == "none" then "needed" elif ($giveText | length) > 0 then "give-values" else "" end) as $sbxProblem
        | ([ $verr | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("- at ")) | ltrimstr("- ") ]) as $schemaLines
        | {
            state: (if ($rd["validated.digest"] // "") != "" and ($rd["validated.digest"] // "") == $pinned then "validated"
                    elif $verr != "" then "invalid"
+                   elif $sbxProblem == "needs-values" then "needs"
                    elif $vdig == "" then "pending"
                    elif $vdig != $pinned then "moved"
                    else "valid" end),
@@ -452,8 +466,9 @@ def phValuesOf($i; $sb): (reduce phNeedsOf($i; $sb)[] as $x ({}; setpath($x.path
            checks: ([ { check: "Digest pin", checkKey: "app.blueprint-onboarding.validate.check-digest-pin", result: (if $vdig == "" and $verr == "" then "Not checked" elif $verr != "" then "Not checked" elif $vdig == $pinned then "Pass" else "The tag now points to another chart" end) },
                      { check: "Chart renders", checkKey: "app.blueprint-onboarding.validate.check-chart-renders", result: (if $verr == "" and $vdig != "" and $vdig == $pinned then "Pass" elif $schemaErr then "Pass" elif $verr != "" then "1 error" else "Not checked" end) },
                      { check: "Values match values.schema.json", checkKey: "app.blueprint-onboarding.validate.check-values-match-schema", result: (if $verr == "" and $vdig != "" and $vdig == $pinned then "Pass" elif $schemaErr then (($schemaLines | length | if . == 0 then 1 else . end | tostring) + (if (($schemaLines | length) | if . == 0 then 1 else . end) == 1 then " error" else " errors" end)) else "Not checked" end) } ] | map(vres)),
-           placeholders: (if ($sbxStatus | IN("present", "none")) and $isvc == "" and $ierr == "" and ($v | length) > 0 then [ phNeedsOf($vi; (($vi.sandboxValues // {}) | if type == "object" then . else {} end))[] | "/" + (.path | map(tostring) | join("/")) ] else [] end),
-           sandbox: { status: $sbxStatus, problem: $sbxProblem, detail: (($vi.sandboxValuesDetail // "") | str) },
+           placeholders: (if $inspected and ($v | length) > 0 then [ phStandIns($vi; $sbv)[] | "/" + (.path | map(tostring) | join("/")) ] else [] end),
+           missing: (if $inspected then [ phMissing($vi; $sbv)[] | { path: ("/" + (.path | map(tostring) | join("/"))), pattern: .pattern } ] else [] end),
+           sandbox: { status: $sbxStatus, problem: $sbxProblem, detail: (if $sbxProblem == "needs-values" then ($missingText | join(", ")) elif $sbxProblem == "give-values" then ($giveText | join(", ")) else (($vi.sandboxValuesDetail // "") | str) end) },
            objects: (($v.objects // []) | length),
            digest: $vdig,
            pinned: $pinned,
