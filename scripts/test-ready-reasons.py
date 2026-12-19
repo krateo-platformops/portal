@@ -205,20 +205,23 @@ def run_jq(program, data):
     return json.loads(proc.stdout)
 
 
-def step(e):
-    return {'action': e.get('action', ''), **{k: e[k] for k in ('control', 'annotation', 'actors') if e.get(k) is not None}}
+def step(e, kind):
+    # a step with an action carries its shared catalog key (actionKey) beside it
+    key = {'actionKey': gen.reason_key(kind, e['condition'], e['status'], e.get('reason'))} if e.get('action') else {}
+    return {'action': e.get('action', ''), **key, **{k: e[k] for k in ('control', 'annotation', 'actors') if e.get(k) is not None}}
 
 
 def check_actions(defs, tables):
     out, cases = [], []
     for fn, name in (('compositionReasonAction', gen.COMPOSITION), ('cdReasonAction', gen.CD)):
         for e in tables[name]['reasons']:
+            kind = gen.KINDS[name]
             if e['reason'] is not None:
                 cases.append((fn, f'{name} {e["condition"]}={e["status"]}/{e["reason"]}',
-                              {'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, step(e)))
+                              {'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, step(e, kind)))
             else:
                 cases.append((fn, f'{name} {e["condition"]}={e["status"]} with a reason {e["reasonFrom"]} sent',
-                              {'type': e['condition'], 'status': e['status'], 'reason': 'SomethingAuthnSent'}, step(e)))
+                              {'type': e['condition'], 'status': e['status'], 'reason': 'SomethingAuthnSent'}, step(e, kind)))
         cases.append((fn, f'{name}: a condition the table does not list', {'type': 'NoSuchCondition2028', 'status': 'False', 'reason': 'X'}, None))
     if not any(e['reason'] is None for e in tables[gen.COMPOSITION]['reasons']):
         out.append('ready-reasons.json has no reasonFrom entry, so the fallback is untested')
@@ -228,22 +231,6 @@ def check_actions(defs, tables):
         if have != want:
             out.append(f'{fn}, {label}: got {have}, want {want}')
     return out
-
-
-def check_next_step_keys(tables):
-    """compositionNextStepKey (the compositions page's catalog key of a next step): every listed composition reason with an action reads
-    app.shared.reason-composition.<type>-<status>-<reason>, lowercase kebab; one with no action, an unlisted reason and an unlisted condition read null."""
-    text = read(os.path.join(REPO, 'helm', 'compositions-page', 'templates', '_reason-next-step-keys.tpl'))
-    defs = text.split('{{- define "portal.nextStepKeysDefs" -}}\n', 1)[1].rsplit('\n{{- end -}}', 1)[0]
-    cases = []
-    for e in tables[gen.COMPOSITION]['reasons']:
-        if e['reason'] is None:
-            continue
-        want = ('app.shared.reason-composition.' + '-'.join(gen.kebab(x) for x in (e['condition'], e['status'], e['reason']))) if e.get('action') else None
-        cases.append(({'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, want))
-    cases += [({'type': 'Ready', 'status': 'False', 'reason': 'ANewerCoreProviderReason2028'}, None), ({'type': 'NoSuchCondition2028', 'status': 'False', 'reason': 'X'}, None), ({}, None)]
-    got = run_jq(f'{defs} [ .[] | compositionNextStepKey ]', [c for c, _ in cases])
-    return [f'next-step key of {c}: got {g}, want {w}' for (c, w), g in zip(cases, got) if g != w]
 
 
 def controls(doc, named):
@@ -347,7 +334,7 @@ def main():
                 + check_consumers_name_no_class(doc, {'_composition-state.tpl': read(STATE), 'pageheader.composition-detail.yaml': read(PAGEHEADER),
                                                       'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, ''),
                                                       '_composition-resources.tpl': read(RESOURCES_SHARED).replace(RUNTIME_ARM, '')})
-                + check_actions(actions_defs, tables) + check_next_step_keys(tables))
+                + check_actions(actions_defs, tables))
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:

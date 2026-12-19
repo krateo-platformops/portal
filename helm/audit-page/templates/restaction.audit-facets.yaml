@@ -72,8 +72,8 @@ spec:
     {{ include "audit.valid" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.href" . }} {{ include "audit.q.valid" . }}
     . as $x
     | ({{ include "audit.access" . }}) as $a
-    | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), q: ((.q // "") | qText)} as $f
-    | (($f.ns | okNsFilter) and ($f.usr | okUser) and ($f.oc | okOutcome) and ($f.q | okQ)) as $accepted
+    | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring), q: ((.q // "") | qText)} as $f
+    | (($f.ns | okNsFilter) and ($f.usr | okUser) and ($f.oc | okOutcome) and ($f.kd | okKind) and ($f.nm | okName) and ($f.q | okQ)) as $accepted
     | ($accepted and ($a.all or ($a.acc | length) > 0)) as $queried
     | [ ((.facets | objects | .data) // [])[] | {dim: (.dim // ""), name: ((.val // "") | tostring), count: (.n | num)} | if .dim == "user" and .name == "" then .name = "(none)" else . end | select(.name != "") ] as $all
     | ($queried and (.facetsError != null or (.facets | type) != "object")) as $failed
@@ -86,9 +86,9 @@ spec:
     | ([ $all[] | select(.dim == "outcome") | { key: .name, value: .count } ] | from_entries) as $oc
     | ([ $all[] | select(.dim == "user") ] | .[0:8] | map((if .name == "(none)" then "records with no user name" else .name end) + " (" + (.count | tostring) + ")") | join(", ")) as $users
     | ([ $all[] | select(.dim == "ns") ] | .[0:8] | map(.name + " (" + (.count | tostring) + ")") | join(", ")) as $nss
-    | ([ (if $f.ns != "" then "namespace \"" + $f.ns + "\"" else empty end), (if $f.usr != "" then "user \"" + $f.usr + "\"" else empty end), (if $f.oc != "" then "outcome \"" + $f.oc + "\"" else empty end) ]) as $chosen
+    | ([ (if $f.ns != "" then "namespace \"" + $f.ns + "\"" else empty end), (if $f.usr != "" then "user \"" + $f.usr + "\"" else empty end), (if $f.oc != "" then "outcome \"" + $f.oc + "\"" else empty end), (if $f.kd != "" then "kind \"" + $f.kd + "\"" else empty end), (if $f.nm != "" then "name \"" + $f.nm + "\"" else empty end) ]) as $chosen
     | (if ($accepted | not) then
-         "This audit page refused the " + ([ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.q | okQ) then empty else "search" end) ] | join(" and ")) + " filter in its address, because it holds characters the page does not accept, so nothing was read. Explain which values that filter takes."
+         "This audit page refused the " + ([ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.kd | okKind) then empty else "kind" end), (if ($f.nm | okName) then empty else "name" end), (if ($f.q | okQ) then empty else "search" end) ] | join(" and ")) + " filter in its address, because it holds characters the page does not accept, so nothing was read. Explain which values that filter takes."
        elif $scope == "none" then
          "No namespace's audit trail has been shared with me, so the audit page shows me no records. Explain what access I need to read it and who can grant it."
        elif $failed then

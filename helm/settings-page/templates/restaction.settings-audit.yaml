@@ -1,0 +1,88 @@
+{{/* "Last changed by <person>, <when>" for the Theme and the Language, on Settings → Platform, from the audit
+     trail in ClickHouse (krateo_audit): the same records the /audit page lists. The object's own managedFields
+     name the HTTP client that wrote it, not the person; the trail has the person (snowplow audits every write
+     on /call with the caller's identity).
+
+     TWO RESTActions, one per object (settings-theme-audit, settings-language-audit), each ONE ClickHouse query:
+       the LATEST write of the last 30 days, whoever made it, that went through (outcome success), not a preview
+       (dry run), on the object named in this namespace: POST, PATCH, PUT or DELETE, never a read and never an
+       export (a POST that only reads). The object's resource (`themes` / `configmaps`) is in the query as well,
+       so a ConfigMap and a Theme of one name cannot stand for each other.
+       SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr FROM krateo_audit
+       WHERE <population> AND Timestamp > now() - INTERVAL 30 DAY AND NOT <dryRun>
+         AND LogAttributes['k8s.namespace.name'] = '<namespace>' AND LogAttributes['k8s.resource.name'] = '<name>'
+         AND LogAttributes['k8s.resource.resource'] = '<resource>' AND LogAttributes['outcome'] = 'success'
+         AND LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE')
+         AND LogAttributes['krateo.action'] != 'export' ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON
+
+     WHO SEES IT is the /audit page's rule, unchanged: _audit.tpl is a byte-for-byte copy of audit-page's
+     (scripts/test-settings-platform.py fails when the two differ). Reading a namespace's audit records is a grant
+     an administrator makes on purpose (`list` auditrecords.audit.krateo.io); a caller who may not read this
+     namespace's trail gets NO ClickHouse call, because the iterator yields nothing, and the link says the trail
+     is not shared with them.
+
+     ITS OWN RESTActions, as composition-audit: the ClickHouse read goes through an endpointRef, and snowplow
+     declines to cache a RESTAction that makes one and each widget reading it, so they stay out of
+     platform-settings, which the rest of the tab reads.
+
+     The namespace is the release's, the one platform-settings reads the Theme and the ConfigMap from. The name
+     is checked as a Kubernetes name before it goes into SQL, so neither can close the string.
+
+     THE ANSWER, `state`:
+       not-shared  the caller may not read this namespace's trail (no call was made)
+       not-read    the read failed, brought no ClickHouse answer back (a call that returned no object is "could
+                   not be read", never "no changes"), or the record names no person
+       none        ClickHouse answered and holds no such write in 30 days
+       changed     the latest write: `user` and `when` (UTC, as /audit shows a time)
+     `href` is /audit on that object, and is the same in every state. */}}
+{{- $pop := include "audit.sql.population" . -}}
+{{- $dry := include "audit.sql.dryRun" . -}}
+{{- $ns := .Release.Namespace -}}
+{{- range $o := list (dict "id" "theme" "name" "app-theme" "resource" "themes") (dict "id" "language" "name" "portal-language" "resource" "configmaps") }}
+{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr FROM krateo_audit WHERE " -}}
+{{- $iterator := printf "%s def okName: test(\"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$\"); [ ({n: \"%s\", ns: \"%s\"} + (%s)) | select((.n | okName) and (.ns | okNs)) | select(.all or (.ns as $ns | any(.acc[]; . == $ns))) ]" (include "audit.valid" $) $o.name $ns (include "audit.access" $) }}
+---
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-{{ $o.id }}-audit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "audit.accessStages" $ | nindent 4 }}
+    - name: records
+      dependsOn:
+        name: allNamespaces
+        iterator: '{{ $iterator }}'
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ $.Release.Namespace }}
+      path: '${ "/?query={{ include "audit.enc" $select }}{{ $pop }}30%20DAY{{ include "audit.enc" (printf " AND NOT %s AND LogAttributes['k8s.namespace.name'] = '" $dry) }}" + .ns + "{{ include "audit.enc" "' AND LogAttributes['k8s.resource.name'] = '" }}" + .n + "{{ include "audit.enc" (printf "' AND LogAttributes['k8s.resource.resource'] = '%s' AND LogAttributes['outcome'] = 'success' AND LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') AND LogAttributes['krateo.action'] != 'export' ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON" $o.resource) }}" }'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+  {{/* ClickHouse FORMAT JSON => {meta, data: [...], rows}; 64-bit integers arrive as strings or numbers, so `num`
+       reads both. A READ THAT RETURNED NOTHING FAILED: ClickHouse answers every query it ran with an object, an
+       empty month included. */}}
+  filter: >
+    {{ include "audit.valid" $ }} {{ include "audit.format" $ }}
+    ({{ include "audit.access" $ }}) as $a
+    | "{{ $ns }}" as $ns
+    | "{{ $o.name }}" as $name
+    | ($ns | okNs) as $nsOk
+    | ($nsOk and ($a.all or any($a.acc[]; . == $ns))) as $queried
+    | [ ((.records | objects | .data) // [])[] | { tsMs: (.ts_ms | num), user: (.usr // "") } ] as $rows
+    | (if ($queried | not) then "not-shared"
+       elif (.recordsError != null or ((.records | type) != "object")) then "not-read"
+       elif ($rows | length) == 0 then "none"
+       elif $rows[0].user == "" then "not-read"
+       else "changed" end) as $state
+    | { state: $state,
+        user: (if $state == "changed" then $rows[0].user else "" end),
+        when: (if $state == "changed" then (($rows[0].tsMs | tostring | auditUtc) + " UTC") else "" end),
+        href: ("/audit?range=30d" + (if $nsOk then "&auditNamespace=" + $ns else "" end) + "&q=" + ($name | @uri)) }
+{{- end }}

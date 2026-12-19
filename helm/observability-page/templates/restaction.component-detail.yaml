@@ -91,6 +91,7 @@ spec:
   {{/* to the Components tab. A pods read that FAILED is said as such, not as "0 restarts across 0 */}}
   {{/* pods", which would describe a component with nothing running. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n
     | (.dep // {}) as $d
     | (([ ((.patchAccess // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | .name) ] | index($n)) != null) as $canPatch
@@ -115,6 +116,8 @@ spec:
     | {
         found: $found,
         name: (if $found then $d.metadata.name else $n end),
+        {{/* What the page says in place of itself: the Deployment could not be read (and why, by class), or it does not exist. */}}
+        state: (if $found then "" elif (.depError != null and .depError != [] and .depError != "") then (if (.depError | readCauseKind) == "notfound" then "missing" else "failed-" + (.depError | readCauseSlug) end) else "missing" end),
         canPatch: $canPatch,
         dep: {
           replicas: ($d.spec.replicas // 0),

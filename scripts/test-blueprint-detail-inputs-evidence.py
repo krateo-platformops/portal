@@ -142,6 +142,22 @@ def main():
     denied = run(record=None, recordError=[{'code': 403, 'message': 'forbidden'}], rollout={})
     check('a caller refused the record sees no panel', denied['evidence']['show'], False)
 
+    # Onboard entry (ONB-2): only for a caller who may install, on a blueprint with no record and an OCI chart
+    def oci(out_kwargs):
+        d = cd(HEALTHY)
+        d['spec']['chart'] = {'repo': 'shop', 'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop'}
+        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}, 'rollout': {}}
+        data.update(out_kwargs)
+        return jq(ra, data)
+    notfound = [{'code': 404, 'message': 'not found'}]
+    check('onboard: offered with no record, an OCI chart and install access', (oci({'recordError': notfound, 'mayCreate': {'allowed': True, 'evaluated': True}})['onboard']['show'],
+          oci({'recordError': notfound})['onboard']['href']), (True, '/blueprints/onboard?name=shop&url=oci%3A%2F%2Fghcr.io%2Fo%2Fcharts%2Fshop&version=1.3.0'))
+    check('onboard: not for a caller refused install access', oci({'recordError': notfound, 'mayCreate': {'allowed': False, 'evaluated': True}})['onboard']['show'], False)
+    check('onboard: not once there is a record', oci({'record': REC})['onboard']['show'], False)
+    check('onboard: not when the record could not be read', oci({'recordError': [{'code': 403}]})['onboard']['show'], False)
+    check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
+    ob = docs[('Button', 'blueprint-detail-onboard')]
+    check('onboard: the button opens the href', jq(expr(ob, 'actions'), {'onboard': {'href': '/blueprints/onboard?name=shop'}}), {'navigate': [{'id': 'onboard', 'type': 'navigate', 'path': '/blueprints/onboard?name=shop'}]})
     # --- inputs: nested objects expand, limits show (BPD-2 follow-up) ---
     deep = {'type': 'object', 'required': ['db'], 'properties': {
         'db': {'type': 'object', 'required': ['size'], 'properties': {
@@ -223,6 +239,14 @@ def main():
     check('rollout not readable: the sandbox row says admins only', (sb['label'], sb['detailKey'], sb['color']), ('Admins only', 'app.blueprints.detail.evidence-sandbox-admins', 'gray'))
     check('and the level is not claimed as Community', next(r['label'] for r in hid['rows'] if r['titleKey'].endswith('evidence-level')), 'Not shown to you')
     check('a 404 on the rollout is "no test yet", not hidden', next(r['label'] for r in run(rollout={}, rolloutError=[{'code': 404}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')), 'Met' if False else 'No evidence')
+    # --- the running compositions' state words carry their catalog keys (a key looked up under the wrong spelling left "Not ready" English) ---
+    def comp(name, ready):
+        return {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop', 'metadata': {'name': name, 'namespace': 'team', 'creationTimestamp': '2026-12-02T09:00:00Z'},
+                'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available' if ready == 'True' else 'ReconcileError'},
+                                          {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
+    crows = {r['name']: (r['stateText'], r['stateKey']) for r in run(comps={'items': [comp('a', 'True'), comp('b', 'False')]})['compositions']}
+    check('a running composition: Ready and Not ready each name their catalog key', crows,
+          {'a': ('Ready', 'app.compositions.rollout.ready'), 'b': ('Not ready', 'app.compositions.rollout.not-ready')})
     # --- contract wording (item 9) ---
     check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
           ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))

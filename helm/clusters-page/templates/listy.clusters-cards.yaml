@@ -29,10 +29,26 @@ spec:
       secondaryTextKeyField: labelKey
       secondaryTextParamsField: labelParams
       subPrimaryText: '{meta}'
+      subPrimaryTextKeyField: metaKey
+      subPrimaryTextParamsField: metaParams
       subSecondaryText: '{foot}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
+      description: '{next}'
+      descriptionKeyField: nextKey
+      descriptionParamsField: nextParams
       cardCta: Open cluster
       cardCtaKey: app.clusters.overview.open-cluster
       navigateTo: '{href}'
+      rowActions:
+        - actionId: edit-creds
+          label: Edit credentials
+          labelKey: app.clusters.edit.button
+          icon: fa-key
+          visibleWhenKey: credentialCause
+          disabledWhenKey: cannotPatch
+          disabledReason: You need edit access to this cluster to change its credentials
+          disabledReasonKey: app.clusters.card.edit-denied
       color:
         value: '{tone}'
         map:
@@ -41,9 +57,26 @@ spec:
           healthy: green
           below: orange
         default: gray
+    actions:
+      openDrawer:
+        - id: edit-creds
+          type: openDrawer
+          resourceRefId: edit-form
+          title: Edit credentials
+          titleKey: app.clusters.edit.drawer-title
+          # The row's cluster becomes the route params the form reads (frontend A1): every widget in the drawer receives them.
+          extras:
+            namespace: namespace
+            name: name
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .cards // [] }'
   resourcesRefs:
-    items: []
+    items:
+      - id: edit-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-edit-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

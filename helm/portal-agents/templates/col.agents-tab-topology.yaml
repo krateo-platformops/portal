@@ -15,11 +15,19 @@ spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
     allowedResources:
+    - buttons
     - flexes
     items:
+    - resourceRefId: agents-topology-help
     - resourceRefId: agents-topology
   resourcesRefs:
     items:
+    - id: agents-topology-help
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-topology-help
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: agents-topology
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-topology

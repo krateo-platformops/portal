@@ -1,0 +1,18 @@
+{{/* The warning beside "Add policy": a policy made here is standalone. Every policy already on the cluster is rendered by the
+     agentgateway-policies composition, which reverts a hand edit; a policy created here is the person's own, and nothing
+     re-creates it if it is deleted. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-policies-standalone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group]
+  widgetData:
+    text: A policy added here is standalone. The composition that renders the others will not restore it if it is deleted, and it starts enforcing as soon as it is attached.
+    textKey: app.agents.policies.standalone
+    type: secondary
+  resourcesRefs:
+    items: []

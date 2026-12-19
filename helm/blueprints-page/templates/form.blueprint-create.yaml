@@ -62,9 +62,12 @@ spec:
       secondary:
         label: Cancel
         labelKey: app.blueprints.create.cancel
-        {{/* Cancel → back to the Blueprints page (navigate, not a form reset). This form is */}}
-        {{/* reached from a blueprint tile/detail (/blueprints/...), so /blueprints is the */}}
-        {{/* user's origin — /marketplace was a dead-end for that path. */}}
+        {{/* Cancel → back to where the person STARTED (navigateBack: one step back in the app's own history), */}}
+        {{/* from the dashboard, an alert, a blueprint's page, or the Create picker opened from any page's header. */}}
+        {{/* With no step back inside the app (a deep link from an email, a direct page load) it falls back to */}}
+        {{/* `navigateTo`, which the widgetDataTemplate below sets to the ?from the opener named (portal#916) or */}}
+        {{/* /blueprints. Never a form reset. */}}
+        navigateBack: true
         navigateTo: /blueprints
       draft:
         label: Save draft

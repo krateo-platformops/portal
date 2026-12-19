@@ -81,7 +81,10 @@ NS = 'krateo-audit'                  # the chart's default page namespace
 RELEASE_NS = 'krateo-system'
 TRACE_NS = 'krateo-observability'
 SD_NS = 'krateo-service-desk'
-KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'q', 'view']
+KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
+# The record drawer's widgets also take the row's own values, which View record passes as request extras.
+REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
+              'recDenial', 'recStatus', 'recTraceKept', 'recTraceId']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page'):
@@ -301,6 +304,21 @@ AUDIT = [
     # A record missing user.name: shown, with "—", and counted as incomplete.
     rec(13 * H, 'team-b', '', 'PATCH', 'labels', 'nameless', 'success', 200),
 ]
+# identity-lifecycle membership records, kept apart from AUDIT (every count of that list is pinned): served to the check that reads them.
+MEMBERSHIP = [
+    # identity-lifecycle membership records. NEW shape (audit v0.15.0): the object is krateo.audit.object_ref.*, no server.address, no
+    # k8s.resource.*; the SAME object under the deprecated k8s.resource.* only (the fallback); and the OLD shape (a PUT on a server).
+    rec(14 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'POST', '', '', 'success', 201, scope=IDENT, action='membership.join',
+        extra={'krateo.audit.object_ref.api_group': 'keycloak.ogen.krateo.io', 'krateo.audit.object_ref.resource': 'keycloakusergroupmemberships',
+               'krateo.audit.object_ref.kind': 'KeycloakUserGroupMembership', 'krateo.audit.object_ref.name': 'ada-devs',
+               'krateo.audit.membership.group': '/org/devs', 'krateo.audit.affected_user.name': 'ada'}),
+    rec(15 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'DELETE', 'keycloakusergroupmemberships', 'bob-devs', 'success', 200,
+        group='keycloak.ogen.krateo.io', kind='KeycloakUserGroupMembership', scope=IDENT, action='membership.leave',
+        extra={'krateo.audit.affected_user.name': 'bob'}),
+    rec(16 * H, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', 'PUT', '', '', 'success', 200, scope=IDENT, action='membership.join',
+        extra={'server.address': 'keycloak.example.test', 'krateo.audit.affected_user.name': 'cy'}),
+]
+
 TRACES = [TRACE_KEPT_A, TRACE_KEPT_SYS, TRACE_OLD]
 TRACES_AGE = {TRACE_OLD: 9 * 24 * H}
 
@@ -338,6 +356,7 @@ def to_sqlite(sql):
                lambda m: f'((Timestamp / 1000) / {int(m.group(1)) * BUCKET_UNIT[m.group(2)]} * {int(m.group(1)) * BUCKET_UNIT[m.group(2)]})', s)
     s = s.replace('toUnixTimestamp(now())', f'({NOW_MS} / 1000)')
     s = s.replace('{q:String}', ':q')
+    s = re.sub(r"\bif\(", 'iif(', s)
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
     s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY)',
                lambda m: f'({NOW_MS} - {int(m.group(1)) * (H if m.group(2) == "HOUR" else 24 * H)})', s)
@@ -479,21 +498,32 @@ POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dyna
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
+def oref(attr, legacy):
+    """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
+    return (f"if(LogAttributes['krateo.audit.object_ref.{attr}'] != '', LogAttributes['krateo.audit.object_ref.{attr}'], "
+            f"LogAttributes['k8s.resource.{legacy}'])")
+
+
+OBJ_RESOURCE, OBJ_KIND, OBJ_GROUP, OBJ_NAME = oref('resource', 'resource'), oref('kind', 'kind'), oref('api_group', 'group'), oref('name', 'name')
+
+
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + POP +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
           "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')) OR "
-          "(LogAttributes['k8s.resource.resource'] = '' AND LogAttributes['k8s.resource.kind'] = '' AND "
+          "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
-            "LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, "
-            "LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, "
+            + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
+            + OBJ_GROUP + " AS grp, " + OBJ_NAME + " AS name, "
             "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
+            "LogAttributes['krateo.audit.membership.group'] AS mgroup, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
+            "LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
             + KEPT + " AS kept, count() OVER () AS matched FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
@@ -523,8 +553,8 @@ SEARCHED = ["LogAttributes['user.name']",
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
             "LogAttributes['krateo.audit.affected_user.name']",
-            "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", "LogAttributes['k8s.resource.resource']",
-            "LogAttributes['k8s.resource.kind']", "LogAttributes['k8s.resource.group']", "LogAttributes['k8s.resource.name']",
+            "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", OBJ_RESOURCE,
+            OBJ_KIND, OBJ_GROUP, OBJ_NAME,
             "LogAttributes['k8s.namespace.name']", "LogAttributes['outcome']", "LogAttributes['server.address']"]
 SEARCH = ' AND (' + ' OR '.join(f'positionCaseInsensitiveUTF8({f}, {{q:String}}) > 0' for f in SEARCHED) + ')'
 TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC')) AS b, LogAttributes['outcome'] AS outcome, "
@@ -914,12 +944,16 @@ def check_columns_map_to_the_record(c):
     _, out, _ = records(c, {}, ADMIN)
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
     expect(p, 'columns', [x['title'] for x in tbl['columns']],
-           ['Time (UTC)', 'User', 'Action', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
+           ['Time', 'User', 'Action', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
     expect(p, 'pages of 25', tbl['pagination'], {'pageSize': 25, 'hideOnSinglePage': True})
     rows = table(c, out, {}, 'audit-records (mapping)')
     by = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: cells(r) for r in rows}
     first = cells(rows[0])
-    expect(p, 'newest first, UTC to the second', col(rows, 'time')[:2], ['2026-11-09 10:04:12', '2026-11-09 09:41:55'])
+    expect(p, 'newest first, an ISO time the browser writes in the viewer\'s zone', col(rows, 'time')[:2], ['2026-11-09T10:04:12Z', '2026-11-09T09:41:55Z'])
+    expect(p, 'the Time cell is a moment, and its column offers the UTC toggle',
+           ({cells(r)['time']['format'] for r in rows}, [(x['title'], x['titleKey'], x.get('timeZoneToggle')) for x in c.get('Table', 'audit-records')['spec']['widgetData']['columns']][:1]),
+           ({'moment'}, [('Time', 'app.audit.table.column-time-zoned', True)]))
+    expect(p, 'the UTC text rides in a hidden cell, for the drawer', col(rows, 'timeUtc')[:2], ['2026-11-09 10:04:12', '2026-11-09 09:41:55'])
     expect(p, 'times descend', col(rows, 'time'), sorted(col(rows, 'time'), reverse=True))
     expect(p, 'PATCH is Update; plural and group', (first['user']['stringValue'], first['action']['stringValue'],
                                                     first['resource']['stringValue'], first['name']['stringValue'],
@@ -944,37 +978,278 @@ def check_columns_map_to_the_record(c):
     return p
 
 
+def drawer(c, extras, caller=ADMIN):
+    """audit-record resolved as `caller`, with the row's own values as request extras."""
+    responses, _ = served()
+    return resolve(c.get('RESTAction', 'audit-record'), extras, responses, caller)[2]
+
+
+def check_cell_words_are_keyed(c):
+    """The table's action, resource ("on <server>") and outcome words are catalog keys with params; a word the page does not know has none."""
+    p = []
+    _, out, _ = records(c, {}, ADMIN)
+    rows = table(c, out, {}, 'audit-records (keyed words)')
+    seen = {}
+    for r in rows:
+        cs = cells(r)
+        seen[(cs['action']['stringValue'], cs['outcome']['stringValue'])] = (cs['action'].get('stringValueKey'), cs['outcome'].get('stringValueKey'), cs['outcome'].get('stringValueParams'))
+        if cs['resourceServer']['stringValue']:
+            expect(p, 'a resource with a server says "on" by key, and the drawer is given the parts',
+                   (cs['resource'].get('stringValueKey'), cs['resource'].get('stringValueParams', {}).get('server'), cs['resourceBase']['stringValue'] != '' or cs['resource']['stringValueKey'] == 'app.audit.table.on-server'),
+                   (cs['resource'].get('stringValueKey'), cs['resourceServer']['stringValue'], True))
+            expect(p, 'its key is one of the two sentences', cs['resource']['stringValueKey'] in ('app.audit.table.on-server', 'app.audit.table.resource-on-server'), True)
+            break
+    else:
+        p.append('no row with a server in the fixture')
+    expect(p, 'Create, Delete and Update are keyed', sorted({v[0] for k, v in seen.items() if k[0] in ('Create', 'Update', 'Delete')}),
+           sorted({'app.audit.action.create', 'app.audit.action.update', 'app.audit.action.delete'} & {v[0] for v in seen.values()}))
+    expect(p, 'every outcome is keyed, with the code as a param', sorted({(v[1], v[2]['suffix'][:3]) for v in seen.values()}),
+           sorted({(v[1], v[2]['suffix'][:3]) for v in seen.values() if v[1]}))
+    expect(p, 'and none lacks one', [k for k, v in seen.items() if not v[1]], [])
+    return p
+
+
 def check_trace_link_only_when_kept(c):
     p = []
     _, out, _ = records(c, {}, ADMIN)
     rows = table(c, out, {}, 'audit-records (traces)')
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
-    trace = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: (cells(r)['trace']['stringValue'],
-             rownav.build_row_path(tbl['rowNavigateTo'], r)) for r in rows}
-    expect(p, 'kept trace: "open ↗" opens it', trace['acmp-new-alert-check/success · 200'],
-           ('open ↗', f'/observability/traces/{TRACE_KEPT_SYS}'))
-    expect(p, 'a TraceId not in otel_traces: "—", no link', trace['storefront-web/failure · 409'], ('—', None))
-    expect(p, 'written with no trace context', trace['release-tag/failure · 403'], ('no trace (producer)', None))
+    trace = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']:
+             (cells(r)['trace']['stringValue'], cells(r)['trace'].get('stringValueKey'), cells(r)['traceKept']['stringValue'],
+              cells(r)['traceId']['stringValue']) for r in rows}
+    LINKED = ('Trace linked', 'app.audit.table.trace-linked', '1')
+    NONE = ('No trace', 'app.audit.table.trace-none', '')
+    got = trace['acmp-new-alert-check/success · 200']
+    expect(p, 'a kept trace: "Trace linked", its id rides in a hidden cell', (got[:3], got[3]), (LINKED, TRACE_KEPT_SYS))
+    expect(p, 'a TraceId not in otel_traces: "No trace", no id', trace['storefront-web/failure · 409'], NONE + ('',))
+    expect(p, 'written with no trace context: "No trace"', trace['release-tag/failure · 403'][:3], NONE)
     rdc = [cells(r)['trace']['stringValue'] for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
-    expect(p, 'the rest-dynamic-controller write', rdc, ['no trace (producer)'])
+    expect(p, 'the rest-dynamic-controller write', rdc, ['No trace'])
     expect(p, 'linked count', out['counts']['linked'], 2)
-    for sentence in ['"open ↗" appears only when the request\'s trace was kept. In this range, 2 of 11 records link to a trace.',
+    for sentence in ['"Trace linked" means the request\'s trace was kept. In this range, 2 of 11 records link to a trace.',
                      'Traces are kept for 7 days, so older records have no link.',
                      'External-system writes (rest-dynamic-controller) usually have no trace yet.']:
         if sentence not in out['noteDetail']:
             p.append(f'the note detail lacks {sentence!r}: {out["noteDetail"]!r}')
-    # A reader who cannot open the trace page gets no link that would answer 403.
+    # A reader who cannot open the trace page: the same cells (a trace was kept), the note says so.
     _, out, _ = records(c, {}, TEAM_AB)
-    rows = table(c, out, {}, 'audit-records (no trace page)')
-    got = {cells(r)['name']['stringValue']: (cells(r)['trace']['stringValue'], rownav.build_row_path(tbl['rowNavigateTo'], r))
-           for r in rows if cells(r)['outcome']['stringValue'] == 'success · 201' and cells(r)['user']['stringValue'] == 'j.doe'}
-    expect(p, 'kept, but the trace page is not theirs', got.get('storefront-web'), ('kept', None))
     if 'It opens on the trace page, which your groups cannot read.' not in out['noteDetail']:
         p.append(f'no-trace-page note: {out["noteDetail"]!r}')
     # A trace kept 9 days ago is past otel_traces' 7 days: the 30d view does not link it.
     _, out, _ = records(c, {'range': '30d'}, ADMIN)
     old = [r for r in out['rows'] if r['name'] == 'last-week'][0]
     expect(p, 'a 9-day-old trace is not linked', (old['kept'], old['link']), (False, ''))
+    return p
+
+
+def check_keyed_text(c):
+    """AUD-2: the sentences a viewer reads under the records and on the tiles are catalog messages with the
+    facts as parameters, so they read in the viewer's language."""
+    p = []
+    _, out, _ = records(c, {}, ADMIN)
+    pn = tbi.resolved_widget(c, 'Paragraph', 'audit-note-keyed', out, {}, 'keyed note')['spec']['widgetData']
+    expect(p, 'the note is a message with its facts', (pn['textKey'], sorted(pn['textParams']), pn['textParams']['range'], pn['textParams']['filtered']),
+           ('app.audit.note.summary', ['caveat', 'count', 'filtered', 'over', 'range'], '24h', 'false'))
+    _, out, _ = records(c, {'auditOutcome': 'failure', 'range': '7d'}, ADMIN)
+    pn = tbi.resolved_widget(c, 'Paragraph', 'audit-note-keyed', out, {'auditOutcome': 'failure', 'range': '7d'}, 'keyed note (filtered)')['spec']['widgetData']
+    expect(p, 'filtered, 7d', (pn['textParams']['filtered'], pn['textParams']['range']), ('true', '7d'))
+    _, fac = facets(c, {}, ADMIN)
+    for name in ('audit-namespace-chips', 'audit-user-chips'):
+        first = tbi.widget(c, 'Listy', name, 'dataSource', fac, {})[0]
+        expect(p, f'{name}: the All chip is a keyed message', (first['label'], first.get('labelKey')), ('All', 'app.audit.toolbar.chip-all'))
+    stats = {x['title']: x for x in tbi.widget(c, 'Listy', 'audit-stats', 'dataSource', out, {})}
+    shares = [x for x in stats.values() if str(x.get('detailKey', '')).startswith('app.audit.stats.detail-share')]
+    expect(p, 'a share tile names its message and the percent', bool(shares) and all(
+        (x['detailKey'] == 'app.audit.stats.detail-share' and sorted(x['detailParams']) == ['percent']) or
+        (x['detailKey'] == 'app.audit.stats.detail-share-under-one' and x['detailParams'] == {}) for x in shares), True)
+    return p
+
+
+def check_kind_and_name_filters(c):
+    """AUD-2: ?auditKind= (the record's kind or its resource, exact, case-insensitive) and ?auditName= (exact),
+    each a checked value spliced encoded, narrowing inside the caller's namespaces and never widening them."""
+    p = []
+    _, out, _ = records(c, {'auditName': 'storefront-web'}, ADMIN)
+    expect(p, 'auditName: exactly that object', sorted({r['name'] for r in out['rows']}), ['storefront-web'])
+    _, out, _ = records(c, {'auditKind': 'githubrepos'}, ADMIN)
+    expect(p, 'auditKind by resource: only that resource', sorted({r['resource'] for r in out['rows']}), ['githubrepos'])
+    _, out2, _ = records(c, {'auditKind': 'GITHUBREPOS'}, ADMIN)
+    expect(p, 'auditKind is case-insensitive', [r['name'] for r in out2['rows']], [r['name'] for r in out['rows']])
+    _, out, _ = records(c, {'auditName': 'storefront-web', 'auditNamespace': 'team-a'}, TEAM_AB)
+    expect(p, 'combined with a namespace, still inside the caller\'s own', sorted({r['namespace'] for r in out['rows']}), ['team-a'])
+    _, out, _ = records(c, {'auditName': 'storefront-web', 'auditNamespace': 'krateo-system'}, TEAM_A)
+    expect(p, 'a namespace the caller cannot read stays empty', out['rows'], [])
+    for key in ('auditKind', 'auditName'):
+        for bad in ("x' OR 1=1", 'a b', 'a;b', 'x' * 300):
+            reqs, out, _ = records(c, {key: bad}, ADMIN)
+            expect(p, f'{key}={bad[:12]!r} is refused and nothing is dialled', (reqs, out['rejected']), ([], ['kind' if key == 'auditKind' else 'name']))
+    return p
+
+
+def check_object_ref_shapes(c):
+    """identity-lifecycle (audit v0.15.0): a membership record names its object by krateo.audit.object_ref.* and has no server address. The
+    read takes object_ref first and the deprecated k8s.resource.* else, so the Target reads "<resource> · <group>" for the new shape, the
+    fallback-only shape and (with a server) the old shape, and a record with only object_ref is a record of a resource, not an incomplete one."""
+    p = []
+    ch = FakeClickHouse(rows=MEMBERSHIP)
+    _, out, _ = records(c, {'view': 'table'}, ADMIN, ch)
+    by_user = {r['affected']: r for r in out['rows']}
+    new, fallback, old = by_user['ada'], by_user['bob'], by_user['cy']
+    expect(p, 'new shape (object_ref only, no server, no k8s.resource): the object, and conforming',
+           (new['resource'], new['kind'], new['group'], new['name'], new['server'], new['conforming']),
+           ('keycloakusergroupmemberships', 'KeycloakUserGroupMembership', 'keycloak.ogen.krateo.io', 'ada-devs', '', True))
+    expect(p, 'fallback only (k8s.resource.*, no object_ref): the same object, conforming',
+           (fallback['resource'], fallback['kind'], fallback['group'], fallback['name'], fallback['conforming']),
+           ('keycloakusergroupmemberships', 'KeycloakUserGroupMembership', 'keycloak.ogen.krateo.io', 'bob-devs', True))
+    expect(p, 'old shape (a server, no object): kept working, conforming, the server stays the target\'s',
+           (old['resource'], old['server'], old['conforming']), ('', 'keycloak.example.test', True))
+    texts = {}
+    for row in table(c, out, {'view': 'table'}, 'membership rows'):
+        text = {x['valueKey']: (x.get('stringValue') or '') for x in row}
+        texts[text.get('name', '').split(' · ')[0]] = text        # the Name cell is "<person> · <object name>"
+    expect(p, 'the Resource cell says the Kind of a membership record without a server (not the plural and an API group), in the new and the fallback shapes',
+           (texts['ada']['resource'], texts['bob']['resource']), ('KeycloakUserGroupMembership', 'KeycloakUserGroupMembership'))
+    expect(p, 'the Name cell: the person and the object, with the group path after it when the record has one, and nothing when it has none',
+           (texts['ada']['name'], texts['bob']['name']), ('ada · ada-devs, group /org/devs', 'bob · bob-devs'))
+    named = {}
+    for row in table(c, out, {'view': 'table'}, 'membership rows'):
+        cell = {x['valueKey']: x for x in row}
+        named[cell['nameBase']['stringValue'].split(' · ')[0]] = cell['name']
+    expect(p, 'the group is keyed with its params, and only where there is one',
+           (named['ada'].get('stringValueKey'), named['ada'].get('stringValueParams'), named['bob'].get('stringValueKey')),
+           ('app.audit.table.name-in-group', {'name': 'ada · ada-devs', 'group': '/org/devs'}, None))
+    expect(p, 'the old shape keeps "on <host>"', texts['cy']['resource'], 'on keycloak.example.test')
+    expect(p, 'the drawer is given the target as the table words it (base and server apart), the bare name and the group',
+           [(texts[u]['resourceBase'], texts[u]['resourceServer'], texts[u]['nameBase'].split(' · ')[-1], texts[u]['memberGroup']) for u in ('ada', 'bob', 'cy')],
+           [('KeycloakUserGroupMembership', '', 'ada-devs', '/org/devs'), ('KeycloakUserGroupMembership', '', 'bob-devs', ''), ('', 'keycloak.example.test', 'cy', '')])
+    expect(p, 'the group path is read as written; absent on the old shape and on a record that has none',
+           (new['mgroup'], fallback['mgroup'], old['mgroup']), ('/org/devs', '', ''))
+    expect(p, 'the read asks for the group key', 'krateo.audit.membership.group' in split_request(records_all(c, {'view': 'table'}, ADMIN, ch)[0]['rows'])[0], True)
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'system:serviceaccount:krateo-system:identity-lifecycle', 'recAction': 'membership.join',
+           'recResourceBase': 'KeycloakUserGroupMembership', 'recResource': 'KeycloakUserGroupMembership', 'recName': 'ada · ada-devs', 'recNamespace': 'team-a',
+           'recOutcome': 'success', 'recCode': '201'}
+    with_group = drawer(c, dict(row, recMemberGroup='/org/devs'), ADMIN)
+    without = drawer(c, row, ADMIN)
+    name_fact = lambda o: next(f for f in o['facts'] if f['labelKey'].endswith('column-name'))
+    expect(p, 'the drawer: the name with the group path after it, keyed with its params, when the record has a group',
+           (name_fact(with_group)['value'], name_fact(with_group).get('valueKey'), name_fact(with_group).get('valueParams')),
+           ('ada · ada-devs, group /org/devs', 'app.audit.table.name-in-group', {'name': 'ada · ada-devs', 'group': '/org/devs'}))
+    expect(p, 'the drawer: nothing about a group when the record has none', (name_fact(without)['value'], name_fact(without).get('valueKey')), ('ada · ada-devs', None))
+    # The query reads object_ref first, with the deprecated attribute as the fallback, in every place the object is named.
+    reqs = records_all(c, {'view': 'table', 'auditKind': 'KeycloakUserGroupMembership', 'auditName': 'ada-devs', 'q': 'ada'}, ADMIN, ch)[0]
+    for stage in ('rows', 'summary'):
+        sql = split_request(reqs[stage])[0]
+        expect(p, f'{stage}: the kind and name filters read object_ref first',
+               (oref('kind', 'kind') in sql, oref('name', 'name') in sql), (True, True))
+    expect(p, 'rows: all four attributes of the object, object_ref first',
+           all(x in split_request(reqs['rows'])[0] for x in (OBJ_RESOURCE, OBJ_KIND, OBJ_GROUP, OBJ_NAME)), True)
+    expect(p, 'summary: a row with only object_ref is not unread', OBJ_RESOURCE in split_request(reqs['summary'])[0], True)
+    return p
+
+
+def check_record_drawer(c):
+    """AUD-2: the row opens a drawer (a row action, extras from the row's cells); Open trace only for
+    a caller who may open the trace page; the Table exports; no row navigates."""
+    p = []
+    tbl = c.get('Table', 'audit-records')['spec']['widgetData']
+    expect(p, 'no row navigates any more', 'rowNavigateTo' in tbl, False)
+    expect(p, 'the table exports', tbl.get('exportable'), True)
+    expect(p, 'a click on the row opens the record (no row action, no row navigation)', (tbl.get('rowClickActionId'), 'rowActions' in tbl),
+           ('view-record', False))
+    od = tbl['actions']['openDrawer'][0]
+    expect(p, 'the row click opens the record card', (od['id'], od['type'], od['resourceRefId'], od['titleKey']),
+           ('view-record', 'openDrawer', 'audit-record', 'app.audit.drawer.title'))
+    _, out, _ = records(c, {}, ADMIN)
+    cell_keys = {x['valueKey'] for x in table(c, out, {}, 'audit-records (drawer)')[0]}
+    expect(p, 'the drawer is given the UTC text', od['extras']['recTime'], 'timeUtc')
+    expect(p, 'every extra names a cell the row carries', sorted(set(od['extras'].values()) - cell_keys), [])
+    for widget in ('audit-record',):
+        ks = set(c.get('Card', widget)['spec']['keyExtras'])
+        expect(p, f'{widget} declares every extra the action passes', sorted(set(od['extras']) - ks), [])
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'sam', 'recAction': 'Delete', 'recResource': 'secrets', 'recName': 'db',
+           'recNamespace': 'team-a', 'recOutcome': 'denied', 'recCode': '403'}
+    out = drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)
+    expect(p, 'admin: Open trace to the trace page', (out['found'], out['trace'], out['traceHref']),
+           (True, 'open', f'/observability/traces/{TRACE_KEPT_SYS}'))
+    expect(p, 'the facts, the outcome with its code', [(f['labelKey'], f['value']) for f in out['facts']],
+           [('app.audit.table.column-time', '2026-12-14 09:30:11'), ('app.audit.table.column-user', 'sam'),
+            ('app.audit.table.column-action', 'Delete'), ('app.audit.table.column-resource', 'secrets'),
+            ('app.audit.table.column-name', 'db'), ('app.audit.table.column-namespace', 'team-a'),
+            ('app.audit.table.column-outcome', 'denied · 403')])
+    keyed = lambda o: [(f['labelKey'], f.get('valueKey'), f.get('valueParams')) for f in o['facts'] if f['labelKey'].rsplit('-', 1)[-1] in ('action', 'resource', 'outcome')]
+    out = drawer(c, dict(row, recResourceBase='repos · github.krateo.io', recResourceServer='api.github.com'), ADMIN)
+    expect(p, 'the drawer says its action, outcome and the "on" by key, with params',
+           keyed(out), [('app.audit.table.column-action', 'app.audit.action.delete', None),
+                        ('app.audit.table.column-resource', 'app.audit.table.resource-on-server', {'resource': 'repos · github.krateo.io', 'server': 'api.github.com'}),
+                        ('app.audit.table.column-outcome', 'app.audit.table.outcome-denied', {'suffix': ' · 403'})])
+    out = drawer(c, dict(row, recAction='Approve', recOutcome='partial', recCode='', recResourceServer='api.github.com'), ADMIN)
+    expect(p, 'a word the page does not know stays as the record has it, with no key; the HTTP code stays a number',
+           keyed(out), [('app.audit.table.column-action', None, None), ('app.audit.table.column-resource', 'app.audit.table.on-server', {'server': 'api.github.com'}),
+                        ('app.audit.table.column-outcome', None, None)])
+    expect(p, 'and its text is the record\'s own', [(f['value']) for f in out['facts'] if f['labelKey'].endswith(('action', 'outcome'))], ['Approve', 'partial'])
+    out = drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)
+    expect(p, 'a caller without the trace page: kept, not openable, no href', (out['trace'], out['traceHref'], out['traceId']),
+           ('restricted', '', ''))
+    expect(p, 'no trace kept', drawer(c, dict(row), ADMIN)['trace'], 'none')
+    expect(p, 'a trace id that is not one never links', drawer(c, dict(row, recTraceKept='1', recTraceId="x/../y"), ADMIN)['trace'], 'none')
+    expect(p, 'an empty drawer says so', drawer(c, {}, ADMIN)['found'], False)
+    card = lambda o: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-record', o, {}, 'record card')['spec']['widgetData']['items']]
+    expect(p, 'the card: facts and the Open trace + Copy row for admin, facts and the note for the rest',
+           (card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)),
+            card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)), card(drawer(c, {}, ADMIN))),
+           (['audit-record-facts', 'audit-record-actions'], ['audit-record-facts', 'audit-record-trace-restricted', 'audit-record-copy'], ['audit-record-gone']))
+    acts = tbi.resolved_widget(c, 'Flex', 'audit-record-actions', {}, {}, 'record actions')['spec']['widgetData']
+    expect(p, 'Open trace and Copy record sit in one horizontal row', (acts['items'], acts.get('vertical', False)), ([{'resourceRefId': 'audit-record-open-trace'}, {'resourceRefId': 'audit-record-copy'}], False))
+    withg = drawer(c, dict(row, recGroup='github.krateo.io'), ADMIN)
+    expect(p, 'the API group is a fact when the record has one', [f['value'] for f in withg['facts'] if f['labelKey'] == 'app.audit.drawer.field-group'], ['github.krateo.io'])
+    expect(p, 'Copy record: the facts, a line each', drawer(c, row, ADMIN)['copyText'].split('\n')[:3],
+           ['Time (UTC): 2026-12-14 09:30:11', 'User: sam', 'Action: Delete'])
+    cp = tbi.resolved_widget(c, 'Button', 'audit-record-copy', drawer(c, row, ADMIN), {}, 'copy record')['spec']['widgetData']
+    expect(p, 'Copy record fires the copy action with that text and sends nothing',
+           (cp['clickActionId'], cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text'].startswith('Time (UTC): '), list(cp['actions'])),
+           ('copy-record', 'copy', True, ['copy']))
+    # The Reason: closed sets only. A snowplow refusal maps its denial_reason; an apiserver failure composes
+    # status_reason + action + resource + namespace; anything outside the sets shows no reason.
+    r = drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)['reason']
+    expect(p, 'a denial reason maps to its keyed sentence', (r['key'], r['text']),
+           ('app.audit.drawer.reason-denial-rbac-not-allowed', 'Your permissions do not allow this.'))
+    row403 = dict(row, recOutcome='denied', recCode='403')
+    r = drawer(c, dict(row403, recStatus='Forbidden'), ADMIN)['reason']
+    expect(p, 'a Forbidden status composes the action, resource and namespace', (r['key'], r['text'], r['params']),
+           ('app.audit.drawer.reason-status-forbidden', 'Forbidden: you cannot delete secrets in team-a.',
+            {'action': 'delete', 'resource': 'secrets', 'namespace': 'team-a'}))
+    expect(p, 'the sentence names the resource, without its API group suffix',
+           drawer(c, dict(row403, recStatus='Forbidden', recResource='alerts · observability.krateo.io'), ADMIN)['reason']['text'],
+           'Forbidden: you cannot delete alerts in team-a.')
+    expect(p, 'Forbidden on a cluster-scoped object drops the namespace',
+           drawer(c, dict(row403, recStatus='Forbidden', recNamespace=''), ADMIN)['reason']['text'], 'Forbidden: you cannot delete secrets.')
+    for status, code, want in (('Forbidden', '500', 'The request failed.'), ('NotFound', '404', 'Not found: the secrets to delete does not exist.'),
+                               ('NotFound', '403', 'The request failed.'), ('Conflict', '409', 'Conflict: the secrets was changed meanwhile, so delete did not apply.'),
+                               ('Invalid', '500', 'The request failed.'), ('Forbidden', '', 'Forbidden: you cannot delete secrets in team-a.')):
+        expect(p, f'a {status} status on a record with code {code or "none"} reads: {want[:20]}',
+               drawer(c, dict(row, recStatus=status, recCode=code), ADMIN)['reason']['text'], want)
+    expect(p, 'a status outside the set is the plain failure sentence, never echoed',
+           drawer(c, dict(row, recStatus='<b>Teapot</b>'), ADMIN)['reason']['text'], 'The request failed.')
+    expect(p, 'a denial value outside the set shows no reason', drawer(c, dict(row, recDenial='<b>x</b>'), ADMIN)['reason']['key'], '')
+    expect(p, 'no reason on a record that has none', drawer(c, row, ADMIN)['reason']['key'], '')
+    expect(p, 'the reason rides in Copy record', 'Reason: Your permissions do not allow this.' in drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)['copyText'], True)
+    expect(p, 'the card draws the reason between the facts and the trace',
+           card(drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)),
+           ['audit-record-facts', 'audit-record-reason', 'audit-record-trace', 'audit-record-copy'])
+    note = c.get('Paragraph', 'audit-record-trace-restricted')['spec']['widgetData']
+    expect(p, 'the restricted note', (note['text'], note['textKey']),
+           ('A trace is kept. Traces are limited to platform admins.', 'app.audit.drawer.trace-restricted'))
+    rp = lambda o: tbi.resolved_widget(c, 'Paragraph', 'audit-record-reason', o, {}, 'record reason')['spec']['widgetData']
+    expect(p, 'the reason paragraph carries the key of its code, and the params of the composed ones',
+           (rp(drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN))['textKey'],
+            rp(drawer(c, dict(row403, recStatus='Forbidden'), ADMIN))['textKey'],
+            rp(drawer(c, dict(row403, recStatus='Forbidden'), ADMIN))['textParams'],
+            rp(drawer(c, dict(row, recStatus='<b>x</b>'), ADMIN))['textKey']),
+           ('app.audit.drawer.reason-denial-rbac-not-allowed', 'app.audit.drawer.reason-status-forbidden',
+            {'action': 'delete', 'resource': 'secrets', 'namespace': 'team-a'}, 'app.audit.drawer.reason-status-failed'))
+    comp = tbi.resolved_widget(c, 'Paragraph', 'audit-completeness', {}, {}, 'completeness')['spec']['widgetData']
+    expect(p, 'the completeness line carries no internal reference', ('AUDIT-5' in comp['text'] or 'installer#' in comp['text'], comp['textKey']),
+           (False, 'app.audit.records.completeness-plain'))
     return p
 
 
@@ -1173,8 +1448,8 @@ def check_records_with_no_user(c):
            ['nameless', 'storefront-web'])
     expect(p, 'their User cells', col(rows, 'user'), ['—', '—'])
     rdc = [cells(r) for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
-    expect(p, 'the rest-dynamic-controller row: no trace (producer)', [x['trace']['stringValue'] for x in rdc],
-           ['no trace (producer)'])
+    expect(p, 'the rest-dynamic-controller row: no trace', [x['trace']['stringValue'] for x in rdc],
+           ['No trace'])
     # A controller writing to an external system acts for no person: its blank user is expected
     # (installer#415). On the demo cluster's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
     # rows with no user — the note says nothing about missing fields, and the check passes.
@@ -1247,8 +1522,9 @@ def check_chart_conventions(c):
     for d in widgets + ras:
         expect(p, f'{d["kind"]} {d["metadata"]["name"]} namespace', d['metadata']['namespace'], NS)
     for d in widgets:
-        if (d['spec'].get('keyExtras') or []) != KEY_EXTRAS:
-            p.append(f'{d["kind"]} {d["metadata"]["name"]}: keyExtras {d["spec"].get("keyExtras")}, want {KEY_EXTRAS} in that order')
+        want = KEY_EXTRAS + (REC_EXTRAS if (d['metadata']['name'] == 'audit-record' or d['metadata']['name'].startswith('audit-record-')) else [])
+        if (d['spec'].get('keyExtras') or []) != want:
+            p.append(f'{d["kind"]} {d["metadata"]["name"]}: keyExtras {d["spec"].get("keyExtras")}, want {want} in that order')
         if 'krateo.io/external-cache-ttl-seconds' in (d['metadata'].get('annotations') or {}):
             p.append(f'{d["kind"]} {d["metadata"]["name"]} opts into the external-TTL cache')
     for ra in ras:
@@ -1401,12 +1677,12 @@ def looks(out):
 
 
 def check_dashboard_layout(c):
-    """Mockup A4: header, toolbar (filters 18/24, search 6/24), the five figures, then the records card
-    (2/3) beside the charts (1/3)."""
+    """Mockup A4: header, toolbar (filters 18/24, search 6/24), the five figures, then the records card over the full width (its
+    table has eight columns) and the charts in a row of their own beneath it."""
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'the page', ids(wd(c, 'Flex', 'page-audit', out)['items']),
-           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main'])
+           ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main', 'audit-side'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
            (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),
@@ -1420,39 +1696,41 @@ def check_dashboard_layout(c):
            (search['name'], search['queryParam'], search['allowClear'], search['size'], search['placeholder']),
            ('q', 'q', True, 'middle', 'Search records · press Enter'))
     row = wd(c, 'Row', 'audit-main', out)
-    expect(p, 'two thirds and one third, stacked when narrow',
-           (row['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in row['items']]),
-           ('top', [('audit-list-card', 16, 24, 16), ('audit-side', 8, 24, 8)]))
+    expect(p, 'the records over the full width',
+           (row['alignment'], [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']]),
+           ('top', [('audit-list-card', 24, 24)]))
     card = wd(c, 'Card', 'audit-list-card', out)
     expect(p, 'the records card: outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
            ('Records', 'eyebrow', 'audit-view',
-            ['audit-outcome-chips', 'audit-cards', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness']))
+            ['audit-outcome-chips', 'audit-cards', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
-           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note', 'audit-note-detail-collapse', 'audit-completeness'])
+           ['audit-outcome-chips', 'audit-table-caption', 'audit-records', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness'])
     view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
     expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(p, 'the records answer no longer builds view routes', 'viewChips' in tbl, False)
-    side = wd(c, 'Flex', 'audit-side', out)
-    expect(p, 'the charts', (side.get('vertical'), ids(side['items'])),
-           (True, ['audit-activity-card', 'audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card']))
+    side = wd(c, 'Row', 'audit-side', out)
+    expect(p, 'the charts: four, a quarter each on a wide screen, two to a row on a tablet, one under another on a phone',
+           (side['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['md'], i['lg']) for i in side['items']]),
+           ('stretch', [(n, 6, 24, 12, 6) for n in ('audit-activity-card', 'audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card')]))
     for name, title, child in (('audit-activity-card', 'Activity', 'audit-activity'), ('audit-outcomes-card', 'Outcomes', 'audit-outcomes'),
                                ('audit-users-card', 'Top users', 'audit-top-users'),
                                ('audit-namespaces-card', 'Top namespaces', 'audit-top-namespaces')):
         w = wd(c, 'Card', name, out)
         expect(p, f'{name}', (w['title'], w['titleVariant'], ids(w['items'])), (title, 'eyebrow', [child]))
     _, empty, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=[]))
-    expect(p, 'an empty window: no chart card', ids(wd(c, 'Flex', 'audit-side', empty, {}, 'side (empty window)')['items']), [])
+    expect(p, 'an empty window: no chart card', ids(wd(c, 'Row', 'audit-side', empty, {}, 'side (empty window)')['items']), [])
     _, notrend, _ = records_all(c, {}, ADMIN, broken=('trend',))
-    expect(p, 'the trend unread: its card left out, the rest stay', ids(wd(c, 'Flex', 'audit-side', notrend, {}, 'side (trend failed)')['items']),
+    expect(p, 'the trend unread: its card left out, the rest stay', ids(wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']),
            ['audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card'])
     _, nobd, _ = records_all(c, {}, ADMIN, broken=('breakdown',))
-    expect(p, 'the breakdown unread: only the activity stays', ids(wd(c, 'Flex', 'audit-side', nobd, {}, 'side (breakdown failed)')['items']),
-           ['audit-activity-card'])
+    expect(p, 'the breakdown unread: only the activity stays, over the whole row', [(i['resourceRefId'], i['size'], i['md'], i['lg']) for i in wd(c, 'Row', 'audit-side', nobd, {}, 'side (breakdown failed)')['items']],
+           [('audit-activity-card', 24, 24, 24)])
+    expect(p, 'three charts share the row, a third each', [i['lg'] for i in wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']], [8, 8, 8])
     hdr = wd(c, 'PageHeader', 'audit-page-header', {})
     expect(p, 'header: no subtitle, the button alone', ('subtitle' in hdr, ids(hdr['items'])), (False, ['audit-ask-agentiko']))
     # Every container accepts the kinds it holds (a Row takes no inputs: hence the search wrap).
@@ -1461,7 +1739,8 @@ def check_dashboard_layout(c):
             continue
         allowed = (d['spec'].get('widgetData') or {}).get('allowedResources')
         for ref in (d['spec'].get('resourcesRefs') or {}).get('items') or []:
-            if allowed is None or ref['resource'] not in allowed:
+            # [] is unconstrained (the Table's own enum lists what a CELL holds, not the Card an action opens), absent is not.
+            if allowed is None or (allowed and ref['resource'] not in allowed):
                 p.append(f'{d["kind"]} {d["metadata"]["name"]}: allowedResources {allowed} misses {ref["resource"]} ({ref["id"]})')
     return p
 
@@ -1553,12 +1832,17 @@ def check_cards(c):
     tpl = cards['itemTemplate']
     expect(p, 'card template', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText'],
                                 tpl['subSecondaryText'], tpl['description'], tpl['navigateTo'], tpl['cardCta']),
-           ('card', '{title}', '{outcome}', '{user}', '{where}', '{resource}', '{href}', 'Open trace'))
+           ('card', '{title}', '{outcome}', '{user}', '{ns} · {moment:{iso}}', '{resource}', '{href}', 'Open trace'))
+    expect(p, 'the card\'s words are catalog messages by item field (title, outcome, resource)',
+           [tpl[k] for k in ('primaryTextKeyField', 'primaryTextParamsField', 'secondaryTextKeyField', 'secondaryTextParamsField', 'descriptionKeyField', 'descriptionParamsField')],
+           ['titleKey', 'titleParams', 'outcomeKey', 'outcomeParams', 'resourceKey', 'resourceParams'])
     ds = cards['dataSource']
     expect(p, 'one card per record, newest first', len(ds), 11)
-    expect(p, 'the newest: what, outcome, who, where and when (UTC), the resource, the kept trace', ds[0],
-           {'title': 'Update acmp-new-alert-check', 'outcome': 'success · 200', 'tone': 'success', 'user': 'admin',
-            'where': 'krateo-system · 2026-11-09 10:04:12 UTC', 'resource': 'alerts · observability.krateo.io',
+    expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace', ds[0],
+           {'title': 'Update acmp-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'acmp-new-alert-check'},
+            'outcome': 'success · 200', 'outcomeKey': 'app.audit.table.outcome-success', 'outcomeParams': {'suffix': ' · 200'},
+            'tone': 'success', 'user': 'admin', 'ns': 'krateo-system', 'iso': '2026-11-09T10:04:12Z',
+            'resource': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
             'href': f'/observability/traces/{TRACE_KEPT_SYS}'})
     by = {(x['title'], x['outcome']): x for x in ds}
     fail = by.get(('Create storefront-web', 'failure · 409'), {})
@@ -1568,7 +1852,10 @@ def check_cards(c):
            [('Create storefront-web', '—', 'Repo · github.krateo.io, on api.github.com')])
     den = by.get(('storefront-web', 'denied'), {})
     expect(p, 'denied is orange; no method, no verb guessed', den.get('tone'), 'denied')
-    expect(p, 'a cluster-scoped record', by.get(('Create audit-reader', 'success · 201'), {}).get('where'), '— · 2026-11-09 05:04:12 UTC')
+    expect(p, 'a cluster-scoped record', [by.get(('Create audit-reader', 'success · 201'), {}).get(k) for k in ('ns', 'iso')], ['—', '2026-11-09T05:04:12Z'])
+    expect(p, 'the rest-dynamic-controller write is worded by message, resource and server as params',
+           [(x['resourceKey'], x['resourceParams']) for x in rdc], [('app.audit.table.resource-on-server', {'server': 'api.github.com', 'resource': 'Repo · github.krateo.io'})])
+    expect(p, 'a word the page does not know stays as the record has it: no key', by.get(('storefront-web', 'denied'), {}).get('titleKey'), '')
     _, ab, _ = records_all(c, {}, TEAM_AB)
     expect(p, 'kept but the trace page is not theirs: no link', {x['href'] for x in wd(c, 'Listy', 'audit-cards', ab)['dataSource']}, {''})
     # The cap: 48 cards, the Full list has the rest (all of them, or the latest 200).
@@ -1610,11 +1897,16 @@ def check_trend(c):
         chart = 'audit-activity-minutes' if unit == 'minute' else 'audit-activity'
         expect(p, f'{rng}: the card draws {chart}', (ids(card['items']), card['extra']),
                ([chart], {'minute': 'per 5 minutes · UTC', 'hour': 'per hour', 'day': 'per day'}[unit]))
+        expect(p, f'{rng}: the card\'s words are a catalog message of the same unit', card['extraKey'],
+               {'minute': 'app.audit.cards.activity-per-5-minutes', 'hour': 'app.audit.cards.activity-per-hour', 'day': 'app.audit.cards.activity-per-day'}[unit])
         lc = wd(c, 'BarChart', chart, out, {'range': rng}, f'{chart} ({rng})')
         expect(p, f'{rng}: the chart\'s data and time unit', (len(lc['data']), lc.get('xTimeUnit')),
                (3 * n, None if unit == 'minute' else unit))
         p += counts.problems(f'{rng}: Activity', lc, title='records', colors={'Success': 'green', 'Failure': 'red', 'Denied': 'orange'},
                              resolve_rows=lambda rows, out=out, chart=chart, rng=rng: wd(c, 'BarChart', chart, dict(out, trend=rows), {'range': rng}, f'{chart} ({rng}, counts)'))
+        expect(p, f'{rng}: the legend and the axis are catalog messages',
+               ([(x['value'], x['labelKey']) for x in lc['legendLabels']], lc['axis']['y']['titleKey']),
+               ([('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied')], 'app.audit.cards.activity-axis'))
         other = wd(c, 'BarChart', 'audit-activity' if unit == 'minute' else 'audit-activity-minutes', out, {'range': rng}, f'other chart ({rng})')
         expect(p, f'{rng}: the other chart is empty', other['data'], [])
     _, out, _ = records_all(c, {'range': '24h'}, ADMIN)
@@ -1635,6 +1927,9 @@ def check_side_charts(c):
     _, out, _ = records_all(c, {}, ADMIN)
     expect(p, 'outcomes donut', wd(c, 'PieChart', 'audit-outcomes', out)['data'],
            [{'outcome': 'Success', 'count': 8}, {'outcome': 'Failure', 'count': 2}, {'outcome': 'Denied', 'count': 1}])
+    expect(p, 'the donut\'s legend is worded by catalog messages, Other included',
+           [(x['value'], x['labelKey']) for x in wd(c, 'PieChart', 'audit-outcomes', out)['legendLabels']],
+           [('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied'), ('Other', 'app.audit.outcome.other')])
     expect(p, 'top users: bars against the first, a row filters to the user',
            [(x['label'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
            [('admin', '4', 100, '/audit?range=24h&auditUser=admin'), ('j.doe', '4', 100, '/audit?range=24h&auditUser=j.doe'),
@@ -1891,12 +2186,17 @@ def main():
          lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
         ('a trace links only when it is kept and openable', lambda: check_trace_link_only_when_kept(c)),
+        ('the table\'s action, resource and outcome words are keyed', lambda: check_cell_words_are_keyed(c)),
         ('the row-count check passes when it should and speaks when it does not', lambda: check_row_count_check(c)),
         ('each request is encoded exactly once, as snowplow dials it', lambda: check_requests_are_encoded_exactly_once(c)),
         ('a quote or SQL fragment in any input makes no request', lambda: check_injection_is_refused(c)),
         ('filter chips, counts and the header', lambda: check_filter_chips(c)),
         ('a record with no user reads "—", and its chip filters to exactly those', lambda: check_records_with_no_user(c)),
         ('64-bit integers read the same quoted or not', lambda: check_64bit_integers_quoted_or_not(c)),
+        ('the record drawer, export and trace status', lambda: check_record_drawer(c)),
+        ('the object of a record: object_ref first, the deprecated attributes else, with or without a server', lambda: check_object_ref_shapes(c)),
+        ('per-resource filters: auditKind and auditName', lambda: check_kind_and_name_filters(c)),
+        ('keyed note, share tiles and All chips', lambda: check_keyed_text(c)),
         ('Ask Agentiko: the window, the filters kept, and every failure said', lambda: check_agentiko_ask(c)),
         ('chart conventions: namespace, RBAC, endpoint, keyExtras, nav, values', lambda: check_chart_conventions(c)),
         ('A4 layout: header, toolbar (filters 18, search 6), figures, records 16 beside charts 8', lambda: check_dashboard_layout(c)),

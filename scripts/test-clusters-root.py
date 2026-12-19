@@ -84,6 +84,7 @@ UNAVAILABLE_503 = status(503, 'ServiceUnavailable', 'upstream timeout')
 NOT_SERVED = status(404, 'NotFound', 'the server could not find the requested resource')
 DENIED = status(403, 'Forbidden', 'kubernetestargets.core.krateo.io is forbidden: User "erin" cannot list resource "kubernetestargets"')
 
+REJECTED_MSG = 'the cluster rejected the credential'
 DISCOVERY = 'target discovery failed: Get "https://10.0.0.1/version": dial tcp 10.0.0.1:443: i/o timeout'
 CREDENTIALS = 'cannot build target clients: secret "prod-kc" not found'
 
@@ -155,6 +156,17 @@ def resolve(chart, responses, extras=None):
             elements = elements if isinstance(elements, list) else []
         collected = []
         for el in elements:
+            if 'access' in step:
+                # An `access` stage (snowplow #1730): the caller's own RBAC, no request. One entry per element, `{verb, group, resource, namespace, name, allowed}`;
+                # `responses` maps (namespace, name) to allowed (bool), an Err (the stage failed: an error entry and no result) or absent (no answer).
+                blk = {k: (tbi.jq(expr(v), el) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
+                dialled.append('access:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('name', '')))
+                ans = (responses.get(name) or {}).get((el['namespace'], el['name']))
+                if isinstance(ans, Err):
+                    data.setdefault(key, []).append(ans.value)
+                elif ans is not None:
+                    collected.append([{'verb': blk['verb'], 'group': blk['group'], 'resource': blk['resource'], 'namespace': blk['namespace'], 'name': blk.get('name', ''), 'allowed': ans}])
+                continue
             path = tbi.jq(expr(step['path']), el) if expr(step['path']) else step['path']
             if it:
                 dialled.append(path)
@@ -170,7 +182,7 @@ def resolve(chart, responses, extras=None):
             out = tbi.jq(step['filter'], {name: {'items': raw}}) if step.get('filter') else raw
             collected.append(out)
         if it:
-            if collected:
+            if collected or 'access' in step:
                 data[name] = [x for part in collected for x in part]
         elif collected:
             data[name] = collected[0]
@@ -219,11 +231,13 @@ def fleet():
     return targets, cds, comps
 
 
-def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',)):
+def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',), may_patch=None):
     # `register` is the registerNs step: the namespaces where the caller may create kubernetestargets
     # (the userAccessFilter's output), or an Err for a read that failed.
     resp = {'targets': targets, 'compdefs': cds, 'compositions': {'by_path': comps or {}},
             'registerNs': register if isinstance(register, Err) else [{'metadata': {'name': n}} for n in register]}
+    if may_patch is not None:
+        resp['mayPatchEach'] = may_patch
     if isinstance(targets, Err):
         resp['targets'] = targets
     if isinstance(cds, Err):
@@ -231,6 +245,14 @@ def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',
     if isinstance(comps, Err):
         resp['compositions'] = comps
     return resolve(chart, resp, extras)
+
+
+def dialled_reviews(chart):
+    """What the mayPatchEach stage asks per cluster: an access stage (no verb, path, payload or endpointRef, so the RESTAction stays stored and pushed) for patch on kubernetestargets, by name."""
+    step = [x for x in chart.get('RESTAction', 'clusters-list')['spec']['api'] if x['name'] == 'mayPatchEach'][0]
+    a = step['access']
+    bare = not any(k in step for k in ('verb', 'path', 'payload', 'endpointRef', 'headers'))
+    return [('PATCH-access' if (bare, a['verb'], a['group'], a.get('name')) == (True, 'patch', 'core.krateo.io', '${ .name }') else 'wrong', a['resource'])]
 
 
 def row(out, name):
@@ -255,8 +277,9 @@ def check_mixed_health(chart):
     expect(f, 'composition counts', {r['name']: r['compositionCount'] for r in out['rows']},
            {'prod-us': 3, 'edge-milan': 0, 'lab-35': 0, 'prod-eu': 5, 'staging': 3})
     expect(f, 'only remote blueprints\' Kinds are read, each once',
-           sorted(dialled), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
+           sorted(d for d in dialled if not d.startswith('access:')), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
                                     ('webs', 'dbs', 'apis', 'caches', 'pays', 'labs', 'strays')]))
+    expect(f, 'and one access check per cluster, patch by name', sorted(d for d in dialled if d.startswith('access:')), sorted('access:patch:kubernetestargets:' + n for n in ('prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging')))
     expect(f, 'versions as the target reports them', {r['name']: r['version'] for r in out['rows']},
            {'prod-us': 'v1.36.1', 'edge-milan': '', 'lab-35': 'v1.35.5', 'prod-eu': 'v1.36.2', 'staging': 'v1.36.0'})
     expect(f, 'below 1.36 is read from the version', {r['name']: r['belowFloor'] for r in out['rows']},
@@ -281,37 +304,38 @@ def check_mixed_health(chart):
     # does not show, by the namespace rule, so the warning names it.
     expect(f, 'a blueprint naming a cluster its own namespace does not hold is evidence',
            (out['partial']['show'], 'prod-eu (team-payments)' in out['partial']['description']), (True, True))
-    # The chips.
-    expect(f, 'chips: label, count, selected',
-           [(c['label'], c['count'], c['active']) for c in out['chips']],
-           [('Needs attention', 2, False), ('Down', 1, False), ('Unknown', 1, False), ('Healthy', 3, False), ('All', 5, True)])
-    expect(f, 'chip routes leave the default (Needs attention) out of the URL',
-           [c['route'] for c in out['chips']],
-           ['/clusters', '/clusters?health=down', '/clusters?health=unknown', '/clusters?health=healthy', '/clusters?health=all'])
+    # There are no chips: the five figures are the filter. Under ?health=all none is the picked one.
+    expect(f, 'the health states are the figures, none picked under All',
+           [(t['title'], t['value'], t['selected']) for t in out['stats']],
+           [('Needs attention', '2', False), ('Down', '1', False), ('Unknown', '1', False), ('Healthy', '3', False), ('Compositions remote', '11', False)])
+    expect(f, 'tile routes leave the default (Needs attention) out of the URL, Compositions remote is plain',
+           [t['route'] for t in out['stats']],
+           ['/clusters', '/clusters?health=down', '/clusters?health=unknown', '/clusters?health=healthy', ''])
+    expect(f, 'no chips and no By health in the data any more', ('chips' in out, 'byHealth' in out), (False, False))
     # The default is Needs attention: Down and Unknown, nothing Healthy.
     dflt, _ = run(chart, targets, cds, comps)
     expect(f, 'no ?health= -> Needs attention', (dflt['health'], [r['name'] for r in dflt['rows']], dflt['matched']),
            ('attention', ['prod-us', 'edge-milan'], 2))
-    expect(f, 'the selected chip is Needs attention', [c['label'] for c in dflt['chips'] if c['active']], ['Needs attention'])
+    expect(f, 'the picked tile is Needs attention, and is outlined whatever its colour',
+           [(t['title'], t['selected'], t['highlight']) for t in dflt['stats']],
+           [('Needs attention', True, True), ('Down', False, True), ('Unknown', False, False), ('Healthy', False, False), ('Compositions remote', False, True)])
+    expect(f, 'the clusters it leaves out, and the one route that shows them all', (dflt['hidden'], dflt['showAllRoute']), (3, '/clusters?health=all'))
+    o, _ = run(chart, targets, cds, comps, {'health': 'all'})
+    expect(f, 'under All nothing is left out', o['hidden'], 0)
     for h, want in (('down', ['prod-us']), ('unknown', ['edge-milan']), ('healthy', ['lab-35', 'prod-eu', 'staging'])):
         o, _ = run(chart, targets, cds, comps, {'health': h})
         expect(f, f'?health={h}', [r['name'] for r in o['rows']], want)
     # The figures.
-    stats = {s['title']: s for s in out['stats']}
     expect(f, 'figures: value and caption',
            [(s['title'], s['value'], s['caption']) for s in out['stats']],
-           [('Clusters', '5', 'in 2 namespaces'), ('Healthy', '3', 'oldest probe {ago:' + ts(60) + '}'), ('Down', '1', 'prod-us'),
-            ('Unknown', '1', 'never probed'), ('Compositions remote', '11', '3 on a Down cluster')])
+           [('Needs attention', '2', 'Down or Unknown'), ('Down', '1', 'prod-us'), ('Unknown', '1', 'never probed'),
+            ('Healthy', '3', 'oldest probe {ago:' + ts(60) + '}'), ('Compositions remote', '11', '3 on a Down cluster')])
     expect(f, 'figures: colour and highlight above 0 only (Down red, Compositions remote orange)',
            [(s['title'], s['color'], s['highlight']) for s in out['stats']],
-           [('Clusters', '', False), ('Healthy', '', False), ('Down', 'red', True), ('Unknown', '', False), ('Compositions remote', 'orange', True)])
-    expect(f, 'figure routes: a state opens its chip, Compositions remote is plain',
-           [s['route'] for s in out['stats']],
-           ['/clusters?health=all', '/clusters?health=healthy', '/clusters?health=down', '/clusters?health=unknown', ''])
-    expect(f, 'By health leaves out a state with none', out['byHealth'],
-           [{'health': 'Healthy', 'count': 3}, {'health': 'Down', 'count': 1}, {'health': 'Unknown', 'count': 1}])
+           [('Needs attention', '', False), ('Down', 'red', True), ('Unknown', '', False), ('Healthy', '', False), ('Compositions remote', 'orange', True)])
     expect(f, 'Down longest: how long, and how many compositions are on it', out['downLongest'],
-           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for {age:' + ts(14 * 60) + '} · 3 compositions on it'}])
+           [{'name': 'prod-us', 'href': '/clusters/krateo-system/prod-us', 'why': 'Down for {age:' + ts(14 * 60) + '} · 3 compositions on it',
+             'whyKey': 'app.clusters.longest.why', 'whyParams': {'state': 'down', 'since': '{age:' + ts(14 * 60) + '}', 'count': 3}}])
     # Nothing down: zeros are neutral and plain, the figure says none.
     calm = [target('a', 'Healthy', 'v1.36.0', probed_ago=10), target('b', 'Healthy', 'v1.37.1', probed_ago=20)]
     o, _ = run(chart, calm, [], {}, {'health': 'all'})
@@ -407,10 +431,8 @@ def check_search_and_routes(chart):
     targets, cds, comps = fleet()
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'q': ' PROD '})
     expect(f, 'search is case-insensitive over name, narrows the whole page', [r['name'] for r in out['rows']], ['prod-us', 'prod-eu'])
-    expect(f, 'search narrows the chips', [(c['label'], c['count']) for c in out['chips']],
-           [('Needs attention', 1), ('Down', 1), ('Unknown', 0), ('Healthy', 1), ('All', 2)])
-    expect(f, 'search narrows the figures', [s['value'] for s in out['stats']][:4], ['2', '1', '1', '0'])
-    expect(f, 'routes keep the search (trimmed)', out['chips'][1]['route'], '/clusters?health=down&q=PROD')
+    expect(f, 'search narrows the figures', [s['value'] for s in out['stats']][:4], ['1', '1', '0', '1'])
+    expect(f, 'routes keep the search (trimmed)', out['stats'][1]['route'], '/clusters?health=down&q=PROD')
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'q': 'team-payments'})
     expect(f, 'search matches the namespace', [r['name'] for r in out['rows']], ['edge-milan', 'staging'])
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'q': 'Below 1.36'})
@@ -419,13 +441,61 @@ def check_search_and_routes(chart):
     expect(f, 'a search that matches nothing says so', (out['matched'], out['emptyTitle'], out['emptyText']),
            (0, 'No cluster matches "nothing like it".', 'Clear the search to see every cluster.'))
     out, _ = run(chart, targets, cds, comps, {'health': 'all', 'view': 'table', 'q': 'prod'})
-    expect(f, 'routes keep the table view', out['chips'][0]['route'], '/clusters?view=table&q=prod')
-    expect(f, 'routes keep the cards view, with a health', out['chips'][1]['route'], '/clusters?health=down&view=table&q=prod')
+    expect(f, 'routes keep the table view', out['stats'][0]['route'], '/clusters?view=table&q=prod')
+    expect(f, 'routes keep the cards view, with a health', out['stats'][1]['route'], '/clusters?health=down&view=table&q=prod')
     expect(f, 'the view is echoed', out['view'], 'table')
     expect(f, 'one card per cluster: where it is, and the why',
            [(c['name'], c['label'], c['meta'], c['foot'], c['tone'], c['href']) for c in out['cards']][:2],
            [('prod-us', 'Down', 'krateo-system · v1.36.1 · 3 compositions', 'Discovery failed', 'failed', '/clusters/krateo-system/prod-us'),
             ('prod-eu', 'Healthy', 'krateo-system · v1.36.2 · 5 compositions', 'Probed {ago:' + ts(40) + '}', 'healthy', '/clusters/krateo-system/prod-eu')])
+    expect(f, 'each card says the first step of its diagnosis ("Next:"), none for a healthy one',
+           [(c['name'], c['next']) for c in out['cards']][:2],
+           [('prod-us', 'Check the API server address in the kubeconfig is still the cluster’s address.'), ('prod-eu', '')])
+    expect(f, 'the card line is a keyed sentence (frontend A10): the same step key as the cluster page, with its values',
+           [(c['name'], c['nextKey'], c['nextParams']) for c in out['cards']][:2], [('prod-us', 'app.clusters.step.api-address', {}), ('prod-eu', '', {})])
+    expect(f, 'tile titles and captions are keyed (frontend A10), with their values',
+           [(t['titleKey'], t['captionKey']) for t in out['stats']],
+           [('app.clusters.tile.title-attention', 'app.clusters.tile.caption-attention'), ('app.clusters.tile.title-down', 'app.clusters.tile.caption-down-names'),
+            ('app.clusters.tile.title-unknown', 'app.clusters.tile.caption-unknown-none'), ('app.clusters.tile.title-healthy', 'app.clusters.tile.caption-healthy-oldest'),
+            ('app.clusters.tile.title-remote', 'app.clusters.tile.caption-remote-down')])
+    expect(f, 'the Down caption passes the names and how many more; the remote caption the count', (out['stats'][1]['captionParams'], out['stats'][4]['captionParams']), ({'names': 'prod-us', 'more': 0}, {'count': 3}))
+    cards2 = {c['name']: c for c in out['cards']}
+    expect(f, 'a card meta line is one key with namespace, version and the composition count', (cards2['prod-us']['metaKey'], cards2['prod-us']['metaParams']),
+           ('app.clusters.card.meta', {'namespace': 'krateo-system', 'version': 'v1.36.1', 'compositions': 3}))
+    expect(f, 'a card why line: a known reason is a key; Probed carries its time token as a value; an unknown message has no key',
+           (cards2['prod-us']['footKey'], cards2['prod-eu']['footKey'], cards2['prod-eu']['footParams']['probed'].startswith('{ago:')),
+           ('app.clusters.why.discovery-failed', 'app.clusters.why.probed', True))
+    cred = {c['name']: c['credentialCause'] for c in out['cards']}
+    expect(f, 'Edit credentials shows on a card only for a credential cause (the Listy reads the string "true")', (cred['prod-us'], cred['prod-eu']), ('false', 'false'))
+    ac, _ = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'})
+    expect(f, 'AuthFailed: Edit credentials; Unreachable: none', {c['name']: c['credentialCause'] for c in ac['cards']}, {'auth': 'true', 'net': 'false'})
+    # The caller's own access, per cluster: a NO disables the action with its reason, a yes or an unevaluated review leaves it enabled.
+    for label, mp, want in (('refused on one', {('krateo-system', 'auth'): False, ('krateo-system', 'net'): True}, {'auth': 'true', 'net': 'false'}),
+                            ('allowed', {('krateo-system', 'auth'): True}, {'auth': 'false', 'net': 'false'}),
+                            ('the review could not be evaluated', {('krateo-system', 'auth'): Err(UNAVAILABLE_503)}, {'auth': 'false', 'net': 'false'}),
+                            ('never asked', None, {'auth': 'false', 'net': 'false'})):
+        o, d = run(chart, [target('auth', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('net', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY, reason='Unreachable')], [], {}, {'health': 'all'}, may_patch=mp)
+        expect(f, f'Edit credentials, {label}: cannotPatch per card', {c['name']: c['cannotPatch'] for c in o['cards']}, want)
+    # An access stage answers per element, and each entry names its own namespace and name: the same cluster name in two namespaces is two answers, never one.
+    two = [target('twin', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed'), target('twin', 'Down', 'v1.36.0', probed_ago=5, msg=REJECTED_MSG, reason='AuthFailed', ns='team-payments')]
+    o, d = run(chart, two, [], {}, {'health': 'all'}, may_patch={('krateo-system', 'twin'): False, ('team-payments', 'twin'): True})
+    expect(f, 'Edit credentials: the answer of each namespace is matched on its own namespace and name', {(c['namespace'], c['name']): c['cannotPatch'] for c in o['cards']},
+           {('krateo-system', 'twin'): 'true', ('team-payments', 'twin'): 'false'})
+    o, d = run(chart, two, [], {}, {'health': 'all'}, may_patch={('krateo-system', 'twin'): Err(UNAVAILABLE_503), ('team-payments', 'twin'): False})
+    expect(f, 'Edit credentials: one check failed (an error entry, no result) leaves that card enabled and does not touch the other', {(c['namespace'], c['name']): c['cannotPatch'] for c in o['cards']},
+           {('krateo-system', 'twin'): 'false', ('team-payments', 'twin'): 'true'})
+    o, d = run(chart, [], [], {}, {'health': 'all'}, may_patch={})
+    expect(f, 'Edit credentials: no cluster is no check (an empty iterator answers an empty list) and no card', ([x for x in d if x.startswith('access:')], o['cards']), ([], []))
+    expect(f, 'one review per cluster, as the caller, patch on that target (the request the edit form makes)',
+           [d for d in dialled_reviews(chart)], [('PATCH-access', 'kubernetestargets')])
+    lc = widget_data(chart, 'Listy', 'clusters-cards', ac, {'health': 'all'}, 'cards (edit credentials)')
+    it = lc['itemTemplate']
+    expect(f, 'the card action is Edit credentials, visible by credentialCause, and opens the edit form with the row as its route params',
+           (it['rowActions'][0]['actionId'], it['rowActions'][0]['visibleWhenKey'], lc['actions']['openDrawer'][0]['resourceRefId'], lc['actions']['openDrawer'][0]['extras']),
+           ('edit-creds', 'credentialCause', 'edit-form', {'namespace': 'namespace', 'name': 'name'}))
+    cause = {r['name']: (r['cause'], r['credentialCause']) for r in out['rows']}
+    expect(f, 'the cause is the one the cluster page reads (a Down cluster with the older prefix, a healthy one with none)',
+           (cause['prod-us'], cause['prod-eu']), (('DiscoveryFailed', False), ('', False)))
     out, _ = run(chart, targets, cds, comps, {'health': 'nope'})
     expect(f, 'a ?health= that is not one', (out['healthValid'], out['matched'], out['emptyTitle']),
            (False, 0, 'That is not a health state'))
@@ -515,8 +585,9 @@ def check_partial_permission(chart):
     expect(f, 'page: the warning above the toolbar', ids(page['items']),
            ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
     al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert')
-    expect(f, 'alert: a warning with its title and text', (al['type'], al['title'], al['description'] == out['partial']['description']),
-           ('warning', 'You may not see every cluster', True))
+    expect(f, 'alert: a warning with its title, a fallback sentence and the message that carries the clusters as values',
+           (al['type'], al['title'], al['description'].startswith('Blueprints you can see deploy to clusters'), al['descriptionParams'] == out['partial']['descriptionParams']),
+           ('warning', 'You may not see every cluster', True, True))
     # One namespace.
     out, _ = run(chart, targets, [cd('api', 'prod-us', 'Down', kind='Api')], {})
     expect(f, 'one namespace says "that namespace"', 'in that namespace' in out['partial']['description'] and
@@ -534,6 +605,11 @@ def check_partial_permission(chart):
     many = [cd(f'b{i}', f'c{i}', 'Down', kind=f'K{i}') for i in range(7)]
     out, _ = run(chart, targets, many, {})
     expect(f, 'seven hidden: five named, the rest counted', 'c4 (krateo-system) and 2 more.' in out['partial']['description'], True)
+    expect(f, 'the warning is a catalog message: the title, the sentence, and its values (count, clusters, more, namespaces)',
+           (out['partial']['titleKey'], out['partial']['descriptionKey'], out['partial']['descriptionParams']['count'], out['partial']['descriptionParams']['more'], out['partial']['descriptionParams']['namespaceCount']),
+           ('app.clusters.partial.title', 'app.clusters.partial.description', 7, 2, 1))
+    al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert (keys)')
+    expect(f, 'the widget carries them', (al['titleKey'], al['descriptionKey'], al['descriptionParams']['clusters']), ('app.clusters.partial.title', 'app.clusters.partial.description', 'c0 (krateo-system), c1 (krateo-system), c2 (krateo-system), c3 (krateo-system), c4 (krateo-system)'))
     return f
 
 
@@ -574,14 +650,30 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'card: with ?view=table, the table', ids(ctable['items']), ['clusters-table'])
     empty = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, {})[0]
     cempty = widget_data(chart, 'Card', 'clusters-list-card', empty, {}, 'list card (empty chip)')
-    expect(f, 'card: a chip with none says why', ids(cempty['items']), ['clusters-empty'])
-    side = widget_data(chart, 'Flex', 'clusters-side', out, ex, 'side (a cluster is Down)')
-    expect(f, 'side: Down longest, then By health', ids(side['items']), ['clusters-down-longest-card', 'clusters-by-health-card'])
+    expect(f, 'card: a chip with none says why', ids(cempty['items']), ['clusters-empty', 'clusters-show-all'])
+    main = widget_data(chart, 'Row', 'clusters-main', out, ex, 'main (a cluster is Down)')
+    expect(f, 'main: the clusters and the Down-longest card, two thirds and one', [(i['resourceRefId'], i['size']) for i in main['items']],
+           [('clusters-list-card', 16), ('clusters-down-longest-card', 8)])
     calm = run(chart, [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], [], {}, ex)[0]
-    side = widget_data(chart, 'Flex', 'clusters-side', calm, ex, 'side (nothing Down)')
-    expect(f, 'side: nothing Down, no Down-longest card', ids(side['items']), ['clusters-by-health-card'])
+    main = widget_data(chart, 'Row', 'clusters-main', calm, ex, 'main (nothing Down)')
+    expect(f, 'main: nothing Down, the clusters take the whole width', [(i['resourceRefId'], i['size']) for i in main['items']], [('clusters-list-card', 24)])
+    for gone in ('clusters-by-health-card', 'clusters-side', 'clusters-health-chips', 'clusters-health-group'):
+        try:
+            chart.get({'clusters-by-health-card': 'Card', 'clusters-side': 'Flex', 'clusters-health-chips': 'Listy', 'clusters-health-group': 'Flex'}[gone], gone)
+            expect(f, f'{gone} is gone', True, False)
+        except (LookupError, KeyError):
+            pass
+    downv = run(chart, targets, cds, comps, {'health': 'down'})[0]
+    show = widget_data(chart, 'Markdown', 'clusters-show-all', downv, ex | {'health': 'down'}, 'show all')
+    expect(f, 'Show all: the count and the route are parameters, the text is the fallback', (show['markdownKey'], show['markdownParams'], show['markdown']),
+           ('app.clusters.list.show-all', {'count': 4, 'route': '/clusters?health=all'}, 'Some clusters are hidden by this filter. [Show all](/clusters?health=all)'))
+    withall = run(chart, targets, cds, comps, {})[0]
+    lc = widget_data(chart, 'Card', 'clusters-list-card', withall, ex, 'list card (hidden)')
+    expect(f, 'the list card ends with Show all while the state leaves clusters out', ids(lc['items']), ['clusters-cards', 'clusters-show-all'])
+    lc = widget_data(chart, 'Card', 'clusters-list-card', run(chart, targets, cds, comps, {'health': 'all'})[0], ex, 'list card (all)')
+    expect(f, 'under All no Show all', ids(lc['items']), ['clusters-cards'])
     tbl = widget_data(chart, 'Table', 'clusters-table', out, ex, 'table')
-    expect(f, 'table: columns', [c['title'] for c in tbl['columns']], ['Name', 'Health', 'Namespace', 'K8s', 'Blueprints', 'Compos.', 'Why'])
+    expect(f, 'table: columns', [c['title'] for c in tbl['columns']], ['Name', 'Health', 'Namespace', 'Kubernetes', 'Blueprints', 'Compositions', 'Why'])
     first = {c['valueKey']: c for c in tbl['dataSource'][0]}
     expect(f, 'table: the Down row', (first['name']['stringValue'], first['health']['stringValue'], first['health']['color'],
                                       first['namespace']['stringValue'], first['version']['stringValue'],
@@ -598,15 +690,9 @@ def check_widgets_draw_what_the_data_says(chart):
     expect(f, 'table: a row opens the cluster by namespace and name', tbl['rowNavigateTo'], '/clusters/{namespace}/{name}')
     expect(f, 'table: every row carries both route params as cells, so the placeholders resolve',
            [r for r in tbl['dataSource'] if not {'name', 'namespace'} <= {c['valueKey'] for c in r}], [])
-    chips = widget_data(chart, 'Listy', 'clusters-health-chips', out, ex, 'chips')
-    expect(f, 'chips: five, All selected', [(c['label'], c['active']) for c in chips['dataSource']],
-           [('Needs attention', False), ('Down', False), ('Unknown', False), ('Healthy', False), ('All', True)])
     stats = widget_data(chart, 'Listy', 'clusters-stats', out, ex, 'stats')
-    expect(f, 'stats: five tiles', [s['title'] for s in stats['dataSource']],
-           ['Clusters', 'Healthy', 'Down', 'Unknown', 'Compositions remote'])
-    pie = widget_data(chart, 'PieChart', 'clusters-by-health', out, ex, 'by health')
-    expect(f, 'by health: colours are the pills\'', (pie['colorMap'], pie['data'][0]),
-           ({'Healthy': 'green', 'Down': 'red', 'Unknown': 'gray'}, {'health': 'Healthy', 'count': 3}))
+    expect(f, 'stats: five tiles, the health states first', [s['title'] for s in stats['dataSource']],
+           ['Needs attention', 'Down', 'Unknown', 'Healthy', 'Compositions remote'])
     dl = widget_data(chart, 'Listy', 'clusters-down-longest', out, ex, 'down longest')
     expect(f, 'down longest: a row', [(d['name'], d['href']) for d in dl['dataSource']], [('prod-us', '/clusters/krateo-system/prod-us')])
     cards = widget_data(chart, 'Listy', 'clusters-cards', out, ex, 'cards')

@@ -15,6 +15,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-error-log-digest
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - paragraphs
@@ -25,6 +28,10 @@ spec:
     - resourceRefId: obs-tel-stats
     - resourceRefId: obs-tel-main
     - resourceRefId: obs-tel-side
+  {{/* A tab whose read failed has nothing to count: the row of figures (each would say "could not be read") is left out, and the charts row is left out too, and the failed card, which says it once, takes the full width. */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.failed // false) as $failed |  [ { resourceRefId: "obs-sec-logs-desc" }, { resourceRefId: "obs-tel-stats" }, { resourceRefId: "obs-tel-main" }, { resourceRefId: "obs-tel-side" } ] | map(select(.resourceRefId != "obs-tel-stats" or (($failed // false) | not))) | map(select(.resourceRefId != "obs-tel-side" or (($failed // false) | not))) }'
   resourcesRefs:
     items:
     - id: obs-sec-logs-desc

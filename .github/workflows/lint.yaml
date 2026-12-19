@@ -165,6 +165,8 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-values-schema.py
+          # No mapping of a Chart.yaml or values.yaml names a key twice (YAML keeps the last, silently: a floor must not win by position).
+          python3 scripts/lint-yaml-duplicate-keys.py
 
   # Helm stores one release record as base64(gzip(json)) in a Secret, and k8s rejects a Secret whose
   # decoded data passes MaxSecretSize — a compiled-in 1 MiB constant. The portal crossed it on
@@ -413,6 +415,16 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-dangling-refs.py
+
+      # snowplow never stores or pushes a RESTAction that declares a non-GET stage, so a widget that reads one is never
+      # refreshed in place. A permission is asked with an `access` stage (snowplow 1.12.92), which has no POST; this lint
+      # fails a non-GET stage in a RESTAction a widget reads (unless listed, with its readers and a reason, in
+      # scripts/fixtures/ra-write-readers.json) and an access stage that still carries a verb, path, payload or endpointRef.
+      - name: No widget reads a RESTAction that declares a write
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-ra-write-readers.py
 
       # A ref that resolves can still name something the apiserver refuses: alerts-page 1.8.119
       # shipped a Select named `alerts-hasIncidents` (uppercase), referenced consistently, so every
@@ -1258,6 +1270,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
 
+      # The announcements slot (an optional strip of Alerts under a page header, bound to the RESTAction an install names): off by default and absent,
+      # on when named, the first three as Alerts and the rest folded, severity as the type, a catalog key beside each literal, a failed read draws nothing.
+      - name: announcements slot, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-announcements.py
+
       # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
       # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
       - name: dashboard returning page, over the charts' own jq
@@ -1547,6 +1567,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
 
+
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
       # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
       # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
@@ -1571,6 +1592,21 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-inputs-evidence.py
+      # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
+      # someone who may install), a plain refused-read sentence that is never "none installed", and a disabled "Not ready" instead
+      # of a primary Create on a blueprint that is not Ready. Runs the chart's own jq with a control.
+      - name: Blueprints list empty, refused and not-ready states, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprints-list-state.py
+      # The create form's Cancel returns to where the person started (CMP-2): ?from names the page, only an in-app path is honoured,
+      # anything else is the blueprints list. Runs the chart's own jq with a control.
+      - name: Create form Cancel returns to where the person started, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-create-cancel.py
 
       # Deploy to clusters and Marketplace install choose a cluster through ONE shared jq definition
       # (_target-health.tpl): only Healthy, Ready targets at or above 1.36 in the definition's namespace
@@ -1582,6 +1618,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
+      # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
+      - name: Marketplace entry page, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-marketplace-entry.py
       # The Marketplace install form says what installing does, lists the prerequisites the chart declares
       # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
       - name: Marketplace install form summary, prerequisites and refusal, over the chart's own jq
@@ -1606,6 +1649,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
 
+      # The dashboard's "Since your previous sign-in" line, read-only: the person's login-times ConfigMap (get-only, stamped by authn), what arrived and cleared after
+      # previousLogin counted from the records' own timestamps, and what each state draws, every sentence by catalog key.
+      - name: Dashboard since your previous sign-in, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-since.py
+
       # DASH-4: Pin to dashboard on a composition's page: the state read as the person (ready, not enabled, unreadable, unknown kind, full), the
       # label and reasons by catalog key, and the write: add or remove exactly this composition in the person's own layout, keeping the rest.
       - name: Composition Pin to dashboard, over the chart's own jq
@@ -1619,6 +1670,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/test-gateway-gap-codes.py
+      # The shared reason keys (scripts/gen-reason-defs.py): app.shared.reason-<kind>.<type>-<status>-<reason>, one stable key per core-provider reason row that has an
+      # action, the defs' actionKey, the generated English catalog and the Italian drafts agreeing, and no two rows sharing a key.
+      - name: Shared reason keys
+        run: python3 scripts/test-reason-keys.py
 
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
       # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
@@ -1694,6 +1749,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agent-actions.py
+
+      # The Agents page by job (AGT-3): fixed columns, tabs, the tool server drawer.
+      - name: Agents page tabs and tool server drawer, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-tabs.py
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that

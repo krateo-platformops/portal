@@ -1,0 +1,29 @@
+{{/* What the slos view says in place of itself when its read failed, or when what it names does not exist. `state` comes from obs-slo: failed-denied, failed-unreachable,
+     failed-unexpected. Never the backend's own words. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slos-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-slo
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: The SLOs can't be read right now
+    subTitle: Try again, or use one of the links below.
+  widgetDataTemplate:
+  - forPath: status
+    expression: '${ if (.state // "") == "missing" or (.state // "") == "invalid" then "info" else "warning" end }'
+  - forPath: titleKey
+    expression: >-
+      ${ "app.observability.slos-state.title" }
+  - forPath: subTitleKey
+    expression: >-
+      ${ { "failed-denied": "app.observability.slos-state.denied", "failed-unreachable": "app.observability.slos-state.unreachable", "failed-unexpected": "app.observability.slos-state.unexpected" }[.state // ""] // "" }
+  resourcesRefs:
+    items: []

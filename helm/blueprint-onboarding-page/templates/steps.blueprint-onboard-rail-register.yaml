@@ -1,0 +1,2 @@
+{{/* The same rail, read from blueprint-onboard-render: the page places it while there is no record, when Step 1's status is the chart lookup's. Written once in _onboard-rail.tpl. */}}
+{{ include "blueprint-onboarding.railSteps" (dict "root" $ "name" "blueprint-onboard-rail-register" "ra" "blueprint-onboard-render") | trimPrefix "\n" }}

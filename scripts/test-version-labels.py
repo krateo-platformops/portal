@@ -7,7 +7,7 @@ when it is missing, other spellings gave "v?". Over the RENDERED charts, as they
   1. every `"…v" + …` concatenation in any chart is the one guarded form
          X // "" | if . == "" then <fallback> else "v" + . end
      so an empty or missing version takes the fallback and never reaches the "v";
-  2. the marketplace detail page's header subtitle and "Installed" row, run with jq over a present,
+  2. the marketplace detail page's header subtitle and "Installed here" sentence, run with jq over a present,
      an empty and a missing version, show "v1.4.2" for the first and no bare "v" for the others.
 
 `--root DIR` checks another checkout (the control: origin/main before this change fails both).
@@ -84,14 +84,16 @@ def main():
             bad += 1
             print(f'FAIL marketplace header subtitle, version {version!r}: {got!r}')
 
-    rows = next(t['expression'] for d in docs if d and d.get('kind') == 'Descriptions'
-                for t in d['spec'].get('widgetDataTemplate', []) if 'yes · v' in t['expression'] or '" · v"' in t['expression'])
-    rows = rows.strip().removeprefix('${').removesuffix('}').strip()
-    for version, want in [('1.4.2', 'yes · v1.4.2'), ('', 'yes'), (None, 'yes')]:
-        got = next(r['value'] for r in jq(rows, {'installed': True, 'installedVersion': version, 'version': '1.4.2'}) if r['label'] == 'Installed')
-        if got != want:
+    # The "Installed here" sentence names the version only when there is one (a bare "at ." never reaches the page).
+    ra = next(d for d in docs if d and d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'marketplace-detail')
+    for version, want in [('1.4.2', 'app.marketplace.detail.installed-in'), ('', 'app.marketplace.detail.installed-in-unversioned'), (None, 'app.marketplace.detail.installed-in-unversioned')]:
+        cd = {'name': 'acme', 'ns': 'krateo-system', 'repo': 'acme', 'url': 'https://krateo-blueprints.github.io/charts/blueprints', 'apiVersion': '', 'resource': '', 'status': {'contents': None}}
+        if version is not None:
+            cd['version'] = version
+        out = jq(ra['spec']['filter'], {'name': 'acme', 'catalog': {'entries': {'acme': [{'name': 'acme', 'version': '1.4.2', 'urls': ['https://krateo-blueprints.github.io/charts/blueprints/acme-1.4.2.tgz']}]}}, 'compdefs': [cd]})
+        if out['installedKey'] != want:
             bad += 1
-            print(f'FAIL marketplace "Installed" row, installed version {version!r}: got {got!r}, want {want!r}')
+            print(f'FAIL marketplace installed sentence, installed version {version!r}: got {out["installedKey"]!r}, want {want!r}')
 
     print(f'version labels: {concatenations} concatenation(s) in {len(charts)} chart(s), {bad} failure(s)')
     return 1 if bad else 0

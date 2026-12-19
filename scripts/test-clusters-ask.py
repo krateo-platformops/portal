@@ -106,7 +106,7 @@ def ask_checks(docs, failures):
 
     ra = 'clusters-list'
     doc = [d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == ra][0]
-    steps = {s['name']: s['filter'] for s in doc['spec']['api']}
+    steps = {s['name']: s['filter'] for s in doc['spec']['api'] if 'filter' in s}   # an access stage has no filter of its own
     final = doc['spec']['filter']
 
     def run(targets=None, compdefs=None, extra=None):
