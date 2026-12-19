@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
@@ -23,7 +23,7 @@ spec:
       ellipsis: true
       bar:
         percent: '{percent}'
-        label: '{count}'
+        label: '{label}'
         color:
           value: '{tone}'
           map:

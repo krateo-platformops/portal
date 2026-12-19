@@ -19,7 +19,11 @@
       "app.blueprints.detail.versions-served"
     ],
     "Listy/blueprints-grid dataSource": [
-      "app.blueprints.onboard.needs"
+      "app.blueprints.cert.approved",
+      "app.blueprints.cert.certified",
+      "app.blueprints.cert.community",
+      "app.blueprints.tile.creates-more",
+      "app.blueprints.tile.creates-one"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -380,6 +384,10 @@
       "description": [],
       "title": []
     },
+    "Alert/blueprints-onboard-alert": {
+      "description": "app.blueprints.onboard.banner-detail",
+      "title": "app.blueprints.onboard.banner"
+    },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
     },
@@ -416,6 +424,9 @@
     },
     "Button/blueprints-empty-marketplace": {
       "label": "app.blueprints.empty.browse"
+    },
+    "Button/blueprints-onboard-review": {
+      "label": "app.blueprints.onboard.review"
     },
     "Card/card-blueprint-detail-about": {
       "title": "app.blueprints.detail.about-title"
@@ -545,6 +556,12 @@
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"
+    },
+    "Paragraph/blueprints-filter-optional-label": {
+      "text": "app.blueprints.filter.optional"
+    },
+    "Paragraph/blueprints-filter-source-label": {
+      "text": "app.blueprints.filter.source"
     },
     "Result/blueprints-empty-state": {
       "subTitle": [

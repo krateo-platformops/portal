@@ -17,7 +17,9 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: What it creates
+    titleKey: app.marketplace.detail.creates-title
     extra: ""
+    extraKey: ""
     items:
       - resourceRefId: paragraph-marketplace-detail-contents-title-none
       - resourceRefId: paragraph-marketplace-detail-contents-body
@@ -25,18 +27,35 @@ spec:
     {{/* The list is read from the INSTALLED blueprint, so when that is not the version this page */}}
     {{/* is about, the title says whose it is: "What the installed 0.1.0 creates" on a page for */}}
     {{/* 0.1.1 (UX audit MKT-1). The same version, or not installed: "What it creates". */}}
-    - forPath: title
-      expression: '${ if (.installed == true) and ((.installedVersion // "") != "") and ((.installedVersion // "") != (.version // "")) then ("What the installed " + .installedVersion + " creates") else "What it creates" end }'
-    - forPath: extra
-      expression: '${ .contents.extra // "—" }'
+    - forPath: titleKey
+      expression: '${ if (.installed == true) and ((.installedVersion // "") != "") and ((.installedVersion // "") != (.version // "")) then "app.marketplace.detail.creates-title-installed" else "app.marketplace.detail.creates-title" end }'
+    - forPath: titleParams
+      expression: '${ { version: (.installedVersion // "") } }'
+    - forPath: extraKey
+      expression: '${ (.contents.state // "none") as $s | if $s == "notInstalled" then "app.shared.blueprint-contents.extra-not-installed" elif $s == "unknown" then "app.shared.blueprint-contents.extra-unknown" elif $s == "none" then "" elif (.contents.stale // false) then "app.shared.blueprint-contents.extra-from" else "app.shared.blueprint-contents.extra-kinds" end }'
+    - forPath: extraParams
+      expression: '${ .contents.extraParams // {} }'
     - forPath: items
       expression: >-
         ${ (.contents.state // "none") as $s
         | if $s == "known" then [ { resourceRefId: "list-marketplace-detail-contents" }, { resourceRefId: "paragraph-marketplace-detail-contents-foot" } ]
+        elif (.createsKnown // false) then [ { resourceRefId: "list-marketplace-detail-creates" }, { resourceRefId: "paragraph-marketplace-detail-creates-foot" } ]
         elif $s == "unknown" then [ { resourceRefId: "paragraph-marketplace-detail-contents-title-unknown" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" }, { resourceRefId: "paragraph-marketplace-detail-contents-hint" } ]
         else [ { resourceRefId: "paragraph-marketplace-detail-contents-title-none" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" } ] end }
   resourcesRefs:
     items:
+      - id: list-marketplace-detail-creates
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-detail-creates
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: paragraph-marketplace-detail-creates-foot
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-creates-foot
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: list-marketplace-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-marketplace-detail-contents

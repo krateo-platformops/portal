@@ -22,16 +22,22 @@ spec:
     variant: outlined
     extraRefId: obs-components-view
     allowedResources:
+    - alerts
     - segmenteds
     - listies
     - tables
     - paragraphs
+    - results
+    - flexes
     items:
     - resourceRefId: obs-components-state-chips
     - resourceRefId: obs-components-cards
   widgetDataTemplate:
+  {{/* Nothing was counted when the read failed: no filter chips (above) and no Summary | Full list switch, there is nothing to filter or switch. */}}
+  - forPath: extraRefId
+    expression: '${ if .failed then "" else "obs-components-view" end }'
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-components-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" } ] elif .view == "table" then ([ { resourceRefId: "obs-components" } ] + (if .pinsRead then [] else [ { resourceRefId: "obs-pins-unread" } ] end)) else [ { resourceRefId: "obs-components-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "obs-components-state-chips" } ] end) + (if .failed then [ { resourceRefId: "obs-components-unavailable" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "obs-components-empty" }, { resourceRefId: (if (.q // "") != "" then "obs-state-actions-search-components" else "obs-state-actions-empty-components" end) } ] elif .view == "table" then ([ { resourceRefId: "obs-components" } ] + (if .pinsRead then [] else [ { resourceRefId: "obs-pins-unread" } ] end)) else [ { resourceRefId: "obs-components-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: obs-components-view
@@ -69,4 +75,22 @@ spec:
       name: obs-pins-unread
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: obs-components-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-components-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: obs-state-actions-empty-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-empty-components
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: obs-state-actions-search-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-actions-search-components
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET

@@ -21,9 +21,17 @@ metadata:
 spec:
   {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
   widgetData:
+    {{- /* The Blueprint Builder's cards sit two to a row from the medium width up (one card is a short block, and a full-width one leaves its middle empty). */}}
     grid:
       gutter: 12
+      {{- if eq $key "blueprint" }}
+      column: 2
+      xs: 1
+      sm: 1
+      md: 2
+      {{- else }}
       column: 1
+      {{- end }}
     split: false
     pagination:
       pageSize: 8

@@ -18,7 +18,7 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   {{/* `spotlight` = a global-search catalog hit's hand-off (?spotlight=<name>): the */}}
   {{/* catalog RA sorts that card first + stamps its status glyph (orange star). */}}
-  keyExtras: [category, q, source, sort, spotlight]
+  keyExtras: [category, community, q, sort, spotlight]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
@@ -35,7 +35,7 @@ spec:
       lg: 3
     {{/* UX-audit #21: the catalog is ~400 cards — one unpaginated wall. Plain antd List */}}
     {{/* pagination over the DELIVERED array, 24 tiles (8 rows × 3 cols) per page. The */}}
-    {{/* category/source/q/sort filters apply server-side in the catalog RA (?extras) BEFORE */}}
+    {{/* category/keyword/source/q/sort filters apply server-side in the catalog RA (?extras) BEFORE */}}
     {{/* delivery, so paging composes with them: antd clamps the current page into the */}}
     {{/* filtered range, and a single-page result hides the pager entirely (hideOnSinglePage */}}
     {{/* in the frontend — chrome is exception-only). */}}
@@ -48,9 +48,9 @@ spec:
     itemTemplate:
       rowVariant: card
       iconVariant: tile
-      {{/* Whole-tile click → the blueprint's marketplace DETAIL page — mirrors blueprints-grid's */}}
-      {{/* whole-card navigateTo; the footer Install button keeps its own action on top. The footer */}}
-      {{/* had a Details button too, which did what the card click does (removed 2026-12-14). */}}
+      {{/* Whole-tile click → the blueprint's marketplace DETAIL page (same destination as the */}}
+      {{/* footer Details button) — mirrors blueprints-grid's whole-card navigateTo; the footer */}}
+      {{/* buttons (Details/Install) keep their own actions on top. */}}
       navigateTo: '/marketplace/{name}'
       icon: '{icon}'
       primaryText: '{name}'
@@ -60,11 +60,13 @@ spec:
       {{/* with a category tag was 48 px and one without 32 px, and the rows did not line up. */}}
       subPrimaryText: 'v{version}'
       {{/* The footer names the type in words, Blueprint or Operator, which only the tint told. */}}
-      subSecondaryText: '{typeLabel}'
+      subSecondaryText: '{certLabel}'
+      subSecondaryTextKeyField: certKey
       {{/* The category tag: the one rule the glyph, the chips and the detail page use */}}
       {{/* (portal.marketplaceCategoryDefs). A card with no category resolves empty → no tag. */}}
-      secondaryText: '{category}'
+      secondaryText: '{needLabel}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: needKey
       description: '{description}'
       {{/* ONE NEUTRAL TINT for every tile, as the Blueprints list has (decided 2026-11-25): the footer */}}
       {{/* word and the category glyph tell the types apart, and colour stays for exceptions (the */}}
@@ -76,20 +78,19 @@ spec:
       color:
         value: '{categoryKey}'
         map:
-          network: blue
-          compute: orange
+          virtual-machine: orange
+          kubernetes-cluster: blue
           database: violet
-          application: magenta
-          security: olive
-          observability: cyan
           storage: slate
+          network: cyan
+          environment: magenta
         default: gray
       {{/* "Installed" badge (top-right of the tile) — a SUBTLE green check that appears ONLY when this */}}
       {{/* blueprint is actually installed (exception-only; empty -> no glyph, no noise on the common */}}
       {{/* not-installed state). icon/colour/tooltip are all computed server-side in the catalog RA via */}}
       {{/* the honest repoBase|chartName join against installed helm-repo CompositionDefinitions — never */}}
       {{/* fabricated. The tooltip reads "Installed · v<version>". This reuses the ONE status channel the */}}
-      {{/* card variant supports (no new widget field); the primary whole-tile navigateTo (-> the detail page) */}}
+      {{/* card variant supports (no new widget field); the primary whole-tile navigateTo (-> Details) */}}
       {{/* is untouched, so the badge is purely informational. */}}
       status:
         icon: '{installedIcon}'
@@ -100,24 +101,36 @@ spec:
       {{/* reviews the CompositionDefinition (CRD schema, chart pre-filled) and deploys it. */}}
       {{/* ORDER MATTERS (UX-audit #10): the frontend makes the FIRST rowAction the primary */}}
       {{/* button (ListView card variant). Install leads — the page's job is acquisition, and the */}}
-      {{/* whole tile already navigates to the detail page, so Install is the card's only button. */}}
-      {{/* Mirrors blueprints-grid, where Create leads. */}}
+      {{/* whole tile already navigates to Details, so a primary Details button would be double */}}
+      {{/* emphasis on navigation. Mirrors blueprints-grid, where Create leads. */}}
       {{/* UX audit MKT-2: the label, icon and route come from the card, so an installed chart */}}
       {{/* offers "Configure" (its blueprint page), as its detail page does, and the rest "Install". */}}
       {{/* NEEDS the frontend release whose card rowAction resolves a {path} label; an older one */}}
       {{/* prints "{actionLabel}" (marketplace-page's krateo.io/requires-frontend-crd floor). */}}
       rowActions:
         - actionId: install
-          label: '{actionLabel}'
-          icon: '{actionIcon}'
+          label: Install
+          labelKey: app.shared.action.install
+          icon: fa-download
+          type: primary
+          visibleWhenKey: installVisible
+        - actionId: open
+          label: Open
+          labelKey: app.marketplace.grid.action-open
+          icon: fa-arrow-up-right-from-square
+          type: default
+          visibleWhenKey: openVisible
     actions:
       navigate:
         {{/* "/${actionPath}": the card's route without its slash; a path starting "${" is jq over the widget. */}}
         - id: install
           type: navigate
           path: /${actionPath}
+        - id: open
+          type: navigate
+          path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, typeLabel, category, categoryKey: (.categoryKey // ""), source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

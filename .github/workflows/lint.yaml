@@ -1258,6 +1258,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
 
+      # The announcements slot (an optional strip of Alerts under a page header, bound to the RESTAction an install names): off by default and absent,
+      # on when named, the first three as Alerts and the rest folded, severity as the type, a catalog key beside each literal, a failed read draws nothing.
+      - name: announcements slot, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-announcements.py
+
       # The dashboard's returning page, for a person who owns compositions and is not a platform admin: who gets which page, the ranked and counted
       # compositions, the one that needs them, their recent changes (plain words, never a read), and the audit grant of an access grant.
       - name: dashboard returning page, over the charts' own jq
@@ -1598,6 +1606,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
+      # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
+      - name: Marketplace entry page, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-marketplace-entry.py
       # The Marketplace install form says what installing does, lists the prerequisites the chart declares
       # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
       - name: Marketplace install form summary, prerequisites and refusal, over the chart's own jq

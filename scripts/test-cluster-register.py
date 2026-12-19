@@ -202,7 +202,7 @@ def check_the_namespace_choices_are_where_the_caller_may_create(chart):
     w = form(chart, out, 'register (namespaces unreadable)')
     expect(f, 'unreadable: blocked, nothing guessed', (out['namespaces'], out['default'], out['blocked']), ([], '', True))
     expect(f, 'it says the read failed (not that the caller may create nowhere), with the class of the error',
-           (w['notices'][0]['type'], w['notices'][0]['title'], 'access was denied' in ' '.join(p['text'] for p in w['notices'][0]['paragraphs'])),
+           (w['notices'][0]['type'], w['notices'][0]['title'], 'access was denied' in ' '.join(x['text'] for x in w['notices'][0]['paragraphs'])),
            ('warning', 'The namespaces you may register clusters in could not be read', True))
     # The blueprints read failing costs only the default.
     out, _ = formdef(chart, ns_items('a', 'b'), Err(FORBIDDEN))
@@ -261,7 +261,8 @@ def check_the_notices_say_what_the_person_needs(chart):
     titles = [n['title'] for n in w['notices']]
     expect(f, 'ONE notice, not three stacked above the first field (G9: about 450px before any field)', titles, ['Before you register'])
     [n] = w['notices']
-    body = ' '.join(p['text'] for p in n['paragraphs'])
+    body = ' '.join(x['text'] for x in n['paragraphs'])
+    expect(f, 'the notice text is keyed paragraphs (frontend: notices[].paragraphs), so Italian has it', [x['textKey'] for x in n['paragraphs']], ['app.clusters.register-note.credential', 'app.clusters.register-note.cluster-needs'])
     expect(f, 'it says what the person needs: the credential (its two shapes, typed, never read), 1.36, the API reachable, the identity\'s rights, a registry',
            [s in body for s in ('full kubeconfig', 'token and a server', 'never reads', 'Kubernetes 1.36 or later', 'can reach', 'install CRDs', 'registry the cluster can reach')],
            [True] * 7)
@@ -273,8 +274,8 @@ def check_the_notices_say_what_the_person_needs(chart):
     # CLU-1: the same checklist as the empty registry's: the exact command that creates the Secret, from the one define,
     # under Details, and said in the body to be there.
     steps = chart.get('Markdown', 'clusters-empty-steps')['spec']['widgetData']['markdownParams']['command']
-    expect(f, 'the notice carries the same command as the empty registry\'s checklist, under Details',
-           (n['details'].startswith('Create the Secret with:\n' + steps), 'under Details' in body), (True, True))
+    expect(f, 'the notice carries the same command as the empty registry\'s checklist, as its own code block (frontend C4), not folded into Details',
+           (n['code'] == steps, 'kubectl' in n['details'], [c['textKey'] for c in n['checklist']]), (True, False, ['app.clusters.register-check.secret', 'app.clusters.register-check.version', 'app.clusters.register-check.reach']))
     return f
 
 

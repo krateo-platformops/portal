@@ -33,7 +33,9 @@ spec:
     - forPath: actions
       expression: >-
         ${ (if (.diagnosis.actions.edit // false) then [ { resourceRefId: "cluster-detail-diagnosis-edit" } ] else [] end)
+        + (if (.diagnosis.actions.recheck // false) then [ { resourceRefId: "cluster-detail-diagnosis-recheck" } ] else [] end)
         + (if (.diagnosis.actions.ask // false) then [ { resourceRefId: "cluster-detail-diagnosis-ask" } ] else [] end) }
+    # The steps as keyed items (rowItems, frontend B10), never ALSO as `rows`: rowItems draw after rows, so both would show each step twice.
     - forPath: rowItems
       expression: '${ .diagnosis.rowItems // [] }'
     - forPath: details
@@ -45,6 +47,12 @@ spec:
       - id: cluster-detail-diagnosis-edit
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: cluster-detail-diagnosis-edit
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: cluster-detail-diagnosis-recheck
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-diagnosis-recheck
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

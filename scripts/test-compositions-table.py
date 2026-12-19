@@ -135,8 +135,14 @@ row = {
 }
 rows = jq(source, {'filtered': [row], 'list': [row]})
 # `route` is the one cell that is not a column: the row's complete page route, which rowNavigateTo uses verbatim.
-cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route']
+# The row-menu data rides in hidden cells (no column): the owner blueprint and the write target of Pause and Resume.
+HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume']
+cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN]
 check('cells match columns in order', cells, columns)
+_wd = table['spec']['widgetData']
+_comp = jq(next(e['expression'] for e in table['spec']['widgetDataTemplate'] if e['forPath'] == 'columns').strip()[2:-1], {'filtered': [row], 'list': [row]})
+check('Status and Created sort on the server, in the static columns and in the computed ones', ([(c['valueKey'], c.get('sortKey')) for c in _wd['columns'] if c.get('sortKey')], [(c['valueKey'], c.get('sortKey')) for c in _comp if c.get('sortKey')]), ([('status', 'status'), ('age', 'created')],) * 2)
+check('the row menu\'s data is the hidden cells after them', [c['valueKey'] for c in rows[0] if c['valueKey'] in HIDDEN], HIDDEN)
 routes = lambda rs: [c['stringValue'] for c in rs[0] if c['valueKey'] == 'route']
 check('the row route names the composition kind (URL-encoded)', routes(jq(source, {'filtered': [dict(row, av='composition.krateo.io/v1-0-0')], 'list': []})),
       ['/compositions/krateo-system/portal-agents?apiVersion=composition.krateo.io%2Fv1-0-0&kind=PortalAgents'])
@@ -147,7 +153,7 @@ blank = dict(row, coverage='')
 blank_rows = jq(source, {'filtered': [blank], 'list': [blank]})
 check('coverage cell is empty when the RA says blank',
       [c['stringValue'] for c in blank_rows[0] if c['valueKey'] == 'coverage'], [''])
-check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1)
+check('a blank coverage does not change the cell count', len(blank_rows[0]), len(columns) + 1 + len(HIDDEN))
 
 # A condition's REASON decides the words, because the status alone misreads two states. These are
 # the values core-provider emits, and the paused pair is the shape seen live on the demo cluster.
@@ -380,7 +386,7 @@ check('converging with counts: a meter, filled to the percent, with the COMPACT 
 _cell, _all = status_cell(_raw('b', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}]))
 check('converging without counts (an older core-provider): a tag, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey'], _cell['color']),
       ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown', 'orange'))
-check('and the cell count still matches the columns', [c['valueKey'] for c in _all if c['valueKey'] != 'route'], columns)
+check('and the cell count still matches the columns', [c['valueKey'] for c in _all if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN], columns)
 _cell, _ = status_cell(_raw('c', [_c('Ready', 'False', 'HelmOperationInProgress', 'installing')]))
 check('installing: a tag with the catalog key and its params', (_cell['kind'], _cell['stringValueKey'], _cell['stringValueParams'], _cell['stringValue']),
       ('tag', 'app.compositions.rollout.compact-installing', {}, 'Installing'))

@@ -363,9 +363,7 @@ spec:
         ttmParams: (if $ttmAll == null then { range: $range } else (($ttmAll * 86400) | (if . < 3600 then { n: ((. / 60) | floor), unit: "min" } elif . < 172800 then { n: ((. / 3600) | floor), unit: "h" } else { n: ((. / 86400) | floor), unit: "days" } end) + { range: $range }) end),
         ttmText: (if $ttmAll == null then "no merge in " + $rangeText else "median " + (($ttmAll * 86400) | durlabel) + " in " + $rangeText end),
         waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "onboard", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
-                  | map({ name, why: (.label + " · {age:" + (.ts | todate) + "}"),
-                         whyKey: (if .bucket == "review" and $cfg.review != "In review" then "" else ({ failed: "app.builders.waiting.failed", action: "app.builders.waiting.action", onboard: "app.builders.waiting.onboard", ready: "app.builders.waiting.ready", review: "app.builders.waiting.review" }[.bucket] // "") end),
-                         whyParams: { age: ("{age:" + (.ts | todate) + "}") }, href, tone: .bucket, color })),
+                  | map({ name, why: .label, whyKey: ($LK[.label] // ""), whyParams: {}, age: ("{age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
         emptyText: (if ($stateValid | not) then "That is not a state a " + $cfg.noun + " can be in. Choose a chip above."
                     elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + $readCause + "). Reload the page, or ask an administrator for access."
                     elif $q != "" and $counts.all == 0 then "Nothing matches \"" + $qRaw + "\". Clear the search to see everything."
