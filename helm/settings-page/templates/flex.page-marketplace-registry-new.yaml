@@ -130,7 +130,7 @@ spec:
           type: object
           title: Address and credentials
           titleKey: app.settings.registries.section-registry
-          required: [url]
+          required: [url, type]
           properties:
             type:
               type: string
