@@ -111,6 +111,32 @@
       "app.settings.user-fields.group-option-admins-description-scoped",
       "app.settings.user-fields.group-option-admins-description-unknown"
     ],
+    "RESTAction/settings-language-audit": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
+    "RESTAction/settings-theme-audit": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
     "RESTAction/settings-user-account": [
       "app.settings.user-create.admin-confirm-title",
       "app.settings.user-create.admin-confirm-title-platform",
@@ -165,6 +191,9 @@
       "app.settings.users.signin-sso"
     ]
   },
+  "emittedPrefixes": [
+    "app.audit."
+  ],
   "fields": {
     "Alert/registry-test-alert": {
       "title": []
@@ -467,6 +496,22 @@
     },
     "Markdown/settings-audit-trail-link": {
       "markdown": "app.settings.audit-trail.link"
+    },
+    "Markdown/settings-language-audit-link": {
+      "markdown": [
+        "app.settings.language.audit-link",
+        "app.settings.language.audit-link-changed",
+        "app.settings.language.audit-link-not-read",
+        "app.settings.language.audit-link-not-shared"
+      ]
+    },
+    "Markdown/settings-theme-audit-link": {
+      "markdown": [
+        "app.settings.theme.audit-link",
+        "app.settings.theme.audit-link-changed",
+        "app.settings.theme.audit-link-not-read",
+        "app.settings.theme.audit-link-not-shared"
+      ]
     },
     "PageHeader/access-change-page-header": {
       "subtitle": "app.settings.access-change.subtitle",
