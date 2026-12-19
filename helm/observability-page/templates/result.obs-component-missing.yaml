@@ -1,0 +1,21 @@
+{{/* What the component page says when no Deployment has the name in the address. Its English text is the static fallback of its catalog keys, so it is right with or without the catalog. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-component-missing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: "This component doesn't exist"
+    titleKey: app.observability.component-state.missing-title
+    subTitle: "No control-plane Deployment has this name. It may have been renamed or removed; the Components tab lists the ones that exist."
+    subTitleKey: app.observability.component-state.missing
+  resourcesRefs:
+    items: []

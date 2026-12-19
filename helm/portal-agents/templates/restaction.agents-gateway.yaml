@@ -6,7 +6,7 @@
 {{/* WHY THE ROLL-UP IS COMPUTED AND NOT WRITTEN DOWN. The obvious way to ship "things that deviate" is */}}
 {{/* a hand-written list — and it is the one way that is guaranteed to lie. Two of the six observations */}}
 {{/* this section was drafted from were ALREADY FALSE by the time it was implemented, verified on */}}
-{{/* krateo-057 on 2026-09-11: `krateo-blueprint-agent` had been given its subagent HTTPRoute, its */}}
+{{/* The demo cluster on 2026-09-11: `krateo-blueprint-agent` had been given its subagent HTTPRoute, its */}}
 {{/* authz clause, its passthrough entry AND its resiliency-a2a targetRef, and */}}
 {{/* `krateo-chart-gate-mcp-server` had been given both a backend and a route. A frozen panel would */}}
 {{/* still be accusing both. Everything below is therefore a PREDICATE over live objects; when the */}}
@@ -43,7 +43,7 @@
 {{/* status.discoveredTools would report all of that as deviation. The agents table carries the */}}
 {{/* per-agent count, where it reads as a property of the agent rather than as an accusation. */}}
 {{/* */}}
-{{/* COST. The `pods` step lists every pod in the namespace (152 on krateo-057) for one fact: */}}
+{{/* COST. The `pods` step lists every pod in the namespace (152 on the demo cluster) for one fact: */}}
 {{/* restarts. A `?labelSelector=` cannot narrow it — the agent plane has no single shared label */}}
 {{/* (kagent agents carry part-of=kagent, itbench-snapshot carries part-of=agentiko-sre-eval, */}}
 {{/* clickhouse-mcp-server carries none) and pinning a list of label values would silently stop seeing */}}
@@ -237,7 +237,7 @@ spec:
     # Registration is FOUR artefacts, not one, and the failure that matters most is the partial one:
     # an agent with a route, an authz clause and passthrough but no retry budget is reachable, works
     # in a demo and drops the delegation on the first 503. That is the live state of the three bench
-    # delegates on krateo-057 — the policies chart targets its `subAgents` default with
+    # delegates on the demo cluster — the policies chart targets its `subAgents` default with
     # resiliency-a2a and its per-install `extraSubAgents` only with the other three.
     #
     # Each of the four is tested by SHAPE, never by policy name: a retry budget is a policy carrying

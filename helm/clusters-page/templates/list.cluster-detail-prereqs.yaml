@@ -26,9 +26,19 @@ spec:
           warn: orange
         default: gray
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       subPrimaryText: '{detail}'
+      subPrimaryTextKeyField: detailKey
+      subPrimaryTextParamsField: detailParams
+      description: '{fix}'
+      descriptionKeyField: fixKey
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
+      linkText: Open the blueprint
+      linkTextKey: app.clusters.prereq.open-blueprint
+      linkTo: '{link}'
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .prerequisites // [] }'

@@ -90,6 +90,7 @@ spec:
     | { failed: "fa-triangle-exclamation", action: "fa-circle-exclamation", onboard: "fa-clipboard-check", ready: "fa-paper-plane", draft: "fa-pen",
         review: "fa-code-pull-request", merged: "fa-code-merge", live: "fa-circle-check", closed: "fa-circle-xmark" } as $icons
     | $cfg.colors as $colors
+    | {"Resume": "app.builders.step.resume", "Publish": "app.builders.step.publish", "Install": "app.builders.step.install", "See why": "app.builders.step.see-why", "Open change request": "app.builders.step.open-change-request", "Onboard": "app.builders.step.onboard", "Open blueprint": "app.builders.step.open-blueprint", "Open": "app.builders.step.open"} as $CTK
     | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all"} as $LK
     | {"Previewed with your permissions. Open it to publish the change request.": "app.builders.row.desc-draft-ready", "Not previewed yet. Resume it, then preview it against this cluster.": "app.builders.row.desc-draft-new", "The publish failed before a change request was opened. Open it to see which file was refused.": "app.builders.row.desc-publish-failed", "Closed, and the provider does not report whether it merged. If it did, install it so it shows on the Blueprints page.": "app.builders.row.desc-closed-install", "Merged. Install it, so it shows on the Blueprints page.": "app.builders.row.desc-merged-install", "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to tenants.": "app.builders.row.desc-to-onboard", "Registered.": "app.builders.row.desc-live", "Registered, and in the marketplace.": "app.builders.row.desc-live-market", "Registered. Approved here.": "app.builders.row.desc-live-approved", "Registered, and in the marketplace. Approved here.": "app.builders.row.desc-live-market-approved", "Merged. Its CompositionDefinition exists and core-provider is still reconciling it.": "app.builders.row.desc-reconciling", "Merged.": "app.builders.row.desc-merged", "Closed without merging.": "app.builders.row.desc-closed", "The branch is pushed. The change request opens next.": "app.builders.row.desc-pushed", "Committing the files.": "app.builders.row.desc-publishing", "Waiting for a review.": "app.builders.row.desc-review"} as $DK
     | {"Approved here": "app.builders.path.approved", "Onboarding": "app.builders.path.onboarding", "Registered": "app.builders.path.registered", "Community": "app.builders.path.community"} as $PK
@@ -251,7 +252,7 @@ spec:
                ref: (.pr // ""), next: (.next // ""), detail: (.gvk // ""), draft: false } ]
        end) as $published
     | [ ($drafts + $published)[] | . + { order: (.bucket as $k | $order | index($k)), ts: (.at | epoch), mts: (.mergedAt | epoch), color: $colors[.bucket],
-                                       labelKey: ($LK[.label] // ""), pathKey: ($PK[.path // ""] // ""), metaKey: (.metaKey // ""), metaParams: (.metaParams // {}) }
+                                       labelKey: ($LK[.label] // ""), pathKey: ($PK[.path // ""] // ""), metaKey: (.metaKey // ""), metaParams: (.metaParams // {}), ctaKey: ($CTK[.cta // ""] // "") }
       + (.description as $d
          | if $DK[$d] != null then { descKey: $DK[$d], descParams: {} }
            elif ($d | endswith(". Waiting for a review.")) then { descKey: "app.builders.row.desc-review-titled", descParams: { title: ($d | rtrimstr(". Waiting for a review.")) } }
@@ -269,7 +270,7 @@ spec:
     | def age: if .ts == null then "" else "{ago:" + (.ts | todate) + "}" end;
       def card: (age) as $ag
                 | { name, recordName, label, labelKey, tone: .bucket, color, icon: $icons[.bucket], meta,
-                    description, descKey, descParams, metaKey, metaParams, foot: ([ .place, $ag ] | map(select(. != "")) | join(" · ")), href, cta }
+                    description, descKey, descParams, metaKey, metaParams, ctaKey, foot: ([ .place, $ag ] | map(select(. != "")) | join(" · ")), href, cta }
                   + (if .place == "your draft · only you see it"
                      then (if $ag != "" then { footKey: "app.builders.row.foot-draft", footParams: { when: $ag } } else { footKey: "app.builders.row.foot-draft-no-time", footParams: {} } end)
                      else { footKey: "", footParams: {} } end);
@@ -362,9 +363,7 @@ spec:
         ttmParams: (if $ttmAll == null then { range: $range } else (($ttmAll * 86400) | (if . < 3600 then { n: ((. / 60) | floor), unit: "min" } elif . < 172800 then { n: ((. / 3600) | floor), unit: "h" } else { n: ((. / 86400) | floor), unit: "days" } end) + { range: $range }) end),
         ttmText: (if $ttmAll == null then "no merge in " + $rangeText else "median " + (($ttmAll * 86400) | durlabel) + " in " + $rangeText end),
         waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "onboard", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
-                  | map({ name, why: (.label + " · {age:" + (.ts | todate) + "}"),
-                         whyKey: (if .bucket == "review" and $cfg.review != "In review" then "" else ({ failed: "app.builders.waiting.failed", action: "app.builders.waiting.action", onboard: "app.builders.waiting.onboard", ready: "app.builders.waiting.ready", review: "app.builders.waiting.review" }[.bucket] // "") end),
-                         whyParams: { age: ("{age:" + (.ts | todate) + "}") }, href, tone: .bucket, color })),
+                  | map({ name, why: .label, whyKey: ($LK[.label] // ""), whyParams: {}, age: ("{age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
         emptyText: (if ($stateValid | not) then "That is not a state a " + $cfg.noun + " can be in. Choose a chip above."
                     elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + $readCause + "). Reload the page, or ask an administrator for access."
                     elif $q != "" and $counts.all == 0 then "Nothing matches \"" + $qRaw + "\". Clear the search to see everything."

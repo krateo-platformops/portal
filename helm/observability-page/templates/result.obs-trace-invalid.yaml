@@ -1,0 +1,21 @@
+{{/* What the trace page says when the address is not a trace id. Its English text is the static fallback of its catalog keys, so it is right with or without the catalog. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-trace-invalid
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [traceId]
+  apiRef:
+    name: obs-trace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: "No such trace"
+    titleKey: app.observability.trace-state.missing-title
+    subTitle: "This is not a trace id. A trace id is 32 hexadecimal characters."
+    subTitleKey: app.observability.trace-state.not-a-trace-id
+  resourcesRefs:
+    items: []

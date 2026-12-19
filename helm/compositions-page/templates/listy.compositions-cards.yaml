@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
@@ -27,6 +27,7 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateLabelKey
       subPrimaryText: '{kind}'
       subSecondaryText: '{foot}'
       description: '{description}'
@@ -34,6 +35,36 @@ spec:
       descriptionParamsField: descriptionParams
       subSecondaryTextKeyField: footKey
       subSecondaryTextParamsField: footParams
+      rowActionsDisplay: menu
+      rowActions:
+        {{/* The row's menu (CMP-4): Pause or Resume (Pause confirmed, as on the detail page), and Open blueprint. Pin to dashboard is DASH-4's (it owns the layout
+             read-modify-write). Delete and Edit values stay on the detail page, where Delete keeps its confirmation; Refresh only re-reads, so it is not offered.
+             Each row names its own write target (apiVersion, resource, name, ns): a row whose definition reports no plural has neither action. Needs the
+             row-built rest target (frontend#1142, PR #1164). */}}
+        - actionId: pause
+          label: Pause
+          labelKey: app.compositions.menu.pause
+          icon: fa-pause
+          visibleWhenKey: canPause
+          type: default
+        - actionId: pause-down
+          label: Pause
+          labelKey: app.compositions.menu.pause
+          icon: fa-pause
+          visibleWhenKey: canPauseDown
+          type: default
+        - actionId: resume
+          label: Resume
+          labelKey: app.compositions.menu.resume
+          icon: fa-play
+          visibleWhenKey: canResume
+          type: default
+        - actionId: open-blueprint
+          label: Open blueprint
+          labelKey: app.compositions.menu.open-blueprint
+          icon: fa-layer-group
+          visibleWhenKey: hasBlueprint
+          type: default
       cardCta: Open composition
       cardCtaKey: app.compositions.cards.open
       navigateTo: '{route}'
@@ -48,6 +79,85 @@ spec:
           pending: blue
           healthy: green
         default: gray
+    actions:
+      rest:
+        - id: pause
+          type: rest
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            metadata:
+              annotations:
+                krateo.io/paused: "true"
+          target:
+            verb: PATCH
+            apiVersion: ${apiVersion}
+            resource: ${resource}
+            name: ${name}
+            namespace: ${ns}
+          confirmation:
+            title: Pause reconciling ${name}?
+            titleKey: app.compositions.menu.pause-confirm-title
+            titleParams:
+              name: ${name}
+            message: Krateo stops reconciling this composition until you resume it. Changes made to it in the meantime are not applied.
+            messageKey: app.compositions.menu.pause-confirm-message
+            okLabel: Pause reconciling
+            okLabelKey: app.compositions.menu.pause-confirm-ok
+          successMessage: Reconciliation paused
+          successMessageKey: app.compositions.detail.paused
+          loading:
+            display: true
+        - id: pause-down
+          type: rest
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            metadata:
+              annotations:
+                krateo.io/paused: "true"
+          target:
+            verb: PATCH
+            apiVersion: ${apiVersion}
+            resource: ${resource}
+            name: ${name}
+            namespace: ${ns}
+          confirmation:
+            title: Pause reconciling ${name}?
+            titleKey: app.compositions.menu.pause-confirm-title
+            titleParams:
+              name: ${name}
+            message: Krateo stops reconciling this composition until you resume it. It takes effect when the cluster can be reached again.
+            messageKey: app.compositions.menu.pause-confirm-message-down
+            okLabel: Pause reconciling
+            okLabelKey: app.compositions.menu.pause-confirm-ok
+          successMessage: Reconciliation paused
+          successMessageKey: app.compositions.detail.paused
+          loading:
+            display: true
+        - id: resume
+          type: rest
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            metadata:
+              annotations:
+                krateo.io/paused: "false"
+          target:
+            verb: PATCH
+            apiVersion: ${apiVersion}
+            resource: ${resource}
+            name: ${name}
+            namespace: ${ns}
+          successMessage: Reconciliation resumed
+          successMessageKey: app.compositions.menu.resumed
+          loading:
+            display: true
+      navigate:
+        - id: open-blueprint
+          type: navigate
+          {{/* The placeholders are filled from the row; a path that starts with ${ would be jq over the widget instead. */}}
+          path: /blueprints/${blueprintNs}/${blueprintName}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

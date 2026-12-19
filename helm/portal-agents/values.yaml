@@ -99,3 +99,10 @@ costs:
   # default: krateo-alert-provider
   # @schema
   comparisonCaller: krateo-alert-provider
+
+# @schema
+# description: Stamp who created an Agent. A Kyverno mutate policy writes the annotation `krateo.io/created-by` (the request's own userInfo.username) on every Agent CREATE, so the agent page can say "by <person>" (the Agent CR records no creator of its own). Needs Kyverno installed: the ClusterPolicy is rendered only when this is true, because a cluster without Kyverno's CRDs would refuse it. Agents created before the policy was enabled show no creator. No schema default: the default lives here.
+# type: object
+# @schema
+creatorStamp:
+  enabled: false

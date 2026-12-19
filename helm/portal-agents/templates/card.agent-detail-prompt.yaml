@@ -3,7 +3,7 @@
 {{/* see the model, the tools and the delegates and still have no idea what the agent had been TOLD. */}}
 {{/* */}}
 {{/* THE CARD DOES NOT CLAIM TO SHOW THE FINAL PROMPT, and the caption is templated so it cannot drift */}}
-{{/* into claiming it. When promptTemplate is set — it is on all 15 agents on krateo-057 — the CR's */}}
+{{/* into claiming it. When promptTemplate is set — it is on all 15 agents on the demo cluster — the CR's */}}
 {{/* systemMessage is a Go text/template whose include() directives the kagent controller resolves */}}
 {{/* against the ConfigMaps in promptTemplate.dataSources, and the controller then appends its own */}}
 {{/* built-in prompts. So what is rendered here is the template, the caption names the sources that */}}

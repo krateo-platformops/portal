@@ -1,0 +1,39 @@
+{{/* The way forward under the slos state: Retry, Open Incidents and Ask Agentiko (locks itself with the licence panel when Agentiko is not licensed, disabled with its reason when unreachable). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-actions-slos
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: obs-state-retry-slos
+    - resourceRefId: obs-state-incidents-slos
+    - resourceRefId: observability-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: obs-state-retry-slos
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-slos
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-incidents-slos
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-incidents-slos
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: observability-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: observability-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

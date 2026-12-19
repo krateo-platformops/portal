@@ -25,14 +25,21 @@ spec:
     vertical: true
     gap: middle
     items:
+    - resourceRefId: agents-policies-toolbar
     - resourceRefId: agents-policies-stats
     - resourceRefId: agents-policies-chips
     - resourceRefId: agents-policies-groups
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "agents-policies-stats" }, { resourceRefId: "agents-policies-chips" } ] + (if (.shownCount // 0) == 0 then [ { resourceRefId: "agents-policies-empty" } ] else [ { resourceRefId: "agents-policies-groups" } ] end) }'
+    expression: '${ [ { resourceRefId: "agents-policies-toolbar" }, { resourceRefId: "agents-policies-stats" }, { resourceRefId: "agents-policies-chips" } ] + (if (.shownCount // 0) == 0 then [ { resourceRefId: "agents-policies-empty" } ] else [ { resourceRefId: "agents-policies-groups" } ] end) }'
   resourcesRefs:
     items:
+    - id: agents-policies-toolbar
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-policies-toolbar
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: agents-policies-stats
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-policies-stats

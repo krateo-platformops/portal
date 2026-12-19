@@ -1,0 +1,23 @@
+{{/* The one useful way out of a search that matched nothing: drop the search and stay on this tab. A plain route to the tab (its other filters reset with it), one Button per tab for the reason the empty-state actions give (a widget cannot tell which tab it is on). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-clear-search-reconciliation
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    label: Clear the search
+    labelKey: app.observability.state.clear-search
+    type: primary
+    size: middle
+    clickActionId: clear-search
+    actions:
+      navigate:
+        - id: clear-search
+          type: navigate
+          path: /observability?tab=Reconciliation
+  resourcesRefs:
+    items: []

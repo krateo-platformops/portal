@@ -1,0 +1,25 @@
+{{/* A search matched nothing: only the way out of it, the search cleared. Nothing failed and the platform is not at fault, so no Incidents or Agentiko here. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-actions-search-traces
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: obs-state-clear-search-traces
+  resourcesRefs:
+    items:
+    - id: obs-state-clear-search-traces
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-clear-search-traces
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

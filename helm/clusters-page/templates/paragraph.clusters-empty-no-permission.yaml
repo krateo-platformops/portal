@@ -1,0 +1,16 @@
+{{/* What an empty registry says to a caller who may not register a cluster in any namespace, in the place the
+     Register button would be (clusters-list `mayRegister`, false, not absent). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-empty-no-permission
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    text: Your role may not register a cluster; ask an administrator to.
+    textKey: app.clusters.empty.no-permission
+  resourcesRefs:
+    items: []

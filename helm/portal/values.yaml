@@ -269,6 +269,25 @@ onboarding:
   recordsNamespace: krateo-blueprint-records
 
 # @schema
+# description: Where the compositions-page chart installs its page objects (its own `namespace`): the header's Create composition button opens that chart's blueprint picker from there. Must match the compositions-page chart's `namespace`. No schema default: the default lives here.
+# type: object
+# @schema
+compositions:
+  pageNamespace: krateo-compositions
+
+# @schema
+# description: The group names the portal's own role bindings grant to, each role a LIST of names, as the identity provider's `groups` claim spells them (a list so an install can carry the bare name and the full path at once while it moves from one to the other; one Group subject per name): `admins` (cluster-admin, the read and write bindings, and the basic `admin` user's group), `devs` (the sample developer persona's bindings and its `cyberjoker` user's group) and `sre` (the incident responder). An identity provider that sends full paths sets them here ("/admins"). No schema default: the default lives in values.yaml.
+# type: object
+# @schema
+groups:
+  admins:
+    - admins
+  devs:
+    - devs
+  sre:
+    - sre
+
+# @schema
 # description: The order of the sidebar's groups, top to bottom, by the group name a page root declares in krateo.io/nav-group. Within a group, entries follow their krateo.io/nav-order. A group a page declares that is not listed goes after the listed ones; a page with no group, after those. No schema default: the default lives here.
 # type: object
 # @schema

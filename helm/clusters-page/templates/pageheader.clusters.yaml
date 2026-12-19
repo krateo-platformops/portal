@@ -45,11 +45,11 @@ spec:
     - resourceRefId: register-cluster
   {{/* Register cluster is mounted only for a caller the authorizer lets register in some namespace
        (clusters-list `mayRegister`; hide, not disable; kept when the authorizer could not say, because the
-       apiserver still refuses a write the caller may not make). Ask Agentiko stays. `== false`, not
+       apiserver still refuses a write the caller may not make). While the empty registry's checklist shows its own Register button the header has none (one button, where the person reads what to do). Ask Agentiko stays. `== false`, not
        `// true`: jq's `//` replaces false as well as null. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "clusters-ask-agentiko" } ] + (if .mayRegister == false then [] else [ { resourceRefId: "register-cluster" } ] end) }'
+      expression: '${ [ { resourceRefId: "clusters-ask-agentiko" } ] + (if (.mayRegister == false) or ((.registry // 0) == 0) then [] else [ { resourceRefId: "register-cluster" } ] end) }'
   resourcesRefs:
     items:
     - id: clusters-ask-agentiko

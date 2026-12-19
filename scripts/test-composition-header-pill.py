@@ -8,7 +8,7 @@ The pill has to read Ready's REASON, because the status alone misreads two state
   Paused     is True on a composition nothing is reconciling.
 
 THE STRINGS BELOW ARE THE VALUES core-provider EMITS, copied from childhealth.go and condition.go and
-seen live on krateo-057. A Go identifier is not a value: `ReasonReconcilePausedReady` emits
+seen live on the demo cluster. A Go identifier is not a value: `ReasonReconcilePausedReady` emits
 `ReconcilePaused`, and no reason is called `Paused`. A misspelling here would pass silently, because
 the fallback for an unrecognised reason is simply the old pill.
 """

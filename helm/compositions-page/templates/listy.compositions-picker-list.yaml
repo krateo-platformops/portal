@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}
@@ -21,6 +21,10 @@ spec:
       secondaryText: '{version}'
       secondaryTextAsTag: true
       navigateTo: '{createHref}'
+      {{/* The row's visible next step: the whole row opens the form, and this says so at the row's end ("Use this blueprint →"). */}}
+      linkText: 'Use this blueprint →'
+      linkTextKey: app.compositions.picker.use
+      linkTo: '{createHref}'
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
