@@ -527,7 +527,7 @@ check('every emitted state has a colour', missing, [])
 check('no colour map entry is dead', extra, [])
 # And every colour is a real palette name: getColorCode returns near-black for one it cannot resolve,
 # which is a wrong colour rather than an error.
-PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue'}
+PALETTE = {'green', 'violet', 'orange', 'red', 'gray', 'slate', 'blue', 'success', 'warning', 'error'}  # success/warning/error: the status inks of a plain-text cell (Table schema, 1.8.226)
 check('every mapped colour is a palette name', sorted(set(colour_map.values()) - PALETTE), [])
 # The row's detail and action reach the widget, and the view says what the warning cannot see.
 _rel_expr = [e for e in relations['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
@@ -539,7 +539,7 @@ check('the relations table lists failed, then drifted, then still coming up, the
       ['failed-5', 'notFound-8', 'drift-3', 'converging-2', 'pending-6', 'healthy-0', 'healthy-4', 'noReadiness-1', 'unread-7'])
 _hrow = jq(_rel_expr[len('${'):-1], {'resources': [{'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'stateLabel': 'Ready'}]})[0]
 check('no Resources column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in jq(_COL_PROG, {'resources': [{'kind': 'K', 'name': 'n', 'state': 'failed'}]})], [False] * 3)
-check('a healthy resource says Ready in green (canvas), not an empty cell', [(c['kind'], c['stringValue'], c.get('color')) for c in _hrow if c['valueKey'] == 'state'], [('tag', 'Ready', 'green')])
+check('a healthy resource says Ready in the success ink as a plain word (canvas), not a Tag and not an empty cell', [(c['kind'], c['stringValue'], c.get('color')) for c in _hrow if c['valueKey'] == 'state'], [('jsonSchemaType', 'Ready', 'success')])
 check('the relations table passes the detail and action through', ('.detail' in _rel_expr, '.action' in _rel_expr), (True, True))
 _card = named(docs, 'card-composition-detail-relations')['spec']['widgetData']
 check('the Resources card has no help icon in its title (canvas): the note about a missing warning is not drawn there', 'tooltip' in _card, False)

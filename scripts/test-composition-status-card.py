@@ -157,9 +157,9 @@ def main():
     relations = program(docs, 'Table', 'table-composition-detail-relations', 'dataSource')
     rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
     cell = lambda r, k: next(c for c in r if c['valueKey'] == k)
-    check('every relation says its state: a healthy one a Ready-style tag, a failed one its tag (canvas; replaces the empty cell of audit #73)',
+    check('every relation says its state: a healthy one and a failed one a plain status word (canvas; replaces the empty cell of audit #73 and the tag)',
           [(cell(r, 'kind')['stringValue'], cell(r, 'state')['kind'], cell(r, 'state')['stringValue']) for r in rows],
-          [('Job', 'tag', 'Failed'), ('Deployment', 'tag', 'Healthy')])  # the failed one is listed first
+          [('Job', 'jsonSchemaType', 'Failed'), ('Deployment', 'jsonSchemaType', 'Healthy')])  # the failed one is listed first
     # status.failedFields (core-provider >= 2.13.174): one warning line, only while it names a field.
     ff = program(docs, 'Paragraph', 'composition-detail-failed-fields', 'textParams')
     ff_doc = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'composition-detail-failed-fields')['spec']['widgetData']
