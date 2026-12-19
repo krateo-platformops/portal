@@ -474,7 +474,7 @@ check('marketplace: installed list refused -> not "0 installed"', ('0 shown here
 mbtn = named(mpage, 'Button', 'marketplace-ask-agentiko')
 button_check('marketplace button', mbtn, out, 'askHref', '/marketplace')
 check('marketplace button: keyExtras = the header\'s', mbtn['spec']['keyExtras'], named(mpage, 'PageHeader', 'marketplace-page-header')['spec']['keyExtras'])
-check('marketplace header: the button alone', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko'])
+check('marketplace header: Ask Agentiko and Open Blueprint Builder', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko', 'marketplace-open-builder'])
 
 d = jq(detail_prog, {'name': 'redis', 'catalog': INDEX, 'compdefs': [{'name': 'redis', 'ns': 'team-alpha', 'version': '1.1.0', 'repo': 'redis', 'url': BASE}]})
 href, prompt = ask(d['askHref'])
@@ -653,7 +653,7 @@ def filters_checks():
     check('filters: certification on every card', {c['name']: c['certLabel'] for c in out['cards']},
           {'aws-vm': 'Krateo certified', 'azure-vm': 'Community', 'gcp-vm': 'Krateo certified', 'gke': 'Krateo certified', 'pg': 'Community'})
     check('filters: what you need chips, counted under the other filters', chips(out, 'categoryFacets'),
-          [('Any', None, True), ('Virtual machine', 3, False), ('Database', 1, False), ('Kubernetes cluster', 1, False)])
+          [('All', 5, True), ('Virtual machine', 3, False), ('Database', 1, False), ('Kubernetes cluster', 1, False)])
     check('filters: the toggle is on', [(c['label'], c['active'], qs_of(c['route'])) for c in out['communityToggle']], [('Include community', True, ('/marketplace', []))])
     out = fx(community='1', category='virtual-machine')
     # CERTIFICATION: certified is a field of the catalog entry; an annotation does not certify; Approved here needs the onboarding evidence at the entry's digest.

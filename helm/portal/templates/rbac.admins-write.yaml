@@ -72,7 +72,6 @@ rules:
     - registryprobes
     verbs:
     - create
-    - patch
   - apiGroups:
     - marketplace.krateo.io
     resources:
