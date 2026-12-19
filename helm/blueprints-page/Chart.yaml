@@ -34,6 +34,11 @@ annotations:
   # 1.8.215 is the first frontend-crds whose Listy declares primaryTextKeyField / subPrimaryTextKeyField: the blueprint detail's verdict row
   # names its sentence and meaning through them; before it the strict CRD refuses them.
   # 1.8.218: the Form notices (`paragraphs`, `titleParams`) and `optionLabels` the shared cluster picker writes (frontend #1250, #1256); the CRD prunes them below it.
+  # blueprint-detail asks the caller's own access with `access` stages (snowplow 1.12.92: RBAC only, no POST), so the RESTAction is stored and pushed. The `access` field is in the
+  # snowplow-crd component from the version that goes with snowplow 1.12.92; applied before that CRD it is silently PRUNED and the stage never gets an answer: no control is hidden.
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "blueprint-detail declares access stages (spec.api[].access, snowplow 1.12.92) for the Uninstall, Update version and Deploy to fleet checks; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so the stage never gets an answer: every control stays offered"
   krateo.io/requires-frontend-crd: ">= 1.8.222"
   # The frontend release that carries the catalog entries this chart names (its own app.blueprints.* and the shared app.shared.target-health.* texts of the cluster picker).
   krateo.io/requires-frontend: ">= 1.8.222"

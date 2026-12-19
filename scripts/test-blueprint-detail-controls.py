@@ -77,12 +77,15 @@ def template(expr):
 
 
 def probe(ra, name, item):
-    """(verb, group, resource, namespace, name) a probe asks about, its payload rendered for `item`."""
+    """(verb, group, resource, namespace, name) an `access` stage asks about, rendered for `item`. A stage with a POST left on it is not one."""
     step = next(s for s in ra['spec']['api'] if s['name'] == name)
-    payload = step['payload']
-    body = jq(template(payload) + ' | fromjson', item) if payload.startswith('${') else json.loads(payload)
-    a = body['spec']['resourceAttributes']
-    return (a['verb'], a['group'], a['resource'], a.get('namespace'), a.get('name'))
+    if set(step) & {'verb', 'path', 'payload'}:
+        raise AssertionError(f'{name} keeps a verb, path or payload beside access: {sorted(step)}')
+    a = step['access']
+
+    def val(v):
+        return jq(template(v), item) if isinstance(v, str) and v.startswith('${') else v
+    return (a['verb'], a['group'], a['resource'], val(a.get('namespace')), val(a.get('name')))
 
 
 def confirmation_failures(docs, ra):
@@ -160,6 +163,8 @@ def main():
     for label, stage, ref in [('Uninstall', 'mayDelete', delete), ('Update version', 'mayPatch', update),
                               ('Deploy to fleet', 'mayCreate', fleet)]:
         want, got = control(ref), probe(ra, stage, item)
+        if stage == 'mayCreate':
+            got = got[:4] + (None,)       # `name` is dropped by snowplow for create
         if got != want:
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
 

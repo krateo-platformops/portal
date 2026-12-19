@@ -156,9 +156,9 @@ def main():
         data.update(out_kwargs)
         return jq(ra, data)
     notfound = [{'code': 404, 'message': 'not found'}]
-    check('onboard: offered with no record, an OCI chart and install access', (oci({'recordError': notfound, 'mayCreate': {'allowed': True, 'evaluated': True}})['onboard']['show'],
+    check('onboard: offered with no record, an OCI chart and install access', (oci({'recordError': notfound, 'mayCreate': [{'allowed': True}]})['onboard']['show'],
           oci({'recordError': notfound})['onboard']['href']), (True, '/blueprints/onboard?name=shop&url=oci%3A%2F%2Fghcr.io%2Fo%2Fcharts%2Fshop&version=1.3.0'))
-    check('onboard: not for a caller refused install access', oci({'recordError': notfound, 'mayCreate': {'allowed': False, 'evaluated': True}})['onboard']['show'], False)
+    check('onboard: not for a caller refused install access', oci({'recordError': notfound, 'mayCreate': [{'allowed': False}]})['onboard']['show'], False)
     check('onboard: not once there is a record', oci({'record': REC})['onboard']['show'], False)
     check('onboard: not when the record could not be read', oci({'recordError': [{'code': 403}]})['onboard']['show'], False)
     check('onboard: not for a chart that is not OCI', run(record=None, recordError=notfound)['onboard']['show'], False)
