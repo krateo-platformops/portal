@@ -735,6 +735,7 @@
       ]
     },
     "Listy/compositions-cards": {
+      "actions.openModal[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
@@ -748,7 +749,8 @@
       "itemTemplate.rowActions[0].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[1].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[2].label": "app.compositions.menu.resume",
-      "itemTemplate.rowActions[3].label": "app.compositions.menu.open-blueprint"
+      "itemTemplate.rowActions[3].label": "app.compositions.menu.open-blueprint",
+      "itemTemplate.rowActions[4].label": "app.compositions.menu.pin"
     },
     "Listy/compositions-picker-list": {
       "itemTemplate.linkText": "app.compositions.picker.use"
@@ -867,6 +869,12 @@
         "app.compositions.values.differ"
       ]
     },
+    "Paragraph/composition-pin-summary": {
+      "text": [
+        "app.compositions.detail.pin-confirm-message",
+        "app.compositions.detail.unpin-confirm-message"
+      ]
+    },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
     },
@@ -931,6 +939,7 @@
       "title": "app.compositions.reconcile.p95"
     },
     "Table/compositions-table": {
+      "actions.openModal[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
@@ -951,7 +960,8 @@
       "rowActions[0].label": "app.compositions.menu.pause",
       "rowActions[1].label": "app.compositions.menu.pause",
       "rowActions[2].label": "app.compositions.menu.resume",
-      "rowActions[3].label": "app.compositions.menu.open-blueprint"
+      "rowActions[3].label": "app.compositions.menu.open-blueprint",
+      "rowActions[4].label": "app.compositions.menu.pin"
     },
     "Table/table-composition-detail-relations": {
       "columns[0].title": "app.compositions.table.column-kind",

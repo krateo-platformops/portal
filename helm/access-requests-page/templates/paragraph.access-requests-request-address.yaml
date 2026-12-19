@@ -1,0 +1,19 @@
+{{/* The address people ask for access at, copyable, under the Waiting card's "Nothing is waiting" line. It is the chart value `publicRequestAddress` (the
+     full URL of the public request-access page, which the portal's own address cannot supply to a RESTAction), else the page's path on this portal. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-request-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+{{- if include "accessrequests.agentClients" $ }}
+  keyExtras: [q]
+{{- end }}
+  widgetData:
+    text: {{ (dig "publicRequestAddress" "" $.Values.AsMap) | default "/request-access" | quote }}
+    code: true
+    copyable: true
+  resourcesRefs:
+    items: []
