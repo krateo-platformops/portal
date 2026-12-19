@@ -284,7 +284,7 @@ def check_the_detail_says_the_same(chart):
     items = lambda out: tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out)
     last = lambda out: [i for i in items(out) if i['label'] == 'Last mirrored']
     expect(f, 'Last mirrored: the ISO time, written ago in the browser', last(detail_out(chart, pl=placement('Placed', mirrored_ago=90))),
-           [{'label': 'Last mirrored', 'labelKey': 'app.compositions.built-from.last-mirrored', 'value': ts(90), 'format': 'ago'}])
+           [{'label': 'Last mirrored', 'labelKey': 'app.compositions.built-from.last-mirrored', 'value': ts(90), 'format': 'ago', 'valueStyle': 'text'}])
     expect(f, 'Last mirrored: not drawn without a placement, or without a time', (last(detail_out(chart)), last(detail_out(chart, pl=placement('Placed', mirrored_ago=None)))), ([], []))
     page = chart.get('Flex', 'page-composition-detail')
     expect(f, 'the Alert the page can mount is declared', 'composition-detail-cluster-down' in {r['id'] for r in page['spec']['resourcesRefs']['items']}, True)
@@ -598,7 +598,7 @@ def check_the_age_is_passed_through_as_iso(chart):
     out = detail_out(chart, pl=placement('Placed', mirrored_ago=40 * 60))
     expect(f, 'the detail carries the ISO time core-provider wrote, not an age', (out['placement']['mirroredAt'], 'ago' in str(out['placement']).lower().replace('{ago:', '')), (iso, False))
     items = tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out)
-    expect(f, 'a Descriptions item with format ago', [i for i in items if i['label'] == 'Last mirrored'], [{'label': 'Last mirrored', 'labelKey': 'app.compositions.built-from.last-mirrored', 'value': iso, 'format': 'ago'}])
+    expect(f, 'a Descriptions item with format ago', [i for i in items if i['label'] == 'Last mirrored'], [{'label': 'Last mirrored', 'labelKey': 'app.compositions.built-from.last-mirrored', 'value': iso, 'format': 'ago', 'valueStyle': 'text'}])
     for label, pl in (('no placement', None), ('a placement with no time', placement('Placed', mirrored_ago=None)),
                       ('a time that is not one', dict(placement('Placed'), lastMirroredAt='yesterday }{ago:x'))):
         o = detail_out(chart, pl=pl)
