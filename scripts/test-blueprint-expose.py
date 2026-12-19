@@ -34,9 +34,9 @@ import subprocess
 import sys
 import tempfile
 
-import jmespath
 import yaml
 
+import _admin_read_compute as cc
 import _admin_reads as ar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -201,18 +201,16 @@ def main():
     check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)
     check('and only that group is resolved', [s['dependsOn']['iterator'] for s in (STAGES['groups'],)][0], '[ { group: "composition.krateo.io" } ]')
     read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
-    read_pol = next((d for d in read_docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'].endswith('admins-read')), None)
-    read_rule = ((read_pol or {}).get('spec', {}).get('rules') or [{}])[0]
-    read_fe = read_rule.get('mutate', {}).get('foreach') or [{}, {}]
-    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroupVersions'), 'groups[].name')
-    # every blueprint has its own version: the one that serves selfservicekrateoes need not be the one the group prefers
-    served_gvs = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v-new', 'version': 'v-new'},
-                                                      'versions': [{'groupVersion': f'composition.krateo.io/{v}', 'version': v} for v in ('v-new', 'v-old')]}]})
-    check('the admins read role (computed by its policy) lists composition kinds (get, list, watch), cluster-wide',
-          (read_pol is not None, [g['groupVersion'] if isinstance(g, dict) else g for g in served_gvs or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
-           'verbs: [get, list, watch]' in read_fe[-1].get('patchesJson6902', '')),
-          (True, ['composition.krateo.io/v-new', 'composition.krateo.io/v-old'], 'servedGroupVersions', True, True))
-    check('and it is read-only', sorted({v for s in read_fe for line in s.get('patchesJson6902', '').splitlines() if 'verbs:' in line for v in line.split('[')[1].strip(']').replace(' ', '').split(',')}), ['get', 'list', 'watch'])
+    read_pol = next((d for d in read_docs if d['kind'] == 'GeneratingPolicy' and d['metadata']['name'].endswith('admins-read')), None)
+    # every blueprint has its own version: the one that serves selfservicekrateoes need not be the one the group prefers. Run the REAL compute script
+    # (helm/portal/files/admins-read/compute.sh, over a fake kubectl) on a group whose preferred version lists another kind.
+    rc, _, read_rules, _ = cc.run(
+        cc.cluster(cc.res('pods'), {'composition.krateo.io': {'v-new': cc.res('portals'), 'v-old': cc.res('selfservicekrateoes')}}),
+        ['k8s.keycloak.org'], ['secrets'])
+    check('the admins read role (computed by the Job its policy starts) lists composition kinds (get, list, watch), cluster-wide, at every served version',
+          (read_pol is not None, rc, ('composition.krateo.io', 'selfservicekrateoes') in cc.granted(read_rules), ('composition.krateo.io', 'portals') in cc.granted(read_rules)),
+          (True, 0, True, True))
+    check('and it is read-only', sorted({v for r in read_rules for v in r['verbs']}), ['get', 'list', 'watch'])
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]

@@ -2,36 +2,32 @@
 """test-admins-read — the `admins` group reads everything the cluster serves EXCEPT credentials, read-only.
 
 The platform owner decided 2026-12-14 (reversing 2026-12-11) that admins read every served resource but credentials.
-RBAC has no deny rule, so the rules are computed from API discovery by a Kyverno ClusterPolicy (mutateExisting on a
-ClusterRole the chart seeds WITHOUT rules) and kept current as CRDs and APIServices change. `adminGroupReadAccess`
-renders it for a platform that runs with enableAdminUser off. This guard checks what the chart RENDERS and runs the
-policy's own discovery queries (the jmesPath of its two apiCalls) over a fixture of discovery documents:
+RBAC has no deny rule, so the rules are computed from API discovery by a Job (helm/portal/files/admins-read/compute.sh) that a
+Kyverno GeneratingPolicy starts when a CRD is created or updated, and for every CRD that exists when the policy is created or
+changed. (A Kyverno CEL policy cannot read discovery, and Kyverno 1.20 no longer runs the legacy ClusterPolicy that did.)
+`adminGroupReadAccess` renders it for a platform that runs with enableAdminUser off. This guard has two halves:
 
-  1. the seeded ClusterRole has NO `rules` key (the policy owns it; helm's three-way merge never resets it);
-  2. the rules the policy writes are exactly two, both get/list/watch: core `""` resources = the policy's
-     `coreResources`, every other group = one rule per version of `servedGroupVersions`; no write verb ever, no `*`
-     apiGroup, no literal resource or group list in the patch (nothing hand-listed);
-  3. the discovery queries, run on the fixture, drop core `secrets`, every subresource (of core and of each group: a GET-able VM console), every denied group (the five
-     credential groups the owner named), and keep pods, configmaps, ExternalSecret's group, a CRD group that appears
-     later, and the basic authn group (it holds a passwordRef, a REFERENCE, not the password);
-  3b. the whole computation, run on a served API (DISCOVERY): EVERY kind of a group is covered although each kind is
-     served at its own version and discovery prefers a version that holds only one of them (composition.krateo.io: every
-     blueprint has its own version), and nothing of the deny-list is;
-  4. the policy fires on CustomResourceDefinition events (no `operations` key: Kyverno's re-run on policy change evaluates the match with none) and nothing else (an APIService trigger would be inert: Kyverno's default resourceFilters exclude APIService), re-runs when the
-     policy changes (mutateExistingOnPolicyUpdate), targets only the one ClusterRole, and never blocks a CRD write
-     (failurePolicy Ignore);
-  5. Kyverno's grant: read the triggers, and on clusterroles ONLY the one role by resourceNames
-     (get, update, patch, escalate); no other write verb on anything;
-  6. the ClusterRoleBinding targets only Group `admins` (the group rbac.admin-rbac.yaml and rbac.admins-write.yaml
-     bind) and the seeded ClusterRole; with the deny-list unset the chart refuses to render;
-  7. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
+  RENDER (helm template of the chart):
+  1. the seeded ClusterRole has NO `rules` key (the Job owns it; helm's three-way merge never resets it);
+  2. the ClusterRoleBinding targets only Group `admins` and the seeded role; with the deny-list or image unset the chart refuses;
+  3. the policy is a GeneratingPolicy on CRD CREATE and UPDATE and nothing else, fills the role for the CRDs that exist when it is
+     created (generateExisting), does not put a finished Job back (synchronize off), never blocks a CRD write (a GeneratingPolicy is registered as Ignore and has no failurePolicy field), and starts a Job whose ServiceAccount is the compute one, in the release namespace, with the deny-lists of the values;
+  4. the Job's grant: read CRDs, and get/update/patch/escalate on ONLY this ClusterRole (resourceNames); get/patch on its own three
+     Jobs; no Secret, no wildcard; Kyverno's background controller gets Jobs in the release namespace only, and CRD reads;
+  5. no legacy kyverno.io/v1 policy and no Kyverno grant to write a ClusterRole;
+  6. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
 
-Then it proves the checks can fail: each in-memory mutation of the render (a write verb, a literal `secrets`, a `*`
-group, a hand-listed rule, a deny-list entry dropped from a query, a trigger dropped, the Kyverno grant widened, a
-rules key added to the seeded role, a changed subject, ...) must produce a finding. A guard that has never been seen
-to fail is a guard that might not look. Run it with --repo <checkout of main> to see it fail on the old rule.
+  BEHAVIOUR (the REAL compute.sh run against a fake kubectl over fixtures, scripts/_admin_read_compute.py):
+  7. the role gets exactly the readable top-level resources of the core group and of every served version of every group, get/list/watch,
+     minus core secrets, every subresource (pods/exec, a VM console), every denied group; a version whose API is down adds nothing;
+  8. a group served at several versions, each kind at its own version (composition.krateo.io), is covered at every version;
+  9. a CRD that is established but not yet served is waited for: no write ever lacks it;
+ 10. a CRD that arrives while the Job computes is covered: the Job marks itself closing, sees the change, reopens, writes again, and
+     closes last; a stale writer is refused and read again; a current role is not rewritten; stale rules are replaced, never appended to;
+     a CRD that never gets served makes the Job fail without writing.
 
-Needs PyYAML and jmespath (pip3 install --user pyyaml jmespath).
+Then it proves the checks can fail: each in-memory mutation of the render, and each edit of the script, must produce a finding.
+A guard that has never been seen to fail is a guard that might not look.
 
 Usage: test-admins-read.py [--repo DIR]   (DIR = another checkout, e.g. main, to see the guard fail there)
 """
@@ -40,97 +36,156 @@ if __name__ == '__main__':
     _args.check(valued=('--repo',))
 import copy
 import json
+import os
 import re
 import sys
+import tempfile
 
-import jmespath
-import yaml
-
+import _admin_read_compute as cc
 import _admin_reads as ar
 
 ADMINS_GROUP = 'admins'
 NAME = 'x-admins-read'
+NS = ar.NS
 WRITE = {'create', 'update', 'patch', 'delete', 'deletecollection', 'escalate', 'bind', 'impersonate', 'approve',
          'sign', 'use', '*'}
 READ = ['get', 'list', 'watch']
-# The credential groups the owner named (2026-12-14): their resources are never readable by `admins`.
+SLOTS = [f'{NAME}-compute-{s}' for s in 'abc']
 DENIED_GROUPS = ['generators.external-secrets.io', 'k8s.keycloak.org', 'oidc.authn.krateo.io', 'ldap.authn.krateo.io',
                  'oauth.authn.krateo.io']
-KEPT_GROUPS = ['external-secrets.io', 'basic.authn.krateo.io', 'apps', 'composition.krateo.io', 'late.example.com']
-
-# Discovery documents the way the apiserver serves them (/api/v1 and /apis), with what must be dropped and kept.
-API_V1 = {'kind': 'APIResourceList', 'groupVersion': 'v1', 'resources': [
-    {'name': 'pods', 'verbs': ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']},
-    {'name': 'pods/exec', 'verbs': ['create', 'get']},
-    {'name': 'pods/log', 'verbs': ['get']},
-    {'name': 'configmaps', 'verbs': ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']},
-    {'name': 'secrets', 'verbs': ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']},
-    {'name': 'namespaces', 'verbs': ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']},
-    {'name': 'namespaces/status', 'verbs': ['get', 'patch', 'update']},
-    {'name': 'bindings', 'verbs': ['create']},
-    {'name': 'serviceaccounts/token', 'verbs': ['create']},
-]}
-KEEP_CORE = ['configmaps', 'namespaces', 'pods']
-APIS = {'kind': 'APIGroupList', 'groups': [
-    {'name': g, 'preferredVersion': {'groupVersion': g + '/v1', 'version': 'v1'},
-     'versions': [{'groupVersion': g + '/v1', 'version': 'v1'}]} for g in DENIED_GROUPS + KEPT_GROUPS]}
-# /apis/<group>/<version>: a CRD group's resources, a subresource that a GET reaches (a VM console), one nobody can read.
-GROUP_RES = {'kind': 'APIResourceList', 'groupVersion': 'late.example.com/v1', 'resources': [
-    {'name': 'widgets', 'verbs': ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']},
-    {'name': 'widgets/status', 'verbs': ['get', 'patch', 'update']},
-    {'name': 'widgets/console', 'verbs': ['get']},
-    {'name': 'approvals', 'verbs': ['create']},
-]}
-KEEP_GROUP_RES = ['widgets']
-
-RW = ['create', 'delete', 'get', 'list', 'patch', 'update', 'watch']
+DENY_CORE = ['secrets']
 
 
-def _res(*names):
-    return [x for n in names for x in ({'name': n, 'verbs': RW}, {'name': n + '/status', 'verbs': ['get', 'patch', 'update']})]
+def fixture():
+    """A served API: core with the cases that must be dropped, kinds at several versions, a denied group, a CRD group."""
+    core = cc.res('pods', 'configmaps', 'secrets', 'namespaces', extra=[
+        {'name': 'pods/exec', 'verbs': ['create', 'get']}, {'name': 'pods/log', 'verbs': ['get']},
+        {'name': 'bindings', 'verbs': ['create']}, {'name': 'serviceaccounts/token', 'verbs': ['create']}])
+    groups = {
+        # each blueprint kind at its own version: the preferred version lists one kind only
+        'composition.krateo.io': {'v0-1-107': cc.res('observabilities'), 'v1-8-304': cc.res('portals'), 'v2-0-1': cc.res('vclusters', 'tenants')},
+        'kyverno.io': {'v2': cc.res('policyexceptions'), 'v1': cc.res('clusterpolicies', 'policies')},
+        'apps': {'v1': cc.res('deployments')},
+        'external-secrets.io': {'v1': cc.res('externalsecrets', 'secretstores')},
+        'basic.authn.krateo.io': {'v1': cc.res('users')},
+        'late.example.com': {'v1': cc.res('widgets', extra=[{'name': 'widgets/console', 'verbs': ['get']}, {'name': 'approvals', 'verbs': ['create']}])},
+        'metrics.k8s.io': {'v1beta1': None},      # an aggregated API that is down
+        'k8s.keycloak.org': {'v2': cc.res('keycloaks')},
+        'oidc.authn.krateo.io': {'v1alpha1': cc.res('oidcconfigs')},
+        'generators.external-secrets.io': {'v1': cc.res('passwords')},
+    }
+    crds = [cc.crd('composition.krateo.io', p) for p in ('observabilities', 'portals', 'vclusters', 'tenants')] + \
+           [cc.crd('late.example.com', 'widgets'), cc.crd('external-secrets.io', 'externalsecrets'),
+            cc.crd('k8s.keycloak.org', 'keycloaks')]
+    return cc.cluster(core, groups, crds)
 
 
-# A served API: {group: (preferred version, {version: [resources]})}. composition.krateo.io is the case that matters: a
-# group whose kinds each live at their own version, so the preferred one lists a single kind. kyverno.io serves one kind
-# at two versions and another only at a version that is not preferred.
-DISCOVERY = {
-    'composition.krateo.io': ('v0-1-107', {'v0-1-107': _res('observabilities'), 'v1-8-304': _res('portals'),
-                                           'v0-3-46': _res('installers'), 'v2-0-1': _res('vclusters', 'tenants')}),
-    'kyverno.io': ('v2', {'v2': _res('policyexceptions'), 'v1': _res('clusterpolicies', 'policies'), 'v2beta1': _res('policyexceptions')}),
-    'apps': ('v1', {'v1': _res('deployments')}),
-    'k8s.keycloak.org': ('v2', {'v2': _res('keycloaks'), 'v1': _res('keycloakrealmimports')}),
-    'oidc.authn.krateo.io': ('v1alpha1', {'v1alpha1': _res('oidcconfigs')}),
-}
-
-
-def computed(rule, fe):
-    """The {(group, resource)} the policy's step 2 grants over DISCOVERY, run the way Kyverno runs it: the list, then per
-    element the apiCall of its urlPath, the precondition (a non-empty list) and the group the patch names."""
-    groups = {'kind': 'APIGroupList', 'groups': [
-        {'name': g, 'preferredVersion': {'groupVersion': f'{g}/{p}', 'version': p},
-         'versions': [{'groupVersion': f'{g}/{v}', 'version': v} for v in vs]} for g, (p, vs) in DISCOVERY.items()]}
-    served = {f'/apis/{g}/{v}': {'kind': 'APIResourceList', 'groupVersion': f'{g}/{v}', 'resources': r}
-              for g, (_, vs) in DISCOVERY.items() for v, r in vs.items()}
-    call = next((c['apiCall'] for c in fe.get('context') or [] if c['name'] == 'groupResources'), {})
-    out = set()
-    for el in query(rule, fe.get('list'), groups) or []:
-        def val(m, el=el):
-            e = m.group(1)
-            sp = re.fullmatch(r"split\(element\.(\w+), '/'\)\[0\]", e)
-            if sp:
-                return str(el.get(sp.group(1))).split('/')[0]
-            return str(el.get(e[len('element.'):])) if e.startswith('element.') else m.group(0)
-        url = re.sub(r'\{\{\s*(.*?)\s*\}\}', val, call.get('urlPath', ''))
-        names = jmespath.search(call['jmesPath'], served[url]) if url in served else call.get('default')
-        group = re.search(r'apiGroups: \["(.*?)"\]', fe.get('patchesJson6902', ''))
-        if names and group:
-            g = re.sub(r'\{\{\s*(.*?)\s*\}\}', val, group.group(1))
-            out |= {(g, n) for n in names}
+def expected(state, deny_groups=DENIED_GROUPS, deny_core=DENY_CORE):
+    """The {(group, resource)} the role must grant, computed here from the fixture, independently of the script."""
+    readable = lambda rs: {r['name'] for r in rs if '/' not in r['name'] and ({'get', 'list'} & set(r.get('verbs', [])))}  # noqa: E731
+    out = {('', n) for n in readable(state['api_v1']['resources']) if n not in deny_core}
+    for g in state['apis']['groups']:
+        if g['name'] in deny_groups:
+            continue
+        for v in g['versions']:
+            doc = state['group_versions'].get(v['groupVersion'])
+            out |= {(g['name'], n) for n in readable(doc['resources'])} if doc else set()
     return out
 
 
-WANT_COMPUTED = {(g, r['name']) for g, (_, vs) in DISCOVERY.items() if g not in DENIED_GROUPS
-                 for rs in vs.values() for r in rs if '/' not in r['name']}
+def behaviour(script=None):
+    """The findings of the compute script over the scenarios (the real script, a fake kubectl)."""
+    f = []
+
+    def run(state, **kw):
+        return cc.run(state, kw.pop('deny_groups', DENIED_GROUPS), kw.pop('deny_core', DENY_CORE), script=script, role=NAME, **kw)
+
+    # 7, 8: the whole computation
+    st = fixture()
+    rc, out, rules, log = run(st)
+    if rc != 0:
+        return [f'the script failed on the fixture: {out[-300:]}']
+    want = expected(st)
+    got = cc.granted(rules)
+    if want - got:
+        f.append(f'kinds the cluster serves that the role would not cover: {sorted(want - got)}')
+    if got - want:
+        f.append(f'kinds the role would cover that it must not: {sorted(got - want)}')
+    if any(r['verbs'] != READ for r in rules or []) or not rules:
+        f.append(f'every rule must be exactly {READ}, got {[r["verbs"] for r in rules or []]}')
+    if any(set(r) - {'apiGroups', 'resources', 'verbs'} for r in rules or []):
+        f.append('a rule carries resourceNames or nonResourceURLs')
+    if ('', 'secrets') in got or any(g in DENIED_GROUPS for g, _ in got):
+        f.append('the role reaches core secrets or a denied group')
+    if any('/' in r for _, r in got):
+        f.append('the role reaches a subresource')
+    if sum(1 for r in rules or [] if r['apiGroups'] == ['']) != 1:
+        f.append('the core group must be exactly one rule')
+    # the last thing the script does is mark itself closing
+    ann = [x for x in log if x.startswith('annotate')]
+    if not ann or not ann[-1].endswith('closing=true'):
+        f.append(f'the Job must end closing, got {ann}')
+    # a different deny-list is honoured (the lists are the values', not the script's)
+    rc, out, rules2, _ = run(st, deny_groups=['apps'], deny_core=['secrets', 'configmaps'])
+    g2 = cc.granted(rules2)
+    if ('apps', 'deployments') in g2 or ('', 'configmaps') in g2 or ('k8s.keycloak.org', 'keycloaks') not in g2:
+        f.append('the deny-lists come from the environment: apps and configmaps denied, keycloak (now not denied) kept')
+    # 9: established CRD not yet served: no write lacks it
+    st = fixture()
+    st['lag'] = 2
+    st['lag_groups'] = ['late.example.com']
+    rc, out, rules, log = run(st)
+    writes = [x for x in log if x.startswith('replace ')]
+    if rc != 0 or not writes or any('late.example.com' not in w for w in writes):
+        f.append(f'a CRD established but not yet in discovery must be waited for, not written without (rc {rc}, writes {len(writes)})')
+    # a CRD that never becomes served: fail, never write
+    st = fixture()
+    st['lag'] = 10 ** 6
+    st['lag_groups'] = ['late.example.com']
+    rc, out, rules, log = run(st)
+    if rc == 0 or [x for x in log if x.startswith('replace ')]:
+        f.append(f'a CRD never served must fail the Job without writing (rc {rc})')
+    # a denied CRD that is not served is not waited for
+    st = fixture()
+    st['apis']['groups'] = [g for g in st['apis']['groups'] if g['name'] != 'k8s.keycloak.org']
+    rc, out, rules, log = run(st)
+    if rc != 0:
+        f.append('an established CRD of a DENIED group that is not served must not hold the Job')
+    # 10: a CRD arriving while the Job computes
+    st = fixture()
+    nxt = fixture()
+    nxt['crds'].append(cc.crd('new.example.com', 'gadgets'))
+    nxt['apis']['groups'].append({'name': 'new.example.com', 'preferredVersion': {'groupVersion': 'new.example.com/v1', 'version': 'v1'},
+                                  'versions': [{'groupVersion': 'new.example.com/v1', 'version': 'v1'}]})
+    nxt['group_versions']['new.example.com/v1'] = {'resources': cc.res('gadgets')}
+    st['events'] = [{'after_writes': 1, 'crds': nxt['crds'], 'apis': nxt['apis'], 'group_versions': nxt['group_versions']}]
+    rc, out, rules, log = run(st)
+    ann = [x.split()[-1] for x in log if x.startswith('annotate')]
+    nwrites = len([x for x in log if x.startswith('replace ')])
+    if ann != ['krateo.io/closing=true', 'krateo.io/closing=false', 'krateo.io/closing=true'] or nwrites != 2 or ('new.example.com', 'gadgets') not in cc.granted(rules):
+        f.append(f'a CRD that arrives while the Job computes must be covered (closing, reopen, write again, close last): annotations {ann}, writes {nwrites}')
+    # a stale writer is refused and reads again
+    st = fixture()
+    st['conflicts'] = 2
+    rc, out, rules, log = run(st)
+    if rc != 0 or want - cc.granted(rules) or log.count('replace-conflict') != 2:
+        f.append(f'a refused write (Conflict) must be read again and retried (rc {rc})')
+    # another writer changes the role between the read and the write: the write is refused, not applied over it
+    st = fixture()
+    st['interfere'] = 1
+    rc, out, rules, log = run(st)
+    if rc != 0 or log.count('replace-stale') != 1 or want - cc.granted(rules):
+        f.append(f'a write over a role another writer changed meanwhile must be refused and read again (rc {rc}, refused {log.count("replace-stale")})')
+    # a current role is not rewritten; stale rules are replaced
+    st = fixture()
+    rc, out, rules, log = run(st)
+    rc2, out2, rules2, log2 = run(st, initial_rules=rules)
+    if [x for x in log2 if x.startswith('replace ')]:
+        f.append('a role that is already current must not be written again')
+    rc3, _, rules3, _ = run(st, initial_rules=[{'apiGroups': ['*'], 'resources': ['*'], 'verbs': ['*']}])
+    if rules3 != rules:
+        f.append(f'stale rules must be replaced, never appended to: {rules3}')
+    return f
 
 
 def role_and_binding(docs, name):
@@ -139,38 +194,26 @@ def role_and_binding(docs, name):
     return role, bind
 
 
-def policy_of(docs, name):
-    return next((d for d in docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'] == name), None)
+def pick(docs, kind, name):
+    return next((d for d in docs if d['kind'] == kind and d['metadata']['name'] == name), None)
 
 
-def steps(fe):
-    """The JSON6902 patch of a foreach step, with `{{ var }}` read as the string @@var@@."""
-    try:
-        txt = re.sub(r'"?\{\{\s*([^}]*?)\s*\}\}"?', lambda m: '"@@' + m.group(1) + '@@"', fe.get('patchesJson6902', ''))
-        return yaml.safe_load(txt)
-    except Exception as e:  # noqa: BLE001
-        return f'unparseable: {e}'
+def policy_env(pol, key):
+    """The JSON value the policy's Job template sets for env `key` (a CEL string literal holding JSON)."""
+    expr = next(v['expression'] for v in pol['spec']['variables'] if v['name'] == 'job')
+    m = re.search(r'"name": dyn\("%s"\), "value": dyn\(("(?:[^"\\]|\\.)*")\)' % key, expr)
+    return json.loads(json.loads(m.group(1))) if m else None
 
 
-def query(rule, ctx_name, doc):
-    """Run the jmesPath of the policy's apiCall context entry `ctx_name` over `doc`."""
-    for c in rule.get('context') or []:
-        if c['name'] == ctx_name:
-            return jmespath.search(c['apiCall']['jmesPath'], doc)
-    return None
-
-
-def check(docs, name):
+def check(docs, name, script_text):
     f = []
     role, bind = role_and_binding(docs, name)
-    pol = policy_of(docs, name)
-    kyv = next((d for d in docs if d['kind'] == 'ClusterRole' and d['metadata']['name'] == name + '-kyverno'), None)
     if role is None:
         return [f'no ClusterRole {name} rendered with adminGroupReadAccess=true']
-    # (1) the seeded role carries no rules: the policy owns them.
+    # 1
     if 'rules' in role:
-        f.append(f'ClusterRole {name} must be seeded WITHOUT `rules` (the policy owns them), got {role["rules"]}')
-    # (6) binding
+        f.append(f'ClusterRole {name} must be seeded WITHOUT `rules` (the Job owns them), got {role["rules"]}')
+    # 2
     if bind is None:
         f.append(f'no ClusterRoleBinding {name} rendered')
     else:
@@ -179,109 +222,82 @@ def check(docs, name):
             f.append(f'ClusterRoleBinding {name} must bind exactly Group {ADMINS_GROUP}, got {bind.get("subjects")}')
         if (bind['roleRef'].get('kind'), bind['roleRef'].get('name')) != ('ClusterRole', name):
             f.append(f'ClusterRoleBinding {name} must reference ClusterRole {name}, got {bind["roleRef"]}')
+    # 5: nothing legacy
+    if any(d['kind'] == 'ClusterPolicy' or str(d.get('apiVersion', '')).startswith('kyverno.io/') for d in docs
+           if 'admins-read' in d['metadata'].get('name', '')):
+        f.append('a legacy kyverno.io policy is rendered: Kyverno 1.20 does not run it')
+    if pick(docs, 'ClusterRole', name + '-kyverno') is None or any(
+            set(r['verbs']) & WRITE for r in pick(docs, 'ClusterRole', name + '-kyverno')['rules']):
+        f.append(f'ClusterRole {name}-kyverno must exist and only read (the trigger kind): Kyverno never writes a ClusterRole')
+    # 3: the policy
+    pol = pick(docs, 'GeneratingPolicy', name)
     if pol is None:
-        return f + [f'no ClusterPolicy {name} rendered: nothing computes the role']
+        return f + [f'no GeneratingPolicy {name} rendered: nothing computes the role']
+    if pol['apiVersion'] != 'policies.kyverno.io/v1':
+        f.append(f'the policy must be policies.kyverno.io/v1, got {pol["apiVersion"]}')
     spec = pol['spec']
-    rules = spec.get('rules') or []
-    if len(rules) != 1:
-        return f + [f'the policy must have exactly one rule, got {len(rules)}']
-    rule = rules[0]
-    # (4) triggers, target, failure policy
-    trig = {}
-    for a in (rule.get('match') or {}).get('any') or []:
-        for k in a['resources'].get('kinds') or []:
-            trig[k] = set(a['resources'].get('operations') or [])
-    if trig.get('CustomResourceDefinition') != set():
-        f.append(f'the policy must fire on CustomResourceDefinition with NO `operations` (a re-run on policy change evaluates the match with none, and would skip it), got {trig.get("CustomResourceDefinition")}')
-    if set(trig) - {'CustomResourceDefinition'}:
-        f.append(f'the policy fires on more than CRD events (an APIService trigger is inert under Kyverno\'s default resourceFilters): {sorted(trig)}')
-    mu = rule.get('mutate') or {}
-    if mu.get('mutateExistingOnPolicyUpdate') is not True:
-        f.append('mutateExistingOnPolicyUpdate must be true (a deny-list change re-runs the policy)')
-    tg = [(t.get('kind'), t.get('name')) for t in mu.get('targets') or []]
-    if tg != [('ClusterRole', name)]:
-        f.append(f'the policy must target only ClusterRole {name}, got {tg}')
-    if spec.get('failurePolicy') != 'Ignore':
-        f.append(f'failurePolicy must be Ignore (a Kyverno outage must not block a CRD write), got {spec.get("failurePolicy")}')
-    # (2) the rules the policy writes: step 1 replaces `rules` with the core rule, step 2 appends one rule per group
-    fe = mu.get('foreach') or []
-    if len(fe) != 2 or any(k in mu for k in ('patchStrategicMerge', 'patchesJson6902')):
-        return f + [f'the policy must write its rules through exactly two foreach steps and no other patch, got {len(fe)}']
-    p1, p2 = steps(fe[0]), steps(fe[1])
-    written = []
-    if p1 is None or len(p1) != 1 or p1[0].get('op') != 'add' or p1[0].get('path') != '/rules' or len(p1[0].get('value') or []) != 1:
-        f.append(f'step 1 must be one `add /rules` of exactly the core rule, got {p1}')
-    else:
-        core = p1[0]['value'][0]
-        written.append(core)
-        if core.get('apiGroups') != [''] or core.get('resources') != '@@coreResources@@':
-            f.append(f'the core rule must be apiGroups [""] with resources {{{{ coreResources }}}}, got {core}')
-    if fe[0].get('list') != '`[1]`':
-        f.append(f'step 1 must run once (list `[1]`), got {fe[0].get("list")}')
-    if p2 is None or len(p2) != 1 or p2[0].get('op') != 'add' or p2[0].get('path') != '/rules/-':
-        f.append(f'step 2 must be one `add /rules/-`, got {p2}')
-    else:
-        grp = p2[0]['value']
-        written.append(grp)
-        if grp.get('apiGroups') != ["@@split(element.groupVersion, '/')[0]@@"] or grp.get('resources') != '@@groupResources@@':
-            f.append(f'the group rule must name the group of element.groupVersion with resources {{{{ groupResources }}}}, got {grp}')
-    if fe[1].get('list') != 'servedGroupVersions':
-        f.append(f'step 2 must iterate servedGroupVersions, got {fe[1].get("list")}')
-    for r in written:
-        bad = WRITE & set(r.get('verbs', []))
-        if bad:
-            f.append(f'the policy writes verb(s) {sorted(bad)} on {r.get("resources")}')
-        if r.get('verbs') != READ:
-            f.append(f'every rule must be exactly {READ}, got {r.get("verbs")}')
-        if r.get('resourceNames') or r.get('nonResourceURLs'):
-            f.append(f'rule has resourceNames or nonResourceURLs: {r}')
-    if 'secrets' in json.dumps(fe) or '"*"' in json.dumps(fe) or "'*'" in json.dumps(fe):
-        f.append('the policy patch names secrets or a wildcard literally (nothing may be hand-listed)')
-    # (3) the discovery queries, run on the fixture
-    core_out = query(rule, 'coreResources', API_V1)
-    if core_out != KEEP_CORE:
-        f.append(f'coreResources over the fixture must be {KEEP_CORE} (no secrets, no subresource, none without get/list), got {core_out}')
-    groups_out = query(rule, 'servedGroupVersions', APIS)
-    want_groups = [{'groupVersion': g + '/v1'} for g in sorted(KEPT_GROUPS)]
-    if groups_out != want_groups:
-        f.append(f'servedGroupVersions over the fixture must be {want_groups} (no denied credential group), got {groups_out}')
-    gctx = next((c['apiCall'] for c in fe[1].get('context') or [] if c['name'] == 'groupResources'), None)
-    if gctx is None or gctx.get('urlPath') != '/apis/{{ element.groupVersion }}':
-        f.append(f'step 2 must read each group version at /apis/<group>/<version>, got {gctx}')
-    else:
-        gout = jmespath.search(gctx['jmesPath'], GROUP_RES)
-        if gout != KEEP_GROUP_RES:
-            f.append(f'a group\'s resources over the fixture must be {KEEP_GROUP_RES} (no subresource, nothing unreadable), got {gout}')
-        if gctx.get('default') != []:
-            f.append(f'a group that cannot be read must contribute nothing (default []), got {gctx.get("default")}')
-        # (3b) the whole computation over a served API
-        got = computed(rule, fe[1])
-        if WANT_COMPUTED - got:
-            f.append(f'kinds the cluster serves that the role would not cover: {sorted(WANT_COMPUTED - got)}')
-        if got - WANT_COMPUTED:
-            f.append(f'kinds the role would cover that it must not: {sorted(got - WANT_COMPUTED)}')
-    # (5) Kyverno's grant
-    if kyv is None:
-        f.append(f'no ClusterRole {name}-kyverno rendered (Kyverno could not write the role)')
-    else:
-        if (kyv['metadata'].get('labels') or {}).get('rbac.kyverno.io/aggregate-to-background-controller') != 'true':
-            f.append('the Kyverno grant must be aggregated into the background controller')
-        for r in kyv.get('rules') or []:
-            groups, res, verbs = r.get('apiGroups', []), r.get('resources', []), set(r.get('verbs', []))
-            if verbs & WRITE:
-                if not (groups == ['rbac.authorization.k8s.io'] and res == ['clusterroles']
-                        and r.get('resourceNames') == [name]):
-                    f.append(f'Kyverno may write only ClusterRole {name} (resourceNames), got {r}')
-                elif verbs != {'get', 'update', 'patch', 'escalate'}:
-                    f.append(f'the Kyverno write grant must be exactly get/update/patch/escalate, got {sorted(verbs)}')
-            elif verbs - set(READ) or '*' in groups or '*' in res:
-                f.append(f'Kyverno read grant is not plain get/list/watch: {r}')
-        reads = {(g, x) for r in kyv.get('rules') or [] if not set(r['verbs']) & WRITE
-                 for g in r['apiGroups'] for x in r['resources']}
-        for need in (('apiextensions.k8s.io', 'customresourcedefinitions'), ('rbac.authorization.k8s.io', 'clusterroles')):
-            if need not in reads:
-                f.append(f'Kyverno cannot read the trigger {need}')
+    rr = (spec.get('matchConstraints') or {}).get('resourceRules') or []
+    if rr != [{'apiGroups': ['apiextensions.k8s.io'], 'apiVersions': ['v1'], 'operations': ['CREATE', 'UPDATE'], 'resources': ['customresourcedefinitions']}]:
+        f.append(f'the policy must fire on CustomResourceDefinition CREATE and UPDATE and nothing else (an APIService trigger is inert under Kyverno\'s default resourceFilters), got {rr}')
+    ev = spec.get('evaluation') or {}
+    if (ev.get('generateExisting') or {}).get('enabled') is not True:
+        f.append('generateExisting must be on: the role is filled for the CRDs that exist when the policy is created or changed (install, upgrade, a deny-list change)')
+    if (ev.get('synchronize') or {}).get('enabled') is not False:
+        f.append('synchronize must be off: a finished Job must not be put back')
+    if 'failurePolicy' in spec:
+        f.append('a GeneratingPolicy has no failurePolicy (the apiserver refuses the field; Kyverno registers its webhook as Ignore, which is what keeps a Kyverno outage from blocking a CRD write)')
+    if [g['expression'] for g in spec.get('generate') or []] != [f'generator.Apply("{NS}", variables.job)']:
+        f.append(f'the policy must generate only the Job, in {NS}: {spec.get("generate")}')
+    jobx = next((v['expression'] for v in spec.get('variables') or [] if v['name'] == 'job'), '')
+    for need, why in ((f'"serviceAccountName": dyn("{name}-compute")', 'run as the compute ServiceAccount'),
+                      ('"/scripts/compute.sh"', 'run the script'), (f'"ROLE"), "value": dyn("{name}")', 'name the role'),
+                      ('"runAsNonRoot": dyn(true)', 'run unprivileged'), ('"allowPrivilegeEscalation": dyn(false)', 'forbid privilege escalation')):
+        if need not in jobx:
+            f.append(f'the Job must {why}')
+    if policy_env(pol, 'DENY_GROUPS') != DENIED_GROUPS_VALUES or policy_env(pol, 'DENY_CORE') != DENY_CORE:
+        f.append(f'the Job must carry the deny-lists of the values, got {policy_env(pol, "DENY_GROUPS")} and {policy_env(pol, "DENY_CORE")}')
+    if any(x in jobx for x in ('secretKeyRef', 'secretName', '"secret"')):
+        f.append('the Job template mounts or reads a Secret')
+    cm = pick(docs, 'ConfigMap', name + '-compute-script')
+    if cm is None or cm['data'].get('compute.sh') != script_text:
+        f.append(f'ConfigMap {name}-compute-script must carry compute.sh as it is in the repo')
+    # the slots: three Jobs at most, open one at a time
+    allx = ' '.join(v['expression'] for v in spec['variables'])
+    for need in ('["a","b","c"]', 'krateo.io/closing', 'size(variables.free) == 0'):
+        if need not in allx:
+            f.append(f'the policy must keep the open/closing guard ({need})')
+    # 4: the Job's grant
+    comp = pick(docs, 'ClusterRole', name + '-compute')
+    want = [{'apiGroups': ['apiextensions.k8s.io'], 'resources': ['customresourcedefinitions'], 'verbs': ['get', 'list']},
+            {'apiGroups': ['rbac.authorization.k8s.io'], 'resources': ['clusterroles'], 'resourceNames': [name], 'verbs': ['get', 'update', 'patch', 'escalate']}]
+    if comp is None or comp['rules'] != want:
+        f.append(f'the Job may only read CRDs and get/update/patch/escalate ClusterRole {name} (resourceNames), got {(comp or {}).get("rules")}')
+    cb = pick(docs, 'ClusterRoleBinding', name + '-compute')
+    if cb is None or cb['roleRef']['name'] != name + '-compute' or [(s['kind'], s['name']) for s in cb['subjects']] != [('ServiceAccount', name + '-compute')]:
+        f.append('the compute ClusterRole must be bound to the compute ServiceAccount only')
+    jr = pick(docs, 'Role', name + '-compute')
+    if jr is None or jr['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'resourceNames': SLOTS, 'verbs': ['get', 'patch']}]:
+        f.append(f'the Job may only get/patch its own three Jobs (resourceNames), got {(jr or {}).get("rules")}')
+    ky = pick(docs, 'Role', name + '-kyverno-jobs')
+    if ky is None or ky['rules'] != [{'apiGroups': ['batch'], 'resources': ['jobs'], 'verbs': ['get', 'list', 'create', 'patch']}] or ky['metadata'].get('namespace') != NS:
+        f.append(f'Kyverno gets Jobs by a Role in {NS} (get, list, create, patch), got {(ky or {}).get("rules")}')
+    kc = pick(docs, 'ClusterRole', name + '-kyverno')
+    if kc is not None and kc['rules'] != [{'apiGroups': ['apiextensions.k8s.io'], 'resources': ['customresourcedefinitions'], 'verbs': ['get', 'list', 'watch']}]:
+        f.append(f'the aggregated Kyverno grant must be the CRD read and nothing else, got {kc["rules"]}')
+    lab = (kc or {'metadata': {}})['metadata'].get('labels') or {}
+    for c in ('background', 'admission', 'reports'):
+        if lab.get(f'rbac.kyverno.io/aggregate-to-{c}-controller') != 'true':
+            f.append(f'the CRD read must be aggregated into the {c} controller')
+    # no Secret, no wildcard anywhere in what this feature grants
+    mine = [d for d in docs if d['kind'] in ('ClusterRole', 'Role') and d['metadata']['name'] in (name + '-compute', name + '-kyverno-jobs', name + '-kyverno')]
+    for d in mine:
+        for r in d.get('rules') or []:
+            if 'secrets' in r.get('resources', []) or '*' in r.get('resources', []) or '*' in r.get('apiGroups', []):
+                f.append(f'{d["metadata"]["name"]} grants secrets or a wildcard: {r}')
     return f
+
+
+DENIED_GROUPS_VALUES = None
 
 
 def render_fails(extra):
@@ -293,122 +309,146 @@ def render_fails(extra):
 
 
 def main():
+    global DENIED_GROUPS_VALUES
     argv = sys.argv[1:]
     repo = argv[argv.index('--repo') + 1] if '--repo' in argv else ar.REPO
+    script_path = os.path.join(repo, 'helm', 'portal', 'files', 'admins-read', 'compute.sh')
     fails = []
-
-    on = ar.render('portal', repo, ['adminGroupReadAccess=true', 'enableAdminUser=false'])
-    found = check(on, NAME)
+    DENIED_GROUPS_VALUES = DENIED_GROUPS
+    sets = ['adminGroupReadAccess=true', 'enableAdminUser=false', 'adminReadDenyGroups={%s}' % ','.join(DENIED_GROUPS)]
+    on = ar.render('portal', repo, sets)
+    script_text = open(script_path, encoding='utf-8').read() if os.path.exists(script_path) else ''
+    found = check(on, NAME, script_text)
     fails += found
     if [d for d in on if d['kind'] == 'ClusterRoleBinding' and d['roleRef']['name'] == 'cluster-admin']:
         fails.append('enableAdminUser=false must render no cluster-admin binding')
+    behav = behaviour(script_path) if os.path.exists(script_path) else ['compute.sh is missing']
+    fails += behav
 
-    # (7) flag off / admin user on
+    # 6: flag off / admin user on
     off = ar.render('portal', repo, ['adminGroupReadAccess=false', 'enableAdminUser=false'])
-    if role_and_binding(off, NAME) != (None, None) or policy_of(off, NAME) is not None:
-        fails.append('adminGroupReadAccess=false must render no ClusterRole and no policy')
+    if role_and_binding(off, NAME) != (None, None) or any('admins-read' in d['metadata'].get('name', '') for d in off):
+        fails.append('adminGroupReadAccess=false must render nothing of the admins read role')
     both = ar.render('portal', repo, ['adminGroupReadAccess=false', 'enableAdminUser=true'])
     ca = [d for d in both if d['kind'] == 'ClusterRoleBinding' and d['roleRef']['name'] == 'cluster-admin']
     if len(ca) != 1 or ca[0]['subjects'][0]['name'] != ADMINS_GROUP:
         fails.append('enableAdminUser=true must still render its cluster-admin binding for admins')
 
-    # (6) the deny-list is required: unset it and the chart refuses to render (it never renders an unfiltered role).
+    # 2: the deny-list and the image are required: unset and the chart refuses to render (it never renders an unfiltered role).
     if repo == ar.REPO:
         for label, extra in (('no denied groups', ['adminReadDenyGroups=null']),
-                             ('secrets not denied', ['adminReadDenyCoreResources={}']),):
+                             ('secrets not denied', ['adminReadDenyCoreResources={}']),
+                             ('no image', ['adminReadImage=']),):
             if render_fails(['adminGroupReadAccess=true'] + extra) is None:
                 fails.append(f'with {label} the chart must refuse to render')
 
     # Controls: every mutation must be caught, or the guard above proves nothing.
-    if not found:
+    if not found and not behav:
         def mut(fn):
             d = copy.deepcopy(on)
             fn(d)
-            return check(d, NAME)
+            return check(d, NAME, script_text)
 
         def get(d, kind, nm=NAME):
             return next(x for x in d if x['kind'] == kind and x['metadata']['name'] == nm)
 
-        def pol_rule(d):
-            return get(d, 'ClusterPolicy')['spec']['rules'][0]
+        def var(d, n):
+            return next(v for v in get(d, 'GeneratingPolicy')['spec']['variables'] if v['name'] == n)
 
-        def fe(d, i):
-            return pol_rule(d)['mutate']['foreach'][i]
-
-        def sub(i, old, new):
+        def vsub(n, old, new):
             def fn(d):
-                s = fe(d, i)['patchesJson6902']
-                assert old in s, f'mutation target {old!r} not in step {i}'
-                fe(d, i)['patchesJson6902'] = s.replace(old, new)
+                v = var(d, n)
+                assert old in v['expression'], f'mutation target {old!r} not in variable {n}'
+                v['expression'] = v['expression'].replace(old, new)
             return fn
 
-        def ctx(d, n):
-            return next(c for c in pol_rule(d)['context'] if c['name'] == n)['apiCall']
-
-        def gctx(d):
-            return fe(d, 1)['context'][0]['apiCall']
-
         controls = {
-            'seed the role with the old */* rule': lambda d: get(d, 'ClusterRole').update(
-                rules=[{'apiGroups': ['*'], 'resources': ['*'], 'verbs': READ}]),
+            'seed the role with the old */* rule': lambda d: get(d, 'ClusterRole').update(rules=[{'apiGroups': ['*'], 'resources': ['*'], 'verbs': READ}]),
             'seed the role with an empty rules list': lambda d: get(d, 'ClusterRole').update(rules=[]),
-            'add a write verb (delete) to the core rule': sub(0, '[get, list, watch]', '[get, list, watch, delete]'),
-            'add a write verb (create) to the group rule': sub(1, '[get, list, watch]', '[get, list, watch, create]'),
-            'drop the watch verb': sub(1, '[get, list, watch]', '[get, list]'),
-            'hand-list core resources including secrets': sub(0, '{{ coreResources }}', '[pods, secrets]'),
-            'hand-list a wildcard of resources in a group': sub(1, '{{ groupResources }}', '["*"]'),
-            'wildcard group in the group rule': sub(1, '''["{{ split(element.groupVersion, '/')[0] }}"]''', '["*"]'),
-            'append to nothing: replace the rules with each group': sub(1, '/rules/-', '/rules'),
-            'step 1 appends: stale rules survive': sub(0, 'path: /rules', 'path: /rules/-'),
-            'add nonResourceURLs to the core rule': sub(0, 'verbs: [get, list, watch]', 'verbs: [get, list, watch]\n    nonResourceURLs: ["/metrics"]'),
-            'let core secrets through the query': lambda d: ctx(d, 'coreResources').update(
-                jmesPath=ctx(d, 'coreResources')['jmesPath'].replace('"secrets"', '"x"')),
-            'let subresources through the core query': lambda d: ctx(d, 'coreResources').update(
-                jmesPath=ctx(d, 'coreResources')['jmesPath'].replace("!contains(name, '/') && ", '')),
-            'let subresources through the group query (a VM console)': lambda d: gctx(d).update(
-                jmesPath=gctx(d)['jmesPath'].replace("!contains(name, '/') && ", '')),
-            'a group query that returns every name, readable or not': lambda d: gctx(d).update(
-                jmesPath="resources[?!contains(name, '/')].name | sort(@)"),
-            'a group that cannot be read breaks the whole run': lambda d: gctx(d).pop('default'),
-            'read only the version each group prefers (kinds served at another version disappear)':
-                lambda d: ctx(d, 'servedGroupVersions').update(jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace(
-                    'versions[].{groupVersion: groupVersion}', '{groupVersion: preferredVersion.groupVersion}')),
-            'read only the first version of each group':
-                lambda d: ctx(d, 'servedGroupVersions').update(jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace(
-                    'versions[].{', 'versions[:1].{').replace('} | sort_by', '}[] | sort_by')),
-            'let a denied group through the query': lambda d: ctx(d, 'servedGroupVersions').update(
-                jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace('"k8s.keycloak.org",', '')),
-            'let another denied group through the query': lambda d: ctx(d, 'servedGroupVersions').update(
-                jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace(',"oauth.authn.krateo.io"', '')),
-            'deny a group that must stay readable': lambda d: ctx(d, 'servedGroupVersions').update(
-                jmesPath=ctx(d, 'servedGroupVersions')['jmesPath'].replace('"k8s.keycloak.org"', '"k8s.keycloak.org","external-secrets.io"')),
-            'drop the CRD trigger': lambda d: pol_rule(d)['match']['any'].pop(0),
-            'add an inert APIService trigger': lambda d: pol_rule(d)['match']['any'].append(
-                {'resources': {'kinds': ['APIService']}}),
-            'pin the trigger to operations (skipped on a policy-change re-run)': lambda d: pol_rule(d)['match']['any'][0]['resources'].update(operations=['CREATE', 'UPDATE']),
-            'trigger on every Namespace too': lambda d: pol_rule(d)['match']['any'].append(
-                {'resources': {'kinds': ['Namespace']}}),
-            'no re-run on policy update': lambda d: pol_rule(d)['mutate'].update(mutateExistingOnPolicyUpdate=False),
-            'target another ClusterRole': lambda d: pol_rule(d)['mutate']['targets'][0].update(name='cluster-admin'),
-            'failurePolicy Fail': lambda d: get(d, 'ClusterPolicy')['spec'].update(failurePolicy='Fail'),
-            'Kyverno may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2].pop('resourceNames'),
-            'Kyverno may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][2]['verbs'].append('delete'),
-            'Kyverno may write secrets': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].append(
-                {'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['update']}),
-            'Kyverno loses the ClusterRole read (cannot find its target)': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].pop(1),
-            'Kyverno loses the CRD read': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].pop(0),
-            'Kyverno not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['metadata']['labels'].clear(),
             'change the subject to another group': lambda d: get(d, 'ClusterRoleBinding')['subjects'][0].update(name='devs'),
             'change the subject to a user': lambda d: get(d, 'ClusterRoleBinding')['subjects'][0].update(kind='User'),
-            'add a subject': lambda d: get(d, 'ClusterRoleBinding')['subjects'].append(
-                {'kind': 'Group', 'name': 'system:authenticated', 'apiGroup': 'rbac.authorization.k8s.io'}),
+            'add a subject': lambda d: get(d, 'ClusterRoleBinding')['subjects'].append({'kind': 'Group', 'name': 'system:authenticated', 'apiGroup': 'rbac.authorization.k8s.io'}),
             'point the binding at another role': lambda d: get(d, 'ClusterRoleBinding')['roleRef'].update(name='cluster-admin'),
-            'drop the policy': lambda d: d.remove(get(d, 'ClusterPolicy')),
+            'drop the policy': lambda d: d.remove(get(d, 'GeneratingPolicy')),
+            'the legacy ClusterPolicy comes back': lambda d: d.append({'apiVersion': 'kyverno.io/v1', 'kind': 'ClusterPolicy', 'metadata': {'name': NAME}, 'spec': {}}),
+            'trigger on CREATE only': lambda d: get(d, 'GeneratingPolicy')['spec']['matchConstraints']['resourceRules'][0].update(operations=['CREATE']),
+            'trigger on every Namespace too': lambda d: get(d, 'GeneratingPolicy')['spec']['matchConstraints']['resourceRules'].append(
+                {'apiGroups': [''], 'apiVersions': ['v1'], 'operations': ['CREATE'], 'resources': ['namespaces']}),
+            'add an inert APIService trigger': lambda d: get(d, 'GeneratingPolicy')['spec']['matchConstraints']['resourceRules'].append(
+                {'apiGroups': ['apiregistration.k8s.io'], 'apiVersions': ['v1'], 'operations': ['CREATE', 'UPDATE'], 'resources': ['apiservices']}),
+            'no fill of the CRDs that exist when the policy is created': lambda d: get(d, 'GeneratingPolicy')['spec']['evaluation']['generateExisting'].update(enabled=False),
+            'synchronize on (a finished Job comes back)': lambda d: get(d, 'GeneratingPolicy')['spec']['evaluation']['synchronize'].update(enabled=True),
+            'a failurePolicy field (refused by the apiserver)': lambda d: get(d, 'GeneratingPolicy')['spec'].update(failurePolicy='Fail'),
+            'the Job runs as another ServiceAccount': vsub('job', f'dyn("{NAME}-compute")', 'dyn("default")'),
+            'the Job runs as root': vsub('job', '"runAsNonRoot": dyn(true)', '"runAsNonRoot": dyn(false)'),
+            'the deny-list is dropped from the Job': vsub('job', 'DENY_GROUPS', 'X'),
+            'a denied group is dropped from the Job\'s list': vsub('job', 'k8s.keycloak.org', 'x.example.com'),
+            'secrets are not denied for the Job': vsub('job', 'secrets', 'x'),
+            'the Job mounts a Secret': vsub('job', '"emptyDir": dyn({})', '"secret": dyn({})'),
+            'no guard against a pile of Jobs': vsub('open', 'krateo.io/closing', 'x/y'),
+            'a Job may be started with no free slot': vsub('job', 'size(variables.free) == 0', 'false'),
+            'the Job may write every clusterrole': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1].pop('resourceNames'),
+            'the Job may delete the role': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1]['verbs'].append('delete'),
+            'the Job loses escalate (cannot write a role that grants more than it holds)': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][1]['verbs'].remove('escalate'),
+            'the Job may read secrets': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'].append({'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['get']}),
+            'the Job may write CRDs': lambda d: get(d, 'ClusterRole', NAME + '-compute')['rules'][0]['verbs'].append('update'),
+            'the compute role is bound to every ServiceAccount': lambda d: get(d, 'ClusterRoleBinding', NAME + '-compute')['subjects'].append(
+                {'kind': 'ServiceAccount', 'name': 'default', 'namespace': NS}),
+            'the Job may patch every Job': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0].pop('resourceNames'),
+            'the Job may create Jobs': lambda d: get(d, 'Role', NAME + '-compute')['rules'][0]['verbs'].append('create'),
+            'Kyverno gets Jobs cluster-wide': lambda d: get(d, 'Role', NAME + '-kyverno-jobs')['metadata'].pop('namespace'),
+            'Kyverno may delete Jobs': lambda d: get(d, 'Role', NAME + '-kyverno-jobs')['rules'][0]['verbs'].append('delete'),
+            'Kyverno may write ClusterRoles': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].append(
+                {'apiGroups': ['rbac.authorization.k8s.io'], 'resources': ['clusterroles'], 'verbs': ['update', 'escalate']}),
+            'Kyverno may write secrets': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].append(
+                {'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['update']}),
+            'Kyverno admission cannot read the trigger': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['metadata']['labels'].pop('rbac.kyverno.io/aggregate-to-admission-controller'),
+            'the script in the ConfigMap is not the one in the repo': lambda d: get(d, 'ConfigMap', NAME + '-compute-script')['data'].update({'compute.sh': 'exit 0\n'}),
         }
         for label, fn in controls.items():
             if not mut(fn):
-                fails.append(f'CONTROL FAILED: the guard did not notice: {label}')
-        print(f'controls: {len(controls) - sum(1 for x in fails if x.startswith("CONTROL FAILED"))}/{len(controls)} mutations caught')
+                fails.append(f'CONTROL FAILED: the render check did not notice: {label}')
+
+        def edit(old, new, count=1):
+            def fn(text):
+                assert old in text, f'script mutation target {old!r} not in compute.sh'
+                return text.replace(old, new, count)
+            return fn
+
+        script_controls = {
+            'secrets are not filtered out of the core group': edit('index($n) | not)] | sort", ', 'index($n) | not)] | sort", ') and edit('select(. as \\$n | \\$deny | index(\\$n) | not)', 'select(true)'),
+            'denied groups are not filtered out': edit('select(.name as $n | $deny | index($n) | not) | .versions', 'select(true) | .versions'),
+            'subresources are let through': edit('(.name | contains("/") | not) and ', ''),
+            'resources nobody can read are let through': edit('((.verbs // []) | (index("get") != null or index("list") != null))', 'true'),
+            'a write verb is added': edit('VERBS=\'["get","list","watch"]\'', 'VERBS=\'["get","list","watch","delete"]\''),
+            'only the first version of each group': edit('.versions[].groupVersion', '.versions[0].groupVersion'),
+            'only the preferred version of each group': edit('.versions[].groupVersion', '.preferredVersion.groupVersion'),
+            'an API that is down breaks the run': edit("    [ -n \"$res\" ] || res='[]'\n", ''),
+            'no wait for a CRD that is not yet served': edit('[ -z "$miss" ] && break', 'break'),
+            'a denied CRD that is not served is waited for': edit('select(.spec.group as $g | $deny | index($g) | not)', 'select(true)'),
+            'the Job never marks itself closing': edit('kubectl annotate job "$JOB" krateo.io/closing=true --overwrite >/dev/null', ':'),
+            'the Job does not look again after closing': edit('[ "$after" = "$before" ] && { echo "done"; exit 0; }', 'exit 0'),
+            'the Job does not reopen': edit('kubectl annotate job "$JOB" krateo.io/closing=false --overwrite >/dev/null', ':'),
+            'the write has no resourceVersion (a stale writer wins)': edit('| del(.metadata.managedFields)', '| del(.metadata.managedFields, .metadata.resourceVersion)'),
+            'a refused write is not retried': edit('until write "$rules"; do', 'write "$rules" || exit 1; until true; do'),
+            'rules are appended to the old ones': edit(".rules = $rules", ".rules = ((.rules // []) + $rules)"),
+            'a current role is written again': edit('if [ "$(printf \'%s\' "$cur" | jq -c \'.rules // []\')" = "$1" ]; then', 'if false; then'),
+        }
+        for label, fn in script_controls.items():
+            try:
+                mutated = fn(open(script_path, encoding='utf-8').read())
+            except AssertionError as e:
+                fails.append(f'CONTROL BROKEN (the mutation no longer applies): {label}: {e}')
+                continue
+            with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as t:
+                t.write(mutated)
+            try:
+                if not behaviour(t.name):
+                    fails.append(f'CONTROL FAILED: the behaviour check did not notice: {label}')
+            finally:
+                os.unlink(t.name)
+        total = len(controls) + len(script_controls)
+        print(f'controls: {total - sum(1 for x in fails if x.startswith("CONTROL"))}/{total} mutations caught')
 
     for x in fails:
         print('  ' + x)

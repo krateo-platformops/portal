@@ -7,35 +7,50 @@
 {{/* READ-ONLY access for the `admins` group to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin.
      Decided 2026-12-14 (reverses 2026-12-11, which let admins read Secrets): admins read every resource of every API
      group the cluster serves, minus the deny-list in values (adminReadDenyCoreResources, adminReadDenyGroups).
-     RBAC has no deny rule, so the rules cannot be written by hand: they are COMPUTED from API discovery by the Kyverno
-     ClusterPolicy below and kept current as CRDs come and go (no roll, no polling). The role itself is seeded here
-     WITHOUT a `rules` key and the policy owns that key: helm's three-way merge leaves a field that neither the old nor
-     the new manifest sets, so a `helm upgrade` never resets what the policy computed.
-     What the policy writes, and nothing else: get/list/watch; core group = the /api/v1 resources minus subresources and
+     RBAC has no deny rule, so the rules cannot be written by hand: they are COMPUTED from API discovery and kept current as
+     CRDs come and go (no roll, no polling). The role itself is seeded here WITHOUT a `rules` key and the compute Job owns
+     that key: helm's three-way merge leaves a field that neither the old nor the new manifest sets, so a `helm upgrade`
+     never resets what the Job computed.
+     WHO COMPUTES. A Kyverno GeneratingPolicy (policies.kyverno.io/v1) starts a Job when a CustomResourceDefinition is created
+     or updated, and for every CRD that exists when the policy is created or changed (generateExisting: that fills the role at
+     install and upgrade). The Job (files/admins-read/compute.sh) reads API discovery and rewrites the role. It is a Job, and
+     not a CEL expression, because a Kyverno CEL policy cannot read discovery: its `resource` library only gets/lists a
+     resource at group/version/resource (no /api/v1, /apis or /apis/<group>/<version>), its `http` library carries no
+     credentials, and a GlobalContextEntry polls one fixed path. (The legacy kyverno.io/v1 ClusterPolicy this replaces read
+     discovery with an apiCall; Kyverno 1.20 no longer runs it.)
+     What the Job writes, and nothing else: get/list/watch; core group = the /api/v1 resources minus subresources and
      minus adminReadDenyCoreResources; every other group /apis lists minus adminReadDenyGroups = one rule per SERVED VERSION
-     of the group, with the top-level resources /apis/<group>/<version> lists (a foreach step with one apiCall per version),
-     so no subresource (a VM console, pods/exec) is granted. Every served version, never only the preferred one: the kinds
-     of one group need not share a version (each blueprint has its own in composition.krateo.io), and a version that
-     discovery does not prefer is the only place such a kind is listed. RBAC ignores the version, so a kind served at two
-     versions is in two rules, which grants nothing more. No write verb, no nonResourceURLs (discovery is open to every authenticated
-     user already).
-     Kyverno's background controller needs three grants, in the ClusterRole below (aggregated into its own role): read
-     CRDs (the trigger) and ClusterRoles (to find its target), and on THIS ClusterRole only get/update/patch/escalate. `escalate`, scoped by
-     resourceNames to this one role, is the narrowest way to let it write a role that grants more than it holds itself.
+     of the group, with the top-level resources /apis/<group>/<version> lists, so no subresource (a VM console, pods/exec)
+     is granted. Every served version, never only the preferred one: the kinds of one group need not share a version (each
+     blueprint has its own in composition.krateo.io), and a version that discovery does not prefer is the only place such a
+     kind is listed. RBAC ignores the version, so a kind served at two versions is in two rules, which grants nothing more.
+     No write verb, no nonResourceURLs (discovery is open to every authenticated user already).
+     BURSTS (an operator installs fifty CRDs): the policy starts a Job only while no Job is OPEN, and a Job is open until it
+     marks itself closing (an annotation) just before its last look at the CRDs. A Job that finds the CRDs changed since it
+     started reopens and computes again; so the last event is always covered, by an open Job that looks after it or by the Job
+     it starts. At most three Jobs exist (the names -a, -b, -c), one open at a time (one more for the moment a closing one
+     overlaps). Overlapping Jobs write the role with a resourceVersion, so a stale write is refused and read again. A Job
+     does not write until every established CRD is served in discovery (a CRD just created is not yet).
+     The Job's ServiceAccount reads CRDs, and may get/update/patch/escalate ONLY this one ClusterRole (resourceNames) and
+     get/patch its own three Jobs. `escalate` is needed because the role grants more than the ServiceAccount holds itself (RBAC
+     refuses to write a role that grants what the writer lacks, unless the writer may escalate), and by resourceNames it is the
+     narrowest way. No Secret is readable by it.
+     Kyverno's background controller needs to read CRDs (the trigger) and, in THIS namespace only, to list and create Jobs.
      CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must first list both roles in its `exceptions`,
-     `ClusterRole//<release>-admins-read/<release>` and `ClusterRole//<release>-admins-read-kyverno/<release>` (the second carries
+     `ClusterRole//<release>-admins-read/<release>` and `ClusterRole//<release>-admins-read-compute/<release>` (the second carries
      `escalate`, which that policy refuses). When core-provider grants the composition controller's RBAC itself, the exceptions are
      not enough until krateo-platformops/core-provider#942 is fixed.
      LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline
-     credentials" fixes that). The role is refreshed when a CustomResourceDefinition is created or updated and when this policy changes,
-     NOT on APIService events (Kyverno's default resourceFilters exclude APIService, platform-wide): a NEW aggregated
-     API group stays unreadable until the next CRD event, never over-granted. Kyverno must be installed (CRDs kyverno.io/v1).
+     credentials" fixes that). The role is refreshed when a CustomResourceDefinition is created or updated and when the policy
+     changes, NOT on APIService events (Kyverno's default resourceFilters exclude APIService, platform-wide): a NEW aggregated
+     API group stays unreadable until the next CRD event, never over-granted. Kyverno must be installed (policies.kyverno.io/v1,
+     Kyverno 1.19.2 or later).
      `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
      admins sign in through an identity provider runs with it off, and then the group holds only the
      page-namespace reads of each page chart: the data reads the pages make would come back forbidden, and a
      userAccessFilter stage, which narrows by what the caller may read, would come back empty ("0 of 0").
-     scripts/test-admins-read.py enforces the rule in CI: the role is seeded with no rules, the policy computes only
-     read verbs, never core secrets or a denied group, no all-groups-all-resources wildcard, the Kyverno grant is scoped to this one role, and the
+     scripts/test-admins-read.py enforces the rule in CI: the role is seeded with no rules, the Job's script computes only
+     read verbs, never core secrets or a denied group, the Job's grant is scoped to this one role, and the
      binding targets only the group `admins` (the same literal rbac.admin-rbac.yaml and rbac.admins-write.yaml bind).
      Independent of enableAdminUser: with both on, cluster-admin already covers this. */}}
 apiVersion: rbac.authorization.k8s.io/v1
@@ -58,97 +73,205 @@ roleRef:
   name: {{ $role }}
   apiGroup: rbac.authorization.k8s.io
 ---
-# Kyverno's background controller: read the triggers, write ONLY this role (aggregated into kyverno:background-controller).
+{{- $img := .Values.adminReadImage }}
+{{- if not $img }}{{ fail "adminGroupReadAccess needs adminReadImage (the image of the Job that computes the role: kubectl and jq, pinned by digest)" }}{{ end }}
+{{- $kySa := .Values.adminReadKyvernoServiceAccount | default dict }}
+{{- $ns := .Release.Namespace }}
+{{- $slots := list "a" "b" "c" }}
+{{- $jobNames := list }}
+{{- range $slots }}{{ $jobNames = append $jobNames (printf "%s-compute-%s" $role .) }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $role }}-compute
+  namespace: {{ $ns }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $role }}-compute-script
+  namespace: {{ $ns }}
+data:
+  compute.sh: |
+{{ .Files.Get "files/admins-read/compute.sh" | indent 4 }}
+---
+# The Job's ServiceAccount: read CRDs (what changed), and write ONLY this one role. Discovery is open to every authenticated user.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $role }}-compute
+rules:
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list]
+  # `escalate`: the role grants more than this ServiceAccount holds; by resourceNames it is the narrowest way to write it.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames: [{{ $role }}]
+    verbs: [get, update, patch, escalate]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $role }}-compute
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $role }}-compute
+subjects:
+  - kind: ServiceAccount
+    name: {{ $role }}-compute
+    namespace: {{ $ns }}
+---
+# A Job marks itself closing (annotation): get and patch on its own three Jobs, nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role }}-compute
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    resourceNames: [{{ $jobNames | join ", " }}]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role }}-compute
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $role }}-compute
+subjects:
+  - kind: ServiceAccount
+    name: {{ $role }}-compute
+    namespace: {{ $ns }}
+---
+# Kyverno's background controller creates the Jobs: list, get, create and patch on Jobs in THIS namespace only (a Role, not the cluster-wide aggregated one).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role }}-kyverno-jobs
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role }}-kyverno-jobs
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $role }}-kyverno-jobs
+subjects:
+  - kind: ServiceAccount
+    name: {{ $kySa.name | default "kyverno-background-controller" | quote }}
+    namespace: {{ $kySa.namespace | default "kyverno" | quote }}
+---
+# Kyverno's controllers read the trigger kind (CRDs), which only an aggregated ClusterRole can grant (read verbs, nothing else).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: {{ $role }}-kyverno
   labels:
     rbac.kyverno.io/aggregate-to-background-controller: "true"
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
 rules:
   - apiGroups: [apiextensions.k8s.io]
     resources: [customresourcedefinitions]
     verbs: [get, list, watch]
-  # Kyverno LISTS the kind to resolve its mutate target, and a list cannot be narrowed by resourceNames: read of
-  # ClusterRoles only (what `admins` already read through the role this policy computes), the WRITE below is one role.
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [clusterroles]
-    verbs: [get, list, watch]
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [clusterroles]
-    resourceNames: [{{ $role }}]
-    verbs: [get, update, patch, escalate]
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
 metadata:
   name: {{ $role }}
   annotations:
     policies.kyverno.io/title: Admins read everything but credentials
     policies.kyverno.io/description: >-
-      Computes the rules of ClusterRole {{ $role }} from API discovery (/api/v1 and /apis) minus the credential deny-list,
-      whenever a CustomResourceDefinition is created or updated, and when this policy changes.
+      Starts the Job that computes the rules of ClusterRole {{ $role }} from API discovery (/api/v1 and /apis) minus the credential
+      deny-list, whenever a CustomResourceDefinition is created or updated, and for every CRD that exists when this policy is
+      created or changed. Starts one only while none is open.
 spec:
-  # A Kyverno outage must never block a CRD write.
-  failurePolicy: Ignore
-  webhookTimeoutSeconds: 10
-  rules:
-    - name: admins-read-rules
-      match:
-        any:
-          # No `operations`: Kyverno's re-run on a policy change evaluates the match with no operation, and a match that
-          # names operations would not fire then. The default (create and update) is what a new group needs; a deleted
-          # CRD's group stays listed until the next CRD event (a role naming a group nobody serves grants nothing).
-          - resources:
-              kinds: [CustomResourceDefinition]
-      context:
-        # core group: names of the /api/v1 resources, no subresource (`pods/exec`), nothing in the deny-list, readable.
-        - name: coreResources
-          apiCall:
-            urlPath: /api/v1
-            jmesPath: |-
-              resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list')) && !contains(`{{ $denyCore | toJson }}`, name)].name | sort(@)
-        # every version of every other group the cluster serves, minus the deny-list: [{groupVersion: "<group>/<version>"}].
-        - name: servedGroupVersions
-          apiCall:
-            urlPath: /apis
-            jmesPath: |-
-              groups[?!contains(`{{ $denyGroups | toJson }}`, name)].versions[].{groupVersion: groupVersion} | sort_by(@, &groupVersion)
-      mutate:
-        mutateExistingOnPolicyUpdate: true
-        targets:
-          - apiVersion: rbac.authorization.k8s.io/v1
-            kind: ClusterRole
-            name: {{ $role }}
-        # One update of the role: the first step REPLACES the rules with the core rule, each later step appends one group version.
-        foreach:
-          - list: "`[1]`"
-            patchesJson6902: |-
-              - op: add
-                path: /rules
-                value:
-                  - apiGroups: [""]
-                    resources: {{ "{{" }} coreResources {{ "}}" }}
-                    verbs: [get, list, watch]
-          - list: servedGroupVersions
-            context:
-              # that group version's resources: top-level only (no subresource, so no `pods/exec`-like get), readable.
-              - name: groupResources
-                apiCall:
-                  urlPath: "/apis/{{ "{{" }} element.groupVersion {{ "}}" }}"
-                  jmesPath: |-
-                    resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list'))].name | sort(@)
-                  default: []
-            preconditions:
-              all:
-                - key: "{{ "{{" }} length(groupResources) {{ "}}" }}"
-                  operator: GreaterThan
-                  value: 0
-            patchesJson6902: |-
-              - op: add
-                path: /rules/-
-                value:
-                  apiGroups: ["{{ "{{" }} split(element.groupVersion, '/')[0] {{ "}}" }}"]
-                  resources: {{ "{{" }} groupResources {{ "}}" }}
-                  verbs: [get, list, watch]
+  # No failurePolicy: a GeneratingPolicy has no such field, and Kyverno registers its webhook as Ignore, so a Kyverno outage never
+  # blocks a CRD write.
+  evaluation:
+    skipBackgroundRequests: false
+    generateExisting:
+      enabled: true
+    synchronize:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apiextensions.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [customresourcedefinitions]
+  variables:
+    # the Jobs of this role: a Job is OPEN until it finished or marked itself closing
+    - name: mine
+      expression: >-
+        dyn(resource.List("batch/v1", "jobs", "{{ $ns }}").items).filter(j, j.metadata.name.startsWith("{{ $role }}-compute-"))
+    - name: open
+      expression: >-
+        variables.mine.exists(j,
+          !(has(j.status) && has(j.status.conditions) && j.status.conditions.exists(c, c.type in ["Complete", "Failed"] && c.status == "True"))
+          && !(has(j.metadata.annotations) && "krateo.io/closing" in j.metadata.annotations && j.metadata.annotations["krateo.io/closing"] == "true"))
+    - name: free
+      expression: >-
+        {{ $slots | toJson }}.filter(s, !variables.mine.exists(j, j.metadata.name == "{{ $role }}-compute-" + s))
+    - name: job
+      expression: >-
+        variables.open || size(variables.free) == 0 ? [] : [
+          {
+            "apiVersion": dyn("batch/v1"),
+            "kind": dyn("Job"),
+            "metadata": dyn({
+              "name": dyn("{{ $role }}-compute-" + variables.free[0]),
+              "namespace": dyn("{{ $ns }}"),
+              "labels": dyn({"app.kubernetes.io/name": dyn("{{ $role }}-compute")})
+            }),
+            "spec": dyn({
+              "backoffLimit": dyn(2),
+              "activeDeadlineSeconds": dyn(600),
+              "ttlSecondsAfterFinished": dyn(10),
+              "template": dyn({
+                "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("{{ $role }}-compute")})}),
+                "spec": dyn({
+                  "serviceAccountName": dyn("{{ $role }}-compute"),
+                  "restartPolicy": dyn("Never"),
+                  "securityContext": dyn({"runAsNonRoot": dyn(true), "runAsUser": dyn(65532), "seccompProfile": dyn({"type": dyn("RuntimeDefault")})}),
+                  "containers": dyn([{
+                    "name": dyn("compute"),
+                    "image": dyn({{ $img | quote }}),
+                    "command": dyn(["/bin/sh", "/scripts/compute.sh"]),
+                    "env": dyn([
+                      {"name": dyn("ROLE"), "value": dyn("{{ $role }}")},
+                      {"name": dyn("JOB"), "value": dyn("{{ $role }}-compute-" + variables.free[0])},
+                      {"name": dyn("DENY_GROUPS"), "value": dyn({{ $denyGroups | toJson | quote }})},
+                      {"name": dyn("DENY_CORE"), "value": dyn({{ $denyCore | toJson | quote }})}
+                    ]),
+                    "securityContext": dyn({"allowPrivilegeEscalation": dyn(false), "readOnlyRootFilesystem": dyn(true), "capabilities": dyn({"drop": dyn(["ALL"])})}),
+                    "volumeMounts": dyn([
+                      {"name": dyn("scripts"), "mountPath": dyn("/scripts"), "readOnly": dyn(true)},
+                      {"name": dyn("tmp"), "mountPath": dyn("/tmp")}
+                    ])
+                  }]),
+                  "volumes": dyn([
+                    {"name": dyn("scripts"), "configMap": dyn({"name": dyn("{{ $role }}-compute-script")})},
+                    {"name": dyn("tmp"), "emptyDir": dyn({})}
+                  ])
+                })
+              })
+            })
+          }
+        ]
+  generate:
+    - expression: generator.Apply("{{ $ns }}", variables.job)
 {{- end }}

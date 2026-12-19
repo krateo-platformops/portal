@@ -17,7 +17,7 @@
       "type": "object"
     },
     "adminGroupReadAccess": {
-      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole is seeded empty and its rules are COMPUTED by a Kyverno ClusterPolicy from API discovery (every served API group and every core resource, minus adminReadDenyGroups and adminReadDenyCoreResources) and kept current as CRDs change (a new aggregated API group stays unreadable until the next CRD event), so Kyverno (kyverno.io/v1) must be installed. A credential written inline into any CR's spec or status stays readable. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
+      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole is seeded empty and its rules are COMPUTED from API discovery by a Job that a Kyverno GeneratingPolicy starts (every served API group and every core resource, minus adminReadDenyGroups and adminReadDenyCoreResources) and kept current as CRDs change (a new aggregated API group stays unreadable until the next CRD event), so Kyverno (policies.kyverno.io/v1, 1.19.2 or later) must be installed. A credential written inline into any CR's spec or status stays readable. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
       "title": "adminGroupReadAccess",
       "type": "boolean"
     },
@@ -36,6 +36,24 @@
       },
       "title": "adminReadDenyCoreResources",
       "type": "array"
+    },
+    "adminReadImage": {
+      "description": "The image of the Job that computes the admins read role (adminGroupReadAccess) from API discovery: kubectl and jq, pinned by digest, multi-arch (amd64 and arm64). Required when adminGroupReadAccess is on. No schema default on purpose.",
+      "title": "adminReadImage",
+      "type": "string"
+    },
+    "adminReadKyvernoServiceAccount": {
+      "description": "The ServiceAccount of Kyverno's background controller, which is given get, list, create and patch on Jobs in THIS namespace only (a Role and RoleBinding) so it can start the Job that computes the admins read role. Change it where Kyverno is installed under another name. No schema default on purpose.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        }
+      },
+      "title": "adminReadKyvernoServiceAccount",
+      "type": "object"
     },
     "adminGroupWriteAccess": {
       "description": "Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",

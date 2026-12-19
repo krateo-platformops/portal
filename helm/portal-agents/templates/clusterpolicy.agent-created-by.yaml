@@ -1,28 +1,50 @@
 {{- if .Values.creatorStamp.enabled }}
-{{/* Who created an Agent. The Agent CR records no creator, so the agent page could not say "by <person>". This mutate policy
-     stamps the annotation `krateo.io/created-by` from the request's own userInfo.username on every Agent CREATE (it never
-     rewrites an annotation already there, and never runs on update, so an edit does not change the creator). Rendered only
-     when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. Agents made before it was enabled
-     carry no creator, and the page then says nothing about one (never a guess). */}}
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+{{/* Who created an Agent. The Agent CR records no creator, so the agent page could not say "by <person>". This Kyverno
+     MutatingPolicy (policies.kyverno.io/v1, Kyverno 1.19.2 or later; the legacy kyverno.io/v1 ClusterPolicy it replaces is no
+     longer run by Kyverno 1.20) stamps the annotation `krateo.io/created-by` from the request's own userInfo.username on every
+     Agent CREATE (it never rewrites an annotation already there, and never runs on update, so an edit does not change the
+     creator). Rendered only when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. Agents made
+     before it was enabled carry no creator, and the page then says nothing about one (never a guess). */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
 metadata:
   name: krateo-agent-created-by
   annotations:
-    "krateo.io/verbose": "true"
+    policies.kyverno.io/title: Stamp who created an Agent
+    policies.kyverno.io/description: >-
+      Sets the annotation krateo.io/created-by on a new Agent to the authenticated user of the request, unless the Agent already carries it.
 spec:
-  rules:
-    - name: stamp-created-by
-      match:
-        any:
-          - resources:
-              kinds:
-                - kagent.dev/v1alpha2/Agent
-              operations:
-                - CREATE
-      mutate:
-        patchStrategicMerge:
-          metadata:
-            annotations:
-              +(krateo.io/created-by): "{{ "{{" }} request.userInfo.username {{ "}}" }}"
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [kagent.dev]
+        apiVersions: [v1alpha2]
+        operations: [CREATE]
+        resources: [agents]
+  matchConditions:
+    - name: not-already-stamped
+      expression: >-
+        !(has(object.metadata.annotations) && "krateo.io/created-by" in object.metadata.annotations)
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: {"krateo.io/created-by": request.userInfo.username}
+            }
+          }
+---
+{{/* Kyverno's admission controller must read the kind a MutatingPolicy matches, or the policy is not ready and does not stamp (the same grant the Marketplace registry policy carries). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: krateo-agent-created-by-kyverno-admission
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: [kagent.dev]
+    resources: [agents]
+    verbs: [get, list, watch]
 {{- end }}

@@ -180,7 +180,7 @@ jn = named(docs, 'Steps', 'agent-detail-journey')
 item = lambda o: jq(template(jn, 'items'), o)[0]
 check('journey: Created says by whom when it is known', (item({'namespace': NSX, 'journey': {'createdBy': 'sam'}})['description'], item({'namespace': NSX, 'journey': {'createdBy': 'sam'}})['descriptionKey']), ('In namespace krateo-system, by sam.', 'app.agents.journey.created-detail-by'))
 check('journey: and does not when it is not', item({'namespace': NSX, 'journey': {}})['descriptionKey'], 'app.agents.journey.created-detail')
-check('the creator policy is off unless enabled', has(docs, 'ClusterPolicy', 'krateo-agent-created-by'), False)
+check('the creator policy is off unless enabled', has(docs, 'MutatingPolicy', 'krateo-agent-created-by'), False)
 
 if failures:
     print('FAIL: ' + str(len(failures)) + ' failure(s)')
