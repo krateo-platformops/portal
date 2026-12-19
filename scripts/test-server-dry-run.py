@@ -53,6 +53,8 @@ KIND_NODE_IMAGE = os.environ.get(
 REQUIRES = re.compile(r'^krateo\.io/requires-(.+)-crd$')
 FLOOR = re.compile(r'^>=\s*(\d+\.\d+\.\d+)$')
 WORKERS = 8
+# CRD charts may declare a kubeVersion (core-provider needs >= 1.36); the kind node image above is 1.37.
+KUBE_VERSION = '1.37.0'
 
 
 def run(cmd, **kw):
@@ -60,7 +62,7 @@ def run(cmd, **kw):
 
 
 def crd_floors(chart_dir):
-    """{oci chart: version} the chart's Chart.yaml declares. The component name `x-crd` is the OCI chart `x-crds`."""
+    """{component: version} the chart's Chart.yaml declares, e.g. `krateo.io/requires-snowplow-crd` -> {'snowplow': '1.12.92'}."""
     meta = yaml.safe_load(open(os.path.join(chart_dir, 'Chart.yaml'), encoding='utf-8')) or {}
     out, bad = {}, []
     for key, raw in (meta.get('annotations') or {}).items():
@@ -69,7 +71,7 @@ def crd_floors(chart_dir):
             continue
         f = FLOOR.match(str(raw).strip())
         if f:
-            out[m.group(1) + '-crds'] = f.group(1)
+            out[m.group(1)] = f.group(1)
         else:
             bad.append(f'{key}: {raw!r} is not ">= X.Y.Z"')
     return out, bad
@@ -87,24 +89,36 @@ def render(chart_dir, work):
     return [d for d in yaml.safe_load_all(out.stdout) if isinstance(d, dict) and d.get('kind')], None
 
 
-def pull(chart, version, work, cache):
-    key = (chart, version)
-    if key not in cache:
-        d = os.path.join(work, f'{chart}-{version}')
-        os.makedirs(d)
-        out = run(['helm', 'pull', OCI + chart, '--version', version, '--untar', '-d', d])
-        if out.returncode:
-            cache[key] = (None, out.stderr.strip()[-400:] or 'helm pull failed')
-        else:
-            # The CRDs a CRD chart ships are rendered templates (some carry values), so render it rather than read the files.
-            r = run(['helm', 'template', chart, os.path.join(d, chart), '--include-crds'])
-            if r.returncode:
-                cache[key] = (None, r.stderr.strip()[-400:])
-            else:
-                crds = [x for x in yaml.safe_load_all(r.stdout) if isinstance(x, dict) and x.get('kind') == 'CustomResourceDefinition']
-                path = os.path.join(d, 'crds.yaml')
-                yaml.safe_dump_all(crds, open(path, 'w', encoding='utf-8'))
-                cache[key] = (path, None)
+def pull(component, version, work, cache):
+    """(path of a file holding the CRDs, None) of component `x` at `version`, or (None, error). The CRDs of component `x-crd` are
+    in the OCI chart `x-crds` when it exists; otherwise in the CRDs the chart `x` itself ships (crds/ or templates), at that version."""
+    key = (component, version)
+    if key in cache:
+        return cache[key]
+    d = os.path.join(work, f'{component}-{version}')
+    os.makedirs(d)
+    err, chart = '', None
+    for cand in (component + '-crds', component):
+        out = run(['helm', 'pull', OCI + cand, '--version', version, '--untar', '-d', os.path.join(d, cand)])
+        if out.returncode == 0:
+            chart = cand
+            break
+        err += f'{cand}: {out.stderr.strip()[-200:]}; '
+    if chart is None:
+        cache[key] = (None, err)
+        return cache[key]
+    # The CRDs a chart ships may be rendered templates (some carry values), so render it rather than read the files.
+    r = run(['helm', 'template', chart, os.path.join(d, chart, chart), '--include-crds', '--kube-version', KUBE_VERSION])
+    if r.returncode:
+        cache[key] = (None, r.stderr.strip()[-400:])
+        return cache[key]
+    crds = [x for x in yaml.safe_load_all(r.stdout) if isinstance(x, dict) and x.get('kind') == 'CustomResourceDefinition']
+    if not crds:
+        cache[key] = (None, f'chart {chart} {version} ships no CustomResourceDefinition')
+        return cache[key]
+    path = os.path.join(d, 'crds.yaml')
+    yaml.safe_dump_all(crds, open(path, 'w', encoding='utf-8'))
+    cache[key] = (path, None)
     return cache[key]
 
 
@@ -213,7 +227,7 @@ def main():
             for chart, ver in key:
                 path, err = pull(chart, ver, work, cache)
                 if path is None:
-                    problems.append(f'{", ".join(groups[key])}: cannot pull {chart} {ver}: {err}')
+                    problems.append(f'{", ".join(groups[key])}: cannot get the CRDs of {chart} {ver}: {err}')
         cluster.create()
         for key, members in sorted(groups.items()):
             files = [cache[(c, v)][0] for c, v in key if cache.get((c, v), (None,))[0]]
