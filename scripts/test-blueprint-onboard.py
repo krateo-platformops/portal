@@ -108,7 +108,7 @@ def state(extras=None, resolve=None, record=None, resolve_error=None, username='
         d['resolve'] = resolve
     if resolve_error is not None:
         d['resolveError'] = resolve_error
-    return jq(RA['spec']['filter'], d)
+    return jq(RR['spec']['filter'], d)
 
 
 def record(name='blueprint-a', digest=DIGEST):
@@ -412,7 +412,7 @@ def main():
             x['validate'] = validate
         if validate_error is not None:
             x['validateError'] = validate_error
-        return jq(RA['spec']['filter'], x)
+        return jq(RR['spec']['filter'], x)
 
     check('no step=validate: nothing is validated or asked', at(vstate(step=''), 'validation'), None)
     it1 = STAGES['validateInspect']['dependsOn']['iterator']
@@ -523,13 +523,27 @@ def main():
           sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords']))
     check('blueprint-onboard-render declares the three POSTs, each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if s.get('verb') != 'GET'],
           [('resolve', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])
-    check('the two have the same filter, byte for byte', RA['spec']['filter'] == RR['spec']['filter'], True)
+    # blueprint-onboard-state's filter is the render one behind a prelude that deletes the keys the render stages leave in the dict (their names and their errorKeys), so a request extra
+    # carrying one of those names is never read as a render answer there. The prelude is exactly those keys: no more, no fewer.
+    render_only = [s for s in RR['spec']['api'] if s['name'] not in {x['name'] for x in RA['spec']['api']}]
+    want_keys = sorted({k for s in render_only for k in (s['name'], s.get('errorKey')) if k})
+    pm = re.fullmatch(r'del\((.*?)\) \|\n(.*)', RA['spec']['filter'], re.S)
+    check('the state filter is a del(...) prelude followed by the render filter, byte for byte', (pm is not None, pm and pm.group(2) == RR['spec']['filter']), (True, True))
+    check('the prelude deletes exactly the names and errorKeys of the stages render declares beyond state, no more and no fewer', pm and sorted(k.strip().lstrip('.') for k in pm.group(1).split(',')), want_keys)
+    check('the render RESTAction has no prelude', RR['spec']['filter'].startswith('del('), False)
+    ext = {'url': URL, 'version': '0.3.1', 'username': 'admin-a', 'name': 'blueprint-a'}
+    ext_render = {'resolve': OK, 'resolveError': [{'message': 'refused'}], 'validate': RENDERED, 'validateError': [{'message': 'refused'}], 'validateInspect': {'sandboxValuesStatus': 'none', 'digest': DIGEST},
+                  'validateInspectError': [{'message': 'refused'}]}
+    for label, base in (('step 1, a chart typed', ext), ('the validate step with a record', {**ext, 'step': 'validate', 'record': record()}), ('a record', {**ext, 'record': record()})):
+        check(f'blueprint-onboard-state ignores the six render keys when they arrive as request extras ({label})', jq(RA['spec']['filter'], {**base, **ext_render}) == jq(RA['spec']['filter'], base), True)
+        if 'record' not in base or 'step' in base:   # (with a record on step 1 the record answers, whatever the lookup says)
+            check(f'...while the render RESTAction does read them, so the check above is not vacuous ({label})', jq(RR['spec']['filter'], {**base, **ext_render}) != jq(RA['spec']['filter'], base), True)
     only_state = {s['name']: s for s in RA['spec']['api']}
     check('every stage they both declare is identical, and render has no other stage than those and the three POSTs',
           ({n: s == STAGES[n] for n, s in only_state.items()}, sorted(set(STAGES) - set(only_state))),
           ({n: True for n in only_state}, ['resolve', 'validate', 'validateInspect']))
     check('the two differ in their name only otherwise', ({k: v for k, v in RA['metadata'].items() if k != 'name'}, RA['apiVersion'], RA['kind']), ({k: v for k, v in RR['metadata'].items() if k != 'name'}, RR['apiVersion'], RR['kind']))
-    deps = render_dependence(RA['spec']['filter'], DOCS)
+    deps = render_dependence(RR['spec']['filter'], DOCS)   # the render RESTAction's own answer: the one a render result can reach
     reads = lambda n: DOCS[next(k for k in DOCS if k[1] == n and k[0] != 'RESTAction' and isinstance(at(DOCS[k], 'spec', 'apiRef'), dict))]['spec']['apiRef']['name']  # noqa: E731
     check('a widget that reads blueprint-onboard-state resolves the same with and without the render results (the three answers and their errors), over the inputs the page can be in',
           sorted(n for n in deps if reads(n) == 'blueprint-onboard-state' and deps[n]['depends']), [])

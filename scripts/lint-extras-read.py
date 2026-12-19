@@ -34,9 +34,7 @@ used, a `def` at each call site. A read it cannot attribute to a name (`.[$k]`, 
 printed as DYNAMIC and does not fail the lint; scripts/test-jqreads.py holds the cases and proves them by mutation.
 
 ALLOWED. scripts/fixtures/extras-read.json: {"allowUndeclared": {"<Kind>/<namespace>/<name>": {"<extra>":
-"<reason>"}}}. An entry needs a written reason and is refused when it no longer matches a read. An entry for a
-RESTAction (`RESTAction/<namespace>/<name>`) allows an extra that ONLY that RESTAction's own programs read, for
-every widget that reads it: a shared definition that reads a key some of its RESTActions do not produce.
+"<reason>"}}}. An entry needs a written reason and is refused when it no longer matches a read.
 
 USAGE: lint-extras-read.py [--list] [--json] [--chart NAME] [--set KEY=VAL[,KEY=VAL]]
   --set renders with those helm values, so a value switch cannot hide a stage or a widget: CI runs the
@@ -368,19 +366,11 @@ def main():
     used = set()
     left = []
     for f in findings:
-        owner = f['widget']
-        reason = (allow.get(owner) or {}).get(f['extra'])
-        if reason is None:
-            # every place that reads it is the RESTAction's own program: the RESTAction's entry covers it
-            ras_ = {re.match(r'RESTAction (\S+?)/(\S+) ', w) for w in f['where']}
-            if len(ras_) == 1 and None not in ras_:
-                m_ = ras_.pop()
-                owner = 'RESTAction/%s/%s' % (m_.group(1), m_.group(2))
-                reason = (allow.get(owner) or {}).get(f['extra'])
+        reason = (allow.get(f['widget']) or {}).get(f['extra'])
         if reason is not None:
-            used.add((owner, f['extra']))
+            used.add((f['widget'], f['extra']))
             if not str(reason).strip():
-                problems.append('%s: allowUndeclared %s has no reason' % (owner, f['extra']))
+                problems.append('%s: allowUndeclared %s has no reason' % (f['widget'], f['extra']))
             continue
         left.append(f)
     if not only:

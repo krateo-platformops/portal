@@ -248,7 +248,6 @@
       payload: '${ .url as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: .version } else { url: $u, version: .version } end), values: .values } | tojson }'
 {{- end }}
 {{- define "blueprint-onboarding.onboardStateFilter" }}
-  filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
@@ -707,6 +706,18 @@
         contract: $contract,
         registered: (if $state == "registered" then { by: (($rec.data["registered.by"] // "") | str), at: (($rec.data["registered.at"] // "") | str) } else null end) }
 {{- end }}
+{{/* THE KEYS THE RENDER STAGES LEAVE IN THE DICT, read from the render stages themselves (their names and their errorKeys), so a fourth render stage updates this with no one remembering to.
+     blueprint-onboard-state declares none of those stages, so nothing there produces these keys: whatever the request dict carries under them would be an extra the caller sent, and the shared
+     filter would read it as a render answer. The GET-only RESTAction therefore starts by deleting exactly these keys (`del(...) |`), which makes "the filter sees no render result" true by
+     construction and not only for the inputs a test generates. blueprint-onboard-render has no such prelude. */}}
+{{- define "blueprint-onboarding.onboardStatePrelude" -}}
+{{- $keys := list -}}
+{{- range (include "blueprint-onboarding.onboardRenderStages" . | fromYamlArray) -}}
+{{- $keys = append $keys (printf ".%s" .name) -}}
+{{- if .errorKey }}{{- $keys = append $keys (printf ".%s" .errorKey) -}}{{- end -}}
+{{- end -}}
+del({{ join ", " $keys }})
+{{- end }}
 {{- define "blueprint-onboarding.onboardState" -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -720,6 +731,10 @@ spec:
 {{ include "blueprint-onboarding.onboardStateStages" .root | trimPrefix "\n" }}
 {{- if .render }}
 {{ include "blueprint-onboarding.onboardRenderStages" .root | trimPrefix "\n" }}
+{{- end }}
+  filter: |
+{{- if not .render }}
+    {{ include "blueprint-onboarding.onboardStatePrelude" .root }} |
 {{- end }}
 {{ include "blueprint-onboarding.onboardStateFilter" .root | trimPrefix "\n" }}
 {{- end }}

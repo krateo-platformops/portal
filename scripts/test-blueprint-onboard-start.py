@@ -60,8 +60,8 @@ def expr(doc, path):
 
 def main():
     docs = render()
-    ra = docs[('RESTAction', 'blueprint-onboard-state')]
-    stages = {s['name']: s for s in docs[('RESTAction', 'blueprint-onboard-render')]['spec']['api']}   # every stage, the render-service POSTs included
+    ra = docs[('RESTAction', 'blueprint-onboard-render')]   # the state with the render-service POSTs: the render answers these cases feed are read here (the GET-only one deletes them)
+    stages = {s['name']: s for s in ra['spec']['api']}
     inst = lambda n, url='oci://ghcr.io/o/charts/x', v='1.0.0', ready='True': {'name': n, 'namespace': 'krateo-system', 'created': '2026-12-01T00:00:00Z', 'url': url, 'version': v, 'repo': '', 'ready': ready}
 
     def state(installed=None, records=None, extras=None, **err):
