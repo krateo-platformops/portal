@@ -34,7 +34,13 @@ annotations:
   # 1.8.220: a Table column takes `fixed` (pinned to an edge) and `sizeToContent` (frontend #1350 and the fixed-column change); the CRD prunes them below it.
   # 1.12.87 has the sha256 builtin (snowplow#1664) that names the person's layout ConfigMap; 1.12.89 has krateo.io/api-ref-on-error: template
   # (snowplow#1697), which lets the Pin button draw disabled when its read fails as a whole.
-  krateo.io/requires-snowplow: ">= 1.12.89"
+  # 1.12.92 has the `access` stage kind (snowplow #1730): the caller's own RBAC answers a permission with no POST, so the RESTAction that carries it is still stored and pushed.
+  # It answers from RBAC ONLY: it can say no where the cluster would say yes (an authorizer other than RBAC, a rule written `*/subresource`), never the other way.
+  # The `access` field of a RESTAction stage is in the snowplow-crd component from the version that goes with snowplow 1.12.92 (the pin `snowplow-crd`, chart snowplow-crds,
+  # versioned in lockstep with snowplow). Applied before that CRD, the field is silently PRUNED and the stage never gets an answer: the Marketplace entry on a composition stays plain text and the Upgrade controls stay enabled
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "composition-detail (mayMarketplace, mayApprove) declare an access stage (spec.api[].access, snowplow 1.12.92); a RESTAction CRD older than that prunes the field when the RESTAction is applied, so the stage never gets an answer: the Marketplace entry on a composition stays plain text and the Upgrade controls stay enabled"
   krateo.io/requires-frontend-crd: ">= 1.8.222"
   # 1.8.220 is the first frontend whose catalog holds every app.compositions.* entry this chart names; a frontend without them shows the
   # English literal for the missing ones.

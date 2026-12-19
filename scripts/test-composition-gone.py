@@ -275,17 +275,22 @@ def main():
     check('upgrade: no observedGeneration at all is preparing', up(cds_=cdrec(observed=None))['definition'], 'preparing')
     check('upgrade: settled but Ready=False is a problem', up(cds_=cdrec(ready=False))['definition'], 'problem')
     check('upgrade: not settled and not Ready is still preparing', up(cds_=cdrec(generation=4, observed=3, ready=False))['definition'], 'preparing')
-    # The guards: the access review's answer (null when not evaluated) and the compositions that would move.
-    def guarded(access, fleet):
+    # The guards: the access stage's answer (null when there is none) and the compositions that would move. An `access` stage answers a list, one entry per iterator element.
+    def acc(allowed, ns='krateo-system', name='bp', verb='patch', group='core.krateo.io', resource='compositiondefinitions'):
+        return [{'verb': verb, 'group': group, 'resource': resource, 'namespace': ns, 'name': name, 'allowed': allowed}]
+    def guarded(access, fleet, error=None):
         o = labelled()
         data = {'crds': [dict(base, target='')], 'targets': [], 'found': [dict(o, status={'helmChartVersion': '0.1.9'})], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': cdrec()}
         if access is not None:
             data['mayApprove'] = access
+        if error is not None:
+            data['mayApproveError'] = error
         if fleet is not None:
             data['fleet'] = fleet
         return jq(program, data)['upgrade']
-    check('guards: allowed, denied, not evaluated', [guarded(a, None)['mayApprove'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}, None)], [True, False, None, None])
-    check('guards: the one-item array a stage may hand back is read too', guarded([{'allowed': False, 'evaluated': True}], None)['mayApprove'], False)
+    check('guards: allowed, denied, an empty iterator (no entry), no result at all', [guarded(a, None)['mayApprove'] for a in (acc(True), acc(False), [], None)], [True, False, None, None])
+    check('guards: a failed stage (an error entry and no result) is not evaluated, never denied', guarded(None, None, error=[{'message': 'evaluation failed', 'code': 500}])['mayApprove'], None)
+    check('guards: a single object is read like a one-entry list', guarded(acc(False)[0], None)['mayApprove'], False)
     check('guards: how many move (the compositions that carry another version than the one served)', (guarded(None, {'count': 4, 'versions': ['v0-1-9'] * 4})['moves'], guarded(None, [{'count': 4, 'versions': ['v0-1-9'] * 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
     # The Marketplace entry: /marketplace/<chart> for a caller who may open the Marketplace (the access review's answer); plain text otherwise.
     def mk(access, chart='web-chart'):
@@ -295,14 +300,21 @@ def main():
         if access is not None:
             data['mayMarketplace'] = access
         return jq(program, data)
-    check('marketplace: a link only when the caller may open it and the chart is a repo name', [mk(a)['marketplace']['href'] for a in ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, None)] + [mk({'allowed': True, 'evaluated': True}, chart='')['marketplace']['href']],
-          ['/marketplace/web-chart', '', '', ''])
+    check('marketplace: a link only when the caller may open it and the chart is a repo name', [mk(a)['marketplace']['href'] for a in (acc(True), acc(False), [], None)] + [mk(acc(True), chart='')['marketplace']['href']],
+          ['/marketplace/web-chart', '', '', '', ''])
     meta2 = template(named(docs, 'Descriptions', 'descriptions-composition-detail-metadata'), 'items')
     mrow = lambda a: next((r for r in jq(meta2, mk(a)) if r['label'] == 'Marketplace'), {})  # noqa: E731
-    check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow({'allowed': True, 'evaluated': True}), 'href' in mrow({'allowed': False, 'evaluated': True}), mrow(None).get('value')), (True, False, 'web-chart'))
+    check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow(acc(True)), 'href' in mrow(acc(False)), mrow(None).get('value')), (True, False, 'web-chart'))
     stage = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'composition-detail')['spec']['api']
     st = next(s for s in stage if s['name'] == 'mayMarketplace')
-    check('marketplace: a SelfSubjectAccessReview as the caller (no endpointRef) on the marketplace page namespace', ('endpointRef' in st, 'selfsubjectaccessreviews' in st['path'], 'krateo-marketplace' in st['payload']), (False, True, True))
+    check('marketplace: an access stage (no verb, path, payload or endpointRef, so the RESTAction is still stored and pushed) asking list on the marketplace pages\' namespace, for the caller',
+          ({k: st.get(k) for k in ('verb', 'path', 'payload', 'endpointRef')}, st['access'], st.get('continueOnError'), st.get('errorKey')),
+          ({'verb': None, 'path': None, 'payload': None, 'endpointRef': None}, {'verb': 'list', 'group': 'widgets.templates.krateo.io', 'resource': 'flexes', 'namespace': 'krateo-marketplace'}, True, 'mayMarketplaceError'))
+    ap = next(s for s in stage if s['name'] == 'mayApprove')
+    check('approve: an access stage asking patch on the CompositionDefinition the labels name, by name, one check, none when no definition is named',
+          ({k: ap.get(k) for k in ('verb', 'path', 'payload', 'endpointRef')}, ap['access'], ap.get('continueOnError'), ap.get('errorKey'), jq(ap['dependsOn']['iterator'], {'found': [labelled()]}), jq(ap['dependsOn']['iterator'], {'found': []})),
+          ({'verb': None, 'path': None, 'payload': None, 'endpointRef': None}, {'verb': 'patch', 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': '${ .namespace }', 'name': '${ .name }'}, True, 'mayApproveError', [{'name': 'bp', 'namespace': 'krateo-system'}], []))
+    check('no stage of the RESTAction is a write (a non-GET stage keeps it from being stored): every stage is a GET or an access stage', [s['name'] for s in stage if 'access' not in s and s.get('verb') != 'GET'], [])
     # WHAT THE CHART CREATES: the annotation krateo.io/creates on the catalog entry of the version the composition runs, one "<count> <group>/<Kind>" per line.
     def creates(ann, entries=None, installed='1.0.0'):
         o = labelled()
