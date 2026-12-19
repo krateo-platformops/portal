@@ -15,7 +15,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     column: 1
-    bordered: true
+    variant: form
+    bordered: false
     size: small
     items: []
   widgetDataTemplate:
