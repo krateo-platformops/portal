@@ -30,6 +30,6 @@ spec:
     options: []
   widgetDataTemplate:
   - forPath: options
-    expression: '${ [ ((.facets // [])[] | select(.key == "status") | .values | sort_by({notregistered: 0, notaccepted: 1, registered: 2, accepted: 3}[.value] // 99)[]) | { label: .label, value: .value, count: .count } ] }'
+    expression: '${ [ ((.facets // [])[] | select(.key == "status") | .values | sort_by({notregistered: 0, awaiting: 1, notaccepted: 2, registered: 3, accepted: 4}[.value] // 99)[]) | { label: .label, value: .value, count: .count } ] }'
   resourcesRefs:
     items: []

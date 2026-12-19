@@ -253,9 +253,9 @@ for name, ra, ke in (('agents-ask-agentiko', 'agents-list', ['projects', 'kind',
     check(f'{name} -> keyExtras', b['spec'].get('keyExtras'), ke)
     check(f'{name} -> label, intent', (b['spec']['widgetData']['label'], b['spec']['widgetData']['intent']),
           ('Ask Agentiko →', 'agentiko'))
-check('/agents header -> Add policy, Ask, New agent',
+check('/agents header -> Ask, New agent (Add policy is on the Policies tab)',
       [i['resourceRefId'] for i in named(docs, 'PageHeader', 'agents-page-header')['spec']['widgetData']['items']],
-      ['agents-policy-new-header', 'agents-ask-agentiko', 'agents-new'])
+      ['agents-ask-agentiko', 'agents-new'])
 check('agent header -> the actions, which lead with the button',
       ([i['resourceRefId'] for i in named(docs, 'PageHeader', 'agent-detail-page-header')['spec']['widgetData']['items']], [i['resourceRefId'] for i in named(docs, 'Flex', 'agent-detail-actions')['spec']['widgetData']['items']]),
       (['agent-detail-actions'], ['agent-detail-ask-agentiko']))

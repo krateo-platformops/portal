@@ -19,8 +19,8 @@ spec:
     name: component-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Ask Agentiko →
-    labelKey: app.observability.ask-agentiko.label
+    label: Ask Agentiko to check this component
+    labelKey: app.observability.ask-agentiko.check-component
     intent: agentiko
     size: middle
     clickActionId: ask

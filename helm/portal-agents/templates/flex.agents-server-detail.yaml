@@ -1,0 +1,51 @@
+{{/* The tool server drawer (AGT-3): opened from a row of the Tool servers table. What the server is, whether
+     kagent accepts it and, if not, what to do; the tools it offers and how many agents bind each; and the
+     agents that use it. The row's name and namespace arrive as the extras rowServer and rowNamespace (the
+     table's openDrawer action maps them), and every widget in here declares them. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-server-detail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, rowServer, rowNamespace]
+  widgetData:
+    allowedResources:
+    - descriptions
+    - paragraphs
+    - tables
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: agents-server-detail-facts
+    - resourceRefId: agents-server-detail-fix
+    - resourceRefId: agents-server-detail-tools
+    - resourceRefId: agents-server-detail-consumers
+  resourcesRefs:
+    items:
+    - id: agents-server-detail-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-server-detail-facts
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: agents-server-detail-fix
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-server-detail-fix
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: agents-server-detail-tools
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-server-detail-tools
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: agents-server-detail-consumers
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-server-detail-consumers
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET

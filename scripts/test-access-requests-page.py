@@ -1561,7 +1561,33 @@ def check_decided_words_are_keyed():
     return f
 
 
-CHECKS = [check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
+def check_decided_optional_columns():
+    """Previous trial, Retry and Reason are columns only when some row has one to show: a column of dashes on every row takes the width the
+    names and emails need. Reason has a minimum width, not a fixed one: a long reason is cut and the cell's tooltip holds it (no `wrap`,
+    which the chart's frontend-crds floor does not declare)."""
+    f = []
+    base = t_out = out_of(ITEMS)['decided']
+
+    def cols(rows):
+        doc = tbi.resolved_widget(CHART, 'Table', 'access-requests-decided', {'waiting': [], 'decided': rows, 'waitingCount': 0, 'decidedCount': len(rows)}, {}, 'decided columns')
+        return [c['valueKey'] for c in doc['spec']['widgetData']['columns']], {c['valueKey']: c for c in doc['spec']['widgetData']['columns']}
+    every = ['username', 'person', 'email', 'source', 'decision', 'status', 'decidedBy', 'decided']
+    expect(f, 'no row has a previous trial, a retry or a reason: none of those columns', cols(base)[0], every)
+    with_reason = [dict(r, rejectReason='Duplicate of an existing request.') if r['username'] == 'spam-bot' else r for r in base]
+    keys, by = cols(with_reason)
+    expect(f, 'one rejected row with a reason: the Reason column, a minimum width and no fixed one, before Decided by',
+           (keys, by['reason'].get('minWidth'), 'width' in by['reason'], 'wrap' in by['reason']), (every[:6] + ['reason'] + every[6:], 160, False, False))
+    retrying = [dict(r, conflictMax=3, conflictAttempts=1) if r['username'] == 'admin2' else r for r in base]
+    expect(f, 'a Conflict row the controller retries: the Retry column', 'retry' in cols(retrying)[0], True)
+    exhausted = [dict(r, conflictExhausted=True) if r['username'] == 'admin2' else r for r in base]
+    expect(f, 'a Conflict row whose retries are exhausted: the Retry column', 'retry' in cols(exhausted)[0], True)
+    prior = [dict(r, priorResolution='newTrial') if r['username'] == 't.ng' else r for r in base]
+    expect(f, 'a row resolved as a new trial: the Previous trial column', 'priorTrial' in cols(prior)[0], True)
+    del t_out
+    return f
+
+
+CHECKS = [check_decided_optional_columns, check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_reject_takes_an_optional_reason, check_conflict_retry_state, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
