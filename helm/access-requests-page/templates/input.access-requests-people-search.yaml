@@ -1,0 +1,21 @@
+{{/* Search on People, as on Agent clients: a person's name, username, email or company, case-insensitive, written to ?pq= on Enter and removed when cleared. The RESTAction
+     applies it to both lists and the counts. A separate param from the Agent clients' `q` (a client ID prefix), so a search on one tab does not empty the other.
+     Needs the deciders Role to read `inputs` (identity-lifecycle#90: today it grants them only with agent clients on). */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-people-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  widgetData:
+    name: pq
+    queryParam: pq
+    placeholder: "Find a person: name, email or company · press Enter"
+    placeholderKey: app.access-requests.people.search-placeholder
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []

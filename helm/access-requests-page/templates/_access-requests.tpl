@@ -64,19 +64,37 @@ def row:
       phase: $phase,
       phaseColor: (phaseTag[$phase].color // "gray"),
       phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+      phaseTooltipKey: (if $phase == "Conflict" then "app.access-requests.decided.conflict-tooltip" else "" end),
       awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
       priorExpiredAt: (.status.priorTrial.expiredAt | s),
       priorResolution: (.status.priorTrial.resolution | s),
       decidedBy: (.status.decidedBy | s),
-      decidedAt: (.status.decidedAt | s) };
+      decidedAt: (.status.decidedAt | s),
+      rejectReason: ((.status.rejectReason | s) | .[0:500]),
+      conflictAttempts: ((.status.conflict.attempts // 0) | if type == "number" then . else 0 end),
+      conflictMax: ((.status.conflict.maxAttempts // 0) | if type == "number" then . else 0 end),
+      conflictExhausted: ((.status.conflict.exhaustedAt | s) != "") };
 {{- end -}}
 {{- define "accessrequests.filter" -}}
 {{ include "accessrequests.rowDefs" . }}
-[ (.requests.items // [])[] | row ] as $all
+def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
+def attention: .phase == "Conflict";
+((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
+| ($pqRaw | ascii_downcase) as $pq
+| ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
+| [ (.requests.items // [])[] | row ] as $every
+| ($every | map(select($pq == "" or (needle | contains($pq))))) as $all
 | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
-| ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decided
-| ("Access requests: " + ($waiting | length | tostring) + " waiting for a decision, " + ($decided | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
+| ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decidedAll
+| ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and attention)))) as $decided
+| ("Access requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
 | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
+    filtered: ($pq != "" or $status != "all"),
+    searching: ($pq != ""),
+    searchQuery: $pqRaw,
+    statusFilter: $status,
+    statusCounts: { all: ($decidedAll | length), approved: ($decidedAll | map(select(.decision == "Approved")) | length),
+                    rejected: ($decidedAll | map(select(.decision == "Rejected")) | length), attention: ($decidedAll | map(select(attention)) | length) },
     askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
 {{- end -}}
 {{/*
@@ -87,6 +105,12 @@ def row:
      (an older values file, a componentValues that never names it), so it is read with `dig`, never as `.Values.agentClients.enabled`. */}}
 {{- define "accessrequests.agentClients" -}}
 {{- if (dig "agentClients" "enabled" false $.Values.AsMap) -}}true{{- end -}}
+{{- end -}}
+{{/* The URL params this page's widgets receive, as a keyExtras list body (and the page root's krateo.io/filter-keys, comma-joined by the caller): `pq` is the People
+     search, `status` the Decided filter, and `q` the Agent clients search when that tab is on. Every widget reachable from the page declares all of them: snowplow
+     declines to cache a widget that receives an extra it does not declare. */}}
+{{- define "accessrequests.keyExtras" -}}
+pq, status{{ if include "accessrequests.agentClients" $ }}, q{{ end }}
 {{- end -}}
 {{/* The refusal of an agent client decision, the same shape as the People one: identity-lifecycle's Kyverno policy
      `identity-lifecycle-agent-client-request-decided-by` answers a refused write with HTTP 400, no reason, and
@@ -111,14 +135,14 @@ def ready: ((.status.conditions // []) | if type == "array" then map(select(type
 def statusOf($decision; $phase; $ready):
   ($ready.reason | s) as $reason
   | (($ready.message | s) | .[0:500]) as $msg
-  | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "" }
-    elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
-    elif $phase == "ClientGone" then { label: "Client deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision." }
-    elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", color: "red", tooltip: $msg }
-    elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", color: "red", tooltip: $msg }
-    elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
+  | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "", labelKey: "enabled" }
+    elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "rejected" }
+    elif $phase == "ClientGone" then { label: "Client deleted", labelKey: "client-deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision.", tipKey: "app.access-requests.clients.client-gone-tooltip" }
+    elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", labelKey: "enablement-failed", color: "red", tooltip: $msg }
+    elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", labelKey: "not-applied", color: "red", tooltip: $msg }
+    elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "rejected" }
     elif $decision == "Pending" then { label: $phase, color: "gray", tooltip: $msg }
-    else { label: "Enabling…", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end) } end;
+    else { label: "Enabling…", labelKey: "enabling", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end), tipKey: (if $msg != "" then "" else "app.access-requests.clients.enabling-tooltip" end) } end;
 def callback:
   ((.status.redirectUris // []) | if type == "array" then . else [] end
    | [ .[] | s | capture("^http://127\\.0\\.0\\.1:(?<port>[0-9]+)/oauth/(mcp/)?callback$")? | "127.0.0.1:" + .port ] | unique | join(", "));
@@ -139,7 +163,9 @@ def row:
       phase: $phase,
       status: $st.label,
       statusColor: $st.color,
+      statusKey: (if ($st.labelKey // "") == "" then "" else "app.access-requests.clients.status-" + $st.labelKey end),
       statusTooltip: $st.tooltip,
+      statusTooltipKey: ($st.tipKey // ""),
       neverEnabled: (.status.cleanupCandidate == true),
       decidedBy: (.status.decidedBy | s),
       decidedAt: (.status.decidedAt | s) };

@@ -1,4 +1,10 @@
-{{/* The decided requests, newest decision first, no row actions: a decision cannot be changed here. The Status is status.phase verbatim, as a tag in
+{{/* The decided requests, newest decision first. A decision cannot be changed here, but two things can follow it:
+       - Open user / Open existing user (navigate to /settings/access/<username>, the person's access page in Settings): on a request whose account exists
+         (Onboarded, UserCreated, EmailQueued) or whose username was already taken (Conflict, where the account is the existing one);
+       - Reopen, on a REJECTED request: a DELETE of that request (a rejected email cannot ask again until an admin deletes the request), after a confirmation that names the
+         person and says they can ask again. The deciders Role needs `delete` on accessrequests (identity-lifecycle#90); the target is a static sentinel ref and the row's
+         own name replaces it through payloadToOverride metadata.name (the cell `requestName` has no column), exactly as the decisions did.
+       The two actions are shown by cells no column draws (`visibleWhenKey`). The Status is status.phase verbatim, as a tag in
      the portal's status colours (restaction accessrequests.filter holds the map): Onboarded green; Approved, UserCreated and EmailQueued blue (in
      progress); Conflict orange, with what to do as its tooltip; Rejected gray. A request the controller has not acted on yet shows its decision. */}}
 kind: Table
@@ -8,10 +14,10 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "reopen-access-request"
+    "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role (delete on accessrequests), never to every admin"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-requests
     namespace: {{ $.Values.namespace }}
@@ -22,6 +28,23 @@ spec:
     # Personal or identifying data: no download control (Table `exportable`, frontend-crds >= the floor in Chart.yaml).
     exportable: false
     size: middle
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: openUser
+      label: Open user
+      labelKey: app.access-requests.decided.open-user
+      visibleWhenKey: hasAccount
+      type: default
+    - actionId: openExisting
+      label: Open existing user
+      labelKey: app.access-requests.decided.open-existing
+      visibleWhenKey: isConflict
+      type: default
+    - actionId: reopen
+      label: Reopen
+      labelKey: app.access-requests.reopen.action
+      visibleWhenKey: canReopen
+      type: default
     columns:
     - valueKey: username
       title: Username
@@ -44,6 +67,13 @@ spec:
     - valueKey: priorTrial
       title: Previous trial
       titleKey: app.access-requests.table.column-prior-trial
+    - valueKey: retry
+      title: Retry
+      titleKey: app.access-requests.table.column-retry
+    - valueKey: reason
+      title: Reason
+      titleKey: app.access-requests.table.column-reason
+      width: 220
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -51,6 +81,42 @@ spec:
       title: Decided
       titleKey: app.access-requests.table.column-decided
     dataSource: []
+    actions:
+      navigate:
+      - id: openUser
+        type: navigate
+        path: /settings/access/${username}
+      - id: openExisting
+        type: navigate
+        path: /settings/access/${username}
+      rest:
+      - id: reopen
+        type: rest
+        resourceRefId: reopen-access-request
+        headers:
+        - 'Accept: application/json'
+        payloadToOverride:
+        - name: metadata.name
+          value: '${ .json.requestName }'
+        - name: metadata.namespace
+          value: {{ $.Values.namespace | quote }}
+        confirmation:
+          title: Reopen this request?
+          titleKey: app.access-requests.reopen.title
+          titleParams:
+            name: ${display}
+          message: This deletes the rejected request, so the person can ask for access again with the same email address. They are not notified.
+          messageKey: app.access-requests.reopen.message
+          messageParams:
+            name: ${display}
+            email: ${email}
+          okLabel: Reopen
+          okLabelKey: app.access-requests.reopen.action
+        successMessage: Request reopened. The person can ask again.
+        successMessageKey: app.access-requests.reopen.done
+        errorMessage: '${ (.response.message // "") }'
+        loading:
+          display: true
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
@@ -59,17 +125,33 @@ spec:
          def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
                          elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
                          else null end;
+         def phaseKey: { Onboarded: "onboarded", Approved: "approved", UserCreated: "user-created", EmailQueued: "email-queued", Conflict: "conflict", Rejected: "rejected", Pending: "pending" }[.] as $k | if $k == null then null else "app.access-requests.decided.phase-" + $k end;
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("source"; .source | dash),
-            cell("decision"; .decision),
-            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } else {} end)),
+            (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
+            ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (.phase | phaseKey | if . == null then {} else { stringValueKey: . } end) + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } + (if .phaseTooltipKey != "" then { tooltipKey: .phaseTooltipKey } else {} end) else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),
+            (if .phase != "Conflict" or (.conflictMax == 0 and (.conflictExhausted | not)) then (cell("retry"; "—") + { color: "faint" })
+             elif .conflictExhausted then { valueKey: "retry", kind: "tag", stringValue: "Retries exhausted", stringValueKey: "app.access-requests.decided.conflict-exhausted", color: "red" }
+             else { valueKey: "retry", kind: "tag", stringValue: ("Retrying, attempt " + (.conflictAttempts | tostring) + " of " + (.conflictMax | tostring)), stringValueKey: "app.access-requests.decided.conflict-retrying", stringValueParams: { attempts: .conflictAttempts, max: .conflictMax }, color: "orange" } end),
+            (cell("reason"; .rejectReason | dash) + (if .rejectReason != "" then { tooltip: .rejectReason } else { color: "faint" } end)),
             cell("decidedBy"; .decidedBy | dash),
-            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end)
+            (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
+            cell("requestName"; .name),
+            cell("display"; .display),
+            cell("hasAccount"; (if (.phase == "Onboarded" or .phase == "UserCreated" or .phase == "EmailQueued") then "true" else "false" end)),
+            cell("isConflict"; (if .phase == "Conflict" then "true" else "false" end)),
+            cell("canReopen"; (if .decision == "Rejected" then "true" else "false" end))
          ] ] }
   resourcesRefs:
-    items: []
+    items:
+    - id: reopen-access-request
+      apiVersion: identity.krateo.io/v1alpha1
+      resource: accessrequests
+      name: select-a-request
+      namespace: {{ $.Values.namespace }}
+      verb: DELETE

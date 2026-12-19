@@ -14,20 +14,20 @@ metadata:
     "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
-{{- if include "accessrequests.agentClients" $ }}
-    "krateo.io/filter-keys": "q"
-{{- end }}
+    {{/* The sidebar entry's count: a REFERENCE to the RESTAction that returns {count} of what waits (restaction.access-requests-badge), as <namespace>/<name>. The
+         navigation read resolves it as the caller and passes the number as the entry's `badge` (frontend FE-D6). `krateo.io/nav-badge` is the static-integer form. */}}
+    "krateo.io/nav-badge-ref": "{{ $.Values.namespace }}/access-requests-badge"
+    "krateo.io/filter-keys": "{{ include "accessrequests.keyExtras" $ | replace " " "" }}"
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     allowedResources:
     - pageheaders
 {{- if include "accessrequests.agentClients" $ }}
     - tabs
 {{- else }}
+    - inputs
     - cards
 {{- end }}
     vertical: true
@@ -37,6 +37,7 @@ spec:
 {{- if include "accessrequests.agentClients" $ }}
     - resourceRefId: access-requests-tabs
 {{- else }}
+    - resourceRefId: access-requests-people-search
     - resourceRefId: access-requests-waiting-card
     - resourceRefId: access-requests-decided-card
 {{- end }}
@@ -56,6 +57,12 @@ spec:
       resource: tabs
       verb: GET
 {{- else }}
+    - id: access-requests-people-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-people-search
+      namespace: {{ $.Values.namespace }}
+      resource: inputs
+      verb: GET
     - id: access-requests-waiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-waiting-card
