@@ -106,7 +106,8 @@ def main():
     check('the two Update buttons do the same thing', ([t['expression'] for t in a['widgetDataTemplate']], a['widgetData']['actions'], a['resourcesRefsTemplate']), ([t['expression'] for t in b['widgetDataTemplate']], b['widgetData']['actions'], b['resourcesRefsTemplate']))
 
     ph = docs[('PageHeader', 'blueprint-detail-page-header')]['spec']['widgetData']
-    check('header: the state pill and the badge sit on a row of their own under the subtitle', ph.get('tagsPlacement'), 'below')
+    check('header: the state pill on a line under the title, the level badge on a row under the subtitle', [t['placement'] for t in wd(cert, 'tags')], ['belowTitle', 'belowSubtitle'])
+    check('header: no widget-level tagsPlacement (each tag says where)', 'tagsPlacement' in ph, False)
     fw = docs[('Listy', 'blueprint-detail-facts')]['spec']['widgetData']['itemTemplate']
     check('status facts: eyebrow labels, dividers, compact, borderless', (fw.get('tileTitleVariant'), fw.get('tileDividers'), fw.get('tileSize'), fw.get('tileVariant')), ('eyebrow', True, 'compact', 'borderless'))
     tb = docs[('Table', 'blueprint-detail-inputs')]['spec']['widgetData']['columns']

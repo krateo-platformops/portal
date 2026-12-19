@@ -23,11 +23,24 @@ spec:
       primaryText: '{title}'
       secondaryText: '{text}'
       subPrimaryText: '{detail}'
+      {{/* "See what changes" is a link inside the version tile's caption that runs the impact preview (the Versions card's Preview the impact): this page with ?to=<latest>. */}}
+      subPrimaryTextLinks:
+        - token: changes
+          label: See what changes
+          labelKey: app.blueprints.detail.fact-version-see-changes
+          actionId: preview
       color:
         value: '{color}'
     dataSource: []
+    actions:
+      navigate:
+        - id: preview
+          type: navigate
+          path: /blueprints
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .facts // [] }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "preview", type: "navigate", path: ("/blueprints/" + (.namespace // "") + "/" + (.name // "") + "?to=" + ((.latestVersion // "") | @uri)) } ] } }'
   resourcesRefs:
     items: []

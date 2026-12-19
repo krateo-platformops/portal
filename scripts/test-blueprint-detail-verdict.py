@@ -163,7 +163,7 @@ def main():
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))
     check('the version is the fourth fact', [f['title'] for f in upd['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
     check('newer version: says so', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailKey'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['color']),
-          ('1.3.0', 'app.blueprints.detail.fact-version-update', {'latest': '1.4.0'}, 'orange'))
+          ('1.3.0', 'app.blueprints.detail.fact-version-update-link', {'latest': '1.4.0', 'changes': '{changes}'}, 'orange'))
     check('newest version: up to date', tile(out, 'Version')['detailKey'], 'app.blueprints.detail.fact-version-current')
     check('no catalog entry: the version alone', (tile(run(HEALTHY, versions=()), 'Version')['text'], 'detailKey' in tile(run(HEALTHY, versions=()), 'Version')), ('1.3.0', False))
 
@@ -195,6 +195,14 @@ def main():
     check('the roll-up bar is one bar in parts with a legend, one entry per state present, named as the row names it', (seg(mixed), seg(conv_comps)), ([('2 Ready', 'green', 67, 'app.blueprints.detail.rollup-state', {'count': 2, 'state': 'healthy'}), ('1 Not ready', 'red', 33, 'app.blueprints.detail.rollup-state', {'count': 1, 'state': 'failed'})],
            [('6 Ready', 'green', 86, 'app.blueprints.detail.rollup-state', {'count': 6, 'state': 'healthy'}), ('1 Pending', 'orange', 14, 'app.blueprints.detail.rollup-state', {'count': 1, 'state': 'pending'})]))
     check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
+    fld = docs[('Listy', 'blueprint-detail-facts')]
+    fl = fld['spec']
+    link = fl['widgetData']['itemTemplate']['subPrimaryTextLinks']
+    act = jq(expr(fld, 'actions'), {'namespace': 'krateo-system', 'name': 'shop', 'latestVersion': '1.4.0'})
+    check('"See what changes" is a caption link that runs the impact preview (this page with ?to=<latest>), its text a catalog key',
+          (link, act['navigate'], fl['widgetData']['actions']['navigate'][0]['id']),
+          ([{'token': 'changes', 'label': 'See what changes', 'labelKey': 'app.blueprints.detail.fact-version-see-changes', 'actionId': 'preview'}],
+           [{'id': 'preview', 'type': 'navigate', 'path': '/blueprints/krateo-system/shop?to=1.4.0'}], 'preview'))
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
 

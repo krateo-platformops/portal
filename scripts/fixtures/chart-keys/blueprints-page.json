@@ -107,7 +107,7 @@
       "app.blueprints.detail.fact-controller-up",
       "app.blueprints.detail.fact-version",
       "app.blueprints.detail.fact-version-current",
-      "app.blueprints.detail.fact-version-update",
+      "app.blueprints.detail.fact-version-update-link",
       "app.blueprints.detail.rollup-label",
       "app.blueprints.detail.rollup-state",
       "app.blueprints.detail.update-version-description",
@@ -506,6 +506,9 @@
     },
     "Input/blueprints-search": {
       "placeholder": "app.blueprints.toolbar.search-placeholder"
+    },
+    "Listy/blueprint-detail-facts": {
+      "itemTemplate.subPrimaryTextLinks[0].label": "app.blueprints.detail.fact-version-see-changes"
     },
     "Listy/blueprints-grid": {
       "itemTemplate.rowActions[0].label": "app.blueprints.actions.create",
