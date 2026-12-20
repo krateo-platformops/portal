@@ -105,6 +105,7 @@
       "buttonConfig.secondary.label": "app.service-desk.new.cancel"
     },
     "Form/request-reply": {
+      "actions.rest[0].errorMessage": "app.service-desk.request-reply.error-failed",
       "actions.rest[0].successMessage": "app.service-desk.request-reply.done",
       "buttonConfig.primary.label": "app.service-desk.request-reply.send",
       "notice": "app.service-desk.request-reply.notice",

@@ -8,7 +8,7 @@
 
      FIRE-ONCE: spec.reference is a correlation token, unique per reply (^[A-Za-z0-9._-]{1,64}$); the controller appends it to the comment and finds
      the comment again by it, so a reply is never sent twice, and reusing a reference means "already sent". Both it and the object's name are fixed when
-     the widget resolves: `<request>-reply-<unix ms>` and `rp-<zendesk number>-<unix ms>`, with NO part of the person in either: the reference is sent to Zendesk (appended to the comment), which must not learn who. A collision needs two replies to the same request in the same millisecond; the loser gets AlreadyExists (409) and keeps what was typed, and the message says another reply took the moment. As with request-new, snowplow's /call needs a
+     the widget resolves: `<request>-reply-<unix ms>` and `rp-<zendesk number>-<unix ms>`, with NO part of the person in either: the reference is sent to Zendesk (appended to the comment), which must not learn who. A collision needs two replies to the same request in the same millisecond; the loser gets AlreadyExists (409) and keeps what was typed, and the message says another reply took the moment (the engine adds that what was typed is kept). As with request-new, snowplow's /call needs a
      name on a namespaced POST, so generateName is not available; the Zendesk number is a number, so its override is the expression `${ 4821 }` (a payloadToOverride value is a string; the frontend evaluates it at submit); NAME AND REFERENCE GO THROUGH payloadToOverride (leaf paths) so the served create
      ref's blank metadata does not blank them.
 
@@ -48,7 +48,15 @@ spec:
             - 'Content-Type: application/json'
           successMessage: Reply sent to Zendesk. It can take a few minutes to show in the thread.
           successMessageKey: app.service-desk.request-reply.done
-          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Another reply was sent at the same moment. Send yours again." else "The reply could not be sent. Nothing was posted to Zendesk, and what you typed is still in the form." end }'
+          errorMessage: The reply could not be sent. Nothing was posted to Zendesk, and what you typed is still in the form.
+          errorMessageKey: app.service-desk.request-reply.error-failed
+          errorMessageCases:
+            - status: "409"
+              key: app.service-desk.request-reply.conflict
+              fallback: Another reply was sent at the same moment.
+            - status: "403"
+              key: app.service-desk.request-reply.error-forbidden
+              fallback: You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form.
           loading:
             display: true
           payload:
