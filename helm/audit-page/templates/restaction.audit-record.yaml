@@ -54,7 +54,6 @@ spec:
                  { label: "Namespace", labelKey: "app.audit.table.column-namespace", value: s("recNamespace") },
                  ({ label: "Outcome", labelKey: "app.audit.table.column-outcome", value: (s("recOutcome") + (if s("recCode") != "" then " · " + s("recCode") else "" end)) } + (({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied"}[s("recOutcome")]) as $ok | if $ok == null then {} else { valueKey: $ok, valueParams: { suffix: (if s("recCode") != "" then " · " + s("recCode") else "" end) } } end)),
                  (if s("recMethod") != "" then { label: "HTTP method", labelKey: "app.audit.drawer.field-method", value: s("recMethod") } else empty end),
-                 (if s("recCode") != "" then { label: "HTTP status", labelKey: "app.audit.drawer.field-status", value: s("recCode") } else empty end),
                  (if s("recGrant") != "" then { label: "Grant", labelKey: "app.audit.drawer.field-grant", value: s("recGrant") } else empty end),
                  (if s("recApprover") != "" then { label: "Approved by", labelKey: "app.audit.drawer.field-approver", value: s("recApprover") } else empty end) ]) as $facts
     | (s("recAction") | ascii_downcase) as $act

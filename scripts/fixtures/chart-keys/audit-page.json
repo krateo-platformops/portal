@@ -58,7 +58,6 @@
       "app.audit.drawer.field-grant",
       "app.audit.drawer.field-group",
       "app.audit.drawer.field-method",
-      "app.audit.drawer.field-status",
       "app.audit.drawer.reason-denial-ambiguous-mapping",
       "app.audit.drawer.reason-denial-audience-mismatch",
       "app.audit.drawer.reason-denial-audience-not-allowed",

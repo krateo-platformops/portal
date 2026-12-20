@@ -1176,7 +1176,7 @@ def check_record_drawer(c):
            [('app.audit.table.column-time', '2026-12-14 09:30:11'), ('app.audit.table.column-user', 'sam'),
             ('app.audit.table.column-action', 'Delete'), ('app.audit.table.column-resource', 'secrets'),
             ('app.audit.table.column-name', 'db'), ('app.audit.table.column-namespace', 'team-a'),
-            ('app.audit.table.column-outcome', 'denied · 403'), ('app.audit.drawer.field-status', '403')])
+            ('app.audit.table.column-outcome', 'denied · 403')])
     keyed = lambda o: [(f['labelKey'], f.get('valueKey'), f.get('valueParams')) for f in o['facts'] if f['labelKey'].rsplit('-', 1)[-1] in ('action', 'resource', 'outcome')]
     out = drawer(c, dict(row, recResourceBase='repos · github.krateo.io', recResourceServer='api.github.com'), ADMIN)
     expect(p, 'the drawer says its action, outcome and the "on" by key, with params',
@@ -1203,12 +1203,12 @@ def check_record_drawer(c):
     expect(p, 'Open trace and Copy record sit in one horizontal row', (acts['items'], acts.get('vertical', False)), ([{'resourceRefId': 'audit-record-open-trace'}, {'resourceRefId': 'audit-record-copy'}], False))
     withg = drawer(c, dict(row, recGroup='github.krateo.io'), ADMIN)
     expect(p, 'the API group is a fact when the record has one', [f['value'] for f in withg['facts'] if f['labelKey'] == 'app.audit.drawer.field-group'], ['github.krateo.io'])
-    PAM = ['app.audit.drawer.field-method', 'app.audit.drawer.field-status', 'app.audit.drawer.field-grant', 'app.audit.drawer.field-approver']
+    PAM = ['app.audit.drawer.field-method', 'app.audit.drawer.field-grant', 'app.audit.drawer.field-approver']
     pamf = lambda o: [(f['labelKey'], f['value']) for f in drawer(c, o, ADMIN)['facts'] if f['labelKey'] in PAM]
-    expect(p, 'method, status, grant and approver are facts when the record carries them, in order, after Outcome',
+    expect(p, 'method, grant and approver are facts when the record carries them, in order, after Outcome',
            pamf(dict(row, recCode='200', recMethod='POST', recGrant='g-1', recApprover='ana')),
-           [(PAM[0], 'POST'), (PAM[1], '200'), (PAM[2], 'g-1'), (PAM[3], 'ana')])
-    expect(p, 'the four PAM facts are absent when empty', pamf(dict(row, recCode='', recMethod='', recGrant='', recApprover='')), [])
+           [(PAM[0], 'POST'), (PAM[1], 'g-1'), (PAM[2], 'ana')])
+    expect(p, 'the three PAM facts are absent when empty', pamf(dict(row, recCode='', recMethod='', recGrant='', recApprover='')), [])
     keys = [f['labelKey'] for f in drawer(c, dict(row, recCode='200', recMethod='POST', recGrant='g', recApprover='a'), ADMIN)['facts']]
     expect(p, 'they follow Outcome', keys[keys.index('app.audit.table.column-outcome') + 1:], PAM)
     expect(p, 'Copy record: the facts, a line each', drawer(c, row, ADMIN)['copyText'].split('\n')[:3],
