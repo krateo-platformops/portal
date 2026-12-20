@@ -33,7 +33,7 @@ spec:
     stringSchema: '{"type":"object","required":["body"],"properties":{"body":{"type":"string","title":"Your reply","titleKey":"app.service-desk.request-reply.body-label","minLength":1}}}'
     textareas:
       - name: body
-        rows: 6
+        rows: 12
     buttonConfig:
       primary:
         label: Send reply

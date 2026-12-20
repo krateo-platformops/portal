@@ -1000,6 +1000,7 @@ def check_request_page(chart):
     expect(f, 'reply: name and reference carry nothing of the person (no username, no digest): only the request, its number and the millisecond',
            (bool(re.fullmatch(r'zr-p-reply-\d{13}', fb['metadata']['name'])), bool(re.fullmatch(r'rp-4821-\d{13}', fb['spec']['reference']))), (True, True))
     expect(f, 'reply: no identityContext (nothing of the person is read)', rf.get('identityContext'), None)
+    expect(f, 'reply: a 12-row textarea (the drawer is viewport-high; rows is the Form\'s only height knob, max 50)', rf['widgetData']['textareas'], [{'name': 'body', 'rows': 12}])
     _act = rf['widgetData']['actions']['rest'][0]
     _cases = {c['status']: c for c in _act['errorMessageCases']}
     expect(f, 'reply: 409 and 403 are keyed cases (the engine adds the keep-and-retry sentence)', (_cases['409']['key'], _cases['409']['fallback'], _cases['403']['key'], _act['errorMessageKey']), ('app.service-desk.request-reply.conflict', 'Another reply was sent at the same moment.', 'app.service-desk.request-reply.error-forbidden', 'app.service-desk.request-reply.error-failed'))
