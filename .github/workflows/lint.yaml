@@ -262,12 +262,15 @@ jobs:
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
   # adminGroupReadAccess: the platform owner decided 2026-12-14 (reversing 2026-12-11) that admins read everything the cluster
-  # serves EXCEPT credentials (core Secrets and the credential groups in the values deny-list). RBAC has no deny rule, so a
-  # Kyverno ClusterPolicy computes the role's rules from API discovery. scripts/test-admins-read.py checks the render (the role
-  # is seeded without rules, the policy writes only get/list/watch, its discovery queries drop secrets, subresources and every
-  # denied group over a fixture, it fires on CRD and APIService events, Kyverno's grant is scoped to that one role, the binding
-  # targets only the group `admins`) and then proves its own checks fail on 36 mutations. The WRITE role stays
-  # least-privilege and generated (scripts/test-admins-write.py).
+  # serves EXCEPT credentials (core Secrets and the credential groups in the values deny-list), and 2026-12-20 that the role is
+  # AGGREGATED (the Kyverno policy that rebuilt one ClusterRole on every CRD event starved Kyverno's background queue). RBAC has no
+  # deny rule, so the role is the union of small ones: a static core role, plus one ClusterRole per APIService that a Kyverno
+  # GeneratingPolicy creates (CREATE only), and the aggregationRule's selector leaves out the denied groups' hashed labels.
+  # scripts/test-admins-read.py checks the render (aggregated role without rules, the deny selector, the static role, the
+  # policy's trigger/synchronize/template, Kyverno's grants, the binding to the group `admins` only), simulates the cluster over the
+  # render (a denied group, also one with a name longer than a label value, and secrets are never readable; a new group is; a removed
+  # APIService's role is gone) and then proves its own checks fail on 41 mutations. The WRITE role stays least-privilege and
+  # generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
     steps:
@@ -284,7 +287,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: The admins read role is computed read-only and never reaches credentials; the write role covers every admin write and grants nothing else
+      - name: The admins read role is aggregated read-only and never reaches credentials; the write role covers every admin write and grants nothing else
         run: |
           set -euo pipefail
           python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath

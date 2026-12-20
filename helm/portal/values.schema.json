@@ -17,12 +17,12 @@
       "type": "object"
     },
     "adminGroupReadAccess": {
-      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole is seeded empty and its rules are COMPUTED by a Kyverno ClusterPolicy from API discovery (every served API group and every core resource, minus adminReadDenyGroups and adminReadDenyCoreResources) and kept current as CRDs change (a new aggregated API group stays unreadable until the next CRD event), so Kyverno (kyverno.io/v1) must be installed. A credential written inline into any CR's spec or status stays readable. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
+      "description": "Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole `<release>-admins-read` is AGGREGATED (Kubernetes' own aggregation, no rules of its own): it collects every ClusterRole labelled portal.krateo.io/aggregate-to-admins-read=<release> except those of the groups in adminReadDenyGroups. One static role holds the core resources minus adminReadDenyCoreResources and apiregistration.k8s.io; a Kyverno GeneratingPolicy (policies.kyverno.io/v1) creates one read ClusterRole per APIService (every built-in group, CRD group and aggregated API; CREATE only, so CRD updates trigger nothing; the role goes with its APIService), so a new group is readable as soon as it is served. REQUIRES the Kyverno release to stop filtering APIService: config.resourceFiltersExclude: ['[APIService,*,*]', '[APIService/?*,*,*]'] (under `kyverno:` for the krateo wrapper chart), else no per-group role is generated. A credential written inline into any CR's spec or status stays readable; the generated roles grant every resource of the group (subresources included). No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts \"could not be read\", compositions \"0 of 0\", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.",
       "title": "adminGroupReadAccess",
       "type": "boolean"
     },
     "adminReadDenyGroups": {
-      "description": "API groups whose resources `admins` never read through adminGroupReadAccess (credential material: generators, identity-provider and authn configuration). Secret REFERENCES (external-secrets.io ExternalSecret, SecretStore) are not credentials and stay readable. Required, non-empty, when adminGroupReadAccess is on. No schema default on purpose.",
+      "description": "API groups whose resources `admins` never read through adminGroupReadAccess (credential material: generators, identity-provider and authn configuration). Enforced in the aggregated role's selector (a label NotIn the first 32 hex characters of sha256 of each group name, so a name longer than a label value's 63 characters is excluded all the same): a changed list takes effect with the next helm upgrade, with nothing to clean up. Secret REFERENCES (external-secrets.io ExternalSecret, SecretStore) are not credentials and stay readable. Required, non-empty, when adminGroupReadAccess is on. No schema default on purpose.",
       "items": {
         "type": "string"
       },
@@ -30,7 +30,7 @@
       "type": "array"
     },
     "adminReadDenyCoreResources": {
-      "description": "Core-group (\"\") resources `admins` never read through adminGroupReadAccess. Must include `secrets`. Required when adminGroupReadAccess is on. No schema default on purpose.",
+      "description": "Core-group (\"\") resources `admins` never read through adminGroupReadAccess; removed from the static core role. Must include `secrets`. Required when adminGroupReadAccess is on. No schema default on purpose.",
       "items": {
         "type": "string"
       },

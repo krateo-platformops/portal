@@ -1,47 +1,88 @@
 {{- if .Values.adminGroupReadAccess }}
 {{- $denyGroups := .Values.adminReadDenyGroups }}
 {{- $denyCore := .Values.adminReadDenyCoreResources }}
-{{- if not $denyGroups }}{{ fail "adminGroupReadAccess needs adminReadDenyGroups (a non-empty list): the admins read role is computed as everything the cluster serves minus this list" }}{{ end }}
+{{- if not $denyGroups }}{{ fail "adminGroupReadAccess needs adminReadDenyGroups (a non-empty list): the admins read role is everything the cluster serves minus this list" }}{{ end }}
 {{- if not (has "secrets" ($denyCore | default list)) }}{{ fail "adminReadDenyCoreResources must list `secrets`: admins never read core Secrets" }}{{ end }}
 {{- $role := printf "%s-admins-read" .Release.Name }}
+{{- $aggLabel := "portal.krateo.io/aggregate-to-admins-read" }}
+{{- $groupLabel := "portal.krateo.io/admins-read-group" }}
+{{- /* Every core-group resource a supported Kubernetes serves with get or list (no subresource, no create-only `bindings`).
+       scripts/test-admins-read.py --cluster <kubeconfig> compares this list with `kubectl api-resources --api-group=''`. */}}
+{{- $core := list "componentstatuses" "configmaps" "endpoints" "events" "limitranges" "namespaces" "nodes" "persistentvolumeclaims" "persistentvolumes" "pods" "podtemplates" "replicationcontrollers" "resourcequotas" "secrets" "serviceaccounts" "services" }}
+{{- $coreRead := list }}
+{{- range $core }}{{ if not (has . $denyCore) }}{{ $coreRead = append $coreRead . }}{{ end }}{{ end }}
 {{/* READ-ONLY access for the `admins` group to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin.
-     Decided 2026-12-14 (reverses 2026-12-11, which let admins read Secrets): admins read every resource of every API
-     group the cluster serves, minus the deny-list in values (adminReadDenyCoreResources, adminReadDenyGroups).
-     RBAC has no deny rule, so the rules cannot be written by hand: they are COMPUTED from API discovery by the Kyverno
-     ClusterPolicy below and kept current as CRDs come and go (no roll, no polling). The role itself is seeded here
-     WITHOUT a `rules` key and the policy owns that key: helm's three-way merge leaves a field that neither the old nor
-     the new manifest sets, so a `helm upgrade` never resets what the policy computed.
-     What the policy writes, and nothing else: get/list/watch; core group = the /api/v1 resources minus subresources and
-     minus adminReadDenyCoreResources; every other group /apis lists minus adminReadDenyGroups = one rule per SERVED VERSION
-     of the group, with the top-level resources /apis/<group>/<version> lists (a foreach step with one apiCall per version),
-     so no subresource (a VM console, pods/exec) is granted. Every served version, never only the preferred one: the kinds
-     of one group need not share a version (each blueprint has its own in composition.krateo.io), and a version that
-     discovery does not prefer is the only place such a kind is listed. RBAC ignores the version, so a kind served at two
-     versions is in two rules, which grants nothing more. No write verb, no nonResourceURLs (discovery is open to every authenticated
-     user already).
-     Kyverno's background controller needs three grants, in the ClusterRole below (aggregated into its own role): read
-     CRDs (the trigger) and ClusterRoles (to find its target), and on THIS ClusterRole only get/update/patch/escalate. `escalate`, scoped by
-     resourceNames to this one role, is the narrowest way to let it write a role that grants more than it holds itself.
-     CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must first list both roles in its `exceptions`,
-     `ClusterRole//<release>-admins-read/<release>` and `ClusterRole//<release>-admins-read-kyverno/<release>` (the second carries
-     `escalate`, which that policy refuses). When core-provider grants the composition controller's RBAC itself, the exceptions are
-     not enough until krateo-platformops/core-provider#942 is fixed.
-     LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline
-     credentials" fixes that). The role is refreshed when a CustomResourceDefinition is created or updated and when this policy changes,
-     NOT on APIService events (Kyverno's default resourceFilters exclude APIService, platform-wide): a NEW aggregated
-     API group stays unreadable until the next CRD event, never over-granted. Kyverno must be installed (CRDs kyverno.io/v1).
-     `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
-     admins sign in through an identity provider runs with it off, and then the group holds only the
-     page-namespace reads of each page chart: the data reads the pages make would come back forbidden, and a
-     userAccessFilter stage, which narrows by what the caller may read, would come back empty ("0 of 0").
-     scripts/test-admins-read.py enforces the rule in CI: the role is seeded with no rules, the policy computes only
-     read verbs, never core secrets or a denied group, no all-groups-all-resources wildcard, the Kyverno grant is scoped to this one role, and the
-     binding targets only the group `admins` (the same literal rbac.admin-rbac.yaml and rbac.admins-write.yaml bind).
-     Independent of enableAdminUser: with both on, cluster-admin already covers this. */}}
+     Decided 2026-12-14 (reverses 2026-12-11, which let admins read Secrets), rebuilt 2026-12-20 as an AGGREGATED role:
+     admins read every resource of every API group the cluster serves, minus the deny-lists in values
+     (adminReadDenyCoreResources, adminReadDenyGroups). RBAC has no deny rule, so the role is the UNION of small roles and
+     the deny-list is applied by NOT selecting some of them:
+       1. `{{ $role }}` is a ClusterRole with an aggregationRule and NO rules: Kubernetes' own aggregation controller fills
+          its rules from every ClusterRole labelled {{ $aggLabel }}={{ .Release.Name }} whose {{ $groupLabel }} label is NOT one of the denied
+          groups' hashes. The selector is rendered from adminReadDenyGroups, so a changed deny-list takes effect with the
+          next helm upgrade, with nothing to clean up.
+       2. `{{ $role }}-core`: one static role, the core resources listed above minus adminReadDenyCoreResources (secrets), and
+          apiregistration.k8s.io (the aggregator serves it itself: it has no APIService object).
+       3. A Kyverno GeneratingPolicy creates one ClusterRole per APIService object (apiGroups [spec.group], resources ["*"],
+          get/list/watch). APIService objects exist for every built-in group, every CRD group (the apiserver registers one
+          per group version) and every aggregated API. It matches CREATE only, never UPDATE, so the no-op CRD re-applies a
+          composition controller does all day trigger nothing; synchronize removes the role when its APIService goes.
+     The group label value is the first 32 hex characters of sha256(group): a label value is limited to 63 characters and a
+     group name is not, so the group's own name cannot be the value. The hash has one length for every group; the selector
+     lists the hashes of the denied groups ({{ $groupLabel }} NotIn [...], computed by Helm's sha256sum, the policy computes
+     the same with CEL hash.sha256), so a denied group is excluded whatever the length of its name. The group's name is kept in
+     the annotation {{ $groupLabel }} for humans.
+     PREREQUISITE: Kyverno ignores APIService by default (config.resourceFilters has `[APIService,*,*]` and `[APIService/?*,*,*]`),
+     and a filtered kind never reaches any policy. The Kyverno release must carry config.resourceFiltersExclude:
+     ['[APIService,*,*]', '[APIService/?*,*,*]'] (for the krateo wrapper chart: under its `kyverno:` key), or no per-group
+     role is ever generated and `admins` read only the core group.
+     Kyverno's controllers need, in the ClusterRoles below (aggregated into theirs): read APIServices (the trigger); the
+     background controller also create, update, patch, delete, get, list, watch and `escalate` on clusterroles: creating a
+     role that grants a read requires holding that read or `escalate`, and the groups are not known in advance, so
+     resourceNames cannot narrow it. A Kyverno that can write ClusterRoles can already be steered by whoever writes its policies.
+     CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must list `ClusterRole//<release>-admins-read-kyverno/<release>`
+     in its `exceptions` (it carries `escalate`, which that policy refuses).
+     LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline credentials"
+     fixes that). `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
+     admins sign in through an identity provider runs with it off, and then the group holds only the page-namespace reads of
+     each page chart: the data reads the pages make would come back forbidden, and a userAccessFilter stage would come back
+     empty ("0 of 0"). Independent of enableAdminUser: with both on, cluster-admin already covers this.
+     scripts/test-admins-read.py enforces the rule in CI. */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: {{ $role }}
+aggregationRule:
+  clusterRoleSelectors:
+    - matchExpressions:
+        - key: {{ $aggLabel }}
+          operator: In
+          values: [{{ .Release.Name | quote }}]
+        - key: {{ $groupLabel }}
+          operator: NotIn
+          values:
+{{- range $denyGroups }}
+            - {{ . | sha256sum | trunc 32 | quote }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $role }}-core
+  labels:
+    {{ $aggLabel }}: {{ .Release.Name | quote }}
+rules:
+  - apiGroups: [""]
+    resources:
+{{- range $coreRead }}
+      - {{ . }}
+{{- end }}
+    verbs: [get, list, watch]
+{{- /* apiregistration.k8s.io is served by the aggregator itself and has no APIService object, so no generated role covers it. */}}
+{{- if not (has "apiregistration.k8s.io" $denyGroups) }}
+  - apiGroups: [apiregistration.k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -58,7 +99,7 @@ roleRef:
   name: {{ $role }}
   apiGroup: rbac.authorization.k8s.io
 ---
-# Kyverno's background controller: read the triggers, write ONLY this role (aggregated into kyverno:background-controller).
+# Kyverno's background controller: read the APIService trigger, write the generated ClusterRoles (aggregated into kyverno:background-controller).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -66,89 +107,69 @@ metadata:
   labels:
     rbac.kyverno.io/aggregate-to-background-controller: "true"
 rules:
-  - apiGroups: [apiextensions.k8s.io]
-    resources: [customresourcedefinitions]
-    verbs: [get, list, watch]
-  # Kyverno LISTS the kind to resolve its mutate target, and a list cannot be narrowed by resourceNames: read of
-  # ClusterRoles only (what `admins` already read through the role this policy computes), the WRITE below is one role.
-  - apiGroups: [rbac.authorization.k8s.io]
-    resources: [clusterroles]
+  - apiGroups: [apiregistration.k8s.io]
+    resources: [apiservices]
     verbs: [get, list, watch]
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [clusterroles]
-    resourceNames: [{{ $role }}]
-    verbs: [get, update, patch, escalate]
+    verbs: [get, list, watch, create, update, patch, delete, escalate]
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# The admission and reports controllers only READ the trigger kind (the policy is not Ready without it).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $role }}-kyverno-read
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: [apiregistration.k8s.io]
+    resources: [apiservices]
+    verbs: [get, list, watch]
+---
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
 metadata:
   name: {{ $role }}
   annotations:
-    policies.kyverno.io/title: Admins read everything but credentials
+    policies.kyverno.io/title: Admins read, one ClusterRole per API group
     policies.kyverno.io/description: >-
-      Computes the rules of ClusterRole {{ $role }} from API discovery (/api/v1 and /apis) minus the credential deny-list,
-      whenever a CustomResourceDefinition is created or updated, and when this policy changes.
+      Generates, for every APIService, a read-only ClusterRole on its group, labelled so that ClusterRole {{ $role }}
+      aggregates it unless the group is in adminReadDenyGroups. Matches CREATE only. The role goes with its APIService.
 spec:
-  # A Kyverno outage must never block a CRD write.
-  failurePolicy: Ignore
-  webhookTimeoutSeconds: 10
-  rules:
-    - name: admins-read-rules
-      match:
-        any:
-          # No `operations`: Kyverno's re-run on a policy change evaluates the match with no operation, and a match that
-          # names operations would not fire then. The default (create and update) is what a new group needs; a deleted
-          # CRD's group stays listed until the next CRD event (a role naming a group nobody serves grants nothing).
-          - resources:
-              kinds: [CustomResourceDefinition]
-      context:
-        # core group: names of the /api/v1 resources, no subresource (`pods/exec`), nothing in the deny-list, readable.
-        - name: coreResources
-          apiCall:
-            urlPath: /api/v1
-            jmesPath: |-
-              resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list')) && !contains(`{{ $denyCore | toJson }}`, name)].name | sort(@)
-        # every version of every other group the cluster serves, minus the deny-list: [{groupVersion: "<group>/<version>"}].
-        - name: servedGroupVersions
-          apiCall:
-            urlPath: /apis
-            jmesPath: |-
-              groups[?!contains(`{{ $denyGroups | toJson }}`, name)].versions[].{groupVersion: groupVersion} | sort_by(@, &groupVersion)
-      mutate:
-        mutateExistingOnPolicyUpdate: true
-        targets:
-          - apiVersion: rbac.authorization.k8s.io/v1
-            kind: ClusterRole
-            name: {{ $role }}
-        # One update of the role: the first step REPLACES the rules with the core rule, each later step appends one group version.
-        foreach:
-          - list: "`[1]`"
-            patchesJson6902: |-
-              - op: add
-                path: /rules
-                value:
-                  - apiGroups: [""]
-                    resources: {{ "{{" }} coreResources {{ "}}" }}
-                    verbs: [get, list, watch]
-          - list: servedGroupVersions
-            context:
-              # that group version's resources: top-level only (no subresource, so no `pods/exec`-like get), readable.
-              - name: groupResources
-                apiCall:
-                  urlPath: "/apis/{{ "{{" }} element.groupVersion {{ "}}" }}"
-                  jmesPath: |-
-                    resources[?!contains(name, '/') && (contains(verbs, 'get') || contains(verbs, 'list'))].name | sort(@)
-                  default: []
-            preconditions:
-              all:
-                - key: "{{ "{{" }} length(groupResources) {{ "}}" }}"
-                  operator: GreaterThan
-                  value: 0
-            patchesJson6902: |-
-              - op: add
-                path: /rules/-
-                value:
-                  apiGroups: ["{{ "{{" }} split(element.groupVersion, '/')[0] {{ "}}" }}"]
-                  resources: {{ "{{" }} groupResources {{ "}}" }}
-                  verbs: [get, list, watch]
+  evaluation:
+    synchronize:
+      enabled: true
+    generateExisting:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apiregistration.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [apiservices]
+  matchConditions:
+    # The core group's APIService (v1.) has no spec.group at all: the static `{{ $role }}-core` covers it.
+    - name: has-group
+      expression: has(object.spec.group) && object.spec.group != ""
+  variables:
+    - name: groupHash
+      expression: hash.sha256(object.spec.group).substring(0, 32)
+  generate:
+    - template:
+        interpolate: cel
+        value: |
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: {{ $role }}-api-((object.metadata.name))
+            labels:
+              {{ $aggLabel }}: {{ .Release.Name | quote }}
+              {{ $groupLabel }}: ((variables.groupHash))
+            annotations:
+              {{ $groupLabel }}: ((object.spec.group))
+          rules:
+            - apiGroups: [((object.spec.group))]
+              resources: ["*"]
+              verbs: [get, list, watch]
 {{- end }}
