@@ -1,0 +1,59 @@
+# VENDORED, byte-exact from github.com/krateo-platformops/audit v0.22.0, schema/v1.yaml, the `populations` section (lines 625-679):
+# the instrumentation scopes that write audit records. scripts/test-audit-page.py (check_scopes_follow_the_library) fails when a
+# scope listed here is neither in the audit page's population (audit.scopes) nor in the chart's explicit exclusions
+# (audit.scopes.excluded in helm/audit-page/templates/_audit.tpl). To bump: copy the section of the new tag, then decide each new scope.
+populations:
+  - scope: github.com/krateo-platformops/snowplow/audit
+    writer: request
+    who: snowplow (H, and T for an agent going through /call)
+  - scope: github.com/krateo-platformops/authn/audit
+    writer: request
+    who: authn's login and /delegate records
+  - scope: github.com/krateo-platformops/authn/audit/controller
+    writer: controller
+    who: authn's background credential writes (certificate renewal, the step-up Secret sweep, the startup identity backfill)
+  - scope: github.com/krateo-platformops/observability/gateway-audit
+    writer: gateway
+    who: the collector's gateway-audit projection
+  - scope: github.com/krateo-platformops/access-review/audit
+    writer: controller
+    who: access-review
+  - scope: github.com/krateo-platformops/identity-lifecycle/audit
+    writer: controller
+    who: identity-lifecycle
+  - scope: github.com/krateo-platformops/audit
+    writer: controller
+    who: >-
+      access-review and identity-lifecycle before each moved to its own scope
+      (split by ServiceName); kept for their historical rows
+  - scope: rest-dynamic-controller/audit
+    writer: controller
+    historical: true
+    who: rest-dynamic-controller
+    note: >-
+      rest-dynamic-controller's bare scope, with no module path, is a
+      historical exception, kept so its rows stay selectable. Every new scope
+      is the emitting module's path plus /audit
+      (github.com/krateo-platformops/<module>/audit).
+  - scope: github.com/krateo-platformops/composition-dynamic-controller/audit
+    writer: controller
+    who: >-
+      the composition-dynamic-controller's helm writes to a Composition's
+      children (one record per child installed, upgraded, pruned or kept)
+    note: >-
+      The composition-dynamic-controller runs one Deployment per
+      CompositionDefinition version, each with its own ServiceName, and every
+      one emits on this scope: select its rows by scope, not by ServiceName.
+  - scope: github.com/krateo-platformops/core-provider/audit
+    writer: controller
+    who: >-
+      core-provider's *.krateo.io spec writes (authn mapping, spoke mirror
+      Compositions, hub delete) and its RBAC and credential-Secret writes
+  # v0.19.0.
+  - scope: github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
+    writer: pam
+    who: pam-hop
+  # v0.14.0 (oasgen-provider#543).
+  - scope: github.com/krateo-platformops/oasgen-provider/audit
+    writer: controller
+    who: oasgen-provider's RBAC (rbac.apply, rbac.delete) and admission-policy (admissionpolicy.apply) writes

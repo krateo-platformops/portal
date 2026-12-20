@@ -144,6 +144,19 @@ github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
 'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}', '{{ include "audit.scope.pam" . }}'
 {{- end }}
 
+{{/* THE LIBRARY'S SCOPES THIS PAGE DELIBERATELY DOES NOT READ, each with its reason. Nothing renders this define: the check in
+     scripts/test-audit-page.py reads it, and fails when a scope of the audit library's `populations` (vendored in
+     scripts/fixtures/audit-populations.v0.22.0.yaml) is in neither audit.scopes nor here, so a new library scope is decided, never missed.
+     One `scope | reason` per line. */}}
+{{- define "audit.scopes.excluded" -}}
+github.com/krateo-platformops/authn/audit/controller | authn's background credential writes (renewal, step-up Secret sweep, startup backfill): system bookkeeping, not a person's action
+github.com/krateo-platformops/observability/gateway-audit | the collector's gateway-audit projection, a different record shape (gateway writer), not read by this page yet
+github.com/krateo-platformops/composition-dynamic-controller/audit | UNDECIDED: composition helm writes, not shown by this page today; decide before adding
+github.com/krateo-platformops/audit | UNDECIDED: the historical rows of access-review and identity-lifecycle, written before each had its own scope; not read today, so those old rows are not shown; decide before adding
+github.com/krateo-platformops/core-provider/audit | UNDECIDED: core-provider's spec, RBAC and credential-Secret writes, not shown by this page today; decide before adding
+github.com/krateo-platformops/oasgen-provider/audit | UNDECIDED: oasgen-provider's RBAC and admission-policy writes, not shown by this page today; decide before adding
+{{- end }}
+
 {{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
 {{- define "audit.sql.population" -}}
 {{- include "audit.enc" (printf "ScopeName IN (%s) AND Timestamp > now() - INTERVAL " (include "audit.scopes" .)) -}}

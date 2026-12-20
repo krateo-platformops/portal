@@ -974,6 +974,15 @@ def check_pam_scopes(c):
            ([('app.audit.drawer.field-grant', 'g-7'), ('app.audit.drawer.field-incomplete', 'content_hash')],
             'app.audit.drawer.reason-denial-subresource-not-allowed',
             'The exec subresource is not allowed through the privileged-access proxy.', {'subresource': 'exec'}))
+    # PRIVACY: a record with NO namespace (another person's login, a Grant exchange, a hop stream) is read only by a caller who may
+    # list every namespace; the namespace predicate `k8s.namespace.name IN (<the caller's>)` never matches an empty namespace.
+    login = raw(AUTHN, 18 * 60 * 1000, {'user.name': 'other', 'krateo.action': 'login', 'http.request.method': 'POST', 'krateo.audit.outcome': 'success'})
+    nsless = [ex, login, raw(PAM_HOP, 17 * 60 * 1000, {'user.name': 'krateo:pam:user:other', 'krateo.action': 'pam.request', 'krateo.audit.outcome': 'success',
+                                                      'krateo.audit.object_ref.resource': 'nodes'})]
+    seen = lambda who, broken=(): sorted(r['action'] for r in records_all(c, {}, who, FakeClickHouse(rows=AUDIT + nsless), broken)[1]['rows'] if r['scope'] in (AUTHN, PAM_HOP))
+    expect(p, 'the admin reads the namespace-less rows', seen(ADMIN), ['grant.exchange', 'login', 'pam.request'])
+    expect(p, 'a namespace-scoped caller reads none of them', (seen(TEAM_A), seen(TEAM_AB)), ([], []))
+    expect(p, 'an admin whose all-namespaces stage fails is narrowed to namespaces, so reads none either', seen(ADMIN, broken=('allNamespaces',)), [])
     NEW = ['grant_not_found', 'grant_expired', 'grant_revoked', 'grant_not_active', 'grant_not_approved', 'requester_mismatch',
            'credential_grant_mismatch', 'audience_missing', 'subject_invalid', 'grant_claim_invalid', 'credential_invalid',
            'credential_mismatch', 'delegation_refused', 'path_not_canonical', 'protocol_not_allowed', 'subresource_not_allowed',
@@ -983,6 +992,39 @@ def check_pam_scopes(c):
     expect(p, 'each new denial reason renders its own key and a sentence',
            [(drawer(c, dict(row, recDenial=d), ADMIN)['reason']['key'], bool(drawer(c, dict(row, recDenial=d), ADMIN)['reason']['text'])) for d in NEW],
            [('app.audit.drawer.reason-denial-' + d.replace('_', '-'), True) for d in NEW])
+    return p
+
+
+def undecided_scopes(population, excluded, vendored):
+    return sorted(set(vendored) - set(population) - set(excluded))
+
+
+def check_scopes_follow_the_library(c):
+    """Every scope of the audit library's populations (v0.22.0, vendored) is in the page's population or in the chart's
+    exclusions; the control: drop one from either and the check names it."""
+    import re
+    p = []
+    here = os.path.dirname(os.path.abspath(__file__))
+    vend = open(os.path.join(here, 'fixtures', 'audit-populations.v0.22.0.yaml')).read()
+    vend = vend.split('populations:', 1)[1].split('legacy_controls:', 1)[0]
+    vendored = re.findall(r'^\s*- scope: (\S+)', vend, re.M)
+    tpl = open(os.path.join(here, '..', 'helm', 'audit-page', 'templates', '_audit.tpl')).read()
+    block = tpl.split('{{- define "audit.scopes.excluded" -}}', 1)[1].split('{{- end }}', 1)[0]
+    excl = {}
+    for line in block.strip().splitlines():
+        scope, _, reason = line.partition(' | ')
+        excl[scope.strip()] = reason.strip()
+    expect(p, 'every exclusion states its reason', sorted(k for k, v in excl.items() if not v), [])
+    reqs, _, _ = records(c, {}, ADMIN)
+    sql = sql_of(reqs[0][1])
+    population = re.findall(r"'([^']+)'", re.search(r'ScopeName IN \(([^)]*)\)', sql).group(1))
+    expect(p, 'the page reads no scope the library does not list, but the spelling demo writes', sorted(set(population) - set(vendored)), [RDC_FULL])
+    expect(p, 'every library scope is read or excluded with a reason', undecided_scopes(population, excl, vendored), [])
+    expect(p, 'an excluded scope is not also read', sorted(set(population) & set(excl)), [])
+    gone = AUTHN
+    expect(p, 'CONTROL: dropping a read scope is caught', undecided_scopes([x for x in population if x != gone], excl, vendored), [gone])
+    gone = 'github.com/krateo-platformops/core-provider/audit'
+    expect(p, 'CONTROL: dropping an exclusion is caught', undecided_scopes(population, {k: v for k, v in excl.items() if k != gone}, vendored), [gone])
     return p
 
 
@@ -2258,6 +2300,7 @@ def main():
         ('access-review: revocations, a cluster-scoped one has no namespace by design, readable',
          lambda: check_access_review_scope(c)),
         ('authn grant.exchange and the PAM hop are in the population; every new denial reason has its key', lambda: check_pam_scopes(c)),
+        ('every scope of the audit library is read here or excluded with a reason', lambda: check_scopes_follow_the_library(c)),
         ('rest-dynamic-controller: both scope spellings are read, and exempt from the user.name rule',
          lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
