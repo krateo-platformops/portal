@@ -384,6 +384,10 @@ def main():
 
     # THE SPLIT (snowplow #1861): composition-detail reads only the Kubernetes apiserver, so snowplow can store it and refresh it by watch; the catalog (a ConfigMap
     # and the live index through an endpointRef) is read by composition-detail-catalog, and only the widgets that show catalog-derived data read that one.
+    check('split: composition-detail has no external stage (an endpointRef) and no non-GET stage (an access stage, answered from RBAC, is allowed)', ([s['name'] for s in ra['api'] if s.get('endpointRef')], [(s['name'], s.get('verb')) for s in ra['api'] if 'access' not in s and (s.get('verb') or 'GET').upper() != 'GET']), ([], []))
+    _by = lambda r: {s['name']: s for s in r['api']}  # noqa: E731
+    _shared = ('crds', 'targets', 'cds', 'namedkind', 'found', 'mayMarketplace')
+    check('split: the discovery steps composition-detail-catalog copies are identical to composition-detail\'s (they cannot drift)', [n for n in _shared if _by(ra).get(n) is None or _by(ra).get(n) != _by(cra['spec']).get(n)], [])
     check('split: composition-detail has no endpointRef step and no catalog step', [s['name'] for s in ra['api'] if s.get('endpointRef') or s['name'] in ('catalog', 'catalogLive') or 'catalog' in (s.get('path') or '')], [])
     check('split: every composition-detail step is an apiserver path or an access stage', [s['name'] for s in ra['api'] if 'access' not in s and not (s.get('path') or '').startswith(('/api/', '/apis/', '${ "/api'))], [])
     check('split: composition-detail\'s filter names no catalog output (withLive, catalogLive, .catalog, entry description/certified, creates)', [w for w in ('withLive', 'catalogLive', '.catalog', '$entry', 'krateo.io/creates', 'certified') if w in program], [])
