@@ -27,23 +27,20 @@ spec:
       continueOnError: true
       errorKey: alertError
     {{/* TENANT MODE (fails closed): this reads the telemetry store under the platform's credential, so it runs only for a caller who
-         may create alerts in the alert's namespace (SelfSubjectAccessReview as the caller; never a group name). The page does not
+         may create alerts in the alert's namespace (an `access` stage: the caller's own RBAC, never a group name). The page does not
          draw this card for anyone else, and the rbac.page-readers.yaml Roles do not let a reader-only group /call it; this is the
          third lock, for a caller who reaches it anyway. */}}
     - name: mayCreate
       dependsOn:
         name: alert
         iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayCreateError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "create", namespace: .namespace}}} | tojson }'
-      filter: >
-        {allowed: (.mayCreate.status.allowed == true)}
+      access:
+        verb: create
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
     - name: series
       dependsOn:
         name: mayCreate

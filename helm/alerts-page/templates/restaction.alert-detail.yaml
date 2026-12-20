@@ -96,16 +96,13 @@ spec:
       dependsOn:
         name: ""
         iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayCreateError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "create", namespace: .namespace}}} | tojson }'
-      filter: >
-        {allowed: (.mayCreate.status.allowed == true), evaluated: ((.mayCreate.status // null) != null)}
+      access:
+        verb: create
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |

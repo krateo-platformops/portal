@@ -630,7 +630,7 @@ def check_degraded_reads(charts):
     extras = {'name': 'a1', 'namespace': 'team-a'}
     alert = {'metadata': {'name': 'a1', 'namespace': 'team-a'}, 'spec': {'displayName': 'x'}}
     for label, crd in (('CRD read failed', None), ('CRD serves no v1alpha1', {'spec': {'versions': [{'name': 'v2'}]}})):
-        responses = {'alert': alert, 'mayUpdate': {'status': {'allowed': True}}} if crd is None else {'alert': alert, 'crd': crd, 'mayUpdate': {'status': {'allowed': True}}}
+        responses = {'alert': alert, 'mayUpdate': {'allowed': True}} if crd is None else {'alert': alert, 'crd': crd, 'mayUpdate': {'allowed': True}}
         try:
             _, _, out = resolve(ra, extras, responses)
         except RuntimeError as exc:
@@ -1007,7 +1007,7 @@ def check_alert_about_card(charts):
         alert = {'metadata': {'name': 'a1'}, 'spec': {'interval': '5m', 'threshold': 1, 'thresholdType': 'above', **spec},
                  'status': status}
         _, _, out = resolve(ra, {'name': 'a1', 'namespace': 'team-a'},
-                            {'alert': alert, 'incidents': {'items': incidents}, 'reports': EMPTY, 'mayCreate': {'status': {'allowed': True}}})   # a creator (tenant mode: scripts/test-alerts-tenant.py)
+                            {'alert': alert, 'incidents': {'items': incidents}, 'reports': EMPTY, 'mayCreate': {'allowed': True}})   # a creator (tenant mode: scripts/test-alerts-tenant.py)
         metric = (spec.get('metricRef') or {}).get('name')
         # What it watches is a fact of the card (test-alerts-filter), not a line of the description.
         want = '\n\n'.join(x for x in (spec.get('description'), notice) if x)

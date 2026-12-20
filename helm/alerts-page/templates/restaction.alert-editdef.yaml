@@ -51,21 +51,19 @@ spec:
   {{/* LITERAL block (|), NOT folded (>): the filter carries `#` comments; folding joins lines with */}}
   {{/* spaces so a `#` would swallow the jq after it. `|` preserves newlines so comments terminate. */}}
     {{/* TENANT MODE (fails closed): the current spec (`values`) carries spec.where and spec.value, so it is given only to a caller whom the
-         authorizer lets patch this alert (SelfSubjectAccessReview as the caller; never a group name). */}}
+         authorizer lets patch this alert (an `access` stage: the caller's own RBAC, never a group name). */}}
     - name: mayUpdate
       dependsOn:
         name: ""
         iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayUpdateError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayUpdate.status.allowed == true)}
+      access:
+        verb: patch
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
+        name: ${ .name }
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     "v1alpha1" as $ver

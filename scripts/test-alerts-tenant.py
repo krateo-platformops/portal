@@ -47,8 +47,8 @@ WHERE = "ServiceName = 'SECRET-WHERE-MARK'"
 VALUE = 'SECRET-VALUE-MARK'
 MARKS = ('SECRET-WHERE-MARK', 'SECRET-VALUE-MARK')
 EX = {'name': 'a1', 'namespace': 'team-a'}
-CREATE = {'status': {'allowed': True}}
-NO = {'status': {'allowed': False}}
+CREATE = {'allowed': True}
+NO = {'allowed': False}
 
 
 def expect(f, what, got, want):
