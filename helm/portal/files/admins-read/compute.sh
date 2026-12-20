@@ -63,6 +63,7 @@ missing() {
     | .items[]
     | select(any(.status.conditions[]?; .type == "Established" and .status == "True"))
     | select(.metadata.deletionTimestamp == null)
+    | select(any(.spec.versions[]?; .served == true))
     | select(.spec.group as $g | $deny | index($g) | not)
     | .spec.group as $g | .spec.names.plural as $p
     | select([$have[] | select(.g == $g and (.r | index($p)))] | length == 0)
@@ -76,7 +77,6 @@ write() {
   printf '%s' "$cur" | jq --argjson rules "$1" '.rules = $rules | del(.metadata.managedFields) | del(.metadata.annotations["krateo.io/compute-error"])' | kubectl replace -f -
 }
 
-conflicts=0
 while :; do
   before=$(fingerprint)
   cur=$(kubectl get clusterrole "$ROLE" -o json)
@@ -94,8 +94,10 @@ while :; do
     sleep 2
   done
   if ! write "$rules"; then
-    # another writer got there first: its view may be newer than ours, so do not write what we computed; compute again
-    conflicts=$((conflicts + 1)); [ "$conflicts" -lt 10 ] || die "could not write $ROLE"
+    # another writer got there first: its view may be newer than ours, so do not write what we computed; compute again.
+    # NO LIMIT on this, on purpose: a refusal means another writer changed the role, so the writers as a whole always advance, and
+    # a Job that gave up here would leave the role short of what its own event asked for (nothing would start another Job).
+    # The loop ends when a write is accepted; the Job's activeDeadlineSeconds is the only bound.
     echo "write refused (the role changed): again"
     continue
   fi

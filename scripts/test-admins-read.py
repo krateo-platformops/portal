@@ -151,6 +151,12 @@ def behaviour(script=None):
     rc, out, rules, log = run(st)
     if rc != 0:
         f.append('an established CRD of a DENIED group that is not served must not hold the Job')
+    # an established CRD with no served version is never in discovery: it must not hold the Job
+    st = fixture()
+    st['crds'].append(cc.crd('unserved.example.com', 'ghosts', served=False))
+    rc, out, rules, log = run(st)
+    if rc != 0 or want - cc.granted(rules):
+        f.append(f'an established CRD that serves no version must not hold the Job (rc {rc})')
     # 10: a CRD arriving while the Job computes
     st = fixture()
     nxt = fixture()
@@ -175,6 +181,12 @@ def behaviour(script=None):
     rc, out, rules, log = run(st)
     if rc != 0 or want - cc.granted(rules) or log.count('replace-conflict') != 2:
         f.append(f'a refused write (Conflict) must be read again and retried (rc {rc})')
+    # under churn a Job can be refused many times (a Job found with 9 refusals in 53 on kind): it never gives up, a give-up loses its event
+    st = fixture()
+    st['conflicts'] = 25
+    rc, out, rules, log = run(st)
+    if rc != 0 or want - cc.granted(rules) or log.count('replace-conflict') != 25:
+        f.append(f'a Job refused many times in a row must keep reading and writing until it is accepted, never give up (rc {rc})')
     # another writer changes the role between the read and the write: the write is refused, not applied over it
     st = fixture()
     st['interfere'] = 1
@@ -481,6 +493,7 @@ def main():
             'only the first version of each group': edit('.versions[].groupVersion', '.versions[0].groupVersion'),
             'only the preferred version of each group': edit('.versions[].groupVersion', '.preferredVersion.groupVersion'),
             'an API that is down breaks the run': edit("    [ -n \"$res\" ] || res='[]'\n", ''),
+            'a CRD that serves no version is waited for': edit('    | select(any(.spec.versions[]?; .served == true))\n', ''),
             'no wait for a CRD that is not yet served': edit('[ -z "$miss" ] && break', 'break'),
             'a denied CRD that is not served is waited for': edit('select(.spec.group as $g | $deny | index($g) | not)', 'select(true)'),
             'the Job never closes (deletes its Job) before its last look': edit('  kubectl delete job "$JOB" --ignore-not-found --wait=false >/dev/null\n  after', '  after'),
@@ -490,6 +503,7 @@ def main():
             'a good write keeps the error note': edit(' | del(.metadata.annotations["krateo.io/compute-error"])', ''),
             'the Job does not look again after closing': edit('[ "$after" = "$before" ] && { echo "done"; exit 0; }', 'exit 0'),
             'the write has no resourceVersion (a stale writer wins)': edit('| del(.metadata.managedFields)', '| del(.metadata.managedFields, .metadata.resourceVersion)'),
+            'a Job gives up after ten refused writes (the event is lost)': edit('    echo "write refused (the role changed): again"\n', '    conflicts=$((${conflicts:-0} + 1)); [ "$conflicts" -lt 10 ] || die "could not write $ROLE"\n    echo "write refused (the role changed): again"\n'),
             'a refused write ends the Job (the event is lost)': edit('    continue\n  fi', '    exit 1\n  fi'),
             'a deny-list change is not in the last look': edit("  kubectl get configmap \"$DENY_CM\" -n \"$NAMESPACE\" -o jsonpath='{.metadata.resourceVersion}'\n", ''),
             'the deny-lists are read once per Job, not per pass': edit('  DENY_GROUPS=$(kubectl get', '  [ -n "${DENY_GROUPS:-}" ] || DENY_GROUPS=$(kubectl get'),

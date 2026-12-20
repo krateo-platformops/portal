@@ -105,9 +105,9 @@ else:
 '''
 
 
-def crd(group, plural, established=True, kind=None):
+def crd(group, plural, established=True, kind=None, served=True):
     return {'metadata': {'name': f'{plural}.{group}', 'uid': f'uid-{plural}', 'generation': 1},
-            'spec': {'group': group, 'names': {'plural': plural, 'kind': kind or plural}},
+            'spec': {'group': group, 'names': {'plural': plural, 'kind': kind or plural}, 'versions': [{'name': 'v1', 'served': served}]},
             'status': {'conditions': [{'type': 'Established', 'status': 'True' if established else 'False'}]}}
 
 
