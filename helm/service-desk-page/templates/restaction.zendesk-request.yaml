@@ -282,6 +282,8 @@ spec:
         {{/* A reply is written by creating a ZendeskRequestReply with this request's Zendesk number. The controller posts it with the organisation's
              one token, so Zendesk records the organisation's support account as its author, not the person: the form says so. */}}
         canReply: $canReply,
+        {{/* Whether the ZendeskRequestReply kind is served here: the card says "replying happens in Zendesk" under a shown thread when it is not. */}}
+        replyKindServed: $replyServed,
         replyForm: (if $canReply then { name: $n, namespace: $ns, configName: ($v.org.name // ""), configNamespace: ($v.org.namespace // ""), requestId: ($v.id | tonumber? // $v.id) } else null end),
         {{/* The journey: saved here, filed with Zendesk, and where it stands now. Times are written by the portal from the
              object (creation, Zendesk's created_at and updated_at); earlier status changes are not on the object. */}}

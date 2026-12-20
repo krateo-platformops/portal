@@ -144,6 +144,9 @@
         "app.service-desk.replies-unfiled.text"
       ]
     },
+    "Paragraph/request-replies-zendesk-only": {
+      "text": "app.service-desk.replies-zendesk-only.text"
+    },
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
     },

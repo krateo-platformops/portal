@@ -10,6 +10,7 @@
                   available on this installation", never an error card and never an empty thread;
        denied     the person may not read it: said in one sentence;
        failed     the read failed for another reason: said in one sentence.
+     A shown thread (ready/start/loading) whose reply kind is not served here adds one muted line, "Replying happens in Zendesk on this installation" (replyKindServed false).
      A reply is written by the "Reply" button's drawer (request-reply): see there for who Zendesk records as the author. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -44,6 +45,7 @@ spec:
             + (if (.replies.truncated // false) then [ { resourceRefId: "request-replies-more" } ] else [] end)
           elif $s == "start" then [ { resourceRefId: "request-replies-text" }, { resourceRefId: "request-replies-start" } ]
           else [ { resourceRefId: "request-replies-text" } ] end)
+        + (if (.replyKindServed == false) and ($s == "ready" or $s == "start" or $s == "loading") then [ { resourceRefId: "request-replies-zendesk-only" } ] else [] end)
         + (if (.canReply // false) and ($s == "ready" or $s == "start" or $s == "loading") then [ { resourceRefId: "request-reply-open" } ] else [] end) }
   resourcesRefs:
     items:
@@ -56,6 +58,12 @@ spec:
     - id: request-replies-more
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: request-replies-more
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: request-replies-zendesk-only
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-replies-zendesk-only
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
