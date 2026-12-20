@@ -983,6 +983,10 @@ def check_pam_scopes(c):
     expect(p, 'the admin reads the namespace-less rows', seen(ADMIN), ['grant.exchange', 'login', 'pam.request'])
     expect(p, 'a namespace-scoped caller reads none of them', (seen(TEAM_A), seen(TEAM_AB)), ([], []))
     expect(p, 'an admin whose all-namespaces stage fails is narrowed to namespaces, so reads none either', seen(ADMIN, broken=('allNamespaces',)), [])
+    nm = drawer(c, dict(hr, recSubresource=''), ADMIN)['reason']
+    expect(p, 'a refused subresource that is not named has its own key and no parameter',
+           (nm['key'], nm['text'], nm['params']), ('app.audit.drawer.reason-denial-subresource-not-allowed-unnamed',
+            'This subresource is not allowed through the privileged-access proxy.', {}))
     NEW = ['grant_not_found', 'grant_expired', 'grant_revoked', 'grant_not_active', 'grant_not_approved', 'requester_mismatch',
            'credential_grant_mismatch', 'audience_missing', 'subject_invalid', 'grant_claim_invalid', 'credential_invalid',
            'credential_mismatch', 'delegation_refused', 'path_not_canonical', 'protocol_not_allowed', 'subresource_not_allowed',
@@ -991,7 +995,7 @@ def check_pam_scopes(c):
            'recNamespace': 'team-a', 'recOutcome': 'denied'}
     expect(p, 'each new denial reason renders its own key and a sentence',
            [(drawer(c, dict(row, recDenial=d), ADMIN)['reason']['key'], bool(drawer(c, dict(row, recDenial=d), ADMIN)['reason']['text'])) for d in NEW],
-           [('app.audit.drawer.reason-denial-' + d.replace('_', '-'), True) for d in NEW])
+           [('app.audit.drawer.reason-denial-' + d.replace('_', '-') + ('-unnamed' if d == 'subresource_not_allowed' else ''), True) for d in NEW])
     return p
 
 

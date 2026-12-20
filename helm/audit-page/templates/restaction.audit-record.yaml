@@ -60,7 +60,7 @@ spec:
     | (s("recAction") | ascii_downcase) as $act
     | ({ action: $act, resource: (s("recResource") | split(" · ")[0]), namespace: s("recNamespace") }) as $rp
     | (denials[s("recDenial")] as $d
-       | if $d != null then (if s("recDenial") == "subresource_not_allowed" then ((if s("recSubresource") == "" then "(unknown)" else s("recSubresource") end) as $sr | { code: s("recDenial"), key: $d[0], text: ($d[1] | gsub("\\{subresource\\}"; $sr)), params: { subresource: $sr } }) else { code: s("recDenial"), key: $d[0], text: $d[1], params: {} } end)
+       | if $d != null then (if s("recDenial") == "subresource_not_allowed" then (if s("recSubresource") == "" then { code: s("recDenial"), key: ($d[0] + "-unnamed"), text: "This subresource is not allowed through the privileged-access proxy.", params: {} } else (s("recSubresource") as $sr | { code: s("recDenial"), key: $d[0], text: ($d[1] | gsub("\\{subresource\\}"; $sr)), params: { subresource: $sr } }) end) else { code: s("recDenial"), key: $d[0], text: $d[1], params: {} } end)
          elif s("recStatus") == "" then null
          else (if s("recStatus") == "Forbidden" and s("recNamespace") == "" then "ForbiddenCluster" else s("recStatus") end) as $n
               | ((if statuses[$n] != null and (s("recCode") == "" or (statusCodes[s("recStatus")] // "") == s("recCode")) then $n else "Other" end)) as $sc | (statuses[$sc]) as $st
