@@ -7,6 +7,9 @@ still override it, and the finally-block delete must name the cluster this run c
 
 Usage: test-server-dry-run-cluster-name.py. Exit code = number of failures.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import re
 import subprocess
