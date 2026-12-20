@@ -5,8 +5,9 @@
       "app.service-desk.replies-start.failed"
     ],
     "RESTAction/zendesk-request": [
-      "app.service-desk.replies-agent.label",
-      "app.service-desk.replies-you.label",
+      "app.service-desk.replies-role-other.label",
+      "app.service-desk.replies-role-requester.label",
+      "app.service-desk.replies-role-unknown.label",
       "app.service-desk.request-fact.created",
       "app.service-desk.request-fact.organisation",
       "app.service-desk.request-fact.reference",
@@ -17,6 +18,8 @@
       "app.service-desk.request-timeline.filed-detail",
       "app.service-desk.request-timeline.filing",
       "app.service-desk.request-timeline.filing-detail",
+      "app.service-desk.request-timeline.resolved",
+      "app.service-desk.request-timeline.resolved-detail",
       "app.service-desk.request-timeline.saved",
       "app.service-desk.request-timeline.saved-at",
       "app.service-desk.request-timeline.saved-by",
@@ -35,6 +38,7 @@
         "app.service-desk.request-held.body",
         "app.service-desk.request-other.body",
         "app.service-desk.request-pending.body-replies",
+        "app.service-desk.request-pending.body-replies-send",
         "app.service-desk.request-refused.body",
         "app.service-desk.request-stalled.body",
         "app.service-desk.request-unreachable.body-none",
@@ -51,10 +55,6 @@
         "app.service-desk.request-unreachable.title"
       ]
     },
-    "Button/request-add-note": {
-      "disabledReason": "app.service-desk.request-note.disabled-here",
-      "label": "app.service-desk.request-note.label"
-    },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
     },
@@ -64,6 +64,10 @@
     },
     "Button/request-replies-start": {
       "label": "app.service-desk.replies-start.label"
+    },
+    "Button/request-reply-open": {
+      "actions.openDrawer[0].title": "app.service-desk.request-reply.drawer-title",
+      "label": "app.service-desk.request-reply.open"
     },
     "Button/service-desk-ask-agentiko": {
       "label": "app.service-desk.header.ask-agentiko"
@@ -100,6 +104,12 @@
       "buttonConfig.primary.label": "app.service-desk.header.raise",
       "buttonConfig.secondary.label": "app.service-desk.new.cancel"
     },
+    "Form/request-reply": {
+      "actions.rest[0].successMessage": "app.service-desk.request-reply.done",
+      "buttonConfig.primary.label": "app.service-desk.request-reply.send",
+      "notice": "app.service-desk.request-reply.notice",
+      "stringSchema.properties.body.title": "app.service-desk.request-reply.body-label"
+    },
     "Input/service-desk-search": {
       "placeholder": "app.service-desk.toolbar.search-placeholder"
     },
@@ -124,12 +134,13 @@
     "Paragraph/request-replies-text": {
       "text": [
         "app.service-desk.replies-denied.text",
+        "app.service-desk.replies-failed.text",
         "app.service-desk.replies-loading.text",
         "app.service-desk.replies-none.text",
         "app.service-desk.replies-noreply.text",
         "app.service-desk.replies-start.text",
-        "app.service-desk.replies-unfiled.text",
-        "app.service-desk.request.replies-cannot"
+        "app.service-desk.replies-unavailable.text",
+        "app.service-desk.replies-unfiled.text"
       ]
     },
     "Paragraph/service-desk-range-label": {

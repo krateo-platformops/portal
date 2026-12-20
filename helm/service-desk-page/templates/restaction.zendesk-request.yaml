@@ -42,21 +42,52 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: requestError
-    {{/* The request's replies, as the caller: ZendeskRequestComments of the same name, which the person creates once ("Show replies")
-         and the provider then keeps filled from Zendesk. Absent kind, absent object and refused are three different answers. */}}
-    - name: comments
+    {{/* The request's thread, as the caller: the ZendeskRequestConversations of the request's namespace (zendesk-kog 0.5.0). The provider sets no label and no field a read can select on,
+         and the object's name is whatever its creator chose, so the one that belongs to this request is the one whose spec.request_id equals the request's status.id, found in the
+         filter below (server side), never in the browser. The list stays namespaced. A kind that is not installed answers 404 "could not find the requested resource". */}}
+    - name: conversations
       dependsOn:
         name: ""
         iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select((.name | type) == "string" and (.namespace | type) == "string" and .name != "" and .namespace != "") ]'
-      path: ${ "/apis/{{ include "servicedesk.zendeskCommentsAPIVersion" . }}/namespaces/" + .namespace + "/zendeskrequestcomments/" + .name }
+      path: ${ "/apis/{{ include "servicedesk.zendeskThreadAPIVersion" . }}/namespaces/" + .namespace + "/zendeskrequestconversations" }
       verb: GET
       continueOnError: true
-      errorKey: commentsError
-    {{/* May the caller open the replies (create ZendeskRequestComments in the request's namespace)? An `access` stage (snowplow #1730): the caller's own RBAC, no
-         SelfSubjectAccessReview and no POST, so this RESTAction (the request and its replies, which change in place) stays stored and pushed. NO `name`: snowplow honours
-         a name only for get, update, patch and delete, and drops it for create, so the answer is "may create in this namespace". The button is withheld only on an explicit NO (an
-         entry that did not allow); a stage that failed (an error entry and no result) or an empty answer leaves it drawn, and the apiserver still refuses a write the caller may
-         not make. It answers from RBAC only: it can say no where the cluster would say yes, never the other way. */}}
+      errorKey: conversationsError
+    {{/* Its status and times: the ZendeskRequestHistories of the namespace, matched the same way (spec.request_id = status.id). Optional: without it the timeline just has no Resolved step. */}}
+    - name: histories
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select((.name | type) == "string" and (.namespace | type) == "string" and .name != "" and .namespace != "") ]'
+      path: ${ "/apis/{{ include "servicedesk.zendeskThreadAPIVersion" . }}/namespaces/" + .namespace + "/zendeskrequesthistories" }
+      verb: GET
+      continueOnError: true
+      errorKey: historiesError
+    {{/* Is the reply kind served at all? A namespaced list of ZendeskRequestReplies, read only for its answer (404 = not installed: no reply form). Replies are create-only. */}}
+    - name: replyKind
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select((.name | type) == "string" and (.namespace | type) == "string" and .name != "" and .namespace != "") ]'
+      path: ${ "/apis/{{ include "servicedesk.zendeskThreadAPIVersion" . }}/namespaces/" + .namespace + "/zendeskrequestreplies" }
+      verb: GET
+      continueOnError: true
+      errorKey: replyKindError
+    {{/* May the caller open the thread (create a ZendeskRequestConversation in the request's namespace)? An `access` stage (snowplow #1730): the caller's own RBAC, no SelfSubjectAccessReview and no POST, so this
+         RESTAction (the request and its thread, which change in place) stays stored and pushed. NO `name`: snowplow honours a name only for get, update, patch and delete, and drops it for create. The button
+         is withheld only on an explicit NO; a stage that failed or an empty answer leaves it drawn, and the apiserver still refuses a write the caller may not make. It answers from RBAC only: it can say no
+         where the cluster would say yes, never the other way. */}}
+    - name: mayOpen
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select((.name | type) == "string" and (.namespace | type) == "string" and .name != "" and .namespace != "") ]'
+      continueOnError: true
+      errorKey: mayOpenError
+      access:
+        verb: create
+        group: {{ include "servicedesk.zendeskGroup" . | quote }}
+        resource: zendeskrequestconversations
+        namespace: ${ .namespace }
+    {{/* May the caller write a reply (create a ZendeskRequestReply there)? The same kind of stage. The reply is posted by the controller with the organisation's ONE token, not as the caller: the
+         caller's RBAC decides only who may ask for it. */}}
     - name: mayReply
       dependsOn:
         name: ""
@@ -66,7 +97,7 @@ spec:
       access:
         verb: create
         group: {{ include "servicedesk.zendeskGroup" . | quote }}
-        resource: zendeskrequestcomments
+        resource: zendeskrequestreplies
         namespace: ${ .namespace }
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
@@ -103,26 +134,50 @@ spec:
     | (($found | not) and ($absent | not) and (($codes | index(404)) != null or ($err | test("not found"; "i")))) as $missing
     | (($found | not) and (($codes | index(403)) != null or ($err | test("403|forbidden"; "i")))) as $denied
     | (if $found then ($o | requestView) else null end) as $v
-    | ((.commentsError // null) | errtext) as $cerr
-    | ((.comments // null) | if type == "array" then (.[0] // null) else . end
-       | if type == "object" and ((.metadata.name // "") == $n) and $n != "" then . else null end) as $cobj
-    | (($v.id // "") != "") as $hasId0
+    # ---- The thread (zendesk-kog 0.5.0). Kinds are linked to a request by spec.request_id = ZendeskRequest status.id, never by name:
+    # the object's name is its creator's choice and the provider sets no label. The lists are namespaced and read as the caller; the match is here.
+    | (($v.id // "") | tostring) as $zid
+    | def listObj: (if type == "array" then (.[0] // null) else . end) | if type == "object" then . else null end;
+      def forRequest($id): if $id == "" then [] else [ (listObj | (.items // [])[]? | select(((.spec.request_id // "") | tostring) == $id)) ] end;
+      def newest: sort_by(.metadata.creationTimestamp // "") | last;
+      def unservedErr: test("could not find the requested resource|no matches for"; "i");
+      def timeSpan($s): ($s | tonumber? // null) as $n | if $n == null or $n < 0 then ""
+        elif $n < 3600 then (($n / 60 | floor | tostring) + " min")
+        elif $n < 86400 then (($n / 3600 | floor | tostring) + " h " + ((($n % 3600) / 60) | floor | tostring) + " min")
+        else (($n / 86400 | floor | tostring) + " d " + ((($n % 86400) / 3600) | floor | tostring) + " h") end;
+      ((.conversationsError // null) | errtext) as $cerr
+    | ((.replyKindError // null) | errtext) as $rkerr
+    | ((.conversations // null) | forRequest($zid)) as $convs
+    | ((.histories // null) | forRequest($zid)) as $hists
+    | (($hists | newest) // null) as $hobj
+    | (($convs | map(select(.status.comments != null)) | newest) // ($convs | newest) // null) as $cobj
+    | ($zid != "") as $hasId0
+    | (accessVerdict(.mayOpen) == false) as $noOpen
     | (accessVerdict(.mayReply) == false) as $noReply
+    | (($rkerr | unservedErr) | not) as $replyServed
     | ($o.status.requester_id // null) as $requester
-    | (if $found | not then { state: "none", items: [], hasMore: false }
+    | (if $found | not then { state: "none", items: [], truncated: false }
+       elif $cerr != "" then
+         (if ($cerr | unservedErr) then { state: "unserved", items: [], truncated: false }
+          elif ($cerr | test("403|forbidden"; "i")) then { state: "denied", items: [], truncated: false }
+          else { state: "failed", items: [], truncated: false } end)
        elif $cobj != null then
          ((($cobj.status.comments // null)) as $cs
-          | if $cs == null then { state: "loading", items: [], hasMore: false }
-            else { state: "ready", hasMore: (($cobj.status.has_more // false) == true),
+          | if $cs == null then { state: "loading", items: [], truncated: false }
+            else { state: "ready", truncated: (($cobj.status.truncated // false) == true), count: ($cobj.status.comment_count // ($cs | length)),
+                   # Each comment as Zendesk states it: its author id and the role the provider derived (requester | other | unknown). Never the signed-in user.
                    items: [ $cs[] | select(.public != false)
-                            | (($requester != null and (.author_id | tostring) == ($requester | tostring))) as $mine
-                            | { who: (if $mine then "You" else "Support" end),
-                                whoKey: (if $mine then "app.service-desk.replies-you.label" else "app.service-desk.replies-agent.label" end),
+                            | (.author_role // "unknown") as $r
+                            | { role: $r, authorId: ((.author_id // "") | tostring),
+                                who: (if $r == "requester" then "Requester" elif $r == "other" then "Zendesk agent or collaborator" else "Zendesk participant" end),
+                                whoKey: (if $r == "requester" then "app.service-desk.replies-role-requester.label" elif $r == "other" then "app.service-desk.replies-role-other.label" else "app.service-desk.replies-role-unknown.label" end),
                                 created: (.created_at // ""), body: ((.body // "") | tostring | cap(4000)) } ] } end)
-       elif ($cerr | test("could not find the requested resource|no matches for"; "i")) then { state: "unserved", items: [], hasMore: false }
-       elif ($cerr | test("403|forbidden"; "i")) then { state: "denied", items: [], hasMore: false }
-       elif ($cerr | test("404|not found"; "i")) then { state: (if $hasId0 then (if $noReply then "noreply" else "start" end) else "unfiled" end), items: [], hasMore: false }
-       else { state: "unserved", items: [], hasMore: false } end) as $c_replies
+       else { state: (if $hasId0 then (if $noOpen then "noreply" else "start" end) else "unfiled" end), items: [], truncated: false } end) as $c_replies
+    # What Zendesk says about the request, from its History object (when there is one): solved, and when, and after how long.
+    | (if $hobj == null or ($hobj.status // null) == null then null
+       else { solved: (($hobj.status.solved // false) == true), resolvedAt: ($hobj.status.resolved_at // ""), seconds: ($hobj.status.resolution_seconds // null) } end) as $hist
+    # A reply can be written when the request has a Zendesk number, the reply kind is served, and the caller may create one.
+    | ($found and $hasId0 and $replyServed and ($noReply | not) and ($c_replies.state != "unserved")) as $canReply
     | (if $found then ((($o.metadata.annotations // {})["krateo.io/incident"] // "") | tostring | select(test("^[a-z0-9.-]+/[a-z0-9.-]+$")) // "") else "" end) as $incRef
     | ($v.state // "") as $state
     | (($v.id // "") != "") as $hasId
@@ -136,9 +191,9 @@ spec:
          {{/* Zendesk's own word, and who it waits for: the requester Zendesk records is the organisation's support account. */}}
          { show: true, kind: "pending", type: "warning", title: "Zendesk is waiting for a reply",
            {{/* Whether replies can be read here depends on the replies kind being served, so the sentence says which. */}}
-           params: { replies: (if $c_replies.state == "unserved" then "unserved" else "served" end) },
+           params: { replies: (if $c_replies.state == "unserved" then "unserved" elif $canReply then "sendable" else "served" end) },
            description: ("The requester on record is your organisation’s support account, so the reply goes through whoever reads that mailbox. "
-             + (if $c_replies.state == "unserved" then "Replies cannot be read or sent from here yet. Agents answer in Zendesk." else "Replies are read in the card below; to answer, use Zendesk." end)) }
+             + (if $c_replies.state == "unserved" then "Replies cannot be read or sent from here yet. Agents answer in Zendesk." elif $canReply then "Replies are read in the card below, and you can answer there." else "Replies are read in the card below; to answer, use Zendesk." end)) }
        elif $state == "unreachable" then
          { show: true, kind: (if ($hasId | not) then "unreachable-none" elif ($v.ready.since // "") != "" then "unreachable-since" else "unreachable-read" end),
            type: "warning", title: "Can’t reach Zendesk for this request",
@@ -221,9 +276,13 @@ spec:
         showReplies: $found,
         replies: ($c_replies),
         replyCreate: (if $found and $hasId and $c_replies.state == "start" then
-                        { apiVersion: "{{ include "servicedesk.zendeskCommentsAPIVersion" . }}", name: $n, namespace: $ns,
+                        { apiVersion: "{{ include "servicedesk.zendeskThreadAPIVersion" . }}", name: $n, namespace: $ns,
                           configName: ($v.org.name // ""), configNamespace: ($v.org.namespace // ""), requestId: ($v.id | tonumber? // $v.id) }
                       else null end),
+        {{/* A reply is written by creating a ZendeskRequestReply with this request's Zendesk number. The controller posts it with the organisation's
+             one token, so Zendesk records the organisation's support account as its author, not the person: the form says so. */}}
+        canReply: $canReply,
+        replyForm: (if $canReply then { name: $n, namespace: $ns, configName: ($v.org.name // ""), configNamespace: ($v.org.namespace // ""), requestId: ($v.id | tonumber? // $v.id) } else null end),
         {{/* The journey: saved here, filed with Zendesk, and where it stands now. Times are written by the portal from the
              object (creation, Zendesk's created_at and updated_at); earlier status changes are not on the object. */}}
         timeline: (if $found then
@@ -239,7 +298,11 @@ spec:
                { status: "process", titleKey: "app.service-desk.request-timeline.filing", title: "Filing with Zendesk…",
                  descriptionKey: "app.service-desk.request-timeline.filing-detail", description: "It has not reached Zendesk yet." }
              end),
-            (if $hasId and ($v.updated // "") != "" then
+            (if $hasId and ($hist.solved // false) and ($hist.resolvedAt // "") != "" then
+               { status: "finish", titleKey: "app.service-desk.request-timeline.resolved", title: "Resolved in Zendesk",
+                 descriptionKey: "app.service-desk.request-timeline.resolved-detail", descriptionParams: { when: ($hist.resolvedAt | mom), after: (timeSpan($hist.seconds)) },
+                 description: ("Resolved " + ($hist.resolvedAt | stamp) + (if timeSpan($hist.seconds) != "" then ", " + timeSpan($hist.seconds) + " after it was filed" else "" end)) }
+             elif $hasId and ($v.updated // "") != "" then
                { status: "process", titleKey: "app.service-desk.request-timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },
                  descriptionKey: "app.service-desk.request-timeline.status-detail", descriptionParams: { when: ($v.updated | mom) },
                  description: ("Zendesk last changed it on " + ($v.updated | stamp)) }

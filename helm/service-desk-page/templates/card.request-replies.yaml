@@ -1,14 +1,16 @@
-{{/* The request's replies, in a card of its own: what Zendesk's agents (and you) wrote, newest first, read through
-     ZendeskRequestComments (zendesk-kog, krateo-blueprints/zendesk-provider-kog#21). By state, from zendesk-request `.replies`:
-       ready      the replies, then "Older replies are in Zendesk" when the provider says there are more;
-       start      the person has not opened them yet: "Show replies" creates the ZendeskRequestComments of this request
-                  as them, and the provider fills it from Zendesk;
+{{/* The request's thread, in a card of its own: what Zendesk's agents and the requester wrote, oldest first, read through
+     ZendeskRequestConversation (zendesk-kog 0.5.0). Each comment names its Zendesk author and the role the provider derived for it;
+     nothing here says "you". By state, from zendesk-request `.replies`:
+       ready      the comments, then "Older replies are in Zendesk" when the thread is truncated, then the reply button when a reply can be written;
+       start      the person has not opened the thread yet: "Show replies" creates the ZendeskRequestConversation of this request as them,
+                  and the provider fills it from Zendesk (the reply button is offered here too);
        loading    created, not filled yet: said, and the page follows when it is;
        unfiled    the request has no Zendesk number yet, so there is nothing to read;
-       unserved   this cluster does not serve the kind (the provider's comments are off): "Replies cannot be read or sent
-                  from here yet";
-       denied     the person may not read them: said in one sentence.
-     Replying from the portal is not here: the provider surface has no write for it yet. */}}
+       unserved   the conversation kind is not installed or not served here (zendesk-kog 0.5.0 has it off by default): "Replies aren't
+                  available on this installation", never an error card and never an empty thread;
+       denied     the person may not read it: said in one sentence;
+       failed     the read failed for another reason: said in one sentence.
+     A reply is written by the "Reply" button's drawer (request-reply): see there for who Zendesk records as the author. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -37,11 +39,12 @@ spec:
     - forPath: items
       expression: >-
         ${ (.replies.state // "") as $s
-        | if $s == "ready" then
+        | (if $s == "ready" then
             (if ((.replies.items // []) | length) > 0 then [ { resourceRefId: "request-replies-list" } ] else [ { resourceRefId: "request-replies-text" } ] end)
-            + (if (.replies.hasMore // false) then [ { resourceRefId: "request-replies-more" } ] else [] end)
+            + (if (.replies.truncated // false) then [ { resourceRefId: "request-replies-more" } ] else [] end)
           elif $s == "start" then [ { resourceRefId: "request-replies-text" }, { resourceRefId: "request-replies-start" } ]
-          else [ { resourceRefId: "request-replies-text" } ] end }
+          else [ { resourceRefId: "request-replies-text" } ] end)
+        + (if (.canReply // false) and ($s == "ready" or $s == "start" or $s == "loading") then [ { resourceRefId: "request-reply-open" } ] else [] end) }
   resourcesRefs:
     items:
     - id: request-replies-text
@@ -65,6 +68,12 @@ spec:
     - id: request-replies-start
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: request-replies-start
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: request-reply-open
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-reply-open
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
