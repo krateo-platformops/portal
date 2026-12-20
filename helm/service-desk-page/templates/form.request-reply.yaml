@@ -12,7 +12,7 @@
      name on a namespaced POST, so generateName is not available; the Zendesk number is a number, so its override is the expression `${ 4821 }` (a payloadToOverride value is a string; the frontend evaluates it at submit); NAME AND REFERENCE GO THROUGH payloadToOverride (leaf paths) so the served create
      ref's blank metadata does not blank them.
 
-     The thread refreshes on the conversation's resync (minutes), so a just-sent reply shows up in the thread after a moment, not instantly. */}}
+     The thread refreshes on the conversation's resync (minutes), so a just-sent reply can take a few minutes to show up in the thread. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -31,7 +31,7 @@ spec:
   widgetData:
     layout: vertical
     submitActionId: submit
-    notice: Your reply is posted to Zendesk through your organisation’s connection, so Zendesk records it as written by your organisation’s support account, not by you by name. It can’t be edited or withdrawn from here, and it shows in the thread after a moment.
+    notice: Your reply is posted to Zendesk through your organisation’s connection, so Zendesk records it as written by your organisation’s support account, not by you by name. It can’t be edited or withdrawn from here, and it can take a few minutes to show in the thread.
     noticeKey: app.service-desk.request-reply.notice
     stringSchema: '{"type":"object","required":["body"],"properties":{"body":{"type":"string","title":"Your reply","titleKey":"app.service-desk.request-reply.body-label","minLength":1}}}'
     textareas:
@@ -49,7 +49,7 @@ spec:
           resourceRefId: create-reply
           headers:
             - 'Content-Type: application/json'
-          successMessage: Reply sent to Zendesk. It shows in the thread after a moment.
+          successMessage: Reply sent to Zendesk. It can take a few minutes to show in the thread.
           successMessageKey: app.service-desk.request-reply.done
           errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "This reply was already sent. Reload the page to see it in the thread." else "The reply could not be sent. Nothing was posted to Zendesk, and what you typed is still in the form." end }'
           loading:
