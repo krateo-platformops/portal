@@ -1,6 +1,8 @@
 {{- if include "announcements.on" . }}
-{{/* ANNOUNCEMENTS on the blueprint page, under its header (the widgets: _announcements.tpl). The RESTAction named by values `announcements.apiRef`
-     reads the page's own request extras: `name` and `namespace`, the blueprint's (the route is /blueprints/{namespace}/{name}). The page has no
-     apiVersion, kind or blueprint extra, so an answer scoped by them gets none of them here. keyExtras partition the cache cell by the two. */}}
+{{/* ANNOUNCEMENTS on the blueprint page, under its header (the widgets: _announcements.tpl). CONTRACT: the RESTAction named by values
+     `announcements.apiRef` receives the page's request extras `name` and `namespace`, the blueprint's own (route /blueprints/{namespace}/{name}), and
+     NOTHING else: no `apiVersion`, no `kind`, no `blueprint`. (The composition page also sends `apiVersion`, `kind` and `blueprint`, the blueprint it is
+     built from; the blueprint page cannot send `blueprint` from its route without a hack, so a source that targets a blueprint reads `name`/`namespace`
+     when `kind` is absent.) keyExtras partition the cache cell by the two and by the caller. */}}
 {{ include "announcements.widgets" (dict "root" . "prefix" "blueprint-detail" "keyExtras" "[name, namespace]") }}
 {{- end }}
