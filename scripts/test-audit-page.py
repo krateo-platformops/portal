@@ -84,7 +84,7 @@ SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
 REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
-              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recTraceKept', 'recTraceId']
+              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recSubresource', 'recIncomplete', 'recTraceKept', 'recTraceId']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page'):
@@ -495,6 +495,7 @@ def sql_of(path):
     return split_request(path)[0]
 
 
+OUTCOME = "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome'])"
 # The SQL this page sends, written out independently of the chart's defines.
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
@@ -516,17 +517,18 @@ UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
           "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
-          "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
+          "LogAttributes['server.address'] = '') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
             + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
             + OBJ_GROUP + " AS grp, " + OBJ_NAME + " AS name, "
-            "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
+            "LogAttributes['k8s.namespace.name'] AS ns, " + OUTCOME + " AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
             "LogAttributes['krateo.audit.membership.group'] AS mgroup, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
             "LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
             "LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, "
+            "LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
             + KEPT + " AS kept, count() OVER () AS matched FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
@@ -538,14 +540,14 @@ SUMMARY_SQL = ("SELECT count() AS total, countIf(" + DRY + ") AS previews, count
 
 
 def facet_branch(i, dim, key, window, access):
-    return (('' if i == 0 else ' UNION ALL ') + f"SELECT * FROM (SELECT '{dim}' AS dim, LogAttributes['{key}'] AS val, "
+    return (('' if i == 0 else ' UNION ALL ') + f"SELECT * FROM (SELECT '{dim}' AS dim, {key} AS val, "
             f"count() AS n FROM krateo_audit WHERE {POP} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access} "
             "GROUP BY val ORDER BY n DESC, val LIMIT 12)")
 
 
 def facets_sql(window='24 HOUR', access=''):
     return ''.join(facet_branch(i, d, k, window, access) for i, (d, k) in
-                   enumerate([('ns', 'k8s.namespace.name'), ('user', 'user.name'), ('outcome', 'outcome')])) + ' FORMAT JSON'
+                   enumerate([('ns', "LogAttributes['k8s.namespace.name']"), ('user', "LogAttributes['user.name']"), ('outcome', OUTCOME)])) + ' FORMAT JSON'
 
 
 # THE SEARCH: what a record shows, each field searched case-insensitively for the bound parameter. The
@@ -558,16 +560,16 @@ SEARCHED = ["LogAttributes['user.name']",
             "LogAttributes['krateo.audit.affected_user.name']",
             "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", OBJ_RESOURCE,
             OBJ_KIND, OBJ_GROUP, OBJ_NAME,
-            "LogAttributes['k8s.namespace.name']", "LogAttributes['outcome']", "LogAttributes['server.address']"]
+            "LogAttributes['k8s.namespace.name']", OUTCOME, "LogAttributes['server.address']"]
 SEARCH = ' AND (' + ' OR '.join(f'positionCaseInsensitiveUTF8({f}, {{q:String}}) > 0' for f in SEARCHED) + ')'
-TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC')) AS b, LogAttributes['outcome'] AS outcome, "
+TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC')) AS b, " + OUTCOME + " AS outcome, "
              "count() AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " + POP +
              " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} GROUP BY b, outcome ORDER BY b FORMAT JSON")
 
 
 def breakdown_sql(window='24 HOUR', access='', cond=''):
     return ''.join(facet_branch(i, d, k, window, access + cond) for i, (d, k) in
-                   enumerate([('ns', 'k8s.namespace.name'), ('user', 'user.name'), ('outcome', 'outcome')])) + ' FORMAT JSON'
+                   enumerate([('ns', "LogAttributes['k8s.namespace.name']"), ('user', "LogAttributes['user.name']"), ('outcome', OUTCOME)])) + ' FORMAT JSON'
 
 
 def acc(*names):
@@ -937,6 +939,41 @@ def check_pam_scopes(c):
     shown = table(c, out, {}, 'audit-records (pam)')
     expect(p, 'the Action is the krateo.action', sorted(cells(r)['action']['stringValue'] for r in shown if cells(r)['user']['stringValue'] == 'ana'),
            ['grant.exchange', 'pam.stream'])
+    # Rows as the two writers write them (audit v0.22.0): pam writes NO legacy `outcome` or k8s.resource.*; authn's grant.exchange
+    # names the Grant as object_ref.name (resource grants, api_group breakglass.krateo.io) and has no pam.grant_id.
+    def raw(scope, ago, attrs, ns=''):
+        a = {'event.name': 'audit', 'k8s.namespace.name': ns, **attrs}
+        return {'ScopeName': scope, 'Timestamp': NOW_MS - ago, 'TraceId': '', 'LogAttributes': {k: v for k, v in a.items() if v != ''} | {'krateo.audit.no_trace_context': 'true'}}
+    ex = raw(AUTHN, 20 * 60 * 1000, {'user.name': 'ana', 'krateo.action': 'grant.exchange', 'http.request.method': 'POST', 'krateo.audit.outcome': 'success',
+                                    'krateo.audit.object_ref.resource': 'grants', 'krateo.audit.object_ref.api_group': 'breakglass.krateo.io',
+                                    'krateo.audit.object_ref.name': 'g-7', 'krateo.audit.approver.user.name': 'bob'})
+    hop = raw(PAM_HOP, 19 * 60 * 1000, {'user.name': 'krateo:pam:user:ana', 'krateo.action': 'pam.stream', 'krateo.audit.outcome': 'denied',
+                                       'krateo.audit.denial_reason': 'subresource_not_allowed', 'krateo.audit.pam.grant_id': 'g-7',
+                                       'krateo.audit.object_ref.resource': 'pods', 'krateo.audit.object_ref.name': 'web-0',
+                                       'krateo.audit.object_ref.subresource': 'exec', 'krateo.audit.incomplete': 'content_hash'}, ns='team-a')
+    ch2 = FakeClickHouse(rows=[ex, hop])
+    _, o2, _ = records(c, {}, ADMIN, ch2)
+    by2 = {r['action']: r for r in o2['rows']}
+    expect(p, 'a record that has only krateo.audit.outcome shows it',
+           (by2['grant.exchange']['outcome'], by2['pam.stream']['outcome']), ('success', 'denied'))
+    t2 = {cells(r)['action']['stringValue']: cells(r) for r in table(c, o2, {}, 'audit-records (pam raw)')}
+    expect(p, 'the Grant is object_ref.name on a grants/breakglass.krateo.io record, pam.grant_id on a hop row',
+           (t2['grant.exchange']['grantId']['stringValue'], t2['pam.stream']['grantId']['stringValue']), ('g-7', 'g-7'))
+    expect(p, 'a denied hop row names its subresource in the resource and the person without the principal prefix',
+           (t2['pam.stream']['resource']['stringValue'], t2['pam.stream']['user']['stringValue'], t2['grant.exchange']['approver']['stringValue']),
+           ('pods/exec · core', 'ana', 'bob'))
+    _, o3, _ = records_all(c, {'auditOutcome': 'denied'}, ADMIN, FakeClickHouse(rows=[ex, hop]))
+    expect(p, 'the outcome filter finds a pam-only record', [r['action'] for r in o3['rows']], ['pam.stream'])
+    hr = {'recTime': '2026-12-14 09:30:11', 'recUser': 'ana', 'recAction': 'pam.stream', 'recResource': 'pods/exec', 'recName': 'web-0',
+          'recNamespace': 'team-a', 'recOutcome': 'denied', 'recDenial': 'subresource_not_allowed', 'recSubresource': 'exec',
+          'recGrant': 'g-7', 'recIncomplete': 'content_hash'}
+    dr = drawer(c, hr, ADMIN)
+    expect(p, 'a denied row with a grant and a refused subresource: Grant shown, the reason names the subresource, the gap is a fact',
+           ([(f['labelKey'], f['value']) for f in dr['facts'] if f['labelKey'] in ('app.audit.drawer.field-grant', 'app.audit.drawer.field-incomplete')],
+            dr['reason']['key'], dr['reason']['text'], dr['reason']['params']),
+           ([('app.audit.drawer.field-grant', 'g-7'), ('app.audit.drawer.field-incomplete', 'content_hash')],
+            'app.audit.drawer.reason-denial-subresource-not-allowed',
+            'The exec subresource is not allowed through the privileged-access proxy.', {'subresource': 'exec'}))
     NEW = ['grant_not_found', 'grant_expired', 'grant_revoked', 'grant_not_active', 'grant_not_approved', 'requester_mismatch',
            'credential_grant_mismatch', 'audience_missing', 'subject_invalid', 'grant_claim_invalid', 'credential_invalid',
            'credential_mismatch', 'delegation_refused', 'path_not_canonical', 'protocol_not_allowed', 'subresource_not_allowed',
@@ -1344,13 +1381,13 @@ def check_requests_are_encoded_exactly_once(c):
         ('user filter', {'auditUser': oidc}, ADMIN,
          ROWS_SQL.format(window='24 HOUR', access='', cond=f" AND LogAttributes['user.name'] = '{oidc}'")),
         ('outcome filter, 1h', {'auditOutcome': 'failure', 'range': '1h'}, ADMIN,
-         ROWS_SQL.format(window='1 HOUR', access='', cond=" AND LogAttributes['outcome'] = 'failure'")),
+         ROWS_SQL.format(window='1 HOUR', access='', cond=" AND " + OUTCOME + " = 'failure'")),
         ('non-admin [team-a]', {}, TEAM_A, ROWS_SQL.format(window='24 HOUR', access=acc('team-a'), cond='')),
         ('all three filters, non-admin, 30d', {'auditNamespace': 'team-a', 'auditUser': 'system:serviceaccount:krateo-system:x',
                                                'auditOutcome': 'denied', 'range': '30d'}, TEAM_A,
          ROWS_SQL.format(window='30 DAY', access=acc('team-a'),
                          cond=" AND LogAttributes['k8s.namespace.name'] = 'team-a' AND "
-                              "LogAttributes['user.name'] = 'system:serviceaccount:krateo-system:x' AND LogAttributes['outcome'] = 'denied'")),
+                              "LogAttributes['user.name'] = 'system:serviceaccount:krateo-system:x' AND " + OUTCOME + " = 'denied'")),
     ]
     for label, extras, caller, want in cases:
         reqs, _, _ = records(c, extras, caller)

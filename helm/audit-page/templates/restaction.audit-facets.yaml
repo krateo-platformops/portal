@@ -28,8 +28,8 @@
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
 {{- $parts := list -}}
-{{- range $i, $d := list (list "ns" "k8s.namespace.name") (list "user" "user.name") (list "outcome" "outcome") -}}
-{{- $head := printf "%sSELECT * FROM (SELECT '%s' AS dim, LogAttributes['%s'] AS val, count() AS n FROM krateo_audit WHERE " (ternary "" " UNION ALL " (eq $i 0)) (index $d 0) (index $d 1) -}}
+{{- range $i, $d := list (list "ns" "LogAttributes['k8s.namespace.name']") (list "user" "LogAttributes['user.name']") (list "outcome" (include "audit.attr.outcome" .)) -}}
+{{- $head := printf "%sSELECT * FROM (SELECT '%s' AS dim, %s AS val, count() AS n FROM krateo_audit WHERE " (ternary "" " UNION ALL " (eq $i 0)) (index $d 0) (index $d 1) -}}
 {{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY val ORDER BY n DESC, val LIMIT 12)")) -}}
 {{- end -}}
 apiVersion: templates.krateo.io/v1
