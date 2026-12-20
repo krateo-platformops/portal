@@ -15,6 +15,7 @@ spec:
   widgetData:
     defaultActiveKey: []
     ghost: true
+    headerVariant: link
     itemTemplate:
       iconVariant: dot
       primaryText: '{type}'

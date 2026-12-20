@@ -17,9 +17,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-requests
     namespace: {{ $.Values.namespace }}

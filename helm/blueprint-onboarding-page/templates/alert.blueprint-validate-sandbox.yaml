@@ -11,7 +11,7 @@ spec:
   keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
-    name: blueprint-onboard-state
+    name: blueprint-onboard-render
     namespace: {{ $.Values.namespace }}
   widgetData:
     type: error
@@ -21,10 +21,12 @@ spec:
     description: Its own default values do not meet its values.schema.json, and the chart ships no sandbox-values.yaml, so it cannot be tested. Add that file at the root of the chart with values for the inputs it requires, then register the new version.
     descriptionKey: app.blueprint-onboarding.validate.sandbox-needed
   widgetDataTemplate:
+  - forPath: type
+    expression: '${ if ((.validation.sandbox.problem // "") | IN("needs-values", "give-values")) then "warning" else "error" end }'
   - forPath: titleKey
-    expression: '${ (.validation.sandbox.problem // "") as $p | if $p == "oversize" then "app.blueprint-onboarding.validate.sandbox-oversize-title" elif $p == "not-yaml" then "app.blueprint-onboarding.validate.sandbox-not-yaml-title" elif $p == "not-a-map" then "app.blueprint-onboarding.validate.sandbox-not-a-map-title" else "app.blueprint-onboarding.validate.sandbox-needed-title" end }'
+    expression: '${ (.validation.sandbox.problem // "") as $p | if $p == "needs-values" then "app.blueprint-onboarding.validate.sandbox-needs-values-title" elif $p == "give-values" then "app.blueprint-onboarding.validate.sandbox-give-values-title" elif $p == "oversize" then "app.blueprint-onboarding.validate.sandbox-oversize-title" elif $p == "not-yaml" then "app.blueprint-onboarding.validate.sandbox-not-yaml-title" elif $p == "not-a-map" then "app.blueprint-onboarding.validate.sandbox-not-a-map-title" else "app.blueprint-onboarding.validate.sandbox-needed-title" end }'
   - forPath: descriptionKey
-    expression: '${ (.validation.sandbox.problem // "") as $p | if $p == "oversize" then "app.blueprint-onboarding.validate.sandbox-oversize" elif $p == "not-yaml" then "app.blueprint-onboarding.validate.sandbox-not-yaml" elif $p == "not-a-map" then "app.blueprint-onboarding.validate.sandbox-not-a-map" else "app.blueprint-onboarding.validate.sandbox-needed" end }'
+    expression: '${ (.validation.sandbox.problem // "") as $p | if $p == "needs-values" then "app.blueprint-onboarding.validate.sandbox-needs-values" elif $p == "give-values" then "app.blueprint-onboarding.validate.sandbox-give-values" elif $p == "oversize" then "app.blueprint-onboarding.validate.sandbox-oversize" elif $p == "not-yaml" then "app.blueprint-onboarding.validate.sandbox-not-yaml" elif $p == "not-a-map" then "app.blueprint-onboarding.validate.sandbox-not-a-map" else "app.blueprint-onboarding.validate.sandbox-needed" end }'
   - forPath: descriptionParams
     expression: '${ { detail: (.validation.sandbox.detail // "") } }'
   resourcesRefs:

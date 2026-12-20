@@ -1,0 +1,36 @@
+{{/* "Details" (canvas CompositionDetailReady, right column): the object's own facts, and one link to the rest (labels, annotations, the whole manifest). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-details
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    title: Details
+    titleKey: app.compositions.details.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - descriptions
+      - buttons
+    items:
+      - resourceRefId: descriptions-composition-detail-details
+      - resourceRefId: composition-detail-manifest-link
+  resourcesRefs:
+    items:
+      - id: descriptions-composition-detail-details
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: descriptions-composition-detail-details
+        namespace: {{ $.Values.namespace }}
+        resource: descriptions
+        verb: GET
+      - id: composition-detail-manifest-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-manifest-link
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

@@ -11,7 +11,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
   apiRef:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
@@ -26,12 +26,13 @@ spec:
     - tables
     - paragraphs
     - segmenteds
+    - flexes
     items:
     - resourceRefId: compositions-state-chips
     - resourceRefId: compositions-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "compositions-empty" } ] elif .view == "table" then [ { resourceRefId: "compositions-table" } ] else [ { resourceRefId: "compositions-cards" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "compositions-more" } ] else [] end) end) }'
+    expression: '${ [ { resourceRefId: "compositions-state-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "compositions-empty" } ] elif .view == "table" then [ { resourceRefId: "compositions-table" } ] else [ { resourceRefId: "compositions-cards" } ] + (if (.more // 0) > 0 then [ { resourceRefId: "compositions-more-row" } ] else [] end) end) }'
   resourcesRefs:
     items:
     - id: compositions-view
@@ -67,9 +68,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: compositions-more
+    - id: compositions-more-row
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: compositions-more
+      name: compositions-more-row
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: flexes
       verb: GET

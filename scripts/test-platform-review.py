@@ -40,7 +40,7 @@ reader would see:
     request open".
 
 HOW. helm/portal is rendered (test-builder-install.py's render), and each RESTAction is resolved
-over fixtures shaped like the krateo-057 objects (nightly-review 0.1.22) by a model of snowplow's
+over fixtures shaped like the the demo cluster objects (nightly-review 0.1.22) by a model of snowplow's
 resolver: extras seed the dict; a stage's iterator runs over the whole dict and its path over each
 element; a step filter sees {<stage>: response}; the first result is stored as-is and later
 filter-produced arrays are spliced; a failed call appends its error string under the stage's
@@ -181,7 +181,7 @@ def resolve_widgets(chart, ra_name, output, extras, label):
 
 
 # ---------------------------------------------------------------------------------------------
-# Fixtures, shaped like krateo-057 (nightly-review 0.1.22)
+# Fixtures, shaped like the demo cluster (nightly-review 0.1.22)
 # ---------------------------------------------------------------------------------------------
 
 PROM = ('apiVersion: monitoring.coreos.com/v1\nkind: PrometheusRule\nmetadata:\n  name: snowplow-sar\n'
@@ -492,7 +492,7 @@ def check_banner_and_empty_states(chart):
     return f
 
 
-# The nightly-review CronJob as krateo-057 serves it (nightly-review 0.1.29), env cut to a few entries.
+# The nightly-review CronJob as the demo cluster serves it (nightly-review 0.1.29), env cut to a few entries.
 CRONJOB = {
     'apiVersion': 'batch/v1', 'kind': 'CronJob',
     'metadata': {'name': 'nightly-review', 'namespace': NS, 'uid': '25fc3c34-e6c4-4c14-8111-5e78b79e1c28',

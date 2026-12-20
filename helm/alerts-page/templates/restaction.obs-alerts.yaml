@@ -145,7 +145,12 @@ spec:
     | ((.incidents // []) | if type == "array" then . else [] end) as $incidents
     | ([ $incidents[] | select(.state != "Resolved" and .state != "Closed") | ((.ns // "{{ $.Release.Namespace }}") + "/" + .alert) ]
        | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $openBy
-    | now as $now
+    | def opensWhy($oc; $type; $ss): ($oc.reason // "") as $r
+        | if $r == "AggregatedValue" then (if $type == "Metric" then "metric" else "value" end)
+          elif $r == "Paused" then "paused" elif $r == "OutsideHomeNamespace" then "namespace" elif $r == "MaintenanceWindow" then (if ($ss.window // "") != "" then "maintenance" else "none" end)
+          elif ($oc.message // "") != "" then "message" else "none" end;
+      {{/* status.suppressedBy {window, until} (alert-provider 0.2.99) is the CURRENT suppression, present only while OpensIncidents is False with reason MaintenanceWindow; the condition's message is never parsed. */}}
+      now as $now
     | ([ ((.alerts.items) // [])[] | {
         name: (.spec.displayName // .metadata.name // ""),
         # A namespace-scoped list omits .metadata.namespace per item and snowplow does not
@@ -170,19 +175,23 @@ spec:
         stateSince: (.status.stateSince // ""),
         stateSinceUtc: ((.status.stateSince // "") | utcstamp),
         openIncidents: (if $incidentsFailed then null else ($openBy[(.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")] // 0) end),
-        opens: ([ (.status.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {})
+        opens: ([ (.status.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {}),
+        suppressedBy: (.status.suppressedBy // {})
       } | .stateKey = (if .evaluated then (.state | ascii_downcase) else "not-evaluated" end)
         | .stateLabel = (($stateNames[.stateKey] // .state) + (if .paused then " · paused" else "" end))
         # The card's colour: the state's, gray while paused.
         | .tone = (if .paused then "paused" else .stateKey end)
         | .opensNone = (.opens.status == "False")
         # The reason in a word: an aggregated Alert is a metric or a value read from rows.
+        | .opensWhy = (if .opens.status == "False" then opensWhy(.opens; .type; .suppressedBy) else "" end)
+        | .incidentsUntil = (if .opensWhy == "maintenance" then (.suppressedBy.until // "") else "" end)
+        | .incidentsKey = (if .opens.status == "True" then "app.alerts.incidents.yes" elif .opens.status == "False" then (if .incidentsUntil != "" then "app.alerts.incidents.no-until" else "app.alerts.incidents.no" end) else "" end)
+        | .incidentsParams = { why: .opensWhy, window: (if .opensWhy == "maintenance" then .suppressedBy.window else "" end), until: (if .incidentsUntil != "" then "{moment:" + .incidentsUntil + "}" else "" end), message: (.opens.message // "") }
         | .incidents = (if .opens.status == "True" then "Yes"
-            elif .opens.status == "False" then "No" + ({ AggregatedValue: (if .type == "Metric" then " · metric" else " · value" end),
-                                                         Paused: " · paused",
-                                                         OutsideHomeNamespace: " · other namespace" }[.opens.reason // ""] // "")
+            elif .opens.status == "False" then "No" + ({ metric: " · metric", value: " · value", paused: " · paused", namespace: " · other namespace",
+                                                         maintenance: (" · maintenance: " + .incidentsParams.window + (if .incidentsUntil != "" then ", suppressed until " + .incidentsUntil else "" end)), message: (" · " + .incidentsParams.message) }[.opensWhy] // "")
             else "—" end)
-        | del(.opens)
+        | del(.opens) | del(.suppressedBy) | del(.opensWhy) | del(.incidentsUntil)
         # The check window is already in the card's text line ("above 5 in 5 minutes"), so the footer is the state and its date only: it fits a phone.
         | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since {moment:" + (.stateSinceUtc | isoof) + "}" else "since: unknown" end)
                     elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since {moment:" + (.okSince | utcstamp | isoof) + "}"

@@ -5,7 +5,7 @@ test-settings-users — Settings > Users, resolved without a Secret.
 WHAT IT GUARDS. restaction.settings-users lists the users the cluster knows — basic-strategy User
 CRs and the User subjects of portal-managed access grants — instead of the per-user clientconfig
 Secrets it used to LIST (lint-ra-secrets.py says why no RESTAction may). Resolved on fixtures shaped
-like krateo-057 (admin and cyberjoker User CRs; grants as form.access-grant writes them):
+like the demo cluster (admin and cyberjoker User CRs; grants as form.access-grant writes them):
   1. Who is listed: the union, once each, sorted; an OIDC identity once it holds a grant; groups
      from the User CR; the grant count joined on the slugified subject label; a Group subject is
      not a user. Source names the set that listed each user: "User CR", "Grant" (a raw User
@@ -502,6 +502,8 @@ def check_admins_words_follow_the_cluster():
 # The retired panel: its Card, its Table and the RESTAction both were named after.
 RETIRED = ('settings-audit-log-card', 'audit-log', 'settings-audit-log')
 LINK = 'settings-audit-trail-link'
+# SET-6: the one-record reads behind the Theme and Language cards' "Last changed by" line (restaction.settings-audit.yaml).
+LAST_CHANGED = ('settings-language-audit', 'settings-theme-audit')
 
 
 def check_audit_trail_is_on_audit_page():
@@ -516,9 +518,22 @@ def check_audit_trail_is_on_audit_page():
            sorted(f"{d['kind']}/{d['metadata']['name']}" for d in mine
                   if 'auditrecords' in json.dumps(d) or 'audit.krateo.io' in json.dumps(d)
                   or any(f'"{n}"' in json.dumps(d) for n in RETIRED)),
-           # Form/access-grant is the one allowed name: its operator and editor presets GRANT `get` and `list` on auditrecords (the dashboard's Recent
+           # Form/access-grant is an allowed name: its operator and editor presets GRANT `get` and `list` on auditrecords (the dashboard's Recent
            # changes for a person who owns compositions reads the audit trail of their namespaces). It grants a read to someone else; it reads nothing.
-           ['Form/access-grant'])
+           # The two settings-*-audit RESTActions are the other allowed names (SET-6): each reads ONE record, the latest write to the Theme or to the
+           # language ConfigMap, for the card's "Last changed by" line. The trail itself, the list of records, stays on /audit: the retired panel
+           # was a table of them, and the check below holds each of these two to a single record.
+           ['Form/access-grant'] + [f'RESTAction/{n}' for n in LAST_CHANGED])
+    # A "Last changed by" read is one record, never a list: its only ClickHouse query ends in LIMIT 1, and no Settings table, list or card
+    # other than the two header links reads it. A second query, a larger limit or a table over it would be the retired panel again.
+    import urllib.parse
+    for name in LAST_CHANGED:
+        ra = CHART.get('RESTAction', name)
+        queries = [urllib.parse.unquote(st['path']) for st in ra['spec']['api'] if 'endpointRef' in st]
+        expect(f, f'{name}: one ClickHouse query, of one record', (len(queries), [bool(re.search(r'LIMIT 1 FORMAT JSON', q)) for q in queries]), (1, [True]))
+    readers = sorted(f"{d['kind']}/{d['metadata']['name']}" for d in mine
+                     if ((d.get('spec') or {}).get('apiRef') or {}).get('name') in LAST_CHANGED)
+    expect(f, 'only the two cards\' header links read them', readers, ['Markdown/settings-language-audit-link', 'Markdown/settings-theme-audit-link'])
     # The page is the header over the tabs; the Users tab is today's content, unchanged: the Users panel,
     # then the audit link.
     expect(f, 'the page stacks the header, then the tabs',

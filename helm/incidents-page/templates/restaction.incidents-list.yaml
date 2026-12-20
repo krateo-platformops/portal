@@ -271,6 +271,9 @@ spec:
          # never: the condition says this Alert opens no incidents (a metric or a value), so this
          # list is the only place it is seen; otherwise its incident is not opened yet.
          | ($c.status == "False") as $never
+         # The window of a MaintenanceWindow suppression: status.suppressedBy (alert-provider 0.2.99), present only while suppressed; never read from the condition's message. `until` is absent while the window is open.
+         | (.status.suppressedBy.window // "") as $mw
+         | (.status.suppressedBy.until // "") as $mwUntil
          | ({ name: (.spec.displayName // .metadata.name // ""),
              state: (.status.state // "ALERT"),
              never: $never,
@@ -280,12 +283,17 @@ spec:
              # Since when it has been firing (status.stateSince), a time token the browser writes in the viewer's zone; absent when the Alert carries none.
              sinceText: (if (.status.stateSince // "") != "" then "Firing since {moment:" + .status.stateSince + "}" else "" end),
              sinceTextKey: (if (.status.stateSince // "") != "" then "app.incidents.awaiting.firing-since" else "" end),
+             detailParams: { window: $mw, until: (if $mwUntil != "" then "{moment:" + $mwUntil + "}" else "" end) },
              sinceTextParams: { when: (if (.status.stateSince // "") != "" then "{moment:" + .status.stateSince + "}" else "" end) },
              detail: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "Metric · opens no incidents" else "Value · opens no incidents" end)
+                                   elif $c.reason == "MaintenanceWindow" and $mw != "" then "Suppressed for maintenance: " + $mw + (if $mwUntil != "" then ", until {moment:" + $mwUntil + "}" else "" end)
+                                   elif ($c.message // "") != "" and (["Paused", "OutsideHomeNamespace", "MaintenanceWindow"] | index($c.reason // "") | not) then $c.message
                                    else "Opens no incidents" end)
                    elif $c.status == "True" then "Incident not opened yet"
                    else "" end),
              detailKey: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "app.incidents.awaiting.detail-metric-no-incidents" else "app.incidents.awaiting.detail-value-no-incidents" end)
+                                   elif $c.reason == "MaintenanceWindow" and $mw != "" then (if $mwUntil != "" then "app.incidents.awaiting.detail-maintenance-until" else "app.incidents.awaiting.detail-maintenance" end)
+                                   elif ($c.message // "") != "" and (["Paused", "OutsideHomeNamespace", "MaintenanceWindow"] | index($c.reason // "") | not) then null
                                    else "app.incidents.awaiting.detail-no-incidents" end)
                    elif $c.status == "True" then "app.incidents.awaiting.detail-not-opened"
                    else null end),

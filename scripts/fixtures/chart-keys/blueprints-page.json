@@ -1,21 +1,33 @@
 {
   "dataKeys": [
+    "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title",
-    "Paragraph/blueprint-detail-failed-line text"
+    "Paragraph/blueprint-detail-conditions-summary text",
+    "Paragraph/blueprint-detail-evidence-head-approved text",
+    "Paragraph/blueprint-detail-evidence-head-krateo text",
+    "Paragraph/blueprint-detail-failed-line text",
+    "Paragraph/blueprint-detail-verdict-meaning text",
+    "Paragraph/blueprint-detail-verdict-title text"
   ],
   "emitted": {
     "Descriptions/descriptions-blueprint-detail-info items": [
-      "app.blueprints.detail.fact-version",
       "app.blueprints.detail.inputs-title",
-      "app.blueprints.detail.versions-api",
-      "app.blueprints.detail.versions-chart",
-      "app.blueprints.detail.versions-created",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
       "app.blueprints.detail.versions-installed",
       "app.blueprints.detail.versions-latest",
       "app.blueprints.detail.versions-pending",
-      "app.blueprints.detail.versions-served"
+      "app.blueprints.detail.versions-served-line",
+      "app.blueprints.detail.versions-served-only",
+      "app.blueprints.detail.versions-served-title",
+      "app.blueprints.detail.versions-upgrade-policy"
+    ],
+    "Listy/blueprints-grid dataSource": [
+      "app.blueprints.cert.approved",
+      "app.blueprints.cert.certified",
+      "app.blueprints.cert.community",
+      "app.blueprints.tile.creates-more",
+      "app.blueprints.tile.creates-one"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -25,30 +37,32 @@
       "app.blueprints.detail.about-description",
       "app.blueprints.detail.about-description-none",
       "app.blueprints.detail.about-home",
-      "app.blueprints.detail.about-home-none",
       "app.blueprints.detail.about-keywords",
-      "app.blueprints.detail.about-keywords-none",
       "app.blueprints.detail.about-maintainers",
-      "app.blueprints.detail.about-maintainers-none",
+      "app.blueprints.detail.about-none",
+      "app.blueprints.detail.about-package",
       "app.blueprints.detail.about-source",
       "app.blueprints.detail.about-source-none",
       "app.blueprints.detail.conditions-fold-all",
       "app.blueprints.detail.conditions-fold-rest",
+      "app.blueprints.detail.conditions-summary-attention",
+      "app.blueprints.detail.conditions-summary-failing",
       "app.blueprints.detail.evidence-admins-only",
       "app.blueprints.detail.evidence-contract",
       "app.blueprints.detail.evidence-contract-not-followed",
       "app.blueprints.detail.evidence-contract-not-followed-detail",
       "app.blueprints.detail.evidence-contract-v2",
       "app.blueprints.detail.evidence-contract-v2-detail",
+      "app.blueprints.detail.evidence-head-approved",
+      "app.blueprints.detail.evidence-head-approved-not",
+      "app.blueprints.detail.evidence-head-krateo",
+      "app.blueprints.detail.evidence-head-krateo-not",
+      "app.blueprints.detail.evidence-install-test",
       "app.blueprints.detail.evidence-krateo",
       "app.blueprints.detail.evidence-krateo-detail",
-      "app.blueprints.detail.evidence-krateo-state",
-      "app.blueprints.detail.evidence-level",
       "app.blueprints.detail.evidence-level-approved",
       "app.blueprints.detail.evidence-level-community",
-      "app.blueprints.detail.evidence-level-count",
       "app.blueprints.detail.evidence-level-hidden",
-      "app.blueprints.detail.evidence-level-none",
       "app.blueprints.detail.evidence-met",
       "app.blueprints.detail.evidence-none",
       "app.blueprints.detail.evidence-norecord",
@@ -67,14 +81,18 @@
       "app.blueprints.detail.evidence-validated-moved",
       "app.blueprints.detail.evidence-validated-none",
       "app.blueprints.detail.fact-compositions",
+      "app.blueprints.detail.fact-compositions-detail",
       "app.blueprints.detail.fact-compositions-none",
       "app.blueprints.detail.fact-compositions-none-detail",
-      "app.blueprints.detail.fact-compositions-state",
+      "app.blueprints.detail.fact-compositions-ready",
       "app.blueprints.detail.fact-conditions",
-      "app.blueprints.detail.fact-conditions-attention-rest",
+      "app.blueprints.detail.fact-conditions-attention",
+      "app.blueprints.detail.fact-conditions-failing",
+      "app.blueprints.detail.fact-conditions-healthy",
       "app.blueprints.detail.fact-conditions-none",
-      "app.blueprints.detail.fact-conditions-ratio",
-      "app.blueprints.detail.fact-conditions-ratio-ok",
+      "app.blueprints.detail.fact-conditions-ok",
+      "app.blueprints.detail.fact-conditions-rest",
+      "app.blueprints.detail.fact-conditions-three",
       "app.blueprints.detail.fact-controller",
       "app.blueprints.detail.fact-controller-down",
       "app.blueprints.detail.fact-controller-idle",
@@ -82,12 +100,16 @@
       "app.blueprints.detail.fact-controller-pods",
       "app.blueprints.detail.fact-controller-pool-pods",
       "app.blueprints.detail.fact-controller-remote",
+      "app.blueprints.detail.fact-controller-starting",
       "app.blueprints.detail.fact-controller-unknown",
       "app.blueprints.detail.fact-controller-unreported",
       "app.blueprints.detail.fact-controller-unreported-detail",
       "app.blueprints.detail.fact-controller-up",
-      "app.blueprints.detail.failed-line",
+      "app.blueprints.detail.fact-version",
+      "app.blueprints.detail.fact-version-current",
+      "app.blueprints.detail.fact-version-update-link",
       "app.blueprints.detail.rollup-label",
+      "app.blueprints.detail.rollup-state",
       "app.blueprints.detail.update-version-description",
       "app.blueprints.detail.update-version-title",
       "app.blueprints.detail.verdict-blocked",
@@ -105,9 +127,6 @@
       "app.blueprints.detail.verdict-ready",
       "app.blueprints.detail.verdict-unknown",
       "app.blueprints.detail.verdict-unobserved",
-      "app.compositions.rollout.not-ready",
-      "app.compositions.rollout.paused",
-      "app.compositions.rollout.ready",
       "app.shared.blueprint-contents.empty-body",
       "app.shared.blueprint-contents.empty-title",
       "app.shared.blueprint-contents.extra-from",
@@ -131,21 +150,178 @@
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending",
       "app.shared.composition-state.unknown",
-      "app.shared.reason-blueprint-title.ready-false-chart-digest-mismatch",
-      "app.shared.reason-blueprint-title.ready-false-chart-digest-not-enforceable",
-      "app.shared.reason-blueprint-title.ready-false-chart-unreadable",
-      "app.shared.reason-blueprint-title.ready-false-chart-version-mismatch",
-      "app.shared.reason-blueprint-title.ready-false-controller-not-running",
-      "app.shared.reason-blueprint-title.ready-false-controller-rollout-failed",
-      "app.shared.reason-blueprint-title.ready-false-create-withheld-by-policy",
-      "app.shared.reason-blueprint-title.ready-false-default",
-      "app.shared.reason-blueprint-title.ready-false-derived-name-too-long",
-      "app.shared.reason-blueprint-title.ready-false-remote-chart-unreachable",
-      "app.shared.reason-blueprint-title.ready-false-scaled-to-zero-undeclared",
-      "app.shared.reason-blueprint-title.ready-false-schema-default-contradiction",
-      "app.shared.reason-blueprint-title.ready-false-served-version-refused",
-      "app.shared.reason-blueprint-title.ready-false-unavailable",
-      "app.shared.reason-blueprint-title.ready-false-values-schema-missing",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-extras-too-large",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-invalid-api-ref",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-rest-action-forbidden",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-rest-action-not-found",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-snowplow-error",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-snowplow-not-configured",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-snowplow-unavailable",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-stage-unresolvable",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-false-unauthorized",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-true-cluster-wide-rows",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-true-read-set-resolved",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-unknown-roles-not-determined",
+      "app.shared.reason-blueprint.api-ref-rbac-complete-unknown-roles-pending",
+      "app.shared.reason-blueprint.authn-delegation-false-delegation-unsupported",
+      "app.shared.reason-blueprint.authn-delegation-true-rendered",
+      "app.shared.reason-blueprint.authn-mapping-applied-false-authn-not-installed",
+      "app.shared.reason-blueprint.authn-mapping-applied-false-mapping-missing",
+      "app.shared.reason-blueprint.authn-mapping-applied-true-applied",
+      "app.shared.reason-blueprint.authn-mapping-applied-unknown-not-observed",
+      "app.shared.reason-blueprint.chart-images-recorded-false-too-many-images",
+      "app.shared.reason-blueprint.chart-images-recorded-true-recorded",
+      "app.shared.reason-blueprint.chart-images-recorded-unknown-not-rendered",
+      "app.shared.reason-blueprint.controller-active-false-chart-digest-not-enforceable",
+      "app.shared.reason-blueprint.controller-active-false-scaled-to-zero",
+      "app.shared.reason-blueprint.controller-active-false-unavailable",
+      "app.shared.reason-blueprint.controller-active-true-running",
+      "app.shared.reason-blueprint.controller-active-unknown-not-observed",
+      "app.shared.reason-blueprint.controller-profile-resolved-false-invalid",
+      "app.shared.reason-blueprint.controller-profile-resolved-false-not-applicable-in-pool",
+      "app.shared.reason-blueprint.controller-profile-resolved-false-not-found",
+      "app.shared.reason-blueprint.controller-profile-resolved-true-resolved",
+      "app.shared.reason-blueprint.migrated-values-valid-false-values-refused-by-new-version",
+      "app.shared.reason-blueprint.migrated-values-valid-true-all-valid",
+      "app.shared.reason-blueprint.migrated-values-valid-unknown-validation-incomplete",
+      "app.shared.reason-blueprint.number-or-string-policy-checked-false-type-check-failed",
+      "app.shared.reason-blueprint.number-or-string-policy-checked-true-checked",
+      "app.shared.reason-blueprint.number-or-string-policy-checked-unknown-not-checked",
+      "app.shared.reason-blueprint.ready-false-chart-digest-mismatch",
+      "app.shared.reason-blueprint.ready-false-chart-digest-mismatch-title",
+      "app.shared.reason-blueprint.ready-false-chart-digest-not-enforceable",
+      "app.shared.reason-blueprint.ready-false-chart-digest-not-enforceable-title",
+      "app.shared.reason-blueprint.ready-false-chart-unreadable",
+      "app.shared.reason-blueprint.ready-false-chart-unreadable-title",
+      "app.shared.reason-blueprint.ready-false-chart-version-mismatch",
+      "app.shared.reason-blueprint.ready-false-chart-version-mismatch-title",
+      "app.shared.reason-blueprint.ready-false-composition-crd-too-large",
+      "app.shared.reason-blueprint.ready-false-composition-crd-too-large-title",
+      "app.shared.reason-blueprint.ready-false-controller-not-running",
+      "app.shared.reason-blueprint.ready-false-controller-not-running-title",
+      "app.shared.reason-blueprint.ready-false-controller-rollout-failed",
+      "app.shared.reason-blueprint.ready-false-controller-rollout-failed-title",
+      "app.shared.reason-blueprint.ready-false-create-withheld-by-policy",
+      "app.shared.reason-blueprint.ready-false-create-withheld-by-policy-title",
+      "app.shared.reason-blueprint.ready-false-creating",
+      "app.shared.reason-blueprint.ready-false-deleting",
+      "app.shared.reason-blueprint.ready-false-deletion-policy-invalid",
+      "app.shared.reason-blueprint.ready-false-deletion-policy-invalid-title",
+      "app.shared.reason-blueprint.ready-false-derived-name-too-long",
+      "app.shared.reason-blueprint.ready-false-derived-name-too-long-title",
+      "app.shared.reason-blueprint.ready-false-management-policy-invalid",
+      "app.shared.reason-blueprint.ready-false-management-policy-invalid-title",
+      "app.shared.reason-blueprint.ready-false-remote-chart-unreachable",
+      "app.shared.reason-blueprint.ready-false-remote-chart-unreachable-title",
+      "app.shared.reason-blueprint.ready-false-scaled-to-zero-undeclared",
+      "app.shared.reason-blueprint.ready-false-scaled-to-zero-undeclared-title",
+      "app.shared.reason-blueprint.ready-false-schema-default-contradiction",
+      "app.shared.reason-blueprint.ready-false-schema-default-contradiction-title",
+      "app.shared.reason-blueprint.ready-false-served-version-refused",
+      "app.shared.reason-blueprint.ready-false-served-version-refused-title",
+      "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision",
+      "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision-title",
+      "app.shared.reason-blueprint.ready-false-unavailable",
+      "app.shared.reason-blueprint.ready-false-unavailable-title",
+      "app.shared.reason-blueprint.ready-false-unlisted-title",
+      "app.shared.reason-blueprint.ready-false-values-schema-missing",
+      "app.shared.reason-blueprint.ready-false-values-schema-missing-title",
+      "app.shared.reason-blueprint.ready-true-available",
+      "app.shared.reason-blueprint.ready-true-scaled-to-zero",
+      "app.shared.reason-blueprint.ready-true-update-withheld-by-policy",
+      "app.shared.reason-blueprint.ready-unknown-not-observed",
+      "app.shared.reason-blueprint.ready-unknown-reconcile-paused",
+      "app.shared.reason-blueprint.schema-defaults-match-values-false-schema-defaults-differ",
+      "app.shared.reason-blueprint.schema-defaults-match-values-true-aligned",
+      "app.shared.reason-blueprint.schema-defaults-match-values-unknown-owned-by-another-definition",
+      "app.shared.reason-blueprint.schema-fully-enforced-false-constraints-not-enforced",
+      "app.shared.reason-blueprint.schema-fully-enforced-true-fully-enforced",
+      "app.shared.reason-blueprint.schema-fully-enforced-unknown-owned-by-another-definition",
+      "app.shared.reason-blueprint.schema-fully-enforced-unknown-schema-inferred",
+      "app.shared.reason-blueprint.spec-schema-current-false-generated-schema-not-looser",
+      "app.shared.reason-blueprint.spec-schema-current-false-looser-schema-pending",
+      "app.shared.reason-blueprint.spec-schema-current-true-current",
+      "app.shared.reason-blueprint.spec-schema-current-unknown-owned-by-another-definition",
+      "app.shared.reason-blueprint.synced-false-deletion-policy-invalid",
+      "app.shared.reason-blueprint.synced-false-management-policy-invalid",
+      "app.shared.reason-blueprint.synced-false-reconcile-error",
+      "app.shared.reason-blueprint.synced-false-reconcile-paused",
+      "app.shared.reason-blueprint.synced-true-reconcile-success",
+      "app.shared.reason-blueprint.values-schema-authored-false-inferred-from-values",
+      "app.shared.reason-blueprint.values-schema-authored-true-authored",
+      "app.shared.reason-blueprint.values-schema-authored-unknown-owned-by-another-definition",
+      "app.shared.reason-cluster.projected-credentials-false-projected-credentials-live",
+      "app.shared.reason-cluster.projected-credentials-true-no-projected-credentials",
+      "app.shared.reason-cluster.projected-credentials-true-projected-credentials-abandoned",
+      "app.shared.reason-cluster.projected-credentials-unknown-projected-credentials-unknown",
+      "app.shared.reason-cluster.ready-false-auth-failed",
+      "app.shared.reason-cluster.ready-false-credentials-unreadable",
+      "app.shared.reason-cluster.ready-false-target-is-hub",
+      "app.shared.reason-cluster.ready-false-unreachable",
+      "app.shared.reason-cluster.ready-false-version-too-old",
+      "app.shared.reason-cluster.ready-true-available",
+      "app.shared.reason-cluster.seed-ownership-false-seed-objects-not-owned",
+      "app.shared.reason-cluster.seed-ownership-true-seed-objects-owned",
+      "app.shared.reason-cluster.seed-ownership-unknown-seed-ownership-unknown",
+      "app.shared.reason-composition.api-resolved-false-api-empty",
+      "app.shared.reason-composition.api-resolved-false-api-partially-resolved",
+      "app.shared.reason-composition.api-resolved-false-authn-error",
+      "app.shared.reason-composition.api-resolved-false-authn-rejected",
+      "app.shared.reason-composition.api-resolved-false-authn-unreachable",
+      "app.shared.reason-composition.api-resolved-false-from",
+      "app.shared.reason-composition.api-resolved-false-resolve-failed",
+      "app.shared.reason-composition.api-resolved-true-resolved",
+      "app.shared.reason-composition.api-resolved-unknown-stage-outcomes-unknown",
+      "app.shared.reason-composition.chart-renderable-false-inspector-rejected",
+      "app.shared.reason-composition.chart-renderable-false-inspector-unavailable",
+      "app.shared.reason-composition.chart-renderable-false-template-refused",
+      "app.shared.reason-composition.chart-renderable-false-unserved-kind",
+      "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
+      "app.shared.reason-composition.chart-renderable-true-renderable",
+      "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.rbac-complete-false-apply-failed",
+      "app.shared.reason-composition.rbac-complete-false-grant-refused",
+      "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
+      "app.shared.reason-composition.rbac-complete-true-applied",
+      "app.shared.reason-composition.rbac-complete-unknown-grant-pending",
+      "app.shared.reason-composition.rbac-complete-unknown-grantor-unavailable",
+      "app.shared.reason-composition.rbac-complete-unknown-not-evaluated",
+      "app.shared.reason-composition.ready-false-create-outcome-unanswerable",
+      "app.shared.reason-composition.ready-false-create-outcome-unknown",
+      "app.shared.reason-composition.ready-false-create-outcome-unresolved",
+      "app.shared.reason-composition.ready-false-create-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-creating",
+      "app.shared.reason-composition.ready-false-degraded",
+      "app.shared.reason-composition.ready-false-deleting",
+      "app.shared.reason-composition.ready-false-deletion-waits-on-create-outcome",
+      "app.shared.reason-composition.ready-false-helm-operation-in-progress",
+      "app.shared.reason-composition.ready-false-hooks-may-not-have-run",
+      "app.shared.reason-composition.ready-false-install-failing",
+      "app.shared.reason-composition.ready-false-pending-helm-operation",
+      "app.shared.reason-composition.ready-false-recovery-withheld-by-policy",
+      "app.shared.reason-composition.ready-false-unavailable",
+      "app.shared.reason-composition.ready-true-available",
+      "app.shared.reason-composition.ready-true-available-partial-coverage",
+      "app.shared.reason-composition.ready-true-reconcile-gracefully-paused",
+      "app.shared.reason-composition.ready-true-reconcile-paused",
+      "app.shared.reason-composition.ready-true-update-withheld-by-policy",
+      "app.shared.reason-composition.ready-unknown-children-forbidden",
+      "app.shared.reason-composition.ready-unknown-children-not-observed",
+      "app.shared.reason-composition.ready-unknown-grant-not-settled",
+      "app.shared.reason-composition.ready-unknown-inventory-not-recorded",
+      "app.shared.reason-composition.ready-unknown-not-observed",
+      "app.shared.reason-composition.ready-unknown-observe-failed",
+      "app.shared.reason-composition.ready-unknown-reconcile-gracefully-paused",
+      "app.shared.reason-composition.ready-unknown-zero-evidence",
+      "app.shared.reason-composition.synced-false-deletion-policy-invalid",
+      "app.shared.reason-composition.synced-false-graceful-pause-pending",
+      "app.shared.reason-composition.synced-false-management-policy-invalid",
+      "app.shared.reason-composition.synced-false-reconcile-deferred",
+      "app.shared.reason-composition.synced-false-reconcile-error",
+      "app.shared.reason-composition.synced-false-reconcile-gracefully-paused",
+      "app.shared.reason-composition.synced-false-reconcile-paused",
+      "app.shared.reason-composition.synced-true-reconcile-success",
+      "app.shared.reason-composition.synced-unknown-not-observed",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -209,6 +385,9 @@
       "app.shared.target-health.why-notready",
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
+    ],
+    "Table/blueprint-detail-inputs dataSource": [
+      "app.blueprints.detail.inputs-required-flag"
     ]
   },
   "emittedPrefixes": [
@@ -216,7 +395,12 @@
   ],
   "fields": {
     "Alert/alert-blueprint-detail-definition-failed": {
+      "description": [],
       "title": []
+    },
+    "Alert/blueprints-onboard-alert": {
+      "description": "app.blueprints.onboard.banner-detail",
+      "title": "app.blueprints.onboard.banner"
     },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -224,7 +408,8 @@
     "Button/blueprint-detail-create": {
       "disabledReason": [
         "app.blueprints.detail.create-blocked-controller",
-        "app.blueprints.detail.create-blocked-failed"
+        "app.blueprints.detail.create-blocked-failed",
+        "app.blueprints.detail.create-blocked-installing"
       ],
       "label": "app.blueprints.detail.create-composition"
     },
@@ -239,6 +424,13 @@
     "Button/blueprint-detail-marketplace": {
       "label": "app.blueprints.detail.view-marketplace"
     },
+    "Button/blueprint-detail-onboard": {
+      "label": "app.blueprints.detail.open-onboarding"
+    },
+    "Button/blueprint-detail-update-header": {
+      "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "label": "app.blueprints.update.to-latest"
+    },
     "Button/blueprint-detail-update-latest": {
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
       "label": "app.blueprints.update.to-latest"
@@ -252,10 +444,16 @@
     "Button/blueprints-empty-marketplace": {
       "label": "app.blueprints.empty.browse"
     },
+    "Button/blueprints-onboard-review": {
+      "label": "app.blueprints.onboard.review"
+    },
     "Card/card-blueprint-detail-about": {
       "title": "app.blueprints.detail.about-title"
     },
     "Card/card-blueprint-detail-compositions": {
+      "extra": [
+        "app.blueprints.detail.fact-compositions-count"
+      ],
       "title": "app.blueprints.detail.compositions-title"
     },
     "Card/card-blueprint-detail-conditions": {
@@ -290,9 +488,6 @@
       "extra": "app.blueprints.detail.inputs-extra",
       "title": "app.blueprints.detail.inputs-title"
     },
-    "Card/card-blueprint-detail-verdict": {
-      "title": "app.blueprints.detail.status-title"
-    },
     "Card/create-form-card": {
       "title": "app.blueprints.create.configuration-title"
     },
@@ -312,6 +507,9 @@
     "Input/blueprints-search": {
       "placeholder": "app.blueprints.toolbar.search-placeholder"
     },
+    "Listy/blueprint-detail-facts": {
+      "itemTemplate.subPrimaryTextLinks[0].label": "app.blueprints.detail.fact-version-see-changes"
+    },
     "Listy/blueprints-grid": {
       "itemTemplate.rowActions[0].label": "app.blueprints.actions.create",
       "itemTemplate.rowActions[1].disabledReason": "app.blueprints.notready.reason-chart",
@@ -329,6 +527,12 @@
     },
     "PageHeader/blueprint-create-page-header": {
       "title": "app.blueprints.create.title"
+    },
+    "PageHeader/blueprint-detail-page-header": {
+      "subtitle": [
+        "app.blueprints.detail.subtitle",
+        "app.blueprints.detail.subtitle-plain"
+      ]
     },
     "PageHeader/blueprints-page-header": {
       "subtitle": "app.blueprints.header.subtitle",
@@ -375,11 +579,41 @@
         "app.shared.blueprint-contents.unknown-title"
       ]
     },
-    "Paragraph/blueprint-detail-failed-line": {
+    "Paragraph/blueprint-detail-evidence-contract-head": {
+      "text": "app.blueprints.detail.evidence-contract-head"
+    },
+    "Paragraph/blueprint-detail-evidence-head-approved": {
       "text": []
+    },
+    "Paragraph/blueprint-detail-evidence-head-krateo": {
+      "text": []
+    },
+    "Paragraph/blueprint-detail-evidence-rule": {
+      "text": "app.blueprints.detail.evidence-rule"
+    },
+    "Paragraph/blueprint-detail-inputs-foot": {
+      "text": [
+        "app.blueprints.detail.inputs-foot-authored",
+        "app.blueprints.detail.inputs-foot-inferred"
+      ]
+    },
+    "Paragraph/blueprint-detail-update-none": {
+      "text": "app.blueprints.update.none"
     },
     "Paragraph/blueprint-detail-update-note": {
       "text": "app.blueprints.update.note"
+    },
+    "Paragraph/blueprint-detail-verdict-meaning": {
+      "text": []
+    },
+    "Paragraph/blueprint-detail-verdict-title": {
+      "text": []
+    },
+    "Paragraph/blueprints-filter-optional-label": {
+      "text": "app.blueprints.filter.optional"
+    },
+    "Paragraph/blueprints-filter-source-label": {
+      "text": "app.blueprints.filter.source"
     },
     "Result/blueprints-empty-state": {
       "subTitle": [
@@ -409,10 +643,9 @@
     },
     "Table/blueprint-detail-inputs": {
       "columns[0].title": "app.blueprints.detail.inputs-column-input",
-      "columns[1].title": "app.blueprints.detail.inputs-column-required",
-      "columns[2].title": "app.blueprints.detail.inputs-column-type",
-      "columns[3].title": "app.blueprints.detail.inputs-column-default",
-      "columns[4].title": "app.blueprints.detail.inputs-column-description"
+      "columns[1].title": "app.blueprints.detail.inputs-column-type",
+      "columns[2].title": "app.blueprints.detail.inputs-column-default",
+      "columns[3].title": "app.blueprints.detail.inputs-column-description"
     },
     "Table/blueprint-impact-table": {
       "columns[0].title": "app.blueprints.impact.column-change",

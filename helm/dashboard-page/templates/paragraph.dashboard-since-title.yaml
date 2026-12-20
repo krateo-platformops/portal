@@ -1,0 +1,23 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-since-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-since
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: "Since your previous sign-in:"
+    textKey: app.dashboard.since.title
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { when: ("{moment:" + (.previousLogin // "") + "}") } }'
+  resourcesRefs:
+    items: []

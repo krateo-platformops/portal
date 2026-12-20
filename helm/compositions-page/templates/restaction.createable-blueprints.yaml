@@ -1,4 +1,5 @@
-{{/* THE BLUEPRINTS THIS CALLER CAN CREATE A COMPOSITION FROM (P4, portal.createableBlueprints): the dashboard's
+{{/* DIVERGES from the dashboard's copy in one thing: it narrows the list by the picker's search (?pick=, matched on name and description), and says so (`pick`, `noMatch`).
+     THE BLUEPRINTS THIS CALLER CAN CREATE A COMPOSITION FROM (P4, portal.createableBlueprints): the dashboard's
      "start here" grid and its two empty states. Everything is read AS THE CALLER, so the apiserver's RBAC decides, and
      nothing is guessed: a blueprint is listed only when the caller may `create` its generated kind in at least one
      namespace, and the namespace named is one where they may.
@@ -128,8 +129,12 @@ spec:
            + (if $desc != "" then {description: $desc} else {} end) ]
        | sort_by(.name)) as $out
     | ([ $cds[] | select(.resource != "") ] | length) as $ready
+    | ((.pick // "") | tostring | ascii_downcase | gsub("^\\s+|\\s+$"; "")) as $pick
+    | ($out | map(select($pick == "" or (((.name + " " + (.description // "")) | ascii_downcase) | contains($pick))))) as $shown
     | {
-        blueprints: $out,
+        pick: $pick,
+        blueprints: $shown,
+        noMatch: ($pick != "" and ($out | length) > 0 and ($shown | length) == 0),
         readFailed: (((.compdefsError // null) != null) and ($cds | length) == 0),
         none: (((.compdefsError // null) == null) and ($cds | length) == 0),
         noNamespace: (($ready > 0) and ($out | length) == 0),

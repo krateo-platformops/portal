@@ -1,0 +1,503 @@
+{{/* The panels of /marketplace/{name} beside "What it creates" and "About" (MKT-3, the approved MarketplaceDetail and */}}
+{{/* MarketplaceDetailNew boards): where the chart stands HERE (installed with its compositions and their health, or */}}
+{{/* not installed), what it declares it needs, what the registry can say about its certification, and the versions the */}}
+{{/* registry lists. Every figure is read from the registry entry and the platform's own objects; nothing is invented: */}}
+{{/* what the index cannot yet carry (what it creates before install, a prerequisite checked against the platform, */}}
+{{/* Krateo certified evidence) says so instead of showing a blank or a made-up result. Text is named by catalog key */}}
+{{/* (app.marketplace.detail.*), chosen server-side by restaction.marketplace-detail. */}}
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-marketplace-detail-installed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Installed here
+    titleKey: app.marketplace.detail.installed-title
+    items:
+      - resourceRefId: paragraph-marketplace-detail-installed
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "paragraph-marketplace-detail-installed" } ]
+        + (if (.compositionsState // "none") == "listed" then [ { resourceRefId: "list-marketplace-detail-compositions" }, { resourceRefId: "button-marketplace-detail-compositions-link" } ]
+           elif (.compositionsState // "none") == "none" then []
+           else [ { resourceRefId: "paragraph-marketplace-detail-compositions-note" } ] end) }
+  resourcesRefs:
+    items:
+      - id: paragraph-marketplace-detail-installed
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-installed
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: list-marketplace-detail-compositions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-detail-compositions
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: button-marketplace-detail-compositions-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-compositions-link
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: paragraph-marketplace-detail-compositions-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-compositions-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+---
+{{/* Not installed says what Install does; installed says where and at which version. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-installed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .installedKey // "app.marketplace.detail.installed-none" }'
+    - forPath: textParams
+      expression: '${ .installedParams // {} }'
+  resourcesRefs:
+    items: []
+---
+{{/* An install with no composition yet, or whose compositions could not be listed (a refused list is said, never "none"). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-compositions-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.compositionsState // "") == "failed" then "app.marketplace.detail.comps-failed" else "app.marketplace.detail.comps-empty" end }'
+  resourcesRefs:
+    items: []
+---
+{{/* The compositions made from the installed blueprint, newest first, each with the state every page prints. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-detail-compositions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      navigateTo: '{navHref}'
+      iconVariant: dot
+      color:
+        value: '{readyColor}'
+        map:
+          healthy: green
+          failed: red
+          degraded: orange
+          drift: orange
+          pending: orange
+          paused: gray
+          unknown: gray
+        default: gray
+      primaryText: '{name}'
+      subPrimaryText: '{namespace}'
+      subPrimaryTextMono: true
+      secondaryText: '{readyLabel}'
+      secondaryTextKeyField: readyKey
+      secondaryTextAsTag: true
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .compositionRows // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* "All N compositions on the blueprint page": the full list, past the five shown here. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-compositions-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: All compositions
+    labelKey: app.marketplace.detail.comps-all
+    type: link
+    size: middle
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /blueprints
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { count: (.compositionsCount // 0) } }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open", type: "navigate", path: (if (.blueprintHref // "") != "" then .blueprintHref else "/blueprints" end) } ] } }'
+  resourcesRefs:
+    items: []
+---
+{{/* "Before you install: prerequisites": what the chart declares it needs (krateo.io/requires-<component>), */}}
+{{/* listed as declared. Nothing is checked against this platform: that checker is new data. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-marketplace-detail-prereqs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Before you install: prerequisites"
+    titleKey: app.marketplace.detail.prereq-title
+    items:
+      - resourceRefId: paragraph-marketplace-detail-prereqs
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "paragraph-marketplace-detail-prereqs" } ]
+        + (if ((.prerequisites // []) | length) > 0 then [ { resourceRefId: "list-marketplace-detail-prereqs" } ] else [] end) }
+  resourcesRefs:
+    items:
+      - id: paragraph-marketplace-detail-prereqs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-prereqs
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: list-marketplace-detail-prereqs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-detail-prereqs
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-prereqs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .prerequisitesKey // "app.marketplace.detail.prereq-none" }'
+    - forPath: textParams
+      expression: '${ .prerequisitesParams // {} }'
+  resourcesRefs:
+    items: []
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-detail-prereqs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      primaryText: '{name}'
+      secondaryText: '{label}'
+      subPrimaryText: '{why}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .prerequisites // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* "Certification evidence": what can be said BEFORE the chart is part of this platform. Krateo certified needs */}}
+{{/* evidence the publisher attaches to the chart, which the index does not carry yet, so it reads "not checked". */}}
+{{/* Approved here is recorded per registered blueprint, so before install it cannot exist and the card says so. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-marketplace-detail-cert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    title: Certification evidence
+    titleKey: app.marketplace.detail.cert-title
+    items:
+      - resourceRefId: paragraph-marketplace-detail-cert-krateo
+      - resourceRefId: paragraph-marketplace-detail-cert-approved
+  resourcesRefs:
+    items:
+      - id: paragraph-marketplace-detail-cert-krateo
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-cert-krateo
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: paragraph-marketplace-detail-cert-approved
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-cert-approved
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-cert-krateo
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .certKrateoKey // "app.marketplace.detail.cert-krateo-no" }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-cert-approved
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .certApprovedKey // "app.marketplace.detail.cert-approved-new" }'
+  resourcesRefs:
+    items: []
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-marketplace-detail-versions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    title: Versions
+    titleKey: app.marketplace.detail.versions-title
+    items:
+      - resourceRefId: list-marketplace-detail-versions
+  {{/* The note under the list only when the registry's index says something the list does not: it lists one version, or the installed version is no longer listed. */}}
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "list-marketplace-detail-versions" } ] + (if (.versionsNote // "") != "" then [ { resourceRefId: "paragraph-marketplace-detail-versions-note" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: paragraph-marketplace-detail-versions-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-versions-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: list-marketplace-detail-versions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-detail-versions
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-versions-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ { "unlisted": "app.marketplace.detail.versions-note-installed-unlisted", "single": "app.marketplace.detail.versions-note-single" }[.versionsNote // ""] // "" }'
+    - forPath: textParams
+      expression: '${ .versionsNoteParams // {} }'
+  resourcesRefs:
+    items: []
+---
+{{/* The versions the registry lists, newest first; the installed one is added when the registry no longer lists it. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-detail-versions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      primaryText: '{version}'
+      {{/* The words (Latest in this registry, Installed here) sit under the version where a long Italian label has the whole row, and the
+           short digest stands opposite the version: a label in the narrow right slot wrapped under the digest. */}}
+      subPrimaryText: '{label}'
+      secondaryText: '{digest}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .versionRows // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* "Update to X" beside the primary action: only when the registry lists a newer version than the one installed here. */}}
+{{/* It opens the blueprint page, where the update is made. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-update
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: default
+    label: Update
+    labelKey: app.marketplace.detail.update-to
+    size: middle
+    clickActionId: update
+    actions:
+      navigate:
+        - id: update
+          type: navigate
+          path: /blueprints
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { version: (.updateTo // "") } }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "update", type: "navigate", path: (if (.blueprintHref // "") != "" then .blueprintHref else "/blueprints" end) } ] } }'
+  resourcesRefs:
+    items: []
+---
+{{/* What one composition creates, BEFORE install, from the chart's krateo.io/creates (one `<count> <group>/<Kind>` line per kind, */}}
+{{/* stamped at publish). Absent is UNKNOWN: the card then keeps saying it is known once installed, never "creates nothing". */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-detail-creates
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      primaryText: '{name}'
+      secondaryText: '{count}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .createsRows // [] }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-creates-foot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: "From the chart's own declaration of what a composition creates at its default values. The counts are per composition."
+    textKey: app.marketplace.detail.creates-foot
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -29,17 +29,36 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Request
+    subtitle: ""
     allowedResources:
     - buttons
     items:
     - resourceRefId: request-ask-agentiko
+    - resourceRefId: request-copy-reference
+    - resourceRefId: request-add-note
   widgetDataTemplate:
     - forPath: title
       expression: '${ .title // "Request" }'
-    - forPath: subtitle
-      expression: '${ .subtitle // "" }'
+    {{/* The subtitle is named by catalog key (its state, the Zendesk number and when, a time the browser writes), so the literal is empty. */}}
+    - forPath: subtitleKey
+      expression: >-
+        ${ if (.subtitleParams.state // "none") == "none" then "" else "app.service-desk.request-detail.subtitle" end }
+    - forPath: subtitleParams
+      expression: '${ .subtitleParams // {} }'
   resourcesRefs:
     items:
+    - id: request-add-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-add-note
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: request-copy-reference
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-copy-reference
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: request-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: request-ask-agentiko

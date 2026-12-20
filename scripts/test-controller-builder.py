@@ -9,7 +9,7 @@ WHAT IT GUARDS.
      <Kind>Configurations. Each rung of the ladder — Publishing, Publish failed, Pushed, Change
      request open, Merged, Closed, Registering, Registered, Installed, Ready, Failed — and each
      next step (Register, Install, Configure credentials) is a jq branch; every one is resolved
-     here on fixtures shaped like the krateo-057 objects (publish-pet, github-provider-kog), with
+     here on fixtures shaped like the the demo cluster objects (publish-pet, github-provider-kog), with
      the row's destination. The prewarm (no extras, empty lists) resolves to no rows and makes no
      iterator request, and a blueprint publish never becomes a controller row.
   2. The page is built as /blueprint-builder is (the condition the mockup was approved on): the
@@ -53,7 +53,7 @@ expect = tbi.expect
 
 
 # ---------------------------------------------------------------------------------------------
-# Fixtures (krateo-057: publish-pet, builder-publish 1.8.57; github-provider-kog 0.3.1 installs)
+# Fixtures (the demo cluster: publish-pet, builder-publish 1.8.57; github-provider-kog 0.3.1 installs)
 # ---------------------------------------------------------------------------------------------
 
 def lr(publish, builder='controller', file_name='restdefinition.yaml', path='/apis/pet', synced='True',
@@ -135,7 +135,7 @@ def config_list(*objs, served_by='apiserver', kind='PetConfiguration', plural='p
 
 def pet_config(name='default', ns='team-a', ref=('pets-pet-credentials', None), kind=False):
     """A PetConfiguration as the Configure credentials form writes it: spec.authentication.bearer.tokenRef
-    naming the Secret (krateo-057's shape). ref=None: the authentication names no Secret."""
+    naming the Secret (the demo cluster's shape). ref=None: the authentication names no Secret."""
     obj = {'metadata': {'name': name, 'namespace': ns}, 'spec': {'authentication': {'bearer': {}}}}
     if ref is not None:
         obj['spec']['authentication']['bearer']['tokenRef'] = {'name': ref[0], 'key': 'token', **({'namespace': ref[1]} if ref[1] else {})}
@@ -398,7 +398,8 @@ ALIGNED = [
      {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)',
       'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none',
       'titleKey': 'the Blueprint Builder\'s heading is keyed (request 59); the other builders\' are not yet'}),
-    ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts', {}),
+    ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts',
+     {'grid': 'the Blueprint Builder\'s cards sit two to a row from the medium width up (no useless empty space); the Controller Builder keeps one column'}),
     ('Table', 'blueprint-builder-table', 'controller-builder-table',
      {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
     ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header', {}),
@@ -423,6 +424,9 @@ def check_mirrors_the_blueprint_builder():
         if 'bands' in allowed:
             # Only what both share: a Row, aligned to the top. Everything else is the layout, which differs on purpose.
             sa, sb = ({'widgetData': {'alignment': s_['widgetData'].get('alignment')}} for s_ in (sa, sb))
+        if 'grid' in allowed:
+            for s_ in (sa, sb):
+                s_['widgetData'].pop('grid', None)
         if 'titleKey' in allowed:
             sa['widgetData'].pop('titleKey', None)
         if 'allowedResources' in allowed:
@@ -483,7 +487,7 @@ def check_mirrors_the_blueprint_builder():
 
 def config_crd(kind='PetConfiguration', group='petstore.example.io', schemes=None, extra=None):
     """A <Kind>Configuration CRD as oasgen 0.23.0 generates it: spec.authentication.bearer.tokenRef
-    on all 35 of krateo-057's. `schemes` and `extra` (more spec fields) exercise the general case."""
+    on all 35 of the demo cluster's. `schemes` and `extra` (more spec fields) exercise the general case."""
     ref = {'type': 'object', 'required': ['key', 'name', 'namespace'],
            'properties': {'key': {'type': 'string'}, 'name': {'type': 'string'}, 'namespace': {'type': 'string'}}}
     schemes = schemes or {'bearer': ['tokenRef']}
@@ -546,7 +550,7 @@ def check_configure_credentials():
            [('rd', '/apis/ogen.krateo.io/v1alpha1/namespaces/team-a/restdefinitions/pets-pet'),
             ('crd', '/apis/apiextensions.k8s.io/v1/customresourcedefinitions/petconfigurations.petstore.example.io')])
     schema = json.loads(out['stringSchema'])
-    # The token reference is DERIVED from the Secret's fields, not shown: on every 057 kind the
+    # The token reference is DERIVED from the Secret's fields, not shown: on every demo-cluster kind the
     # form is the configuration's name and the Secret.
     expect(f, 'field order: the configuration, then the Secret; the reference is not a field', list(schema['properties']),
            ['__configuration_name__', '__secret_name__', '__secret_key__', '__secret_value__'])

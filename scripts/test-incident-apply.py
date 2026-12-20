@@ -16,7 +16,7 @@ snowplow /call as the signed-in user, then marks the incident applied (spec.appl
   - only the ref the verb names is emitted, so a widget never carries a target it will not write;
   - the step's text names the verb, the object and, for a patch, each field it sets;
   - a composition (composition.krateo.io) and a Deployment both work, and so does the delete
-    krateo-057 carries today;
+    The demo cluster carries today;
   - a fix that is only a script offers Run apply beside "I applied it" when incidentapplies can be
     listed and no run of this incident is unfinished: one POST of an IncidentApply naming only the
     incident, to `<incident>-apply-<unix seconds>` in its namespace, that waits for its ApplyFinished
@@ -29,7 +29,7 @@ snowplow /call as the signed-in user, then marks the incident applied (spec.appl
     condition's message and "A new analysis has been requested automatically." under it; and while
     the re-analysis the provider requested for it runs, the header says so instead of "Re-analysis".
 
-HOW. helm/portal is rendered, incident-detail is resolved over fixtures shaped like krateo-057's
+HOW. helm/portal is rendered, incident-detail is resolved over fixtures shaped like the demo cluster's
 Incidents by test-platform-review's model of snowplow's resolver, and the remediation widgets are
 evaluated over its output. A resourcesRefsTemplate entry runs its iterator, then its template over
 each element, as snowplow's resourcesrefstemplate.Resolve does.
@@ -94,7 +94,7 @@ COMPOSITION = {'verb': 'patch', 'apiVersion': 'composition.krateo.io/v1-2-0', 'r
                'namespace': 'demo-system', 'name': 'demo-app', 'payload': {'spec': {'app': {'replicaCount': 2}}}}
 DEPLOYMENT = {'verb': 'patch', 'apiVersion': 'apps/v1', 'resource': 'deployments', 'namespace': 'demo-system',
               'name': 'web', 'payload': {'spec': {'template': {'spec': {'containers': [{'name': 'web', 'image': 'nginx:1.27'}]}}}}}
-# As krateo-057 carries it (krateo-platform-crashloop-20261004-214557).
+# As the demo cluster carries it (krateo-platform-crashloop-20261004-214557).
 POD_DELETE = {'verb': 'delete', 'apiVersion': 'v1', 'resource': 'pods', 'namespace': NS,
               'name': 'otel-collector-daemonset-opentelemetry-collector-agent-hmsp4'}
 

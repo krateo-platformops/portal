@@ -1,0 +1,16 @@
+{{/* "Older replies are in Zendesk": the provider read only the newest page of comments. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-replies-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: Older replies are in Zendesk.
+    textKey: app.service-desk.replies-more.text
+    type: secondary
+  resourcesRefs:
+    items: []

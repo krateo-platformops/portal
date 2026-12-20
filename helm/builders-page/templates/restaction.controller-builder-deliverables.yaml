@@ -188,7 +188,7 @@
           cfgApiVersion: (.status.configuration.apiVersion // "") } ]
 {{/* The <Kind>Configurations that exist, for the RestDefinitions of a controller install whose */}}
 {{/* API declares security schemes. One cluster list per configuration kind; oasgen names the */}}
-{{/* plural as the lower-cased kind plus "s" (actionsvariableorgconfigurations on krateo-057). */}}
+{{/* plural as the lower-cased kind plus "s" (actionsvariableorgconfigurations on the demo cluster). */}}
 {{/* Attributed by the LIST, not by its items: an informer-served object may carry no kind, */}}
 {{/* but every response is a list envelope whose apiVersion is the group/version asked for and */}}
 {{/* whose kind names what was listed — "<Kind>List" from the apiserver, "<plural>List" when */}}
@@ -222,7 +222,7 @@
   continueOnError: true
   errorKey: configsError
   {{/* One entry per Configuration: which Secrets its authentication refs NAME — every *Ref object */}}
-  {{/* under a scheme of spec.authentication with a name AND a key (bearer.tokenRef on krateo-057); */}}
+  {{/* under a scheme of spec.authentication with a name AND a key (bearer.tokenRef on the demo cluster); */}}
   {{/* a ref with no namespace means the Configuration's own. Only names: a Configuration holds */}}
   {{/* references, never a credential. NO STEP IN THIS CHART READS A SECRET (scripts/lint-ra-secrets.py): */}}
   {{/* snowplow serves a secrets GET or LIST from a lazily registered cluster-wide informer that */}}

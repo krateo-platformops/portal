@@ -32,6 +32,8 @@ spec:
   widgetData:
     title: Blueprint
     subtitle: ""
+    {{/* The certification levels as pills on a row of their own under the subtitle (frontend 1.8.225 tagsPlacement), as the canvas draws them: Krateo certified and Approved here, or Community when neither holds. */}}
+    tagsPlacement: below
     allowedResources:
       - flexes
     items:
@@ -43,6 +45,12 @@ spec:
     {{/* Was paragraph.marketplace-detail-subtitle's `forPath: text`, lifted verbatim. */}}
     - forPath: subtitle
       expression: '${ ([ (.category // empty), (.maturity // empty), (.version // "" | if . == "" then empty else "v" + . end), ((.created // "") as $ts | if ($ts | length) == 0 then empty else ("published {ago:" + $ts + "}") end) ] | map(select(. != null and . != "")) | join("  ·  ")) }'
+    - forPath: tags
+      expression: >-
+        ${ if (.found // false) | not then []
+           else ((if .certified then [ { label: "Krateo certified", labelKey: "app.marketplace.grid.cert-krateo", color: "violet" } ] else [] end)
+                 + (if .approved then [ { label: "Approved here", labelKey: "app.marketplace.grid.cert-approved", color: "green" } ] else [] end)
+                 | if length == 0 then [ { label: "Community", labelKey: "app.marketplace.grid.cert-community", color: "gray" } ] else . end) end }
   resourcesRefs:
     items:
       - id: marketplace-detail-actions

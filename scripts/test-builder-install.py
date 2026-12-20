@@ -17,7 +17,7 @@ defect found in it so far was a jq branch nobody had evaluated:
   - the row said "Register" and the page it opened said "Install";
   - the install header read a lone "v" for every chart outside the helm index.
 Each is pinned below by what the person would see, on synthetic fixtures shaped like the
-krateo-057 objects they were found on.
+The demo cluster objects they were found on.
 
 The same builder pages also list drafts: "Your drafts" (the caller's draft records, owned by the
 server-injected username sanitized exactly as the frontend kernel's draftOwner) and "Unowned
@@ -212,7 +212,7 @@ def resolved_widget(chart, kind, name, ra_output, extras, label):
 
 
 # ---------------------------------------------------------------------------------------------
-# Fixtures, shaped like the krateo-057 objects (github-provider-kog 0.3.1, builder-publish 1.8.x)
+# Fixtures, shaped like the the demo cluster objects (github-provider-kog 0.3.1, builder-publish 1.8.x)
 # ---------------------------------------------------------------------------------------------
 
 def registration_file(name, url, version):
@@ -275,7 +275,7 @@ def compositiondefinition_crd():
         'deploy': {'type': 'object', 'properties': {'targetRef': {
             'type': 'object', 'required': ['name'], 'properties': {'name': {'type': 'string'}}}}},
         'statusDataTemplate': {'type': 'array'},
-        # core-provider >= the upgrade-policy release, as krateo-057 serves it.
+        # core-provider >= the upgrade-policy release, as the demo cluster serves it.
         'upgradePolicy': {'type': 'string', 'default': 'Automatic', 'enum': ['Automatic', 'Manual', 'Paused']},
         'controller': {'type': 'object', 'properties': {
             'resyncInterval': {'type': 'string', 'pattern': '^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$'},
@@ -588,7 +588,7 @@ def snapshot_catalog(blueprints, operators=None):
 
 
 def check_install_header_reads_the_live_index(chart):
-    """The Install page header names the version the form installs. On krateo-057 the openstack
+    """The Install page header names the version the form installs. On the demo cluster the openstack
     card, its Details page and the form's chart.version all read v0.3.37 from the live blueprints
     index, while the header read "stable · v0.2.0" from the catalog snapshot: the origin RESTAction
     took the bare catalog and never read the live index. The header now reads through withLive, as
@@ -738,7 +738,7 @@ def check_install_applies_the_status_projection(chart):
 
     And EVERY templated payloadToOverride value is a STRING, in every case: snowplow validates the
     resolved widgetData against the Form CRD, where that field is a string, and an object there
-    refused the whole form for every install (portal 1.8.45-1.8.46 on krateo-057)."""
+    refused the whole form for every install (portal 1.8.45-1.8.46 on the demo cluster)."""
     f = []
     restaction = {'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction',
                   'metadata': {'name': 'my-bp-status', 'namespace': NS},
@@ -763,7 +763,7 @@ def check_install_applies_the_status_projection(chart):
     out, w = install(json.dumps(bundle))
     expect(f, 'projected: action', w['submitActionId'], 'submit-projected')
     expect(f, 'projected: RESTAction op payload', w['actions.rest[1].ops[0].payload'], restaction)
-    # The ref's payload base is merged OVER the op's payload, blanking metadata.name (057): the op sets
+    # The ref's payload base is merged OVER the op's payload, blanking metadata.name (the demo cluster): the op sets
     # it again, as a string, from the bundle.
     expect(f, 'projected: RESTAction name override', widget(chart, 'Form', 'blueprint-install', 'actions.rest[1].ops[0].payloadToOverride[0].value', out, extras), 'my-bp-status')
     expect(f, 'projected: RESTAction namespace override', widget(chart, 'Form', 'blueprint-install', 'actions.rest[1].ops[0].payloadToOverride[1].value', out, extras), NS)
@@ -874,7 +874,7 @@ def check_register_sets_the_upgrade_policy(chart):
 def check_create_form_says_when_the_blueprint_is_not_registered_yet(chart):
     """The create form (/blueprints/<ns>/<name>/create) right after an Install, before core-provider
     has generated the kind: the CompositionDefinition has no status.apiVersion yet. That used to fail
-    the whole widget (`split cannot be applied to: null`, and on krateo-057 ~1,500 lines an hour from
+    the whole widget (`split cannot be applied to: null`, and on the demo cluster ~1,500 lines an hour from
     the background prewarm, which resolves it with no blueprint named). It must resolve, and say the
     blueprint is still being registered — and, once registered, render the chart's fields."""
     f = []
@@ -1191,7 +1191,7 @@ def check_create_form_without_a_namespace(chart):
 def check_marketplace_detail_resolves_without_a_name(chart):
     """The marketplace detail RESTAction behind /marketplace/<name> and the Install page header. The
     background prewarm resolves it with no ?extras.name, and `.entries[null]` raised "expected a
-    string for object key but got: null" — every widget on it failed, ~670 an hour on krateo-057.
+    string for object key but got: null" — every widget on it failed, ~670 an hour on the demo cluster.
     With no name it must resolve (found: false); with a name, exactly as before. Every widget on it
     is recorded for the CRD validation, in both cases."""
     f = []
@@ -1202,7 +1202,8 @@ def check_marketplace_detail_resolves_without_a_name(chart):
                  'compdefs': {'items': [{'metadata': {'name': 'my-bp', 'namespace': NS}, 'spec': {'chart': {'version': '0.1.0', 'url': 'oci://ghcr.io/krateo-blueprints/charts/my-bp'}}}]}}
     widgets = [('Button', 'marketplace-detail-action'), ('Descriptions', 'descriptions-marketplace-detail-about'),
                ('PageHeader', 'blueprint-install-page-header'), ('PageHeader', 'marketplace-detail-page-header'),
-               ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-links')]
+               ('Paragraph', 'marketplace-detail-description'), ('Paragraph', 'marketplace-detail-installed'),
+               ('Listy', 'list-marketplace-detail-versions'), ('Listy', 'list-marketplace-detail-compositions'), ('Button', 'marketplace-detail-update')]
     for label, extras in (('no name (prewarm)', {}), ('named', {'name': 'my-bp'})):
         out = resolve(chart, 'marketplace-detail', responses, extras)
         for kind, name in widgets:

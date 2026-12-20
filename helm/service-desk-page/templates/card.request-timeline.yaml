@@ -1,0 +1,29 @@
+{{/* The request's journey: saved in the portal, filed with Zendesk, where it stands now. The steps come from
+     zendesk-request `.timeline`. Earlier status changes are not on the object (they would be new data from the
+     provider), so the card ends at the current status. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-timeline-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    title: Timeline
+    titleKey: app.service-desk.request.timeline-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - steps
+    items:
+    - resourceRefId: request-timeline
+  resourcesRefs:
+    items:
+    - id: request-timeline
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-timeline
+      namespace: {{ $.Values.namespace }}
+      resource: steps
+      verb: GET

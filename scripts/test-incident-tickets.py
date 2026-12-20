@@ -26,7 +26,7 @@ WHAT IT GUARDS:
   - the page keeps one agent entry point, "Ask Agentiko →": the proposal is not a second one.
 
 HOW. As test-incident-reanalyze: the chart is rendered, incident-detail is resolved over fixtures
-shaped like krateo-057's Incidents by the model in test-platform-review.py — extended so a failed
+shaped like the demo cluster's Incidents by the model in test-platform-review.py — extended so a failed
 step's errorKey entry can be a Status object as well as a string — and the widgets are evaluated over
 its output. service-desk-page is rendered too, for the raise form the links open.
 
@@ -140,7 +140,7 @@ def resolve(chart, responses, extras=EX):
 
 
 def incident(state='Open', owner=None, evidence=None, annotations=None, missing=None, statement=True):
-    """Shaped like krateo-057's krateo-composition-reconcile-error-20261002-194519, plus the owner
+    """Shaped like the demo cluster's krateo-composition-reconcile-error-20261002-194519, plus the owner
     fields incident-provider 0.10.0 adds (docs/api.md, examples/incident)."""
     rc = {'category': 'config', 'confidence': '0.6'}
     if statement:
@@ -242,7 +242,7 @@ def base_chart():
 
 def check_owner_absent_is_todays_page(chart, base):
     f = []
-    # krateo-057 today: incident-provider 0.9.0 (no owner), and ZendeskRequest not served (a 404).
+    # The demo cluster today: incident-provider 0.9.0 (no owner), and ZendeskRequest not served (a 404).
     out, _, w = page(chart, incident(), Err(NO_CRD), 'absent')
     root = root_ids(w)
     expect(f, 'no owner, no desk: nothing new on the page', sorted(NEW_IDS & set(root)), [])

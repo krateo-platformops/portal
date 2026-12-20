@@ -2,7 +2,7 @@
 {{/* and the page's actions, in one CR. */}}
 {{/* */}}
 {{/* NO SUBTITLE (2026-12-04): the "Kind · namespace · created N ago" line repeated the breadcrumb and */}}
-{{/* crowded the header. Kind and age moved to the Metadata card (Conditions & metadata tab), beside */}}
+{{/* crowded the header. Kind and age moved to the Details card, beside */}}
 {{/* "Last mirrored", which the line also carried. */}}
 {{/* */}}
 {{/* Replaces SIX: flex.composition-detail-header-block, flex.composition-detail-title-line, */}}

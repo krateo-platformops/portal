@@ -168,7 +168,7 @@
      | .[0] as $p0
      | (all(.[]; .synced == "True")) as $pushed
      # A publish whose Synced condition carries ReconcileError is NOT in flight — it has stopped.
-     # On krateo-057 five of seven sat here: a missing publish-<name>-git-username Secret, or a
+     # On the demo cluster five of seven sat here: a missing publish-<name>-git-username Secret, or a
      # stuck krateo.io/external-create-pending annotation. Neither self-heals.
      | (any(.[]; .syncReason == "ReconcileError")) as $failed
      # The publish carries its root registration file (portal.builderIsRegistrationFile).

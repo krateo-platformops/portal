@@ -190,6 +190,10 @@ def main():
                  ('verdict:declared-missing,health-not-ok', "The blueprint installed, but the run's verdict was negative."),
                  ('verdict-unavailable', 'The blueprint installed, but the run could not get a verdict.')):
         check(f'gloss for {r}', gl(r), g)
+    # The runner's sandbox-values refusal (any <why>): the sandbox installs with real values and takes them from the chart's sandbox-values.yaml only; the gloss says so and points at Validate's list.
+    sv = lambda r: sb(sstate(req=request(), rollout=result('Failed', reason=r)))  # noqa: E731
+    check('gloss for preflight:sandbox-values:schema names sandbox-values.yaml and Validate, and its paragraph key', (sv('preflight:sandbox-values:schema')['gloss'][:60], sv('preflight:sandbox-values:schema')['glossId'], sv('preflight:sandbox-values:oversize')['glossId']),
+          ("The run stopped before installing: the chart's values, with ", 'gloss-sandbox-values', 'gloss-sandbox-values'))
     check('a reason the mockup draws no gloss for gets none (the reason is still shown)', (gl('preflight:not-a-chart'), gl('something-new'), sb(sstate(req=request(), rollout=result('Failed', reason='preflight:not-a-chart')))['reason']),
           ('', '', 'preflight:not-a-chart'))
     check('a pass has no gloss and no reason', (sb(sstate(req=request(), rollout=result('Passed')))['gloss'], sb(sstate(req=request(), rollout=result('Passed')))['reason']), ('', ''))

@@ -84,7 +84,7 @@ def main():
     # the page's own states
     failed = O.state({'url': O.URL, 'version': '9'}, resolve={'error': 'x509: certificate signed by unknown authority'})
     nofail = O.state({})
-    verr = A.jq(O.RA['spec']['filter'], {'name': 'blueprint-a', 'step': 'validate', 'username': 'admin-a', 'record': O.record(),
+    verr = A.jq(O.RR['spec']['filter'], {'name': 'blueprint-a', 'step': 'validate', 'username': 'admin-a', 'record': O.record(),
                                          'validate': {'error': "chart values don't meet the specifications of the schema\n- at '/replicas': got 0, want >= 1\n- at '/message': missing property"}})
     sfail = S.sstate(req=S.request(), jb=S.job(started=True, active=0), rollout=S.result('Failed', reason='install:not-ready:deployment/web'))
     cases = [('blueprint-onboard-failed', 'a failed resolve', failed), ('blueprint-onboard-failed', 'no failure', nofail),
