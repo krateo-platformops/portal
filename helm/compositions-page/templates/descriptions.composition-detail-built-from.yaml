@@ -1,4 +1,4 @@
-{{/* What this composition is built from, one row each (shaped server-side by the composition-detail RA): Blueprint (a link for a caller who may open it),
+{{/* What this composition is built from, one row each (shaped server-side by the composition-detail-catalog RA: the catalog is read there, beside the slice of the composition this card shows, so a slow catalog costs only this card): Blueprint (a link for a caller who may open it),
      Version, Certification, Cluster (a link for a caller who may open it) and Marketplace (a link for a caller who may open the Marketplace). A row whose value is
      not known is left out, never filled in. */}}
 kind: Descriptions
@@ -11,7 +11,7 @@ metadata:
 spec:
   keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
-    name: composition-detail
+    name: composition-detail-catalog
     namespace: {{ $.Values.namespace }}
   widgetData:
     column: 1

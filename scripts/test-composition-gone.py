@@ -50,6 +50,10 @@ def render():
         return [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
 
 
+def named_any(docs, name):
+    return next(d for d in docs if d.get('metadata', {}).get('name') == name)
+
+
 def jq(program, data):
     if program is None:          # the chart has no such template: a failed check, not a crash
         return '<no template>'
@@ -97,6 +101,8 @@ def main():
     docs = render()
     ra = named(docs, 'RESTAction', 'composition-detail')['spec']
     program = ra['filter']
+    cra = named(docs, 'RESTAction', 'composition-detail-catalog')
+    cprog = cra['spec']['filter']
     steps = {s['name']: s for s in ra['api']}
     failures = []
 
@@ -322,7 +328,7 @@ def main():
         cat = {'entries': {'web-chart': entries if entries is not None else [{'version': '1.0.0', 'annotations': ({'krateo.io/creates': ann} if ann is not None else {})}, {'version': '2.0.0', 'annotations': {'krateo.io/creates': '9 x/Never'}}]}}
         d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': cat,
              'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
-        return jq(program, d)['creates']
+        return jq(cprog, d)['creates']
     c = creates('1 apps/Deployment\n2 v1/Service\n1 sql.cnrm.cloud.google.com/SQLInstance')
     check('creates: parsed from the entry of the version it RUNS (not the newest), with the total and how many exist now',
           (c['known'], c['items'], c['total'], c['existing']), (True, [{'group': 'apps', 'kind': 'Deployment', 'count': 1}, {'group': 'v1', 'kind': 'Service', 'count': 2}, {'group': 'sql.cnrm.cloud.google.com', 'kind': 'SQLInstance', 'count': 1}], 4, 4))
@@ -332,11 +338,11 @@ def main():
     check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
     # WHAT THE BLUEPRINT SAYS ABOUT ITSELF (the Built from and Details cards): description and certification from the catalog entry of the version it RUNS, and the chart.
-    def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart'):
+    def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart', prog=None):
         o = dict(labelled(), status={'helmChartVersion': installed})
         d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': {'entries': {'web-chart': entries}},
              'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartUrl': url, 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
-        return jq(program, d)
+        return jq(prog or cprog, d)
     both = [{'version': '1.0.0', 'description': 'A web app', 'certified': 'true'}, {'version': '2.0.0', 'description': 'Newer', 'certified': 'false'}]
     b = built(both)['builtFrom']
     check('built from: the description and certification are those of the version it RUNS, not the newest', (b['description'], b['certified'], b['installed']), ('A web app', True, '1.0.0'))
@@ -349,9 +355,9 @@ def main():
     bf = rows(built(both), 'descriptions-composition-detail-built-from')
     check('built from card: Blueprint with the catalog\'s description, Version, Certification (Krateo certified)', (bf['Blueprint']['note'], bf['Version']['value'], bf['Certification']['value']), ('A web app', '1.0.0', 'Krateo certified'))
     check('built from card: an uncertified blueprint has no Certification row (Community is not said here)', 'Certification' in rows(built([{'version': '1.0.0'}]), 'descriptions-composition-detail-built-from'), False)
-    dt = rows(built(both), 'descriptions-composition-detail-details')
+    dt = rows(built(both, prog=program), 'descriptions-composition-detail-details')
     check('details card: the chart, the kind and when it was created', (dt['Chart']['value'], dt['Kind']['value'], dt['Created']['format']), ('oci://registry.example/charts/web-chart:1.0.0', 'K', 'moment'))
-    check('details card: First ready is a row only once it happened', ('First ready' in dt, 'First ready' in rows(dict(built(both), detail=dict(built(both)['detail'], status={'firstReadyTime': '2026-12-03T10:19:00Z'})), 'descriptions-composition-detail-details')), (False, True))
+    check('details card: First ready is a row only once it happened', ('First ready' in dt, 'First ready' in rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], status={'firstReadyTime': '2026-12-03T10:19:00Z'})), 'descriptions-composition-detail-details')), (False, True))
     check('details card: no Created by, Helm release or Written by row (the platform records none of them)', sorted(set(dt) & {'Created by', 'Helm release', 'Written by'}), [])
     # THE RESOURCE COUNT LINE and the Workload row.
     cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
@@ -375,6 +381,26 @@ def main():
     health = named(docs, 'Card', 'card-composition-detail-health')
     check('cluster: a remote composition\'s Conditions are said to be mirrored',
           [jq(template(health, 'title'), o) for o in (hub, down)], ['Conditions', 'Conditions (mirrored)'])
+
+    # THE SPLIT (snowplow #1861): composition-detail reads only the Kubernetes apiserver, so snowplow can store it and refresh it by watch; the catalog (a ConfigMap
+    # and the live index through an endpointRef) is read by composition-detail-catalog, and only the widgets that show catalog-derived data read that one.
+    check('split: composition-detail has no external stage (an endpointRef) and no non-GET stage (an access stage, answered from RBAC, is allowed)', ([s['name'] for s in ra['api'] if s.get('endpointRef')], [(s['name'], s.get('verb')) for s in ra['api'] if 'access' not in s and (s.get('verb') or 'GET').upper() != 'GET']), ([], []))
+    _by = lambda r: {s['name']: s for s in r['api']}  # noqa: E731
+    _shared = ('crds', 'targets', 'cds', 'namedkind', 'found', 'mayMarketplace')
+    check('split: the discovery steps composition-detail-catalog copies are identical to composition-detail\'s (they cannot drift)', [n for n in _shared if _by(ra).get(n) is None or _by(ra).get(n) != _by(cra['spec']).get(n)], [])
+    check('split: composition-detail has no endpointRef step and no catalog step', [s['name'] for s in ra['api'] if s.get('endpointRef') or s['name'] in ('catalog', 'catalogLive') or 'catalog' in (s.get('path') or '')], [])
+    check('split: every composition-detail step is an apiserver path or an access stage', [s['name'] for s in ra['api'] if 'access' not in s and not (s.get('path') or '').startswith(('/api/', '/apis/', '${ "/api'))], [])
+    check('split: composition-detail\'s filter names no catalog output (withLive, catalogLive, .catalog, entry description/certified, creates)', [w for w in ('withLive', 'catalogLive', '.catalog', '$entry', 'krateo.io/creates', 'certified') if w in program], [])
+    check('split: composition-detail-catalog keeps the catalog steps', ([s['name'] for s in cra['spec']['api'] if s['name'] in ('catalog', 'catalogLive')], any(s.get('endpointRef') for s in cra['spec']['api'])), (['catalog', 'catalogLive'], True))
+    check('split: composition-detail-catalog reads the composition as the caller (found under a userAccessFilter, no service-account read)', ('found' in {s['name'] for s in cra['spec']['api']}, [s['name'] for s in cra['spec']['api'] if s['name'] == 'found' and not s.get('userAccessFilter')]), (True, []))
+    _readers = {}
+    for _d in docs:
+        _ar = (_d.get('spec') or {}).get('apiRef') or {}
+        if _ar.get('name') in ('composition-detail', 'composition-detail-catalog'):
+            _readers.setdefault(_ar['name'], []).append(_d['metadata']['name'])
+    check('split: the catalog-derived widgets (Built from, what the chart creates) read composition-detail-catalog', sorted(_readers.get('composition-detail-catalog', [])), ['composition-detail-creates', 'descriptions-composition-detail-built-from'])
+    check('split: no widget that reads composition-detail uses a catalog-derived field', [n for n in _readers.get('composition-detail', []) if '.creates' in json.dumps(named_any(docs, n)) or '.builtFrom.description' in json.dumps(named_any(docs, n)) or '.builtFrom.certified' in json.dumps(named_any(docs, n))], [])
+    check('split: the catalog widgets keep the cache partition of the page (keyExtras)', [sorted(named_any(docs, n)['spec']['keyExtras']) for n in _readers.get('composition-detail-catalog', [])], [['apiVersion', 'kind', 'name', 'namespace']] * 2)
 
     failures.extend(MISSING)
     for f in failures:

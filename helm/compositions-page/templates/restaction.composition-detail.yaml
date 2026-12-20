@@ -121,11 +121,6 @@ spec:
          composition of the blueprint, so the page asks (1) whether THIS caller may patch that definition: a SelfSubjectAccessReview as the caller,
          the apiserver decides and nothing here guesses; and (2) how many compositions would move: those of this definition the caller can list,
          found by the definition's labels. Both wait on a composition having been found with its definition's labels; with none, neither calls. */}}
-    {{/* THE CATALOG, for what the blueprint's chart creates: its index entry's annotation krateo.io/creates (stamped by release-oci at publish: one line per
-         kind, "<count> <group>/<Kind>"), the same catalog the Blueprint page and the Marketplace read (the ConfigMap, with the live index merged in). A chart that
-         carries no such annotation (none does yet) or a catalog that cannot be read is "not known", never zero. */}}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
     {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): an `access` stage (snowplow #1730), the caller's
          own RBAC for `list` on the page widgets there, no SelfSubjectAccessReview and no POST (a RESTAction that declares a non-GET stage is never stored or pushed, and
          this one carries the live composition). It answers from RBAC only: no where an authorizer other than RBAC would say yes, never the other way. No answer (the stage
@@ -177,7 +172,6 @@ spec:
     {{- include "portal.installRecoveryDefs" . | nindent 4 }}
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
-    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{/* GONE, UNREADABLE, OR NEITHER. Both reads carry continueOnError, so a read that failed and a
          read that found nothing both used to arrive as an empty `found`: a deleted composition and one
          the caller may not read were one page, with every widget on its default. Now the errorKeys
@@ -292,10 +286,7 @@ spec:
     | (if $base != "" then $base
        elif $healthDown then (if $healthReason == "Creating" then "health-creating" else "health" end)
        else "" end) as $mstate
-    {{/* THE CATALOG ENTRY OF THE VERSION THIS COMPOSITION RUNS (else the one its definition serves): what the blueprint says about itself (`creates`, `builtFrom`). */}}
     | ([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-    | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
-    | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0]) // {}) as $entry
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -386,24 +377,13 @@ spec:
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
           | (accessVerdict(.mayMarketplace) == true) as $ok
           | { chart: ($cr.chart // ""), href: (if $ok and ($cr.chart // "") != "" then ("/marketplace/" + $cr.chart) else "" end) }),
-        {{/* WHAT THE BLUEPRINT SAYS ABOUT ITSELF, for the page's "Built from" and "Details" cards: its description and its certification, read from the catalog entry of the
-             version this composition runs (`certified: "true"` there is Krateo certified; absent is not, never a guess), and the chart this composition was installed from
-             (an OCI chart is its address and the installed version, a registry chart its address). "Approved here" is not here: it is read from the onboarding records, which
-             this page does not read. */}}
+        {{/* THE CHART THIS COMPOSITION WAS INSTALLED FROM, for the Details card (an OCI chart is its address and the installed version, a registry chart its address).
+             What the blueprint says about itself (its description, its certification) and what its chart creates come from the catalog, which is not an apiserver
+             read, so they are in composition-detail-catalog and not here. */}}
         builtFrom: {
-          description: (($entry.description // "") | tostring),
-          certified: ((($entry.certified // "") | tostring) == "true"),
-          installed: ($st.helmChartVersion // ""),
           chart: (($cr.chartUrl // "") as $u | ($st.helmChartVersion // "") as $v
                   | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
         },
-        {{/* WHAT THE CHART CREATES, from the catalog entry of the version this composition runs (else the one the definition serves). `known` is false when the entry
-             carries no krateo.io/creates; `items` are {count, group, kind} parsed from its lines (a line that does not parse is left out, never guessed); `existing` is how
-             many managed resources the composition has now. */}}
-        creates: (
-          ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
-          | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
-          | { known: ($raw != "" and ($items | length) > 0), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
         {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
         diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?"
