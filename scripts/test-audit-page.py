@@ -983,6 +983,18 @@ def check_pam_scopes(c):
     expect(p, 'the admin reads the namespace-less rows', seen(ADMIN), ['grant.exchange', 'login', 'pam.request'])
     expect(p, 'a namespace-scoped caller reads none of them', (seen(TEAM_A), seen(TEAM_AB)), ([], []))
     expect(p, 'an admin whose all-namespaces stage fails is narrowed to namespaces, so reads none either', seen(ADMIN, broken=('allNamespaces',)), [])
+    # agp 0.8.25: a DENIED hop row carries NO krateo.audit.pam.grant_id. No Grant fact then, no placeholder, no dash; the Reason still shows.
+    old = raw(PAM_HOP, 5 * 60 * 1000, {'user.name': 'krateo:pam:user:ana', 'krateo.action': 'pam.request', 'http.request.method': 'GET',
+                                        'krateo.audit.outcome': 'denied', 'krateo.audit.denial_reason': 'requester_mismatch',
+                                        'krateo.audit.object_ref.resource': 'pods', 'krateo.audit.object_ref.name': 'db-0'}, ns='prod')
+    _, o4, _ = records(c, {}, ADMIN, FakeClickHouse(rows=[old]))
+    r4 = cells(table(c, o4, {}, 'audit-records (0.8.25 denial)')[0])
+    expect(p, 'a 0.8.25 denied hop row has an empty Grant cell, not a placeholder', r4['grantId']['stringValue'], '')
+    d4 = drawer(c, {'recTime': '2026-12-14 09:30:11', 'recUser': 'ana', 'recAction': 'pam.request', 'recResource': 'pods', 'recName': 'db-0',
+                    'recNamespace': 'prod', 'recOutcome': 'denied', 'recDenial': 'requester_mismatch', 'recGrant': r4['grantId']['stringValue']}, ADMIN)
+    expect(p, 'its drawer has no Grant fact (no dash, no empty value) and still shows the Reason',
+           ([f for f in d4['facts'] if f['labelKey'] == 'app.audit.drawer.field-grant'], [f for f in d4['facts'] if f['value'] in ('', '—')],
+            d4['reason']['key']), ([], [], 'app.audit.drawer.reason-denial-requester-mismatch'))
     nm = drawer(c, dict(hr, recSubresource=''), ADMIN)['reason']
     expect(p, 'a refused subresource that is not named has its own key and no parameter',
            (nm['key'], nm['text'], nm['params']), ('app.audit.drawer.reason-denial-subresource-not-allowed-unnamed',
