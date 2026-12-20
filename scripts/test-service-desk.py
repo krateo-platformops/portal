@@ -991,15 +991,16 @@ def check_request_page(chart):
     # The reply form: one ZendeskRequestReply, AS THE CALLER, in the request's namespace, naming the request by its Zendesk number.
     out = rd(conversations=listing(conv(4821, 'x', cs)))
     expect(f, 'reply: the form data names the request, its namespace and the organisation\'s configuration', out['replyForm'], {'name': 'zr-p', 'namespace': 'acme-retail', 'configName': 'zendesk-acme', 'configNamespace': 'acme-retail', 'requestId': 4821})
-    form = widget(chart, 'Form', 'request-reply', out, dict(PX, username='Maria.Rossi@Acme.example'), 'reply form')
+    form = widget(chart, 'Form', 'request-reply', out, PX, 'reply form')
     fb = frontend_body(form, {'body': 'Thanks, that fixed it.'}, served_kind='ZendeskRequestReply')
     expect(f, 'reply: the POST body', (fb['apiVersion'], fb['kind'], fb['metadata']['namespace'], fb['spec']['request_id'], fb['spec']['configurationRef'], fb['spec']['body']),
            ('zendesk.ogen.krateo.io/v1alpha1', 'ZendeskRequestReply', 'acme-retail', 4821, {'name': 'zendesk-acme', 'namespace': 'acme-retail'}, 'Thanks, that fixed it.'))
     expect(f, 'reply: the name is the request\'s and the reference is a legal correlation token, unique per reply', (fb['metadata']['name'].startswith('zr-p-reply-'), bool(re.fullmatch(r'[A-Za-z0-9._-]{1,64}', fb['spec']['reference'])), fb['spec']['reference'].startswith('rp-4821-')), (True, True, True))
-    fb2 = frontend_body(widget(chart, 'Form', 'request-reply', out, dict(PX, username='Luca.Bianchi@Acme.example'), 'reply form (other person)'), {'body': 'x'}, served_kind='ZendeskRequestReply')
-    expect(f, 'reply: two people replying at once get different names and references (the user slug is in both)', (fb['metadata']['name'] != fb2['metadata']['name'], fb['spec']['reference'] != fb2['spec']['reference'], 'maria' not in fb['metadata']['name'].lower().split('-reply-')[1] and 'rossi' not in fb['spec']['reference'].lower(), len(fb['spec']['reference']) <= 64), (True, True, True, True))
-    expect(f, 'reply: the form declares identityContext username', chart.get('Form', 'request-reply')['spec'].get('identityContext'), ['username'])
-    expect(f, 'reply: AlreadyExists has its own message', 'already sent' in chart.get('Form', 'request-reply')['spec']['widgetData']['actions']['rest'][0]['errorMessage'], True)
+    rf = chart.get('Form', 'request-reply')['spec']
+    expect(f, 'reply: name and reference carry nothing of the person (no username, no digest): only the request, its number and the millisecond',
+           (bool(re.fullmatch(r'zr-p-reply-\d{13}', fb['metadata']['name'])), bool(re.fullmatch(r'rp-4821-\d{13}', fb['spec']['reference']))), (True, True))
+    expect(f, 'reply: no identityContext (nothing of the person is read)', rf.get('identityContext'), None)
+    expect(f, 'reply: AlreadyExists says another reply took the moment, not that this one was sent', 'Another reply was sent at the same moment. Send yours again.' in rf['widgetData']['actions']['rest'][0]['errorMessage'] and 'already sent' not in rf['widgetData']['actions']['rest'][0]['errorMessage'], True)
     expect(f, 'reply: the form says who Zendesk records as the author', ('support account' in form['notice'], form['noticeKey']), (True, 'app.service-desk.request-reply.notice'))
     rspec = chart.get('Form', 'request-reply')['spec']
     refs = []

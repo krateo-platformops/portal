@@ -8,7 +8,7 @@
 
      FIRE-ONCE: spec.reference is a correlation token, unique per reply (^[A-Za-z0-9._-]{1,64}$); the controller appends it to the comment and finds
      the comment again by it, so a reply is never sent twice, and reusing a reference means "already sent". Both it and the object's name are fixed when
-     the widget resolves: `<request>-reply-<user>-<unix ms>` and `rp-<zendesk number>-<user>-<unix ms>` (<user> is NOT the name: the reference is sent to Zendesk, appended to the comment, and the notice says Zendesk does not record the person, so it is a digest of the signed-in principal, two integer checksums of its code points in gojq, no readable character of it. Not cryptographic (jq has no sha256); two people replying in the same millisecond differ in it, so two people replying in the same millisecond cannot collide; one person in two tabs in the same millisecond is the only residue, and gets AlreadyExists, which the error message names). As with request-new, snowplow's /call needs a
+     the widget resolves: `<request>-reply-<unix ms>` and `rp-<zendesk number>-<unix ms>`, with NO part of the person in either: the reference is sent to Zendesk (appended to the comment), which must not learn who. A collision needs two replies to the same request in the same millisecond; the loser gets AlreadyExists (409) and keeps what was typed, and the message says another reply took the moment. As with request-new, snowplow's /call needs a
      name on a namespaced POST, so generateName is not available; the Zendesk number is a number, so its override is the expression `${ 4821 }` (a payloadToOverride value is a string; the frontend evaluates it at submit); NAME AND REFERENCE GO THROUGH payloadToOverride (leaf paths) so the served create
      ref's blank metadata does not blank them.
 
@@ -21,9 +21,6 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  {{/* The server-trusted principal, folded into the resolve input (and this widget's cache cell): it makes the name below person-specific. */}}
-  identityContext:
-    - username
   keyExtras: [name, namespace]
   apiRef:
     name: zendesk-request
@@ -51,7 +48,7 @@ spec:
             - 'Content-Type: application/json'
           successMessage: Reply sent to Zendesk. It can take a few minutes to show in the thread.
           successMessageKey: app.service-desk.request-reply.done
-          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "This reply was already sent. Reload the page to see it in the thread." else "The reply could not be sent. Nothing was posted to Zendesk, and what you typed is still in the form." end }'
+          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Another reply was sent at the same moment. Send yours again." else "The reply could not be sent. Nothing was posted to Zendesk, and what you typed is still in the form." end }'
           loading:
             display: true
           payload:
@@ -65,16 +62,13 @@ spec:
     - forPath: actions.rest[0].payloadToOverride
       expression: >-
         ${ (.replyForm // {}) as $f | (now * 1000 | floor | tostring) as $t
-        | ((.username // "") | ascii_downcase | explode) as $cp
-        | (if ($cp | length) == 0 then "anon"
-           else ((($cp | reduce .[] as $c (5381; (. * 33 + $c) % 999999937)) | tostring) + (($cp | reduce .[] as $c (7; (. * 31 + $c) % 1000000007)) | tostring)) end) as $u
         | (($f.requestId // 0) | tostring) as $id
-        | [ { name: "metadata.name", value: (($f.name // "") + "-reply-" + $u + "-" + $t) },
+        | [ { name: "metadata.name", value: (($f.name // "") + "-reply-" + $t) },
             { name: "metadata.namespace", value: ($f.namespace // "") },
             { name: "spec.configurationRef.name", value: ($f.configName // "") },
             { name: "spec.configurationRef.namespace", value: ($f.configNamespace // "") },
             { name: "spec.request_id", value: ("${ " + (($f.requestId // 0) | tostring) + " }") },
-            { name: "spec.reference", value: ("rp-" + $id + "-" + $u + "-" + $t) },
+            { name: "spec.reference", value: ("rp-" + $id + "-" + $t) },
             { name: "spec.body", value: "${ .json.body // \"\" }" } ] }
   resourcesRefs:
     items: []
