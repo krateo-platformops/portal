@@ -10,7 +10,7 @@ metadata:
 spec:
   keyExtras: [name, namespace, apiVersion, kind]
   apiRef:
-    name: composition-detail
+    name: composition-detail-catalog
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""

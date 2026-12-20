@@ -1,0 +1,206 @@
+{{/* The CATALOG-derived half of the composition detail page, split out of composition-detail (snowplow #1861). composition-detail reads only the Kubernetes
+     apiserver, so snowplow can store it and keep it fresh by watch; the catalog is a ConfigMap plus the LIVE blueprints index (an endpointRef, outside the
+     apiserver, which snowplow cannot watch), and a RESTAction that carries one is resolved live on every view. Here is the one that carries it, so a slow or
+     unreadable catalog costs only the widgets that show it and never the rest of the page.
+
+     It reads the composition ITSELF, as the caller (the same discovery and `found` read composition-detail makes, from ?extras name/namespace/apiVersion/kind),
+     to learn its chart (through its definition) and its running version (status.helmChartVersion): the page's request extras carry only the composition's name,
+     namespace, apiVersion and kind, not its chart or version. Nothing is read with the service account's own reach.
+
+     Returns what the catalog says, and the slice of composition-detail the "Built from" card needs beside it (a widget reads ONE RESTAction):
+       builtFrom   description and certification of the catalog entry of the version this composition runs, and the chart it was installed from
+       creates     what that entry's chart creates (krateo.io/creates), `known` false when it says nothing
+       detail.metadata.labels, placement, cluster, ownerKnown, marketplace, blueprintOpenable, blueprintHref   exactly as composition-detail computes them
+     A catalog that cannot be read is "not known", never zero: no description, not certified, creates.known false. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: composition-detail-catalog
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    {{/* #72: discover composition TYPES from CompositionDefinitions — NOT a cluster-wide */}}
+    {{/* customresourcedefinitions list. That CRD list runs as the CALLER (no userAccessFilter → */}}
+    {{/* caller token, per internal/dynamic/sa_client.go), and a namespace-scoped tenant cannot list */}}
+    {{/* CRDs cluster-wide → 403 → continueOnError → empty discovery → blank detail page. Instead list */}}
+    {{/* CompositionDefinitions cluster-wide UNDER a userAccessFilter on `compositiondefinitions`: */}}
+    {{/* snowplow lists as its SA (which holds the cluster-wide grant), then REFILTERS to the CDs in */}}
+    {{/* namespaces where the CALLER can list them — so a tenant sees types in EVERY namespace it's */}}
+    {{/* granted (krateo-system, krateo-blueprints per acmp#53, its own ns, …), an admin sees all, with */}}
+    {{/* NO hardcoded namespaces. The CD .status carries everything the former `crds` (plural/version/ */}}
+    {{/* kind/group) AND `compdefs` (name/namespace for the blueprint reverse-link) steps needed, so */}}
+    {{/* `compdefs` is folded in here (cdName/cdNamespace). Per-instance visibility is still gated by the */}}
+    {{/* namespace-scoped `found` fetch below, so no cross-tenant leak. */}}
+    - name: crds
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1]), kind: (.status.kind // \"\"), group: (.status.apiVersion | split(\"/\")[0]), cdName: (.metadata.name // \"\"), cdNamespace: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\")}]"
+      continueOnError: true
+      errorKey: crdsError
+    {{/* WHERE IT RUNS. The CompositionDefinition's spec.deploy.targetRef (the `target` of `crds`) names a
+         KubernetesTarget in the CD's own namespace; this stage reads the ones the CALLER may list (a
+         namespaced Role on kubernetestargets), projected to {name, ns, conn}: only the probe verdict leaves
+         the stage, no kubeconfigRef and no Secret. A caller who may not list them gets no row, and the
+         cluster reads Unknown rather than Healthy. Placement is per blueprint; the per-composition
+         krateo.io/target annotation is not read (core-provider ignores it under a local CD). */}}
+    - name: targets
+      path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespaceFrom: .metadata.namespace
+      filter: "[.targets.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), conn: (.status.connectionStatus // \"\")}]"
+      continueOnError: true
+      errorKey: targetsError
+    {{/* EVERY definition the caller may list, unfiltered, projected to {name, ns, target}: the list's own
+         reading (restaction.compositions-list `cds`). `crds` above keeps only definitions whose status names
+         a served kind, so a definition without one (a remote one whose chart is not reachable yet) is absent
+         from it, and a composition that names it by label would read as another definition of the same kind.
+         The composition's own labels name its definition; this stage is where that name is looked up. */}}
+    - name: cds
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartUrl: (.spec.chart.url // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
+      continueOnError: true
+      errorKey: cdsError
+    {{- include "compositions.namedKindStage" . | nindent 4 }}
+    - name: found
+      dependsOn:
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+      {{/* One CLUSTER-SCOPE list per composition kind, as compositions-list reads them, under a */}}
+      {{/* userAccessFilter: snowplow lists as its SA and keeps the items in namespaces where the CALLER */}}
+      {{/* may list that kind, so a namespace-scoped tenant still resolves its own compositions (#72). */}}
+      {{/* The step filter keeps only THIS composition (the extras' name + namespace). */}}
+      {{/* NOT a per-namespace list (/namespaces/<ns>/<plural>): snowplow's cluster-list collapse */}}
+      {{/* (resolvers/restactions/api/cluster_list.go:156, the GVR from the FIRST element at :664) */}}
+      {{/* replaces an iterator of namespaced lists with ONE cluster list of the first element's kind */}}
+      {{/* for a caller allowed to list it cluster-wide, so every other kind went unread and the page */}}
+      {{/* resolved nothing (portal 1.8.56). A cluster-scope path is not collapsed (:715). Nor a GET */}}
+      {{/* by name per kind: every kind but one 404s, and a stage error declines the L1 refresh. */}}
+      {{/* GATED ON ?extras namespace + name (the input gate, scripts/lint-ra-paths.py): without them */}}
+      {{/* the step makes no call. */}}
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: foundError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
+    {{/* THE CATALOG, for what the blueprint's chart creates: its index entry's annotation krateo.io/creates (stamped by release-oci at publish: one line per
+         kind, "<count> <group>/<Kind>"), the same catalog the Blueprint page and the Marketplace read (the ConfigMap, with the live index merged in). A chart that
+         carries no such annotation (none does yet) or a catalog that cannot be read is "not known", never zero. */}}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
+    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): an `access` stage (snowplow #1730), the caller's
+         own RBAC for `list` on the page widgets there, no SelfSubjectAccessReview and no POST (a RESTAction that declares a non-GET stage is never stored or pushed, and
+         this one carries the live composition). It answers from RBAC only: no where an authorizer other than RBAC would say yes, never the other way. No answer (the stage
+         failed) is "no": the Marketplace entry is then plain text, never a link to a page that would refuse. */}}
+    - name: mayMarketplace
+      continueOnError: true
+      errorKey: mayMarketplaceError
+      access:
+        verb: list
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespace: {{ $.Values.marketplacePageNamespace | quote }}
+  filter: >
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
+    {{- include "portal.placementDefs" . | nindent 4 }}
+    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "compositions.pickItem" . | nindent 4 }}
+    .name as $n
+    | .namespace as $ns
+    | (pickItem([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
+                  | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                     paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                (.apiVersion // ""); (.kind // "")) | map(.v)) as $hits
+    | ($hits[0] // {}) as $d
+    | ($d.apiVersion // "") as $av
+    | ($d.metadata.name // $n) as $cn
+    | ($d.metadata.namespace // $ns) as $cns
+    | ($d.status // {}) as $st
+    | ($d.metadata.labels // {}) as $lbl
+    {{/* WHICH DEFINITION, WHICH CLUSTER. The composition's own labels name its CompositionDefinition
+         (krateo.io/composition-definition-name and -namespace): the ONLY owner reference there is. Local
+         definitions get them from the controller (a brand-new composition may briefly lack them); a remote
+         composition whose owner is ambiguous gets none, by design. That definition is the blueprint the header
+         links to, and its spec.deploy.targetRef is the cluster (the hub when it has none), resolved in its
+         namespace. Without the labels the owner is NOT RECORDED (ownerKnown false): no blueprint link and no
+         cluster, never a guess by kind (two definitions may serve one kind) and never by joining
+         status.placement.target to a targetRef (two definitions in one namespace may share a target). */}}
+    | ($lbl["krateo.io/composition-definition-name"] // "") as $cdn
+    | ($lbl["krateo.io/composition-definition-namespace"] // "") as $cdns
+    | ($cdn != "" and $cdns != "") as $ownerKnown
+    | (if $ownerKnown then {name: $cdn, ns: $cdns, target: ((([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0].target) // ([ .crds[]? | select(.cdName == $cdn and .cdNamespace == $cdns) ][0].target)) // null)} else null end) as $cd
+    | (if $cd == null or $cd.target == null then {name: "", hub: false, conn: "", down: false, href: "", openable: false}
+       elif $cd.target == "" then {name: "This platform", hub: true, conn: "", down: false, href: "", openable: false}
+       else (([ (.targets // [])[]? | select(.name == $cd.target and .ns == $cd.ns) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
+         | {name: $cd.target, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $cd.ns + "/" + $cd.target), openable: (([ (.targets // [])[]? | select(.name == $cd.target and .ns == $cd.ns) ] | length) > 0)} end) as $cluster
+    {{/* WHAT THE COMPOSITION'S OWN PLACEMENT SAYS (status.placement, core-provider 2.13.155; one reading for
+         every surface, portal.placementDefs, _placement.tpl). When it is there it wins: Placed is quiet however old its
+         copy (no stale verdict: a result computed from `now` freezes in snowplow's cache; the age is the browser's, from mirroredAt), and TargetNotFound, TargetUnreachable,
+         TargetNotSeeded and MirrorFailing each say so, with the message. Absent (an older core-provider, or a
+         composition that runs here) the cluster's probe verdict stands in: only a Down cluster speaks, in
+         the words this page always used. `untrusted` means the status shown is not a current reading, so the
+         header pill reads Unknown; `show` draws the Alert, with the title, text and type below. */}}
+    | placementNote($st.placement; ($cluster.name // "")) as $pn
+    | (if $pn.known then { known: true, state: $pn.state, show: $pn.show, untrusted: $pn.untrusted, tone: $pn.tone, label: $pn.label, text: $pn.text, mirroredAt: $pn.mirroredAt,
+                           title: $pn.label, type: (if $pn.tone == "info" then "info" else "warning" end) }
+       else { known: false, mirroredAt: "", state: "", show: $cluster.down, untrusted: $cluster.down, tone: (if $cluster.down then "problem" else "" end), label: (if $cluster.down then "Cluster unreachable" else "" end),
+              text: (if $cluster.down then "This status was copied from the cluster before it went down and may be out of date." else "" end),
+              title: (if $cluster.down then (($cluster.name | if . == "" then "A cluster" else . end) + " is unreachable") else "" end), type: "warning" } end) as $placement
+    {{/* THE CATALOG ENTRY OF THE VERSION THIS COMPOSITION RUNS (else the one its definition serves): what the blueprint says about itself (`creates`, `builtFrom`). */}}
+    | ([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
+    | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
+    | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0]) // {}) as $entry
+    | {
+        detail: {metadata: {labels: $lbl}},
+        ownerKnown: $ownerKnown,
+        cluster: $cluster,
+        placement: $placement,
+        marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
+          | (accessVerdict(.mayMarketplace) == true) as $ok
+          | { chart: ($cr.chart // ""), href: (if $ok and ($cr.chart // "") != "" then ("/marketplace/" + $cr.chart) else "" end) }),
+        blueprintHref: (if $cd != null then ("/blueprints/" + $cd.ns + "/" + $cd.name) else "/blueprints" end),
+        blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
+        builtFrom: {
+          description: (($entry.description // "") | tostring),
+          certified: ((($entry.certified // "") | tostring) == "true"),
+          installed: ($st.helmChartVersion // ""),
+          chart: (($cr.chartUrl // "") as $u | ($st.helmChartVersion // "") as $v
+                  | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
+        },
+        {{/* WHAT THE CHART CREATES, from the catalog entry of the version this composition runs (else the one the definition serves). `known` is false when the entry
+             carries no krateo.io/creates; `items` are {count, group, kind} parsed from its lines (a line that does not parse is left out, never guessed); `existing` is how
+             many managed resources the composition has now. */}}
+        creates: (
+          ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
+          | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
+          | { known: ($raw != "" and ($items | length) > 0), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) })
+      }
