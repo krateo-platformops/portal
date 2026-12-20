@@ -1265,6 +1265,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-rollout.py
 
+      # The composition header's Sync now: the state the RESTAction computes, the write, and the tooltip and line keys, over the chart's own jq
+      - name: Composition Sync now
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-sync-now.py
+
       # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
       # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
       - name: dashboard first visit and default guide, over the charts' own jq
