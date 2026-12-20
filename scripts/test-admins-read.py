@@ -61,11 +61,15 @@ CORE = ['componentstatuses', 'configmaps', 'endpoints', 'events', 'limitranges',
         'persistentvolumeclaims', 'persistentvolumes', 'pods', 'podtemplates', 'replicationcontrollers',
         'resourcequotas', 'secrets', 'serviceaccounts', 'services']
 STATIC_RULES = [{'apiGroups': [''], 'resources': [r for r in CORE if r != 'secrets'], 'verbs': READ},
+                {'apiGroups': ['metrics.k8s.io'], 'resources': ['nodes', 'pods'], 'verbs': READ},
                 {'apiGroups': ['apiregistration.k8s.io'], 'resources': ['*'], 'verbs': READ}]
 # APIService groups of a cluster: built-in, CRD, aggregated; the denied ones among them.
 SERVED = ['apps', 'batch', 'rbac.authorization.k8s.io', 'apiextensions.k8s.io', 'composition.krateo.io', 'external-secrets.io',
-          'basic.authn.krateo.io', 'metrics.k8s.io'] + DENIED_GROUPS + [LONG_GROUP]
+          'basic.authn.krateo.io'] + DENIED_GROUPS + [LONG_GROUP]
+# Service-backed APIServices (extension apiservers): one listed in values (metrics.k8s.io: nodes, pods), one not.
+SERVICE_BACKED = ['metrics.k8s.io', 'subresources.unlisted.example.com']
 SKIP_EXPR = 'has(object.spec.group) && object.spec.group != ""'
+LOCAL_EXPR = '!has(object.spec.service)'
 HASH_EXPR = 'hash.sha256(object.spec.group).substring(0, 32)'
 REPO = ar.REPO
 
@@ -93,7 +97,10 @@ def generated(pol, apiservice):
     """The ClusterRole the policy's template writes for an APIService {'name', 'group'} (group None: the core's `v1.`, which has
     no spec.group); None when a matchCondition skips it."""
     spec = pol['spec']
-    if any(c['expression'] == SKIP_EXPR for c in spec.get('matchConditions') or []) and not apiservice['group']:
+    conds = {c['expression'] for c in spec.get('matchConditions') or []}
+    if SKIP_EXPR in conds and not apiservice['group']:
+        return None
+    if LOCAL_EXPR in conds and apiservice.get('service'):
         return None
     tv = spec['generate'][0]['template']['value']
     expr = {v['name']: v['expression'] for v in spec.get('variables') or []}
@@ -127,7 +134,8 @@ def simulate(docs, name, f):
     if not (agg and core and pol):
         return
     # The cluster: the rendered static role + the role the policy generates for each APIService + roles that are not ours.
-    apiservices = [{'name': 'v1.' + g, 'group': g} for g in SERVED] + [{'name': 'v1.', 'group': None}]
+    apiservices = [{'name': 'v1.' + g, 'group': g} for g in SERVED] + [{'name': 'v1.', 'group': None}] + \
+        [{'name': 'v1.' + g, 'group': g, 'service': True} for g in SERVICE_BACKED]
     roles = [core] + [r for r in (generated(pol, a) for a in apiservices) if r] + [
         {'metadata': {'name': 'other', 'labels': {}}, 'rules': [{'apiGroups': ['unlabelled.example.com'], 'resources': ['*'], 'verbs': READ}]},
         {'metadata': {'name': 'other-release', 'labels': {AGG: 'someone-else'}}, 'rules': [{'apiGroups': ['elsewhere.example.com'], 'resources': ['*'], 'verbs': READ}]}]
@@ -141,6 +149,15 @@ def simulate(docs, name, f):
     for r in ('pods', 'configmaps', 'nodes'):
         if not can(grants, '', r, 'list'):
             f.append(f'simulation: core {r} is not readable')
+    # a service-backed APIService gets no generated role: the listed one reads exactly its resources, the unlisted one nothing
+    for r in ('nodes', 'pods'):
+        if not can(grants, 'metrics.k8s.io', r, 'list'):
+            f.append(f'simulation: the listed aggregated API metrics.k8s.io must be readable for {r}')
+    for r in ('nodes/proxy', 'pods/exec', 'anything'):
+        if can(grants, 'metrics.k8s.io', r, 'get'):
+            f.append(f'simulation: metrics.k8s.io must be readable for exactly nodes and pods, {r} is readable too')
+    if can(grants, 'subresources.unlisted.example.com', 'console', 'get') or can(grants, 'subresources.unlisted.example.com', 'x', 'list'):
+        f.append('simulation: a service-backed APIService that is not listed is readable')
     if not can(grants, 'apiregistration.k8s.io', 'apiservices', 'list'):
         f.append('simulation: apiregistration.k8s.io (no APIService object of its own) is not readable')
     for g in ('unlabelled.example.com', 'elsewhere.example.com'):
@@ -162,7 +179,7 @@ def simulate(docs, name, f):
         f.append(f'simulation: verbs beyond {READ}: {sorted({v for (_, _, v) in grants} - set(READ))}')
     names = [r['metadata']['name'] for r in roles if r['metadata']['name'].startswith(name + '-api-')]
     if len(names) != len(set(names)) or len(names) != len(SERVED):
-        f.append(f'simulation: one role per APIService expected, got {len(names)} names for {len(SERVED)} APIServices')
+        f.append(f'simulation: one role per LOCAL APIService expected, got {len(names)} names for {len(SERVED)} local APIServices')
 
 
 def check(docs, name, cluster_core=None):
@@ -232,6 +249,8 @@ def check(docs, name, cluster_core=None):
         f.append('orphanDownstreamOnPolicyDelete must not be enabled: the roles go with the policy')
     if not any(c['expression'] == SKIP_EXPR for c in spec.get('matchConditions') or []):
         f.append(f'a matchCondition `{SKIP_EXPR}` must skip the core APIService (no spec.group: reading it is an evaluation error that Kyverno retries every second)')
+    if not any(c['expression'] == LOCAL_EXPR for c in spec.get('matchConditions') or []):
+        f.append(f'a matchCondition `{LOCAL_EXPR}` must skip service-backed APIServices (a GET on an extension apiserver\'s subresource can be an action)')
     if len(spec.get('generate') or []) != 1 or (spec['generate'][0].get('template') or {}).get('interpolate') != 'cel':
         f.append('the policy must have one CEL-interpolated template')
     else:
@@ -320,8 +339,18 @@ def main():
         fails.append(f'a denied group of {len(LONG_GROUP)} characters must be in the selector as a hash of at most 63 characters')
     # a denied apiregistration.k8s.io leaves the static role
     noreg = ar.render('portal', REPO, base + ['adminReadDenyGroups={apiregistration.k8s.io,k8s.keycloak.org}'])
-    if ((get(noreg, 'ClusterRole', NAME + '-core') or {}).get('rules')) != STATIC_RULES[:1]:
+    if ((get(noreg, 'ClusterRole', NAME + '-core') or {}).get('rules')) != STATIC_RULES[:2]:
         fails.append('a denied apiregistration.k8s.io must not be in the static role')
+    agg = ['adminReadAggregatedApis[0].group=metrics.k8s.io']
+    for what, extra in (('a denied group', ['adminReadAggregatedApis[0].group=k8s.keycloak.org', 'adminReadAggregatedApis[0].resources={x}']),
+                        ('a `*` resource', agg + ['adminReadAggregatedApis[0].resources={*}']),
+                        ('a subresource', agg + ['adminReadAggregatedApis[0].resources={nodes/proxy}']),
+                        ('no resources', agg)):
+        if not render_fails(base + extra):
+            fails.append(f'adminReadAggregatedApis with {what} must refuse to render')
+    none = ar.render('portal', REPO, base + ['adminReadAggregatedApis=null'])
+    if (get(none, 'ClusterRole', NAME + '-core') or {}).get('rules') != [STATIC_RULES[0], STATIC_RULES[2]]:
+        fails.append('with adminReadAggregatedApis unset the static role must hold only the core and apiregistration rules')
     if not render_fails(base + ['adminReadDenyGroups=null']):
         fails.append('adminGroupReadAccess with no adminReadDenyGroups must refuse to render')
     if not render_fails(base + ['adminReadDenyCoreResources={configmaps}']):
@@ -374,6 +403,10 @@ def main():
             'trigger on CustomResourceDefinition': lambda d: pspec(d)['matchConstraints']['resourceRules'][0].update(apiGroups=['apiextensions.k8s.io'], resources=['customresourcedefinitions']),
             'no synchronize': lambda d: pspec(d)['evaluation'].pop('synchronize'),
             'no generateExisting': lambda d: pspec(d)['evaluation'].pop('generateExisting'),
+            'service-backed APIServices generated too': lambda d: pspec(d)['matchConditions'].pop(1),
+            'a subresource listed for the aggregated API': lambda d: get(d, 'ClusterRole', NAME + '-core')['rules'][1]['resources'].append('nodes/proxy'),
+            'every resource of the aggregated API': lambda d: get(d, 'ClusterRole', NAME + '-core')['rules'][1]['resources'].__setitem__(0, '*'),
+            'the listed aggregated API dropped': lambda d: get(d, 'ClusterRole', NAME + '-core')['rules'].pop(1),
             'core APIService not skipped': lambda d: pspec(d).pop('matchConditions'),
             'core APIService skipped with an expression that errors on it': lambda d: pspec(d)['matchConditions'][0].update(expression='object.spec.group != ""'),
             'a generated role named after the group (versions collide)': tmpl('((object.metadata.name))', '((object.spec.group))'),

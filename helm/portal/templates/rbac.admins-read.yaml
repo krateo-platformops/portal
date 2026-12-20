@@ -3,6 +3,12 @@
 {{- $denyCore := .Values.adminReadDenyCoreResources }}
 {{- if not $denyGroups }}{{ fail "adminGroupReadAccess needs adminReadDenyGroups (a non-empty list): the admins read role is everything the cluster serves minus this list" }}{{ end }}
 {{- if not (has "secrets" ($denyCore | default list)) }}{{ fail "adminReadDenyCoreResources must list `secrets`: admins never read core Secrets" }}{{ end }}
+{{- $aggApis := .Values.adminReadAggregatedApis | default list }}
+{{- range $aggApis }}
+{{- if not (and .group .resources) }}{{ fail "adminReadAggregatedApis: every entry needs a `group` and a non-empty `resources` list" }}{{ end }}
+{{- if has .group $denyGroups }}{{ fail (printf "adminReadAggregatedApis lists %s, which is in adminReadDenyGroups: admins never read it" .group) }}{{ end }}
+{{- range .resources }}{{ if or (eq . "*") (contains "/" .) }}{{ fail (printf "adminReadAggregatedApis: %q must be an explicit top-level resource (no `*`, no subresource): a GET on a service-backed API's subresource can be an action" .) }}{{ end }}{{ end }}
+{{- end }}
 {{- $role := printf "%s-admins-read" .Release.Name }}
 {{- $aggLabel := "portal.krateo.io/aggregate-to-admins-read" }}
 {{- $groupLabel := "portal.krateo.io/admins-read-group" }}
@@ -22,9 +28,13 @@
           next helm upgrade, with nothing to clean up.
        2. `{{ $role }}-core`: one static role, the core resources listed above minus adminReadDenyCoreResources (secrets), and
           apiregistration.k8s.io (the aggregator serves it itself: it has no APIService object).
-       3. A Kyverno GeneratingPolicy creates one ClusterRole per APIService object (apiGroups [spec.group], resources ["*"],
-          get/list/watch). APIService objects exist for every built-in group, every CRD group (the apiserver registers one
-          per group version) and every aggregated API. It matches CREATE only, never UPDATE, so the no-op CRD re-applies a
+       3. A Kyverno GeneratingPolicy creates one ClusterRole per LOCAL APIService object (spec.service unset: apiGroups
+          [spec.group], resources ["*"], get/list/watch). APIService objects exist for every built-in group and every CRD group (the
+          apiserver registers one per group version); their subresources (status, scale, ...) are reads.
+          A SERVICE-BACKED APIService (an aggregated API such as metrics.k8s.io) gets NOTHING generated: a GET on a subresource served
+          by an extension apiserver can be an action (kubevirt console, vnc, portforward are GETs), and admins read, they never act.
+          adminReadAggregatedApis lists the aggregated groups admins read, with EXPLICIT top-level resources (no `*`, no
+          subresource), rendered into the static role of 2. The deny-list still applies (a listed denied group refuses to render). It matches CREATE only, never UPDATE, so the no-op CRD re-applies a
           composition controller does all day trigger nothing; synchronize removes the role when its APIService goes.
      The group label value is the first 32 hex characters of sha256(group): a label value is limited to 63 characters and a
      group name is not, so the group's own name cannot be the value. The hash has one length for every group; the selector
@@ -41,6 +51,10 @@
      resourceNames cannot narrow it. A Kyverno that can write ClusterRoles can already be steered by whoever writes its policies.
      CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must list `ClusterRole//<release>-admins-read-kyverno/<release>`
      in its `exceptions` (it carries `escalate`, which that policy refuses).
+     WHY `escalate`, unscoped: Kubernetes refuses to create a role that grants a permission its creator does not hold, unless the
+     creator holds `escalate` on clusterroles. The group of every APIService is not known when the chart renders, so neither the
+     roles' names (resourceNames) nor the permissions to hold can be listed; holding every read itself would be wider (secrets of
+     every group). The roles it creates are read-only by the policy's template, which scripts/test-admins-read.py checks.
      LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline credentials"
      fixes that). `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
      admins sign in through an identity provider runs with it off, and then the group holds only the page-namespace reads of
@@ -77,6 +91,14 @@ rules:
       - {{ . }}
 {{- end }}
     verbs: [get, list, watch]
+{{- range $aggApis }}
+  - apiGroups: [{{ .group | quote }}]
+    resources:
+{{- range .resources }}
+      - {{ . | quote }}
+{{- end }}
+    verbs: [get, list, watch]
+{{- end }}
 {{- /* apiregistration.k8s.io is served by the aggregator itself and has no APIService object, so no generated role covers it. */}}
 {{- if not (has "apiregistration.k8s.io" $denyGroups) }}
   - apiGroups: [apiregistration.k8s.io]
@@ -152,6 +174,9 @@ spec:
     # The core group's APIService (v1.) has no spec.group at all: the static `{{ $role }}-core` covers it.
     - name: has-group
       expression: has(object.spec.group) && object.spec.group != ""
+    # A service-backed APIService (an aggregated API) is listed by hand in adminReadAggregatedApis, never generated.
+    - name: local-only
+      expression: '!has(object.spec.service)'
   variables:
     - name: groupHash
       expression: hash.sha256(object.spec.group).substring(0, 32)
