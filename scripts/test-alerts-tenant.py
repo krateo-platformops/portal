@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """
 test-alerts-tenant: the Alerts and Incidents pages for a caller who may READ alerts but may not CREATE them (a tenant), and the
-RBAC that keeps the telemetry-store reads out of that caller's reach.
+RBAC that keeps the creator-only RESTActions out of that caller's reach.
 
-WHAT IT GUARDS (acmp's change request, section 3 and "Tests to add" 1 and 4).
-  1. THE QUERY IS NEVER SHOWN. For a caller whom the authorizer does not let create alerts in the alert's namespace (an explicit no, a
-     failed review, or no review served at all: the probe FAILS CLOSED), alert-detail returns no `spec.where` and no `spec.value` in any
-     field, and no widget resolved from it carries one either: not the Details card, not the facts, not the manifest (which keeps the
-     rest of the spec), not the incidents table. The same alert for a creator (control) does show them, so the check could fail.
-  2. NO CONSOLE, NO SIGNAL. For that caller the signal card and the console card are not drawn, no HyperDX id and no console link is
-     given, and a failed alert's "see the Manifest for the error" is not said (the provider's error can quote the query).
-  3. THE PLATFORM-CREDENTIAL READS MAKE NO CALL. alert-signal, alerts-services and alert-formdef read the telemetry store under the
-     platform's credential: for such a caller their ClickHouse step has an empty iterator (no request is made), alert-signal's output
-     says "not available", and alert-editdef does not hand out the current spec.
-  4. THE EMPTY STATE of /alerts offers no create and no service list to that caller (obs-alerts `mayCreate`, closed on a failed read).
-  5. THE LISTS carry no `where` or `value` at all, for anyone: obs-alerts, incidents-list, incident-detail (and the widgets they feed).
-  6. RBAC. A group that is only a reader (the tenants' group, in `readerGroups`) may `get` the RESTActions obs-alerts and alert-detail and is
+TWO DIFFERENT THINGS, kept apart.
+  PRESENTATION (for clarity, not a security boundary: an alert's query is not secret from the tenant it belongs to):
+  1. A caller whom the authorizer does not let create alerts in the alert's namespace (an explicit no, a failed review, or no review
+     served at all: the probe fails closed) is drawn the rule in words (threshold, interval) and not the telemetry query: alert-detail
+     returns no `spec.where` / `spec.value` in any field, the manifest keeps the rest of the spec, and incident-detail's Alert tab does
+     the same. The same alert for a creator (control) does show them, so the check could fail.
+  2. That caller is offered no console link, no console card, no signal card, no "see the Manifest for the error", and the /alerts
+     empty state offers no create and no service list (obs-alerts `mayCreate`, closed on a failed read).
+  3. The lists (obs-alerts, incidents-list) carry no `where` or `value` for anyone.
+  SECURITY BOUNDARY (the platform's credential):
+  4. alert-signal, alerts-services and alert-formdef read the telemetry store under the platform's credential: for a caller who may not
+     create, their ClickHouse step has an empty iterator (no request is made), alert-signal's output says "not available", and
+     alert-editdef does not hand out the current spec.
+  5. RBAC. A group that is only a reader (the tenants' group, in `readerGroups`) may `get` the RESTActions obs-alerts and alert-detail and is
      REFUSED alert-signal, alert-formdef, alerts-services and alert-editdef; `creatorGroups` (admins) may get those four; every RESTAction
      of the chart is in exactly one list (a new one must be classified); no ClusterRole. The Roles are read from the RENDERED chart and
      evaluated the way the RBAC authorizer does (apiGroup, resource, resourceName, verb).
@@ -97,15 +98,15 @@ def page(chart, probe, **more):
     return tbi.resolve(chart, 'alert-detail', resp, EX)
 
 
-def check_tenant_is_shown_no_query(chart):
+def check_tenant_is_drawn_no_query(chart):
     f = []
     names = detail_docs(chart)
     expect(f, 'the detail page has widgets that read alert-detail', len(names) > 5, True)
     for label, probe in (('explicit no', NO), ('the review failed', 'ERROR:the review failed'), ('no review served', None)):
         out = page(chart, probe)
-        expect(f, f'{label}: no where or value anywhere in the RESTAction output', has_mark(out), [])
+        expect(f, f'{label}: the query is not drawn: no where or value in the RESTAction output', has_mark(out), [])
         ws = resolved_all(chart, names, out, EX)
-        expect(f, f'{label}: none in any widget it feeds', {k: has_mark(v) for k, v in ws.items() if has_mark(v)}, {})
+        expect(f, f'{label}: nor in any widget it feeds', {k: has_mark(v) for k, v in ws.items() if has_mark(v)}, {})
         s = out['sections']
         expect(f, f'{label}: no signal card, no console card', (s['signal'], s['console']), (False, False))
         expect(f, f'{label}: no HyperDX id, no console link, no console fallback text',
@@ -217,7 +218,7 @@ def check_empty_state_and_lists(chart):
     return f
 
 
-def check_incident_side_never_prints_the_query(incidents_chart):
+def check_incident_side_draws_no_query(incidents_chart):
     f = []
     inc = tit.incident()
     inc['status']['rootCause'] = {'statement': 'it broke'}
@@ -225,7 +226,7 @@ def check_incident_side_never_prints_the_query(incidents_chart):
     # The Alert tab of the incident page shows the alert's manifest: the same rule as the alert page (closed on a failed or absent review).
     for label, access in (('explicit no', {'accessCreateAlert': {'allowed': False}}), ('review failed', {'accessCreateAlert': 'ERROR:the review failed'}), ('no review served', {})):
         out, w = tit.resolve(incidents_chart, inc, alert_obj=alert_obj, access=dict({'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}}, **access), label=label)
-        expect(f, f'incident-detail, {label}: neither the where nor the value is in its output', has_mark(out), [])
+        expect(f, f'incident-detail, {label}: the query is not drawn (no where, no value in its output)', has_mark(out), [])
         expect(f, f'incident-detail, {label}: nor in the widgets that show the page header', has_mark(w), [])
         man = json.loads(out['alertManifestJson'])
         expect(f, f'incident-detail, {label}: the Alert tab keeps the rest of the alert', (man['spec']['threshold'], 'where' in man['spec'], 'error' in man['status']), (5, False, False))
@@ -297,16 +298,16 @@ def check_restactions_are_refused_to_readers():
     return f
 
 
-CHECKS = [check_tenant_is_shown_no_query, check_creator_still_sees_everything, check_console_for_a_creator_only, check_platform_reads_make_no_call,
-          check_empty_state_and_lists, check_incident_side_never_prints_the_query, check_restactions_are_refused_to_readers]
+CHECKS = [check_tenant_is_drawn_no_query, check_creator_still_sees_everything, check_console_for_a_creator_only, check_platform_reads_make_no_call,
+          check_empty_state_and_lists, check_incident_side_draws_no_query, check_restactions_are_refused_to_readers]
 
 
 def main():
     plain = tbi.Chart(tbi.render(os.path.join(HELM, 'alerts-page')))
     with_console = tbi.Chart(tbi.render(os.path.join(HELM, 'alerts-page'), ['observabilityConsoleUrl=https://console.example']))
     incidents = tbi.Chart(tbi.render(os.path.join(HELM, 'incidents-page')))
-    args = {check_tenant_is_shown_no_query: (plain,), check_creator_still_sees_everything: (plain,), check_console_for_a_creator_only: (with_console,),
-            check_platform_reads_make_no_call: (plain,), check_empty_state_and_lists: (plain,), check_incident_side_never_prints_the_query: (incidents,),
+    args = {check_tenant_is_drawn_no_query: (plain,), check_creator_still_sees_everything: (plain,), check_console_for_a_creator_only: (with_console,),
+            check_platform_reads_make_no_call: (plain,), check_empty_state_and_lists: (plain,), check_incident_side_draws_no_query: (incidents,),
             check_restactions_are_refused_to_readers: ()}
     failed = 0
     for check in CHECKS:

@@ -87,11 +87,12 @@ spec:
       payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
       filter: >
         {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
-    {{/* TENANT MODE: whether the caller may CREATE alerts in this alert's namespace (the SelfSubjectAccessReview the create form's
-         userAccessFilter asks, as the caller). It decides what the page may show of the rule: `spec.where` and `spec.value` are the
-         query alert-provider runs against the platform's telemetry store, so a caller who may not create alerts gets neither, in
-         any field below, and no console link and no signal card. Unlike the controls above this FAILS CLOSED: only an explicit yes
-         shows them; a probe that was skipped or failed is a caller who may not. Never a group name. */}}
+    {{/* TENANT MODE: whether the caller may CREATE alerts in this alert's namespace (an `access` stage: the caller's own RBAC).
+         It decides how much of the rule the page draws. `spec.where` and `spec.value` are the telemetry query alert-provider runs; to
+         a caller who may not create alerts the page shows the rule in words (threshold, interval) and not the query, and no console
+         link and no signal card. That is presentation, for clarity: the alert's owner may read its query. What the probe does guard is
+         the signal card, which reads the telemetry store under the platform's credential (alert-signal). Unlike the controls above
+         this FAILS CLOSED: only an explicit yes draws them. Never a group name. */}}
     - name: mayCreate
       dependsOn:
         name: ""
@@ -267,7 +268,7 @@ spec:
         # mirrored state: the warning above Details says why.
         stateLabel: (if $haid == "" then "Not evaluated" else ($state | if . == "ALERT" then "Firing" elif . == "PENDING" then "Pending" else . end) end),
         stateColor: (if $haid == "" then "gray" else ($state | if . == "ALERT" then "red" elif . == "PENDING" then "orange" elif . == "OK" then "green" else "gray" end) end),
-        # Tenant mode: no console link, no console card, so a tenant is given neither id (the state above still follows $haid).
+        # Tenant mode: no console link and no console card, so the ids are left out (the state above still follows $haid).
         hyperdxAlertId: (if $creator then $haid else "" end),
         hyperdxDashboardId: (if $creator then $hdid else "" end),
         # HyperDX console deep-links — absent unless BOTH the deployer configured a console URL

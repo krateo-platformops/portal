@@ -15,11 +15,11 @@
 
      TWO ROLES, because the RESTActions are not alike. The groups that read the page (`readerGroups`, which holds the
      tenants' group beside admins) may `get` only the RESTActions that read as the CALLER: obs-alerts and alert-detail. The
-     four below read the telemetry store with the PLATFORM's credential, or return the alert's `spec.where` / `spec.value` (the
-     query alert-provider runs): alert-signal, alert-formdef, alerts-services, alert-editdef. They go to `creatorGroups`
-     alone, so a group that may only read cannot /call them, whatever it is told by the page. The page never draws what
-     calls them for such a caller either (the authorizer's answer, never a group name), and each RESTAction asks the
-     authorizer again before it reads: three locks. scripts/test-alerts-tenant.py holds the split: every RESTAction of this
+     four below are for creating and editing alerts, and three of them read the telemetry store with the PLATFORM's credential:
+     alert-signal, alert-formdef, alerts-services (and alert-editdef, the edit form's data). They go to `creatorGroups`
+     alone, so a group that may only read cannot /call them, whatever it is told by the page. That is the security boundary.
+     The page does not draw what calls them for such a caller either (the authorizer's answer, never a group name), and each
+     RESTAction asks the authorizer again before it reads: three checks. scripts/test-alerts-tenant.py holds the split: every RESTAction of this
      chart is in exactly one list, and a reader-only group is refused the four. A new RESTAction goes in one of the lists. */}}
 {{- $callerReads := list "obs-alerts" "alert-detail" }}
 {{- $platformReads := list "alert-signal" "alert-formdef" "alerts-services" "alert-editdef" }}

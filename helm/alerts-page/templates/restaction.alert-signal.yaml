@@ -29,7 +29,7 @@ spec:
     {{/* TENANT MODE (fails closed): this reads the telemetry store under the platform's credential, so it runs only for a caller who
          may create alerts in the alert's namespace (an `access` stage: the caller's own RBAC, never a group name). The page does not
          draw this card for anyone else, and the rbac.page-readers.yaml Roles do not let a reader-only group /call it; this is the
-         third lock, for a caller who reaches it anyway. */}}
+         third check, for a caller who reaches it anyway. */}}
     - name: mayCreate
       dependsOn:
         name: alert

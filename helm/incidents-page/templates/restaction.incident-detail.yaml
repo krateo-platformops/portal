@@ -73,9 +73,9 @@ spec:
         resource: incidents
         namespace: ${ .namespace }
         name: ${ .name }
-    {{/* TENANT MODE (fails closed): whether the caller may CREATE alerts in the alert's namespace. The Alert tab shows the alert's manifest, whose
-         `spec.where` and `spec.value` are the query alert-provider runs against the platform's telemetry store: a caller who may not create
-         alerts is given the manifest without them (and without the console ids and the provider's error, which can quote the query). */}}
+    {{/* TENANT MODE (fails closed): whether the caller may CREATE alerts in the alert's namespace. The Alert tab shows the alert's manifest; a caller who may not
+         create alerts is shown it without the telemetry query (`spec.where`, `spec.value`), the console ids and the provider's error, as
+         the alert page draws that caller the rule in words. Presentation, for clarity, not a security boundary. */}}
     - name: accessCreateAlert
       dependsOn:
         name: ""
