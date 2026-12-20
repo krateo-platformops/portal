@@ -152,6 +152,7 @@ spec:
         resource: compositiondefinitions
         namespace: ${ .namespace }
         name: ${ .name }
+    {{- include "compositions.syncNowSteps" . | nindent 4 }}
     - name: fleet
       dependsOn:
         name: found
@@ -178,6 +179,7 @@ spec:
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "compositions.syncNowDefs" . | nindent 4 }}
     {{/* GONE, UNREADABLE, OR NEITHER. Both reads carry continueOnError, so a read that failed and a
          read that found nothing both used to arrive as an empty `found`: a deleted composition and one
          the caller may not read were one page, with every widget on its default. Now the errorKeys
@@ -330,6 +332,8 @@ spec:
             elif . == "not-https" then "This address isn’t https, so it can’t be opened from here."
             else "This address can’t be confirmed right now." end)
         },
+        {{/* SYNC NOW: the header's action and its state, worked out in _sync-now.tpl. */}}
+        sync: syncNow($d; accessVerdict(.maySync); .syncCrd),
         cluster: $cluster,
         ownerKnown: $ownerKnown,
         placement: $placement,

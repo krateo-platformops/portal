@@ -660,6 +660,16 @@
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.relations.retry"
     },
+    "Button/composition-detail-sync-now": {
+      "actions.rest[0].successMessage": "app.compositions.detail.sync-done",
+      "label": "app.compositions.detail.sync-now",
+      "tooltip": [
+        "app.compositions.sync.deleting",
+        "app.compositions.sync.denied",
+        "app.compositions.sync.paused",
+        "app.compositions.sync.updating"
+      ]
+    },
     "Button/composition-detail-upgrade-button": {
       "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
       "label": "app.compositions.upgrade.button"
@@ -889,6 +899,13 @@
     "Paragraph/composition-detail-status-no-signal": {
       "text": [
         "app.compositions.status.no-signal"
+      ]
+    },
+    "Paragraph/composition-detail-sync-state": {
+      "text": [
+        "app.compositions.sync.failed",
+        "app.compositions.sync.requested",
+        "app.compositions.sync.synced"
       ]
     },
     "Paragraph/composition-detail-upgrade-denied": {

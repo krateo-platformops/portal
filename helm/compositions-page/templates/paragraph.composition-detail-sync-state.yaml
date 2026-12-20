@@ -1,0 +1,26 @@
+{{/* The state of the last "Sync now", beside the button (canvas A1 header). Computed in composition-detail (`.sync`, _sync-now.tpl); nothing
+     is decided here. "Sync requested; waiting for the controller" until the controller echoes the request, then "Synced <time>" or
+     "Sync failed: <reason>". No timer: the line changes when the live feed delivers the composition's new status. Mounted by
+     composition-detail-actions only when there is something to say (a request has been made and the button is enabled). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-sync-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ {"requested": "app.compositions.sync.requested", "synced": "app.compositions.sync.synced", "failed": "app.compositions.sync.failed"}[.sync.state // ""] // "" }'
+    - forPath: textParams
+      expression: '${ .sync.textParams // {} }'
+  resourcesRefs:
+    items: []

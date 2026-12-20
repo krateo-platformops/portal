@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """The composition detail header's actions (approved redesign, step 2), over the rendered chart.
 
-  - the row holds only Ask Agentiko and "Edit values" (the ONE primary action), then the menu;
+  - the row holds Ask Agentiko, "Sync now" (a secondary write, test-composition-sync-now.py) and the menu;
   - View blueprint (a secondary button), View cluster (a remote composition only), Refresh, Pause and
     Delete live under the "More actions" Dropdown, in that order;
-  - the re-read button is labelled "Refresh", not "Sync": it only GETs the composition again for the
-    page (the controller does not reconcile), so it keeps its icon and its GET.
+  - there is no re-read ("Refresh") button: "Sync now" is a different action, it asks the controller to reconcile.
 """
 if __name__ == '__main__':
     import _args
@@ -48,10 +47,10 @@ def main():
 
     row = docs[('Flex', 'composition-detail-actions')]['spec']['widgetData']['items']
     check('row order', [i['resourceRefId'] for i in row],
-          ['composition-detail-diagnose', 'composition-detail-more'])
+          ['composition-detail-diagnose', 'composition-detail-sync-now', 'composition-detail-more'])
     _t = next(t['expression'] for t in docs[('Flex', 'composition-detail-actions')]['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
     _got = json.loads(subprocess.run([JQ, '-c', _t], input=json.dumps({'rollout': {'address': {'open': False}}}), capture_output=True, text=True, check=True).stdout)
-    check('the templated row (what is drawn) names no Refresh either', [i['resourceRefId'] for i in _got], ['composition-detail-diagnose', 'composition-detail-more'])
+    check('the templated row (what is drawn) names no Refresh either', [i['resourceRefId'] for i in _got], ['composition-detail-diagnose', 'composition-detail-sync-now', 'composition-detail-more'])
     check('no Refresh button: the page is pushed live, a re-read has no job', ('Button', 'composition-detail-sync') in docs, False)
     more = docs[('Dropdown', 'composition-detail-more')]
     menu = more['spec']['widgetData']

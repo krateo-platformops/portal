@@ -1,0 +1,61 @@
+{{/* "Sync now" (canvas A1 header): asks core-provider's controller to reconcile this composition right away (core-provider#965, 2.13.180).
+     The write is a merge-patch of ONE annotation, `krateo.io/reconcile-requested-at`, as the CALLER (their RBAC: patch on the composition's kind).
+     The value is opaque and only has to DIFFER from the one the composition holds: `{now}` is the moment of THIS click, written by the action
+     runtime at dispatch (not when the page was built; a rendered widget is cached), so every click is a new request.
+     The controller echoes the value to status.lastReconcileRequest; composition-detail (`.sync`, _sync-now.tpl) reads the state, and
+     composition-detail-sync-state says it beside the button. The button is DISABLED, with the reason as its tooltip, when the caller may not
+     patch the composition, when it is paused or being deleted (no pass runs, nothing is echoed) and while the CRD does not carry the echo field
+     yet (a controller update in progress). The target GVR is resolved server-side (.gvr). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-sync-now
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Sync now
+    labelKey: app.compositions.detail.sync-now
+    icon: fa-rotate
+    type: default
+    size: middle
+    tooltip: ""
+    clickActionId: sync-now
+    actions:
+      rest:
+        - id: sync-now
+          type: rest
+          resourceRefId: sync-composition
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            metadata:
+              annotations:
+                krateo.io/reconcile-requested-at: ""
+          payloadToOverride:
+            - name: 'metadata.annotations["krateo.io/reconcile-requested-at"]'
+              value: '{now}'
+          successMessage: Sync requested
+          successMessageKey: app.compositions.detail.sync-done
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .sync.disabled // false }'
+    - forPath: tooltipKey
+      expression: '${ {"denied": "app.compositions.sync.denied", "deleting": "app.compositions.sync.deleting", "paused": "app.compositions.sync.paused", "updating": "app.compositions.sync.updating"}[.sync.state // ""] // "" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: sync-composition
+        apiVersion: ${ .gvr.apiVersion }
+        resource: ${ .gvr.resource }
+        name: ${ .gvr.name }
+        namespace: ${ .gvr.namespace }
+        verb: PATCH

@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""The composition header's "Sync now" and its state (core-provider#965, 2.13.180), over the chart's OWN jq.
+
+The state is computed once, in composition-detail (`.sync`, _sync-now.tpl); the button and the line beside it only read it. This runs the
+rendered `syncNow` definition against compositions in every state the contract names and pins what each one says:
+
+  requested  the annotation is set and status.lastReconcileRequest is not it (or is absent)
+  synced     the echo equals the annotation and Synced is not False
+  failed     the echo equals the annotation and Synced is False, with the condition's reason
+  idle       no request has been made (no annotation): nothing is said
+  paused / deleting / updating / denied   the button is DISABLED with a reason key and nothing is said beside it
+
+and that the button's write is a merge-patch of the one annotation whose value is the moment of the click (`{now}`), as the caller.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check()
+import json
+import os
+import subprocess
+import tempfile
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHART = os.path.join(os.path.dirname(HERE), 'helm', 'compositions-page')
+JQ = os.environ.get('JQ', 'jq')
+ANN = 'krateo.io/reconcile-requested-at'
+
+
+def render():
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, 'chart')
+        subprocess.run(['cp', '-r', CHART, copy], check=True)
+        chart = os.path.join(copy, 'Chart.yaml')
+        with open(chart, encoding='utf-8') as handle:
+            text = handle.read().replace('CHART_VERSION', '0.0.0')
+        with open(chart, 'w', encoding='utf-8') as handle:
+            handle.write(text)
+        out = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True, check=True).stdout
+    return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(out) if d}
+
+
+def jq(prog, data):
+    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(f'jq failed: {proc.stderr.strip()}')
+    return json.loads(proc.stdout)
+
+
+def template(doc, path):
+    expr = next(t['expression'] for t in doc['spec']['widgetDataTemplate'] if t['forPath'] == path)
+    return expr.strip().removeprefix('${').removesuffix('}').strip()
+
+
+def comp(annotation=None, echo=None, time='2026-12-20T10:00:05Z', synced=None, ready_reason='Available', deleting=False, paused_annotation=False):
+    conds = [{'type': 'Ready', 'status': 'True', 'reason': ready_reason}]
+    if synced is not None:
+        conds.append({'type': 'Synced', 'status': synced[0], 'reason': synced[1], 'lastTransitionTime': '2026-12-20T10:00:04Z'})
+    ann = {}
+    if annotation is not None:
+        ann[ANN] = annotation
+    if paused_annotation:
+        ann['krateo.io/paused'] = 'true'
+    st = {'conditions': conds}
+    if echo is not None:
+        st['lastReconcileRequest'] = echo
+        st['lastReconcileRequestTime'] = time
+    meta = {'name': 'c', 'namespace': 'n', 'annotations': ann}
+    if deleting:
+        meta['deletionTimestamp'] = '2026-12-20T10:00:00Z'
+    return {'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Thing', 'metadata': meta, 'status': st}
+
+
+def main():
+    docs = render()
+    bad = 0
+
+    def check(what, got, want):
+        nonlocal bad
+        if got != want:
+            bad += 1
+            print(f'FAIL {what}: got {got!r}, want {want!r}')
+
+    ra = docs[('RESTAction', 'composition-detail')]['spec']
+    filt = ra['filter']
+    start = filt.index('def syncNow')
+    defs = filt[start:filt.index('};', filt.index('time:', start)) + 2]
+
+    def sync(d, may=True, crd=None):
+        return jq(defs + ' syncNow(.d; .may; .crd)', {'d': d, 'may': may, 'crd': crd})
+
+    has = {'versions': {'v1-0-0': True}}
+    lacks = {'versions': {'v1-0-0': False}}
+    ok = ('False', 'ReconcileError')
+
+    s = sync(comp())
+    check('idle: no annotation', (s['state'], s['disabled']), ('idle', False))
+    s = sync(comp(annotation='T1'), crd=has)
+    check('requested: no echo yet', (s['state'], s['disabled']), ('requested', False))
+    s = sync(comp(annotation='T2', echo='T1'), crd=has)
+    check('requested: the echo is an older request', s['state'], 'requested')
+    s = sync(comp(annotation='T1', echo='T1', synced=('True', 'ReconcileSuccess')), crd=has)
+    check('synced', (s['state'], s['textParams']), ('synced', {'when': '{moment:2026-12-20T10:00:05Z}'}))
+    s = sync(comp(annotation='T1', echo='T1'))
+    check('synced: no Synced condition at all is not a failure', s['state'], 'synced')
+    s = sync(comp(annotation='T1', echo='T1', synced=ok), crd=has)
+    check('failed', (s['state'], s['textParams']), ('failed', {'reason': 'ReconcileError'}))
+    s = sync(comp(annotation='T1', echo='T0', synced=ok), crd=has)
+    check('an old echo with Synced=False is still only requested (the failure is of an earlier pass)', s['state'], 'requested')
+
+    for what, d, may, crd, state, key in [
+        ('paused (Ready reason)', comp(annotation='T1', ready_reason='ReconcilePaused'), True, has, 'paused', 'app.compositions.sync.paused'),
+        ('gracefully paused', comp(annotation='T1', ready_reason='ReconcileGracefullyPaused'), True, has, 'paused', 'app.compositions.sync.paused'),
+        ('paused (annotation)', comp(paused_annotation=True), True, has, 'paused', 'app.compositions.sync.paused'),
+        ('deleting', comp(annotation='T1', deleting=True), True, has, 'deleting', 'app.compositions.sync.deleting'),
+        ('CRD without the echo field', comp(annotation='T1'), True, lacks, 'updating', 'app.compositions.sync.updating'),
+        ('the caller may not patch', comp(), False, has, 'denied', 'app.compositions.sync.denied'),
+    ]:
+        s = sync(d, may, crd)
+        check(what, (s['state'], s['disabled']), (state, True))
+        check(what + ': the tooltip key', jq(template(docs[('Button', 'composition-detail-sync-now')], 'tooltipKey'), {'sync': s}), key)
+        check(what + ': nothing beside the button', jq(template(docs[('Paragraph', 'composition-detail-sync-state')], 'textKey'), {'sync': s}), '')
+
+    # A read that gave no answer never reads as a refusal or as an update in progress: the button stays enabled, the apiserver decides.
+    s = sync(comp(annotation='T1'), may=None, crd=None)
+    check('no access answer, no CRD answer: enabled', (s['state'], s['disabled']), ('requested', False))
+    s = sync(comp(annotation='T1'), crd={'versions': {}})
+    check('a CRD that does not list this version says nothing about it', s['state'], 'requested')
+    s = sync(comp(annotation='T1'), crd=[lacks])
+    check('a stage result wrapped in a list reads the same', s['state'], 'updating')
+    s = sync(comp(annotation='T1', echo='T1'), may=False)
+    check('denied wins over a settled request', s['state'], 'denied')
+
+    # The state is computed in the RESTAction only: no timer, no clock.
+    check('no `now` in the sync definition', 'now' in defs.replace('lastReconcileRequest', '').split(), False)
+
+    # The write: one annotation, merge-patch, the click's own moment, the caller's identity (no SA), the composition's own GVR.
+    btn = docs[('Button', 'composition-detail-sync-now')]['spec']
+    act = btn['widgetData']['actions']['rest'][0]
+    check('merge patch', act['headers'], ['Content-Type: application/merge-patch+json'])
+    check('the value is the moment of the click', act['payloadToOverride'], [{'name': f'metadata.annotations["{ANN}"]', 'value': '{now}'}])
+    check('nothing else is written', list(act['payload']), ['metadata'])
+    check('only the annotation', list(act['payload']['metadata']), ['annotations'])
+    ref = btn['resourcesRefsTemplate'][0]['template']
+    check('target resolved server-side', (ref['resource'], ref['verb'], ref['name']), ('${ .gvr.resource }', 'PATCH', '${ .gvr.name }'))
+    for st, key in (('requested', 'app.compositions.sync.requested'), ('synced', 'app.compositions.sync.synced'), ('failed', 'app.compositions.sync.failed')):
+        check(f'line, {st}', jq(template(docs[('Paragraph', 'composition-detail-sync-state')], 'textKey'), {'sync': {'state': st}}), key)
+    check('no tooltip when the button is enabled', jq(template(docs[('Button', 'composition-detail-sync-now')], 'tooltipKey'), {'sync': {'state': 'requested'}}), '')
+    check('button disabled from .sync', jq(template(docs[('Button', 'composition-detail-sync-now')], 'disabled'), {'sync': {'disabled': True}}), True)
+    check('button disabled: no sync object, enabled', jq(template(docs[('Button', 'composition-detail-sync-now')], 'disabled'), {}), False)
+
+    # The header row.
+    flex = docs[('Flex', 'composition-detail-actions')]['spec']
+    row = template(docs[('Flex', 'composition-detail-actions')], 'items')
+    ids = lambda data: [i['resourceRefId'] for i in jq(row, data)]  # noqa: E731
+    check('row, nothing to say', ids({'sync': {'state': 'idle'}}), ['composition-detail-diagnose', 'composition-detail-sync-now', 'composition-detail-more'])
+    check('row, a request in flight', ids({'sync': {'state': 'requested', 'disabled': False}}),
+          ['composition-detail-sync-state', 'composition-detail-diagnose', 'composition-detail-sync-now', 'composition-detail-more'])
+    check('row, disabled says it on the button, not beside it', 'composition-detail-sync-state' in ids({'sync': {'state': 'paused', 'disabled': True}}), False)
+    declared = {r['id'] for r in flex['resourcesRefs']['items']}
+    check('every row item is declared', {'composition-detail-sync-now', 'composition-detail-sync-state'} <= declared, True)
+    check('paragraphs are allowed in the row', 'paragraphs' in flex['widgetData']['allowedResources'], True)
+
+    # The stages.
+    stages = {s['name']: s for s in ra['api']}
+    check('the access stage asks patch on the composition kind, named', (stages['maySync']['access']['verb'], stages['maySync']['access']['group'], stages['maySync']['access']['name']), ('patch', 'composition.krateo.io', '${ .name }'))
+    check('the CRD is read as the caller (no userAccessFilter)', 'userAccessFilter' in stages['syncCrd'], False)
+    crd = {'spec': {'versions': [{'name': 'v1-0-0', 'schema': {'openAPIV3Schema': {'properties': {'status': {'properties': {'lastReconcileRequest': {'type': 'string'}}}}}}},
+                                 {'name': 'v0-9-0', 'schema': {'openAPIV3Schema': {'properties': {'status': {'properties': {}}}}}}]}}
+    check('CRD reduction', jq(stages['syncCrd']['filter'], {'syncCrd': crd}), {'versions': {'v1-0-0': True, 'v0-9-0': False}})
+    # Both stages ask about the ONE composition the page shows, by the plural the definitions/discovery name for its kind.
+    dict_ = {'name': 'c', 'namespace': 'n', 'crds': [{'group': 'composition.krateo.io', 'kind': 'Thing', 'plural': 'things'}, {'group': 'composition.krateo.io', 'kind': 'Other', 'plural': 'others'}],
+             'found': [{'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Thing', 'metadata': {'name': 'c', 'namespace': 'n'}}]}
+    want = [{'plural': 'things', 'namespace': 'n', 'name': 'c'}]
+    for stage in ('maySync', 'syncCrd'):
+        it = stages[stage]['dependsOn']['iterator']
+        check(f'{stage}: the composition shown', jq(it, dict_), want)
+        check(f'{stage}: nothing found, nothing asked', jq(it, dict(dict_, found=[])), [])
+        check(f'{stage}: a kind no definition names, nothing asked', jq(it, dict(dict_, crds=[])), [])
+        two = dict(dict_, found=dict_['found'] + [{'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Other', 'metadata': {'name': 'c', 'namespace': 'n'}}])
+        check(f'{stage}: two kinds of one name, the link names one', jq(it, dict(two, apiVersion='composition.krateo.io/v1-0-0', kind='Other')), [{'plural': 'others', 'namespace': 'n', 'name': 'c'}])
+
+    floor = yaml.safe_load(open(os.path.join(CHART, 'Chart.yaml').replace('Chart.yaml', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.0'))['annotations']
+    check('floor', floor['krateo.io/requires-core-provider'], '>= 2.13.180')
+
+    print('OK' if not bad else f'{bad} failure(s)')
+    raise SystemExit(bad)
+
+
+main()
