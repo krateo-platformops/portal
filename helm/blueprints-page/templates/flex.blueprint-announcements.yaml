@@ -1,0 +1,6 @@
+{{- if include "announcements.on" . }}
+{{/* ANNOUNCEMENTS on the blueprint page, under its header (the widgets: _announcements.tpl). The RESTAction named by values `announcements.apiRef`
+     reads the page's own request extras: `name` and `namespace`, the blueprint's (the route is /blueprints/{namespace}/{name}). The page has no
+     apiVersion, kind or blueprint extra, so an answer scoped by them gets none of them here. keyExtras partition the cache cell by the two. */}}
+{{ include "announcements.widgets" (dict "root" . "prefix" "blueprint-detail" "keyExtras" "[name, namespace]") }}
+{{- end }}

@@ -158,6 +158,8 @@ check('the chart does not sort: the order is the RESTAction\'s', [alert(i + 1, l
 # --- 4. the composition page ---------------------------------------------------------------------------------------
 check('the shared widgets file is byte-identical in both charts', open(os.path.join(REPO, 'helm', 'dashboard-page', 'templates', '_announcements.tpl'), 'rb').read() ==
       open(os.path.join(REPO, 'helm', 'compositions-page', 'templates', '_announcements.tpl'), 'rb').read(), True)
+check('the shared widgets file is byte-identical in the blueprints chart too', open(os.path.join(REPO, 'helm', 'dashboard-page', 'templates', '_announcements.tpl'), 'rb').read() ==
+      open(os.path.join(REPO, 'helm', 'blueprints-page', 'templates', '_announcements.tpl'), 'rb').read(), True)
 CP_OFF = render('compositions-page')
 CP_ON = render('compositions-page', *SET)
 CPN = ['composition-detail-announcements', 'composition-detail-announcement-1', 'composition-detail-announcement-2', 'composition-detail-announcement-3', 'composition-detail-announcement-more']
@@ -173,6 +175,25 @@ check('composition page, on: the page declares the strip, allows Flex children, 
 spec_all = [named(CP_ON, 'Flex', CPN[0])['spec']] + [named(CP_ON, 'Alert', n)['spec'] for n in CPN[1:]]
 check('composition page: every widget is partitioned by the page\'s identity and `blueprint`, and by the caller', {(json.dumps(sp['keyExtras']), json.dumps(sp['identityContext'])) for sp in spec_all},
       {('["name", "namespace", "apiVersion", "kind", "blueprint"]', '["username"]')})
+# --- 5. the blueprint page ---------------------------------------------------------------------------------------
+BP_OFF = render('blueprints-page')
+BP_ON = render('blueprints-page', *SET)
+BPN = ['blueprint-detail-announcements', 'blueprint-detail-announcement-1', 'blueprint-detail-announcement-2', 'blueprint-detail-announcement-3', 'blueprint-detail-announcement-more']
+check('blueprint page, off: no announcements widget and no mention in any widget', ([n for n in BPN if named(BP_OFF, 'Flex', n) or named(BP_OFF, 'Alert', n)], 'announcements' in json.dumps(named(BP_OFF, 'Flex', 'page-blueprint-detail'))), ([], False))
+check('blueprint page, half set (name only): still off', [n for n in BPN if named(render('blueprints-page', 'announcements.apiRef.name=announcements'), 'Flex', n)], [])
+check('blueprint page, on: the strip and its four alerts', [bool(named(BP_ON, 'Flex', BPN[0]))] + [bool(named(BP_ON, 'Alert', n)) for n in BPN[1:]], [True] * 5)
+bp = named(BP_ON, 'Flex', 'page-blueprint-detail')['spec']
+bp_refs = {r['id'] for r in bp['resourcesRefs']['items']}
+bp_expr = next(t['expression'] for t in bp['widgetDataTemplate'] if t['forPath'] == 'items')
+check('blueprint page, on: declared, Flex children allowed, placed right after the header (the static default too), above the verdict',
+      ('blueprint-detail-announcements' in bp_refs, 'flexes' in bp['widgetData']['allowedResources'],
+       bp_expr.find('blueprint-detail-page-header') >= 0 and bp_expr.find('blueprint-detail-announcements') > bp_expr.find('blueprint-detail-page-header') and bp_expr.find('blueprint-detail-announcements') < bp_expr.find('card-blueprint-detail-verdict'),
+       [i['resourceRefId'] for i in bp['widgetData']['items']][:3]), (True, True, True, ['blueprint-detail-page-header', 'blueprint-detail-announcements', 'card-blueprint-detail-verdict']))
+bp_all = [named(BP_ON, 'Flex', BPN[0])['spec']] + [named(BP_ON, 'Alert', n)['spec'] for n in BPN[1:]]
+check('blueprint page: every widget is partitioned by the blueprint\'s name and namespace, and by the caller', {(json.dumps(sp['keyExtras']), json.dumps(sp['identityContext'])) for sp in bp_all}, {('["name", "namespace"]', '["username"]')})
+check('blueprint page: bound to the RESTAction the install named, and no other', {sp['apiRef']['name'] for sp in bp_all}, {'announcements'})
+for label, data in (('the RESTAction answered with announcementsError', {'count': 0, 'items': [], 'announcementsError': [{'code': 503}]}), ('the RESTAction gave nothing', {})):
+    check(f'blueprint page, {label}: no alert is placed', resolved('Flex', 'blueprint-detail-announcements', data, BP_ON)['items'], [])
 check('dashboard: every widget is partitioned by the caller', {json.dumps(named(ON, 'Flex', 'dashboard-announcements')['spec']['identityContext'])} | {json.dumps(named(ON, 'Alert', n)['spec']['identityContext']) for n in ANN[1:]}, {'["username"]'})
 check('composition page: bound to the RESTAction the install named', {sp['apiRef']['name'] for sp in spec_all}, {'announcements'})
 # ANNOUNCEMENTS MUST NEVER BLOCK A PAGE: an answer that says it could not read, or no answer at all, draws nothing and no error reaches the page.
