@@ -1032,6 +1032,36 @@ def check_scopes_follow_the_library(c):
     return p
 
 
+def sentenceless(reasons, have):
+    return sorted(set(reasons) - set(have))
+
+
+def check_reasons_follow_the_library(c):
+    """Every denial_reason a writer class the page reads can write (audit v0.22.0 schema/v1.yaml, vendored) has a sentence entry in the
+    record RA, so a new library reason fails here instead of showing a blank Reason; the control: remove one entry and it is named."""
+    import re
+    p = []
+    here = os.path.dirname(os.path.abspath(__file__))
+    pops = open(os.path.join(here, 'fixtures', 'audit-populations.v0.22.0.yaml')).read().split('populations:', 1)[1].split('legacy_controls:', 1)[0]
+    writer_of = dict(re.findall(r'- scope: (\S+)\n\s+writer: (\w+)', pops))
+    reqs, _, _ = records(c, {}, ADMIN)
+    population = re.findall(r"'([^']+)'", re.search(r'ScopeName IN \(([^)]*)\)', sql_of(reqs[0][1])).group(1))
+    writers = sorted({writer_of.get(sc, 'controller') for sc in population})      # rdc's long spelling is not in the library: a controller
+    expect(p, 'the page reads the request, controller and pam writers', writers, ['controller', 'pam', 'request'])
+    lines = open(os.path.join(here, 'fixtures', 'audit-denial-reasons.v0.22.0.yaml')).read().splitlines()
+    reasons = set()
+    for w in writers:
+        line = next(l for l in lines if l.strip().startswith(w + ':'))
+        reasons |= set(re.findall(r'[a-z][a-z_]+', re.sub(r'(level|when|check|not_when|actions|values): ?', '', line.split(':', 1)[1].replace('conditional', '').replace('optional', '')))) - {
+            'the', 'record', 'is', 'denied', 'pam_reason_contradicts_path', 'denied', 'pam', 'request', 'stream', 'replay'}
+    ra = open(os.path.join(here, '..', 'helm', 'audit-page', 'templates', 'restaction.audit-record.yaml')).read()
+    have = re.findall(r'"([a-z_]+)": \["app\.audit\.drawer\.reason-denial-', ra)
+    expect(p, 'every reason of the writers the page reads has a sentence', sentenceless(reasons, have), [])
+    expect(p, 'the reason set is the library\'s (a count, so a bad parse cannot pass empty)', len(reasons) >= 60, True)
+    expect(p, 'CONTROL: a reason with no entry is named', sentenceless(reasons, [h for h in have if h != 'grant_expired']), ['grant_expired'])
+    return p
+
+
 def check_rest_dynamic_controller_both_spellings(c):
     """demo writes the scope as github.com/krateo-platformops/rest-dynamic-controller/audit (123 rows in 30 days);
     an older cluster as the bare rest-dynamic-controller/audit. Both are in the population, both are exempt from the
@@ -2305,6 +2335,7 @@ def main():
          lambda: check_access_review_scope(c)),
         ('authn grant.exchange and the PAM hop are in the population; every new denial reason has its key', lambda: check_pam_scopes(c)),
         ('every scope of the audit library is read here or excluded with a reason', lambda: check_scopes_follow_the_library(c)),
+        ('every denial reason of the writers this page reads has a sentence', lambda: check_reasons_follow_the_library(c)),
         ('rest-dynamic-controller: both scope spellings are read, and exempt from the user.name rule',
          lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
