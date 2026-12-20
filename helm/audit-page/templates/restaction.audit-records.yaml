@@ -86,6 +86,7 @@
                   LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind,
                   LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name,
                   LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome,
+                  LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver,
                   LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server,
                   LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id,
                   <kept> AS kept, count() OVER () AS matched
@@ -117,7 +118,7 @@
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $kept := include "audit.sql.kept" . -}}
 {{- $unread := include "audit.sql.unread" . -}}
-{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS kept, count() OVER () AS matched FROM krateo_audit WHERE " (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) $kept -}}
+{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS kept, count() OVER () AS matched FROM krateo_audit WHERE " (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) $kept -}}
 {{- $summarySelect := printf "SELECT count() AS total, countIf(%s) AS previews, countIf(NOT %s AND %s) AS unread, countIf(NOT %s AND %s) AS linked, countIf(NOT %s AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " $dry $dry $unread $dry $kept $dry -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
@@ -243,7 +244,7 @@ spec:
         | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: ((.code // "") | tostring),
-            server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (.denial // ""), statusReason: (.status_reason // ""), traceId: (.trace_id // ""),
+            server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (.denial // ""), statusReason: (.status_reason // ""), grantId: (.grant_id // ""), approver: (.approver // ""), traceId: (.trace_id // ""),
             kept: (((.kept // 0) | tostring) == "1" or .kept == true), untraced: ((.no_trace // "") == "true"),
             matched: (.matched | num) }
         | . + { conforming: ((.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit") and (.namespace != "" or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) and (.resource != "" or .kind != "" or .server != "")

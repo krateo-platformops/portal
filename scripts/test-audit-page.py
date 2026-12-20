@@ -84,7 +84,7 @@ SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
 REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
-              'recDenial', 'recStatus', 'recTraceKept', 'recTraceId']
+              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recTraceKept', 'recTraceId']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page'):
@@ -524,6 +524,7 @@ ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sco
             "LogAttributes['krateo.audit.membership.group'] AS mgroup, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
             "LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
+            "LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
             + KEPT + " AS kept, count() OVER () AS matched FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
@@ -1175,7 +1176,7 @@ def check_record_drawer(c):
            [('app.audit.table.column-time', '2026-12-14 09:30:11'), ('app.audit.table.column-user', 'sam'),
             ('app.audit.table.column-action', 'Delete'), ('app.audit.table.column-resource', 'secrets'),
             ('app.audit.table.column-name', 'db'), ('app.audit.table.column-namespace', 'team-a'),
-            ('app.audit.table.column-outcome', 'denied · 403')])
+            ('app.audit.table.column-outcome', 'denied · 403'), ('app.audit.drawer.field-status', '403')])
     keyed = lambda o: [(f['labelKey'], f.get('valueKey'), f.get('valueParams')) for f in o['facts'] if f['labelKey'].rsplit('-', 1)[-1] in ('action', 'resource', 'outcome')]
     out = drawer(c, dict(row, recResourceBase='repos · github.krateo.io', recResourceServer='api.github.com'), ADMIN)
     expect(p, 'the drawer says its action, outcome and the "on" by key, with params',
@@ -1202,6 +1203,14 @@ def check_record_drawer(c):
     expect(p, 'Open trace and Copy record sit in one horizontal row', (acts['items'], acts.get('vertical', False)), ([{'resourceRefId': 'audit-record-open-trace'}, {'resourceRefId': 'audit-record-copy'}], False))
     withg = drawer(c, dict(row, recGroup='github.krateo.io'), ADMIN)
     expect(p, 'the API group is a fact when the record has one', [f['value'] for f in withg['facts'] if f['labelKey'] == 'app.audit.drawer.field-group'], ['github.krateo.io'])
+    PAM = ['app.audit.drawer.field-method', 'app.audit.drawer.field-status', 'app.audit.drawer.field-grant', 'app.audit.drawer.field-approver']
+    pamf = lambda o: [(f['labelKey'], f['value']) for f in drawer(c, o, ADMIN)['facts'] if f['labelKey'] in PAM]
+    expect(p, 'method, status, grant and approver are facts when the record carries them, in order, after Outcome',
+           pamf(dict(row, recCode='200', recMethod='POST', recGrant='g-1', recApprover='ana')),
+           [(PAM[0], 'POST'), (PAM[1], '200'), (PAM[2], 'g-1'), (PAM[3], 'ana')])
+    expect(p, 'the four PAM facts are absent when empty', pamf(dict(row, recCode='', recMethod='', recGrant='', recApprover='')), [])
+    keys = [f['labelKey'] for f in drawer(c, dict(row, recCode='200', recMethod='POST', recGrant='g', recApprover='a'), ADMIN)['facts']]
+    expect(p, 'they follow Outcome', keys[keys.index('app.audit.table.column-outcome') + 1:], PAM)
     expect(p, 'Copy record: the facts, a line each', drawer(c, row, ADMIN)['copyText'].split('\n')[:3],
            ['Time (UTC): 2026-12-14 09:30:11', 'User: sam', 'Action: Delete'])
     cp = tbi.resolved_widget(c, 'Button', 'audit-record-copy', drawer(c, row, ADMIN), {}, 'copy record')['spec']['widgetData']
