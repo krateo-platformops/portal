@@ -309,6 +309,10 @@ spec:
         projects: $projects,
         # False only when the namespaces the caller may create alerts in were read and there are none.
         canCreate: (($in.createNamespacesError // null) != null or (($in.createNamespaces // []) | length) > 0),
+        # TENANT MODE: true only when the namespaces the caller may create alerts in were read and there is one (the same probe as
+        # canCreate, FAILING CLOSED: a failed read is not a yes). A caller for whom it is false is shown neither the empty state's
+        # service list (a telemetry read under the platform's credential) nor an offer to create.
+        mayCreate: (($in.createNamespacesError // null) == null and (($in.createNamespaces // []) | length) > 0),
         # The empty state's "Ask Agentiko to suggest alerts": the page, with a prompt that asks for first alerts, not for a review.
         suggestAskHref: ("/alerts?ask=" + ("Suggest the first alerts for this platform: what to watch (the telemetry query), the threshold and comparison, and the evaluation interval for each, grounded in the services that run here. Create the ones I confirm." | @uri)),
         viewAskHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($viewPrompt | @uri))

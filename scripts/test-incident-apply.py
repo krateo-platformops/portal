@@ -123,7 +123,7 @@ def runs_list(*items):
 
 
 # A caller who may change the incident: the three access reviews the page draws its buttons from.
-OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}}
+OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}, 'accessCreateAlert': {'allowed': True}}
 
 
 def resolve(chart, inc, label, applies=NO_CRD):

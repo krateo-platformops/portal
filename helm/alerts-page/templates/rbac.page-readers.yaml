@@ -11,7 +11,18 @@
      That is the whole reason these pages are their own chart.
 
      `devs` is deliberately absent. Add a group here to give it the page; do not add a ClusterRole
-     (#261 — and scripts/lint-caller-cluster-reads.py enforces it). */}}
+     (#261 — and scripts/lint-caller-cluster-reads.py enforces it).
+
+     TWO ROLES, because the RESTActions are not alike. The groups that read the page (`readerGroups`, which holds the
+     tenants' group beside admins) may `get` only the RESTActions that read as the CALLER: obs-alerts and alert-detail. The
+     four below read the telemetry store with the PLATFORM's credential, or return the alert's `spec.where` / `spec.value` (the
+     query alert-provider runs): alert-signal, alert-formdef, alerts-services, alert-editdef. They go to `creatorGroups`
+     alone, so a group that may only read cannot /call them, whatever it is told by the page. The page never draws what
+     calls them for such a caller either (the authorizer's answer, never a group name), and each RESTAction asks the
+     authorizer again before it reads: three locks. scripts/test-alerts-tenant.py holds the split: every RESTAction of this
+     chart is in exactly one list, and a reader-only group is refused the four. A new RESTAction goes in one of the lists. */}}
+{{- $callerReads := list "obs-alerts" "alert-detail" }}
+{{- $platformReads := list "alert-signal" "alert-formdef" "alerts-services" "alert-editdef" }}
 {{- range $g := .Values.readerGroups }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -31,6 +42,10 @@ rules:
   - templates.krateo.io
   resources:
   - restactions
+  resourceNames:
+{{- range $callerReads }}
+  - {{ . }}
+{{- end }}
   verbs:
   - get
 ---
@@ -43,6 +58,39 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: {{ include "portal.groupObjectName" $g }}-read-alerts-pages
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- range $g := .Values.creatorGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-read-alerts-platform-reads
+  namespace: {{ $.Values.namespace }}
+rules:
+- apiGroups:
+  - templates.krateo.io
+  resources:
+  - restactions
+  resourceNames:
+{{- range $platformReads }}
+  - {{ . }}
+{{- end }}
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-read-alerts-platform-reads
+  namespace: {{ $.Values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "portal.groupObjectName" $g }}-read-alerts-platform-reads
 subjects:
 - kind: Group
   name: {{ $g }}

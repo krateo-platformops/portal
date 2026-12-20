@@ -100,7 +100,7 @@ def main():
         return {'metadata': meta, 'spec': spec, 'status': dict({'state': 'OK', 'hyperdxAlertId': 'h1', 'hyperdxDashboardId': 'd1'}, **(status or {}))}
 
     def page(al, **more):
-        return jq(detail, dict({'name': al['metadata']['name'], 'namespace': 'team-a', 'alert': al, 'incidents': {'items': []}}, **more))
+        return jq(detail, dict({'name': al['metadata']['name'], 'namespace': 'team-a', 'alert': al, 'incidents': {'items': []}, 'mayCreate': {'allowed': True}}, **more))   # a creator: tenant mode is scripts/test-alerts-tenant.py
 
     def row(al):
         out = jq(lst, {'alerts': {'items': [al]}, 'incidents': [], 'status': 'all'})

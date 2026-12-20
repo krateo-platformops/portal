@@ -87,6 +87,25 @@ spec:
       payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
       filter: >
         {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
+    {{/* TENANT MODE: whether the caller may CREATE alerts in this alert's namespace (the SelfSubjectAccessReview the create form's
+         userAccessFilter asks, as the caller). It decides what the page may show of the rule: `spec.where` and `spec.value` are the
+         query alert-provider runs against the platform's telemetry store, so a caller who may not create alerts gets neither, in
+         any field below, and no console link and no signal card. Unlike the controls above this FAILS CLOSED: only an explicit yes
+         shows them; a probe that was skipped or failed is a caller who may not. Never a group name. */}}
+    - name: mayCreate
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayCreateError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "create", namespace: .namespace}}} | tojson }'
+      filter: >
+        {allowed: (.mayCreate.status.allowed == true), evaluated: ((.mayCreate.status // null) != null)}
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
@@ -106,7 +125,10 @@ spec:
     {{- include "alerts.signalDefs" . | nindent 4 }}
     # A control is disabled only on an explicit no: the probe was evaluated and did not allow (see the stages above).
     def may($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
+    # The inverse of may(): true only on an explicit yes (tenant mode, see the mayCreate stage).
+    def creator($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (.allowed == true);
     ({{ .Values.observabilityConsoleUrl | default "" | quote }} | rtrimstr("/")) as $console
+    | creator(.mayCreate) as $creator
     | (.name // "") as $n
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
     | (.alert.spec // {}) as $sp
@@ -164,7 +186,7 @@ spec:
     # THE WARNINGS, each an amber Alert above the Details card: what the page would otherwise hide.
     # Whether the alert runs at all (not accepted by HyperDX, or firing with no incident) ...
     | (if $haid == "" then { title: "Not running", text: ("HyperDX hasn't accepted this alert, so nothing checks it."
-                                                          + (if ($st.error // "") != "" then " The Manifest tab shows the error." else "" end)) }
+                                                          + (if $creator and ($st.error // "") != "" then " The Manifest tab shows the error." else "" end)) }
        elif $state == "ALERT" and ($paused | not) and $opensIncidents and ($open | length) == 0
        then { title: "Firing, but no incident has opened", text: "One normally opens within a minute; if none does, check the alert-provider's logs." }
        else null end) as $runWarning
@@ -181,7 +203,7 @@ spec:
     # (status.type: Logs, Traces; logs until alert-provider says) that spec.where matches, the query
     # as code. No where: all of them.
     | (($st.type // "") | if . == "" then "Logs" else . end) as $signal
-    | (($sp.where // "") | tostring) as $where
+    | (if $creator then (($sp.where // "") | tostring) else "" end) as $where
     | (if ($sp.metricRef.name // "") != "" then "**Watches:** the metric `" + ($sp.metricRef.name | gsub("`"; "'")) + "`"
        elif $where == "" then "**Watches:** all " + ($signal | ascii_downcase)
        else (if ($where | test("```")) then "````" else "```" end) as $fence
@@ -224,7 +246,7 @@ spec:
     | (if $haid == "" or $paused then "" else (($st.stateObservedAt // "") | isoz) end) as $observed
     | {
         displayName: $dn,
-        where: (if $where == "" then "all logs" else $where end),
+        where: (if ($creator | not) then "" elif $where == "" then "all logs" else $where end),
         # "above 1" — thresholdType + threshold, empty-safe (never a bare " " or leading space).
         thresholdText: ((($sp.thresholdType // "") + " " + (($sp.threshold // 0) | tostring)) | ltrimstr(" ")),
         interval: $interval,
@@ -248,13 +270,14 @@ spec:
         # mirrored state: the warning above Details says why.
         stateLabel: (if $haid == "" then "Not evaluated" else ($state | if . == "ALERT" then "Firing" elif . == "PENDING" then "Pending" else . end) end),
         stateColor: (if $haid == "" then "gray" else ($state | if . == "ALERT" then "red" elif . == "PENDING" then "orange" elif . == "OK" then "green" else "gray" end) end),
-        hyperdxAlertId: $haid,
-        hyperdxDashboardId: $hdid,
+        # Tenant mode: no console link, no console card, so a tenant is given neither id (the state above still follows $haid).
+        hyperdxAlertId: (if $creator then $haid else "" end),
+        hyperdxDashboardId: (if $creator then $hdid else "" end),
         # HyperDX console deep-links — absent unless BOTH the deployer configured a console URL
         # AND the reconciler recorded the id (no default URL invented; nothing-hardcoded).
-        alertLink: (if ($console != "" and $haid != "") then ($console + "/alerts/" + $haid) else "" end),
-        dashboardLink: (if ($console != "" and $hdid != "") then ($console + "/dashboards/" + $hdid) else "" end),
-        hasConsole: (($console != "") and (($haid != "") or ($hdid != ""))),
+        alertLink: (if ($creator and $console != "" and $haid != "") then ($console + "/alerts/" + $haid) else "" end),
+        dashboardLink: (if ($creator and $console != "" and $hdid != "") then ($console + "/dashboards/" + $hdid) else "" end),
+        hasConsole: ($creator and ($console != "") and (($haid != "") or ($hdid != ""))),
         # Autopilot seed for the detail-page "Investigate with Autopilot" button (the ask flow
         # the OLD /alerts row-click used, preserved here now the row deep-links to this page).
         # The button navigates to a LITERAL server-built ?ask= href on THIS page (ALR-3: the answer shows where the question is, not on /incidents) (the seed @uri-
@@ -268,7 +291,7 @@ spec:
         # it is in its state, and whether it opens incidents. A fact with nothing to say is left out;
         # the time is ISO, written by the browser (`format: ago`, as the incidents table's).
         detailsMd: $detailsMd,
-        facts: ([ ({ label: "Watches", labelKey: "app.alerts.detail.fact-watches", value: $watchesText } + { valueKey: "app.alerts.detail.watches", valueParams: { kind: (if ($sp.metricRef.name // "") != "" then "metric" elif $where == "" then "all" else "where" end), signal: ($signal | ascii_downcase | if . == "logs" or . == "metric" or . == "traces" or . == "logvalue" or . == "tracevalue" then . else "other" end), signal_raw: ($signal | ascii_downcase), name: ($sp.metricRef.name // ""), where: $where } }),
+        facts: ([ (if ($creator or (($sp.metricRef.name // "") != "")) then ({ label: "Watches", labelKey: "app.alerts.detail.fact-watches", value: $watchesText } + { valueKey: "app.alerts.detail.watches", valueParams: { kind: (if ($sp.metricRef.name // "") != "" then "metric" elif $where == "" then "all" else "where" end), signal: ($signal | ascii_downcase | if . == "logs" or . == "metric" or . == "traces" or . == "logvalue" or . == "tracevalue" then . else "other" end), signal_raw: ($signal | ascii_downcase), name: ($sp.metricRef.name // ""), where: $where } }) else empty end),
                   (if $firesWhen != "" then ({ label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } + (.alert // {} | firesWhenKeyed)) else empty end),
                   (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } else empty end),
                   (if $iw != null then ({ label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } + ($interval | everyKeyed)) else empty end),
@@ -288,15 +311,17 @@ spec:
         analysisRoute: ($analysisWarning.route // ""),
         # Why the Console card has no HyperDX link, said instead of the card disappearing: "url" when no console address is
         # configured, "id" when HyperDX holds no alert or dashboard for this alert; "" when there is a link.
-        consoleNone: (if $console == "" then "url" elif ($haid == "" and $hdid == "") then "id" else "" end),
+        consoleNone: (if ($creator | not) then "" elif $console == "" then "url" elif ($haid == "" and $hdid == "") then "id" else "" end),
         sections: {
           runWarning: ($runWarning != null),
           analysisWarning: ($analysisWarning != null),
           incident: ($rep != null),
           # The 24-hour signal card only while a chart can be drawn for this alert (its note is for a failed read); the Console card only
           # while a console address is set (without one it would say only that there is none).
-          signal: (. | signalPlan | .ok),
-          console: ($console != "")
+          # Tenant mode: neither card is drawn (the signal card would read the telemetry store under the platform credential,
+          # built from spec.where; the console card is a link into it).
+          signal: ($creator and (. | signalPlan | .ok)),
+          console: ($creator and $console != "")
         },
         # Static GVR for the plain Alert CRD — the DELETE target for button.alert-detail-delete
         # (mirrors composition-detail's .gvr feeding composition-detail-delete). name/namespace come
@@ -311,5 +336,5 @@ spec:
         # The raw Alert CR as a JSON string for the Manifest YamlViewer (managedFields +
         # last-applied stripped; YamlViewer converts JSON → YAML). Empty when the read degraded so
         # the viewer shows its honest empty state, not "{}". Same shape as resource-detail.
-        manifestJson: ((.alert // {}) | if (.metadata.name // "") != "" then ((del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])) | tojson) else "" end)
+        manifestJson: ((.alert // {}) | if (.metadata.name // "") != "" then ((del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]) | if $creator then . else del(.spec.where, .spec.value, .status.hyperdxAlertId, .status.hyperdxDashboardId, .status.error) end) | tojson) else "" end)
       }

@@ -209,7 +209,7 @@ def check_detail_pill():
 
 def detail(a, incidents=(), ex=None):
     ex = ex or {'name': a['metadata']['name'], 'namespace': 'krateo-system'}
-    return tbi.jq(CH.get('RESTAction', 'alert-detail')['spec']['filter'], dict(ex, alert=a, incidents={'items': list(incidents)})), ex
+    return tbi.jq(CH.get('RESTAction', 'alert-detail')['spec']['filter'], dict(ex, alert=a, incidents={'items': list(incidents)}, mayCreate={'allowed': True})), ex   # a creator (tenant mode: test-alerts-tenant.py)
 
 
 def detail_widget(kind, name, out, ex, label):

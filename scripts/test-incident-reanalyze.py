@@ -85,7 +85,7 @@ def incident(name, state='Open', flagged=False, last_checks=None, spec_reanalysi
 
 
 # A caller who may change the incident: the three access reviews the page draws its buttons from.
-OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}}
+OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}, 'accessCreateAlert': {'allowed': True}}
 
 
 def resolve(chart, inc, label):

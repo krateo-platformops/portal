@@ -95,8 +95,10 @@ INCIDENTS = ([incident(f'p{i}', 'probe', 'Open', 72 if i == 4 else 1) for i in r
              incident('q1', 'quiet-logs', 'Closed', 30)])
 
 
-def resolve(extras, alerts=None, incidents=None):
+def resolve(extras, alerts=None, incidents=None, create=None):
     r = {'alerts': {'items': ALERTS if alerts is None else alerts}}
+    if create is not None:   # the namespaces the caller may create alerts in (the create probe's raw answer)
+        r['createNamespaces'] = {'items': [{'metadata': {'name': n}} for n in create]}
     if incidents != 'ERROR':
         r['incidents'] = {'items': INCIDENTS if incidents is None else incidents}
     else:
@@ -254,7 +256,7 @@ def check_layout():
     expect(f, 'alerts unread: the card holds the sentence, no chips, no view switch',
            (items('Card', 'alerts-list-card', unread), w('Card', 'alerts-list-card', unread)['extraRefId']), (['alerts-empty'], ''))
     # No alert at all (not a filter that finds none): the header and the one card, with no figures, range, search, charts, chips, view switch or New alert.
-    none = resolve({}, [], incidents=[])
+    none = resolve({}, [], incidents=[], create=['krateo-system'])
     expect(f, 'no alert at all: the page is the header and the one card', items('Flex', 'page-alerts', none), ['alerts-page-header', 'alerts-list-card'])
     expect(f, 'no alert at all: the header holds no button (the card has both)', items('PageHeader', 'alerts-page-header', none), [])
     expect(f, 'no alert at all: the card has no chips and no view switch', (items('Card', 'alerts-list-card', none), w('Card', 'alerts-list-card', none)['extraRefId']),

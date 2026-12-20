@@ -105,7 +105,9 @@ def main():
     ids = lambda out: [i['resourceRefId'] for i in jq(expr, out)]
     chips = 'alerts-status-chips'
     cases = [
-        ('no alert at all', dict(failed=False, total=0, matched=0, q=''), ['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services']),
+        ('no alert at all', dict(failed=False, total=0, matched=0, q='', mayCreate=True), ['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services']),
+        ('no alert at all, a caller who may not create (a tenant): no offer to create, no service list', dict(failed=False, total=0, matched=0, q='', mayCreate=False), ['alerts-empty']),
+        ('no alert at all, the create probe unanswered', dict(failed=False, total=0, matched=0, q=''), ['alerts-empty']),
         ('no alert matches the search', dict(failed=False, total=3, matched=0, q='zzz'), [chips, 'alerts-empty']),
         ('the read failed', dict(failed=True, total=0, matched=0, q=''), ['alerts-empty']),
         ('none in this state', dict(failed=False, total=4, matched=0, q=''), [chips, 'alerts-empty']),
@@ -170,7 +172,7 @@ def main():
 
     # 4. The services with telemetry: the create form's own query, read only for the empty state, as the reader login.
     svc = get(docs, 'RESTAction', 'alerts-services')
-    step = svc['spec']['api'][0]
+    step = next(s for s in svc['spec']['api'] if s['name'] == 'services')
     form_step = next(s for s in get(docs, 'RESTAction', 'alert-formdef')['spec']['api'] if s['name'] == 'services')
     if (step.get('path'), step.get('endpointRef')) != (form_step.get('path'), form_step.get('endpointRef')) or step.get('continueOnError') is not True:
         f.append('alerts-services is not the create form\'s services read (same path, same endpointRef, continueOnError)')

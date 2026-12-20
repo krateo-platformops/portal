@@ -73,6 +73,20 @@ spec:
         resource: incidents
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* TENANT MODE (fails closed): whether the caller may CREATE alerts in the alert's namespace. The Alert tab shows the alert's manifest, whose
+         `spec.where` and `spec.value` are the query alert-provider runs against the platform's telemetry store: a caller who may not create
+         alerts is given the manifest without them (and without the console ids and the provider's error, which can quote the query). */}}
+    - name: accessCreateAlert
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: accessCreateAlertError
+      access:
+        verb: create
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
     - name: accessRun
       dependsOn:
         name: ""
@@ -170,6 +184,7 @@ spec:
       (allowed("accessPatch")) as $mayPatch
     | (allowed("accessDelete")) as $mayDelete
     | (allowed("accessRun")) as $mayRun
+    | (allowed("accessCreateAlert")) as $mayCreateAlert
     | def complabels($o): ($o.metadata.labels // {}) as $l | (["namespace", "name", "kind", "group", "resource"] | map($l["krateo.io/composition-" + .] // "")) as $v
         | if all($v[]; . != "") then { namespace: $v[0], name: $v[1], kind: $v[2], group: $v[3], resource: $v[4] } else null end;
       (complabels($r) // (if $alert != null then complabels($alert) else null end)) as $cl0
@@ -432,7 +447,7 @@ spec:
           | to_entries | map(.value + { num: (($sources | length) + .key + 1 | tostring) }))
        | map(. + { type: (.gvr | split("/") | last), route: objroute })) as $resourceRows
     | ($r | if length > 0 then del(.metadata.managedFields) else null end) as $incidentObj
-    | ($alert | if . != null then del(.metadata.managedFields) else null end) as $alertObj
+    | ($alert | if . != null then del(.metadata.managedFields) | (if $mayCreateAlert then . else del(.spec.where, .spec.value, .status.hyperdxAlertId, .status.hyperdxDashboardId, .status.error) end) else null end) as $alertObj
     | {
         # A title carries no full stop; a root-cause sentence used as the title loses its closing one.
         title: ($title | sub("\\.\\s*$"; "")),
