@@ -276,7 +276,7 @@ def check(docs, name, cluster_core=None):
         f.append(f'ClusterRoles {name}-kyverno and {name}-kyverno-read must be rendered (Kyverno\'s grants)')
     else:
         want_bg = {('apiregistration.k8s.io', 'apiservices'): {'get', 'list', 'watch'},
-                   ('rbac.authorization.k8s.io', 'clusterroles'): {'get', 'list', 'watch', 'create', 'update', 'patch', 'delete', 'escalate'}}
+                   ('rbac.authorization.k8s.io', 'clusterroles'): {'get', 'list', 'watch', 'create', 'update', 'delete', 'escalate'}}
         got = {}
         for r in kyv.get('rules') or []:
             if r.get('resourceNames') or r.get('nonResourceURLs'):
@@ -421,6 +421,8 @@ def main():
             'Kyverno may write role bindings': lambda d: kyv(1)(d)['resources'].append('clusterrolebindings'),
             'Kyverno may write apiservices': lambda d: kyv(0)(d)['verbs'].append('delete'),
             'Kyverno loses delete (a role outlives its APIService)': lambda d: kyv(1)(d)['verbs'].remove('delete'),
+            'Kyverno gains patch (unused)': lambda d: kyv(1)(d)['verbs'].append('patch'),
+            'Kyverno loses update (drift is never healed)': lambda d: kyv(1)(d)['verbs'].remove('update'),
             'Kyverno loses escalate': lambda d: kyv(1)(d)['verbs'].remove('escalate'),
             'Kyverno not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['metadata']['labels'].clear(),
             'the read grant not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-kyverno-read')['metadata']['labels'].clear(),

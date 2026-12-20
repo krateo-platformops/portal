@@ -46,7 +46,7 @@
      ['[APIService,*,*]', '[APIService/?*,*,*]'] (for the krateo wrapper chart: under its `kyverno:` key), or no per-group
      role is ever generated and `admins` read only the core group.
      Kyverno's controllers need, in the ClusterRoles below (aggregated into theirs): read APIServices (the trigger); the
-     background controller also create, update, patch, delete, get, list, watch and `escalate` on clusterroles: creating a
+     background controller also get, list, watch, create, update, delete and `escalate` (`update` heals a role that drifted; without it Kyverno logs a forbidden error; `patch` is not used) on clusterroles: creating a
      role that grants a read requires holding that read or `escalate`, and the groups are not known in advance, so
      resourceNames cannot narrow it. A Kyverno that can write ClusterRoles can already be steered by whoever writes its policies.
      CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must list `ClusterRole//<release>-admins-read-kyverno/<release>`
@@ -134,7 +134,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [clusterroles]
-    verbs: [get, list, watch, create, update, patch, delete, escalate]
+    verbs: [get, list, watch, create, update, delete, escalate]
 ---
 # The admission and reports controllers only READ the trigger kind (the policy is not Ready without it).
 apiVersion: rbac.authorization.k8s.io/v1

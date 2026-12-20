@@ -269,7 +269,7 @@ jobs:
   # scripts/test-admins-read.py checks the render (aggregated role without rules, the deny selector, the static role, the
   # policy's trigger/synchronize/template, Kyverno's grants, the binding to the group `admins` only), simulates the cluster over the
   # render (a denied group, also one with a name longer than a label value, and secrets are never readable; a new group is; a removed
-  # APIService's role is gone) and then proves its own checks fail on 41 mutations. The WRITE role stays least-privilege and
+  # APIService's role is gone) and then proves its own checks fail on 47 mutations. The WRITE role stays least-privilege and
   # generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
