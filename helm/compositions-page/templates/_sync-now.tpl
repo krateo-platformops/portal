@@ -18,6 +18,7 @@
     idle        no request has been made (the annotation is absent): no text
     requested   the echo is not the annotation: "Sync requested; waiting for the controller". There is no timer and no timeout: it
                 stays until the controller echoes, and the page is refreshed by the live feed when it does
+                A request that never echoes (a pass that errors before any status write) is for the controller to signal, not for a page timer
     synced      the echo is the annotation and Synced is not False: "Synced <lastReconcileRequestTime>"
     failed      the echo is the annotation and Synced is False: "Sync failed: <the condition's reason>"
   A value that is not the annotation's CURRENT one is never compared: a newer request from someone else supersedes this one.
