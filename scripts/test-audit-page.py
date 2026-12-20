@@ -245,6 +245,8 @@ RDC = 'rest-dynamic-controller/audit'
 RDC_FULL = 'github.com/krateo-platformops/rest-dynamic-controller/audit'      # demo's spelling
 IDENT = 'github.com/krateo-platformops/identity-lifecycle/audit'
 ACCESS_REVIEW = 'github.com/krateo-platformops/access-review/audit'
+AUTHN = 'github.com/krateo-platformops/authn/audit'      # audit v0.22.0 schema_gen.go:1387 (schemaPopulations); TODO(acmp): confirm
+PAM_HOP = 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit'      # audit v0.22.0 schema_gen.go:1400; TODO(acmp): confirm against agentgateway-policies 0.8.25
 TRACE_KEPT_A = '4f1c9e2a7b3d4c5e8f9a0b1c2d3ea07e'
 TRACE_KEPT_SYS = '9b30aa55c1d24e6f8a7b6c5d4e3f11c2'
 TRACE_GONE = 'e7d24c1b9a8f4e3d2c1b0a9f8e7d5a19'      # sampled out: not in otel_traces
@@ -496,7 +498,7 @@ def sql_of(path):
 # The SQL this page sends, written out independently of the chart's defines.
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 def oref(attr, legacy):
     """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
@@ -512,7 +514,7 @@ KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Ti
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
-          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')) OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
@@ -549,7 +551,7 @@ def facets_sql(window='24 HOUR', access=''):
 # THE SEARCH: what a record shows, each field searched case-insensitively for the bound parameter. The
 # action is searched as the page names it, too (POST is "Create").
 SEARCHED = ["LogAttributes['user.name']",
-            "CASE WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') AND LogAttributes['krateo.action'] != '' "
+            "CASE WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') AND LogAttributes['krateo.action'] != '' "
             "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
@@ -917,6 +919,33 @@ def check_access_review_scope(c):
     for q, n in (('revoke.binding', 3), ('leaver', 3), ('create', 0)):
         _, o, _ = records_all(c, {'q': q}, ADMIN, sch)
         expect(p, f'?q={q}: access-review rows by what they show', sum(r['scope'] == ACCESS_REVIEW for r in o['rows']), n)
+    return p
+
+
+def check_pam_scopes(c):
+    """authn's grant.exchange and the privileged-access hop's pam.* records are in the population, show their
+    krateo.action, need no namespace; and every denial_reason those two writers can write has a keyed sentence."""
+    p = []
+    rows = [rec(30 * 60 * 1000, '', 'ana', '', '', 'grant-1', 'success', 0, group='pam.krateo.io', kind='Grant',
+                action='grant.exchange', scope=AUTHN, extra={'krateo.audit.pam.grant_id': 'grant-1', 'krateo.audit.approver.user.name': 'bob'}),
+            rec(29 * 60 * 1000, '', 'ana', '', 'pods', 'shell', 'denied', 0, action='pam.stream', scope=PAM_HOP,
+                extra={'krateo.audit.denial_reason': 'subresource_not_allowed'})]
+    _, out, _ = records(c, {}, ADMIN, FakeClickHouse(rows=AUDIT + rows))
+    got = {r['action']: r for r in out['rows'] if r['scope'] in (AUTHN, PAM_HOP)}
+    expect(p, 'both new scopes reach the population', sorted(got), ['grant.exchange', 'pam.stream'])
+    expect(p, 'they conform without a namespace', [got[k]['conforming'] for k in sorted(got)], [True, True])
+    shown = table(c, out, {}, 'audit-records (pam)')
+    expect(p, 'the Action is the krateo.action', sorted(cells(r)['action']['stringValue'] for r in shown if cells(r)['user']['stringValue'] == 'ana'),
+           ['grant.exchange', 'pam.stream'])
+    NEW = ['grant_not_found', 'grant_expired', 'grant_revoked', 'grant_not_active', 'grant_not_approved', 'requester_mismatch',
+           'credential_grant_mismatch', 'audience_missing', 'subject_invalid', 'grant_claim_invalid', 'credential_invalid',
+           'credential_mismatch', 'delegation_refused', 'path_not_canonical', 'protocol_not_allowed', 'subresource_not_allowed',
+           'upgrade_not_allowed']
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'ana', 'recAction': 'pam.stream', 'recResource': 'pods', 'recName': 'shell',
+           'recNamespace': 'team-a', 'recOutcome': 'denied'}
+    expect(p, 'each new denial reason renders its own key and a sentence',
+           [(drawer(c, dict(row, recDenial=d), ADMIN)['reason']['key'], bool(drawer(c, dict(row, recDenial=d), ADMIN)['reason']['text'])) for d in NEW],
+           [('app.audit.drawer.reason-denial-' + d.replace('_', '-'), True) for d in NEW])
     return p
 
 
@@ -2191,6 +2220,7 @@ def main():
          lambda: check_identity_lifecycle_scope(c)),
         ('access-review: revocations, a cluster-scoped one has no namespace by design, readable',
          lambda: check_access_review_scope(c)),
+        ('authn grant.exchange and the PAM hop are in the population; every new denial reason has its key', lambda: check_pam_scopes(c)),
         ('rest-dynamic-controller: both scope spellings are read, and exempt from the user.name rule',
          lambda: check_rest_dynamic_controller_both_spellings(c)),
         ('columns map to the record as approved', lambda: check_columns_map_to_the_record(c)),
