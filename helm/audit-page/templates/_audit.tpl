@@ -152,7 +152,7 @@ github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
 github.com/krateo-platformops/authn/audit/controller | authn's background credential writes (renewal, step-up Secret sweep, startup backfill): system bookkeeping, not a person's action
 github.com/krateo-platformops/observability/gateway-audit | the collector's gateway-audit projection, a different record shape (gateway writer), not read by this page yet
 github.com/krateo-platformops/composition-dynamic-controller/audit | not yet decided: composition helm writes, not shown by this page today; decide before adding
-github.com/krateo-platformops/audit | not yet decided: the historical rows of access-review and identity-lifecycle, written before each had its own scope; not read today, so those old rows are not shown; decide before adding
+github.com/krateo-platformops/audit | excluded for good: its rows are the v0.3.0 shape (no actor; the affected person is in user.name), so reading them would show the affected person as the actor, a misattribution, not a gap
 github.com/krateo-platformops/core-provider/audit | not yet decided: core-provider's spec, RBAC and credential-Secret writes, not shown by this page today; decide before adding
 github.com/krateo-platformops/oasgen-provider/audit | not yet decided: oasgen-provider's RBAC and admission-policy writes, not shown by this page today; decide before adding
 {{- end }}
