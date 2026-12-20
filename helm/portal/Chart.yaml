@@ -32,6 +32,11 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: stable
   krateoSupportedVersion: ">= 2.5.1"
+  # Kyverno, only where adminGroupReadAccess renders its GeneratingPolicy. The version is the krateo `kyverno` wrapper chart's (the installer's component name).
+  # 3.9.6 is the first wrapper whose defaults set config.resourceFiltersExclude to ['[APIService,*,*]', '[APIService/?*,*,*]'] (upstream Kyverno ignores APIService by default, and a filtered kind never
+  # reaches a policy); it wraps upstream chart 3.9.x = Kyverno v1.19.2, which serves policies.kyverno.io/v1, and Kyverno 1.20 (upstream chart 3.10.0) serves it unchanged. Any other Kyverno install must set resourceFiltersExclude itself.
+  krateo.io/requires-kyverno: ">= 3.9.6"
+  krateo.io/requires-kyverno-reason: "adminGroupReadAccess renders a policies.kyverno.io/v1 GeneratingPolicy on APIService (one read ClusterRole per APIService, aggregated into the admins read role): the v1 kinds are served by Kyverno v1.19.2 and 1.20, and the krateo kyverno wrapper from 3.9.6 stops filtering APIService (config.resourceFiltersExclude). With APIService still filtered, no per-group role is generated and admins read only the core group"
   # The first frontend-crds that admits what this chart ships: the Builders' spec.guide (files/builders,
   # frontend#788), 1.8.89; an older frontend refuses the field and the three Compose routes go. It also
   # has to admit what sidebar-nav computes into the Menu's items (namespace, 1.8.77; linkOnly, 1.8.87),
