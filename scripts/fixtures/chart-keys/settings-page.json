@@ -1,7 +1,6 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
-    "Alert/registry-test-alert title",
     "Button/registry-save actions.rest[0].successMessage",
     "Button/settings-user-created-give-access disabledReason",
     "Form/settings-user-create actions.rest[1].confirmation.message",
@@ -17,15 +16,6 @@
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
-    "Alert/registry-test-alert title": [
-      "app.settings.registries.fail-address",
-      "app.settings.registries.fail-credentials-address",
-      "app.settings.registries.fail-credentials-missing",
-      "app.settings.registries.fail-no-index",
-      "app.settings.registries.fail-redirect",
-      "app.settings.registries.fail-refused",
-      "app.settings.registries.fail-unreachable"
-    ],
     "Button/settings-user-created-give-access disabledReason": [
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked"
@@ -63,6 +53,45 @@
       "app.settings.registries.fetching-off",
       "app.settings.registries.fetching-on"
     ],
+    "RESTAction/platform-settings": [
+      "app.settings.install.row-agentiko",
+      "app.settings.install.row-change-provenance",
+      "app.settings.install.row-live-refresh",
+      "app.settings.install.row-platform-name",
+      "app.settings.install.row-session-length",
+      "app.settings.install.row-voice-input",
+      "app.settings.install.sign-in-page-headline",
+      "app.settings.install.sign-in-page-highlights",
+      "app.settings.install.sign-in-page-installation-name",
+      "app.settings.install.sign-in-page-logo",
+      "app.settings.install.sign-in-page-request-account-link",
+      "app.settings.install.sign-in-page-subtitle",
+      "app.settings.install.value-not-available",
+      "app.settings.install.value-not-set",
+      "app.settings.install.value-off",
+      "app.settings.install.value-on",
+      "app.settings.install.value-session-hours",
+      "app.settings.install.value-session-minutes",
+      "app.settings.install.value-session-seconds"
+    ],
+    "RESTAction/registry-credentials": [
+      "app.settings.registries.fail-address",
+      "app.settings.registries.fail-credentials-address",
+      "app.settings.registries.fail-credentials-missing",
+      "app.settings.registries.fail-generic",
+      "app.settings.registries.fail-no-index",
+      "app.settings.registries.fail-redirect",
+      "app.settings.registries.fail-refused",
+      "app.settings.registries.fail-unreachable",
+      "app.settings.registries.saved",
+      "app.settings.registries.saved-scheduled",
+      "app.settings.registries.test-listed-names",
+      "app.settings.registries.test-listed-names-more",
+      "app.settings.registries.test-ok",
+      "app.settings.registries.test-running",
+      "app.settings.registries.test-unavailable",
+      "app.settings.registries.test-untested-hint"
+    ],
     "RESTAction/registry-probe": [
       "app.settings.registries.fail-address",
       "app.settings.registries.fail-credentials-address",
@@ -77,8 +106,9 @@
       "app.settings.registries.test-listed-names",
       "app.settings.registries.test-listed-names-more",
       "app.settings.registries.test-ok",
+      "app.settings.registries.test-running",
       "app.settings.registries.test-unavailable",
-      "app.settings.registries.test-waiting"
+      "app.settings.registries.test-untested-hint"
     ],
     "RESTAction/settings-admins-binding": [
       "app.settings.user-create.admin-confirm-message",
@@ -89,6 +119,32 @@
       "app.settings.user-fields.group-option-admins-description",
       "app.settings.user-fields.group-option-admins-description-scoped",
       "app.settings.user-fields.group-option-admins-description-unknown"
+    ],
+    "RESTAction/settings-language-audit": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
+    "RESTAction/settings-theme-audit": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
     ],
     "RESTAction/settings-user-account": [
       "app.settings.user-create.admin-confirm-title",
@@ -144,9 +200,32 @@
       "app.settings.users.signin-sso"
     ]
   },
+  "emittedPrefixes": [
+    "app.audit."
+  ],
   "fields": {
     "Alert/registry-test-alert": {
-      "title": []
+      "description": [
+        "app.settings.registries.fail-address",
+        "app.settings.registries.fail-credentials-address",
+        "app.settings.registries.fail-credentials-missing",
+        "app.settings.registries.fail-generic",
+        "app.settings.registries.fail-no-index",
+        "app.settings.registries.fail-redirect",
+        "app.settings.registries.fail-refused",
+        "app.settings.registries.fail-unreachable",
+        "app.settings.registries.test-ok",
+        "app.settings.registries.test-running",
+        "app.settings.registries.test-unavailable",
+        "app.settings.registries.test-untested-hint"
+      ],
+      "title": [
+        "app.settings.registries.test-state-failed",
+        "app.settings.registries.test-state-ok",
+        "app.settings.registries.test-state-running",
+        "app.settings.registries.test-state-unavailable",
+        "app.settings.registries.test-state-untested"
+      ]
     },
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",
@@ -157,7 +236,7 @@
       "title": "app.settings.theme-failed.title"
     },
     "Alert/settings-theme-logo-note": {
-      "title": "app.settings.theme-form.logo-note"
+      "title": "app.settings.theme-form.logo-note-install"
     },
     "Button/access-change": {
       "label": "app.settings.access-change.label"
@@ -165,22 +244,6 @@
     "Button/access-revoke": {
       "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
       "actions.rest[0].successMessage": "app.settings.access-revoke.success"
-    },
-    "Button/registry-change-address": {
-      "label": "app.settings.registries.change-address"
-    },
-    "Button/registry-save": {
-      "actions.rest[0].confirmation.message": "app.settings.registries.save-confirm-message",
-      "actions.rest[0].confirmation.okLabel": "app.settings.registries.save-confirm-ok",
-      "actions.rest[0].confirmation.title": "app.settings.registries.save-confirm-title",
-      "actions.rest[0].errorMessage": "app.settings.registries.save-failed",
-      "actions.rest[0].successMessage": [],
-      "label": "app.settings.registries.save"
-    },
-    "Button/registry-test-again": {
-      "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
-      "actions.rest[0].successMessage": "app.settings.registries.test-started",
-      "label": "app.settings.registries.test-again"
     },
     "Button/settings-registry-add-cta": {
       "label": "app.settings.registries.add"
@@ -215,20 +278,15 @@
     "Card/access-preview-card": {
       "title": "app.settings.access-preview.title-person"
     },
+    "Card/registry-test-card": {
+      "title": "app.settings.registries.test-title"
+    },
+    "Card/settings-install-card": {
+      "extra": "app.settings.install.read-only",
+      "title": "app.settings.install-time.extra"
+    },
     "Card/settings-language-card": {
       "title": "app.settings.language.title"
-    },
-    "Card/settings-portal-card": {
-      "extra": "app.settings.install-time.extra",
-      "title": "app.settings.portal.title"
-    },
-    "Card/settings-signin-card": {
-      "extra": "app.settings.install-time.extra",
-      "title": "app.settings.signin.title"
-    },
-    "Card/settings-signinpage-card": {
-      "extra": "app.settings.install-time.extra",
-      "title": "app.settings.signinpage.title"
     },
     "Card/settings-theme-card": {
       "title": "app.settings.theme.title"
@@ -346,15 +404,27 @@
     "Form/marketplace-registry-test-form": {
       "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
       "actions.rest[0].successMessage": "app.settings.registries.test-started",
-      "buttonConfig.primary.label": "app.settings.registries.test-submit",
+      "actions.rest[1].errorMessage": "app.settings.registries.save-failed",
+      "actions.rest[1].successMessage": [
+        "app.settings.registries.saved",
+        "app.settings.registries.saved-scheduled"
+      ],
+      "buttonConfig.primary.label": "app.settings.registries.save",
       "buttonConfig.secondary.label": "app.settings.registries.cancel",
+      "optionLabels[0].options[0].description": "app.settings.registries.type-helm-description",
+      "optionLabels[0].options[0].label": "app.settings.registries.type-helm-repository",
+      "optionLabels[0].options[1].description": "app.settings.registries.type-oci-description",
+      "optionLabels[0].options[1].disabledReason": "app.settings.registries.type-oci-reason",
+      "optionLabels[0].options[1].label": "app.settings.registries.type-oci",
       "schema.properties.name.description": "app.settings.registries.field-name-description",
       "schema.properties.name.title": "app.settings.registries.field-name-title",
       "schema.properties.registry.properties.credentials.description": "app.settings.registries.field-credentials-description",
       "schema.properties.registry.properties.credentials.title": "app.settings.registries.field-credentials-title",
+      "schema.properties.registry.properties.type.title": "app.settings.registries.field-type-title",
       "schema.properties.registry.properties.url.description": "app.settings.registries.field-url-description",
       "schema.properties.registry.properties.url.title": "app.settings.registries.field-url-title",
-      "schema.properties.registry.title": "app.settings.registries.section-registry"
+      "schema.properties.registry.title": "app.settings.registries.section-registry",
+      "secondaryActions[0].label": "app.settings.registries.test-submit"
     },
     "Form/settings-language-form": {
       "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",
@@ -455,6 +525,22 @@
     "Markdown/settings-audit-trail-link": {
       "markdown": "app.settings.audit-trail.link"
     },
+    "Markdown/settings-language-audit-link": {
+      "markdown": [
+        "app.settings.language.audit-link",
+        "app.settings.language.audit-link-changed",
+        "app.settings.language.audit-link-not-read",
+        "app.settings.language.audit-link-not-shared"
+      ]
+    },
+    "Markdown/settings-theme-audit-link": {
+      "markdown": [
+        "app.settings.theme.audit-link",
+        "app.settings.theme.audit-link-changed",
+        "app.settings.theme.audit-link-not-read",
+        "app.settings.theme.audit-link-not-shared"
+      ]
+    },
     "PageHeader/access-change-page-header": {
       "subtitle": "app.settings.access-change.subtitle",
       "title": "app.settings.access-change.title"
@@ -462,9 +548,6 @@
     "PageHeader/marketplace-registry-new-page-header": {
       "subtitle": "app.settings.registries.add-subtitle",
       "title": "app.settings.registries.add-title"
-    },
-    "PageHeader/registry-test-page-header": {
-      "title": "app.settings.registries.test-title"
     },
     "PageHeader/settings-page-header": {
       "subtitle": "app.settings.header.subtitle",
@@ -495,9 +578,6 @@
     "Paragraph/access-detail-title": {
       "text": "app.settings.access.title"
     },
-    "Paragraph/marketplace-registry-oci-note": {
-      "text": "app.settings.registries.add-oci-note"
-    },
     "Paragraph/registry-test-listed": {
       "text": []
     },
@@ -516,11 +596,8 @@
     "Paragraph/settings-marketplace-outcomes-note": {
       "text": "app.settings.registries.outcomes-note"
     },
-    "Paragraph/settings-platform-footnote": {
-      "text": "app.settings.platform.footnote"
-    },
     "Paragraph/settings-signin-note": {
-      "text": "app.settings.signin.note"
+      "text": "app.settings.install.panel-description"
     },
     "Paragraph/settings-theme-intro": {
       "text": "app.settings.theme.intro"
@@ -571,35 +648,33 @@
       "actions.rest[0].successMessage": "app.settings.registries.turned-off",
       "actions.rest[1].errorMessage": "app.settings.registries.change-failed",
       "actions.rest[1].successMessage": "app.settings.registries.turned-on",
-      "actions.rest[2].confirmation.message": "app.settings.registries.remove-message-ok",
+      "actions.rest[2].confirmation.message": "app.settings.registries.remove-confirm-ok",
       "actions.rest[2].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[2].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[2].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[2].successMessage": "app.settings.registries.removed",
-      "actions.rest[3].confirmation.message": "app.settings.registries.remove-message-nocount",
+      "actions.rest[3].confirmation.message": "app.settings.registries.remove-confirm-nocount",
       "actions.rest[3].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[3].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[3].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[3].successMessage": "app.settings.registries.removed",
-      "actions.rest[4].confirmation.message": "app.settings.registries.remove-message-none",
+      "actions.rest[4].confirmation.message": "app.settings.registries.remove-confirm-none",
       "actions.rest[4].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[4].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[4].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[4].successMessage": "app.settings.registries.removed",
-      "actions.rest[5].confirmation.message": "app.settings.registries.remove-message-unread",
+      "actions.rest[5].confirmation.message": "app.settings.registries.remove-confirm-unread",
       "actions.rest[5].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[5].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[5].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[5].successMessage": "app.settings.registries.removed",
       "columns[0].title": "app.settings.registries.column-registry",
-      "columns[1].title": "app.settings.registries.column-source",
-      "columns[2].title": "app.settings.registries.column-url",
-      "columns[3].title": "app.settings.registries.column-type",
-      "columns[4].title": "app.settings.registries.column-listed",
-      "columns[5].title": "app.settings.registries.column-index-dated",
-      "columns[6].title": "app.settings.registries.column-last-fetch",
-      "columns[7].title": "app.settings.registries.column-fetched",
-      "columns[8].title": "app.settings.registries.column-enabled",
+      "columns[1].title": "app.settings.registries.column-url",
+      "columns[2].title": "app.settings.registries.column-type",
+      "columns[3].title": "app.settings.registries.column-listed",
+      "columns[4].title": "app.settings.registries.column-index-dated",
+      "columns[5].title": "app.settings.registries.column-last-fetch",
+      "columns[6].title": "app.settings.registries.column-enabled",
       "emptyText": "app.settings.registries.empty",
       "rowActions[0].label": "app.settings.registries.turn-off",
       "rowActions[1].label": "app.settings.registries.turn-on",
@@ -649,7 +724,10 @@
     },
     "ThemePreview/settings-theme-preview": {
       "body": "app.settings.theme-preview.body",
-      "buttonLabel": "app.settings.theme-preview.button"
+      "brand": "app.settings.theme-preview.brand",
+      "buttonLabel": "app.settings.theme-preview.button",
+      "heading": "app.settings.theme-preview.heading",
+      "tag": "app.settings.theme-preview.tag"
     }
   },
   "keyPrefix": "app.settings."

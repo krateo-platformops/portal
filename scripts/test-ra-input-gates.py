@@ -154,6 +154,11 @@ def resolve(ra, extras, responses, caller=ADMIN):
             items = [d]
         calls = []
         for item in items:
+            if 'access' in step:
+                # An `access` stage (snowplow 1.12.92) dials nothing: the caller's own RBAC is asked once per iterator element, the
+                # attributes being the stage's `access` block rendered over the element. No path, and the block stands for the payload.
+                calls.append(('', {k: (tbi.jq(query(v), item) if isinstance(v, str) and query(v) is not None else v) for k, v in step['access'].items()}))
+                continue
             try:
                 path = spath.render(step.get('path'), item)
             except spath.Refused:
@@ -163,7 +168,7 @@ def resolve(ra, extras, responses, caller=ADMIN):
                 payload = tbi.jq(query(payload), item)      # an object, or the JSON text of one (tojson)
                 payload = json.loads(payload) if isinstance(payload, str) else payload
             calls.append((path, payload))
-        if it and (step.get('verb') or 'GET') == 'GET':
+        if it and 'access' not in step and (step.get('verb') or 'GET') == 'GET':
             calls = [(p, None) for p in collapsed(step, [p for p, _ in calls], caller)]
         for path, payload in calls:
             requests.append((name, path, payload))
@@ -223,18 +228,18 @@ EMPTY = {'items': []}
 # RESTAction -> {gated: its gated steps, free: responses of its input-free steps,
 #                cases: [(label, extras, responses of the gated steps, the gated requests expected)]}
 # A request is (step, path) or (step, path, payload).
-SAR_PATH = '/apis/authorization.k8s.io/v1/selfsubjectaccessreviews'
 
 
-def sar(allowed):
-    """A SelfSubjectAccessReview response."""
-    return {'apiVersion': 'authorization.k8s.io/v1', 'kind': 'SelfSubjectAccessReview', 'status': {'allowed': allowed}}
+def answer(allowed, verb, ns, name=None):
+    """What an `access` stage returns: a list with one {verb, group, resource, namespace, name, allowed} per iterator element."""
+    entry = {'verb': verb, 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': ns, 'allowed': allowed}
+    return [dict(entry, name=name) if name else entry]
 
 
-def sar_body(verb, ns, name):
-    return {'apiVersion': 'authorization.k8s.io/v1', 'kind': 'SelfSubjectAccessReview',
-            'spec': {'resourceAttributes': {'group': 'core.krateo.io', 'resource': 'compositiondefinitions',
-                                            'verb': verb, 'namespace': ns, 'name': name}}}
+def access_req(verb, ns, name=None):
+    """The request an `access` stage stands for: no path, the attributes it asks about."""
+    a = {'verb': verb, 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': ns}
+    return a if name is None else dict(a, name=name)
 
 
 def blueprint_controls(ra, extras, out, caller=ADMIN):
@@ -282,35 +287,35 @@ GATES = {
     },
     'blueprint-detail': {
         'gated': ['compdef', 'comps', 'mayDelete', 'mayPatch'],
-        'free': {'catalog': tbi.catalog_configmap(), 'mayCreate': sar(True)},
+        'free': {'catalog': tbi.catalog_configmap(), 'mayCreate': answer(True, 'create', NS)},
         'check': blueprint_controls,
         'cases': [
             ('named', {'namespace': NS, 'name': 'keystone'},
-             {'compdef': CD, 'comps': EMPTY, 'mayDelete': sar(True), 'mayPatch': sar(True)}, [
+             {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(True, 'delete', NS, 'keystone'), 'mayPatch': answer(True, 'patch', NS, 'keystone')}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
-                ('mayDelete', SAR_PATH, sar_body('delete', NS, 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', NS, 'keystone'))]),
+                ('mayDelete', '', access_req('delete', NS, 'keystone')),
+                ('mayPatch', '', access_req('patch', NS, 'keystone'))]),
             # The tenant on demo (acmp, 2026-11-16): may read the blueprint, may not change it.
             ('tenant: may not uninstall, update or deploy to fleet', {'namespace': 'krateo-bp-x', 'name': 'keystone'},
-             {'compdef': CD, 'comps': EMPTY, 'mayDelete': sar(False), 'mayPatch': sar(False), 'mayCreate': sar(False)}, [
+             {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(False, 'delete', 'krateo-bp-x', 'keystone'), 'mayPatch': answer(False, 'patch', 'krateo-bp-x', 'keystone'), 'mayCreate': answer(False, 'create', NS)}, [
                 ('compdef', '/apis/core.krateo.io/v1alpha1/namespaces/krateo-bp-x/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
-                ('mayDelete', SAR_PATH, sar_body('delete', 'krateo-bp-x', 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', 'krateo-bp-x', 'keystone'))]),
+                ('mayDelete', '', access_req('delete', 'krateo-bp-x', 'keystone')),
+                ('mayPatch', '', access_req('patch', 'krateo-bp-x', 'keystone'))]),
             # A probe that fails is not a no: the controls stay, and the apiserver still decides.
             ('the probes failed: every control stays', {'namespace': NS, 'name': 'keystone'},
              {'compdef': CD, 'comps': EMPTY, 'mayCreate': None}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
-                ('mayDelete', SAR_PATH, sar_body('delete', NS, 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', NS, 'keystone'))]),
+                ('mayDelete', '', access_req('delete', NS, 'keystone')),
+                ('mayPatch', '', access_req('patch', NS, 'keystone'))]),
             ('unreconciled CD: no instances to list, and no /apis/none.krateo.io/v1/none',
              {'namespace': NS, 'name': 'keystone'},
-             {'compdef': CD_UNRECONCILED, 'mayDelete': sar(True), 'mayPatch': sar(True)}, [
+             {'compdef': CD_UNRECONCILED, 'mayDelete': answer(True, 'delete', NS, 'keystone'), 'mayPatch': answer(True, 'patch', NS, 'keystone')}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
-                ('mayDelete', SAR_PATH, sar_body('delete', NS, 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', NS, 'keystone'))])],
+                ('mayDelete', '', access_req('delete', NS, 'keystone')),
+                ('mayPatch', '', access_req('patch', NS, 'keystone'))])],
     },
     'blueprint-formdef': {
         'gated': ['compdef', 'jsonschema', 'crd'],

@@ -23,24 +23,26 @@ spec:
     allowedResources:
     - cols
     items:
-    - label: Overview
-      labelKey: app.agents.tab.overview
+    - key: agents
+      label: Agents
+      labelKey: app.agents.tab.agents
       resourceRefId: agents-tab-inventory
-    - label: Topology
-      labelKey: app.agents.tab.topology
-      resourceRefId: agents-tab-topology
-    - label: Tool servers
+    - key: tool-servers
+      label: Tool servers
       labelKey: app.agents.tab.tool-servers
       resourceRefId: agents-tab-servers
-    - label: Policies
+    - key: policies
+      label: Policies
       labelKey: app.agents.tab.policies
       resourceRefId: agents-tab-policies
-    - label: Token usage
-      labelKey: app.agents.tab.token-usage
+    - key: topology
+      label: Topology
+      labelKey: app.agents.tab.topology
+      resourceRefId: agents-tab-topology
+    - key: spend
+      label: Spend
+      labelKey: app.agents.tab.spend
       resourceRefId: agents-tab-usage
-    - label: Request flow
-      labelKey: app.agents.tab.request-flow
-      resourceRefId: agents-tab-flow
   resourcesRefs:
     items:
     - id: agents-tab-inventory
@@ -70,12 +72,6 @@ spec:
     - id: agents-tab-usage
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-tab-usage
-      namespace: {{ $.Values.namespace }}
-      resource: cols
-      verb: GET
-    - id: agents-tab-flow
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: agents-tab-flow
       namespace: {{ $.Values.namespace }}
       resource: cols
       verb: GET

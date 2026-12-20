@@ -1,0 +1,27 @@
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-since-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-since
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{description}'
+      navigateTo: '{href}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ (.since // {}) as $s | ([ (if (($s.incidents // null) != null and $s.incidents.new > 0) then { description: (($s.incidents.new | tostring) + (if $s.incidents.new == 1 then " new incident" else " new incidents" end)), descriptionKey: "app.dashboard.since.incidents-new", descriptionParams: { count: $s.incidents.new }, href: "/incidents" } else empty end), (if (($s.proposals // null) != null and $s.proposals.new > 0) then { description: (($s.proposals.new | tostring) + (if $s.proposals.new == 1 then " proposal arrived" else " proposals arrived" end)), descriptionKey: "app.dashboard.since.proposals-new", descriptionParams: { count: $s.proposals.new }, href: "/reviews" } else empty end), (if (($s.incidents // null) != null and $s.incidents.cleared > 0) then { description: (($s.incidents.cleared | tostring) + (if $s.incidents.cleared == 1 then " incident cleared" else " incidents cleared" end)), descriptionKey: "app.dashboard.since.incidents-cleared", descriptionParams: { count: $s.incidents.cleared }, href: "/incidents" } else empty end), (if (($s.proposals // null) != null and $s.proposals.decided > 0) then { description: (($s.proposals.decided | tostring) + (if $s.proposals.decided == 1 then " proposal decided" else " proposals decided" end)), descriptionKey: "app.dashboard.since.proposals-decided", descriptionParams: { count: $s.proposals.decided }, href: "/reviews" } else empty end) ]) as $rows | $rows }'
+  resourcesRefs:
+    items: []

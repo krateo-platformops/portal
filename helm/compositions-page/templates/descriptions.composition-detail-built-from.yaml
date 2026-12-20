@@ -1,0 +1,29 @@
+{{/* What this composition is built from, one row each (shaped server-side by the composition-detail RA): Blueprint (a link for a caller who may open it),
+     Version, Certification, Cluster (a link for a caller who may open it) and Marketplace (a link for a caller who may open the Marketplace). A row whose value is
+     not known is left out, never filled in. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: descriptions-composition-detail-built-from
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    variant: form
+    labelLayout: inline
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      {{/* CLUSTER: where the blueprint runs this composition, from the RA's `cluster`: "This platform" for the hub, "<cluster> · Healthy|Down|Unknown" for a remote one
+           (or its placement's label: Status may be stale, Cluster unreachable, ...); no row when the owner is not recorded. */}}
+      expression: '${ (.detail.metadata.labels // {}) as $l | (.placement // {}) as $pl | (.builtFrom // {}) as $b | [ { label: "Blueprint", labelKey: "app.compositions.built-from.blueprint", value: ($l["krateo.io/composition-definition-name"] // ""), note: ($b.description // "") } + (if (.blueprintOpenable // false) then { href: .blueprintHref } else {} end), { label: "Version", labelKey: "app.compositions.built-from.version", value: ($b.installed // "") }, { label: "Certification", labelKey: "app.compositions.built-from.certification", value: (if ($b.certified // false) then "Krateo certified" else "" end), valueKey: "app.compositions.built-from.certified" }, { label: "Cluster", labelKey: "app.compositions.built-from.cluster", value: (if .ownerKnown == false then "Owner not recorded yet" else (.cluster // {}) end | if type == "string" then . elif (.name // "") == "" then "" elif .hub then "This platform" else .name + " · " + (if (($pl.show // false) and ($pl.known // false)) then $pl.label else .conn end) end) } + (if ((.cluster.openable // false) and (.cluster.href // "") != "") then { href: .cluster.href } else {} end), { label: "Marketplace", labelKey: "app.compositions.built-from.marketplace", value: (.marketplace.chart // "") } + (if (.marketplace.href // "") != "" then { href: .marketplace.href } else {} end) ] + (if (($pl.mirroredAt // "") != "") then [ { label: "Last mirrored", labelKey: "app.compositions.built-from.last-mirrored", value: $pl.mirroredAt, format: "ago" } ] else [] end) | map(select(.value != "") | . + {valueStyle: "text"}) }'
+  resourcesRefs:
+    items: []

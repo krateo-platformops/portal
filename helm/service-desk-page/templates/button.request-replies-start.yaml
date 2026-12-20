@@ -1,0 +1,53 @@
+{{/* Show replies: creates this request's ZendeskRequestComments, as the person. The provider then fills it from Zendesk and
+     the card shows the replies. Drawn only in the "start" state (the request has a Zendesk number, the kind is served,
+     and the object does not exist yet). The write passes the portal's confirm gate. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-replies-start
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Show replies
+    labelKey: app.service-desk.replies-start.label
+    icon: fa-comments
+    type: default
+    size: middle
+    clickActionId: show-replies
+    actions:
+      rest:
+        - id: show-replies
+          type: rest
+          resourceRefId: create-comments
+          headers:
+            - 'Content-Type: application/json'
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: actions
+      expression: >-
+        ${ (.replyCreate // {}) as $c
+        | { rest: [ { id: "show-replies", type: "rest", resourceRefId: "create-comments", headers: ["Content-Type: application/json"],
+                      payload: { apiVersion: "{{ include "servicedesk.zendeskCommentsAPIVersion" . }}", kind: "ZendeskRequestComments",
+                                 metadata: { name: ($c.name // ""), namespace: ($c.namespace // "") },
+                                 spec: { configurationRef: { name: ($c.configName // ""), namespace: ($c.configNamespace // "") }, request_id: ($c.requestId // 0) } },
+                      successMessage: "Opening the replies from Zendesk. They appear here in a moment.", successMessageKey: "app.service-desk.replies-start.done",
+                      errorMessage: "The replies could not be opened. Ask an administrator whether replies are turned on for your organisation.", errorMessageKey: "app.service-desk.replies-start.failed",
+                      loading: { display: true } } ] } }
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - iterator: '${ [ (.replyCreate // empty) ] }'
+      template:
+        id: create-comments
+        apiVersion: {{ include "servicedesk.zendeskCommentsAPIVersion" . }}
+        resource: zendeskrequestcomments
+        name: ${ .name }
+        namespace: ${ .namespace }
+        verb: POST

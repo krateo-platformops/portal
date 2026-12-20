@@ -160,7 +160,29 @@ def main():
     cm = named(docs, 'Button', 'composition-detail-pin')['spec']['resourcesRefsTemplate'][0]['template']
     check('the write targets the layout namespace', cm['namespace'], 'krateo-user-layouts')
     chart = yaml.safe_load(open(os.path.join(REPO, 'helm', 'compositions-page', 'Chart.yaml').replace('CHART_VERSION', '0'), encoding='utf-8').read().replace('CHART_VERSION', '0'))
-    check('the chart names the snowplow it needs (sha256, api-ref-on-error)', chart['annotations']['krateo.io/requires-snowplow'], '>= 1.12.89')
+    check('the chart names the snowplow it needs (sha256, api-ref-on-error, and the access stage kind of composition-detail: 1.12.92)', chart['annotations']['krateo.io/requires-snowplow'], '>= 1.12.92')
+
+    # The Compositions rows (cards and table) open a panel (a modal) with the same Pin button, handing it the row's name, namespace and kind as extras,
+    # under a sentence that names the composition (the panel's title, one definition for every row, cannot).
+    page_keys = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
+    panel = named(docs, 'Flex', 'composition-pin-panel')
+    summary = named(docs, 'Paragraph', 'composition-pin-summary')
+    check('the panel holds the sentence, then the detail page\'s Pin button', [i['resourceRefId'] for i in panel['spec']['widgetData']['items']],
+          ['composition-pin-summary', 'composition-detail-pin'])
+    check('the panel, the sentence and the button declare the page filter keys (lint-keyextras)',
+          [all(k in w['spec']['keyExtras'] for k in page_keys) for w in (panel, summary, btn)], [True, True, True])
+    check('the sentence reads the button\'s own answer, as the person (no other read, never a different verdict)',
+          (summary['spec']['apiRef']['name'], summary['spec']['identityContext']), (btn['spec']['apiRef']['name'], ['username']))
+    tmpl = {t['forPath']: unwrap(t['expression']) for t in summary['spec']['widgetDataTemplate']}
+    check('the English literal is a fixed fallback (lint-chart-keys); the key and the name are computed', (summary['spec']['widgetData']['text'], sorted(tmpl)),
+          ('Pin or unpin this composition on your dashboard.', ['textKey', 'textParams']))
+    said = lambda ans: tuple(jq(tmpl[k], ans) for k in ('textKey', 'textParams'))  # noqa: E731
+    me = {'kind': 'WebApp', 'namespace': 'team-a', 'name': 'payments-db'}
+    check('not pinned yet: it says the composition will be added, by key, naming it', said({'known': True, 'pinned': False, 'me': me}),
+          ('app.compositions.detail.pin-confirm-message', {'name': 'payments-db'}))
+    check('pinned already: it says the composition will be removed', said({'known': True, 'pinned': True, 'me': me})[0],
+          'app.compositions.detail.unpin-confirm-message')
+    check('a composition the row could not name gets the fallback, no key (the button says why it is disabled)', said({'known': False, 'me': {}})[0], '')
 
     for line in failures:
         print(f'FAIL  {line}')

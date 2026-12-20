@@ -64,16 +64,18 @@ BUILTIN = {'data': {'blueprints-index.json': cm(entries('a', 'b', unlisted=3), '
 INDEX = {'data': {'acme.json': cm(entries('x', 'y', 'z', unlisted=2))}}
 
 
-def reg(name, url, enabled=True, status=None, by=None):
+def reg(name, url, enabled=True, status=None, by=None, cred=None):
     o = {'metadata': {'name': name, 'annotations': {'marketplace.krateo.io/created-by': by} if by else {}},
          'spec': {'url': url, 'enabled': enabled}}
+    if cred:
+        o['spec']['credentialsRef'] = {'name': cred}
     if status:
         o['status'] = status
     return o
 
 
 REGS = {'items': [
-    reg('acme', 'https://charts.acme.example/helm', status={'ok': True, 'result': 'OK', 'lastFetchTime': '2026-12-14T04:30:00Z', 'entriesTotal': 5, 'indexGenerated': '2026-12-12T09:14:00Z'}, by='priya'),
+    reg('acme', 'https://charts.acme.example/helm', status={'ok': True, 'result': 'OK', 'lastFetchTime': '2026-12-14T04:30:00Z', 'entriesTotal': 5, 'indexGenerated': '2026-12-12T09:14:00Z'}, by='priya', cred='acme-charts-endpoint'),
     reg('broken', 'https://broken.example', status={'ok': False, 'result': '401 Unauthorized', 'lastFetchTime': '2026-12-14T07:50:00Z'}),
     reg('fresh', 'https://fresh.example'),
     reg('parked', 'https://parked.example', enabled=False, status={'ok': False, 'result': 'Disabled'}),
@@ -91,12 +93,16 @@ def check_list():
     r = rows(out)
     expect(f, 'registries in order', [x['registry']['stringValue'] for x in r], ['krateo-blueprints', 'acme', 'broken', 'fresh', 'parked'])
     b = r[0]
-    expect(f, 'built-in: source, listed, no actions', (b['source']['stringValueKey'], b['listed']['stringValueParams'], b['actRmNone']['stringValue'], b['actOff']['stringValue']),
+    expect(f, 'built-in: source, listed, no actions', (b['registry']['secondaryTextKey'], b['listed']['stringValueParams'], b['actRmNone']['stringValue'], b['actOff']['stringValue']),
            ('app.settings.registries.source-builtin', {'listed': 2, 'total': 5}, 'false', 'false'))
     a = r[1]
-    expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['source']['stringValueParams'], a['result']['stringValue'], a['result']['color']),
+    expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['registry']['secondaryTextParams'], a['result']['stringValue'], a['result']['color']),
            ({'listed': 3, 'total': 5}, {'name': 'priya'}, 'OK', 'green'))
-    expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['fetchedAt']['format']), ('2026-12-12T09:14:00Z', 'ago'))
+    expect(f, 'the name carries who added it as its own second line, and there is no Source column',
+           ([c['valueKey'] for c in CHART.get('Table', 'marketplace-registries')['spec']['widgetData']['columns']].count('source'), a['registry']['secondaryText']), (0, 'Added here by priya'))
+    expect(f, 'the Remove confirmation names the credentials Secret the registry points at, none when it has none',
+           (a['credentialsSecret']['stringValue'], r[2]['credentialsSecret']['stringValue']), ('acme-charts-endpoint', 'none'))
+    expect(f, 'acme: index date and fetched time are real values', (a['generated']['stringValue'], a['result']['secondaryText'], a['result']['secondaryVariant'], 'fetchedAt' in a), ('2026-12-12T09:14:00Z', '{moment:2026-12-14T04:30:00Z}', 'inline', False))
     expect(f, "broken: the registry's own words, red", (r[2]['result']['stringValue'], r[2]['result']['color']), ('401 Unauthorized', 'red'))
     expect(f, 'broken: a fetch that failed and left no index is "not fetched", not "0 of 0"', r[2]['listed']['stringValueKey'], 'app.settings.registries.not-fetched')
     expect(f, 'fresh: never fetched, nothing invented', (r[3]['listed']['stringValueKey'], r[3]['result']['stringValueKey']),
@@ -134,6 +140,9 @@ def check_writes():
     removes = [k for k in acts if k.startswith('registry-remove-')]
     expect(f, 'four Remove entries, one per state', sorted(removes), ['registry-remove-nocount', 'registry-remove-none', 'registry-remove-ok', 'registry-remove-unread'])
     expect(f, 'every Remove is a DELETE of a sentinel ref', sorted({(refs[acts[k]['resourceRefId']]['verb'], refs[acts[k]['resourceRefId']]['name']) for k in removes}), [('DELETE', 'select-a-registry')])
+    expect(f, 'every Remove confirmation says which credentials Secret stays (a param of its own, never a guess)',
+           sorted((acts[k]['confirmation']['messageKey'], 'credentials' in acts[k]['confirmation'].get('messageParams', {})) for k in removes),
+           [('app.settings.registries.remove-confirm-nocount', True), ('app.settings.registries.remove-confirm-none', True), ('app.settings.registries.remove-confirm-ok', True), ('app.settings.registries.remove-confirm-unread', True)])
     expect(f, 'every Remove asks for the typed name', sorted({str(acts[k]['confirmation'].get('typeToConfirm')) for k in removes}), ["{'value': '${registryName}'}"])
     expect(f, 'no Remove message branches on a row placeholder (it would resolve before the click)', [k for k in removes if 'select' in acts[k]['confirmation']['message'] or 'plural' in acts[k]['confirmation']['message']], [])
     expect(f, 'turn-off is a merge patch of spec.enabled', (acts['registry-turn-off']['payload'], acts['registry-turn-off']['headers']),
@@ -176,65 +185,53 @@ def check_probe_states():
     expect(f, 'the policy that starts the fetch is off', probe_out(ok, trigger=False)['state'], 'unavailable')
     o3 = tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal()}, {'name': 'probe-x7k2q'})
     expect(f, 'no such probe', (o3['state'], o3['found']), ('unavailable', False))
-    # the buttons, resolved
-    def save(out):
-        return tbi.resolved_widget(CHART, 'Button', 'registry-save', out, {'name': 'probe-x7k2q'}, 'registry-save')['spec']['widgetData']
-    expect(f, 'Save is on for a current success only', (save(o)['disabled'], save(o2)['disabled'], save(probe_out(stale))['disabled']), (False, True, True))
-    expect(f, "Save creates exactly the probe's spec", save(o)['actions']['rest'][0]['payload'],
-           {'apiVersion': 'marketplace.krateo.io/v1alpha1', 'kind': 'MarketplaceRegistry', 'metadata': {'name': 'acme', 'namespace': 'krateo-system'},
-            'spec': {'url': 'https://charts.acme.example/helm', 'type': 'helm', 'enabled': True, 'credentialsRef': {'name': 'acme-charts'}}})
+    # the Form's Save and the probe's status
+    def form_for(p, trigger=True, name='probe-x7k2q'):
+        out = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR', 'probe': p, 'portalDef': PDEF, 'portal': portal(trigger)}, {'probeName': name} if name else {})
+        return out, tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', out, {'probeName': name} if name else {}, 'marketplace-registry-test-form (probe)')['spec']['widgetData']
+    expect(f, 'Save is on for a current success only; a failure, a stale success and no probe keep it off',
+           (form_for(ok)[1]['submitDisabled'], form_for(bad)[1]['submitDisabled'], form_for(stale)[1]['submitDisabled'], form_for(None, name='')[1]['submitDisabled']), (False, True, True, True))
+    expect(f, 'the Form sees the probe the page names, in the same words as the result panel', (form_for(ok)[0]['probe']['state'], form_for(bad)[0]['probe']['state'], form_for(stale)[0]['probe']['state']), ('succeeded', 'failed', 'waiting'))
+    expect(f, 'no probe named is untested, not unavailable', form_for(None, name='')[0]['probe']['state'], 'untested')
+    expect(f, 'a probe the install cannot test (no Kyverno) can be saved, and says the first fetch comes on the schedule',
+           (form_for(ok, trigger=False)[1]['submitDisabled'], form_for(ok, trigger=False)[1]['actions']['rest'][1]['successMessageKey']), (False, 'app.settings.registries.saved-scheduled'))
+    expect(f, 'a tested success says it is fetched now', form_for(ok)[1]['actions']['rest'][1]['successMessageKey'], 'app.settings.registries.saved')
     expect(f, 'the registry keeps the name the person typed, not the probe\'s', o['registryName'], 'acme')
-    again = tbi.resolved_widget(CHART, 'Button', 'registry-test-again', o, {'name': 'probe-x7k2q'}, 'registry-test-again')['spec']['widgetData']
-    expect(f, 'Test again raises spec.attempt', again['actions']['rest'][0]['payload'], {'spec': {'attempt': 2}})
-    # The result alert: Alert has `title` (not `message`), validated against the CRD with --crds, in each state.
-    for label, out, want in (('succeeded', o, ('success', 'app.settings.registries.test-ok')), ('failed', o2, ('error', 'app.settings.registries.fail-refused')),
-                             ('waiting', probe_out(stale), ('info', 'app.settings.registries.test-waiting')),
-                             ('unavailable', probe_out(ok, trigger=False), ('warning', 'app.settings.registries.test-unavailable'))):
+    # The result alert: a short title per state by key, the sentence under it, the registry's own answer as a row.
+    TITLE = 'app.settings.registries.test-state-'
+    for label, out, want in (('succeeded', o, ('success', TITLE + 'ok', 'app.settings.registries.test-ok')), ('failed', o2, ('error', TITLE + 'failed', 'app.settings.registries.fail-refused')),
+                             ('waiting', probe_out(stale), ('info', TITLE + 'running', 'app.settings.registries.test-running')),
+                             ('untested', tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal()}, {}), ('info', TITLE + 'untested', 'app.settings.registries.test-untested-hint')),
+                             ('unavailable', probe_out(ok, trigger=False), ('warning', TITLE + 'unavailable', 'app.settings.registries.test-unavailable'))):
         alert = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out, {'name': 'probe-x7k2q'}, f'registry-test-alert ({label})')['spec']['widgetData']
-        expect(f, f'the alert, {label}', (alert['type'], alert.get('titleKey')), want)
+        expect(f, f'the alert, {label}', (alert['type'], alert.get('titleKey'), alert.get('descriptionKey')), want)
         if not alert.get('title'):
             f.append(f'the alert, {label}, has no title')
     al = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', o2, {}, 'registry-test-alert (words)')['spec']['widgetData']
-    expect(f, 'failed says what it means and keeps the registry\'s own answer beside it', (al['title'], al['description']), ('The registry refused the request. Check the credentials.', '401 Unauthorized'))
+    expect(f, 'failed keeps the registry\'s own answer as a row under its sentence', (al['descriptionKey'], al['rows']), ('app.settings.registries.fail-refused', ['401 Unauthorized']))
     causes = {'Unauthorized': 'fail-refused', 'Forbidden': 'fail-refused', 'NotFound': 'fail-no-index', 'NotAnIndex': 'fail-no-index', 'Unreachable': 'fail-unreachable',
               'CredentialsMissing': 'fail-credentials-missing', 'CredentialsNotForThisAddress': 'fail-credentials-address', 'Redirected': 'fail-redirect', 'InvalidAddress': 'fail-address', 'HTTPError': 'fail-generic', 'Surprise': 'fail-generic'}
     got = {}
     for reason in causes:
         out_r = probe_out(probe('f', phase='Failed', message='x', reason=reason, observedGeneration=2))
         w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (cause)')['spec']['widgetData']
-        got[reason] = (w_r['titleKey'], bool(w_r['title']) and 'x' != w_r['title'])
-    expect(f, 'every cause the fetcher records has its own sentence by key, an unknown one the generic', got, {r: ('app.settings.registries.' + k, True) for r, k in causes.items()})
-    # The raw second line only for the registry's or curl's own answer; the script's own sentences are not repeated under their title.
+        got[reason] = w_r['descriptionKey']
+    expect(f, 'every cause the fetcher records has its own sentence by key, an unknown one the generic', got, {r: 'app.settings.registries.' + k for r, k in causes.items()})
+    # The raw row only for the registry's or curl's own answer; the script's own sentences are not repeated under their sentence.
     shown = {}
     for reason in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError', 'NotAnIndex', 'InvalidAddress', 'CredentialsMissing', 'CredentialsNotForThisAddress', 'FetchFailed'):
         out_r = probe_out(probe('f', phase='Failed', message='the script said this', reason=reason, observedGeneration=2))
         w_r = tbi.resolved_widget(CHART, 'Alert', 'registry-test-alert', out_r, {}, 'registry-test-alert (detail)')['spec']['widgetData']
-        shown[reason] = bool(w_r.get('description'))
-    expect(f, "the second line is the registry's own answer only", shown, {r: r in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError')
-                                                                              for r in shown})
-    # Change the address: only after a failed test, back to the Add form with what was typed
-    acts = lambda out_s: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Flex', 'registry-test-actions', out_s, {'name': 'probe-x7k2q'}, 'registry-test-actions')['spec']['widgetData']['items']]
-    expect(f, 'Change the address is offered after a failed test only', (acts(o2), acts(o), acts(probe_out(stale))), (['registry-save', 'registry-test-again', 'registry-change-address'], ['registry-save', 'registry-test-again'], ['registry-save', 'registry-test-again']))
-    ch = tbi.resolved_widget(CHART, 'Button', 'registry-change-address', o2, {'name': 'probe-x7k2q'}, 'registry-change-address')['spec']['widgetData']
-    expect(f, 'it returns to the form with name, address and credentials still in it', ch['actions']['navigate'][0]['path'],
-           '/settings/marketplace/registries/new?registryName=acme&registryUrl=https%3A%2F%2Fcharts.acme.example%2Fhelm&registryCredentials=acme-charts')
+        shown[reason] = bool(w_r.get('rows'))
+    expect(f, "the row is the registry's own answer only", shown, {r: r in ('Unauthorized', 'Forbidden', 'NotFound', 'Unreachable', 'Redirected', 'HTTPError')
+                                                                  for r in shown})
     form_init = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {'registryName': 'acme', 'registryUrl': 'https://charts.acme.example/helm', 'registryCredentials': ''})['initial']
     expect(f, 'the Add form takes them back as its initial values (empty ones left out)', form_init, {'name': 'acme', 'registry': {'url': 'https://charts.acme.example/helm'}})
     expect(f, 'with none typed it has none', tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {})['initial'], {})
     old = probe_out(probe('f', phase='Failed', message='boom', observedGeneration=2))
     expect(f, 'a failure with no recorded reason reads as HTTPError, never blank', old['reason'], 'HTTPError')
-    save = lambda out_s: tbi.resolved_widget(CHART, 'Button', 'registry-save', out_s, {'name': 'probe-x7k2q'}, 'registry-save (state)')['spec']['widgetData']
+    expect(f, 'a failure with no recorded reason reads as HTTPError, never blank', old['reason'], 'HTTPError')
     un = probe_out(ok, trigger=False)
-    expect(f, 'Save is on for a probe the install cannot test (no Kyverno): the first fetch comes on the schedule, and the message says so',
-           (save(un)['disabled'], save(un)['actions']['rest'][0]['successMessage'], save(un)['actions']['rest'][0]['successMessageKey']),
-           (False, 'Registry added. Its first fetch comes on the schedule.', 'app.settings.registries.saved-scheduled'))
-    cf = save(o)['actions']['rest'][0]['confirmation']
-    expect(f, 'Save asks first, naming the registry, saying its blueprints appear in the Marketplace, with its own OK label',
-           (cf['titleKey'], cf['titleParams'], cf['messageKey'], cf['message'], cf['okLabelKey'], cf['okLabel']),
-           ('app.settings.registries.save-confirm-title', {'name': o['registryName']}, 'app.settings.registries.save-confirm-message', 'Its blueprints will appear in the Marketplace.', 'app.settings.registries.save-confirm-ok', 'Save registry'))
-    expect(f, 'but not for a probe that is not on file', save(tbi.resolve(CHART, PROBE_RA, {'portalDef': PDEF, 'portal': portal(False)}, {'name': 'nope'}))['disabled'], True)
-    expect(f, 'a tested success says it is fetched now', (save(o)['actions']['rest'][0]['successMessage'], save(o)['actions']['rest'][0]['successMessageKey']),
-           ('Registry added. It is fetched now.', 'app.settings.registries.saved'))
     def names_line(**kw):
         out_n = probe_out(probe('ok', phase='Succeeded', observedGeneration=2, **kw))
         wd = tbi.resolved_widget(CHART, 'Paragraph', 'registry-test-listed', out_n, {'name': 'probe-x7k2q'}, 'registry-test-listed')['spec']['widgetData']
@@ -269,7 +266,18 @@ def check_add_form_writes_the_probe_it_was_given():
     sch = form['spec']['widgetData']['schema']
     expect(f, 'the address and credentials sit in a section titled Registry, the name stays outside it',
            (sch['required'], sch['properties']['registry']['titleKey'], sorted(sch['properties']['registry']['properties']), 'url' in sch['properties']),
-           (['name', 'registry'], 'app.settings.registries.section-registry', ['credentials', 'url'], False))
+           (['name', 'registry'], 'app.settings.registries.section-registry', ['credentials', 'type', 'url'], False))
+    opts = form['spec']['widgetData']['optionLabels'][0]
+    expect(f, 'the Type choice offers OCI greyed with a reason; no override writes a type',
+           (opts['name'], [(o['value'], o.get('disabled', False), bool(o.get('disabledReasonKey'))) for o in opts['options']], any('type' in o['name'] for o in act['payloadToOverride'])),
+           ('registry.type', [('helm', False, False), ('oci', True, True)], False))
+    expect(f, 'every Type option says what it means (radio cards), and the old OCI paragraph is gone',
+           ([bool(o.get('descriptionKey')) for o in opts['options']], [w for w in CHART.get('Flex', 'page-marketplace-registry-new')['spec']['resourcesRefs']['items'] if 'oci-note' in w['id']]),
+           ([True, True], []))
+    ra_out = tbi.resolve(CHART, 'registry-credentials', {'credentials': 'ERROR'}, {'registryName': 'acme'})
+    iv = tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', ra_out, {'registryName': 'acme'}, 'registry-credentials')['spec']['widgetData']['initialValues']
+    expect(f, 'Helm is the initial Type through initialValues, not a schema default (that prints "default" beside the label); typed values keep their place',
+           ('default' in sch['properties']['registry']['properties']['type'], iv), (False, {'name': 'acme', 'registry': {'type': 'helm'}}))
     return f
 
 
@@ -291,7 +299,7 @@ def check_credentials_picker():
     f = []
     ra = 'registry-credentials'
     out = tbi.resolve(CHART, ra, {'credentials': {'data': {'names': '["acme-charts","zeta"]'}}}, {})
-    expect(f, 'names only, as the fetcher wrote them (and nothing typed yet)', out, {'initial': {}, 'names': ['acme-charts', 'zeta']})
+    expect(f, 'names only, as the fetcher wrote them (and nothing typed yet)', {k: out[k] for k in ('initial', 'names')}, {'initial': {}, 'names': ['acme-charts', 'zeta']})
     for resp, want in (({'credentials': 'ERROR'}, []), ({}, []), ({'credentials': {'data': {'names': 'not json'}}}, [])):
         expect(f, f'unreadable or empty gives no names ({resp})', tbi.resolve(CHART, ra, resp, {})['names'], want)
     form = lambda o: tbi.resolved_widget(CHART, 'Form', 'marketplace-registry-test-form', o, {}, 'marketplace-registry-test-form')['spec']['widgetData']['schema']['properties']['registry']['properties']['credentials']
@@ -307,11 +315,19 @@ def check_credentials_picker():
 def check_a_second_test_never_collides():
     f = []
     form = CHART.get('Form', 'marketplace-registry-test-form')['spec']['widgetData']
-    act = form['actions']['rest'][0]
+    W = form
+    form_actions = form['actions']['rest']
+    act = form_actions[0]
     over = {o['name']: o['value'] for o in act['payloadToOverride']}
     expect(f, 'the probe name is generated, never the typed one', ('metadata.generateName' in over, 'metadata.name' in over), (True, False))
     expect(f, 'the typed name rides in spec.registryName', over.get('spec.registryName'), '${ .json.name }')
-    expect(f, 'the result page is the generated name', act['onSuccessNavigateTo'], '${ "/settings/marketplace/registries/test/" + .response.metadata.name }')
+    expect(f, 'the page keeps the generated name as the extra probeName (no navigation)', (act['onSuccessSetExtras'], 'onSuccessNavigateTo' in act), ({'probeName': '${ .response.metadata.name }'}, False))
+    save = [a for a in form_actions if a['id'] == 'save'][0]
+    saved = {o['name']: tbi.jq(o['value'][2:-1].strip(), {'json': {'name': 'acme', 'registry': {'url': 'https://charts.acme.example/helm', 'credentials': 'acme-charts'}}}) if isinstance(o['value'], str) and o['value'].startswith('${') else o['value'] for o in save['payloadToOverride']}
+    expect(f, 'Save creates exactly the registry the form holds, named as typed', (save['payload']['kind'], save['payload']['spec'], saved), ('MarketplaceRegistry', {'type': 'helm', 'enabled': True},
+           {'metadata.name': 'acme', 'metadata.namespace': 'krateo-system', 'spec.url': 'https://charts.acme.example/helm', 'spec.credentialsRef': {'name': 'acme-charts'}}))
+    expect(f, 'Test fetch is a secondary action of the form, Save its submit, and editing drops the probe',
+           (W['submitActionId'], [a['actionId'] for a in W['secondaryActions']], W['clearExtrasOnEdit']), ('save', ['test'], ['probeName']))
     expect(f, 'no 409 branch is left to explain', '409' in act['errorMessage'], False)
     return f
 

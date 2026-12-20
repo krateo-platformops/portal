@@ -229,9 +229,16 @@ FACETS = {'services': ch([{'svc': 'agentgateway', 'n': '4120'}, {'svc': 'snowplo
 # Helpers
 # ---------------------------------------------------------------------------------------------
 
+CH_PREFIX = '/?wait_end_of_query=1&query='
+
+
 def sql_of(path):
-    assert path.startswith('/?query='), path
-    return unquote(path[len('/?query='):])
+    # The three Telemetry/Traces ClickHouse reads carry wait_end_of_query=1 (see the check below); the
+    # others still dial a bare /?query=.
+    for pre in (CH_PREFIX, '/?query='):
+        if path.startswith(pre):
+            return unquote(path[len(pre):])
+    raise AssertionError(path)
 
 
 def resolve(chart, name, extras, responses):
@@ -740,8 +747,9 @@ def check_tab_and_route_are_wired(c):
         if 'traceId' not in (doc['spec'].get('keyExtras') or []):
             p.append(f'{doc["kind"]} {name} is on /observability/traces/{{traceId}} without keyExtras traceId')
         todo += [r['name'] for r in (doc['spec'].get('resourcesRefs') or {}).get('items') or []]
-    # The ten drawn since installer#404, plus the header's "Ask Agentiko →".
-    expect(p, 'widgets the trace route reaches', len(seen), 11)
+    # The ten drawn since installer#404, the header's "Ask Agentiko", and the six of the failed states (OBS-2: the
+    # invalid, missing and unavailable Results, and the three buttons they offer; the breadcrumb is the way back).
+    expect(p, 'widgets the trace route reaches', len(seen), 17)
     expect(p, 'the Ask button is one of them', 'trace-detail-ask-agentiko' in seen, True)
     for kind, name in NEW_WIDGETS:
         if name.startswith(('obs-traces-', 'obs-tab-traces', 'obs-sec-traces')):
@@ -986,7 +994,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
            ['projects', 'range', 'tab', 'serviceName', 'limit', 'traceService', 'traceUser', 'traceStatus', 'latencyBy',
             'status', 'componentStatus', 'q', 'view'])
     wd = btn['spec']['widgetData']
-    expect(p, 'button label and intent', (wd['label'], wd['intent']), ('Ask Agentiko →', 'agentiko'))
+    expect(p, 'button label and intent', (wd['label'], wd['intent']), ('Ask Agentiko to review platform health', 'agentiko'))
 
     # ONE entry point: in the header, first, beside "View in console" only when that exists; the
     # Errors card's own button is gone.
@@ -1004,6 +1012,31 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
     expect(p, 'card: the error cards, no button', [i['resourceRefId'] for i in card['widgetData']['items']], ['obs-error-log-list'])
     expect(p, 'card: no button among its refs', [r['id'] for r in card['resourcesRefs']['items'] if 'diagnose' in r['id'] or 'agentiko' in r['id']], [])
     tbi.resolved_widget(c, 'Card', 'obs-errors-card', down, {}, 'obs-errors-card (failed)')
+    return p
+
+
+def check_failed_reads_fail_and_are_not_cached(c):
+    """A failed read must be a failed STAGE. snowplow knows a read failed only from transport or HTTP status and never
+    caches a failed stage, but ClickHouse answers 200 with the exception INSIDE the body when it fails after it has
+    started to stream. wait_end_of_query=1 makes it buffer the whole answer first, so a failure is an HTTP error; and
+    a body that still carries an `exception` key is read as failed, never as a clean (or empty) estate."""
+    p = []
+    for name in ('obs-error-log-digest', 'obs-traces'):
+        for step in c.get('RESTAction', name)['spec']['api']:
+            if 'query=' in step.get('path', ''):
+                expect(p, f'{name}/{step["name"]}: the request waits for the end of the query',
+                       step['path'].startswith("${ ") and '/?wait_end_of_query=1&query=' in step['path'], True)
+    boom = {'exception': 'Code: 241. DB::Exception: Memory limit (for query) exceeded', 'data': [], 'rows': 0}
+    ok_tot = ch([{'total': '0', 'distinct_problems': '0'}])
+    for label, resp in (('digest', {'digest': boom, 'tot': ok_tot}), ('tot', {'digest': ch([]), 'tot': boom})):
+        _, _, out = resolve(c, 'obs-error-log-digest', {}, resp)
+        expect(p, f'digest, exception in the {label} body: failed', out['failed'], True)
+        expect(p, f'digest, exception in the {label} body: not a clean window', out['emptyKind'].startswith('failed-'), True)
+    _, _, tr = resolve(c, 'obs-traces', {}, {'spans': boom})
+    expect(p, 'traces, exception in the body: failed', tr['failed'], True)
+    expect(p, 'traces, exception in the body: the cause class', tr['causeKind'], 'unexpected')
+    _, _, fine = resolve(c, 'obs-traces', {}, {'spans': ch(LIST_ROWS)})
+    expect(p, 'traces, healthy: not failed, no cause', (fine['failed'], fine['causeKind']), (False, ''))
     return p
 
 
@@ -1144,6 +1177,7 @@ def main():
         ('admins only: new objects sit in the page namespace', lambda: check_admins_only(c, with_console)),
         ('Ask Agentiko: one entry point in the page header, from the digest; a failed read says so',
          lambda: check_page_ask_agentiko_reads_the_digest(c, with_console)),
+        ('a failed ClickHouse read is a failure, even with a 2xx and an exception body', lambda: check_failed_reads_fail_and_are_not_cached(c)),
         ('Ask Agentiko: the trace page', lambda: check_trace_ask_agentiko(c)),
         ('Ask Agentiko: the component page', lambda: check_component_ask_agentiko(c)),
         ('The component page Events card says why it is empty', lambda: check_component_events_empty(c)),

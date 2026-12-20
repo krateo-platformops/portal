@@ -26,7 +26,7 @@
         },
         "comparisonCaller": {
           "default": "krateo-alert-provider",
-          "description": "The JWT subject whose own model calls are the incident comparison \u2014 one plain call per alert firing, made by the alert provider without an agent to match the firing with an open incident.",
+          "description": "The JWT subject whose own model calls are the incident comparison — one plain call per alert firing, made by the alert provider without an agent to match the firing with an open incident.",
           "type": "string",
           "pattern": "^[A-Za-z0-9._@:+=/-]{1,256}$"
         }
@@ -70,14 +70,14 @@
     },
     "namespace": {
       "default": "krateo-agents",
-      "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for \u2014 a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows them and the page body 403s on a deep link. The release itself stays in the portal's namespace (the shell), and only these objects live here.",
+      "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary the chart exists for — a group with no RoleBinding here cannot `list` the page roots, so the portal sidebar never shows them and the page body 403s on a deep link. The release itself stays in the portal's namespace (the shell), and only these objects live here.",
       "minLength": 1,
       "title": "namespace",
       "type": "string"
     },
     "observabilityConsoleUrl": {
       "default": "",
-      "description": "Optional URL of the external observability console (e.g. the clickstack/HyperDX UI). When set, a \"View in console\" link appears on the /observability page and opens it in a new tab; empty hides the link. No default target is invented \u2014 a deployer must point this at their own console.",
+      "description": "Optional URL of the external observability console (e.g. the clickstack/HyperDX UI). When set, a \"View in console\" link appears on the /observability page and opens it in a new tab; empty hides the link. No default target is invented — a deployer must point this at their own console.",
       "title": "observabilityConsoleUrl",
       "type": "string"
     },
@@ -91,9 +91,22 @@
     },
     "tenant": {
       "default": "krateo-enterprise",
-      "description": "Display name of the platform tenant \u2014 shown in the sider tenant chip and the page eyebrows (dashboard greeting, compositions, observability). A deployer-set label, not derived data; defaults to krateo-enterprise.",
+      "description": "Display name of the platform tenant — shown in the sider tenant chip and the page eyebrows (dashboard greeting, compositions, observability). A deployer-set label, not derived data; defaults to krateo-enterprise.",
       "title": "tenant",
       "type": "string"
+    },
+    "creatorStamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "title": "creatorStamp",
+      "description": "Stamp who created an Agent: a Kyverno mutate policy writes `krateo.io/created-by` (the request's userInfo.username) on every Agent CREATE, so the agent page can say \"by <person>\". Needs Kyverno installed; the ClusterPolicy renders only when enabled. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "enabled",
+          "description": "Render the Kyverno ClusterPolicy."
+        }
+      }
     }
   },
   "type": "object"

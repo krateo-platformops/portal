@@ -1,0 +1,48 @@
+{{/* "Update to <latest>" in the page header, beside Create (the canvas): the same update as the Versions card's (blueprint-detail-update-latest), drawn as a default
+     button because the header's filled one is Create. Mounted by blueprint-detail-actions while a newer version exists and the caller may patch. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-update-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, to]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Update to the latest version
+    labelKey: app.blueprints.update.to-latest
+    labelParams: {}
+    type: default
+    size: middle
+    clickActionId: update
+    actions:
+      rest:
+        - id: update
+          type: rest
+          resourceRefId: update-compdef
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Blueprint version updated
+          successMessageKey: app.blueprints.update.updated
+          payload: {}
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { version: (.latestVersion // "") } }'
+    - forPath: actions.rest[0].payload
+      expression: '${ { spec: { chart: { version: (.latestVersion // "") } } } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: update-compdef
+        apiVersion: ${ .gvr.apiVersion }
+        resource: ${ .gvr.resource }
+        name: ${ .gvr.name }
+        namespace: ${ .gvr.namespace }
+        verb: PATCH

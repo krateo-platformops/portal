@@ -1,0 +1,28 @@
+{{/* The type chips: All, then each kind with a hit (Compositions, Blueprints, Clusters, Incidents), each with its count over
+     what the term matches. The type is URL state: each chip navigates to /search?q=<term>&type=<kind>, and the selected chip
+     is the one global-search marks `active`. The chips, counts and routes all come from global-search (`.chips`); this widget
+     only draws them. Drawn only when something matched. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-type-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, type]
+  apiRef:
+    name: global-search
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .chips // [] }'
+  resourcesRefs:
+    items: []

@@ -27,8 +27,8 @@ spec:
     name: obs-error-log-digest
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Ask Agentiko →
-    labelKey: app.observability.ask-agentiko.label
+    label: Ask Agentiko to review platform health
+    labelKey: app.observability.ask-agentiko.review-health
     intent: agentiko
     type: default
     size: middle

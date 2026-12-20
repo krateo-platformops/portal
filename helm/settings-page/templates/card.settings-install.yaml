@@ -1,0 +1,36 @@
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-install-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Set at install time
+    titleKey: app.settings.install-time.extra
+    titleVariant: eyebrow
+    variant: outlined
+    extra: Read-only here
+    extraKey: app.settings.install.read-only
+    extraVariant: tag
+    allowedResources:
+    - descriptions
+    - paragraphs
+    items:
+    - resourceRefId: settings-signin-note
+    - resourceRefId: settings-install-facts
+  resourcesRefs:
+    items:
+    - id: settings-install-facts
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-install-facts
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: settings-signin-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-signin-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

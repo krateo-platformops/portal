@@ -17,8 +17,7 @@ spec:
     size: small
     split: false
     itemTemplate:
-      primaryText: '{name}'
-      ellipsis: true
+      primaryText: '{title}'
       bar:
         percent: '{percent}'
         label: '{label}'

@@ -25,6 +25,7 @@ spec:
     variant: outlined
     extraVariant: tag
     extraStatus: gold
+    extraRefId: cluster-detail-compositions-open
     headerLeft: ''
     headerLeftKey: app.clusters.detail.compositions-head-count
     extra: ''
@@ -32,6 +33,8 @@ spec:
     items:
       - resourceRefId: cluster-detail-compositions
   widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "cluster-detail-compositions" } ] + (if ((.compositionsCaption.total // 0) > 0) then [ { resourceRefId: "cluster-detail-compositions-caption" } ] else [] end) }'
     - forPath: headerLeftKey
       expression: '${ if (.compositionsHeadKey // "") != "" then .compositionsHeadKey else "app.clusters.detail.compositions-head-count" end }'
     - forPath: headerLeftParams
@@ -40,6 +43,18 @@ spec:
       expression: '${ if (.stale // false) then "app.clusters.detail.stale-tag" else "" end }'
   resourcesRefs:
     items:
+      - id: cluster-detail-compositions-open
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-compositions-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: cluster-detail-compositions-caption
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: cluster-detail-compositions-caption
+        namespace: {{ $.Values.namespace }}
+        resource: markdowns
+        verb: GET
       - id: cluster-detail-compositions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: cluster-detail-compositions

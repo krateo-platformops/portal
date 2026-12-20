@@ -27,14 +27,13 @@ spec:
     items:
       - resourceRefId: composition-detail-blueprint
       - resourceRefId: composition-detail-pin
-      - resourceRefId: composition-detail-sync
       - resourceRefId: composition-detail-pause
       - resourceRefId: composition-detail-delete
   {{/* View cluster is drawn only for a composition on a remote cluster; on this platform there is no
        cluster page to go to. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-blueprint" } ] else [] end) + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not) and (.cluster.openable // false)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" }, { resourceRefId: "composition-detail-sync" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
+      expression: '${ (if (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-blueprint" } ] else [] end) + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not) and (.cluster.openable // false)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" }, { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-blueprint
@@ -52,12 +51,6 @@ spec:
       - id: composition-detail-pin
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-pin
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: composition-detail-sync
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-sync
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

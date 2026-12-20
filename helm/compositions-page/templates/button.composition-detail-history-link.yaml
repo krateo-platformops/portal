@@ -1,0 +1,32 @@
+{{/* The Recent events card's link to the rest of the activity: how often and how fast it reconciles, and who changed it (the audit trail), in a drawer (the canvas link "Events and audit history"). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-history-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    label: Events and audit history ›
+    labelKey: app.compositions.events.history-link
+    type: link
+    size: middle
+    clickActionId: open
+    actions:
+      openDrawer:
+        - id: open
+          type: openDrawer
+          resourceRefId: history
+          title: Activity
+          titleKey: app.compositions.activity.title
+          size: large
+  resourcesRefs:
+    items:
+      - id: history
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-activity
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

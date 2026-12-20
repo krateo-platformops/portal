@@ -45,6 +45,13 @@ layout:
   namespace: krateo-user-layouts
 
 # @schema
+# description: Where authn records each person's sign-in times: one ConfigMap per person in this namespace, named `login-times-` and the first 16 hex characters of the SHA-256 of their username (the layout ConfigMap's hash), with `previousLogin` and `lastLogin` (RFC 3339, UTC; `previousLogin` is empty on a first login). The person may only `get` it. "Since your previous sign-in" on the dashboard reads it as the person. MUST match authn's chart value for the same namespace (authn#204). NO DEFAULT: empty skips the read and the dashboard shows no line. No schema default.
+# type: object
+# @schema
+loginTimes:
+  namespace: ""
+
+# @schema
 # description: Where the blueprint catalog lives (the ConfigMap in the release namespace the createable-blueprints list reads each blueprint's description from). MUST match the portal chart's marketplace.source. No schema default: the default lives here.
 # type: object
 # @schema
@@ -52,3 +59,10 @@ marketplace:
   source: configmap
   configMapName: blueprints-catalog-index
   liveIndex: true
+
+# @schema
+# description: The announcements slot: the RESTAction that serves the platform team's notices (an outage, a maintenance, a new blueprint). Its answer is `{count, items[], announcementsError}`, each item with `severity` (info, warning, error), `title` and `text` (literals), optionally `titleKey`/`titleParams` and `textKey`/`textParams` (catalog messages that replace them), already ordered by severity then start. Unset (the default), the page draws no announcements and is unchanged. No default on purpose: an install says who serves them.
+# type: object
+# @schema
+announcements:
+  apiRef: {}

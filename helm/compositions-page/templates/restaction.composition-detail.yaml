@@ -85,7 +85,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartUrl: (.spec.chart.url // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
       continueOnError: true
       errorKey: cdsError
     {{- include "compositions.namedKindStage" . | nindent 4 }}
@@ -126,33 +126,32 @@ spec:
          carries no such annotation (none does yet) or a catalog that cannot be read is "not known", never zero. */}}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
-    {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): a SelfSubjectAccessReview as the caller on
-         the page widgets there. No answer is "no": the Marketplace entry is then plain text, never a link to a page that would refuse. */}}
+    {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): an `access` stage (snowplow #1730), the caller's
+         own RBAC for `list` on the page widgets there, no SelfSubjectAccessReview and no POST (a RESTAction that declares a non-GET stage is never stored or pushed, and
+         this one carries the live composition). It answers from RBAC only: no where an authorizer other than RBAC would say yes, never the other way. No answer (the stage
+         failed) is "no": the Marketplace entry is then plain text, never a link to a page that would refuse. */}}
     - name: mayMarketplace
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayMarketplaceError
-      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"widgets.templates.krateo.io","resource":"flexes","verb":"list","namespace":"{{ $.Values.marketplacePageNamespace }}"}}}'
-      filter: >
-        {allowed: (.mayMarketplace.status.allowed == true), evaluated: ((.mayMarketplace.status // null) != null)}
+      access:
+        verb: list
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespace: {{ $.Values.marketplacePageNamespace | quote }}
+    {{/* Whether the caller may approve this composition's definition upgrade: `patch` on the CompositionDefinition its labels name, one check, none when it names no definition.
+         `name` is honoured for patch. The Upgrade control is disabled only on an explicit no; no answer (null) leaves it enabled and the apiserver decides. */}}
     - name: mayApprove
       dependsOn:
         name: found
         iterator: '[ [ .found[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { name: $n, namespace: $ns } ][0] // empty ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayApproveError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "compositiondefinitions", verb: "patch", namespace: .namespace, name: .name}}} }'
-      filter: >
-        {allowed: (.mayApprove.status.allowed == true), evaluated: ((.mayApprove.status // null) != null)}
+      access:
+        verb: patch
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: fleet
       dependsOn:
         name: found
@@ -170,6 +169,7 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: '{count: ([ .fleet.items[]? ] | length), versions: [ .fleet.items[]? | ((.metadata.labels // {})["krateo.io/composition-version"] // "") ]}'
   filter: >
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
@@ -292,6 +292,10 @@ spec:
     | (if $base != "" then $base
        elif $healthDown then (if $healthReason == "Creating" then "health-creating" else "health" end)
        else "" end) as $mstate
+    {{/* THE CATALOG ENTRY OF THE VERSION THIS COMPOSITION RUNS (else the one its definition serves): what the blueprint says about itself (`creates`, `builtFrom`). */}}
+    | ([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
+    | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
+    | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0]) // {}) as $entry
     | {
         access: {
           visible: ($url != "" or $plan != ""),
@@ -372,7 +376,7 @@ spec:
               behind: ($served != "" and (($own != "" and $own != $served) or $others > 0)),
               definition: (if $served == "" or ($cr.generation // null) == null then "unknown" elif ($cr.ready // false) | not then (if $settled then "problem" else "preparing" end) elif $settled then "ready" else "preparing" end),
               resourceVersion: ($cr.resourceVersion // ""),
-              mayApprove: (((.mayApprove // {}) | if type == "array" then (.[0] // {}) else . end) as $m | if $m.evaluated == true then ($m.allowed == true) else null end),
+              mayApprove: accessVerdict(.mayApprove),
               moves: ([ (if $own != "" and $own != $served then 1 else 0 end), $others ] | max),
               {{/* After the click: how many of the compositions the caller can list are on the served version now. Zero behind is "handed to the new version", not "upgraded"; each composition's own Ready says that. */}}
               total: ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0),
@@ -380,15 +384,24 @@ spec:
               cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
         {{/* The blueprint's Marketplace entry: /marketplace/<chart>, a link only for a caller who may open the Marketplace and when the chart is a Helm-repo name. */}}
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-          | ((((.mayMarketplace // {}) | if type == "array" then (.[0] // {}) else . end).allowed) == true) as $ok
+          | (accessVerdict(.mayMarketplace) == true) as $ok
           | { chart: ($cr.chart // ""), href: (if $ok and ($cr.chart // "") != "" then ("/marketplace/" + $cr.chart) else "" end) }),
+        {{/* WHAT THE BLUEPRINT SAYS ABOUT ITSELF, for the page's "Built from" and "Details" cards: its description and its certification, read from the catalog entry of the
+             version this composition runs (`certified: "true"` there is Krateo certified; absent is not, never a guess), and the chart this composition was installed from
+             (an OCI chart is its address and the installed version, a registry chart its address). "Approved here" is not here: it is read from the onboarding records, which
+             this page does not read. */}}
+        builtFrom: {
+          description: (($entry.description // "") | tostring),
+          certified: ((($entry.certified // "") | tostring) == "true"),
+          installed: ($st.helmChartVersion // ""),
+          chart: (($cr.chartUrl // "") as $u | ($st.helmChartVersion // "") as $v
+                  | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
+        },
         {{/* WHAT THE CHART CREATES, from the catalog entry of the version this composition runs (else the one the definition serves). `known` is false when the entry
              carries no krateo.io/creates; `items` are {count, group, kind} parsed from its lines (a line that does not parse is left out, never guessed); `existing` is how
              many managed resources the composition has now. */}}
-        creates: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-          | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
-          | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0])) as $entry
-          | ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
+        creates: (
+          ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
           | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
           | { known: ($raw != "" and ($items | length) > 0), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) }),
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),

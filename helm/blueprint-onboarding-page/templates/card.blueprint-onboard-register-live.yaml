@@ -1,0 +1,2 @@
+{{/* The registered view of Step 1 (Registered, the pin, the contract box, Continue to validate), read from the GET-only state so it follows the record in place: the page places it once a record exists. The same card as blueprint-onboard-register (_onboard-register.tpl), holding the live pin. */}}
+{{ include "blueprint-onboarding.registerCard" (dict "root" $ "name" "blueprint-onboard-register-live" "ra" "blueprint-onboard-state" "pin" "blueprint-onboard-pin-live") | trimPrefix "\n" }}

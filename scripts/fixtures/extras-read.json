@@ -1,5 +1,8 @@
 {
   "allowUndeclared": {
+    "Button/krateo-marketplace/marketplace-ask-agentiko": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
     "Descriptions/krateo-compositions/descriptions-composition-detail-architecture-where": {
       "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
       "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
@@ -16,17 +19,77 @@
       "compositionName": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)",
       "compositionNamespace": "supplied by CDC/core-provider when they call the RESTAction directly; the portal's widget requests never send them; the detail page passes name/namespace, which the RESTAction falls back to (iterator: .compositionNamespace // .namespace, .compositionName // .name; arch filter: .extras.compositionName // .extras.name)"
     },
-    "Button/krateo-marketplace/marketplace-ask-agentiko": {
-      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
-    },
     "Listy/krateo-marketplace/marketplace-category-chips": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     },
-    "Listy/krateo-marketplace/marketplace-source-toggle": {
+    "Listy/krateo-marketplace/marketplace-community-toggle": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     },
     "PageHeader/krateo-marketplace/marketplace-page-header": {
       "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "Paragraph/krateo-marketplace/marketplace-count": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "Card/krateo-agents/agents-servers-list-card": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Flex/krateo-agents/agents-servers-side": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Listy/krateo-agents/agents-servers-cards": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Listy/krateo-agents/agents-servers-chips": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Listy/krateo-agents/agents-servers-consumers": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Listy/krateo-agents/agents-servers-stats": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Listy/krateo-agents/agents-servers-tools": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Listy/krateo-agents/agents-servers-view-chips": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Paragraph/krateo-agents/agents-servers-empty": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Paragraph/krateo-agents/agents-servers-matrix-legend": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Paragraph/krateo-agents/agents-servers-notice": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "PieChart/krateo-agents/agents-servers-by-state": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Table/krateo-agents/agents-servers-bindings": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Table/krateo-agents/agents-servers-list": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Table/krateo-agents/agents-servers-matrix": {
+      "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
+      "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
     }
   }
 }
