@@ -666,8 +666,7 @@
       "tooltip": [
         "app.compositions.sync.deleting",
         "app.compositions.sync.denied",
-        "app.compositions.sync.paused",
-        "app.compositions.sync.updating"
+        "app.compositions.sync.paused"
       ]
     },
     "Button/composition-detail-upgrade-button": {

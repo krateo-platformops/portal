@@ -4,8 +4,7 @@
      runtime at dispatch (not when the page was built; a rendered widget is cached), so every click is a new request.
      The controller echoes the value to status.lastReconcileRequest; composition-detail (`.sync`, _sync-now.tpl) reads the state, and
      composition-detail-sync-state says it beside the button. The button is DISABLED, with the reason as its tooltip, when the caller may not
-     patch the composition, when it is paused or being deleted (no pass runs, nothing is echoed) and while the CRD does not carry the echo field
-     yet (a controller update in progress). The target GVR is resolved server-side (.gvr). */}}
+     patch the composition and when it is paused or being deleted (no pass runs, nothing is echoed). The target GVR is resolved server-side (.gvr). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -48,7 +47,7 @@ spec:
     - forPath: disabled
       expression: '${ .sync.disabled // false }'
     - forPath: tooltipKey
-      expression: '${ {"denied": "app.compositions.sync.denied", "deleting": "app.compositions.sync.deleting", "paused": "app.compositions.sync.paused", "updating": "app.compositions.sync.updating"}[.sync.state // ""] // "" }'
+      expression: '${ {"denied": "app.compositions.sync.denied", "deleting": "app.compositions.sync.deleting", "paused": "app.compositions.sync.paused"}[.sync.state // ""] // "" }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

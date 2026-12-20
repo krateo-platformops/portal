@@ -8,7 +8,7 @@ rendered `syncNow` definition against compositions in every state the contract n
   synced     the echo equals the annotation and Synced is not False
   failed     the echo equals the annotation and Synced is False, with the condition's reason
   idle       no request has been made (no annotation): nothing is said
-  paused / deleting / updating / denied   the button is DISABLED with a reason key and nothing is said beside it
+  paused / deleting / denied   the button is DISABLED with a reason key and nothing is said beside it
 
 and that the button's write is a merge-patch of the one annotation whose value is the moment of the click (`{now}`), as the caller.
 """
@@ -87,48 +87,41 @@ def main():
     start = filt.index('def syncNow')
     defs = filt[start:filt.index('};', filt.index('time:', start)) + 2]
 
-    def sync(d, may=True, crd=None):
-        return jq(defs + ' syncNow(.d; .may; .crd)', {'d': d, 'may': may, 'crd': crd})
+    def sync(d, may=True):
+        return jq(defs + ' syncNow(.d; .may)', {'d': d, 'may': may})
 
-    has = {'versions': {'v1-0-0': True}}
-    lacks = {'versions': {'v1-0-0': False}}
     ok = ('False', 'ReconcileError')
 
     s = sync(comp())
     check('idle: no annotation', (s['state'], s['disabled']), ('idle', False))
-    s = sync(comp(annotation='T1'), crd=has)
+    s = sync(comp(annotation='T1'))
     check('requested: no echo yet', (s['state'], s['disabled']), ('requested', False))
-    s = sync(comp(annotation='T2', echo='T1'), crd=has)
+    s = sync(comp(annotation='T2', echo='T1'))
     check('requested: the echo is an older request', s['state'], 'requested')
-    s = sync(comp(annotation='T1', echo='T1', synced=('True', 'ReconcileSuccess')), crd=has)
+    s = sync(comp(annotation='T1', echo='T1', synced=('True', 'ReconcileSuccess')))
     check('synced', (s['state'], s['textParams']), ('synced', {'when': '{moment:2026-12-20T10:00:05Z}'}))
     s = sync(comp(annotation='T1', echo='T1'))
     check('synced: no Synced condition at all is not a failure', s['state'], 'synced')
-    s = sync(comp(annotation='T1', echo='T1', synced=ok), crd=has)
+    s = sync(comp(annotation='T1', echo='T1', synced=ok))
     check('failed', (s['state'], s['textParams']), ('failed', {'reason': 'ReconcileError'}))
-    s = sync(comp(annotation='T1', echo='T0', synced=ok), crd=has)
+    s = sync(comp(annotation='T1', echo='T0', synced=ok))
     check('an old echo with Synced=False is still only requested (the failure is of an earlier pass)', s['state'], 'requested')
 
-    for what, d, may, crd, state, key in [
-        ('paused (Ready reason)', comp(annotation='T1', ready_reason='ReconcilePaused'), True, has, 'paused', 'app.compositions.sync.paused'),
-        ('gracefully paused', comp(annotation='T1', ready_reason='ReconcileGracefullyPaused'), True, has, 'paused', 'app.compositions.sync.paused'),
-        ('paused (annotation)', comp(paused_annotation=True), True, has, 'paused', 'app.compositions.sync.paused'),
-        ('deleting', comp(annotation='T1', deleting=True), True, has, 'deleting', 'app.compositions.sync.deleting'),
-        ('CRD without the echo field', comp(annotation='T1'), True, lacks, 'updating', 'app.compositions.sync.updating'),
-        ('the caller may not patch', comp(), False, has, 'denied', 'app.compositions.sync.denied'),
+    for what, d, may, state, key in [
+        ('paused (Ready reason)', comp(annotation='T1', ready_reason='ReconcilePaused'), True, 'paused', 'app.compositions.sync.paused'),
+        ('gracefully paused', comp(annotation='T1', ready_reason='ReconcileGracefullyPaused'), True, 'paused', 'app.compositions.sync.paused'),
+        ('paused (annotation)', comp(paused_annotation=True), True, 'paused', 'app.compositions.sync.paused'),
+        ('deleting', comp(annotation='T1', deleting=True), True, 'deleting', 'app.compositions.sync.deleting'),
+        ('the caller may not patch', comp(), False, 'denied', 'app.compositions.sync.denied'),
     ]:
-        s = sync(d, may, crd)
+        s = sync(d, may)
         check(what, (s['state'], s['disabled']), (state, True))
         check(what + ': the tooltip key', jq(template(docs[('Button', 'composition-detail-sync-now')], 'tooltipKey'), {'sync': s}), key)
         check(what + ': nothing beside the button', jq(template(docs[('Paragraph', 'composition-detail-sync-state')], 'textKey'), {'sync': s}), '')
 
-    # A read that gave no answer never reads as a refusal or as an update in progress: the button stays enabled, the apiserver decides.
-    s = sync(comp(annotation='T1'), may=None, crd=None)
-    check('no access answer, no CRD answer: enabled', (s['state'], s['disabled']), ('requested', False))
-    s = sync(comp(annotation='T1'), crd={'versions': {}})
-    check('a CRD that does not list this version says nothing about it', s['state'], 'requested')
-    s = sync(comp(annotation='T1'), crd=[lacks])
-    check('a stage result wrapped in a list reads the same', s['state'], 'updating')
+    # No access answer never reads as a refusal: the button stays enabled, the apiserver decides.
+    s = sync(comp(annotation='T1'), may=None)
+    check('no access answer: enabled', (s['state'], s['disabled']), ('requested', False))
     s = sync(comp(annotation='T1', echo='T1'), may=False)
     check('denied wins over a settled request', s['state'], 'denied')
 
@@ -165,15 +158,12 @@ def main():
     # The stages.
     stages = {s['name']: s for s in ra['api']}
     check('the access stage asks patch on the composition kind, named', (stages['maySync']['access']['verb'], stages['maySync']['access']['group'], stages['maySync']['access']['name']), ('patch', 'composition.krateo.io', '${ .name }'))
-    check('the CRD is read as the caller (no userAccessFilter)', 'userAccessFilter' in stages['syncCrd'], False)
-    crd = {'spec': {'versions': [{'name': 'v1-0-0', 'schema': {'openAPIV3Schema': {'properties': {'status': {'properties': {'lastReconcileRequest': {'type': 'string'}}}}}}},
-                                 {'name': 'v0-9-0', 'schema': {'openAPIV3Schema': {'properties': {'status': {'properties': {}}}}}}]}}
-    check('CRD reduction', jq(stages['syncCrd']['filter'], {'syncCrd': crd}), {'versions': {'v1-0-0': True, 'v0-9-0': False}})
-    # Both stages ask about the ONE composition the page shows, by the plural the definitions/discovery name for its kind.
+    check('no CRD is read (no caller reads CRDs on this page)', 'syncCrd' in stages, False)
+    # The stage asks about the ONE composition the page shows, by the plural the definitions/discovery name for its kind.
     dict_ = {'name': 'c', 'namespace': 'n', 'crds': [{'group': 'composition.krateo.io', 'kind': 'Thing', 'plural': 'things'}, {'group': 'composition.krateo.io', 'kind': 'Other', 'plural': 'others'}],
              'found': [{'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Thing', 'metadata': {'name': 'c', 'namespace': 'n'}}]}
     want = [{'plural': 'things', 'namespace': 'n', 'name': 'c'}]
-    for stage in ('maySync', 'syncCrd'):
+    for stage in ('maySync',):
         it = stages[stage]['dependsOn']['iterator']
         check(f'{stage}: the composition shown', jq(it, dict_), want)
         check(f'{stage}: nothing found, nothing asked', jq(it, dict(dict_, found=[])), [])

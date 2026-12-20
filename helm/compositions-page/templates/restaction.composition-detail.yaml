@@ -333,7 +333,7 @@ spec:
             else "This address can’t be confirmed right now." end)
         },
         {{/* SYNC NOW: the header's action and its state, worked out in _sync-now.tpl. */}}
-        sync: syncNow($d; accessVerdict(.maySync); .syncCrd),
+        sync: syncNow($d; accessVerdict(.maySync)),
         cluster: $cluster,
         ownerKnown: $ownerKnown,
         placement: $placement,
