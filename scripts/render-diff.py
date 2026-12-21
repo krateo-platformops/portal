@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import _chart_values
 import tempfile
 
 # What a render writes anew each time (nothing a person chose), masked so it cannot be read as a difference.
@@ -46,7 +47,7 @@ def render(helm_dir, name, sets=()):
             text = fh.read()
         with open(meta, 'w', encoding='utf-8') as fh:
             fh.write(text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
-        args = ['helm', 'template', 'rel', staged, '--namespace', 'krateo-system'] + [a for s in sets for a in ('--set', s)]
+        args = ['helm', 'template', 'rel', staged, '--namespace', 'krateo-system'] + _chart_values.ci_values_args(staged) + [a for s in sets for a in ('--set', s)]
         proc = subprocess.run(args, capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise SystemExit(f'helm template {name} failed:\n{proc.stderr.strip()}')
