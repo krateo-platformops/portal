@@ -82,9 +82,17 @@ spec:
     - resourceRefId: agents-main
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "agents-page-header" } ] + (if (.failedCount // 0) > 0 then [ { resourceRefId: "agents-read-failed" } ] else [] end) + [ { resourceRefId: "agents-main" } ] }'
+    {{/* The Agent kind is not served: say so, once, in place of the tabs. Every tab counts agents or tool servers, and a 0 on
+         any of them would read as a fact about the fleet, not as "agents do not exist here". */}}
+    expression: '${ if (.kindAbsent // false) then [ { resourceRefId: "agents-page-header" }, { resourceRefId: "agents-kind-absent" } ] else ( [ { resourceRefId: "agents-page-header" } ] + (if (.failedCount // 0) > 0 then [ { resourceRefId: "agents-read-failed" } ] else [] end) + [ { resourceRefId: "agents-main" } ] ) end }'
   resourcesRefs:
     items:
+    - id: agents-kind-absent
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-kind-absent
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agents-read-failed
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-read-failed

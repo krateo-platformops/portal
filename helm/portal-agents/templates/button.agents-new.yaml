@@ -17,17 +17,26 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  {{/* Drawn DISABLED, with the reason, while the Agent kind is not served (agents-list `kindAbsent`): not hidden, because a
+       reader who looks for "how do I add an agent" should learn that agents are not installed, not that the page has no action. */}}
+  apiRef:
+    name: agents-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: New agent
     labelKey: app.agents.action.new-agent
     icon: fa-plus
     type: primary
     size: middle
+    disabledReason: Agents are not installed on this platform. Only a platform administrator can add them.
     clickActionId: new-agent
     actions:
       navigate:
         - id: new-agent
           type: navigate
           path: /agents/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.kindAbsent // false) == true }'
   resourcesRefs:
     items: []

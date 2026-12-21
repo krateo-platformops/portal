@@ -50,6 +50,7 @@ spec:
     - flexes
     - cards
     - paragraphs
+    - alerts
     vertical: true
     gap: middle
     items:
@@ -59,7 +60,8 @@ spec:
       expression: >-
         ${ (.sections // {}) as $s
         | [ { resourceRefId: "agent-detail-page-header" } ]
-        + (if ($s.found // false)
+        + (if (.kindAbsent // false) then [ { resourceRefId: "agents-kind-absent" } ]
+           elif ($s.found // false)
            then ( (if ($s.registration // false) then [ { resourceRefId: "card-agent-detail-registration" } ] else [] end)
                   + [ { resourceRefId: "card-agent-detail-identity" } ]
                   + (if ($s.prompt // false)     then [ { resourceRefId: "card-agent-detail-prompt" } ]     else [] end)
@@ -73,6 +75,12 @@ spec:
            else [ { resourceRefId: "agent-detail-empty" } ] end) }
   resourcesRefs:
     items:
+    - id: agents-kind-absent
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-kind-absent
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agent-detail-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agent-detail-page-header

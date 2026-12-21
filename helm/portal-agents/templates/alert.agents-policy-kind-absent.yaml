@@ -1,0 +1,19 @@
+{{/* GATEWAY POLICIES ARE NOT INSTALLED ON THIS PLATFORM, said as information on /agents/policies/new when the policy kind is not
+     served (agents-kinds `policyKindAbsent`: every entry of the policy list's errorKey is a 404). The form would have no kind to read
+     its schema from. The sibling of alert.agents-kind-absent, for the gateway's kind rather than the agents'. No provider or
+     install name; the sentence says who can fix it. No catalog key yet: requested in keys-requests 104. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-policy-kind-absent
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Gateway policies are not installed on this platform
+    description: Only a platform administrator can add them. Until they are installed there is no policy to create here.
+    type: info
+    showIcon: true
+  resourcesRefs:
+    items: []

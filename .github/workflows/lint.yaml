@@ -1749,6 +1749,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-page.py
 
+      # A kind the platform does not serve is information, not a failed read: every kagent.dev list answers 404 where the agents
+      # are not installed. /agents, /agents/new, the agent's own page and the Add policy buttons say so; a 403, a 5xx or a mix stays a
+      # failed read. Runs the chart's own jq and widget templates per state, with a control for each check.
+      - name: Agents not installed is information, not a failure
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-agents-kind-absent.py
+
       # The agent pages' words and order (portal design-system audit): /agents/new puts the form first and
       # folds the registration procedure under it, /agents says each fact once, the agent page states a broken
       # registration once in plain words, and the Topology tab does not paint an absence as an error.

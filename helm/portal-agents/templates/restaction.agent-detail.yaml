@@ -268,6 +268,10 @@ spec:
     | ( .modelsError // null ) as $modelsErr
     | ( .serversError // null ) as $serversErr
     | ( .peersError // null ) as $peersErr
+    # The Agent kind is not served (every entry of the Agent LIST's errorKey is a 404; the read by name cannot tell it from a missing
+    # object, the list can): agents are not installed on this platform, and the page says so (alert.agents-kind-absent), not
+    # "No Agent named ... is readable".
+    | notServed(.peersError) as $kindAbsent
     | ( .routesError // null ) as $routesErr
     | ( .deploymentsError // null ) as $depsErr
     | ( .policiesError // null ) as $policiesErr
@@ -517,6 +521,7 @@ spec:
         name: $an,
         namespace: $ans,
         found: $found,
+        kindAbsent: $kindAbsent,
         askHref: $askHref,
         description: ( $sp.description // "" ),
         emptyText: ( if ($rn == "") then "No agent was named in the route."

@@ -306,19 +306,9 @@ spec:
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "dashboard.needsDefs" . | nindent 4 }}
     {{- include "dashboard.readDefs" . | nindent 4 }}
-    # A FEATURE THAT IS NOT INSTALLED IS NOT A FAILURE. The apiserver answers 404 for a list of a
-    # resource type it does not serve (no CRD: "404 page not found" for an unknown group, "the server
-    # could not find the requested resource" for an unknown kind in a served one), and snowplow keeps
-    # that code on the errorKey entry (Status.code). A list of a served type never answers 404, so
-    # "every entry of the stage's errorKey is a 404" is positive evidence the type is absent (a tenant
-    # Platform has no agentgateway or platform-review CRDs). Anything else (403, 5xx, a bare string,
-    # a mix with one non-404) is a read that failed and stays "could not be read". No extra call and
-    # no CRD read: a tenant cannot read CustomResourceDefinitions (lint-caller-cluster-reads).
-    def notServed($e):
-      if $e == null then false
-      else ( [ ($e | if type == "array" then .[] else . end) ] ) as $l
-           | (($l | length) > 0) and all($l[]; type == "object" and .code == 404)
-      end;
+    # A FEATURE THAT IS NOT INSTALLED IS NOT A FAILURE: notServed (portal.readFailureDefs) is true when every
+    # entry of a step's errorKey is a 404 (the type is not served, e.g. a tenant Platform has no agentgateway
+    # or platform-review CRDs). Anything else (403, 5xx, a mix with one non-404) stays "could not be read".
     # A composition's class: its state, the one every page reads (portal.compositionStateDefs).
     def cclass: compositionVerdict.state;
     def readyReason: ([ (.conditions // [])[] | select(.type == "Ready") ] | .[0].reason) // "";

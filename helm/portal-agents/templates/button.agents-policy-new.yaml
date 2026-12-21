@@ -1,3 +1,4 @@
+{{/* Drawn DISABLED, with the reason, while the policy kind is not served (agents-policies `policyKindAbsent`); never hidden. */}}
 {{/* The mockup's "+ Add policy" control, on the policies page header. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -7,17 +8,25 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-policies
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Add policy
     labelKey: app.agents.action.add-policy
     icon: fa-plus
     type: primary
     size: middle
+    disabledReason: Gateway policies are not installed on this platform. Only a platform administrator can add them.
     clickActionId: new-policy
     actions:
       navigate:
         - id: new-policy
           type: navigate
           path: /agents/policies/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.policyKindAbsent // false) == true }'
   resourcesRefs:
     items: []

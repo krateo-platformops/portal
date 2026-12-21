@@ -1,0 +1,27 @@
+{{/* AGENTS ARE NOT INSTALLED ON THIS PLATFORM, said once, as information. Every kagent.dev read answers 404 when the
+     Agent kind is not served, and a 404 on a LIST is positive evidence of that (portal.readFailureDefs notServed): a fact
+     about the platform, not a fault, so this is an `info` Alert, not the warning "Some of this page's reads failed", and the
+     page draws no figure at all, because a 0 would read as "there are no agents" and not as "agents do not exist here".
+
+     Static text, so one widget serves every place that has to say it: /agents (in place of the tabs), /agents/new and the
+     agent's own page. (The policy kind is the gateway's, not the agents', and says its own: alert.agents-policy-kind-absent.)
+     The sentence names who can fix it, a platform administrator, and no provider or install name.
+
+     NO `titleKey` / `descriptionKey` YET: the keys are requested (keys-requests 104) and a key the released catalog does not
+     hold is a blank line, not the English. Once the catalog ships them this widget names them (see the request). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-kind-absent
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, from, to, name, namespace, copyOf]
+  widgetData:
+    title: Agents are not installed on this platform
+    description: Only a platform administrator can add them. Until they are installed there is nothing here to read or create.
+    type: info
+    showIcon: true
+  resourcesRefs:
+    items: []

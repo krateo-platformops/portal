@@ -101,8 +101,10 @@ spec:
     errorKey: routesError
   filter: |
     {{ include "portal.tileDefs" . }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     . as $in
     | ( (.policiesError // null) == null ) as $policiesOK
+    | notServed(.policiesError) as $policyKindAbsent
     | ( (.routesError // null) == null ) as $routesOK
     | ( reduce ((.routes.items // [])[]) as $r ({};
         .[($r.metadata.namespace + "/" + $r.metadata.name)] =
@@ -312,6 +314,9 @@ spec:
             serviceCount: $svcCount,
             selectorCount: $selCount,
             policiesReadable: $policiesOK,
+            # The policy KIND is not served (every entry of the list's errorKey is a 404): nothing can be created here, and that is
+            # a fact about the platform. The Add policy buttons are drawn disabled with the reason, not hidden.
+            policyKindAbsent: $policyKindAbsent,
             routesReadable:   $routesOK }
     | . + { roleCount: (.byRole | keys | length) }
     # The Policies tab's four figures (A4; listy.agents-policies-stats): Policies (all), Healthy
