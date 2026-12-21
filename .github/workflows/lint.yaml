@@ -850,6 +850,31 @@ jobs:
           python3 scripts/test-service-desk.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-service-desk.py --floor
 
+  # The /groups pages over the chart's own jq (the list, the group page, every refusal to read), with every widget it resolves validated against
+  # frontend-crds, the newest and the floor groups-page declares. Its own job, as service-desk: it pulls the CRDs.
+  groups-page:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Groups pages, over the chart's own jq, evaluated and validated
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          jq --version
+          helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
+          grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
+          python3 scripts/test-groups-page.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          python3 scripts/test-groups-page.py --floor
+
   # The /clusters root over the chart's own jq (the chips, the figures, Why, the namespace rule, the empty,
   # unreadable and partial-permission sentences), with every widget it resolves validated against
   # frontend-crds at the floor clusters-page declares. Its own job: it pulls the CRDs, as service-desk does.
@@ -2374,6 +2399,7 @@ jobs:
       - incident-apply
       - incident-tickets
       - service-desk
+      - groups-page
       - clusters-root
       - cluster-detail
       - cluster-register
