@@ -127,6 +127,10 @@ spec:
     | ((.request // null) | if type == "array" then (.[0] // null) else . end
        | if type == "object" and ((.metadata.name // "") == $n) and $n != "" then . else null end) as $o
     | ($o != null) as $found
+    # THE REQUEST IS READ BY NAME, so its 404 is ambiguous: the kind is not served, or this request is gone. Only the apiserver's wording tells them apart here
+    # ("could not find the requested resource" for an unknown kind of a served group, `... "name" not found` for a missing object). An unknown GROUP answers
+    # "404 page not found", which says neither, and no other stage settles it (a list answering 404 proves its own kind is missing, not this one, and an older
+    # provider installs the request kind alone), so that case still reads as a deleted request.
     # Not served (the resource is unknown to the apiserver) and not there (this request is) are
     # both 404s. The apiserver words them differently, and the remedies differ: install the
     # provider, or the request was deleted.
@@ -140,13 +144,16 @@ spec:
     | def listObj: (if type == "array" then (.[0] // null) else . end) | if type == "object" then . else null end;
       def forRequest($id): if $id == "" then [] else [ (listObj | (.items // [])[]? | select(((.spec.request_id // "") | tostring) == $id)) ] end;
       def newest: sort_by(.metadata.creationTimestamp // "") | last;
-      def unservedErr: test("could not find the requested resource|no matches for"; "i");
+      # A LIST of a kind that is installed answers 200, empty or not, so a 404 on a list is positive proof that the kind is not served:
+      # notServed (portal.readFailureDefs) takes it from the code alone, whatever the message says (an unknown group answers "404 page not found",
+      # which names no resource). The wording is the second signal, for an answer that carries no code. A 403, a 5xx or a mix with one non-404 is not it.
+      # Only for the LIST stages: the request is read by NAME, and a 404 there is a missing object as well (see $absent).
+      def unserved($e): notServed($e) or (($e | errtext) | test("could not find the requested resource|no matches for"; "i"));
       def timeSpan($s): ($s | tonumber? // null) as $n | if $n == null or $n < 0 then ""
         elif $n < 3600 then (($n / 60 | floor | tostring) + " min")
         elif $n < 86400 then (($n / 3600 | floor | tostring) + " h " + ((($n % 3600) / 60) | floor | tostring) + " min")
         else (($n / 86400 | floor | tostring) + " d " + ((($n % 86400) / 3600) | floor | tostring) + " h") end;
       ((.conversationsError // null) | errtext) as $cerr
-    | ((.replyKindError // null) | errtext) as $rkerr
     | ((.conversations // null) | forRequest($zid)) as $convs
     | ((.histories // null) | forRequest($zid)) as $hists
     | (($hists | newest) // null) as $hobj
@@ -154,11 +161,11 @@ spec:
     | ($zid != "") as $hasId0
     | (accessVerdict(.mayOpen) == false) as $noOpen
     | (accessVerdict(.mayReply) == false) as $noReply
-    | (($rkerr | unservedErr) | not) as $replyServed
+    | (unserved(.replyKindError) | not) as $replyServed
     | ($o.status.requester_id // null) as $requester
     | (if $found | not then { state: "none", items: [], truncated: false }
        elif $cerr != "" then
-         (if ($cerr | unservedErr) then { state: "unserved", items: [], truncated: false }
+         (if unserved(.conversationsError) then { state: "unserved", items: [], truncated: false }
           elif ($cerr | test("403|forbidden"; "i")) then { state: "denied", items: [], truncated: false }
           else { state: "failed", items: [], truncated: false } end)
        elif $cobj != null then

@@ -918,6 +918,46 @@ def check_request_page(chart):
     expect(f, 'replies: unserved sentence is keyed', widget(chart, 'Paragraph', 'request-replies-text', out, PX, 'replies text (unserved)')['textKey'], 'app.service-desk.replies-unavailable.text')
     out = rd(conversations=Err(status(404, 'NotFound', 'no matches for kind "ZendeskRequestConversation" in version "zendesk.ogen.krateo.io/v1alpha1"')))
     expect(f, 'replies: the other 404 wording for an unserved kind', out['replies']['state'], 'unserved')
+    # A LIST of an installed kind answers 200, so a 404 on a list is proof the kind is not served, whatever its message says. The shape is snowplow's:
+    # the apiserver's Status (kind, apiVersion, status, code, reason, message; no details), as an object for one iterator element. An unknown GROUP answers
+    # "404 page not found", and a CRD removed from a served group answers "the server could not find the requested resource".
+    NOWORDS = status(404, 'NotFound', '404 page not found')
+    out = rd(conversations=Err(NOWORDS))
+    expect(f, 'replies: the conversation kind missing, a 404 whose message names no resource: unserved, not "could not be read"', (out['replies']['state'], out['canReply']), ('unserved', False))
+    out = rd(replyKind=Err(NOWORDS))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (reply kind missing, no wording)')
+    expect(f, 'replies: the reply kind missing, a 404 whose message names no resource: no Reply, and the page says replying happens in Zendesk',
+           (out['replyKindServed'], out['canReply'], out['replyForm'], [i['resourceRefId'] for i in card['items']],
+            widget(chart, 'Paragraph', 'request-replies-zendesk-only', out, PX, 'zendesk-only line (no wording)')['text']),
+           (False, False, None, ['request-replies-text', 'request-replies-start', 'request-replies-zendesk-only'], 'Replying happens in Zendesk on this installation.'))
+    out = rd(conversations=Err(DENIED))
+    expect(f, 'replies: a 403 on the conversation list is denied, never unserved', out['replies']['state'], 'denied')
+    out = rd(conversations=Err(status(503, 'ServiceUnavailable', 'the apiserver is not ready')))
+    expect(f, 'replies: a 503 on the conversation list is a failed read', out['replies']['state'], 'failed')
+    out = rd(conversations=Err(NOWORDS), replyKind=Err(DENIED))
+    expect(f, 'replies: the reply kind answering 403 is still served as far as the page can tell (the check is the caller\'s own RBAC)', out['replyKindServed'], True)
+    def raw(**kw):
+        """The filter over a dict built by hand: the errorKey as snowplow stores it, an object for one iterator element or a list for several."""
+        data = dict({'request': zr('zr-p', **P), 'histories': listing(), 'replyKind': listing(), 'mayOpen': True, 'mayReply': True}, **PX)
+        data.update(kw)
+        return tbi.jq(chart.get('RESTAction', 'zendesk-request')['spec']['filter'], data)
+    expect(f, 'replies: a 404 mixed with a 5xx is not proof of anything: a failed read', raw(conversationsError=[NOWORDS, BROKEN])['replies']['state'], 'failed')
+    expect(f, 'replies: a single 404 stored as the object itself is read the same as a list of one', raw(conversationsError=NOWORDS)['replies']['state'], 'unserved')
+    expect(f, 'replies: every entry a 404 (several iterator elements): unserved', raw(conversationsError=[NOWORDS, NOT_SERVED])['replies']['state'], 'unserved')
+    out = rd()
+    expect(f, 'replies: both kinds installed and no replies yet: the thread starts, Reply is offered', (out['replies']['state'], out['replyKindServed'], out['canReply']), ('start', True, True))
+    # The control: the old test (the wording alone) must fail the two cases above.
+    ra = chart.get('RESTAction', 'zendesk-request')
+    kept = ra['spec']['filter']
+    assert 'notServed($e) or ' in kept, 'the code test is not in the rendered filter'
+    ra['spec']['filter'] = kept.replace('notServed($e) or ', '')
+    try:
+        old_conv = rd(conversations=Err(NOWORDS))['replies']['state']
+        old_reply = rd(replyKind=Err(NOWORDS))['replyKindServed']
+        expect(f, 'control: with the wording alone, a missing conversation kind reads as a failed read (the defect)', old_conv, 'failed')
+        expect(f, 'control: with the wording alone, a missing reply kind still counts as served (the defect)', old_reply, True)
+    finally:
+        ra['spec']['filter'] = kept
     out = rd(histories=Err(NS))
     expect(f, 'replies: the history kind not served leaves the thread as it is (the timeline just has no Resolved step)', (out['replies']['state'], [t['titleKey'] for t in out['timeline']]),
            ('start', ['app.service-desk.request-timeline.saved', 'app.service-desk.request-timeline.filed']))
