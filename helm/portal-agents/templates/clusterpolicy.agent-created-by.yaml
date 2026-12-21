@@ -1,0 +1,28 @@
+{{- if .Values.creatorStamp.enabled }}
+{{/* Who created an Agent. The Agent CR records no creator, so the agent page could not say "by <person>". This mutate policy
+     stamps the annotation `krateo.io/created-by` from the request's own userInfo.username on every Agent CREATE (it never
+     rewrites an annotation already there, and never runs on update, so an edit does not change the creator). Rendered only
+     when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. Agents made before it was enabled
+     carry no creator, and the page then says nothing about one (never a guess). */}}
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: krateo-agent-created-by
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  rules:
+    - name: stamp-created-by
+      match:
+        any:
+          - resources:
+              kinds:
+                - kagent.dev/v1alpha2/Agent
+              operations:
+                - CREATE
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            annotations:
+              +(krateo.io/created-by): "{{ "{{" }} request.userInfo.username {{ "}}" }}"
+{{- end }}

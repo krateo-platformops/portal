@@ -10,13 +10,13 @@
 enableAdminUser: true
 
 # @schema
-# description: Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole is seeded empty and its rules are COMPUTED by a Kyverno ClusterPolicy from API discovery (every served API group and every core resource, minus adminReadDenyGroups and adminReadDenyCoreResources) and kept current as CRDs change (a new aggregated API group stays unreadable until the next CRD event), so Kyverno (kyverno.io/v1) must be installed. A credential written inline into any CR's spec or status stays readable. No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts "could not be read", compositions "0 of 0", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.
+# description: Grant the `admins` group READ-ONLY access to EVERYTHING the cluster serves EXCEPT credentials, WITHOUT cluster-admin: get, list and watch. Decided 2026-12-14 (reverses 2026-12-11): admins no longer read Secrets. The ClusterRole `<release>-admins-read` is AGGREGATED (Kubernetes' own aggregation, no rules of its own): it collects every ClusterRole labelled portal.krateo.io/aggregate-to-admins-read=<release> except those of the groups in adminReadDenyGroups. One static role holds the core resources minus adminReadDenyCoreResources and apiregistration.k8s.io; a Kyverno GeneratingPolicy (policies.kyverno.io/v1) creates one read ClusterRole per LOCAL APIService (every built-in and CRD group, resources `*`; service-backed aggregated APIs are listed by hand in adminReadAggregatedApis; CREATE only, so CRD updates trigger nothing; the role goes with its APIService), so a new group is readable as soon as it is served. REQUIRES the Kyverno release to stop filtering APIService. SYMPTOM if the Kyverno release still filters APIService: no per-group role `<release>-admins-read-api-*` exists (`kubectl get clusterrole -l portal.krateo.io/aggregate-to-admins-read=<release>` lists only the static `-core` role), admins read the core group only, and the admin pages show "could not be read" / "0 of 0". FIX: the krateo kyverno wrapper >= 3.9.6 provides the exclude; any other Kyverno install must set config.resourceFiltersExclude to ['[APIService,*,*]', '[APIService/?*,*,*]']. A credential written inline into any CR's spec or status stays readable; the generated roles grant every resource of a local group (its subresources are status, scale and similar reads). No write verb, no nonResourceURLs. For a platform whose admins sign in through an identity provider and so runs with enableAdminUser off: without it the admin pages' data reads are forbidden (incident and alert counts "could not be read", compositions "0 of 0", Settings > Users empty). Enforced in CI by scripts/test-admins-read.py. enableAdminUser and its cluster-admin binding are unchanged. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.
 # type: boolean
 # @schema
 adminGroupReadAccess: false
 
 # @schema
-# description: API groups whose resources `admins` never read through adminGroupReadAccess (credential material: generators, identity-provider and authn configuration). Secret REFERENCES (external-secrets.io ExternalSecret, SecretStore) are not credentials and stay readable. Required, non-empty, when adminGroupReadAccess is on. No schema default on purpose.
+# description: API groups whose resources `admins` never read through adminGroupReadAccess (credential material: generators, identity-provider and authn configuration). Enforced in the aggregated role's selector (a label NotIn the first 32 hex characters of sha256 of each group name, so a name longer than a label value's 63 characters is excluded all the same): a changed list takes effect with the next helm upgrade, with nothing to clean up. Secret REFERENCES (external-secrets.io ExternalSecret, SecretStore) are not credentials and stay readable. Required, non-empty, when adminGroupReadAccess is on. No schema default on purpose.
 # type: array
 # @schema
 adminReadDenyGroups:
@@ -27,11 +27,21 @@ adminReadDenyGroups:
   - oauth.authn.krateo.io
 
 # @schema
-# description: Core-group ("") resources `admins` never read through adminGroupReadAccess. Must include `secrets`. Required when adminGroupReadAccess is on. No schema default on purpose.
+# description: Core-group ("") resources `admins` never read through adminGroupReadAccess; removed from the static core role. Must include `secrets`. Required when adminGroupReadAccess is on. No schema default on purpose.
 # type: array
 # @schema
 adminReadDenyCoreResources:
   - secrets
+
+# @schema
+# description: Aggregated (service-backed) API groups `admins` read through adminGroupReadAccess, with the EXPLICIT top-level resources each. The policy generates a role only for LOCAL APIServices (built-in and CRD groups); a service-backed APIService (an extension apiserver such as metrics-server) gets nothing generated, because a GET on a subresource it serves can be an action (kubevirt console, vnc and portforward are GETs) and admins read, they never act. Each entry becomes get/list/watch on exactly those resources in the static role; `*` and subresources are refused, and a group in adminReadDenyGroups refuses to render. Optional (unset means none). No schema default on purpose.
+# type: array
+# @schema
+adminReadAggregatedApis:
+  - group: metrics.k8s.io
+    resources:
+      - nodes
+      - pods
 
 # @schema
 # description: Grant the `admins` group the WRITES the portal's admin pages offer (create/update/patch/delete on the kinds its actions use, never get/list, never `*`), WITHOUT cluster-admin: a ClusterRole, plus a Role in krateo-system for ConfigMap and Deployment writes. Independent of adminGroupReadAccess and enableAdminUser. The rules are generated from the rendered charts (scripts/derive-admin-writes.py) and re-derived in CI. Writes whose kind is chosen by data (incident remediation apply-target, resource clear-create-pending, controller configuration CR) are deliberately not granted. No schema default on purpose: the installer applies schema defaults, so the roles ship only where an install turns it on.
@@ -267,6 +277,13 @@ layout:
 # @schema
 onboarding:
   recordsNamespace: krateo-blueprint-records
+
+# @schema
+# description: Where the compositions-page chart installs its page objects (its own `namespace`): the header's Create composition button opens that chart's blueprint picker from there. Must match the compositions-page chart's `namespace`. No schema default: the default lives here.
+# type: object
+# @schema
+compositions:
+  pageNamespace: krateo-compositions
 
 # @schema
 # description: The group names the portal's own role bindings grant to, each role a LIST of names, as the identity provider's `groups` claim spells them (a list so an install can carry the bare name and the full path at once while it moves from one to the other; one Group subject per name): `admins` (cluster-admin, the read and write bindings, and the basic `admin` user's group), `devs` (the sample developer persona's bindings and its `cyberjoker` user's group) and `sre` (the incident responder). An identity provider that sends full paths sets them here ("/admins"). No schema default: the default lives in values.yaml.

@@ -6,7 +6,7 @@
 {{/* below, so none can disagree about the term:
        no term          -> header, search-empty (asks for a term; nothing is listed)
        a term, no hit   -> header, search-no-results and its two buttons (Clear search, Ask Agentiko →)
-       otherwise        -> header, search-results.
+       otherwise        -> header, the type chips, search-results.
      search-results stays in resourcesRefs whatever is drawn: the header palette's typeahead finds the rows by following
      this root's `listies` ref (frontend useSearchTypeahead), so it must stay a named ref of this root. */}}
 kind: Flex
@@ -17,11 +17,12 @@ metadata:
   annotations:
     "krateo.io/nav-order": "800"
     "krateo.io/nav-path": "/search"
+    "krateo.io/filter-keys": "q,type"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): /search carries ?q= as an extra; declared so the cache guard */}}
   {{/* accepts Puts for this container. */}}
-  keyExtras: [q]
+  keyExtras: [q, type]
   apiRef:
     name: global-search
     namespace: {{ $.Values.namespace }}
@@ -43,8 +44,8 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "search-page-header" } ]
         + (if (.termEmpty // false) then [ { resourceRefId: "search-empty" } ]
-           elif ((.items // []) | length) == 0 then [ { resourceRefId: "search-no-results" }, { resourceRefId: "search-no-results-actions" } ]
-           else [ { resourceRefId: "search-results" } ] end) }
+           elif (.total // 0) == 0 then [ { resourceRefId: "search-no-results" }, { resourceRefId: "search-no-results-actions" } ]
+           else [ { resourceRefId: "search-type-chips" }, { resourceRefId: "search-results" } ] end) }
   resourcesRefs:
     items:
     - id: search-page-header
@@ -76,4 +77,10 @@ spec:
       name: search-no-results-actions
       namespace: {{ $.Values.namespace }}
       resource: flexes
+      verb: GET
+    - id: search-type-chips
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-type-chips
+      namespace: {{ $.Values.namespace }}
+      resource: listies
       verb: GET

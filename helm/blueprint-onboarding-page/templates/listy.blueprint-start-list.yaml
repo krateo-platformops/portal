@@ -16,7 +16,8 @@ spec:
     itemTemplate:
       rowActionsDisplay: buttons
       primaryText: '{name}'
-      subPrimaryText: 'v{version} · {namespace}'
+      {{- /* The chart source the row would onboard is the one fact the person checks before pressing Onboard; it also fills the row's middle. */}}
+      subPrimaryText: 'v{version} · {namespace} · {url}'
       secondaryText: '{state}'
       secondaryTextAsTag: true
       subSecondaryText: '{detail}'

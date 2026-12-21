@@ -1,9 +1,8 @@
-{{/* The Theme panel's header link to /audit. Who changed the Theme, and when, is a /call write record */}}
-{{/* (snowplow audits every POST/PATCH on /call, with the caller's identity) and /audit reads them. */}}
-{{/* This panel does not print "last changed by <user>, <time>" itself: the Theme object's */}}
-{{/* managedFields name the HTTP client that wrote it (snowplow, or Helm for a Theme from before the */}}
-{{/* hand-over), not the person, so a name drawn from it would be wrong exactly when it matters. The */}}
-{{/* trail has the person. */}}
+{{/* The Theme panel's header link to /audit, contextual: "Last changed by <person>, <when> · Changes to the theme →", from the
+     audit trail (restaction.settings-theme-audit says what is read, and who may read it). The person is in the
+     trail, not in the object's managedFields (those name the HTTP client). Four states, by the key: changed, the
+     trail is not shared with the caller, it could not be read, no write in 30 days (just the link, to /audit
+     filtered to this object). The English literal stays as the fallback; only the key and its values are computed. */}}
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,7 +11,18 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: settings-theme-audit
+    namespace: {{ $.Values.namespace }}
   widgetData:
-    markdown: "[**Audit trail →**](/audit)"
+    markdown: "[**Changes to the theme →**](/audit)"
+    markdownKey: app.settings.theme.audit-link
+    markdownParams:
+      url: /audit
+  widgetDataTemplate:
+    - forPath: markdownKey
+      expression: '${ if .state == "changed" then "app.settings.theme.audit-link-changed" elif .state == "not-shared" then "app.settings.theme.audit-link-not-shared" elif .state == "not-read" then "app.settings.theme.audit-link-not-read" else "app.settings.theme.audit-link" end }'
+    - forPath: markdownParams
+      expression: '${ if .state == "changed" then { user: .user, when: .when, url: .href } else { url: .href } end }'
   resourcesRefs:
     items: []

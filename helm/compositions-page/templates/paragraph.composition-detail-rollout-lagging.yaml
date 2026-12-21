@@ -1,0 +1,24 @@
+{{/* The first workload still short of its replicas, under the sentence while the composition comes up (canvas Detail: "deployment/my-web-app: 0 of 2 replicas
+     available"). composition-resources' own `rollout.lagging` ({kind, name, ready, desired}), the figure the dashboard card draws, so the two say the same. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-lagging
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ "app.compositions.rollout.lagging" }'
+    - forPath: textParams
+      expression: '${ (.rollout.lagging // {}) | { kind: ((.kind // "") | ascii_downcase), name: (.name // ""), ready: (.ready // 0), desired: (.desired // 0) } }'
+  resourcesRefs:
+    items: []

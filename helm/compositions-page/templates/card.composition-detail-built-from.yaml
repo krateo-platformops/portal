@@ -1,0 +1,41 @@
+{{/* "Built from" (canvas CompositionDetailReady, right column): the blueprint this composition runs, at which version, how far it is certified, where it
+     runs and where it is offered. The upgrade approval sits at its head while the composition is behind its blueprint (it was a card above the tabs). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-built-from
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Built from
+    titleKey: app.compositions.built-from.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - cards
+      - descriptions
+    items:
+      - resourceRefId: descriptions-composition-detail-built-from
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.upgrade.behind // false) then [ { resourceRefId: "composition-detail-upgrade" } ] else [] end) + [ { resourceRefId: "descriptions-composition-detail-built-from" } ] }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-upgrade
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-upgrade
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: descriptions-composition-detail-built-from
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: descriptions-composition-detail-built-from
+        namespace: {{ $.Values.namespace }}
+        resource: descriptions
+        verb: GET

@@ -1,19 +1,21 @@
 {
   "emitted": {
     "RESTAction/global-search": [
-      "app.search.hit.blueprint-ask-install",
-      "app.search.hit.blueprint-available",
-      "app.search.hit.blueprint-installed",
-      "app.search.hit.cluster",
-      "app.search.hit.composition",
-      "app.search.hit.composition-degraded",
-      "app.search.hit.composition-drift",
-      "app.search.hit.composition-failed",
-      "app.search.hit.composition-paused",
-      "app.search.hit.composition-pending",
-      "app.search.hit.composition-unknown",
-      "app.search.hit.incident",
-      "app.search.hit.no-access",
+      "app.search.chip.all",
+      "app.search.chip.blueprint",
+      "app.search.chip.cluster",
+      "app.search.chip.composition",
+      "app.search.chip.incident",
+      "app.search.row.ask-install",
+      "app.search.row.category",
+      "app.search.row.installed",
+      "app.search.row.installed-version",
+      "app.search.row.no-access",
+      "app.search.row.place",
+      "app.search.type.blueprint",
+      "app.search.type.cluster",
+      "app.search.type.composition",
+      "app.search.type.incident",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -30,6 +32,9 @@
     "Button/search-clear": {
       "label": "app.search.no-results.clear"
     },
+    "Listy/search-results": {
+      "itemTemplate.linkText": "app.search.row.open-marketplace"
+    },
     "PageHeader/search-page-header": {
       "subtitle": [
         "app.search.header.subtitle-empty",
@@ -42,7 +47,7 @@
       "title": "app.search.empty.title"
     },
     "Result/search-no-results": {
-      "subTitle": "app.search.no-results.subtitle",
+      "subTitle": "app.search.no-results.subtitle-descriptions",
       "title": "app.search.no-results.title"
     }
   },

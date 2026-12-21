@@ -1,27 +1,4 @@
 {{/* THE PIN: the chart, its version and its digest as the render service resolved them, and when and by whom it was registered. The digest is
      the pin: from here on the blueprint is the chart at this digest, not at its version tag, so a moved tag cannot change what is validated,
      tested or exposed. */}}
-kind: Descriptions
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: blueprint-onboard-pin
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [name, run, step, url, version]
-  identityContext: [username, groups]
-  apiRef:
-    name: blueprint-onboard-state
-    namespace: {{ $.Values.namespace }}
-  widgetData:
-    title: The pin
-    titleKey: app.blueprint-onboarding.register.pin-title
-    variant: form
-    column: 2
-    items: []
-  widgetDataTemplate:
-  - forPath: items
-    expression: '${ if .pin == null then [] else [ { label: "Chart", labelKey: "app.blueprint-onboarding.label.chart", value: .pin.url }, { label: "Version", labelKey: "app.blueprint-onboarding.label.version", value: .pin.version }, { label: "Digest", labelKey: "app.blueprint-onboarding.label.digest", value: .pin.digest } ] + (if .contract != null and .registered != null then [ ({ label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", valueStyle: "text", value: .contract.text } + (if (.contract.textKey // "") != "" then { valueKey: .contract.textKey, valueParams: (.contract.textParams // {}) } else {} end)) ] else [] end) end }'
-  resourcesRefs:
-    items: []
+{{ include "blueprint-onboarding.registerPin" (dict "root" $ "name" "blueprint-onboard-pin" "ra" "blueprint-onboard-render") | trimPrefix "\n" }}

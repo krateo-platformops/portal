@@ -1,0 +1,34 @@
+{{/* "Retry" in the component state: reads this page's RESTAction again (a GET, nothing written) and the widgets refresh, as "Check again" does elsewhere. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-retry-component
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.observability.state.retry
+    type: primary
+    size: middle
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: component-detail
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

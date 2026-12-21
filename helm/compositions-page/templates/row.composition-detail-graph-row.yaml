@@ -1,4 +1,4 @@
-{{/* The resource graph's row on the Resources tab: the card only when composition-resources has a graph to draw (a declared topology, or references among the
+{{/* The resource graph's row in the Resources section: the card only when composition-resources has a graph to draw (a declared topology, or references among the
      resources; _graph.tpl), else nothing. When a declared topology was refused, one sentence says so instead (paragraph.composition-detail-graph-notice). */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1

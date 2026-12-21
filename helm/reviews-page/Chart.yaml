@@ -22,6 +22,8 @@ annotations:
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   # 1.8.215 is the first frontend-crds that declares the Listy slot key fields (subPrimaryTextKeyField, primaryTextKeyField, ...) and the chart legendLabels this chart uses.
   krateo.io/requires-frontend-crd: ">= 1.8.220"
+  krateo.io/requires-snowplow-crd: ">= 1.9.0"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
   # And, from 1.8.133, the `<field>Key` siblings that name the page's static text by catalog key: the first frontend-crds that declares
   # the Key field of every widget this chart keys (checked tag by tag against the published CRDs).
   # 1.8.214 is the release that ships the app.reviews.* catalog entries the `*Key` siblings name (a frontend without them shows the English literal),

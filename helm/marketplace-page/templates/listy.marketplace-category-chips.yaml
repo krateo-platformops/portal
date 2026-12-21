@@ -2,7 +2,7 @@
 {{/* categories the catalog's charts have — eight today — each with the cards it shows under the other */}}
 {{/* filters. blueprints-catalog emits `.categoryFacets` ({label, count, active, route}); a card's */}}
 {{/* category is the one rule its tile tag and its page use (portal.marketplaceCategoryDefs). The ~77 */}}
-{{/* keyword chips this row used to hold are gone, with no keyword filter in their place. Each */}}
+{{/* keyword chips this row used to hold are the Keyword select now (select.marketplace-keyword). Each */}}
 {{/* chip navigates to its `route` (?category=, keeping the other filters); the active one is solid. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -14,7 +14,7 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell — every filter, as each */}}
   {{/* chip's count and route carry them. */}}
-  keyExtras: [category, q, source, sort]
+  keyExtras: [category, community, q, sort]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
@@ -24,6 +24,7 @@ spec:
     itemTemplate:
       rowVariant: chip
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
       navigateTo: '{route}'
     dataSource: []
   widgetDataTemplate:

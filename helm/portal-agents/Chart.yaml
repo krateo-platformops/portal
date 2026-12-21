@@ -43,10 +43,13 @@ annotations:
   # The Key fields this chart now carries (`<field>Key`, X2 step 3) are admitted by frontend-crds from 1.8.133; the CRDs are strict, so a
   # floor below it would let the apiserver prune them. Raised from >= 1.8.117; lint-pinned-crds checks the floor admits what the chart ships.
   # 1.8.200: the token card line is a Paragraph with computed `textKey` + `textParams`; frontend-crds admits `textParams` from 1.8.200.
-  # AGT-2: the agent page actions use confirmation.typeToConfirm (FE-S1), disabledReason and disabledReasonKey (FE-S2); the CRDs are
-  # strict, so a frontend below the release that ships them would prune them and the Delete dialog would lose its typed name.
-  # frontend-crds 1.8.214 carries them (1.8.213 does not). A refused write is always one plain sentence in 1.8.214+: there is no opt-in field.
-  krateo.io/requires-frontend-crd: ">= 1.8.215"
+  # AGT-2: the agent page actions use confirmation.typeToConfirm (FE-S1), disabledReason and disabledReasonKey (FE-S2); frontend-crds 1.8.214 carries
+  # them (1.8.213 does not). A refused write is always one plain sentence in 1.8.214+: there is no opt-in field.
+  # 1.8.216 is the first frontend-crds with the journey's Steps item `time` (the "created ... ago" line); the CRDs are strict, so a frontend below it prunes it.
+  krateo.io/requires-frontend-crd: ">= 1.8.216"
+  krateo.io/requires-snowplow-crd: ">= 1.9.0"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
+  # The frontend release that ships every app.agents.* entry this chart names; the floor comes from lint-chart-keys-floor.
   # 1.8.222 is the first frontend whose catalog holds every app.agents.* and app.shared.* entry this chart names (the filter chips are the last);
   # a frontend without them shows the English literal for the missing ones.
   krateo.io/requires-frontend: ">= 1.8.222"

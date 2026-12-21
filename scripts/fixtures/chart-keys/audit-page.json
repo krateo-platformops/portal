@@ -1,12 +1,127 @@
 {
+  "dataKeys": [
+    "Card/audit-activity-card extra"
+  ],
   "emitted": {
+    "Card/audit-activity-card extra": [
+      "app.audit.cards.activity-per-5-minutes",
+      "app.audit.cards.activity-per-day"
+    ],
+    "Listy/audit-cards dataSource": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.cards.title-create",
+      "app.audit.cards.title-delete",
+      "app.audit.cards.title-export",
+      "app.audit.cards.title-update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
+    "Listy/audit-namespace-chips dataSource": [
+      "app.audit.toolbar.chip-all"
+    ],
     "Listy/audit-outcome-chips dataSource": [
       "app.audit.outcome.all",
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
       "app.audit.outcome.success"
     ],
+    "Listy/audit-user-chips dataSource": [
+      "app.audit.toolbar.chip-all"
+    ],
+    "RESTAction/audit-recent-by-resource": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
+    "RESTAction/audit-record": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.drawer.field-group",
+      "app.audit.drawer.reason-denial-ambiguous-mapping",
+      "app.audit.drawer.reason-denial-audience-mismatch",
+      "app.audit.drawer.reason-denial-audience-not-allowed",
+      "app.audit.drawer.reason-denial-delegation-not-allowed",
+      "app.audit.drawer.reason-denial-delegation-too-deep",
+      "app.audit.drawer.reason-denial-dependency-failed",
+      "app.audit.drawer.reason-denial-destination-refused",
+      "app.audit.drawer.reason-denial-dry-run-not-executed",
+      "app.audit.drawer.reason-denial-endpoint-ref-malformed",
+      "app.audit.drawer.reason-denial-group-not-allowed",
+      "app.audit.drawer.reason-denial-insufficient-assurance",
+      "app.audit.drawer.reason-denial-internal-identity-context",
+      "app.audit.drawer.reason-denial-invalid-path",
+      "app.audit.drawer.reason-denial-invalid-request",
+      "app.audit.drawer.reason-denial-kept-existing-value",
+      "app.audit.drawer.reason-denial-kept-resource-policy",
+      "app.audit.drawer.reason-denial-name-bound",
+      "app.audit.drawer.reason-denial-name-claimed",
+      "app.audit.drawer.reason-denial-name-held-legacy",
+      "app.audit.drawer.reason-denial-name-missing",
+      "app.audit.drawer.reason-denial-name-not-issued",
+      "app.audit.drawer.reason-denial-name-provisioned",
+      "app.audit.drawer.reason-denial-name-reserved",
+      "app.audit.drawer.reason-denial-no-mapping",
+      "app.audit.drawer.reason-denial-not-a-service-account",
+      "app.audit.drawer.reason-denial-per-user-credential-ref",
+      "app.audit.drawer.reason-denial-platform-group",
+      "app.audit.drawer.reason-denial-rbac-not-allowed",
+      "app.audit.drawer.reason-denial-session-credential-missing",
+      "app.audit.drawer.reason-denial-stale-authentication",
+      "app.audit.drawer.reason-denial-step-up-required",
+      "app.audit.drawer.reason-denial-stepup-not-enabled",
+      "app.audit.drawer.reason-denial-subject-not-a-person",
+      "app.audit.drawer.reason-denial-subject-not-signed-in",
+      "app.audit.drawer.reason-denial-subject-token-expired",
+      "app.audit.drawer.reason-denial-subject-token-invalid",
+      "app.audit.drawer.reason-denial-system-group",
+      "app.audit.drawer.reason-denial-template-error",
+      "app.audit.drawer.reason-denial-uaf-on-write-verb",
+      "app.audit.drawer.reason-denial-username-check-not-allowed",
+      "app.audit.drawer.reason-denial-write-refused",
+      "app.audit.drawer.reason-status-already-exists",
+      "app.audit.drawer.reason-status-conflict",
+      "app.audit.drawer.reason-status-failed",
+      "app.audit.drawer.reason-status-forbidden",
+      "app.audit.drawer.reason-status-forbidden-cluster",
+      "app.audit.drawer.reason-status-invalid",
+      "app.audit.drawer.reason-status-not-found",
+      "app.audit.drawer.reason-status-unauthorized",
+      "app.audit.table.column-action",
+      "app.audit.table.column-name",
+      "app.audit.table.column-namespace",
+      "app.audit.table.column-outcome",
+      "app.audit.table.column-resource",
+      "app.audit.table.column-time",
+      "app.audit.table.column-user",
+      "app.audit.table.name-in-group",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server"
+    ],
     "RESTAction/audit-records": [
+      "app.audit.cards.activity-per-5-minutes",
+      "app.audit.cards.activity-per-day",
+      "app.audit.cards.activity-per-hour",
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
       "app.audit.outcome.success",
@@ -16,16 +131,51 @@
       "app.audit.stats.detail-range-24h",
       "app.audit.stats.detail-range-30d",
       "app.audit.stats.detail-range-7d",
+      "app.audit.stats.detail-share",
+      "app.audit.stats.detail-share-under-one",
       "app.audit.stats.detail-unread",
       "app.audit.stats.detail-untraced",
       "app.audit.stats.title-untraced",
       "app.audit.top.no-namespace",
       "app.audit.top.no-user"
+    ],
+    "Table/audit-records dataSource": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.name-in-group",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
     ]
   },
   "fields": {
+    "BarChart/audit-activity": {
+      "axis.y.title": "app.audit.cards.activity-axis",
+      "legendLabels[0].label": "app.audit.outcome.success",
+      "legendLabels[1].label": "app.audit.outcome.failure",
+      "legendLabels[2].label": "app.audit.outcome.denied"
+    },
+    "BarChart/audit-activity-minutes": {
+      "axis.y.title": "app.audit.cards.activity-axis",
+      "legendLabels[0].label": "app.audit.outcome.success",
+      "legendLabels[1].label": "app.audit.outcome.failure",
+      "legendLabels[2].label": "app.audit.outcome.denied"
+    },
     "Button/audit-ask-agentiko": {
       "label": "app.audit.header.ask-agentiko"
+    },
+    "Button/audit-record-copy": {
+      "actions.copy[0].successMessage": "app.audit.drawer.copied",
+      "label": "app.audit.drawer.copy"
+    },
+    "Button/audit-record-open-trace": {
+      "label": "app.audit.records.open-trace"
     },
     "Button/audit-scope-request": {
       "label": [
@@ -34,6 +184,7 @@
       ]
     },
     "Card/audit-activity-card": {
+      "extra": [],
       "title": "app.audit.cards.activity"
     },
     "Card/audit-list-card": {
@@ -61,19 +212,90 @@
       "title": "app.audit.header.title"
     },
     "Paragraph/audit-completeness": {
-      "text": "app.audit.records.completeness"
+      "text": "app.audit.records.completeness-plain"
     },
     "Paragraph/audit-namespace-label": {
       "text": "app.audit.toolbar.namespace-label"
     },
+    "Paragraph/audit-note-keyed": {
+      "text": "app.audit.note.summary"
+    },
     "Paragraph/audit-range-label": {
       "text": "app.audit.toolbar.range-label"
+    },
+    "Paragraph/audit-record-gone": {
+      "text": "app.audit.drawer.gone"
+    },
+    "Paragraph/audit-record-reason": {
+      "text": [
+        "app.audit.drawer.reason-denial-ambiguous-mapping",
+        "app.audit.drawer.reason-denial-audience-mismatch",
+        "app.audit.drawer.reason-denial-audience-not-allowed",
+        "app.audit.drawer.reason-denial-delegation-not-allowed",
+        "app.audit.drawer.reason-denial-delegation-too-deep",
+        "app.audit.drawer.reason-denial-dependency-failed",
+        "app.audit.drawer.reason-denial-destination-refused",
+        "app.audit.drawer.reason-denial-dry-run-not-executed",
+        "app.audit.drawer.reason-denial-endpoint-ref-malformed",
+        "app.audit.drawer.reason-denial-group-not-allowed",
+        "app.audit.drawer.reason-denial-insufficient-assurance",
+        "app.audit.drawer.reason-denial-internal-identity-context",
+        "app.audit.drawer.reason-denial-invalid-path",
+        "app.audit.drawer.reason-denial-invalid-request",
+        "app.audit.drawer.reason-denial-kept-existing-value",
+        "app.audit.drawer.reason-denial-kept-resource-policy",
+        "app.audit.drawer.reason-denial-name-bound",
+        "app.audit.drawer.reason-denial-name-claimed",
+        "app.audit.drawer.reason-denial-name-held-legacy",
+        "app.audit.drawer.reason-denial-name-missing",
+        "app.audit.drawer.reason-denial-name-not-issued",
+        "app.audit.drawer.reason-denial-name-provisioned",
+        "app.audit.drawer.reason-denial-name-reserved",
+        "app.audit.drawer.reason-denial-no-mapping",
+        "app.audit.drawer.reason-denial-not-a-service-account",
+        "app.audit.drawer.reason-denial-per-user-credential-ref",
+        "app.audit.drawer.reason-denial-platform-group",
+        "app.audit.drawer.reason-denial-rbac-not-allowed",
+        "app.audit.drawer.reason-denial-session-credential-missing",
+        "app.audit.drawer.reason-denial-stale-authentication",
+        "app.audit.drawer.reason-denial-step-up-required",
+        "app.audit.drawer.reason-denial-stepup-not-enabled",
+        "app.audit.drawer.reason-denial-subject-not-a-person",
+        "app.audit.drawer.reason-denial-subject-not-signed-in",
+        "app.audit.drawer.reason-denial-subject-token-expired",
+        "app.audit.drawer.reason-denial-subject-token-invalid",
+        "app.audit.drawer.reason-denial-system-group",
+        "app.audit.drawer.reason-denial-template-error",
+        "app.audit.drawer.reason-denial-uaf-on-write-verb",
+        "app.audit.drawer.reason-denial-username-check-not-allowed",
+        "app.audit.drawer.reason-denial-write-refused",
+        "app.audit.drawer.reason-status-already-exists",
+        "app.audit.drawer.reason-status-conflict",
+        "app.audit.drawer.reason-status-failed",
+        "app.audit.drawer.reason-status-forbidden",
+        "app.audit.drawer.reason-status-forbidden-cluster",
+        "app.audit.drawer.reason-status-invalid",
+        "app.audit.drawer.reason-status-not-found",
+        "app.audit.drawer.reason-status-unauthorized"
+      ]
+    },
+    "Paragraph/audit-record-trace": {
+      "text": "app.audit.drawer.trace-none"
+    },
+    "Paragraph/audit-record-trace-restricted": {
+      "text": "app.audit.drawer.trace-restricted"
     },
     "Paragraph/audit-table-caption": {
       "text": "app.audit.records.table-caption"
     },
     "Paragraph/audit-user-label": {
       "text": "app.audit.toolbar.user-label"
+    },
+    "PieChart/audit-outcomes": {
+      "legendLabels[0].label": "app.audit.outcome.success",
+      "legendLabels[1].label": "app.audit.outcome.failure",
+      "legendLabels[2].label": "app.audit.outcome.denied",
+      "legendLabels[3].label": "app.audit.outcome.other"
     },
     "Segmented/audit-range": {
       "ariaLabel": "app.audit.toolbar.range-aria"
@@ -84,7 +306,8 @@
       "options[1].label": "app.audit.view.full-list"
     },
     "Table/audit-records": {
-      "columns[0].title": "app.audit.table.column-time",
+      "actions.openDrawer[0].title": "app.audit.drawer.title",
+      "columns[0].title": "app.audit.table.column-time-zoned",
       "columns[1].title": "app.audit.table.column-user",
       "columns[2].title": "app.audit.table.column-action",
       "columns[3].title": "app.audit.table.column-resource",

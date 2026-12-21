@@ -13,13 +13,14 @@ spec:
   widgetData:
     allowedResources:
     - paragraphs
+    - listies
     vertical: true
     items:
     - resourceRefId: agents-topology-title
-    - resourceRefId: agents-topology-subtitle
+    - resourceRefId: agents-topology-notes
   resourcesRefs:
     items:
-    {{- range (list "agents-topology-title" "agents-topology-subtitle") }}
+    {{- range (list "agents-topology-title") }}
     - id: {{ . }}
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: {{ . }}
@@ -27,3 +28,9 @@ spec:
       resource: paragraphs
       verb: GET
     {{- end }}
+    - id: agents-topology-notes
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-topology-notes
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
