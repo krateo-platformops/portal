@@ -70,20 +70,111 @@ def buttons(w):
             for m in ([j['resourceRefId'] for j in w['incident-detail-more']['items']] if i['resourceRefId'] == 'incident-detail-more' else [i['resourceRefId']])]
 
 
-def check_viewer_sees_no_action(chart):
+ROWS = ('incident-detail-reanalyze', 'incident-detail-close', 'incident-detail-discard', 'incident-rem-run-apply', 'incident-rem-applied')
+REASONS = {'incident-detail-reanalyze': 'You need update access to this incident to re-run its analysis. Ask an admin to grant it.',
+           'incident-detail-close': 'You need update access to this incident to close it. Ask an admin to grant it.',
+           'incident-detail-discard': 'You need delete access to this incident to delete it. Ask an admin to grant it.',
+           'incident-rem-run-apply': 'You need permission to run the apply for this incident. Ask an admin to grant it.',
+           'incident-rem-applied': 'You need update access to this incident to mark it applied. Ask an admin to grant it.',
+           'incident-rem-apply': 'You need update access to this incident to apply its fix. Ask an admin to grant it.'}
+UNCHECKED = 'Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin.'
+YES, NO = {'allowed': True}, {'allowed': False}
+BAD = 'ERROR:the review failed'
+
+
+def access_state(chart, state, access):
+    """{button: (drawn, disabled, reason)} for the actions of an incident in `state`, as a caller with these access reviews sees them."""
+    inc = incident()
+    inc['status'] = dict(inc.get('status') or {}, state=state)
+    ex = {'name': inc['metadata']['name'], 'namespace': TENANT}
+    resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': {'items': []},
+            'alert': 'ERROR:alerts "sre-probe-failing" not found'}
+    resp.update(access)
+    out = tpr.resolved(chart, 'incident-detail', resp, ex)
+    res = lambda k, n: tbi.resolved_widget(chart, k, n, out, ex, f'{state}: {k} {n}')['spec'].get('widgetData', {})
+    drawn = [i['resourceRefId'] for i in res('Flex', 'incident-detail-actions')['items']]
+    drawn += [i['resourceRefId'] for i in res('Dropdown', 'incident-detail-more')['items']] if 'incident-detail-more' in drawn else []
+    if 'incident-rem-script-actions' in [i['resourceRefId'] for i in res('Flex', 'incident-rem-step-1')['items']]:
+        drawn += [i['resourceRefId'] for i in res('Flex', 'incident-rem-script-actions')['items']]
+    seen = {}
+    for name in ROWS:
+        if name in drawn:
+            w = res('Button', name)
+            seen[name] = (True, w.get('disabled'), w.get('disabledReason'))
+        else:
+            seen[name] = (False, None, None)
+    return seen
+
+
+def check_actions_follow_access(chart):
     f = []
-    VIEWER = {'accessPatch': {'allowed': False}, 'accessDelete': {'allowed': False}, 'accessRun': {'allowed': False}}
-    out, w = resolve(chart, incident(), access=VIEWER, label='viewer')
-    expect(f, 'a viewer: Ask Agentiko only (no Re-analyse, Close, Discard)', buttons(w), ['incident-detail-diagnose'])
-    expect(f, 'a viewer: no Run apply', out['canRunApply'], False)
-    out, w = resolve(chart, incident(), label='owner')
-    expect(f, 'an owner: the whole set', buttons(w), ['incident-detail-diagnose', 'incident-detail-reanalyze', 'incident-detail-close', 'incident-detail-discard'])
-    out, w = resolve(chart, incident(), access={'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': False}, 'accessRun': {'allowed': False}}, label='patch only')
-    expect(f, 'it follows each verb: may patch, may not delete: Re-analyse and Close, no Discard', buttons(w), ['incident-detail-diagnose', 'incident-detail-reanalyze', 'incident-detail-close'])
-    out, w = resolve(chart, incident(), access={'accessPatch': 'ERROR:the review failed', 'accessDelete': 'ERROR:the review failed', 'accessRun': 'ERROR:the review failed'}, label='unanswered')
-    expect(f, 'an unanswered review fails closed: nothing offered', buttons(w), ['incident-detail-diagnose'])
-    out, w = resolve(chart, incident(), access={}, label='no review served')
-    expect(f, 'a review that is not served at all fails closed too', buttons(w), ['incident-detail-diagnose'])
+    OWN = {'accessPatch': YES, 'accessDelete': YES, 'accessRun': YES}
+    on = lambda name: (True, False, '')
+    off = lambda name, why=None: (True, True, REASONS[name] if why is None else why)
+    cases = (
+        ('a viewer, open', 'Open', {'accessPatch': NO, 'accessDelete': NO, 'accessRun': NO}, {n: off(n) for n in ROWS}),
+        ('an owner, open', 'Open', OWN, {n: on(n) for n in ROWS}),
+        ('patch only, open', 'Open', {'accessPatch': YES, 'accessDelete': NO, 'accessRun': NO},
+         {'incident-detail-reanalyze': on(0), 'incident-detail-close': on(0), 'incident-rem-applied': on(0),
+          'incident-detail-discard': off('incident-detail-discard'), 'incident-rem-run-apply': off('incident-rem-run-apply')}),
+        ('reviews that failed, open', 'Open', {'accessPatch': BAD, 'accessDelete': BAD, 'accessRun': BAD}, {n: off(n, UNCHECKED) for n in ROWS}),
+        ('no review served, open', 'Open', {}, {n: off(n, UNCHECKED) for n in ROWS}),
+        # Not applicable in this state: not drawn at all, whatever the caller may do. Delete still applies to a closed incident.
+        ('a viewer, closed', 'Closed', {'accessPatch': NO, 'accessDelete': NO, 'accessRun': NO},
+         {'incident-detail-reanalyze': (False, None, None), 'incident-detail-close': (False, None, None), 'incident-detail-discard': off('incident-detail-discard'),
+          'incident-rem-run-apply': (False, None, None), 'incident-rem-applied': (False, None, None)}),
+        ('an owner, closed', 'Closed', OWN,
+         {'incident-detail-reanalyze': (False, None, None), 'incident-detail-close': (False, None, None), 'incident-detail-discard': on(0),
+          'incident-rem-run-apply': (False, None, None), 'incident-rem-applied': (False, None, None)}),
+    )
+    for label, state, access, want in cases:
+        got = access_state(chart, state, access)
+        for name in ROWS:
+            expect(f, f'{label}: {name} (drawn, disabled, reason)', got[name], want.get(name, (False, None, None)))
+        for name, (drawn, dis, why) in got.items():
+            if why:
+                expect(f, f'{label}: {name}: the reason says nothing of the fix', any(x in why for x in ('kubectl', 'filter', 'script', 'DELETED')), False)
+    # Apply (a fix that is one write) is disabled for a caller who may not patch the incident, as the others are; a stale one stays disabled.
+    ex = {'name': 'x', 'namespace': TENANT}
+    for label, out, want in (('may patch', {'patchAccess': 'yes'}, (False, '')), ('may not', {'patchAccess': 'no'}, (True, REASONS['incident-rem-apply'])),
+                             ('unanswered', {}, (True, UNCHECKED)), ('stale but may patch', {'patchAccess': 'yes', 'applyStale': True}, (True, ''))):
+        w = tbi.resolved_widget(chart, 'Button', 'incident-rem-apply', out, ex, f'apply {label}')['spec']['widgetData']
+        expect(f, f'Apply, {label}: (disabled, reason)', (w.get('disabled'), w.get('disabledReason')), want)
+    return f
+
+
+def check_access_checks_have_teeth(chart):
+    """Each check above fails against a chart broken the way it guards: a permission folded back into "drawn", a review that fails open."""
+    import copy
+    f = []
+
+    def broken(kind, name, old, new, path=None):
+        docs = copy.deepcopy(chart.docs)
+        d = next(x for x in docs if x.get('kind') == kind and x['metadata']['name'] == name)
+        if kind == 'RESTAction':
+            assert old in d['spec']['filter'], old
+            d['spec']['filter'] = d['spec']['filter'].replace(old, new)
+        else:
+            n = 0
+            for t in d['spec']['widgetDataTemplate']:
+                if old in t['expression']:
+                    t['expression'] = t['expression'].replace(old, new)
+                    n += 1
+            assert n, old
+        return tbi.Chart(docs)
+    for label, mutant in (
+            ('Close hidden for a caller who may not patch again', broken('RESTAction', 'incident-detail', 'canClose: ($exists and $state != "Closed")', 'canClose: ($exists and $state != "Closed" and $mayPatch)')),
+            ('Discard hidden for a caller who may not delete again', broken('RESTAction', 'incident-detail', 'canDiscard: ($exists and (', 'canDiscard: ($exists and $mayDelete and (')),
+            ('an unanswered review enables Close', broken('Button', 'incident-detail-close', '!= "yes"', '== "no"')),
+            ('Re-run enabled for a viewer', broken('Button', 'incident-detail-reanalyze', '(.patchAccess // "unchecked") != "yes" }', 'false }')),
+            ('Run apply enabled for a viewer', broken('Button', 'incident-rem-run-apply', '(.runAccess // "unchecked") != "yes" }', 'false }')),
+            ('an unanswered review says "denied"', broken('Button', 'incident-detail-discard', 'elif (.deleteAccess // "unchecked") == "no"', 'elif true'))):
+        try:
+            got = check_actions_follow_access(mutant)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+            got = [f'{type(exc).__name__}: {exc}']
+        if not got:
+            f.append(f'control "{label}": the access checks passed on it, they are not looking')
     return f
 
 
@@ -146,7 +237,7 @@ def check_analysis_notice_per_reason(chart):
            (out['noAnalysisTitleKind'], out['noAnalysisText'], 'incident-no-analysis-other' in page, 'incident-no-analysis' in page), ('other', 'the condition says this', True, False))
     return f
 
-CHECKS = [check_viewer_sees_no_action, check_composition_link, check_analysis_notice_per_reason]
+CHECKS = [check_actions_follow_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason]
 
 
 def main():

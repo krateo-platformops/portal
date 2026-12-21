@@ -182,6 +182,10 @@ spec:
     | ($sp.alertRef.namespace // $ns) as $alertNs
     | ((.alert // {}) | if type == "object" and ((.metadata.name // "") != "") and (.metadata.name == $alertName) then . else null end) as $alert
     | def allowed($k): ([ (.[$k] // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) ] | length) > 0;
+      # An access review that came back with an answer, yes or no. Not one that failed or was not served.
+      def answered($k): ([ (.[$k] // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | length) > 0;
+      # "yes", "no" (the review said no) or "unchecked" (no answer, which counts as not permitted, fails closed).
+      def access($k): if allowed($k) then "yes" elif answered($k) then "no" else "unchecked" end;
       (allowed("accessPatch")) as $mayPatch
     | (allowed("accessDelete")) as $mayDelete
     | (allowed("accessRun")) as $mayRun
@@ -535,18 +539,25 @@ spec:
         incidentGvr: { apiVersion: "observability.krateo.io/v1alpha1", resource: "incidents", name: $n, namespace: $ns },
         # Close is offered on every incident that is not Closed yet: on a Resolved one it is the board's "Verified: Close" (the
         # fix was proven, the person closes the loop).
-        canClose: ($exists and $state != "Closed" and $mayPatch),
+        # THE TWO QUESTIONS ARE KEPT APART. canClose / canDiscard / canReanalyze / canRunApply say the action APPLIES in this state (a
+        # closed incident cannot be closed again): when false it is not drawn. Whether the CALLER may do it is patchAccess / deleteAccess /
+        # runAccess below ("yes", "no", "unchecked"): an action that applies but is not permitted is drawn DISABLED, with the reason, never
+        # hidden (an unanswered review counts as not permitted). The reasons carry nothing of the fix beyond what the page shows.
+        canClose: ($exists and $state != "Closed"),
+        patchAccess: access("accessPatch"),
+        deleteAccess: access("accessDelete"),
+        runAccess: access("accessRun"),
         # Delete incident: any incident that exists, except an Open one whose alert still fires. Deleting that one
         # only makes the alert open the next, so the menu does not offer it; Close is the ending for it.
-        canDiscard: ($exists and $mayDelete and (($state == "Open" and ($alert != null and ($alert.status.state // "") == "ALERT")) | not)),
+        canDiscard: ($exists and (($state == "Open" and ($alert != null and ($alert.status.state // "") == "ALERT")) | not)),
         # The header's "Next step" line: which one of the incident-next-step-<key> widgets says what to do in this
         # state ("" for a state with nothing to say).
         nextStepKey: $nextKey,
         # Re-run analysis: an Open or Verifying incident, while no request waits for alert-provider.
-        canReanalyze: ($exists and $mayPatch and ($state == "Open" or $state == "Verifying") and ($reanalysisPending | not) and ($noAnalysis | not)),
+        canReanalyze: ($exists and ($state == "Open" or $state == "Verifying") and ($reanalysisPending | not) and ($noAnalysis | not)),
         canApply: $canApply,
         # Run apply: the same incidents as "I applied it", while no run of this incident is unfinished.
-        canRunApply: ($canRunApply and $mayRun),
+        canRunApply: $canRunApply,
         # Apply: status.howToFix.applyAction, normalized (verb as the HTTP method), for the button that sends it.
         canApplyAction: $canApplyAction,
         # Copy fix: what goes on the clipboard while the fix is still to be applied. The apply script when there is one,
