@@ -563,7 +563,7 @@ spec:
     | [ $src[] | . as $s | range(0; (if $s.failed then 1 else $s.items end)) | {f: {source: $s.key}} ] as $base
     | fx_filters(["source"]) as $flt
     | ($src | map({key: .key, value: .label}) | from_entries) as $names
-    | [ fx_facet($base; $flt; "source"; "Source"; $names) ] as $facets
+    | [ fx_facet($base; $flt; "source"; "Source"; $names; "app.dashboard.filters.chip-source") ] as $facets
     | fx_params(["projects", "source", "state", "view"]) as $params
     | ($flt.source // []) as $picked
     | [ $src[] | . + {inView: (($picked | length) == 0 or (.key as $k | any($picked[]; . == $k)))} ] as $src
