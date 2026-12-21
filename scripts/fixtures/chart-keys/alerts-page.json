@@ -301,7 +301,9 @@
     },
     "Paragraph/alerts-scope": {
       "text": [
+        "app.alerts.scope.all",
         "app.alerts.scope.many",
+        "app.alerts.scope.none",
         "app.alerts.scope.one"
       ]
     },

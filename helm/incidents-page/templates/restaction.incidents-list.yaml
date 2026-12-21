@@ -81,6 +81,15 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: alertsError
+    {{/* WHETHER THE CALLER MAY LIST INCIDENTS IN EVERY NAMESPACE (no namespace in the check: cluster-wide), so the scope line can say "every namespace" instead of counting them.
+         Only an explicit yes counts; a failed or unanswered check leaves the count. */}}
+    - name: listAll
+      continueOnError: true
+      errorKey: listAllError
+      access:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
     {{/* WHERE THE CALLER MAY READ INCIDENTS: the namespaces they may list incidents in. The scope line is drawn from this list, so a page with no incident still says whose
          incidents it shows (or that no namespace has been shared). A failed read leaves the scope to the rows. */}}
     - name: readNamespaces
@@ -376,8 +385,10 @@ spec:
     | {
         {{/* The namespaces the list spans (what the caller may read), and the line the page says about them: one namespace is named, several are counted. A card names its namespace only when the list spans more than one. */}}
         namespaces: ($allRows | map(.namespace) | unique),
-        scope: ((if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+        scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
+                | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
                 | if $failed then { kind: "none" }
+                  elif $all then { kind: "all", namespace: "", count: 0 }
                   elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }
                   elif (($in.readNamespacesError // null) == null) then { kind: "empty", namespace: "", count: 0 }

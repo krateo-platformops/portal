@@ -357,7 +357,9 @@
     },
     "Paragraph/incidents-scope": {
       "text": [
+        "app.incidents.scope.all",
         "app.incidents.scope.many",
+        "app.incidents.scope.none",
         "app.incidents.scope.one"
       ]
     },

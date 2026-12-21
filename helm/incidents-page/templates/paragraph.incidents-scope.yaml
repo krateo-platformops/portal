@@ -17,10 +17,8 @@ spec:
     text: Showing the incidents in the namespaces you can read.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ if (.scope.kind // "") == "empty" then "No namespace has been shared with you." else "Showing the incidents in the namespaces you can read." end }'
   - forPath: textKey
-    expression: '${ { "one": "app.incidents.scope.one", "many": "app.incidents.scope.many" }[.scope.kind // ""] // "" }'
+    expression: '${ { "one": "app.incidents.scope.one", "many": "app.incidents.scope.many", "all": "app.incidents.scope.all", "empty": "app.incidents.scope.none" }[.scope.kind // ""] // "" }'
   - forPath: textParams
     expression: '${ { namespace: (.scope.namespace // ""), count: (.scope.count // 0) } }'
   resourcesRefs:

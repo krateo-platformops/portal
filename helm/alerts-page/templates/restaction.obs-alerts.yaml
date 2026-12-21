@@ -94,6 +94,15 @@ spec:
         resourcesFrom: '["alerts"]'
         namespaceFrom: .metadata.name
       filter: "[ (.createNamespaces.items // [])[] | .metadata.name ]"
+    {{/* WHETHER THE CALLER MAY LIST ALERTS IN EVERY NAMESPACE (no namespace in the check: cluster-wide), so the scope line can say "every namespace" instead of counting them.
+         Only an explicit yes counts; a failed or unanswered check leaves the count. */}}
+    - name: listAll
+      continueOnError: true
+      errorKey: listAllError
+      access:
+        verb: list
+        group: observability.krateo.io
+        resource: alerts
     {{/* WHERE THE CALLER MAY READ ALERTS: the namespaces they may list alerts in. The scope line is drawn from this list, so a page with no alerts still says whose alerts it
          shows (or that no namespace has been shared). A failed read leaves the scope to the rows. */}}
     - name: readNamespaces
@@ -294,8 +303,10 @@ spec:
         namespaces: ($allRows | map(.routeNs) | unique),
         {{/* The scope line says what the caller MAY READ, not what the rows happen to span: the namespaces they may list alerts in (the readNamespaces stage), so an empty
              page can still say "Showing the alerts in tenant-c". "empty" is a read that succeeded and found no namespace. A failed read of that list falls back to the rows' namespaces. */}}
-        scope: ((if (($in.readNamespacesError // null) != null) then ($allRows | map(.routeNs) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+        scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
+                | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.routeNs) | unique) else (($in.readNamespaces // []) | unique) end) as $n
                 | if $failed then { kind: "none" }
+                  elif $all then { kind: "all", namespace: "", count: 0 }
                   elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }
                   elif (($in.readNamespacesError // null) == null) then { kind: "empty", namespace: "", count: 0 }

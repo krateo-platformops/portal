@@ -95,11 +95,12 @@ INCIDENTS = ([incident(f'p{i}', 'probe', 'Open', 72 if i == 4 else 1) for i in r
              incident('q1', 'quiet-logs', 'Closed', 30)])
 
 
-def resolve(extras, alerts=None, incidents=None, create=None, read=None):
+def resolve(extras, alerts=None, incidents=None, create=None, read=None, all_ns=False):
     r = {'alerts': {'items': ALERTS if alerts is None else alerts}}
     # the namespaces the caller may READ alerts in (the readNamespaces stage's raw answer); by default the namespaces the alerts are in
     if read is None:
         read = sorted({(a.get('metadata') or {}).get('namespace') for a in r['alerts']['items'] if (a.get('metadata') or {}).get('namespace')})
+    r['listAll'] = {'allowed': bool(all_ns)}   # may the caller list alerts cluster-wide (the access stage's answer)
     if read != 'ERROR':
         r['readNamespaces'] = {'items': [{'metadata': {'name': n}} for n in read]}
     else:
@@ -539,15 +540,19 @@ def check_maintenance_on_the_alert_page():
 def check_scope_from_the_read_set():
     """The scope line says what the caller MAY READ (the readNamespaces stage), not what the rows span: it is drawn on an empty page too."""
     f = []
-    def scope_of(read, alerts=None):
-        out = resolve({}, [] if alerts is None else alerts, incidents=[], create=[], read=read)
+    def scope_of(read, alerts=None, all_ns=False):
+        out = resolve({}, [] if alerts is None else alerts, incidents=[], create=[], read=read, all_ns=all_ns)
         return out['scope'], w('Paragraph', 'alerts-scope', out), items('Flex', 'page-alerts', out)
     k, p, page = scope_of(['tenant-c'])
     expect(f, 'one readable namespace, no alert: the line names it and is on the page', (k, p['textKey'], p['textParams']['namespace'], 'alerts-scope' in page), ({'kind': 'one', 'namespace': 'tenant-c', 'count': 1}, 'app.alerts.scope.one', 'tenant-c', True))
+    k, p, page = scope_of(['a', 'b', 'c'], all_ns=True)
+    expect(f, 'may list alerts cluster-wide: "every namespace", no count', (k, p['textKey'], 'alerts-scope' in page), ({'kind': 'all', 'namespace': '', 'count': 0}, 'app.alerts.scope.all', True))
     k, p, page = scope_of(['a', 'b', 'c'])
     expect(f, 'three readable namespaces, no alert: the count', (k, p['textKey'], p['textParams']['count'], 'alerts-scope' in page), ({'kind': 'many', 'namespace': '', 'count': 3}, 'app.alerts.scope.many', 3, True))
     k, p, page = scope_of([])
-    expect(f, 'no readable namespace: the honest line (no catalog key yet: the literal)', (k['kind'], p['text'], p['textKey'], 'alerts-scope' in page), ('empty', 'No namespace has been shared with you.', '', True))
+    expect(f, 'no readable namespace: the honest line, keyed', (k['kind'], p['textKey'], 'alerts-scope' in page), ('empty', 'app.alerts.scope.none', True))
+    k, p, page = scope_of('ERROR', alerts=ALERTS, all_ns=True)
+    expect(f, 'the read set unreadable but the cluster-wide yes stands: every namespace', k['kind'], 'all')
     k, p, page = scope_of('ERROR', alerts=ALERTS)
     expect(f, 'the read set unreadable: the scope falls back to the rows', (k['kind'], k['count']), ('one', 1))
     k, p, page = scope_of('ERROR')
