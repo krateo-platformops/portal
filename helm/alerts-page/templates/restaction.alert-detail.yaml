@@ -56,37 +56,34 @@ spec:
          same alert:
            mayUpdate  Edit, Pause, Resume   PATCH  alerts/<name> in the alert's namespace
            mayDelete  Delete                DELETE alerts/<name> in the alert's namespace
-         A control is disabled only on an explicit NO (evaluated and not allowed); a probe that was skipped
+         A control is disabled only on an explicit NO (the review answered and did not allow); a probe that was skipped
          or failed leaves it enabled, and the apiserver still refuses a write the caller may not make: a
-         failed probe must not lock an admin out. Gated on the route like `alert`: no name, no probe. */}}
+         failed probe must not lock an admin out. Both are `access` stages (snowplow 1.12.92: answered from the caller's own RBAC, no
+         POST), so this RESTAction stays stored and pushed and the page refreshes live. Gated on the route like `alert`: no name, no probe. */}}
     - name: mayUpdate
       dependsOn:
         name: ""
         iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayUpdateError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayUpdate.status.allowed == true), evaluated: ((.mayUpdate.status // null) != null)}
+      access:
+        verb: patch
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: mayDelete
       dependsOn:
         name: ""
         iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayDeleteError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "observability.krateo.io", resource: "alerts", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
+      access:
+        verb: delete
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
+        name: ${ .name }
     {{/* TENANT MODE: whether the caller may CREATE alerts in this alert's namespace (an `access` stage: the caller's own RBAC).
          It decides how much of the rule the page draws. `spec.where` and `spec.value` are the telemetry query alert-provider runs; to
          a caller who may not create alerts the page shows the rule in words (threshold, interval) and not the query, and no console
@@ -159,7 +156,7 @@ spec:
     {{- include "alerts.signalDefs" . | nindent 4 }}
     {{- include "portal.compositionLinkDefs" . | nindent 4 }}
     # A control is disabled only on an explicit no: the probe was evaluated and did not allow (see the stages above).
-    def may($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
+    def may($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | if $r == null then true else ($r.allowed == true) end;
     # The inverse of may(): true only on an explicit yes (tenant mode, see the mayCreate stage).
     def creator($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (.allowed == true);
     ({{ .Values.observabilityConsoleUrl | default "" | quote }} | rtrimstr("/")) as $console
