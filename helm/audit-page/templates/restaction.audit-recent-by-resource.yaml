@@ -21,8 +21,16 @@
                    invalid    true when `resources` is not accepted; no read was made
                    total      how many records match in the whole window (not limited), for "See all N"
                    rows       [{tsMs, scope, user, action, method, resource, kind, group, name, namespace,
-                              outcome, code, server, matched, verb, target, at}], newest first, at most `limit`;
-                              the Dashboard's row shape, `verb`/`target`/`at` named with the /audit formats
+                              outcome, code, server, matched, verb, target, at, userLabel, userLabelKey,
+                              userLabelParams}], newest first, at most `limit`; the Dashboard's row shape,
+                              `verb`/`target`/`at` named with the /audit formats.
+                              `user` is the record's own user.name, unchanged: the value the /audit filters take
+                              (a route). A consumer SHOWS `userLabel` instead: the text a person reads (a user
+                              the privileged-access proxy recorded, `krateo:pam:user:ana`, reads "ana (privileged
+                              access)", and a plain `ana` reads "ana"), beside `userLabelKey` (the catalog
+                              message, "" for a plain user) and `userLabelParams` (its values). Use `user` for
+                              routes only: showing it would make the two read the same once the prefix is dropped,
+                              or show the prefix itself.
                    resources  the accepted plurals ([] when invalid)
                    limit      the clamped limit
                    auditHref  "/audit?range=7d". THE /audit PAGE HAS NO RESOURCE FILTER (its params are range,
@@ -79,7 +87,7 @@ spec:
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
             matched: (.matched | num) }
-        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc) } ] as $rows
+        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc), userLabel: (.user | auditUserText), userLabelKey: (.user | auditUserKey), userLabelParams: (.user | auditUserParams) } ] as $rows
     | { scope: (if ($granted | not) then "none" elif $a.all then "all" else "namespaces" end),
         failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
         invalid: ($ri.valid | not),

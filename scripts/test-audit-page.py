@@ -2167,6 +2167,7 @@ def user_places(c, ch):
         x = cells(r)
         k = x['user'].get('stringValueKey') or ''
         pr = x['user'].get('stringValueParams') or {}
+        got.setdefault('csv', {})[x['userFull']['stringValue']] = x['user']['stringValue']
         got['cell'][x['userFull']['stringValue']] = (shown(x['user']['stringValue'], k, pr), k, pr)
         fact = next(f for f in drawer(c, {e: cells(r)[v]['stringValue'] for e, v in od.items()}, ADMIN)['facts'] if f['labelKey'] == 'app.audit.table.column-user')
         got['drawer'][x['userFull']['stringValue']] = (shown(fact['value'], fact.get('valueKey') or '', fact.get('valueParams')), fact.get('valueKey') or '', fact.get('valueParams') or {})
@@ -2185,6 +2186,9 @@ def user_identity_problems(c):
     ])
     p = []
     got = user_places(c, ch)
+    # The CSV export reads each column's cell as `.stringValue` (the Table's EXPORT_PATH), never its key: so the User column holds the English label.
+    csv = got.pop('csv')
+    expect(p, 'csv: the User column holds the English label, and the two identities differ', csv, USER_EN)
     for place, by in got.items():
         expect(p, f'{place}: both identities are there', sorted(by), sorted(USER_EN))
         for value, (text, key, params) in by.items():
@@ -2502,6 +2506,34 @@ def recent_by_resource(c, extras, caller=ADMIN, broken=False):
     return [r for r in reqs if r[0] == 'recent'], out, ch
 
 
+def check_recent_user_labels(c):
+    """audit-recent-by-resource keeps `user` (a route) and adds the label a person reads, beside it."""
+    p = []
+    want = [(PAM_USER, 'ana (privileged access)', USER_KEY, {'name': 'ana'}), ('ana', 'ana', '', {})]
+    ra = c.get('RESTAction', 'audit-recent-by-resource')
+
+    def rows():
+        ch = FakeClickHouse(rows=[rec(0, 'team-a', PAM_USER, 'POST', 'rolebindings', 'b1', 'success', 201, group='rbac.authorization.k8s.io'),
+                                  rec(60 * 1000, 'team-a', 'ana', 'POST', 'rolebindings', 'b2', 'success', 201, group='rbac.authorization.k8s.io')])
+        responses = dict(APISERVER)
+        responses['recent'] = ch
+        out = resolve(ra, {'resources': 'rolebindings'}, responses, ADMIN)[2]
+        return [(r['user'], r['userLabel'], r['userLabelKey'], r['userLabelParams']) for r in out['rows']]
+    expect(p, 'user is the record\'s own; the label, key and params ride beside it', rows(), want)
+    swaps = (('def auditUserPam: type == "string" and startswith("krateo:pam:user:");', 'def auditUserPam: false;'),
+             ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end;', 'def auditUserText: auditUserName;'))
+    text = ra['spec']['filter']
+    for was, now in swaps:
+        assert was in ra['spec']['filter'], 'the shared define is not in the rendered RESTAction'
+        ra['spec']['filter'] = ra['spec']['filter'].replace(was, now)
+    try:
+        if rows() == want:
+            p.append('control: the label removed, and the check still passes')
+    finally:
+        ra['spec']['filter'] = text
+    return p
+
+
 def check_recent_by_resource(c):
     p = []
     two = {'resources': 'rolebindings,clusterroles', 'limit': '3'}
@@ -2515,7 +2547,8 @@ def check_recent_by_resource(c):
     expect(p, 'two plurals: states', (out['scope'], out['failed'], out['invalid'], out['resources'], out['limit'], out['auditHref']),
            ('all', False, False, ['rolebindings', 'clusterroles'], 3, '/audit?range=7d'))
     expect(p, 'a row has the Dashboard shape', sorted(out['rows'][0]), sorted(
-        ['tsMs', 'scope', 'user', 'action', 'method', 'resource', 'kind', 'group', 'name', 'namespace', 'outcome', 'code', 'server', 'matched', 'verb', 'target', 'at']))
+        ['tsMs', 'scope', 'user', 'action', 'method', 'resource', 'kind', 'group', 'name', 'namespace', 'outcome', 'code', 'server', 'matched', 'verb', 'target', 'at',
+         'userLabel', 'userLabelKey', 'userLabelParams']))
     expect(p, 'a row reads as on /audit', (out['rows'][0]['verb'], out['rows'][0]['target']), ('Create', 'rolebindings · rbac.authorization.k8s.io'))
     # A member sees their namespace's rows only: the access predicate is the page's.
     reqs, out, _ = recent_by_resource(c, {'resources': 'rolebindings,clusterroles', 'limit': '20'}, TEAM_A)
@@ -2613,6 +2646,7 @@ def main():
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),
         ('A4 search is a bound parameter: injections find nothing and break nothing', lambda: check_search_injection(c)),
+        ('audit-recent-by-resource: `user` unchanged, the label beside it, a control that removes it', lambda: check_recent_user_labels(c)),
         ('audit-recent-by-resource: a plural filter, strict input, the limit clamped, the not-shared and failed states', lambda: check_recent_by_resource(c)),
     ]
     if crds_dir:

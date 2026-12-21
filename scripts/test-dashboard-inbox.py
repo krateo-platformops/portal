@@ -1177,11 +1177,35 @@ def _():
     check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in side][1:2], ['dashboard-recent'])
 
 
+@case('Recent changes: a user the privileged-access proxy recorded reads differently from a plain user of the same name')
+def _():
+    data = ch_rows(2, 2)
+    data['data'][0].update({'usr': 'krateo:pam:user:ana', 'name': 'a1'})
+    data['data'][1].update({'usr': 'ana', 'name': 'a2'})
+    want = [('krateo:pam:user:ana', 'ana (privileged access)', 'app.audit.user.privileged-access', {'name': 'ana'}), ('ana', 'ana', '', {})]
+    dict_ = {'namespaces': [], 'allNamespaces': True, 'recent': data}
+
+    def rows(program=None):
+        spec = named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']
+        out = jq(program or spec['filter'], dict_)
+        return [(r['user'], r['userLabel'], r['userLabelKey'], r['userLabelParams']) for r in out['rows']]
+    check('`user` stays the record\'s own value (a route), and the label, key and params ride beside it', rows(), want)
+    check('the two never read the same', len({r[1] for r in rows()}), 2)
+    # The control: the label taken out (the old behaviour), and the check must see it.
+    prog = named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['filter']
+    for was, now in (('def auditUserPam: type == "string" and startswith("krateo:pam:user:");', 'def auditUserPam: false;'),
+                     ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end;', 'def auditUserText: auditUserName;')):
+        check('control: the shared define is in the RESTAction', was in prog, True)
+        prog = prog.replace(was, now)
+    check('control: with the label removed the two read the same, and the check fails', rows(prog) == want, False)
+
+
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
 # The SQL, written out independently of _audit.tpl's defines (test-audit-page.py's POP and DRY).
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', "
+       "'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
           "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
@@ -1192,7 +1216,8 @@ SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope
 
 
 # Only writes that happened, and not Agentiko's own AuditRecord of a write (live check, 2026-11-14).
-SUCCESS = " AND LogAttributes['outcome'] = 'success'"
+OUTCOME = "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome'])"      # audit-page's audit.attr.outcome: pam writes only the new key
+SUCCESS = f" AND {OUTCOME} = 'success'"
 NOT_AUDIT = (" AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io'"
              " AND LogAttributes['k8s.resource.resource'] = 'auditrecords')")
 # Nor an access review, which asks a question and stores nothing (portal UX review, 2026-11-21: most of a
@@ -1206,8 +1231,8 @@ NOT_READS = " AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')"
 @case('Recent changes: the request snowplow dials')
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
-    # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
-    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
+    # The offboarding, access-review, authn and privileged-access trails are on /audit, not in this strip of the latest changes (the population holds them; this list takes them out).
+    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:

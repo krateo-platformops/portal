@@ -381,7 +381,8 @@
       "app.audit.table.outcome-success",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-none",
+      "app.audit.user.privileged-access"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
