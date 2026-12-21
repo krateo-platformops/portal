@@ -1025,7 +1025,7 @@ def check_request_page(chart):
     expect(f, 'reply: name and reference carry nothing of the person (no username, no digest): only the request, its number and the millisecond',
            (bool(re.fullmatch(r'zr-p-reply-\d{13}', fb['metadata']['name'])), bool(re.fullmatch(r'rp-4821-\d{13}', fb['spec']['reference']))), (True, True))
     expect(f, 'reply: no identityContext (nothing of the person is read)', rf.get('identityContext'), None)
-    expect(f, 'reply: a 12-row textarea (the drawer is viewport-high; rows is the Form\'s only height knob, max 50)', rf['widgetData']['textareas'], [{'name': 'body', 'rows': 12}])
+    expect(f, 'reply: a textarea that fills the drawer (fill, frontend 1.8.230) with 12 rows as the floor', rf['widgetData']['textareas'], [{'name': 'body', 'rows': 12, 'fill': True}])
     _act = rf['widgetData']['actions']['rest'][0]
     _cf = _act['confirmation']
     expect(f, 'reply: a worded write confirmation, its OK label the drawer button\'s own key', (_cf['title'], _cf['titleKey'], _cf['message'], _cf['messageKey'], _cf['okLabel'], _cf['okLabelKey'], rf['widgetData']['buttonConfig']['primary']['labelKey'] == _cf['okLabelKey'] and rf['widgetData']['buttonConfig']['primary']['label'] == _cf['okLabel']),
