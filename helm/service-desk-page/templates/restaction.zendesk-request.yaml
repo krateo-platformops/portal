@@ -127,14 +127,14 @@ spec:
     | ((.request // null) | if type == "array" then (.[0] // null) else . end
        | if type == "object" and ((.metadata.name // "") == $n) and $n != "" then . else null end) as $o
     | ($o != null) as $found
-    # THE REQUEST IS READ BY NAME, so its 404 is ambiguous: the kind is not served, or this request is gone. Only the apiserver's wording tells them apart here
-    # ("could not find the requested resource" for an unknown kind of a served group, `... "name" not found` for a missing object). An unknown GROUP answers
-    # "404 page not found", which says neither, and no other stage settles it (a list answering 404 proves its own kind is missing, not this one, and an older
-    # provider installs the request kind alone), so that case still reads as a deleted request.
+    # THE REQUEST IS READ BY NAME, so its 404 carries no proof by its code: the kind is not served, or this request is gone. The apiserver words them
+    # differently, and that is all there is to read (kube-apiserver, live): a resource it does not serve answers `404 page not found` (text/plain, not a Status;
+    # "the server could not find the requested resource" for an unknown kind of some served groups), a served resource's missing object answers a NotFound Status
+    # (`zendeskrequests... "x" not found`). So "page not found" is the not-served wording here, and the object's own "not found" is not.
     # Not served (the resource is unknown to the apiserver) and not there (this request is) are
     # both 404s. The apiserver words them differently, and the remedies differ: install the
     # provider, or the request was deleted.
-    | (($found | not) and ($err | test("could not find the requested resource|no matches for"; "i"))) as $absent
+    | (($found | not) and ($err | test("could not find the requested resource|no matches for|page not found"; "i"))) as $absent
     | (($found | not) and ($absent | not) and (($codes | index(404)) != null or ($err | test("not found"; "i")))) as $missing
     | (($found | not) and (($codes | index(403)) != null or ($err | test("403|forbidden"; "i")))) as $denied
     | (if $found then ($o | requestView) else null end) as $v

@@ -1117,6 +1117,26 @@ def check_request_page(chart):
         root = widget(chart, 'Flex', 'page-request-detail', d, ex, f'detail root ({label})')
         expect(f, f'{label}: one sentence', ids(root['items']), ['request-detail-header', 'request-detail-unavailable'])
         expect(f, f'{label}: title', widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['title'], title)
+    # What kube-apiserver really answers (snowplow's own unserved-API test server): a resource it does not serve is `404 page not found` in text/plain, with no
+    # Status; a served resource's missing object is a NotFound Status. Read by name, the words are the only thing that tells them apart.
+    PAGE = status(404, 'NotFound', '404 page not found')
+    GONE = status(404, 'NotFound', 'zendeskrequests.zendesk.ogen.krateo.io "zr-a" not found')
+    for label, err, title in [('not served: 404 page not found, as the Status snowplow stores', PAGE, 'Zendesk requests aren’t served on this cluster'),
+                              ('not served: 404 page not found, as text', '404 page not found', 'Zendesk requests aren’t served on this cluster'),
+                              ('deleted: the NotFound Status of a served kind', GONE, 'This request isn’t here')]:
+        d, ex, _ = detail(chart, err=err)
+        expect(f, f'{label}: one sentence', widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['title'], title)
+    # The control: with the old wording test, an installation without the provider tells people their request was deleted.
+    ra = chart.get('RESTAction', 'zendesk-request')
+    kept = ra['spec']['filter']
+    assert '|page not found"; "i"))) as $absent' in kept, 'the page-not-found wording is not in the rendered $absent'
+    ra['spec']['filter'] = kept.replace('|page not found"; "i"))) as $absent', '"; "i"))) as $absent')
+    try:
+        d, ex, _ = detail(chart, err=PAGE)
+        expect(f, 'control: with the old $absent wording, a kind that is not served reads as a deleted request (the defect)',
+               widget(chart, 'Result', 'request-detail-unavailable', d, ex, 'detail unavailable (control)')['title'], 'This request isn’t here')
+    finally:
+        ra['spec']['filter'] = kept
     return f
 
 
