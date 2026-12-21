@@ -31,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+import _chart_values
 import tempfile
 
 import yaml
@@ -86,7 +87,7 @@ def copy_chart(tmp):
 
 
 def render(chart, *sets):
-    args = ['helm', 'template', 'r', chart, '-n', 'krateo-system']
+    args = ['helm', 'template', 'r', chart, '-n', 'krateo-system'] + _chart_values.ci_values_args(chart)
     for s in sets:
         args += ['--set', s]
     proc = subprocess.run(args, capture_output=True, text=True, check=False)

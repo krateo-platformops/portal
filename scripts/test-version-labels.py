@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import _chart_values
 import tempfile
 
 import yaml
@@ -35,7 +36,7 @@ def render(root, chart):
             text = handle.read().replace('CHART_VERSION', '0.0.0').replace('APP_VERSION', '0.0.0')
         with open(meta, 'w', encoding='utf-8') as handle:
             handle.write(text)
-        proc = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True, check=False)
+        proc = subprocess.run(['helm', 'template', 't', copy] + _chart_values.ci_values_args(copy), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise SystemExit(f'helm template {chart} failed: {proc.stderr.strip()[:400]}')
     return proc.stdout
