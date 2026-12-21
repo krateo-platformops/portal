@@ -1,0 +1,25 @@
+{{/* One banner for what is true of the whole list: this person may look at groups, not change them. Said once
+     here, so no row repeats it. It is the service's answer (`can.change` false), never a guess from a group
+     name. The missing second factor is NOT in it: the service refuses that at the change, not at the read. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-read-only
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: You can look at groups, not change them
+    titleKey: app.groups.read-only.title
+    description: Changing groups needs a platform administrator.
+    descriptionKey: app.groups.read-only.body
+    type: info
+    showIcon: true
+  resourcesRefs:
+    items: []

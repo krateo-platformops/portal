@@ -1,0 +1,41 @@
+{{/* What /groups says IN PLACE OF the table when the read did not work. An error is not an empty list, so it
+     never looks like one:
+       not-configured  no sign-in system answers for groups (the service's 501, or no endpoint set up).
+                       Calm, `info`: "Groups are managed elsewhere". Not an error.
+       denied          a 401 or 403 on the read: the person may not look at groups.
+       failed          anything else, said by class, and never described as either of the two above.
+     The words are groups-list's `unavailable`, so the page root and this widget read one decision. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: Groups could not be read
+    subTitle: ""
+  widgetDataTemplate:
+    - forPath: status
+      expression: '${ .unavailable.status // "warning" }'
+    - forPath: title
+      expression: '${ { "not-configured": "Groups are managed elsewhere", "denied": "Groups can’t be shown to you", "failed": "Groups could not be read" }[.unavailable.kind // ""] // "Groups could not be read" }'
+    - forPath: titleKey
+      expression: >-
+        ${ { "not-configured": "app.groups.unavailable-not-configured.title", "denied": "app.groups.unavailable-denied.title",
+             "failed": "app.groups.unavailable-failed.title" }[.unavailable.kind // ""] // "" }
+    - forPath: subTitleKey
+      expression: >-
+        ${ { "not-configured": "app.groups.unavailable-not-configured.body", "denied": "app.groups.unavailable-denied.body",
+             "failed": "app.groups.unavailable-failed.body" }[.unavailable.kind // ""] // "" }
+    - forPath: subTitleParams
+      expression: '${ { cause: (.unavailableCause // "") } }'
+  resourcesRefs:
+    items: []

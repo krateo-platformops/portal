@@ -1,0 +1,24 @@
+{{/* Said when the service has more groups than one page holds: the table is then the first page, and the
+     page says so instead of looking complete. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-first-page
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Only the first groups are listed
+    titleKey: app.groups.first-page.title
+    description: There are more groups than fit on this page.
+    descriptionKey: app.groups.first-page.body
+    type: info
+    showIcon: true
+  resourcesRefs:
+    items: []

@@ -1,0 +1,48 @@
+{{/* The groups, one row each, in the service's order (a parent directly before what is inside it), so the
+     name is indented by depth as it comes. The name is the REAL name, exactly as a role binding writes it.
+     Clicking anywhere on a row opens the group, by its id (opaque, never built from the name).
+
+     PEOPLE is the service's count, or a faint dash when it could not be counted in time: a missing number
+     is never drawn as 0. ROLE BINDINGS is the number of bindings that name the group. NOTE says why a group
+     can't be changed when the service says so (protected, set in settings); it is an explanation, and no
+     button is drawn from it. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    rowNavigateTo: /groups/{id}
+    pagination:
+      defaultPageSize: 50
+    columns:
+    - valueKey: name
+      title: Group
+      titleKey: app.groups.table.column-group
+    - valueKey: people
+      title: People
+      titleKey: app.groups.table.column-people
+    - valueKey: bindings
+      title: Role bindings
+      titleKey: app.groups.table.column-bindings
+    - valueKey: note
+      title: Note
+      titleKey: app.groups.table.column-note
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:((("\u00a0\u00a0\u00a0" * (.depth // 0)) + (.name // "")))}, (if (.people // "") != "" then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:.people} else {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"bindings",kind:"jsonSchemaType",type:"string",stringValue:((.bindings // 0) | tostring)}, (if (.note // "") == "protected" then {valueKey:"note",kind:"tag",stringValue:"Protected",stringValueKey:"app.groups.note.protected",color:"gray"} elif (.note // "") == "settings" then {valueKey:"note",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"note",kind:"jsonSchemaType",type:"string",stringValue:"",color:"faint"} end), {valueKey:"id",kind:"jsonSchemaType",type:"string",stringValue:(.id // "")} ] ] }'
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items: []

@@ -1,0 +1,88 @@
+{{/* Page root for /groups: the header, then (when the read worked) one banner for what is true of the whole
+     list, then the table of groups; or one sentence in place of all of it when nothing could be read.
+
+       not configured → header, result.groups-unavailable ("managed elsewhere", calm, not an error)
+       read failed    → header, result.groups-unavailable (denied or failed, said by class)
+       otherwise      → header, [read-only banner], [first-page banner], the table
+
+     IT READS groups-list, with the same identity as every widget below, so none can disagree about what the
+     person may do. groups-list forwards the person's own token (exportJwt), so snowplow never stores it:
+     nothing here is cached and a change just made shows at once.
+
+     THE NAV ANNOTATIONS ARE HALF THE RBAC STORY: the portal lists the page roots of the namespaces where the
+     CALLER may `list` them (rbac.page-readers.yaml). What a person may do to a group is the service's answer
+     (`can`, `allows`), never this chart's.
+
+     allowedResources lists the child PLURALS: adding a widget below means adding its plural here. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-groups
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-group": "Administration"
+    "krateo.io/nav-group-key": "app.portal.nav-group.administration"
+    "krateo.io/nav-icon": "fa-users"
+    "krateo.io/nav-label": "Groups"
+    "krateo.io/nav-label-key": "app.groups.header.title"
+    "krateo.io/nav-order": "34"
+    "krateo.io/nav-path": "/groups"
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - alerts
+    - tables
+    - results
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: groups-header
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "groups-header" } ]
+        + (if (.failed // false) then [ { resourceRefId: "groups-unavailable" } ]
+           else
+             (if (.readOnly // false) then [ { resourceRefId: "groups-read-only" } ] else [] end)
+             + (if (.more // false) then [ { resourceRefId: "groups-first-page" } ] else [] end)
+             + [ { resourceRefId: "groups-table" } ]
+           end) }
+  resourcesRefs:
+    items:
+    - id: groups-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: groups-read-only
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-read-only
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: groups-first-page
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-first-page
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: groups-table
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-table
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: groups-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET

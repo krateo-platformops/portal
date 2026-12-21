@@ -1,0 +1,25 @@
+apiVersion: v2
+name: groups-page
+description: The Krateo Composable Portal /groups pages, which list and change the groups of the platform's sign-in system, as their own chart in their own namespace
+type: application
+version: CHART_VERSION
+appVersion: CHART_VERSION
+home: https://krateo.io
+icon: https://raw.githubusercontent.com/krateo-platformops/.github/main/brand/logo.svg
+keywords:
+  - krateo
+  - platformops
+  - portal
+  - pages
+  - groups
+sources:
+  - https://github.com/krateo-platformops/portal
+annotations:
+  krateo.io/category: application
+  krateo.io/maturity: alpha
+  krateoSupportedVersion: ">= 2.5.1"
+  # The access stage (spec.api[].access, snowplow 1.12.92) answers "may this person change groups?" from the caller's own RBAC; a RESTAction CRD older than that
+  # prunes the field when the RESTAction is applied, and the actions then stay off.
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "groups-list declares an access stage (spec.api[].access, snowplow 1.12.92) for the may-change check; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so every action stays off"

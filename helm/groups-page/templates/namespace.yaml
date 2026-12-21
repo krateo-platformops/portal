@@ -1,0 +1,10 @@
+{{/* ONE namespace, for the pages. It is the RBAC boundary for who sees /groups at all: see
+     rbac.page-readers.yaml. No group lives here: the groups are the sign-in system's own, read and
+     changed through its service. The namespace holds only the page's widgets and RESTActions, so it
+     needs no `keep`: removing the chart removes only them. */}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.namespace }}
+  labels:
+    "krateo.io/page-namespace": "true"

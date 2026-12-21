@@ -1,0 +1,21 @@
+# @schema
+# description: The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary for the PAGES: a group with no RoleBinding here cannot `list` the page roots, so the portal's sidebar never shows "Groups" to them and a deep link 403s. It holds no group: the groups are the sign-in system's own. Changing it after install orphans the previous namespace's objects, which Helm will not prune because it no longer renders them.
+# type: string
+# default: "krateo-groups"
+# @schema
+namespace: krateo-groups
+
+# @schema
+# description: Groups granted read of these pages. A group listed here sees /groups in the sidebar and can open the list and a group's page. It does NOT decide who may look at or change groups: the service answers that per person, from ordinary Kubernetes RBAC. A group missing from here sees no page at all, whatever it may read. No schema default: the installer applies schema defaults, crdgen copies them into the composition CRD, and the apiserver then materializes them into every CR, so a default here silently beats a group set through componentValues. The chart default lives in values.yaml instead.
+# type: array
+# @schema
+readerGroups:
+  - admins
+
+# @schema
+# description: Where the pages read the groups service from: the Endpoint object the RESTActions call (with the person's token forwarded). Empty means no service is set up, and the pages say that groups are managed elsewhere instead of failing. The service's path prefix is /identity/v1/groups on both sides and is not a value.
+# type: object
+# @schema
+service:
+  endpointName: ""
+  endpointNamespace: ""
