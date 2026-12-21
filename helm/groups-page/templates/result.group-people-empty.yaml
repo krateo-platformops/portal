@@ -1,0 +1,23 @@
+{{/* The group has no one in it yet. A sentence, not an empty table. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: No one is in this group yet
+    titleKey: app.groups.group-people.empty-title
+    subTitle: People you add will appear here.
+    subTitleKey: app.groups.group-people.empty-body
+  resourcesRefs:
+    items: []

@@ -1,0 +1,40 @@
+{{/* The people, one row each: who (the display name, or the username when there is none), the username, and
+     what happens at their next sign-in when a rule decides it ("A rule decides"), a faint dash otherwise.
+     A membership the installation's settings put back (`removable` false) says so in the same column. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    pagination:
+      defaultPageSize: 20
+    columns:
+    - valueKey: person
+      title: Person
+      titleKey: app.groups.group-people.column-person
+    - valueKey: username
+      title: Username
+      titleKey: app.groups.group-people.column-username
+    - valueKey: signin
+      title: At next sign-in
+      titleKey: app.groups.group-people.column-signin
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.people // [])[] | [ {valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else .username end)}, {valueKey:"username",kind:"jsonSchemaType",type:"string",stringValue:.username}, (if .ruleDecides then {valueKey:"signin",kind:"tag",stringValue:"A rule decides",stringValueKey:"app.groups.group-people.rule-decides",color:"blue"} elif (.removable | not) then {valueKey:"signin",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end) ] ] }'
+  resourcesRefs:
+    items: []

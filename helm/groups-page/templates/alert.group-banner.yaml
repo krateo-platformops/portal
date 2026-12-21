@@ -1,0 +1,35 @@
+{{/* ONE banner for what is true of the whole group, so no row repeats it. The reasons are exclusive and in this
+     order: a protected group, a group set in the installation's settings, then a read-only view. The words come
+     from the service's answer (`protected`, `fromInstallation`, `can.change`), never from the group's name. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-banner
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: This group can’t be changed
+    description: Changing it needs a platform administrator.
+    type: info
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: titleKey
+      expression: >-
+        ${ if (.group.note // "") == "protected" then "app.groups.group-banner-protected.title"
+           elif (.group.note // "") == "settings" then "app.groups.group-banner-settings.title"
+           else "app.groups.group-banner-read-only.title" end }
+    - forPath: descriptionKey
+      expression: >-
+        ${ if (.group.note // "") == "protected" then "app.groups.group-banner-protected.body"
+           elif (.group.note // "") == "settings" then "app.groups.group-banner-settings.body"
+           else "app.groups.group-banner-read-only.body" end }
+  resourcesRefs:
+    items: []

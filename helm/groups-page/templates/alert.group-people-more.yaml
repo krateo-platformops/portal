@@ -1,0 +1,28 @@
+{{/* Said when the group has more people than the first page holds, so the list is never taken for the whole. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Only the first people are listed
+    titleKey: app.groups.group-people.more-title
+    description: This group has more people than fit here.
+    type: info
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: descriptionKey
+      expression: '${ if (.group.people // "") != "" then "app.groups.group-people.more-body-count" else "app.groups.group-people.more-body" end }'
+    - forPath: descriptionParams
+      expression: '${ { count: (.group.people // "") } }'
+  resourcesRefs:
+    items: []

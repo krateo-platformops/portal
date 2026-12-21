@@ -23,3 +23,10 @@ annotations:
   krateo.io/requires-snowplow: ">= 1.12.92"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-snowplow-crd-reason: "groups-list declares an access stage (spec.api[].access, snowplow 1.12.92) for the may-change check; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so every action stays off"
+  # Button disabledReason / disabledReasonKey (FE-S2) and the `*Key` siblings are in no published frontend-crds before 1.8.218.
+  krateo.io/requires-frontend-crd: ">= 1.8.218"
+  # PROVISIONAL FLOOR: the app.groups.* catalog entries the `*Key` siblings name are not in a released frontend yet (the keys and their English and
+  # Italian text are handed to the frontend with this change). Raise this to the first frontend that carries them; a frontend without them shows the
+  # English literal beside each key.
+  krateo.io/requires-frontend: ">= 1.8.218"
+  krateo.io/requires-frontend-reason: "the pages name their text by catalog key (app.groups.*) and draw their disabled actions with a reason (Button disabledReason, FE-S2)"

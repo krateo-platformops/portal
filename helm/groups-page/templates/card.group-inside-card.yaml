@@ -1,0 +1,32 @@
+{{/* The groups directly inside this one; a row opens it. Drawn only when there are any. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-inside-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Groups inside
+    titleKey: app.groups.group-inside.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    items:
+    - resourceRefId: group-inside
+  resourcesRefs:
+    items:
+    - id: group-inside
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-inside
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

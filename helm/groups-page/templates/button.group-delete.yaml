@@ -1,0 +1,45 @@
+{{/* "Delete this group". Drawn disabled, with the reason, unless the service says this person may change groups
+     and that this group can be deleted (`allows` has delete). The reason is the one that is true, most
+     specific first; it is an explanation, and the click is never what decides: the service refuses a delete
+     that should not happen, and the page says its refusal. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-delete
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Delete this group
+    labelKey: app.groups.group-delete.label
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    clickActionId: delete
+    disabled: true
+    disabledReason: This can’t be changed from here.
+    disabledReasonKey: app.groups.create.disabled-not-yet
+    actions:
+      navigate:
+        - id: delete
+          type: navigate
+          path: /groups
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ true }'
+    - forPath: disabledReasonKey
+      expression: >-
+        ${ if (.group.note // "") == "protected" then "app.groups.group-delete.disabled-protected"
+           elif (.group.note // "") == "settings" then "app.groups.group-delete.disabled-settings"
+           elif (.readOnly // false) then "app.groups.create.disabled-read-only"
+           else "app.groups.create.disabled-not-yet" end }
+  resourcesRefs:
+    items: []

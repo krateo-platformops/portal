@@ -1,0 +1,36 @@
+{{/* What /groups/{id} says IN PLACE OF the group when it could not be read: the group no longer exists, no
+     sign-in system is set up (managed elsewhere), the person may not look, or the read failed. Same classes
+     as result.groups-unavailable, plus `missing`. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: This group could not be read
+    subTitle: ""
+  widgetDataTemplate:
+    - forPath: status
+      expression: '${ .unavailable.status // "warning" }'
+    - forPath: titleKey
+      expression: >-
+        ${ { "not-configured": "app.groups.unavailable-not-configured.title", "missing": "app.groups.group-unavailable-missing.title",
+             "denied": "app.groups.unavailable-denied.title", "failed": "app.groups.group-unavailable-failed.title" }[.unavailable.kind // ""] // "" }
+    - forPath: subTitleKey
+      expression: >-
+        ${ { "not-configured": "app.groups.unavailable-not-configured.body", "missing": "app.groups.group-unavailable-missing.body",
+             "denied": "app.groups.unavailable-denied.body", "failed": "app.groups.unavailable-failed.body" }[.unavailable.kind // ""] // "" }
+    - forPath: subTitleParams
+      expression: '${ { cause: (.unavailableCause // "") } }'
+  resourcesRefs:
+    items: []

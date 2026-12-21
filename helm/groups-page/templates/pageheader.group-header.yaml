@@ -1,0 +1,43 @@
+{{/* The group's header: its real name as the title (exactly as a role binding writes it, so a person can match
+     them), a back button, and the one destructive action, "Delete this group", ALWAYS THERE: disabled with its
+     reason when the group can't be deleted or this person may not, never removed. Delete itself is built with
+     the write actions; until the frontend can send a change to a service with the person's token
+     (actions.service[]) the button stays disabled. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Group
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: group-back
+    - resourceRefId: group-delete
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ if (.group.name // "") != "" then .group.name else "Group" end }'
+  resourcesRefs:
+    items:
+    - id: group-back
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-back
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: group-delete
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-delete
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

@@ -1,0 +1,30 @@
+{{/* One row per group directly inside this one, opening it. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-inside
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: true
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{primary}'
+      subPrimaryText: '{secondary}'
+      navigateTo: '{href}'
+      ellipsis: true
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.inside // [])[] | { primary: .name, secondary: "", href: ("/groups/" + .id) } ] }'
+  resourcesRefs:
+    items: []

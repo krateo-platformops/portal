@@ -1,0 +1,23 @@
+{{/* Back to the list of groups. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: All groups
+    labelKey: app.groups.group-header.back
+    icon: fa-arrow-left
+    type: default
+    size: middle
+    clickActionId: back
+    actions:
+      navigate:
+        - id: back
+          type: navigate
+          path: /groups
+  resourcesRefs:
+    items: []

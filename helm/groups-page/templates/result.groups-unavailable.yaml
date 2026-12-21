@@ -25,8 +25,6 @@ spec:
   widgetDataTemplate:
     - forPath: status
       expression: '${ .unavailable.status // "warning" }'
-    - forPath: title
-      expression: '${ { "not-configured": "Groups are managed elsewhere", "denied": "Groups can’t be shown to you", "failed": "Groups could not be read" }[.unavailable.kind // ""] // "Groups could not be read" }'
     - forPath: titleKey
       expression: >-
         ${ { "not-configured": "app.groups.unavailable-not-configured.title", "denied": "app.groups.unavailable-denied.title",

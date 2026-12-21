@@ -1,0 +1,32 @@
+{{/* What names this group, as the service lists it: role bindings first. The same list the service gives when a delete is refused as in use. Drawn only when something does. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-bound-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: What uses this group
+    titleKey: app.groups.group-bound.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    items:
+    - resourceRefId: group-bound
+  resourcesRefs:
+    items:
+    - id: group-bound
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

@@ -1,0 +1,38 @@
+{{/* The group body: the people on the left (two thirds), the rest on the right. At narrow widths both take the full width. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-main
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  widgetData:
+    allowedResources:
+    - cards
+    - flexes
+    alignment: top
+    items:
+    - resourceRefId: group-people-card
+      size: 16
+      xs: 24
+      lg: 16
+    - resourceRefId: group-side
+      size: 8
+      xs: 24
+      lg: 8
+  resourcesRefs:
+    items:
+    - id: group-people-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: group-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-side
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

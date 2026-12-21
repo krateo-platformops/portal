@@ -1,0 +1,132 @@
+{
+  "emitted": {
+    "Descriptions/group-details items": [
+      "app.groups.group-details.bindings",
+      "app.groups.group-details.description",
+      "app.groups.group-details.name",
+      "app.groups.group-details.people"
+    ],
+    "Listy/group-rules dataSource": [
+      "app.groups.group-rules.every-sign-in",
+      "app.groups.group-rules.first-sign-in"
+    ],
+    "Table/group-people dataSource": [
+      "app.groups.group-people.rule-decides",
+      "app.groups.note.settings"
+    ],
+    "Table/groups-table dataSource": [
+      "app.groups.note.protected",
+      "app.groups.note.settings"
+    ]
+  },
+  "fields": {
+    "Alert/group-banner": {
+      "description": [
+        "app.groups.group-banner-protected.body",
+        "app.groups.group-banner-read-only.body",
+        "app.groups.group-banner-settings.body"
+      ],
+      "title": [
+        "app.groups.group-banner-protected.title",
+        "app.groups.group-banner-read-only.title",
+        "app.groups.group-banner-settings.title"
+      ]
+    },
+    "Alert/group-people-more": {
+      "description": [
+        "app.groups.group-people.more-body",
+        "app.groups.group-people.more-body-count"
+      ],
+      "title": "app.groups.group-people.more-title"
+    },
+    "Alert/groups-first-page": {
+      "description": "app.groups.first-page.body",
+      "title": "app.groups.first-page.title"
+    },
+    "Alert/groups-read-only": {
+      "description": "app.groups.read-only.body",
+      "title": "app.groups.read-only.title"
+    },
+    "Button/group-back": {
+      "label": "app.groups.group-header.back"
+    },
+    "Button/group-delete": {
+      "disabledReason": [
+        "app.groups.create.disabled-not-yet",
+        "app.groups.create.disabled-read-only",
+        "app.groups.group-delete.disabled-protected",
+        "app.groups.group-delete.disabled-settings"
+      ],
+      "label": "app.groups.group-delete.label"
+    },
+    "Button/groups-create": {
+      "disabledReason": [
+        "app.groups.create.disabled-not-yet",
+        "app.groups.create.disabled-read-only",
+        "app.groups.create.disabled-unavailable"
+      ],
+      "label": "app.groups.header.create"
+    },
+    "Card/group-bound-card": {
+      "title": "app.groups.group-bound.title"
+    },
+    "Card/group-details-card": {
+      "title": "app.groups.group-details.title"
+    },
+    "Card/group-inside-card": {
+      "title": "app.groups.group-inside.title"
+    },
+    "Card/group-people-card": {
+      "title": "app.groups.group-people.title"
+    },
+    "Card/group-rules-card": {
+      "title": "app.groups.group-rules.title"
+    },
+    "PageHeader/groups-header": {
+      "subtitle": "app.groups.header.subtitle",
+      "title": "app.groups.header.title"
+    },
+    "Result/group-people-empty": {
+      "subTitle": "app.groups.group-people.empty-body",
+      "title": "app.groups.group-people.empty-title"
+    },
+    "Result/group-unavailable": {
+      "subTitle": [
+        "app.groups.group-unavailable-missing.body",
+        "app.groups.unavailable-denied.body",
+        "app.groups.unavailable-failed.body",
+        "app.groups.unavailable-not-configured.body"
+      ],
+      "title": [
+        "app.groups.group-unavailable-failed.title",
+        "app.groups.group-unavailable-missing.title",
+        "app.groups.unavailable-denied.title",
+        "app.groups.unavailable-not-configured.title"
+      ]
+    },
+    "Result/groups-unavailable": {
+      "subTitle": [
+        "app.groups.unavailable-denied.body",
+        "app.groups.unavailable-failed.body",
+        "app.groups.unavailable-not-configured.body"
+      ],
+      "title": [
+        "app.groups.unavailable-denied.title",
+        "app.groups.unavailable-failed.title",
+        "app.groups.unavailable-not-configured.title"
+      ]
+    },
+    "Table/group-people": {
+      "columns[0].title": "app.groups.group-people.column-person",
+      "columns[1].title": "app.groups.group-people.column-username",
+      "columns[2].title": "app.groups.group-people.column-signin"
+    },
+    "Table/groups-table": {
+      "columns[0].title": "app.groups.table.column-group",
+      "columns[1].title": "app.groups.table.column-people",
+      "columns[2].title": "app.groups.table.column-bindings",
+      "columns[3].title": "app.groups.table.column-note"
+    }
+  },
+  "keyPrefix": "app.groups."
+}

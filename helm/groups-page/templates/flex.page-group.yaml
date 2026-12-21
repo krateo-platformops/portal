@@ -1,0 +1,69 @@
+{{/* Page root for /groups/{id}: the header (the group's real name), then ONE banner when something is true of the
+     whole group (protected, set in the installation's settings, or read-only for this person), then the people
+     on the left and the rest on the right; or one sentence in place of all of it when the group could not be
+     read. The id in the route is the provider's own and opaque: it is handed to the service as it is and never
+     parsed or built from a name.
+
+     THE NAV ANNOTATION IS LOAD-BEARING even though this is not a sidebar entry: the route table is the list of
+     page roots carrying `krateo.io/nav-path`, and the list's rowNavigateTo leads here. The absence of
+     `nav-label` and `nav-group` keeps it out of the sidebar. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-group
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-path": "/groups/{id}"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - alerts
+    - rows
+    - results
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: group-header
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "group-header" } ]
+        + (if (.failed // false) then [ { resourceRefId: "group-unavailable" } ]
+           else
+             (if ((.group.note // "") != "" or (.readOnly // false)) then [ { resourceRefId: "group-banner" } ] else [] end)
+             + [ { resourceRefId: "group-main" } ]
+           end) }
+  resourcesRefs:
+    items:
+    - id: group-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: group-banner
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-banner
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: group-main
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: group-unavailable
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-unavailable
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET

@@ -1,0 +1,57 @@
+{{/* The right column: the details, then what is only drawn when it has something to say: the rules, what uses the
+     group, the groups inside it. A section with nothing to say is not drawn (no useless empty space); the
+     people card says "No one is in this group yet" because that is a fact a person acts on. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: group-details-card
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "group-details-card" } ]
+        + (if ((.rules // []) | length) > 0 then [ { resourceRefId: "group-rules-card" } ] else [] end)
+        + (if ((.boundTo // []) | length) > 0 then [ { resourceRefId: "group-bound-card" } ] else [] end)
+        + (if ((.inside // []) | length) > 0 then [ { resourceRefId: "group-inside-card" } ] else [] end) }
+  resourcesRefs:
+    items:
+    - id: group-details-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-details-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: group-rules-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-rules-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: group-bound-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: group-inside-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-inside-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

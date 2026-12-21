@@ -1,0 +1,32 @@
+{{/* The rules that add people to this group at sign-in, from the installation’s settings. Read only here: they are not edited from the portal. Drawn only when the group has any. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-rules-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Rules
+    titleKey: app.groups.group-rules.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    items:
+    - resourceRefId: group-rules
+  resourcesRefs:
+    items:
+    - id: group-rules
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-rules
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

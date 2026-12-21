@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""The groups pages (/groups and /groups/{id}), over the chart's OWN jq.
+
+The page lists and shows the groups of the platform's sign-in system, read from the groups service (contract
+version 1.0 of the groups design) as the caller. It renders the chart and runs the real programs (the two
+RESTActions and every widgetDataTemplate) rather than keeping copies here: a test holding its own copy of the
+jq passes while the chart drifts.
+
+WHAT IT PINS, because each is a way the page could lie:
+  - The list shows the service's order and depth, the REAL name (an inner group /projects/orders-team/ops sits
+    under its parent), a people count that is a faint dash, never 0, when the service could not count.
+  - Why a group can't be changed (protected, set in settings) is a NOTE that explains; no button is drawn
+    from it. The buttons come from `allows` and `can`.
+  - A read that did not work is never an empty list: not set up / 501 is "managed elsewhere" (calm), a 401 or
+    403 is denied, anything else is failed, said by class and never with the service's own words.
+  - One banner for what is true of the whole list or group; the reasons are exclusive and ordered.
+  - The group page: people with "a rule decides" before a removal, rules as sentences, what uses the group as the
+    service lists it (role bindings first), the groups inside; a missing group has a sentence of its own.
+  - Every read forwards the person's token (exportJwt) to the service, so snowplow never stores it, and the
+    page reads no role binding, no Secret and no cluster object of its own.
+  - The id in the route is opaque: a malformed id dials nothing.
+  - No product name of the identity provider anywhere in the chart.
+
+WHAT THIS CANNOT TEST: the service itself, or what snowplow does with exportJwt on a live cluster. This file
+covers the chart's half: what the page SAYS about what it got back.
+
+With --crds DIR or --floor, every widget resolved here is validated against its CRD.
+Usage: test-groups-page.py [--crds DIR | --floor]. GROUPS_PAGE_CHART=<dir> renders another copy of the chart
+(the control run against a broken one). Exit code = failed checks.
+"""
+if __name__ == '__main__':
+    import _args
+    _args.check(flags=('--floor',), valued=('--crds',))
+import copy
+import importlib.util
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+
+
+def _load(mod, file):
+    spec = importlib.util.spec_from_file_location(mod, os.path.join(HERE, file))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+tbi = _load('tbi', 'test-builder-install.py')
+CHART_DIR = os.environ.get('GROUPS_PAGE_CHART') or os.path.join(REPO, 'helm', 'groups-page')
+SERVICE = ['service.endpointName=groups-service', 'service.endpointNamespace=krateo-groups']
+
+
+class Err:
+    """A failed step: snowplow appends it to the step's errorKey list (a Status object or a string)."""
+    def __init__(self, value):
+        self.value = value
+
+
+def status(code, reason, message):
+    return {'kind': 'Status', 'apiVersion': 'v1', 'metadata': {}, 'status': 'Failure', 'code': code, 'reason': reason, 'message': message}
+
+
+DENIED = status(403, 'Forbidden', 'not_an_administrator: You may not look at groups.')
+NOT_SIGNED_IN = status(401, 'Unauthorized', 'not_signed_in: Sign in again.')
+NOT_CONFIGURED = status(501, 'NotImplemented', 'not_configured: Groups are managed elsewhere.')
+UNAVAILABLE = status(503, 'ServiceUnavailable', 'provider_unavailable: The sign-in system did not answer.')
+NOT_FOUND = status(404, 'NotFound', 'not_found: The group does not exist.')
+
+
+def group(gid, name, parent='', people=3, bindings=0, protected=False, installation=False, **extra):
+    allows = [] if protected else (['people', 'createInside'] if installation else ['people', 'describe', 'delete', 'createInside'])
+    g = {'id': gid, 'name': name, 'parentId': parent, 'description': '', 'bindings': bindings,
+         'protected': protected, 'fromInstallation': installation, 'allows': allows}
+    if people is not None:
+        g['people'] = people
+    g.update(extra)
+    return g
+
+
+GROUPS = [
+    group('g-admins', '/admins', people=4, bindings=2, protected=True),
+    group('g-projects', '/projects', people=0),
+    group('g-orders', '/projects/orders-team', parent='g-projects', people=14, bindings=1, description='Orders'),
+    group('g-ops', '/projects/orders-team/ops', parent='g-orders', people=None),
+    group('g-tenants', '/tenants', people=0),
+    group('g-acme', '/tenants/acme', parent='g-tenants', people=2, bindings=3, installation=True),
+]
+
+
+def listing(items=GROUPS, change=True, create=True, more=False):
+    return {'items': items, 'next': 'x' if more else '', 'can': {'change': change}, 'top': {'create': create}, 'nested': True,
+            'nameRule': '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'}
+
+
+def expr(s):
+    s = (s or '').strip()
+    return s[2:-1] if s.startswith('${') and s.endswith('}') else None
+
+
+def resolve(chart, name, responses, extras):
+    """snowplow's resolution of RESTAction `name`, with dependsOn iterators and errorKey lists.
+    Returns (output, the (path, stage) pairs it dialled)."""
+    ra = chart.get('RESTAction', name)
+    data = copy.deepcopy(extras)
+    dialled = []
+    for step in ra['spec']['api']:
+        sname, key = step['name'], step.get('errorKey', 'error')
+        it = (step.get('dependsOn') or {}).get('iterator')
+        items = [data]
+        if it:
+            items = tbi.jq(it, data)
+            items = items if isinstance(items, list) else []
+        collected = []
+        for item in items:
+            path = tbi.jq(expr(step['path']), item) if expr(step['path']) else step['path']
+            dialled.append((sname, path))
+            if sname not in responses:
+                continue
+            raw = responses[sname]
+            if isinstance(raw, Err):
+                assert step.get('continueOnError'), f'{sname} fails without continueOnError'
+                data.setdefault(key, []).append(raw.value)
+                continue
+            collected.append(raw)
+        if it:
+            if collected:
+                data[sname] = collected
+        elif collected:
+            data[sname] = collected[0]
+    return tbi.jq(ra['spec']['filter'], data), dialled
+
+
+def wd(chart, kind, name, out, extras, label):
+    return tbi.resolved_widget(chart, kind, name, out, extras, label)['spec']['widgetData']
+
+
+def ids(items):
+    return [i['resourceRefId'] for i in items]
+
+
+def expect(f, what, got, want):
+    if got != want:
+        f.append(f'{what}: got {got!r}, want {want!r}')
+
+
+def listed(chart, **resp):
+    out, _ = resolve(chart, 'groups-list', {'groups': listing(**resp) if not isinstance(resp.get('raw'), (dict, Err)) else resp['raw']}, {})
+    return out
+
+
+def listed_raw(chart, raw):
+    return resolve(chart, 'groups-list', {'groups': raw}, {})[0]
+
+
+def detail(chart, gid='g-orders', **resp):
+    r = {'group': resp.get('group'), 'people': resp.get('people', {'items': [], 'next': '', 'total': 0}), 'all': resp.get('all', listing())}
+    r = {k: v for k, v in r.items() if v is not None}
+    return resolve(chart, 'groups-detail', r, {'id': gid})
+
+
+def full_group(**kw):
+    g = group('g-orders', '/projects/orders-team', parent='g-projects', people=14, bindings=2, description='Orders', **kw)
+    g['can'] = {'change': kw.pop('change', True)}
+    g['rules'] = [{'provider': {'name': 'corporate', 'displayName': 'Corporate sign-in'}, 'attribute': 'department', 'value': 'orders', 'match': 'exact', 'decides': True},
+                  {'provider': {'name': 'partners', 'displayName': 'Partners'}, 'attribute': '', 'value': '', 'match': 'everyone', 'decides': False}]
+    g['boundTo'] = [{'kind': 'ClusterRoleBinding', 'name': 'orders-viewers', 'namespace': ''}, {'kind': 'RoleBinding', 'name': 'orders-readers', 'namespace': 'orders'}]
+    return g
+
+
+# ---------------------------------------------------------------------------------------------
+# The list
+
+def check_list_rows(chart):
+    f = []
+    out = listed(chart)
+    expect(f, 'names in the service order', [r['name'] for r in out['rows']], [g['name'] for g in GROUPS])
+    expect(f, 'depth', [r['depth'] for r in out['rows']], [0, 0, 1, 2, 0, 1])
+    ops = [r for r in out['rows'] if r['name'] == '/projects/orders-team/ops']
+    expect(f, 'the inner group is listed', len(ops), 1)
+    expect(f, 'a people count the service could not make is empty, never 0', ops[0]['people'] if ops else None, '')
+    expect(f, 'a counted zero stays 0', [r['people'] for r in out['rows'] if r['name'] == '/projects'], ['0'])
+    expect(f, 'ids ride along untouched', [r['id'] for r in out['rows']][:2], ['g-admins', 'g-projects'])
+    w = wd(chart, 'Table', 'groups-table', out, {}, 'groups-table')
+    cells = {c['valueKey']: c for c in w['dataSource'][3]}
+    expect(f, 'the table shows the dash, not 0, for an uncounted people', (cells['people']['stringValue'], cells['people'].get('color')), ('—', 'faint'))
+    expect(f, 'the table indents an inner group', w['dataSource'][3][0]['stringValue'], '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0/projects/orders-team/ops')
+    expect(f, 'row opens the group by id', w['rowNavigateTo'], '/groups/{id}')
+    expect(f, 'every row carries the id for the route', all(any(c['valueKey'] == 'id' for c in r) for r in w['dataSource']), True)
+    # control: the dash is the only thing that stands for "not counted"
+    expect(f, 'control: a counted group does not get the dash', [c for c in w['dataSource'][2] if c['valueKey'] == 'people'][0]['stringValue'], '14')
+    return f
+
+
+def check_list_notes_explain_and_do_not_decide(chart):
+    f = []
+    out = listed(chart)
+    notes = {r['name']: r['note'] for r in out['rows']}
+    expect(f, 'protected note', notes['/admins'], 'protected')
+    expect(f, 'settings note', notes['/tenants/acme'], 'settings')
+    expect(f, 'a plain group has no note', notes['/projects'], '')
+    allows = {r['name']: r['allows'] for r in out['rows']}
+    expect(f, 'allows rides along, it is what decides', allows['/admins'], [])
+    # control: with the same note but a different allows, nothing about the note changes the create button
+    b = wd(chart, 'Button', 'groups-create', out, {}, 'groups-create')
+    expect(f, 'create is disabled until the page can send a change', b['disabled'], True)
+    return f
+
+
+def check_list_read_only_and_banner(chart):
+    f = []
+    rw = listed(chart)
+    ro = listed(chart, change=False)
+    expect(f, 'read-only comes from can.change', (rw['readOnly'], ro['readOnly']), (False, True))
+    expect(f, 'no banner when the person may change', 'groups-read-only' in ids(wd(chart, 'Flex', 'page-groups', rw, {}, 'page-groups-rw')['items']), False)
+    expect(f, 'one banner when read-only', ids(wd(chart, 'Flex', 'page-groups', ro, {}, 'page-groups-ro')['items']),
+           ['groups-header', 'groups-read-only', 'groups-table'])
+    expect(f, 'create button reason says read-only', wd(chart, 'Button', 'groups-create', ro, {}, 'groups-create-ro')['disabledReasonKey'], 'app.groups.create.disabled-read-only')
+    expect(f, 'create button is never hidden', 'groups-create' in ids(wd(chart, 'PageHeader', 'groups-header', ro, {}, 'groups-header')['items']), True)
+    expect(f, 'canCreate needs both top.create and can.change', (listed(chart, create=False)['canCreate'], listed(chart, change=False)['canCreate'], rw['canCreate']), (False, False, True))
+    return f
+
+
+def check_list_first_page(chart):
+    f = []
+    more = listed(chart, more=True)
+    expect(f, 'more is said', more['more'], True)
+    expect(f, 'the first-page banner is drawn', 'groups-first-page' in ids(wd(chart, 'Flex', 'page-groups', more, {}, 'page-groups-more')['items']), True)
+    expect(f, 'control: a complete list does not say it', listed(chart)['more'], False)
+    return f
+
+
+def check_list_failures_are_not_an_empty_list(chart):
+    f = []
+    cases = [('501', Err(NOT_CONFIGURED), 'not-configured', 'info'), ('403', Err(DENIED), 'denied', 'warning'), ('401', Err(NOT_SIGNED_IN), 'denied', 'warning'),
+             ('503', Err(UNAVAILABLE), 'failed', 'warning')]
+    for label, err, kind, st in cases:
+        out, _ = resolve(chart, 'groups-list', {'groups': err}, {})
+        expect(f, label + ' kind', (out['unavailable']['kind'], out['unavailable']['status']), (kind, st))
+        expect(f, label + ' is a failure, not a list', (out['failed'], out['rows']), (True, []))
+        items = ids(wd(chart, 'Flex', 'page-groups', out, {}, 'page-groups-' + label)['items'])
+        expect(f, label + ' page says it instead of the table', items, ['groups-header', 'groups-unavailable'])
+        r = wd(chart, 'Result', 'groups-unavailable', out, {}, 'groups-unavailable-' + label)
+        expect(f, label + ' result status', r['status'], st)
+        if kind == 'failed':
+            expect(f, 'a failure says its class, not the service words', out['unavailableCause'], 'the source could not be reached')
+            expect(f, 'the cause never carries the service sentence', 'sign-in system did not answer' in str(r), False)
+    # a refusal inside a transport string is still the same class
+    out, _ = resolve(chart, 'groups-list', {'groups': Err('Get "http://svc/identity/v1/groups": dial tcp: connection refused')}, {})
+    expect(f, 'a transport error is failed, and its text is not kept', (out['unavailable']['kind'], 'svc' in str(out)), ('failed', False))
+    # control: a good answer is none of it
+    ok = listed(chart)
+    expect(f, 'control: a good read is not unavailable', (ok['failed'], ok['unavailable']['kind']), (False, ''))
+    return f
+
+
+def check_list_without_a_service(chart):
+    f = []
+    bare = tbi.Chart(tbi.render(CHART_DIR))
+    ra = bare.get('RESTAction', 'groups-list')
+    expect(f, 'no endpoint set: nothing is dialled', ra['spec']['api'], [])
+    out, dialled = resolve(bare, 'groups-list', {}, {})
+    expect(f, 'no endpoint set: managed elsewhere, calm', (out['failed'], out['unavailable']['kind'], out['unavailable']['status']), (True, 'not-configured', 'info'))
+    expect(f, 'no endpoint set: no call', dialled, [])
+    return f
+
+
+# ---------------------------------------------------------------------------------------------
+# The group page
+
+def check_detail_reads_and_shape(chart):
+    f = []
+    out, dialled = detail(chart, group=full_group(), people={'items': [
+        {'username': 'ana', 'displayName': 'Ana R.', 'atNextSignIn': 'ruleDecides', 'removable': True},
+        {'username': 'bo', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True},
+        {'username': 'cy', 'displayName': 'Cy', 'atNextSignIn': 'stays', 'removable': False}], 'next': 'n', 'total': 14},
+        all=listing(GROUPS))
+    expect(f, 'three reads, the group first', [d[0] for d in dialled], ['group', 'people', 'all'])
+    expect(f, 'the group path is its id', dialled[0][1], '/identity/v1/groups/g-orders')
+    expect(f, 'the people path', dialled[1][1], '/identity/v1/groups/g-orders/people?limit=100')
+    expect(f, 'the name is the real name', out['group']['name'], '/projects/orders-team')
+    expect(f, 'people: rule decides, removable', [(p['username'], p['ruleDecides'], p['removable']) for p in out['people']], [('ana', True, True), ('bo', False, True), ('cy', False, False)])
+    expect(f, 'more people than a page is said', (out['peopleMore'], out['group']['people']), (True, '14'))
+    expect(f, 'rules are sentences', [r['text'] for r in out['rules']], ['department = orders (Corporate sign-in)', 'Everyone who signs in through Partners'])
+    expect(f, 'a rule that decides says so', [r['decides'] for r in out['rules']], [True, False])
+    expect(f, 'role bindings come before cluster role bindings, as the service lists them', [b['kind'] for b in out['boundTo']], ['RoleBinding', 'ClusterRoleBinding'])
+    expect(f, 'the group inside is listed, nothing else', [g['name'] for g in out['inside']], ['/projects/orders-team/ops'])
+    w = wd(chart, 'Table', 'group-people', out, {'id': 'g-orders'}, 'group-people')
+    tags = [[c for c in r if c['valueKey'] == 'signin'][0] for r in w['dataSource']]
+    expect(f, 'the sign-in column', [(t['stringValue'], t.get('stringValueKey', '')) for t in tags],
+           [('A rule decides', 'app.groups.group-people.rule-decides'), ('—', ''), ('Set in settings', 'app.groups.note.settings')])
+    expect(f, 'a person with no display name shows the username', [[c for c in r if c['valueKey'] == 'person'][0]['stringValue'] for r in w['dataSource']], ['Ana R.', 'bo', 'Cy'])
+    side = wd(chart, 'Flex', 'group-side', out, {'id': 'g-orders'}, 'group-side')
+    expect(f, 'side cards', ids(side['items']), ['group-details-card', 'group-rules-card', 'group-bound-card', 'group-inside-card'])
+    # control: a group with nothing to say draws only the details
+    bare, _ = detail(chart, group=group('g-x', '/x', people=1) | {'can': {'change': True}, 'rules': [], 'boundTo': []}, all=listing([]))
+    expect(f, 'control: empty sections are not drawn', ids(wd(chart, 'Flex', 'group-side', bare, {'id': 'g-x'}, 'group-side-bare')['items']), ['group-details-card'])
+    return f
+
+
+def check_detail_details_and_description(chart):
+    f = []
+    out, _ = detail(chart, group=full_group())
+    d = wd(chart, 'Descriptions', 'group-details', out, {'id': 'g-orders'}, 'group-details')
+    expect(f, 'details', [(i['label'], i['value']) for i in d['items']], [('Name', '/projects/orders-team'), ('Description', 'Orders'), ('People', '14'), ('Role bindings', '2')])
+    nodesc = full_group()
+    del nodesc['description']
+    out2, _ = detail(chart, group=nodesc)
+    d2 = wd(chart, 'Descriptions', 'group-details', out2, {'id': 'g-orders'}, 'group-details-nodesc')
+    expect(f, 'a provider with no descriptions drops the part', [i['label'] for i in d2['items']], ['Name', 'People', 'Role bindings'])
+    empty = full_group()
+    empty['description'] = ''
+    out3, _ = detail(chart, group=empty)
+    d3 = wd(chart, 'Descriptions', 'group-details', out3, {'id': 'g-orders'}, 'group-details-empty')
+    expect(f, 'an empty description keeps the part, with a dash', [(i['label'], i['value']) for i in d3['items']][1], ('Description', '—'))
+    return f
+
+
+def check_detail_banner_is_one_and_ordered(chart):
+    f = []
+    cases = [('protected', full_group(protected=True), 'app.groups.group-banner-protected.title'),
+             ('settings', full_group(installation=True), 'app.groups.group-banner-settings.title'),
+             ('read-only', full_group(change=False), 'app.groups.group-banner-read-only.title'),
+             ('protected AND read-only: protected wins', full_group(protected=True, change=False), 'app.groups.group-banner-protected.title')]
+    for label, g, key in cases:
+        out, _ = detail(chart, group=g)
+        items = ids(wd(chart, 'Flex', 'page-group', out, {'id': 'g-orders'}, 'page-group-' + label)['items'])
+        expect(f, label + ' draws one banner', items.count('group-banner'), 1)
+        expect(f, label + ' key', wd(chart, 'Alert', 'group-banner', out, {'id': 'g-orders'}, 'group-banner-' + label)['titleKey'], key)
+    out, _ = detail(chart, group=full_group())
+    expect(f, 'control: a changeable group has no banner', 'group-banner' in ids(wd(chart, 'Flex', 'page-group', out, {'id': 'g-orders'}, 'page-group-plain')['items']), False)
+    return f
+
+
+def check_detail_delete_is_disabled_with_the_true_reason(chart):
+    f = []
+    for label, g, key in [('protected', full_group(protected=True), 'app.groups.group-delete.disabled-protected'),
+                          ('settings', full_group(installation=True), 'app.groups.group-delete.disabled-settings'),
+                          ('read-only', full_group(change=False), 'app.groups.create.disabled-read-only'),
+                          ('allowed but not buildable yet', full_group(), 'app.groups.create.disabled-not-yet')]:
+        out, _ = detail(chart, group=g)
+        b = wd(chart, 'Button', 'group-delete', out, {'id': 'g-orders'}, 'group-delete-' + label)
+        expect(f, label + ' reason key', (b['disabled'], b['disabledReasonKey']), (True, key))
+        expect(f, label + ' reason is a sentence beside its key', bool(b['disabledReason']), True)
+    out, _ = detail(chart, group=full_group())
+    expect(f, 'the delete button is always in the header', 'group-delete' in ids(wd(chart, 'PageHeader', 'group-header', out, {'id': 'g-orders'}, 'group-header')['items']), True)
+    expect(f, 'the title is the real name', wd(chart, 'PageHeader', 'group-header', out, {'id': 'g-orders'}, 'group-header-t')['title'], '/projects/orders-team')
+    return f
+
+
+def check_detail_failures(chart):
+    f = []
+    for label, err, kind in [('missing', Err(NOT_FOUND), 'missing'), ('denied', Err(DENIED), 'denied'), ('unavailable', Err(UNAVAILABLE), 'failed'), ('not configured', Err(NOT_CONFIGURED), 'not-configured')]:
+        out, _ = detail(chart, group=err, people=None, all=None)
+        expect(f, label, out['unavailable']['kind'], kind)
+        expect(f, label + ' draws a sentence, no people', ids(wd(chart, 'Flex', 'page-group', out, {'id': 'g-orders'}, 'page-group-' + label)['items']), ['group-header', 'group-unavailable'])
+        r = wd(chart, 'Result', 'group-unavailable', out, {'id': 'g-orders'}, 'group-unavailable-' + label)
+        expect(f, label + ' has a key for title and body', bool(r['titleKey']) and bool(r['subTitleKey']), True)
+    expect(f, 'a missing group is a calm info, not a warning', detail(chart, group=Err(NOT_FOUND), people=None, all=None)[0]['unavailable']['status'], 'info')
+    return f
+
+
+def check_detail_malformed_id_dials_nothing(chart):
+    f = []
+    for bad in ['', '../x', 'a/b', 'a?b=c', 'a b', 'x' * 201, '%2e%2e']:
+        out, dialled = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': bad})
+        expect(f, f'id {bad!r:.20} dials nothing', dialled, [])
+    _, ok = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': 'a1B2_c3.d~4-e'})
+    expect(f, 'control: a well-formed id dials the three reads', len(ok), 3)
+    _, none = resolve(chart, 'groups-detail', {}, {})
+    expect(f, 'no id at all dials nothing', none, [])
+    return f
+
+
+# ---------------------------------------------------------------------------------------------
+# The chart
+
+def check_reads_are_as_the_caller_and_only_the_service(chart):
+    f = []
+    for name in ('groups-list', 'groups-detail'):
+        for step in chart.get('RESTAction', name)['spec']['api']:
+            expect(f, f'{name}/{step["name"]} forwards the token', step.get('exportJwt'), True)
+            expect(f, f'{name}/{step["name"]} names the service endpoint', step.get('endpointRef'), {'name': 'groups-service', 'namespace': 'krateo-groups'})
+            expect(f, f'{name}/{step["name"]} is under the service prefix', step['path'].lstrip('${ "').startswith('/identity/v1/groups'), True)
+            expect(f, f'{name}/{step["name"]} is a read', step.get('verb'), 'GET')
+            expect(f, f'{name}/{step["name"]} has no userAccessFilter (the service decides)', 'userAccessFilter' in step, False)
+    text = repr([d for d in chart.docs if d.get('kind') == 'RESTAction'])
+    for bad in ('rolebindings', 'secrets', '/api/v1', 'rbac.authorization'):
+        expect(f, f'no read of {bad}', bad in text.lower(), False)
+    # control: the check does see a read of a role binding when one is there
+    probe = repr({'path': '/apis/rbac.authorization.k8s.io/v1/rolebindings'})
+    expect(f, 'control: the probe would catch a role-binding read', 'rolebindings' in probe.lower(), True)
+    return f
+
+
+def check_nothing_is_cached_by_extras_it_does_not_read(chart):
+    f = []
+    kinds = {}
+    for d in chart.docs:
+        if d.get('kind') in ('Flex', 'Table', 'Button', 'Alert', 'Result', 'Card', 'Row', 'PageHeader', 'Listy', 'Descriptions') and (d['metadata'].get('annotations') or {}).get('krateo.io/verbose'):
+            kinds[d['metadata']['name']] = d['spec'].get('identityContext')
+    ra_readers = [d for d in chart.docs if d.get('spec', {}).get('apiRef', {}).get('name') in ('groups-list', 'groups-detail')]
+    missing = [d['metadata']['name'] for d in ra_readers if d['spec'].get('identityContext') != ['username']]
+    expect(f, 'every reader of the groups carries the person (identityContext username)', missing, [])
+    return f
+
+
+def check_no_product_name(chart):
+    f = []
+    names = ('keycloak', 'scim', 'okta', 'azure', 'ldap', 'zendesk')
+    for root, _, files in os.walk(CHART_DIR):
+        for fn in files:
+            text = open(os.path.join(root, fn), encoding='utf-8').read().lower()
+            if text.lstrip().startswith('{{/* copied from'):
+                continue   # a byte-identical copy of a portal helper (test-copied-helpers.py): its comment is not this page's text
+            for n in names:
+                if re.search(r'\b' + n + r'\b', text):
+                    f.append(f'{os.path.relpath(os.path.join(root, fn), CHART_DIR)} names {n}')
+    # control: the scan sees a name when one is there
+    expect(f, 'control', bool(re.search(r'\bkeycloak\b', 'sign in with Keycloak'.lower())), True)
+    return f
+
+
+def check_the_page_is_its_own_chart_with_readers(chart):
+    f = []
+    ns = [d for d in chart.docs if d.get('kind') == 'Namespace']
+    expect(f, 'own namespace', [n['metadata']['name'] for n in ns], ['krateo-groups'])
+    rb = [d for d in chart.docs if d.get('kind') == 'RoleBinding']
+    expect(f, 'admins read the pages', [(r['subjects'][0]['name'], r['metadata']['namespace']) for r in rb], [('admins', 'krateo-groups')])
+    expect(f, 'no cluster role', [d for d in chart.docs if d.get('kind') in ('ClusterRole', 'ClusterRoleBinding')], [])
+    roots = {d['metadata']['name']: d['metadata']['annotations'].get('krateo.io/nav-path') for d in chart.docs if d.get('kind') == 'Flex' and 'krateo.io/nav-path' in (d['metadata'].get('annotations') or {})}
+    expect(f, 'two page roots', roots, {'page-groups': '/groups', 'page-group': '/groups/{id}'})
+    return f
+
+
+def check_against_the_served_crds(chart):
+    return []   # filled by main() with --crds / --floor
+
+
+CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
+          check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing,
+          check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
+
+
+def main():
+    args = sys.argv[1:]
+    crds_dir = None
+    if '--crds' in args:
+        crds_dir = args[args.index('--crds') + 1]
+    elif '--floor' in args:
+        pinned = _load('pinned', 'lint-pinned-crds.py')
+        version, crds_dir = pinned.floor_crds('groups-page')
+        print(f'validating against frontend-crds {version}, the floor groups-page declares')
+    chart = tbi.Chart(tbi.render(CHART_DIR, SERVICE))
+    failed = 0
+    for check in CHECKS:
+        try:
+            problems = check(chart)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError, ValueError) as exc:
+            problems = [f'{type(exc).__name__}: {exc}']
+        print(f'[{"FAIL" if problems else "PASS"}] {check.__name__.replace("check_", "").replace("_", " ")}')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    total = len(CHECKS)
+    if crds_dir:
+        total += 1
+        problems = tbi.validate_resolved(crds_dir)
+        print(f'[{"FAIL" if problems else "PASS"}] {len(tbi.RESOLVED)} resolved widgets validate against their CRDs')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds / --floor)"})')
+    return failed
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,29 @@
+{{/* One row per thing that names the group: the name, then its kind and namespace. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-bound
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: true
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{primary}'
+      subPrimaryText: '{secondary}'
+      ellipsis: true
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.boundTo // [])[] | { primary: .name, secondary: ((.kind) + (if .namespace != "" then " in " + .namespace else "" end)) } ] }'
+  resourcesRefs:
+    items: []

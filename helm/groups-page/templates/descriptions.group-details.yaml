@@ -1,0 +1,29 @@
+{{/* The details: Name, Description (only when the provider has descriptions), People, Role bindings. Every value is a string. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-details
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { label: "Name", labelKey: "app.groups.group-details.name", value: (.group.name // "") } ]
+        + (if (.group.hasDescription // false) then [ { label: "Description", labelKey: "app.groups.group-details.description", value: (if (.group.description // "") != "" then .group.description else "—" end) } ] else [] end)
+        + [ { label: "People", labelKey: "app.groups.group-details.people", value: (if (.group.people // "") != "" then .group.people else "—" end) },
+            { label: "Role bindings", labelKey: "app.groups.group-details.bindings", value: ((.group.bindings // 0) | tostring) } ] }
+  resourcesRefs:
+    items: []

@@ -1,0 +1,29 @@
+{{/* One row per rule: what it matches, and whether it applies at every sign-in (a rule that decides puts a person back after they are removed). */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-rules
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: true
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{primary}'
+      subPrimaryText: '{secondary}'
+      ellipsis: true
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.rules // [])[] | { primary: .text, secondary: (if .decides then "Applied at every sign-in" else "Applied at the first sign-in" end), secondaryKey: (if .decides then "app.groups.group-rules.every-sign-in" else "app.groups.group-rules.first-sign-in" end) } ] }'
+  resourcesRefs:
+    items: []

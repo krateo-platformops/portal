@@ -1,0 +1,136 @@
+{{/* /groups/{id} data source: ONE group, from the groups service (GET /identity/v1/groups/{id}, its people
+     and the list, for the groups inside it), shaped server-side.
+
+     group      : id, the real name, description ("" when empty; `hasDescription` false when the service has
+                  none and the page then drops that part), people, bindings, `allows` (what can be done to
+                  this group at all) and `note`, the reason when it can't be changed (`protected`,
+                  `settings`). Buttons come from allows and can, never from `note`.
+     people     : username, displayName, `ruleDecides` (a rule decides at the next sign-in: said before a
+                  removal, because the person comes back), `removable` (false: the installation's settings
+                  put the membership back). The first page only; `peopleMore` says there are more.
+     rules      : one sentence each, which provider and what it matches, and whether it applies at EVERY
+                  sign-in. The service does not say who joined through a rule, only for whom one decides.
+     boundTo    : what uses the group, as the service lists it (role bindings first): kind, name, namespace.
+                  The page reads no role binding itself.
+     inside     : the groups directly inside this one.
+     failed / unavailable : what the page says INSTEAD of the group, as in groups-list; `missing` is the
+                  service's 404 (the group no longer exists), a sentence of its own.
+
+     AS THE CALLER, never stored: every stage forwards the person's token (exportJwt), so snowplow
+     re-fetches live on each /call. GATED ON ITS INPUT (scripts/lint-ra-paths.py): the iterator yields
+     nothing without a well-formed id, and nothing is dialled; the id is opaque and URL-safe, spliced as
+     ONE path segment (snowplow#1123). */}}
+{{- $configured := and .Values.service.endpointName .Values.service.endpointNamespace }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: groups-detail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+{{- if $configured }}
+    - name: group
+      endpointRef:
+        name: {{ .Values.service.endpointName }}
+        namespace: {{ .Values.service.endpointNamespace }}
+      dependsOn:
+        name: ""
+        iterator: '[ { id: (.id // "") } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
+      path: ${ "/identity/v1/groups/" + .id }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      exportJwt: true
+      continueOnError: true
+      errorKey: groupError
+    - name: people
+      endpointRef:
+        name: {{ .Values.service.endpointName }}
+        namespace: {{ .Values.service.endpointNamespace }}
+      dependsOn:
+        name: ""
+        iterator: '[ { id: (.id // "") } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
+      path: ${ "/identity/v1/groups/" + .id + "/people?limit=100" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      exportJwt: true
+      continueOnError: true
+      errorKey: peopleError
+    - name: all
+      endpointRef:
+        name: {{ .Values.service.endpointName }}
+        namespace: {{ .Values.service.endpointNamespace }}
+      dependsOn:
+        name: ""
+        iterator: '[ { id: (.id // "") } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
+      path: /identity/v1/groups?limit=500
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      exportJwt: true
+      continueOnError: true
+      errorKey: allError
+{{- else }}
+    []
+{{- end }}
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    def codes: [ . | if type == "array" then .[] else . end | objects | (.code // empty) | tonumber? ];
+    def says($w): [ . | if type == "array" then .[] else . end | objects | (.message // "") | tostring | select(startswith($w + ":")) ] | length > 0;
+    def one(k): (.[k] // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end;
+    def ruleText: if .match == "everyone" then "Everyone who signs in through " + (.provider.displayName // .provider.name // "this provider")
+      elif .match == "pattern" then (.attribute // "") + " matches " + (.value // "") + " (" + (.provider.displayName // .provider.name // "") + ")"
+      else (.attribute // "") + " = " + (.value // "") + " (" + (.provider.displayName // .provider.name // "") + ")" end;
+    ((.group // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $g
+    | ((.people // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $p
+    | ((.all // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $all
+    | (.groupError // null) as $e
+    | ($e | codes) as $c
+    | ({{ if $configured }}false{{ else }}true{{ end }}) as $unset
+    | ($unset or ($e | says("not_configured")) or (($c | index(501)) != null)) as $notConfigured
+    | (($c | index(404)) != null or ($e | says("not_found"))) as $missing
+    | (($e | errCause) != "" and ($notConfigured | not) and ($missing | not)) as $failedRead
+    | ($failedRead and ((($c | index(401)) != null) or (($c | index(403)) != null))) as $denied
+    | ((($g.id // "") == "") and ($notConfigured | not) and ($missing | not) and ($failedRead | not)) as $noId
+    | ($notConfigured or $missing or $failedRead or $noId) as $failed
+    | (if $notConfigured then {kind: "not-configured", status: "info"}
+       elif $missing then {kind: "missing", status: "info"}
+       elif $denied then {kind: "denied", status: "warning"}
+       elif $failedRead then {kind: "failed", status: "warning"}
+       elif $noId then {kind: "missing", status: "info"}
+       else {kind: "", status: ""} end) as $unavailable
+    | ($g.allows // []) as $allows
+    | {
+        failed: $failed,
+        unavailable: $unavailable,
+        unavailableCause: (if $failedRead then ($e | errCause) else "" end),
+        readOnly: (($g.can.change // false) | not),
+        group: {
+          id: ($g.id // ""),
+          name: ($g.name // ""),
+          hasDescription: ($g | has("description")),
+          description: ($g.description // ""),
+          people: (if ($g | has("people")) then ($g.people | tostring) else "" end),
+          bindings: ($g.bindings // 0),
+          note: (if ($g.protected // false) then "protected" elif ($g.fromInstallation // false) then "settings" else "" end),
+          allows: $allows,
+          canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
+          canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
+          canDelete: (($g.can.change // false) and ($allows | index("delete")) != null)
+        },
+        people: [ ($p.items // [])[]? | {
+          username: (.username // ""),
+          displayName: (.displayName // ""),
+          ruleDecides: ((.atNextSignIn // "stays") == "ruleDecides"),
+          removable: (if has("removable") then .removable else true end)
+        } ],
+        peopleMore: ((($p.next // "") | tostring) != ""),
+        peopleTotal: (if ($p | has("total")) then ($p.total | tostring) else "" end),
+        rules: [ ($g.rules // [])[]? | { text: ruleText, decides: (.decides // false) } ],
+        boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } ]
+                 | sort_by(if .kind == "RoleBinding" then 0 elif .kind == "ClusterRoleBinding" then 1 else 2 end),
+        inside: [ ($all.items // [])[]? | select((.parentId // "") == ($g.id // "x")) | { id: (.id // ""), name: (.name // "") } ]
+      }
