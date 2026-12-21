@@ -241,7 +241,7 @@ spec:
         maintenance: (if $mode == "range" then {avail: $mRange, notApplied: null, burn: $mBurn} elif $mode == "30d" then {avail: $m30, notApplied: $m30Pending, burn: $mBurn1h} else {avail: null, notApplied: null, burn: null} end
                       | {avail: note(.avail; "app.observability.slo-maintenance.excluded"; "Maintenance excluded: {minutes} min in this window"),
                          notApplied: note(.notApplied; "app.observability.slo-maintenance.not-applied"; "{minutes} min of maintenance not yet applied to the 30-day figure"),
-                         burn: note(.burn; "app.observability.slo-maintenance.burn"; "Maintenance excluded from the burn rate: {minutes} min in its window")}),
+                         burn: note(.burn; "app.observability.slo-maintenance.burn"; "Maintenance excluded from the budget burn: {minutes} min in its window")}),
         {{/* The page's health strip: the API's availability against its 99.9 % target, opening the SLOs tab. Orange only below it. */}}
         health: ({ title: "API availability", titleKey: "app.observability.health.availability-title", tone: "availability", route: "/observability?tab=SLOs" }
                  + (([ $avail[] | select(.key == "snowplow") ][0] // {}) as $a
