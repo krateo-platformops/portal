@@ -31,7 +31,8 @@ JQ = os.environ.get('JQ', 'jq')
 NS, NAME = 'krateo-system', 'publish-cb-v2-20261002-1'
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', "
+       "'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 
 

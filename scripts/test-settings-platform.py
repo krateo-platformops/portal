@@ -821,7 +821,8 @@ AUDIT = {'theme': ('settings-theme-audit', 'settings-theme-audit-link', 'app-the
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', "
+       "'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
 WHEN = '2026-12-03 10:00:00 UTC'
 
 

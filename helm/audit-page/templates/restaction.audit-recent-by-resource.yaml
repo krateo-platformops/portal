@@ -77,7 +77,7 @@ spec:
   {{/* A read that returned nothing failed (see the Dashboard's RESTAction): ClickHouse answers every query it ran
        with an object, so a call made and no object back is `failed`. */}}
   filter: >
-    {{ include "audit.valid" . }} {{ include "audit.format" . }} {{ include "audit.recent.input" . }}
+    {{ include "audit.valid" . }} {{ include "audit.user" . }} {{ include "audit.format" . }} {{ include "audit.recent.input" . }}
     recentIn as $ri
     | ({{ include "audit.access" . }}) as $a
     | ($a.all or ($a.acc | length) > 0) as $granted

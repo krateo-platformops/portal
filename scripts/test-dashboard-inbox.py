@@ -1177,29 +1177,6 @@ def _():
     check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in side][1:2], ['dashboard-recent'])
 
 
-@case('Recent changes: a user the privileged-access proxy recorded reads differently from a plain user of the same name')
-def _():
-    data = ch_rows(2, 2)
-    data['data'][0].update({'usr': 'krateo:pam:user:ana', 'name': 'a1'})
-    data['data'][1].update({'usr': 'ana', 'name': 'a2'})
-    want = [('krateo:pam:user:ana', 'ana (privileged access)', 'app.audit.user.privileged-access', {'name': 'ana'}), ('ana', 'ana', '', {})]
-    dict_ = {'namespaces': [], 'allNamespaces': True, 'recent': data}
-
-    def rows(program=None):
-        spec = named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']
-        out = jq(program or spec['filter'], dict_)
-        return [(r['user'], r['userLabel'], r['userLabelKey'], r['userLabelParams']) for r in out['rows']]
-    check('`user` stays the record\'s own value (a route), and the label, key and params ride beside it', rows(), want)
-    check('the two never read the same', len({r[1] for r in rows()}), 2)
-    # The control: the label taken out (the old behaviour), and the check must see it.
-    prog = named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['filter']
-    for was, now in (('def auditUserPam: type == "string" and startswith("krateo:pam:user:");', 'def auditUserPam: false;'),
-                     ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end;', 'def auditUserText: auditUserName;')):
-        check('control: the shared define is in the RESTAction', was in prog, True)
-        prog = prog.replace(was, now)
-    check('control: with the label removed the two read the same, and the check fails', rows(prog) == want, False)
-
-
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
 # The SQL, written out independently of _audit.tpl's defines (test-audit-page.py's POP and DRY).
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "

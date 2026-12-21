@@ -103,7 +103,7 @@ spec:
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
             matched: (.matched | num) }
-        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc), userLabel: (.user | auditUserText), userLabelKey: (.user | auditUserKey), userLabelParams: (.user | auditUserParams) } ] as $rows
+        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc) } ] as $rows
     | { scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
         namespaces: (if $a.all then [] else $a.acc end),
         failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
