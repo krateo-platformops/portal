@@ -389,12 +389,22 @@ def check_structured_reasons_and_the_older_fallback(chart):
         ('CredentialsUnreadable', 'Down', 'Credentials unreadable', 'Down'),
         ('AuthFailed', 'Down', 'Credential rejected', 'Down'),
         ('Unreachable', 'Down', 'Unreachable', 'Down'),
+        ('CredentialsNotExplicit', 'Down', 'Credential not in the Secret', 'Down'),
     ]
     for reason, conn, label, pill in cases:
         # the message must NOT decide when a reason is there: give it the OTHER prefix's words
         out, _ = run(chart, [target('t', conn, 'v1.36.0', probed_ago=5, msg='cannot build target clients: z', reason=reason)], [], {}, {'health': 'all'})
         r = out['rows'][0]
         expect(f, reason, (r['healthLabel'], r['why']['label'], r['why']['text']), (pill, label, 'cannot build target clients: z'))
+    # core-provider 2.13.183: a kubeconfig whose credential is not in the Secret. Its Why label is catalog-keyed, the card's first step is its own, and an unknown reason is still the message.
+    out, _ = run(chart, [target('t', 'Down', 'v1.36.0', probed_ago=5, msg='refused: users[0].exec', reason='CredentialsNotExplicit')], [], {}, {'health': 'all'})
+    r = out['rows'][0]
+    expect(f, 'CredentialsNotExplicit: the Why label has its own key, the cause its own step, the card edits the credential',
+           (r['why']['key'], r['cause'], r['credentialCause'], r['step']),
+           ('app.clusters.why.credentials-not-explicit', 'CredentialsNotExplicit', True, 'Store the credential in the Secret: a token, a client certificate and its key (client-certificate-data and client-key-data), or a token and a server.'))
+    out, _ = run(chart, [target('t', 'Down', 'v1.36.0', probed_ago=5, msg='something new said', reason='SomeFutureReason')], [], {}, {'health': 'all'})
+    r = out['rows'][0]
+    expect(f, 'an unknown reason: the message, no credential cause', (r['why']['label'], r['credentialCause']), ('something new said', False))
     out, _ = run(chart, [target('t', 'Healthy', 'v1.37.0', probed_ago=5, ready='False', reason='VersionTooOld', msg='Kubernetes v1.35.2 is below 1.36')], [], {}, {'health': 'all'})
     r = out['rows'][0]
     expect(f, 'VersionTooOld on a Healthy connection (the version itself says nothing)',

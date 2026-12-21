@@ -1634,6 +1634,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # core-provider 2.13.183 writes Ready=False, reason CredentialsNotExplicit on a target whose kubeconfig carries no credential of its own.
+      # Every page reads a cluster's reason through ONE jq (_target-health.tpl, copied into four page charts): this runs each copy over that reason,
+      # an unknown one and a healthy target, holds clusters-page's core-provider floor and the forms' note, and breaks the defs three ways (controls).
+      - name: CredentialsNotExplicit is named on every page that shows a cluster's reason
+        run: |
+          set -euo pipefail
+          python3 scripts/test-credentials-not-explicit.py
+
       # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
       # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
       - name: Marketplace entry page, over the chart's own jq

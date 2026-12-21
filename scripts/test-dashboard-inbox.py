@@ -1511,6 +1511,16 @@ def _():
           [('Cluster a runs v1.35.2, below the 1.36 floor', 'Below 1.36', 'warn', ''), ('Cluster b is not ready: Credential rejected', 'Not ready', 'warn', 'Became not ready {ago:2026-11-30T10:00:00Z}')])
 
 
+@case('remote deploy: CredentialsNotExplicit is named, an unknown reason is the message, a healthy cluster is no row')
+def _():
+    bad = remote([target('e', conn='Down', ready='False', reason='CredentialsNotExplicit', msg='kubeconfig user gets its credential from exec'),
+                  target('f', conn='Down', ready='False', reason='SomeFutureReason', msg='a reason from the future'),
+                  target('ok')], [])
+    check('the row names the reason with its own words; an unknown reason says its message; the healthy one has no row',
+          sorted((r['title'], r['tag']) for r in bad['clusters']['rows']),
+          [('Cluster e is Down: Credential not in the Secret', 'Down'), ('Cluster f is Down: a reason from the future', 'Down')])
+
+
 @case('remote deploy: no KubernetesTargets, an older core-provider, a failed read, a closed gate')
 def _():
     none = remote([], [placed('a', None, None)])

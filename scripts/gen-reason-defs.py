@@ -110,7 +110,10 @@ import urllib.request
 # Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
 # Then moved to the release tag 2.13.176 (4fcd92bf), which carries the `action` of the KubernetesTarget table. No new reason row against 0c6bd78d: review what the regenerated maps change.
 # Then moved to the release tag 2.13.178 (47de8ed8): three ReconcileError/backoff texts reworded without "pass" (Synced=False ReconcileError, its deferred variant, and the CompositionDefinition one), and one new CompositionDefinition row, Ready=False CompositionCRDTooLarge (failed). Review what the regenerated maps change.
-CORE_PROVIDER_REF = '2.13.178'
+# Then moved to bc424cbbfde6b9cb59847dea0a884b9da91e3253 (core-provider PR 975, issue 974, branch fix/974-refuse-exec-kubeconfig; NOT merged,
+# NOT on main, NOT tagged): adds Ready=False/CredentialsNotExplicit (connectionStatus Down), sinceVersion 2.13.183 once released; the other
+# rows are unchanged against 2.13.178. Re-pin to the 2.13.183 tag once it exists and regenerate: the text must not change.
+CORE_PROVIDER_REF = 'bc424cbbfde6b9cb59847dea0a884b9da91e3253'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -104,6 +104,7 @@
  "app.shared.reason-cluster.projected-credentials-true-projected-credentials-abandoned": "Nulla da fare: il target è stato eliminato; il messaggio elenca le copie rimaste su di esso, che un amministratore può rimuovere a mano.",
  "app.shared.reason-cluster.projected-credentials-unknown-projected-credentials-unknown": "Ripristina la raggiungibilità o l’accesso in lettura del target in modo che le copie possano essere elencate, oppure imposta core.krateo.io/abandon-projected-credentials con un motivo per eliminare comunque.",
  "app.shared.reason-cluster.ready-false-auth-failed": "Rinnova o sostituisci la credenziale del target e permetti alla sua identità di leggere /version e il Namespace kube-system.",
+ "app.shared.reason-cluster.ready-false-credentials-not-explicit": "Porta la credenziale nel Secret: un token inline, client-certificate-data + client-key-data inline, oppure token+server(+ca.crt) generati e ruotati fuori da core-provider (forma b, per esempio da External Secrets Operator); rimuovi il campo indicato dal messaggio.",
  "app.shared.reason-cluster.ready-false-credentials-unreadable": "Correggi la credenziale indicata dal messaggio: il Secret, la sua chiave, oppure un kubeconfig o un token+server valido.",
  "app.shared.reason-cluster.ready-false-target-is-hub": "Punta la definizione a un altro cluster, oppure usa una definizione locale (senza spec.deploy.targetRef).",
  "app.shared.reason-cluster.ready-false-unreachable": "Correggi la connessione indicata dal messaggio (rete, DNS, TLS o API del target); la verifica viene ritentata.",
