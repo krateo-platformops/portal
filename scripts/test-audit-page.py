@@ -324,7 +324,7 @@ MEMBERSHIP = [
 TRACES = [TRACE_KEPT_A, TRACE_KEPT_SYS, TRACE_OLD]
 TRACES_AGE = {TRACE_OLD: 9 * 24 * H}
 
-NO_GRANT_NOTE = ("No namespace's audit trail has been shared with you, so there are no records to show. "
+NO_GRANT_NOTE = ("No namespace’s audit trail has been shared with you, so there are no records to show. "
                  "Ask an administrator for access to a namespace.")
 INT64 = {'ts_ms', 'matched', 'n', 'total', 'previews', 'unread', 'linked', 'untraced'}   # b and now_s are UInt32: bare
 
@@ -1181,7 +1181,7 @@ def check_trace_link_only_when_kept(c):
     rdc = [cells(r)['trace']['stringValue'] for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
     expect(p, 'the rest-dynamic-controller write', rdc, ['No trace'])
     expect(p, 'linked count', out['counts']['linked'], 2)
-    for sentence in ['"Trace linked" means the request\'s trace was kept. In this range, 2 of 11 records link to a trace.',
+    for sentence in ['"Trace linked" means the request’s trace was kept. In this range, 2 of 11 records link to a trace.',
                      'Traces are kept for 7 days, so older records have no link.',
                      'External-system writes (rest-dynamic-controller) usually have no trace yet.']:
         if sentence not in out['noteDetail']:
@@ -1225,14 +1225,14 @@ def check_keyed_text(c):
 NOTE_MESSAGES_EN = {
     'app.audit.note.search-refused': 'The search is longer than 200 characters or holds a control character, so nothing was read.',
     'app.audit.note.filter-refused': '{which, select, namespace {The namespace filter holds} user {The user filter holds} outcome {The outcome filter holds} kind {The kind filter holds} name {The name filter holds} other {{count, plural, one {# filter contains} other {# filters contain}}}} characters this page does not accept, so nothing was read.',
-    'app.audit.note.no-access': "No namespace's audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace.",
+    'app.audit.note.no-access': "No namespace’s audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace.",
     'app.audit.note.unreadable': 'The audit trail could not be read from ClickHouse.',
     'app.audit.empty.search': 'No record matches "{q}".',
     'app.audit.empty.filtered': 'No record in {range, select, 1h {the last hour} 7d {the last 7 days} 30d {the last 30 days} other {the last 24 hours}} matches these filters.',
     'app.audit.empty.none': 'No record in {range, select, 1h {the last hour} 7d {the last 7 days} 30d {the last 30 days} other {the last 24 hours}}.',
     'app.audit.more.summary': '48 of {matched} shown here. Full list has {over, select, true {the latest 200.} other {all {matched}.}}',
     'app.audit.note.detail': ('{previews, plural, =0 {} one {# preview (a dry run) is not shown. } other {# previews (dry runs) are not shown. }}'
-                              '{canOpen, select, true {"Trace linked" means the request\'s trace was kept. In this range, {linked} of {shown} {shown, plural, one {record links} other {records link}} to a trace.} other {In this range, {linked} of {shown} {shown, plural, one {record has} other {records have}} a kept trace ("Trace linked"). It opens on the trace page, which your groups cannot read.}}'
+                              '{canOpen, select, true {"Trace linked" means the request’s trace was kept. In this range, {linked} of {shown} {shown, plural, one {record links} other {records link}} to a trace.} other {In this range, {linked} of {shown} {shown, plural, one {record has} other {records have}} a kept trace ("Trace linked"). It opens on the trace page, which your groups cannot read.}}'
                               ' Traces are kept for 7 days, so older records have no link. External-system writes (rest-dynamic-controller) usually have no trace yet.'
                               '{untraced, plural, =0 {} one { # record was written with no trace context.} other { # records were written with no trace context.}}'
                               '{unread, plural, =0 {} one { # record lacks a field this page reads (user, namespace, target or outcome); the missing cells show \u2014.} other { # records lack a field this page reads (user, namespace, target or outcome); the missing cells show \u2014.}}'
@@ -1290,6 +1290,10 @@ def check_notes_are_keyed(c):
     add('ClickHouse down (note)', 'p', 'audit-note', down, {}, 'app.audit.note.unreadable')
     _, o, _ = records_all(c, {}, ADMIN)
     expect(p, 'a records-note on rows is the summary, not a state', o['noteKey'], 'app.audit.note.summary')
+    # The catalog guard wants the typographic apostrophe in English too: a straight one between letters in any EN literal the RA writes is a mismatch with the key.
+    ra = json.dumps(c.get('RESTAction', 'audit-records')['spec'].get('filter', ''))
+    straight = sorted(set(re.findall(r"[A-Za-z]'[a-z]+", ra)) | {m for v in NOTE_MESSAGES_EN.values() for m in re.findall(r"[A-Za-z]'[a-z]+", v)})
+    expect(p, 'no straight apostrophe between letters in the RA or in the English messages', straight, [])
     # English round trip through the real ICU formatter (intl-messageformat, from node_modules or $INTL_MESSAGEFORMAT).
     probe = subprocess.run(['node', '-e', "console.log(require.resolve(process.env.INTL_MESSAGEFORMAT || 'intl-messageformat'))"], capture_output=True, text=True)
     if probe.returncode != 0:
