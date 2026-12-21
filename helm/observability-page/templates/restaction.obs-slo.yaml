@@ -15,6 +15,12 @@
      point is stamped with its flush time, so the second keeps the latest flush in. 7 days is the
      longest window until krateo-slo-rollup's daily table is enabled; the tab says so.
 
+     THE MAINTENANCE-AWARE TWINS. Availability, the burn rate (range and last hour) and the 30-day figure run the
+     twins from the same file (MAINTENANCE 4, 5 and 6, vendored as files/slo/maintenance-*.sql): the original's
+     columns, then window_seconds and maintenance_seconds (and maintenance_not_applied_seconds for the 30-day one).
+     A class whose every point fell in maintenance keeps its row with calls 0 and a NULL figure: "no samples", as
+     for no row. The latency and widget-fetch stages are the originals.
+
      RULES THE SQL FILE STATES, applied here, not re-derived:
      - a percentile is the bucket interval (lower, upper] that holds the rank, never a point in it;
        each bound reads as every duration in the portal does (durationLabel: "750 ms", "1.0 s"), and
@@ -25,7 +31,7 @@
      - no row, or a NULL availability / share / burn, is "no samples", never 0 or 100 %.
      ClickHouse quotes 64-bit integers in JSON by default, so counts arrive as strings: tonumber. */}}
 {{- $q := dict -}}
-{{- range $name := list "1-availability" "2-api-latency" "3-ui-latency" "4-widget-fetch" "5-burn" "30d-1-availability-budget" -}}
+{{- range $name := list "maintenance-4-availability" "2-api-latency" "3-ui-latency" "4-widget-fetch" "maintenance-5-burn" "maintenance-6-availability-budget-30d" -}}
 {{- $_ := set $q $name ($.Files.Get (printf "files/slo/%s.sql" $name) | urlquery | replace "+" "%20") -}}
 {{- end -}}
 {{- define "obs-slo.fixed30d" -}}(now | floor) as $t | "/?default_format=JSON&output_format_json_quote_denormals=1&param_start=" + (($t - 2592000) | strftime("%Y-%m-%d %H:%M:%S")) + "&param_end=" + (($t + 1) | strftime("%Y-%m-%d %H:%M:%S")) + "&query="{{- end }}
@@ -44,7 +50,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "1-availability" }}" }'
+      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "maintenance-4-availability" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -88,7 +94,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "5-burn" }}" }'
+      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "maintenance-5-burn" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -106,7 +112,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.fixed30d" . }} + "{{ index $q "30d-1-availability-budget" }}" }'
+      path: '${ {{ include "obs-slo.fixed30d" . }} + "{{ index $q "maintenance-6-availability-budget-30d" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -117,7 +123,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.fixed1h" . }} + "{{ index $q "5-burn" }}" }'
+      path: '${ {{ include "obs-slo.fixed1h" . }} + "{{ index $q "maintenance-5-burn" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'

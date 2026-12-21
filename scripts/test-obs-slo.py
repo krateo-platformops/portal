@@ -45,8 +45,8 @@ gates = traces.gates
 tbi = traces.tbi
 
 RA = 'obs-slo'
-STAGES = {'avail': '1-availability', 'apiLat': '2-api-latency', 'uiLat': '3-ui-latency', 'fetch': '4-widget-fetch', 'burn': '5-burn',
-          'avail30': '30d-1-availability-budget', 'burn1h': '5-burn'}
+STAGES = {'avail': 'maintenance-4-availability', 'apiLat': '2-api-latency', 'uiLat': '3-ui-latency', 'fetch': '4-widget-fetch', 'burn': 'maintenance-5-burn',
+          'avail30': 'maintenance-6-availability-budget-30d', 'burn1h': 'maintenance-5-burn'}
 FIXED = {'avail30': 2592000, 'burn1h': 3600}         # the SLO's own window and the burn line's, whatever the range
 SECONDS = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800}
 
@@ -242,6 +242,32 @@ def check_maintenance(c):
     expect(p, 'empty rows: today\'s no-samples path', (out['mode'], [x['value'] for x in out['availability']], out['maintenance']), ('30d', ['—', '—'], {'avail': None, 'notApplied': None, 'burn': None}))
     _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=ch([]), burn=ch([])))
     expect(p, 'empty rows (range): no samples', ([x['value'] for x in out['availability']], out['maintenance']['avail']), (['—', '—'], None))
+    # A twin keeps the row of a class whose every point fell in maintenance: calls 0, availability / burn NULL. It is "no samples"
+    # (the same "—" and wording as no row), never 0 % or 100 %, and the maintenance still shows.
+    allm = lambda extra=None: ch([dict({'sli_service': k, 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 604801}, **(extra or {}))
+                                  for k in ('snowplow', 'krateo-frontend')])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=allm(), burn=ch([{'sli_service': k, 'calls': 0, 'sli_errors': 0, 'burn_rate': None, 'window_seconds': 604801, 'maintenance_seconds': 604801}
+                                                                          for k in ('snowplow', 'krateo-frontend')])))
+    a = {x['key']: x for x in out['availability']}
+    expect(p, 'range, all in maintenance: no samples', [(a[k]['value'], a[k]['below'], a[k]['detail']) for k in a],
+           [('—', False, 'No calls in this window.'), ('—', False, 'No interactions in this window.')])
+    expect(p, 'range, all in maintenance: no burn in the line', any('burn' in x['detail'] for x in a.values()), False)
+    expect(p, 'range, all in maintenance: the health tile reads no samples', (out['health']['value'], out['health']['detail']), ('—', 'no samples in this window'))
+    expect(p, 'range, all in maintenance: the maintenance still shows', note(out, 'avail'), 'Maintenance excluded: 10081 min in this window')
+    full_m = ch([{'sli_service': k, 'calls': 0, 'sli_errors': 0, 'availability': None, 'error_budget_calls': None, 'budget_remaining': None,
+                  'first_day': '2026-11-01', 'last_day': '2026-11-30', 'days_with_data': 30, 'window_seconds': 2592001,
+                  'maintenance_seconds': 2592001, 'maintenance_not_applied_seconds': 0} for k in ('snowplow', 'krateo-frontend')])
+    _, out = resolve(c, {}, dict(WEEK, avail30=full_m, burn1h=ch([])))
+    a = {x['key']: x for x in out['availability']}
+    expect(p, '30d, all in maintenance: no samples, no bar, no budget', [(a[k]['value'], a[k]['below'], a[k]['showBar'], a[k]['budget'], a[k]['detail']) for k in a],
+           [('—', False, False, '', 'No calls in the last 30 days.'), ('—', False, False, '', 'No interactions in the last 30 days.')])
+    expect(p, '30d, all in maintenance: the health tile reads no samples', (out['health']['value'], out['health']['detail']), ('—', 'no samples in this window'))
+    expect(p, '30d, all in maintenance: the maintenance still shows, nothing pending', (note(out, 'avail'), note(out, 'notApplied')), ('Maintenance excluded: 43201 min in this window', None))
+    # One class all in maintenance, the other with calls: only the first reads as no samples.
+    mixed = ch([{'sli_service': 'snowplow', 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 600},
+                {'sli_service': 'krateo-frontend', 'calls': 1000, 'sli_errors': 0, 'availability': 1, 'window_seconds': 604801, 'maintenance_seconds': 600}])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=mixed))
+    expect(p, 'one class all in maintenance: its value only', [x['value'] for x in out['availability']], ['—', '100 %'])
     # The flex lists a note only when it has one.
     _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=61, maintenance_not_applied_seconds=0)))
     expect(p, 'only the avail note is queued', (out['maintenance']['avail'] is not None, out['maintenance']['notApplied'], out['maintenance']['burn']), (True, None, None))
