@@ -106,6 +106,8 @@
       "actions.rest[0].confirmation.okLabel": "app.service-desk.header.raise",
       "actions.rest[0].confirmation.title": "app.service-desk.new.confirm-title",
       "actions.rest[0].errorMessage": "app.service-desk.new.error-failed",
+      "actions.rest[0].errorMessageCases[0].key": "app.service-desk.new.error-forbidden",
+      "actions.rest[0].errorMessageCases[1].key": "app.service-desk.new.error-exists",
       "buttonConfig.primary.label": "app.service-desk.header.raise",
       "buttonConfig.secondary.label": "app.service-desk.new.cancel"
     },
@@ -114,6 +116,8 @@
       "actions.rest[0].confirmation.okLabel": "app.service-desk.request-reply.send",
       "actions.rest[0].confirmation.title": "app.service-desk.request-reply.confirm-title",
       "actions.rest[0].errorMessage": "app.service-desk.request-reply.error-failed",
+      "actions.rest[0].errorMessageCases[0].key": "app.service-desk.request-reply.conflict",
+      "actions.rest[0].errorMessageCases[1].key": "app.service-desk.request-reply.error-forbidden",
       "actions.rest[0].successMessage": "app.service-desk.request-reply.done",
       "buttonConfig.primary.label": "app.service-desk.request-reply.send",
       "notice": "app.service-desk.request-reply.notice",
