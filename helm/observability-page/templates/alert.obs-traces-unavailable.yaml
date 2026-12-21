@@ -1,0 +1,66 @@
+{{/* In place of the traces tab's list when its read FAILED (not when it is merely empty): a Result that says what
+     could not be read and why, by class (denied / unreachable / unexpected, never the backend's own words), and
+     obs-state-actions-failed beneath it says what to do next. */}}
+{{/* The Traces tab could not be read: one compact warning across the card, naming the cause by class, with the way on beside it (Retry re-reads this tab's own RESTAction; Open Incidents, Open Components). When access was refused there is nothing to retry: the line says to ask an administrator and draws no buttons. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-traces-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-traces
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Traces can't be read right now
+    titleKey: app.observability.traces-state.title
+    description: This tab could not be read.
+    actions:
+    - resourceRefId: obs-state-retry-traces
+    - resourceRefId: obs-state-incidents
+    - resourceRefId: obs-state-components
+{{- if .Values.telemetryDocsUrl }}
+    - resourceRefId: obs-state-docs
+{{- end }}
+  widgetDataTemplate:
+  - forPath: descriptionKey
+    expression: >-
+      ${ { "denied": "app.observability.traces-state.denied", "unreachable": "app.observability.traces-state.unreachable", "unexpected": "app.observability.traces-state.unexpected" }[(.causeKind // "")] // "" }
+  {{/* Refused: nothing to retry, so no buttons; the line says who can fix it. */}}
+  - forPath: actions
+    expression: '${ if (.causeKind // "") == "denied" then [] else [ { resourceRefId: "obs-state-retry-traces" }, { resourceRefId: "obs-state-incidents" }, { resourceRefId: "obs-state-components" } {{- if .Values.telemetryDocsUrl }}, { resourceRefId: "obs-state-docs" }{{- end }} ] end }'
+  - forPath: rowItems
+    expression: '${ if (.causeKind // "") == "denied" then [ { text: "Ask an administrator to grant access.", textKey: "app.observability.state.ask-admin" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: obs-state-retry-traces
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-retry-traces
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-incidents
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-incidents
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: obs-state-components
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-components
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+{{- if .Values.telemetryDocsUrl }}
+    - id: obs-state-docs
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-state-docs
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+{{- end }}

@@ -13,7 +13,7 @@ spec:
   keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
-    name: blueprint-onboard-state
+    name: blueprint-onboard-render
     namespace: {{ $.Values.namespace }}
   widgetData:
     {{/* No title: the step rail above already says "Step N · name", and a card eyebrow saying it again put the
@@ -27,7 +27,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.validation.state // "pending") as $s | if $s == "validated" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-recorded" }, { resourceRefId: "blueprint-validate-again" }, { resourceRefId: "blueprint-onboard-continue-sandbox" } ] + (if .validation.tested == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) elif $s == "valid" then [ { resourceRefId: "blueprint-validate-result" }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-form" } ] elif $s == "pending" then [ { resourceRefId: "blueprint-validate-again" } ] else [ { resourceRefId: (if (.validation.sandbox.problem // "") != "" then "blueprint-validate-sandbox" else "blueprint-validate-result" end) }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-again" } ] end }'
+    expression: '${ (.validation.state // "pending") as $s | if $s == "validated" then [ { resourceRefId: "blueprint-validate-result" } ] + (if (.validation.sandbox.problem // "") == "give-values" then [ { resourceRefId: "blueprint-validate-sandbox" } ] else [] end) + [ { resourceRefId: "blueprint-validate-recorded" }, { resourceRefId: "blueprint-validate-again" }, { resourceRefId: "blueprint-onboard-continue-sandbox" } ] + (if .validation.tested == true then [ { resourceRefId: "blueprint-onboard-continue-approve" } ] else [] end) elif $s == "valid" then [ { resourceRefId: "blueprint-validate-result" } ] + (if (.validation.sandbox.problem // "") == "give-values" then [ { resourceRefId: "blueprint-validate-sandbox" } ] else [] end) + [ { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-form" } ] elif $s == "pending" then [ { resourceRefId: "blueprint-validate-again" } ] else [ { resourceRefId: (if (.validation.sandbox.problem // "") != "" then "blueprint-validate-sandbox" else "blueprint-validate-result" end) }, { resourceRefId: "blueprint-validate-checks" }, { resourceRefId: "blueprint-validate-again" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-validate-result

@@ -77,12 +77,15 @@ def template(expr):
 
 
 def probe(ra, name, item):
-    """(verb, group, resource, namespace, name) a probe asks about, its payload rendered for `item`."""
+    """(verb, group, resource, namespace, name) an `access` stage asks about, rendered for `item`. A stage with a POST left on it is not one."""
     step = next(s for s in ra['spec']['api'] if s['name'] == name)
-    payload = step['payload']
-    body = jq(template(payload) + ' | fromjson', item) if payload.startswith('${') else json.loads(payload)
-    a = body['spec']['resourceAttributes']
-    return (a['verb'], a['group'], a['resource'], a.get('namespace'), a.get('name'))
+    if set(step) & {'verb', 'path', 'payload'}:
+        raise AssertionError(f'{name} keeps a verb, path or payload beside access: {sorted(step)}')
+    a = step['access']
+
+    def val(v):
+        return jq(template(v), item) if isinstance(v, str) and v.startswith('${') else v
+    return (a['verb'], a['group'], a['resource'], val(a.get('namespace')), val(a.get('name')))
 
 
 def confirmation_failures(docs, ra):
@@ -160,18 +163,22 @@ def main():
     for label, stage, ref in [('Uninstall', 'mayDelete', delete), ('Update version', 'mayPatch', update),
                               ('Deploy to fleet', 'mayCreate', fleet)]:
         want, got = control(ref), probe(ra, stage, item)
+        if stage == 'mayCreate':
+            got = got[:4] + (None,)       # `name` is dropped by snowplow for create
         if got != want:
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
 
     # 2. The Flexes mount exactly what `may` allows; no `may` keeps every control.
-    # The row (2026-12-04): only Ask Agentiko and Create, then "⋯"; Create is dropped (not greyed with no reason) when the definition failed, else it follows nothing. The menu follows `may`.
+    # The row (2026-12-04): Ask Agentiko and Create, then "⋯". Onboarding is not in it (it is under the certification evidence); Create stays while the definition failed (drawn disabled, with its reason); it follows nothing else. The menu follows `may`.
     row_spec = get(docs, 'Flex', 'blueprint-detail-actions')['spec']
-    row = [i['resourceRefId'] for i in row_spec['widgetData']['items']]
-    if row != ['blueprint-detail-ask-agentiko', 'blueprint-detail-create', 'blueprint-detail-more'] or [t['forPath'] for t in row_spec.get('widgetDataTemplate', [])] != ['items']:
-        f.append(f'actions row: {row}, template {row_spec.get("widgetDataTemplate")} — Ask Agentiko, Create and the menu; the template only drops Create')
-    drop = row_spec['widgetDataTemplate'][0]['expression'] if row_spec.get('widgetDataTemplate') else ''
-    if 'definitionAlert' not in drop or 'blueprint-detail-more' not in drop or 'may' in drop:
-        f.append(f'actions row template: it drops Create only for a failed definition and never follows `may`: {drop}')
+    row_t = template(row_spec['widgetDataTemplate'][0]['expression'])
+    ask, onb, cre, more = 'blueprint-detail-ask-agentiko', 'blueprint-detail-onboard', 'blueprint-detail-create', 'blueprint-detail-more'
+    for data, want in (({'onboard': {'show': False}}, [ask, cre, more]), ({'onboard': {'show': True}}, [ask, cre, more]), ({}, [ask, cre, more]),
+                       ({'definitionAlert': {'title': 'x'}}, [ask, cre, more]),
+                       ({'onboard': {'show': True}, 'definitionAlert': {'title': 'x'}}, [ask, cre, more])):
+        got = [i['resourceRefId'] for i in jq(row_t, data)]
+        if got != want:
+            f.append(f'actions row for {data}: {got} != {want}')
     more = [d for d in docs if d.get('kind') == 'Dropdown' and d['metadata']['name'] == 'blueprint-detail-more']
     if not more:
         f.append('no Dropdown blueprint-detail-more: Uninstall is not under "⋯"')

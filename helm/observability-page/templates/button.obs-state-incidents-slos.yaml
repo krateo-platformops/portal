@@ -1,0 +1,23 @@
+{{/* "Open Incidents" from the slos state (this page's own keys; the Observability-tab button keys on the tab's page params). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-incidents-slos
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    label: Open Incidents
+    labelKey: app.observability.state.open-incidents
+    type: default
+    size: middle
+    clickActionId: open-incidents
+    actions:
+      navigate:
+        - id: open-incidents
+          type: navigate
+          path: /incidents
+  resourcesRefs:
+    items: []

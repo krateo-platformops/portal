@@ -344,7 +344,7 @@ def placed_from(ds):
     return [i['resourceRefId'] for i in root['items']], root, ds
 
 
-DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer']
 SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity']
 MAIN_ALL = ['dashboard-needs-slot', 'dashboard-recent']
 
@@ -398,14 +398,14 @@ def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
     check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
     items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
     check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
           ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
-    check('Pinned under the guide, above the stat cards, only when something is pinned', items[:6],
-          ['dashboard-page-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-pinned', 'dashboard-strip'])
+    check('Pinned under the guide, above the stat cards, only when something is pinned', items[:7],
+          ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-pinned', 'dashboard-strip'])
     check('no pins, no Pinned', 'dashboard-pinned' in placed()[0], False)
     card = resolved('dashboard-pinned', 'Card', {'rows': [{'name': 'x'}]})
     check('Pinned ends with Manage pins', [i['resourceRefId'] for i in card['items']], ['dashboard-pinned-list', 'dashboard-pinned-manage'])
@@ -677,7 +677,7 @@ def _():
     FC = ('dashboard-fc-stages', 'dashboard-fc-note', 'dashboard-fc-failure', 'dashboard-fc-foot', 'dashboard-fc-failure-fallback', 'dashboard-fc-said-title', 'dashboard-fc-said', 'dashboard-fc-retry', 'dashboard-fc-address', 'dashboard-fc-actions', 'dashboard-fc-open', 'dashboard-fc-ask-creating', 'dashboard-fc-ask-failed')
     guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps', 'dashboard-guide-default-steps', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-first-composition', 'dashboard-fc-card') + tuple(n for n in FC) + ('dashboard-returning-all', 'dashboard-returning-ask', 'dashboard-returning-attention', 'dashboard-returning-attention-card', 'dashboard-returning-attention-detail', 'dashboard-returning-attention-sentence', 'dashboard-returning-header', 'dashboard-returning-open', 'dashboard-returning-recent', 'dashboard-returning-recent-list', 'dashboard-returning-list')
     declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'] and d['metadata']['name'] not in guide)
-    reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned', 'createable-blueprints'))
+    reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned', 'dashboard-since', 'createable-blueprints'))
     check('every widget that reads the layout declares identityContext: [username], and no other does', declared, reads)
 
 

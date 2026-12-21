@@ -15,7 +15,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   apiRef:
     name: audit-records
     namespace: {{ $.Values.namespace }}
@@ -29,6 +29,16 @@ spec:
       Success: green
       Failure: red
       Denied: orange
+    legendLabels:
+    - value: Success
+      label: Success
+      labelKey: app.audit.outcome.success
+    - value: Failure
+      label: Failure
+      labelKey: app.audit.outcome.failure
+    - value: Denied
+      label: Denied
+      labelKey: app.audit.outcome.denied
     legend: true
     height: 180
     scale:
@@ -41,6 +51,7 @@ spec:
       "y":
         tickCount: 5
         title: records
+        titleKey: app.audit.cards.activity-axis
     data: []
   widgetDataTemplate:
   - forPath: data

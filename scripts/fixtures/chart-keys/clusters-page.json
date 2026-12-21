@@ -74,29 +74,40 @@
       "app.clusters.pill.not-found",
       "app.clusters.pill.unknown",
       "app.clusters.prereq.detail-api-answered",
+      "app.clusters.prereq.detail-api-failed",
+      "app.clusters.prereq.detail-api-no-answer",
+      "app.clusters.prereq.detail-api-none",
       "app.clusters.prereq.detail-api-not-tried",
       "app.clusters.prereq.detail-api-refused",
+      "app.clusters.prereq.detail-authn-cannot",
+      "app.clusters.prereq.detail-authn-down",
+      "app.clusters.prereq.detail-authn-none",
+      "app.clusters.prereq.detail-authn-resolves",
+      "app.clusters.prereq.detail-authn-unread",
       "app.clusters.prereq.detail-charts-none",
       "app.clusters.prereq.detail-charts-ok",
+      "app.clusters.prereq.detail-charts-unreach",
       "app.clusters.prereq.detail-charts-unread",
+      "app.clusters.prereq.detail-cred-refused",
       "app.clusters.prereq.detail-cred-unknown",
+      "app.clusters.prereq.detail-cred-unusable",
       "app.clusters.prereq.detail-cred-used",
       "app.clusters.prereq.detail-not-probed",
+      "app.clusters.prereq.detail-version-below",
       "app.clusters.prereq.detail-version-value",
+      "app.clusters.prereq.fix-api",
+      "app.clusters.prereq.fix-authn",
+      "app.clusters.prereq.fix-charts",
+      "app.clusters.prereq.fix-credential",
+      "app.clusters.prereq.fix-version",
       "app.clusters.prereq.label-api",
+      "app.clusters.prereq.label-authn",
       "app.clusters.prereq.label-charts",
       "app.clusters.prereq.label-credential",
       "app.clusters.prereq.label-version",
       "app.clusters.prereq.state-met",
       "app.clusters.prereq.state-unknown",
       "app.clusters.prereq.state-unmet",
-      "app.clusters.prereq.unmet-api-failed",
-      "app.clusters.prereq.unmet-api-no-answer",
-      "app.clusters.prereq.unmet-api-none",
-      "app.clusters.prereq.unmet-charts",
-      "app.clusters.prereq.unmet-cred-refused",
-      "app.clusters.prereq.unmet-cred-unusable",
-      "app.clusters.prereq.unmet-version",
       "app.clusters.retire.copies-abandoned",
       "app.clusters.retire.copies-abandoned-keep",
       "app.clusters.retire.copies-abandoned-title",
@@ -150,11 +161,12 @@
       "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/cluster-register-formdef": [
+      "app.clusters.register-check.reach",
+      "app.clusters.register-check.secret",
+      "app.clusters.register-check.version",
       "app.clusters.register-note.cluster-needs",
       "app.clusters.register-note.credential",
-      "app.clusters.register-note.details",
       "app.clusters.register-note.none-allowed",
-      "app.clusters.register-note.title",
       "app.clusters.register-note.unread-advice",
       "app.clusters.register-note.unread-error",
       "app.shared.target-health.notice-excluded-title",
@@ -170,10 +182,56 @@
       "app.shared.target-health.why-unprobed"
     ],
     "RESTAction/clusters-list": [
+      "app.clusters.card.meta",
+      "app.clusters.longest.why",
+      "app.clusters.partial.description",
+      "app.clusters.partial.title",
       "app.clusters.pill.down",
       "app.clusters.pill.healthy",
       "app.clusters.pill.unknown",
+      "app.clusters.step.api-address",
+      "app.clusters.step.authorized-networks",
+      "app.clusters.step.credential-not-expired",
+      "app.clusters.step.deploy-local",
+      "app.clusters.step.externalsecret-ready",
+      "app.clusters.step.identity-rbac",
+      "app.clusters.step.key-holds-kubeconfig",
+      "app.clusters.step.read-details",
+      "app.clusters.step.remote-meant",
+      "app.clusters.step.secret-exists",
+      "app.clusters.step.secret-rotated",
+      "app.clusters.step.token-expired",
+      "app.clusters.step.upgrade",
+      "app.clusters.tile.caption-attention",
+      "app.clusters.tile.caption-attention-none",
+      "app.clusters.tile.caption-down-names",
+      "app.clusters.tile.caption-down-none",
+      "app.clusters.tile.caption-healthy",
+      "app.clusters.tile.caption-healthy-none",
+      "app.clusters.tile.caption-healthy-oldest",
+      "app.clusters.tile.caption-remote-down",
+      "app.clusters.tile.caption-remote-none",
+      "app.clusters.tile.caption-remote-quiet",
+      "app.clusters.tile.caption-remote-unread",
+      "app.clusters.tile.caption-unknown-never",
+      "app.clusters.tile.caption-unknown-none",
+      "app.clusters.tile.title-attention",
+      "app.clusters.tile.title-down",
+      "app.clusters.tile.title-healthy",
+      "app.clusters.tile.title-remote",
+      "app.clusters.tile.title-unknown",
       "app.clusters.why.below",
+      "app.clusters.why.blueprints-down",
+      "app.clusters.why.credential-rejected",
+      "app.clusters.why.credentials-unreadable",
+      "app.clusters.why.discovery-failed",
+      "app.clusters.why.healthy",
+      "app.clusters.why.no-reason",
+      "app.clusters.why.not-probed",
+      "app.clusters.why.own-cluster",
+      "app.clusters.why.own-cluster-deploy",
+      "app.clusters.why.probed",
+      "app.clusters.why.unreachable",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -232,8 +290,17 @@
         "app.clusters.alert.seed-not-owned-title"
       ]
     },
+    "Alert/clusters-partial": {
+      "description": [
+        "app.clusters.partial.description"
+      ],
+      "title": "app.clusters.partial.title"
+    },
     "Button/cluster-detail-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
+    },
+    "Button/cluster-detail-compositions-open": {
+      "label": "app.clusters.detail.open-in-compositions"
     },
     "Button/cluster-detail-diagnosis-ask": {
       "label": "app.clusters.diagnosis.ask-agentiko"
@@ -241,6 +308,13 @@
     "Button/cluster-detail-diagnosis-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
       "label": "app.clusters.edit.button"
+    },
+    "Button/cluster-detail-diagnosis-recheck": {
+      "actions.rest[0].successMessage": "app.clusters.diagnosis.recheck-requested",
+      "label": [
+        "app.clusters.diagnosis.recheck",
+        "app.clusters.diagnosis.rechecking"
+      ]
     },
     "Button/cluster-detail-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
@@ -273,9 +347,6 @@
     },
     "Card/card-cluster-detail-prereqs": {
       "title": "app.clusters.detail.prerequisites-title"
-    },
-    "Card/clusters-by-health-card": {
-      "title": "app.clusters.overview.by-health-title"
     },
     "Card/clusters-down-longest-card": {
       "title": "app.clusters.overview.down-longest-title"
@@ -326,11 +397,23 @@
     "Input/clusters-search": {
       "placeholder": "app.clusters.search.placeholder"
     },
+    "Listy/cluster-detail-prereqs": {
+      "itemTemplate.linkText": "app.clusters.prereq.open-blueprint"
+    },
     "Listy/clusters-cards": {
-      "itemTemplate.cardCta": "app.clusters.overview.open-cluster"
+      "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
+      "itemTemplate.cardCta": "app.clusters.overview.open-cluster",
+      "itemTemplate.rowActions[0].disabledReason": "app.clusters.card.edit-denied",
+      "itemTemplate.rowActions[0].label": "app.clusters.edit.button"
+    },
+    "Markdown/cluster-detail-compositions-caption": {
+      "markdown": "app.clusters.detail.compositions-caption"
     },
     "Markdown/clusters-empty-steps": {
       "markdown": "app.clusters.empty.steps"
+    },
+    "Markdown/clusters-show-all": {
+      "markdown": "app.clusters.list.show-all"
     },
     "PageHeader/cluster-detail-page-header": {
       "subtitle": [
@@ -347,9 +430,6 @@
     },
     "Paragraph/clusters-empty-no-permission": {
       "text": "app.clusters.empty.no-permission"
-    },
-    "Paragraph/clusters-health-label": {
-      "text": "app.clusters.overview.health-label"
     },
     "Result/cluster-detail-missing": {
       "subTitle": [
@@ -390,9 +470,9 @@
       "columns[0].title": "app.clusters.column.name",
       "columns[1].title": "app.clusters.column.health",
       "columns[2].title": "app.clusters.column.namespace",
-      "columns[3].title": "app.clusters.column.k8s",
+      "columns[3].title": "app.clusters.column.kubernetes",
       "columns[4].title": "app.clusters.column.blueprints",
-      "columns[5].title": "app.clusters.column.compositions",
+      "columns[5].title": "app.clusters.column.compositions-full",
       "columns[6].title": "app.clusters.column.why"
     }
   },

@@ -238,7 +238,7 @@ spec:
                    | [ ("projects", "kind", "status", "owner", "q", "view", "group") as $k
                        | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] as $keep
                    | [ "1h", "6h", "12h", "24h", "3d", "7d"
-                       | {label: ., active: (. == $range), route: ("/agents?" + ($keep + ["tab=Token+usage", "range=" + .] | join("&")))} ]),
+                       | {label: ., active: (. == $range), route: ("/agents?" + ($keep + ["tab=spend", "range=" + .] | join("&")))} ]),
       notice: ( [ (if $access and $span <= 0 then "Model calls are kept for 7 days, and nothing in the chosen range is that recent."
                    elif $access and $from0 < $from then ("Model calls are kept for 7 days, so the range starts at " + ($from | strftime("%b %d %H:%M")) + " UTC.")
                    else empty end),

@@ -65,10 +65,6 @@ spec:
       title: Registry
       titleKey: app.settings.registries.column-registry
       minWidth: 150
-    - valueKey: source
-      title: Source
-      titleKey: app.settings.registries.column-source
-      minWidth: 150
     - valueKey: url
       title: URL
       titleKey: app.settings.registries.column-url
@@ -88,9 +84,6 @@ spec:
       title: Last fetch
       titleKey: app.settings.registries.column-last-fetch
       minWidth: 170
-    - valueKey: fetchedAt
-      title: Fetched
-      titleKey: app.settings.registries.column-fetched
     - valueKey: enabled
       title: Enabled
       titleKey: app.settings.registries.column-enabled
@@ -157,12 +150,13 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. Installed from this registry: ${affectedNames}, ${affectedBlueprints} blueprints with ${affectedCompositions} compositions. They keep running, their pages will read "not in the catalog", and they cannot be updated from the Marketplace until the registry is added back.'
-          messageKey: app.settings.registries.remove-message-ok
+          message: 'Stops being listed. Its blueprints leave the Marketplace. Nothing installed is removed or changed. Installed from this registry: ${affectedNames}, ${affectedBlueprints} blueprints with ${affectedCompositions} compositions. They keep running, their pages will read "not in the catalog", and they cannot be updated from the Marketplace until the registry is added back. Credentials are not deleted. The credentials Secret stays where it is.'
+          messageKey: app.settings.registries.remove-confirm-ok
           messageParams:
             names: ${affectedNames}
             blueprints: ${affectedBlueprints}
             compositions: ${affectedCompositions}
+            credentials: ${credentialsSecret}
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
           typeToConfirm:
@@ -188,10 +182,11 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. Installed from this registry: ${affectedNames}. Their compositions could not be counted. They keep running, their pages will read "not in the catalog", and they cannot be updated from the Marketplace until the registry is added back.'
-          messageKey: app.settings.registries.remove-message-nocount
+          message: 'Stops being listed. Its blueprints leave the Marketplace. Nothing installed is removed or changed. Installed from this registry: ${affectedNames}. Their compositions could not be counted. They keep running, their pages will read "not in the catalog", and they cannot be updated from the Marketplace until the registry is added back. Credentials are not deleted. The credentials Secret stays where it is.'
+          messageKey: app.settings.registries.remove-confirm-nocount
           messageParams:
             names: ${affectedNames}
+            credentials: ${credentialsSecret}
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
           typeToConfirm:
@@ -217,8 +212,10 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. No installed blueprint came from this registry.'
-          messageKey: app.settings.registries.remove-message-none
+          message: 'Stops being listed. Its blueprints leave the Marketplace. Nothing installed is removed or changed: no installed blueprint came from this registry. Credentials are not deleted. The credentials Secret stays where it is.'
+          messageKey: app.settings.registries.remove-confirm-none
+          messageParams:
+            credentials: ${credentialsSecret}
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
           typeToConfirm:
@@ -244,8 +241,10 @@ spec:
           titleKey: app.settings.registries.remove-title
           titleParams:
             name: ${registryName}
-          message: 'Its blueprints leave the Marketplace. Nothing installed is removed or changed. The credentials Secret is not deleted. We couldn’t check which installed blueprints came from this registry.'
-          messageKey: app.settings.registries.remove-message-unread
+          message: 'Stops being listed. Its blueprints leave the Marketplace. Nothing installed is removed or changed. We couldn’t check which installed blueprints came from this registry. Credentials are not deleted. The credentials Secret stays where it is.'
+          messageKey: app.settings.registries.remove-confirm-unread
+          messageParams:
+            credentials: ${credentialsSecret}
           okLabel: Remove registry
           okLabelKey: app.settings.registries.remove-ok
           typeToConfirm:
@@ -263,21 +262,21 @@ spec:
          def keyed(k; v; key): cell(k; v) + { stringValueKey: key };
          def faint: . + { color: "faint" };
          [ (.rows // [])[] | . as $r | [
-            (cell("registry"; $r.name) + { tooltip: $r.name }),
-            (if $r.builtin then (keyed("source"; "Built in"; "app.settings.registries.source-builtin") + { tooltip: "Set by the installer." })
-             elif $r.addedBy != "" then (keyed("source"; "Added here by " + $r.addedBy; "app.settings.registries.source-added-by") + { stringValueParams: { name: $r.addedBy } })
-             else keyed("source"; "Added here"; "app.settings.registries.source-added") end),
+            (cell("registry"; $r.name) + { tooltip: $r.name }
+              + (if $r.builtin then { secondaryText: "Built in", secondaryTextKey: "app.settings.registries.source-builtin" }
+                 elif $r.addedBy != "" then { secondaryText: ("Added here by " + $r.addedBy), secondaryTextKey: "app.settings.registries.source-added-by", secondaryTextParams: { name: $r.addedBy } }
+                 else { secondaryText: "Added here", secondaryTextKey: "app.settings.registries.source-added" } end)),
             (cell("url"; $r.url) + { tooltip: $r.url }),
             keyed("type"; "Helm repo"; "app.settings.registries.type-helm"),
             (if ($r.fetched | not) then keyed("listed"; "not fetched"; "app.settings.registries.not-fetched") | faint
              else (keyed("listed"; ($r.listed | tostring) + " of " + ($r.total | tostring); "app.settings.registries.listed-of") + { stringValueParams: { listed: $r.listed, total: $r.total } }) end),
             (if $r.generated == "" then (cell("generated"; "—") | faint) else (cell("generated"; $r.generated) + { format: "date" }) end),
-            (if $r.builtin then (cell("result"; "—") | faint)
+            (def when: if $r.lastFetch == "" then {} else { secondaryText: ("{moment:" + $r.lastFetch + "}"), secondaryVariant: "inline" } end;
+             if $r.builtin then (cell("result"; "—") | faint)
              elif ($r.enabled | not) then keyed("result"; "Never fetched (turned off)"; "app.settings.registries.result-off") | faint
              elif $r.result == "" then keyed("result"; "Waiting for the first fetch"; "app.settings.registries.result-waiting") | faint
-             elif $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" })
-             else ({ valueKey: "result", kind: "tag", stringValue: $r.result, color: "red", tooltip: $r.result }) end),
-            (if $r.lastFetch == "" then (cell("fetchedAt"; "—") | faint) else (cell("fetchedAt"; $r.lastFetch) + { format: "ago" }) end),
+             elif $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" } + when)
+             else ({ valueKey: "result", kind: "tag", stringValue: $r.result, color: "red", tooltip: $r.result } + when) end),
             (if $r.enabled then keyed("enabled"; "On"; "app.settings.registries.on") else (keyed("enabled"; "Off"; "app.settings.registries.off") | faint) end),
             cell("registryName"; $r.name),
             cell("actRmOk"; (if ($r.builtin | not) and $r.affected.state == "ok" then "true" else "false" end)),
@@ -289,7 +288,8 @@ spec:
             cell("affectedState"; $r.affected.state),
             cell("affectedBlueprints"; ($r.affected.blueprints | tostring)),
             cell("affectedCompositions"; ($r.affected.compositions | tostring)),
-            cell("affectedNames"; $r.affected.names)
+            cell("affectedNames"; $r.affected.names),
+            cell("credentialsSecret"; (if $r.credentials == "" then "none" else $r.credentials end))
          ] ] }
   resourcesRefs:
     items:

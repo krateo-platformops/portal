@@ -35,7 +35,7 @@ spec:
   {{/* the Flex and all three Paragraphs. The content is q-invariant for the title but not for the */}}
   {{/* counter or the subtitle, and the cache key partitioning is not invariant at all: without this, */}}
   {{/* one query's header is served for another's results. */}}
-  keyExtras: [q]
+  keyExtras: [q, type]
   apiRef:
     name: global-search
     namespace: {{ $.Values.namespace }}
@@ -48,7 +48,7 @@ spec:
     {{/* The count, lifted out of the old subtitle sentence onto the title line. With no term there is nothing to
          count: `empty` assigns nothing, so the header carries no "(0)". */}}
     - forPath: counter
-      expression: '${ if ((.termEmpty // false) | not) then ((.items // []) | length) else empty end }'
+      expression: '${ if ((.termEmpty // false) | not) then (.total // 0) else empty end }'
     {{/* What was searched for: "Matching “postgres”", or "Type to search" with no term. The key is computed and the
          term is its parameter (the literal `subtitle` stays beside as the fallback, and is not itself a forPath). */}}
     - forPath: subtitleKey

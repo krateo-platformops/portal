@@ -3,13 +3,12 @@
      Namespace · Outcome · Trace. The CSV export is the Table's own control (frontend 1.8.34,
      TableExportControl over snowplow /export): it re-dispatches this widget's read as the viewer, so
      an export holds exactly the rows the viewer may see.
-     THE TRACE COLUMN. "open ↗" where the record's TraceId is in otel_traces and the viewer may open
-     the trace page; a row click then opens /observability/traces/<id>. The id rides in a
-     `traceLink` cell no column renders, and it is empty on every other row, so those rows do not
-     navigate (Table.tsx buildRowPath returns nothing when a placeholder is empty). A kept trace the
-     viewer cannot open reads "kept"; a record its producer wrote with no trace context reads
-     "no trace (producer)"; anything else "—". A Table cell is text, a pill or a widget ref, not a
-     link, so the row is the link. */}}
+     THE TRACE COLUMN. "Trace linked" where the record's TraceId is in otel_traces (a trace was
+     kept), "No trace" anywhere else. Whether the viewer may open it is decided in the record
+     drawer (audit-record), which a click (or Enter) on the row opens: the row's own values ride as
+     request extras, several in cells no column renders. The row itself does not navigate. The Time
+     column is an ISO time the browser writes in the viewer's zone, with a header toggle to UTC; the
+     drawer shows the UTC text (the `timeUtc` cell). */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,7 +18,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   apiRef:
     name: audit-records
     namespace: {{ $.Values.namespace }}
@@ -33,35 +32,83 @@ spec:
     pagination:
       pageSize: 25
       hideOnSinglePage: true
-    rowNavigateTo: /observability/traces/{traceLink}
+    exportable: true
+    rowClickActionId: view-record
+    # The bounded columns (time, action, namespace, outcome, trace) are as wide as their widest cell and header in the viewer's language
+    # (`sizeToContent`); the free-text ones (user, resource, name) wrap, so every cell reads whole; each keeps a floor (`minWidth`) so a narrow card or a phone scrolls the table sideways instead of breaking a word letter by letter.
     columns:
     - valueKey: time
-      title: Time (UTC)
-      titleKey: app.audit.table.column-time
+      title: Time
+      titleKey: app.audit.table.column-time-zoned
+      timeZoneToggle: true
+      minWidth: 150
+      sizeToContent: true
     - valueKey: user
       title: User
       titleKey: app.audit.table.column-user
+      minWidth: 120
+      wrap: true
     - valueKey: action
       title: Action
       titleKey: app.audit.table.column-action
+      sizeToContent: true
     - valueKey: resource
       title: Resource
       titleKey: app.audit.table.column-resource
+      minWidth: 170
+      wrap: true
     - valueKey: name
       title: Name
       titleKey: app.audit.table.column-name
+      minWidth: 150
+      wrap: true
     - valueKey: namespace
       title: Namespace
       titleKey: app.audit.table.column-namespace
+      sizeToContent: true
     - valueKey: outcome
       title: Outcome
       titleKey: app.audit.table.column-outcome
+      sizeToContent: true
     - valueKey: trace
       title: Trace
       titleKey: app.audit.table.column-trace
+      minWidth: 110
+      sizeToContent: true
     dataSource: []
+    actions:
+      openDrawer:
+      - id: view-record
+        type: openDrawer
+        resourceRefId: audit-record
+        title: Audit record
+        titleKey: app.audit.drawer.title
+        size: default
+        extras:
+          recTime: timeUtc
+          recUser: user
+          recAction: action
+          recResource: resource
+          recResourceBase: resourceBase
+          recResourceServer: resourceServer
+          recName: nameBase
+          recMemberGroup: memberGroup
+          recNamespace: namespace
+          recOutcome: outcomeText
+          recCode: code
+          recGroup: group
+          recDenial: denial
+          recStatus: statusReason
+          recTraceKept: traceKept
+          recTraceId: traceId
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, {valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction}, {valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, {valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace}, {valueKey:"traceLink",kind:"jsonSchemaType",type:"string",stringValue:.link} ] ] }'
+    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditIso),format:"moment"}, {valueKey:"timeUtc",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditUtc)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | dash)}, ({valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction} + (auditActionKey as $ak | if $ak == "" then {} else {stringValueKey:$ak} end)), ({valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)), {valueKey:"resourceBase",kind:"jsonSchemaType",type:"string",stringValue:auditRes.base}, {valueKey:"resourceServer",kind:"jsonSchemaType",type:"string",stringValue:auditRes.server}, ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)} + (if (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end)), {valueKey:"nameBase",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)}, {valueKey:"memberGroup",kind:"jsonSchemaType",type:"string",stringValue:(.mgroup // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, ({valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color} + (auditOutcomeKey as $ok | if $ok == "" then {} else {stringValueKey:$ok,stringValueParams:auditOutcomeParams} end)), {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey}, {valueKey:"outcomeText",kind:"jsonSchemaType",type:"string",stringValue:.outcome}, {valueKey:"code",kind:"jsonSchemaType",type:"string",stringValue:.code}, {valueKey:"denial",kind:"jsonSchemaType",type:"string",stringValue:.denial}, {valueKey:"statusReason",kind:"jsonSchemaType",type:"string",stringValue:.statusReason}, {valueKey:"group",kind:"jsonSchemaType",type:"string",stringValue:.group}, {valueKey:"traceKept",kind:"jsonSchemaType",type:"string",stringValue:(if .kept and (.untraced | not) then "1" else "" end)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:(if .kept then .traceId else "" end)} ] ] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: audit-record
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

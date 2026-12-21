@@ -1,0 +1,25 @@
+{{/* card.blueprint-detail-verdict: the verdict's sentence, first line of the Status card, in the colour of the state (green, orange, red).
+     Its key is the one blueprint-detail's verdict emits (a catalog key beside the English literal). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-verdict-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    textKey: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .verdict.titleKey // "" }'
+    - forPath: type
+      expression: '${ (.verdict.type // "") | if . == "success" then "success" elif . == "danger" then "danger" else "warning" end }'
+  resourcesRefs:
+    items: []

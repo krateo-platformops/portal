@@ -7,10 +7,11 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [q, type]
   widgetData:
     label: Clear search
     labelKey: app.search.no-results.clear
+    type: default
     size: middle
     clickActionId: clear
     actions:

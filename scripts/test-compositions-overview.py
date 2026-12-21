@@ -55,7 +55,7 @@ tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
-KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view']
+KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
 
 
 def ago(days):
@@ -250,6 +250,33 @@ def items_by_name(out):
     return {c['name']: c for c in w('Listy', 'compositions-cards', out)['dataSource']}
 
 
+def check_failed_card_says_the_reason_in_words():
+    f = []
+    cards = items_by_name(resolve({'status': 'all'}, items=[
+        comp('said', 'Kind', ready='False', reason='Unavailable', msg='Deployment x has no ready replica'),
+        comp('silent', 'Kind', ready='False', reason='Unavailable', msg=''),
+        comp('odd', 'Kind', ready='False', reason='AReasonNotInTheTable', msg=''),
+        comp('paused', 'Kind', ready='True', reason='ReconcilePaused', msg='')]))
+    expect(f, 'a controller message is shown verbatim and carries no catalog key (it is the controller\'s own text)',
+           (cards['said']['description'], cards['said']['descriptionKey']), ('Deployment x has no ready replica', ''))
+    expect(f, 'no message: the shared next-step sentence for that reason, with its catalog key, never "Ready=False · Unavailable"',
+           (cards['silent']['descriptionKey'], cards['silent']['description'] != '' and '=' not in cards['silent']['description']),
+           ('app.shared.reason-composition.ready-false-unavailable', True))
+    expect(f, 'a reason outside the table keeps the raw condition and has no key (the fallback is only for the unknown)',
+           (cards['odd']['description'], cards['odd']['descriptionKey']), ('Ready=False · AReasonNotInTheTable', ''))
+    expect(f, 'a paused composition (Ready=True, ReconcilePaused) says what the table says, by key',
+           (cards['paused']['descriptionKey'], '=' in cards['paused']['description']), ('app.shared.reason-composition.ready-true-reconcile-paused', False))
+    return f
+
+
+def check_paused_card_says_words():
+    f = []
+    cards = items_by_name(resolve({'status': 'all'}, items=[comp('stopped', 'Kind', ready='False', reason='ReconcilePaused')]))
+    expect(f, 'a paused card the reason table has no row for (Ready=False, ReconcilePaused) says it in words, by catalog key, never "Ready=False · ReconcilePaused"',
+           (cards['stopped']['description'], cards['stopped']['descriptionKey']), ('Paused by an administrator', 'app.compositions.stats.detail-paused'))
+    return f
+
+
 def check_cards():
     f = []
     out = resolve({'status': 'all'})
@@ -260,6 +287,10 @@ def check_cards():
     expect(f, 'NotReady: the controller\'s message, since its Ready transition',
            (by['orders']['stateLabel'], by['orders']['tone'], by['orders']['description'], by['orders']['foot'].split(' · ')[1].startswith('Not ready since ')),
            ('Not ready', 'failed', 'Deployment orders has no ready replica', True))
+    expect(f, 'every card\'s tag is a shared composition-state key, never a plural filter-chip key',
+           sorted({(c['tone'], c['stateLabelKey']) for c in cards}),
+           sorted({(c['tone'], 'app.shared.composition-state.' + {'healthy': 'healthy', 'failed': 'failed', 'degraded': 'degraded', 'drift': 'drift', 'paused': 'paused',
+                                                                  'unknown': 'unknown', 'pending': 'pending'}[c['tone']]) for c in cards}))
     expect(f, 'the card tag is a word in the reader\'s language, the singular one (a card is one composition): its key follows the state',
            (by['orders']['stateLabelKey'], by['web']['stateLabelKey'], by['silent']['stateLabelKey']),
            ('app.shared.composition-state.failed', 'app.shared.composition-state.degraded', 'app.shared.composition-state.unknown'))
@@ -293,7 +324,7 @@ def check_charts():
     out = resolve(ex)
     kinds = w('Listy', 'compositions-by-kind', out)['dataSource']
     expect(f, 'by kind: largest first, the attention count, a row narrows to the kind in every state',
-           [(k['name'], k['count'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
+           [(k['name'], k['label'], k['percent'], k['tone'], k['href']) for k in kinds][:3],
            [('BuilderPublish', '17', 100, 'ok', '/compositions?projects=team-a&status=all&kind=BuilderPublish'),
             ('Probe', '2', 11, 'ok', '/compositions?projects=team-a&status=all&kind=Probe'),
             ('Redis', '2 · 2 need attention', 11, 'bad', '/compositions?projects=team-a&status=all&kind=Redis')])
@@ -305,7 +336,7 @@ def check_charts():
            [(r['whyKey'], r['whyParams']['state'], r['whyParams']['age']) for r in w('Listy', 'compositions-longest', out)['dataSource']],
            [('app.compositions.longest.line', 'drift', '{age:' + ago(3.5) + '}'), ('app.compositions.longest.line', 'failed', '{age:' + ago(0.25) + '}')])
     expect(f, 'by kind: a paused composition is named apart, neutral, and is not one that needs attention (CMP-9)',
-           [(k['name'], k['count'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
+           [(k['name'], k['label'], k['tone']) for k in kinds if k['name'] in ('AcmeFeedback', 'Redis')],
            [('Redis', '2 · 2 need attention', 'bad'), ('AcmeFeedback', '1 · 1 paused', 'ok')])
     longest = w('Listy', 'compositions-longest', out)
     lmap = longest['itemTemplate']['color'].get('map', {})
@@ -461,8 +492,8 @@ def placed(name, kind, cd, cd_ns='team-a', **kw):
 # Three blueprints, three placements: the hub (no targetRef), prod-eu (Healthy) and prod-us (Down),
 # plus edge (its target is not listable by the caller) and a CD in a namespace the caller cannot list.
 # A second prod-us in another namespace is Healthy, to show the target is read in the CD's namespace.
-CDS = [{'name': 'web-bp', 'ns': 'team-a', 'target': ''}, {'name': 'pay-bp', 'ns': 'team-a', 'target': 'prod-eu'},
-       {'name': 'led-bp', 'ns': 'team-a', 'target': 'prod-us'}, {'name': 'edge-bp', 'ns': 'team-a', 'target': 'edge-milan'}]
+CDS = [{'name': 'web-bp', 'ns': 'team-a', 'target': '', 'plural': 'webapps'}, {'name': 'pay-bp', 'ns': 'team-a', 'target': 'prod-eu', 'plural': 'paymentsapis'},
+       {'name': 'led-bp', 'ns': 'team-a', 'target': 'prod-us', 'plural': 'paymentsapis'}, {'name': 'edge-bp', 'ns': 'team-a', 'target': 'edge-milan'}]
 TARGETS = [{'name': 'prod-eu', 'ns': 'team-a', 'conn': 'Healthy'}, {'name': 'prod-us', 'ns': 'team-a', 'conn': 'Down'},
            {'name': 'prod-us', 'ns': 'other', 'conn': 'Healthy'}]
 FLEET = [placed('hub-web', 'WebApp', 'web-bp'), placed('eu-pay', 'PaymentsApi', 'pay-bp'),
@@ -487,6 +518,8 @@ def check_cluster_placement():
     expect(f, 'unreachable cluster: Ready and Not ready both read cannot be assessed on the card, and Unknown in the filter',
            [(cards[n]['stateLabelKey'], cards[n]['tone']) for n in ('us-ledger', 'us-checkout')],
            [('app.shared.composition-state.unknown', 'unknown')] * 2)
+    flags = {c['name']: (c['canPause'], c['canPauseDown']) for c in cards.values()}
+    expect(f, 'Pause on a reachable cluster is the plain one, on an unreachable cluster the one that says it waits for the cluster', (flags['eu-pay'], flags['us-ledger']), (('true', 'false'), ('false', 'true')))
     expect(f, 'unreachable cluster: the table rows carry the same state', [r['railState'] for r in out['list'] if r['name'] in ('us-ledger', 'us-checkout')], ['unknown', 'unknown'])
     expect(f, 'a target the caller cannot list reads Unknown, and still names its cluster', got['edge-1'], ('edge-milan', 'Unknown', False, False))
     expect(f, 'a CD the caller cannot list leaves the cluster empty, not "This platform"', got['hidden'], ('', '', False, False))
@@ -513,6 +546,90 @@ def check_down_cluster_is_unknown():
     expect(f, 'the card says why in place of the frozen message', [r['description'] for r in out['rows'] if r['name'] == 'us-checkout'],
            ['prod-us is unreachable. This status may be out of date.'])
     expect(f, 'not assessable: out of the dashboard Pending figure', out['assessment']['notAssessable'], 2)
+    return f
+
+
+def check_row_links():
+    f = []
+    out = fleet()
+    by = {r['name']: r for r in out['rows']}
+    expect(f, 'a row names its blueprint (from the labels the controller stamps), and says so only when the owner is recorded: the menu entry follows it',
+           [(by[n]['hasBlueprint'], by[n]['blueprintNs'], by[n]['blueprintName']) for n in ('hub-web', 'unlabelled')],
+           [('true', 'team-a', 'web-bp'), ('false', '', '')])
+    pg = lambda ex: items(w('Flex', 'page-compositions', fleet(ex), ex))  # noqa: E731
+    expect(f, 'the button goes to the notice\'s address', w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}), {'status': 'all', 'cluster': 'prod-us'})['actions']['navigate'][0]['path'], '/clusters/team-a/prod-us')
+    cards = w('Listy', 'compositions-cards', fleet())
+    expect(f, 'the card menu: Open blueprint, shown for a row that has one, to /blueprints/<ns>/<name> filled from the row',
+           ([(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions'] if a['actionId'] == 'open-blueprint'], cards['actions']['navigate'][0]['path']),
+           ([('open-blueprint', 'hasBlueprint')], '/blueprints/${blueprintNs}/${blueprintName}'))
+    rest = {a['id']: a for a in cards['actions']['rest']}
+    expect(f, 'the menu: Pause on a running row, Resume on a paused one', [(a['actionId'], a['visibleWhenKey']) for a in cards['itemTemplate']['rowActions'] if a['actionId'] in rest],
+           [('pause', 'canPause'), ('pause-down', 'canPauseDown'), ('resume', 'canResume')])
+    expect(f, 'each action patches the ROW\'s own object (target from the row\'s apiVersion, resource, name, ns), merge-patch, no declared ref',
+           [(a['target'], a['headers'], a.get('resourceRefId')) for a in rest.values()],
+           [({'verb': 'PATCH', 'apiVersion': '${apiVersion}', 'resource': '${resource}', 'name': '${name}', 'namespace': '${ns}'}, ['Content-Type: application/merge-patch+json'], None)] * 3)
+    expect(f, 'Pause is confirmed and names the composition; Resume is not (as on the detail page)',
+           ('confirmation' in rest['pause'], rest['pause']['confirmation']['titleParams'], 'confirmation' in rest['resume']), (True, {'name': '${name}'}, False))
+    expect(f, 'on an unreachable cluster Pause says it takes effect when the cluster is reachable again; every card button is the default type (no primary)',
+           (rest['pause-down']['confirmation']['messageKey'], [a.get('type') for a in cards['itemTemplate']['rowActions']]),
+           ('app.compositions.menu.pause-confirm-message-down', ['default'] * 5))
+    expect(f, 'the annotation each one writes (the one the detail page writes)', [a['payload']['metadata']['annotations']['krateo.io/paused'] for a in rest.values()], ['true', 'true', 'false'])
+    return f
+
+
+def check_server_sort():
+    f = []
+    items = [comp('b-ok', 'WebApp', days=5), comp('a-fail', 'WebApp', ready='False', reason='Unavailable', days=30), comp('c-ok', 'WebApp', days=1), comp('d-drift', 'WebApp', synced='False', days=9)]
+    names = lambda ex: [i['name'] for i in resolve(dict({'status': 'all', 'view': 'table'}, **ex), items)['filtered']]  # noqa: E731
+    expect(f, 'no ?sort: the list keeps the order it had', len(names({})), 4)
+    expect(f, 'status ascending: triage order (NotReady, Drift, Ready), then name', names({'sort': 'status', 'order': 'asc'}), ['a-fail', 'd-drift', 'b-ok', 'c-ok'])
+    expect(f, 'status descending is its reverse', names({'sort': 'status', 'order': 'desc'}), ['c-ok', 'b-ok', 'd-drift', 'a-fail'])
+    expect(f, 'created ascending: oldest first; descending: newest first', (names({'sort': 'created', 'order': 'asc'}), names({'sort': 'created', 'order': 'desc'})),
+           (['a-fail', 'd-drift', 'b-ok', 'c-ok'], ['c-ok', 'b-ok', 'd-drift', 'a-fail']))
+    expect(f, 'a key or a direction this page does not know is ignored (a link meant for another page)',
+           (names({'sort': 'bogus', 'order': 'asc'}) == names({}), names({'sort': 'status', 'order': 'sideways'}) == names({}), names({'sort': 'status'}) == names({})), (True, True, True))
+    out = resolve({'status': 'all', 'view': 'table', 'sort': 'status', 'order': 'desc'}, items)
+    expect(f, 'the order rides on the answer, and on every state chip\'s route so a chip keeps it', (out['sort'], out['stateChips'][-1]['route']),
+           ({'key': 'status', 'order': 'desc'}, '/compositions?view=table&sort=status&order=desc'))
+    expect(f, 'the order is the whole set\'s (before the page is sliced): the page slice is of the sorted list',
+           [i['name'] for i in resolve({'status': 'all', 'view': 'table', 'sort': 'created', 'order': 'asc'}, items)['filtered']][:2], ['a-fail', 'd-drift'])
+    tbl = w('Table', 'compositions-table', resolve({'view': 'table'}, items))
+    expect(f, 'the Status and Created columns carry the sortKey the page reads; no other does', {c['valueKey']: c['sortKey'] for c in tbl['columns'] if 'sortKey' in c}, {'status': 'status', 'age': 'created'})
+    rows = tbl['dataSource']
+    cells = {c['valueKey']: c.get('stringValue') for c in rows[0]} if rows else {}
+    expect(f, 'a row carries its write target and menu flags as cells (for the row menu)', [k in cells for k in ('apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume', 'hasBlueprint', 'blueprintNs', 'blueprintName')], [True] * 8)
+    expect(f, 'the table\'s menu: Pause, Resume, Open blueprint, shown by those cells', [(a['actionId'], a.get('visibleWhenKey')) for a in tbl['rowActions']],
+           [('pause', 'canPause'), ('pause-down', 'canPauseDown'), ('resume', 'canResume'), ('open-blueprint', 'hasBlueprint'), ('pin', None)])
+    return f
+
+
+def check_row_pin():
+    f = []
+    want_extras = {'name': 'name', 'namespace': 'ns', 'kind': 'kind', 'apiVersion': 'apiVersion'}
+    for kind, name, menu in (('Listy', 'compositions-cards', lambda x: x['itemTemplate']['rowActions']), ('Table', 'compositions-table', lambda x: x['rowActions'])):
+        wd = w(kind, name, fleet())
+        pin = [a for a in menu(wd) if a['actionId'] == 'pin']
+        expect(f, f'{name}: every row\'s menu offers Pin to dashboard (no flag: any composition can be pinned), by catalog key',
+               [(a.get('visibleWhenKey'), a['labelKey']) for a in pin], [(None, 'app.compositions.menu.pin')])
+        panel = [a for a in wd['actions'].get('openModal', []) if a['id'] == 'pin']
+        expect(f, f'{name}: Pin opens the Pin panel (a modal, sized to its content) with the row\'s name, namespace, kind and apiVersion as extras',
+               [(a['resourceRefId'], a['size'], a['extras']) for a in panel], [('pin-panel', 'default', want_extras)])
+        ref = [r for r in CH.get(kind, name)['spec']['resourcesRefs']['items'] if r['id'] == 'pin-panel']
+        expect(f, f'{name}: the panel reference is the composition-pin-panel Flex', [(r['name'], r['resource']) for r in ref], [('composition-pin-panel', 'flexes')])
+    return f
+
+
+def check_row_write_target():
+    f = []
+    by = {r['name']: r for r in fleet()['rows']}
+    expect(f, 'a row carries its own write target: apiVersion, the plural its definition reports, name, namespace',
+           (by['hub-web']['apiVersion'].startswith('composition.krateo.io/'), by['hub-web']['resource'], by['hub-web']['name'], by['hub-web']['ns']), (True, 'webapps', 'hub-web', 'team-a'))
+    expect(f, 'Pause is offered on a running row that has a target, Resume on a paused one, never both',
+           [(by[n]['canPause'], by[n]['canResume']) for n in ('hub-web',)], [('true', 'false')])
+    expect(f, 'a row whose definition reports no plural, or has no definition, gets neither: the target is never guessed',
+           [(by[n]['resource'], by[n]['canPause'], by[n]['canResume']) for n in ('edge-1', 'unlabelled')], [('', 'false', 'false')] * 2)
+    paused = {r['name']: r for r in resolve({'status': 'all'}, [placed('stopped', 'WebApp', 'web-bp', ready='False', reason='ReconcilePaused')], cds=CDS, targets=TARGETS)['rows']}
+    expect(f, 'a paused row offers Resume only (the flags are the strings a Listy row action reads)', (paused['stopped']['canPause'], paused['stopped']['canResume']), ('false', 'true'))
     return f
 
 
@@ -654,7 +771,7 @@ def check_paused_never_needs_attention():
     expect(f, 'paused only: the Paused figure counts it', [t['value'] for t in out['stats'] if t['title'] == 'Paused'], ['1'])
     expect(f, 'paused only: nothing has needed attention longest, the side has no such card',
            (out['longest'], items(w('Flex', 'compositions-side', out))), ([], ['compositions-by-kind-card']))
-    expect(f, 'paused only: by kind, neutral and named paused', [(k['name'], k['count'], k['tone']) for k in out['byKind']],
+    expect(f, 'paused only: by kind, neutral and named paused', [(k['name'], k['label'], k['tone']) for k in out['byKind']],
            [('AcmeFeedback', '1 · 1 paused', 'ok')])
     two = acme + [comp('acme-2', 'AcmeFeedback', reason='ReconcileGracefullyPaused')]
     expect(f, 'two paused: counted in the sentence', w('Paragraph', 'compositions-empty', resolve({}, two))['textParams']['paused'], 2)
@@ -664,7 +781,7 @@ def check_paused_never_needs_attention():
            chips(out), [('Needs attention', 1, True), ('Not ready', 1, False), ('Paused', 1, False), ('Ready', 1, False), ('All', 3, False)])
     expect(f, 'mixed: the default list holds the NotReady one', [i['name'] for i in out['filtered']], ['orders'])
     expect(f, 'mixed: by kind, the paused one is not counted as needing attention',
-           sorted((k['name'], k['count'], k['tone']) for k in out['byKind']),
+           sorted((k['name'], k['label'], k['tone']) for k in out['byKind']),
            [('AcmeFeedback', '1 · 1 paused', 'ok'), ('BuilderPublish', '1', 'ok'), ('WebApp', '1 · 1 need attention', 'bad')])
     prompt = parse_qs(resolve({'status': 'all'}, mixed)['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'mixed, all in view: Ask Agentiko lists only the one that needs attention, not the paused one',
@@ -726,7 +843,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_row_pin, check_failed_card_says_the_reason_in_words, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

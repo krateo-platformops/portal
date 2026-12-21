@@ -7,9 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "accessrequests.agentClients" $ }}
-  keyExtras: [q]
-{{- end }}
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-requests
     namespace: {{ $.Values.namespace }}
@@ -20,17 +18,49 @@ spec:
     headerLeftKey: app.access-requests.people.decided-help
     variant: outlined
     allowedResources:
+    - segmenteds
     - tables
+    - paragraphs
     items:
+    - resourceRefId: access-requests-decided-filter
     - resourceRefId: access-requests-decided
   widgetDataTemplate:
   - forPath: titleParams
     expression: '${ { count: (.decidedCount // 0) } }'
+  {{/* An empty Decided list is one line, never an empty table: decidedCount counts what the search AND the status
+       filter leave; statusCounts.all what the search alone leaves. The status filter stays only while some status has a
+       request, so it can be changed back; a filter of zeros is not drawn. */}}
+  - forPath: items
+    expression: '${ if (.decidedCount // 0) > 0 then [ { resourceRefId: "access-requests-decided-filter" }, { resourceRefId: "access-requests-decided" } ] elif (.statusCounts.all // 0) > 0 then [ { resourceRefId: "access-requests-decided-filter" }, { resourceRefId: "access-requests-decided-none-with-status" } ] elif (.searching // false) then [ { resourceRefId: "access-requests-decided-none-matching" } ] else [ { resourceRefId: "access-requests-decided-none-decided" } ] end }'
   resourcesRefs:
     items:
+    - id: access-requests-decided-filter
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-filter
+      namespace: {{ $.Values.namespace }}
+      resource: segmenteds
+      verb: GET
     - id: access-requests-decided
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-decided
       namespace: {{ $.Values.namespace }}
       resource: tables
+      verb: GET
+    - id: access-requests-decided-none-matching
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-matching
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-decided-none-with-status
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-with-status
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-decided-none-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-decided
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET

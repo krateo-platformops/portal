@@ -72,7 +72,6 @@ rules:
     - registryprobes
     verbs:
     - create
-    - patch
   - apiGroups:
     - marketplace.krateo.io
     resources:
@@ -140,6 +139,7 @@ rules:
   - apiGroups:
     - zendesk.ogen.krateo.io
     resources:
+    - zendeskrequestcomments
     - zendeskrequests
     verbs:
     - create

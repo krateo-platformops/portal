@@ -30,9 +30,7 @@ spec:
       iconVariant: tile
       primaryText: '{subject}'
       secondaryText: '{label}'
-      subPrimaryText: '{meta}'
-      subSecondaryText: '{foot}'
-      description: '{description}'
+      subPrimaryText: '{line}'
       cardCta: Open request
       cardCtaKey: app.service-desk.cards.open
       navigateTo: '/service-desk/{namespace}/{name}'

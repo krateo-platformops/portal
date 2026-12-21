@@ -1,0 +1,30 @@
+{{/* "Review the update": the blueprint page, where the versions and what changed are read before anyone approves (canvas CompositionDetailReady: the secondary
+     button beside "Upgrade to <version>"). Drawn only when the caller may open the blueprint; the page is the blueprint's, not a copy of it here. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-review
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Review the update
+    labelKey: app.compositions.upgrade.review
+    type: default
+    size: middle
+    clickActionId: review-update
+    actions:
+      navigate:
+        - id: review-update
+          type: navigate
+          path: '#'
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "review-update", type: "navigate", path: (.blueprintHref // "#") } ] } }'
+  resourcesRefs:
+    items: []

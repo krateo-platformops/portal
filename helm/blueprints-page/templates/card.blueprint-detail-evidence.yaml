@@ -1,6 +1,5 @@
-{{/* The certification evidence (BPD-2, approved board): each badge with its criteria, the value found and the field it came from.
-     What exists today is "Approved here" (the onboarding record and the rollout ConfigMap); "Krateo certified" needs publisher evidence
-     the catalog does not carry yet (krateo-blueprints/charts#105), so it reads "not available yet", flagged as new data, never guessed.
+{{/* The certification evidence (the canvas's grouped panel): each badge the blueprint holds with the criteria under it, the value found for each, then the blueprint contract
+     apart (it is not a criterion), and the rule for how a level is earned. Krateo certified is the catalog entry's own claim (R8: the install test, no support window).
      Mounted only when the caller may read the evidence: a caller refused both reads sees no panel rather than a wrong one. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -21,13 +20,65 @@ spec:
     variant: outlined
     allowedResources:
       - listies
+      - paragraphs
+      - buttons
     items:
-      - resourceRefId: listy-blueprint-detail-evidence
+      - resourceRefId: listy-blueprint-detail-evidence-approved
+  {{/* GROUPED (the canvas): the Krateo certified head and its criteria, the Approved here head and its criteria, the blueprint contract apart, the rule, and, while the
+       platform offers onboarding (a caller who may install, no onboarding record yet), the way to it. A group whose data cannot be read is not drawn. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "paragraph-blueprint-detail-evidence-head-krateo" } ] + (if ((.evidence.groups.krateo.rows // []) | length) > 0 then [ { resourceRefId: "listy-blueprint-detail-evidence-krateo" } ] else [] end)
+        + (if (.evidence.groups.approved // null) != null then [ { resourceRefId: "paragraph-blueprint-detail-evidence-head-approved" }, { resourceRefId: "listy-blueprint-detail-evidence-approved" } ] else [] end)
+        + [ { resourceRefId: "paragraph-blueprint-detail-evidence-contract-head" }, { resourceRefId: "listy-blueprint-detail-evidence-contract" }, { resourceRefId: "paragraph-blueprint-detail-evidence-rule" } ]
+        + (if (.onboard.show // false) then [ { resourceRefId: "blueprint-detail-onboard" } ] else [] end) }'
   resourcesRefs:
     items:
-      - id: listy-blueprint-detail-evidence
+      - id: paragraph-blueprint-detail-evidence-head-krateo
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-evidence
+        name: blueprint-detail-evidence-head-krateo
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: listy-blueprint-detail-evidence-krateo
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-krateo
         namespace: {{ $.Values.namespace }}
         resource: listies
+        verb: GET
+      - id: paragraph-blueprint-detail-evidence-head-approved
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-head-approved
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: listy-blueprint-detail-evidence-approved
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-approved
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: paragraph-blueprint-detail-evidence-contract-head
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-contract-head
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: listy-blueprint-detail-evidence-contract
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-contract
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: paragraph-blueprint-detail-evidence-rule
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-evidence-rule
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: blueprint-detail-onboard
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-onboard
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
         verb: GET

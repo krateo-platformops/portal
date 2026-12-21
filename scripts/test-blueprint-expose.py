@@ -27,6 +27,7 @@ Usage: test-blueprint-expose.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check(flags=(), valued=())
+import hashlib
 import json
 import os
 import shutil
@@ -34,7 +35,6 @@ import subprocess
 import sys
 import tempfile
 
-import jmespath
 import yaml
 
 import _admin_reads as ar
@@ -201,18 +201,16 @@ def main():
     check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)
     check('and only that group is resolved', [s['dependsOn']['iterator'] for s in (STAGES['groups'],)][0], '[ { group: "composition.krateo.io" } ]')
     read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
-    read_pol = next((d for d in read_docs if d['kind'] == 'ClusterPolicy' and d['metadata']['name'].endswith('admins-read')), None)
-    read_rule = ((read_pol or {}).get('spec', {}).get('rules') or [{}])[0]
-    read_fe = read_rule.get('mutate', {}).get('foreach') or [{}, {}]
-    served = next((c['apiCall']['jmesPath'] for c in read_rule.get('context', []) if c['name'] == 'servedGroupVersions'), 'groups[].name')
-    # every blueprint has its own version: the one that serves selfservicekrateoes need not be the one the group prefers
-    served_gvs = jmespath.search(served, {'groups': [{'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v-new', 'version': 'v-new'},
-                                                      'versions': [{'groupVersion': f'composition.krateo.io/{v}', 'version': v} for v in ('v-new', 'v-old')]}]})
-    check('the admins read role (computed by its policy) lists composition kinds (get, list, watch), cluster-wide',
-          (read_pol is not None, [g['groupVersion'] if isinstance(g, dict) else g for g in served_gvs or []], read_fe[-1].get('list'), 'resources: {{ groupResources }}' in read_fe[-1].get('patchesJson6902', ''),
-           'verbs: [get, list, watch]' in read_fe[-1].get('patchesJson6902', '')),
-          (True, ['composition.krateo.io/v-new', 'composition.krateo.io/v-old'], 'servedGroupVersions', True, True))
-    check('and it is read-only', sorted({v for s in read_fe for line in s.get('patchesJson6902', '').splitlines() if 'verbs:' in line for v in line.split('[')[1].strip(']').replace(' ', '').split(',')}), ['get', 'list', 'watch'])
+    read_pol = next((d for d in read_docs if d['kind'] == 'GeneratingPolicy' and d['metadata']['name'].endswith('admins-read')), None)
+    read_agg = next((d for d in read_docs if d['kind'] == 'ClusterRole' and d['metadata']['name'].endswith('admins-read')), {})
+    tmpl = ((read_pol or {}).get('spec', {}).get('generate') or [{}])[0].get('template', {}).get('value', '')
+    gen_rules = (yaml.safe_load(tmpl.replace('((', '').replace('))', '')) or {}).get('rules', []) if tmpl else []
+    denied_hashes = [v for e in read_agg.get('aggregationRule', {}).get('clusterRoleSelectors', [{}])[0].get('matchExpressions', []) if e['operator'] == 'NotIn' for v in e['values']]
+    comp_hash = hashlib.sha256(b'composition.krateo.io').hexdigest()[:32]
+    check('the admins read role (aggregated from one generated role per APIService) lists composition kinds (get, list, watch), cluster-wide',
+          (read_pol is not None, [(r['resources'], sorted(r['verbs'])) for r in gen_rules], comp_hash in denied_hashes),
+          (True, [(['*'], ['get', 'list', 'watch'])], False))
+    check('and it is read-only', sorted({v for r in gen_rules for v in r['verbs']}), ['get', 'list', 'watch'])
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]

@@ -16,27 +16,30 @@ spec:
     fitContent: false
     allowedResources: []
     bordered: false
+    {{/* No download: the table is a reading of the version's schema, not a list to take away. */}}
+    exportable: false
     size: small
     columns:
       - valueKey: name
         title: Input
         titleKey: app.blueprints.detail.inputs-column-input
-      - valueKey: required
-        title: Required
-        titleKey: app.blueprints.detail.inputs-column-required
+        sortable: false
       - valueKey: type
         title: Type
         titleKey: app.blueprints.detail.inputs-column-type
+        sortable: false
       - valueKey: default
         title: Default
         titleKey: app.blueprints.detail.inputs-column-default
+        sortable: false
       - valueKey: description
         title: What it does
         titleKey: app.blueprints.detail.inputs-column-description
+        sortable: false
         minWidth: 280
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ (.inputsView.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"required",kind:"jsonSchemaType",type:"string",stringValue:(.required // "")}, {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"default",kind:"jsonSchemaType",type:"string",stringValue:(.default // "")}, {valueKey:"description",kind:"jsonSchemaType",type:"string",stringValue:(.description // "")} ] ] }'
+      expression: '${ [ (.inputsView.rows // [])[] | [ ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")} + (if (.required // "") != "" then {secondaryText:"required",secondaryTextKey:"app.blueprints.detail.inputs-required-flag",secondaryColor:"red"} else {} end)), {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"default",kind:"jsonSchemaType",type:"string",stringValue:(.default // "")}, {valueKey:"description",kind:"jsonSchemaType",type:"string",stringValue:(.description // "")} ] ] }'
   resourcesRefs:
     items: []

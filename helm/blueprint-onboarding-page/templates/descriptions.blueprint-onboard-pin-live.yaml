@@ -1,0 +1,2 @@
+{{/* THE PIN of a registered blueprint, read from the GET-only state so it follows the record in place (the same widget as blueprint-onboard-pin, _onboard-register.tpl). The registered Step 1 card holds it. */}}
+{{ include "blueprint-onboarding.registerPin" (dict "root" $ "name" "blueprint-onboard-pin-live" "ra" "blueprint-onboard-state") | trimPrefix "\n" }}
