@@ -115,6 +115,27 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: compgroupError
+    {{/* compaccess: whether the CALLER may GET that composition (an `access` stage: their own RBAC). FAILS CLOSED, as the alert page does:
+         only an explicit yes draws the link, so a caller who can read the incident but not the service it is about is never sent to a page
+         that refuses them. Asked of the same five labels the link is built from: the incident's own when all five are set, else the alert's,
+         and only for a composition in the incident's own namespace. */}}
+    - name: compaccess
+      dependsOn:
+        name: alert
+        iterator: >-
+          [ (.incident.metadata.namespace // "") as $ns
+          | ( [ .incident, .alert ][] | objects | (.metadata.labels // {}) as $l
+              | select(all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "")) | $l ) as $l
+          | select($ns != "" and $l["krateo.io/composition-namespace"] == $ns)
+          | { group: $l["krateo.io/composition-group"], resource: $l["krateo.io/composition-resource"], namespace: $ns, name: $l["krateo.io/composition-name"] } ][0:1]
+      continueOnError: true
+      errorKey: compaccessError
+      access:
+        verb: get
+        group: ${ .group }
+        resource: ${ .resource }
+        namespace: ${ .namespace }
+        name: ${ .name }
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
@@ -193,7 +214,8 @@ spec:
     # The composition this incident is about: its own labels, else its alert's. A tenant's incident links only to a composition in its
     # own namespace (portal.compositionLinkDefs: no cross-namespace link is built, and none unless all five labels are set).
     | (compLabels($r) // (if $alert != null then compLabels($alert) else null end)) as $cl0
-    | compLink($cl0; $ns; compVersion(.compgroup)) as $clink
+    | allowed("compaccess") as $mayReadComp
+    | (if $mayReadComp then compLink($cl0; $ns; compVersion(.compgroup)) else compLink(null; $ns; "") end) as $clink
     | ($st.state // "Analyzing") as $state
     | ([ ($st.conditions // [])[] | select(.type == "Reproduced" and .status == "False") ] | length > 0) as $flagged
     # Who resolved it, in the header's words: the verify script proves the fix (incident-controller),

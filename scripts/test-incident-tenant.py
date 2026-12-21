@@ -53,12 +53,14 @@ def alert(labels=None, ns=TENANT):
             'metadata': {'name': 'sre-probe-failing', 'namespace': ns, 'labels': dict(labels or {})}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
 
 
-def resolve(chart, inc, alert_obj=None, access=None, discovery=DISCOVERY, label=''):
+def resolve(chart, inc, alert_obj=None, access=None, discovery=DISCOVERY, label='', comp=({'allowed': True},)):
     ex = {'name': inc['metadata']['name'], 'namespace': inc['metadata']['namespace']}
     resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': 'ERROR:the server could not find the requested resource',
             'alert': alert_obj if alert_obj is not None else 'ERROR:alerts "sre-probe-failing" not found'}
     if discovery is not None:
         resp['compgroup'] = discovery
+    if comp is not None:
+        resp['compaccess'] = list(comp) if isinstance(comp, tuple) else comp
     resp.update(access if access is not None else tre.OWNER)
     out = tpr.resolved(chart, 'incident-detail', resp, ex)
     w = {n: tbi.resolved_widget(chart, k, n, out, ex, f'{label}: {k} {n}')['spec'].get('widgetData', {}) for k, n in WIDGETS}
@@ -175,6 +177,15 @@ def check_access_checks_have_teeth(chart):
             got = [f'{type(exc).__name__}: {exc}']
         if not got:
             f.append(f'control "{label}": the access checks passed on it, they are not looking')
+    # The composition link's gate: with it taken out (the link built whatever the caller may read) check_composition_link must fail.
+    for label, mutant in (('the link drawn without the access gate', broken('RESTAction', 'incident-detail', 'allowed("compaccess") as $mayReadComp', 'true as $mayReadComp')),
+                          ('the link gated on any answer, not a yes', broken('RESTAction', 'incident-detail', 'allowed("compaccess") as $mayReadComp', 'answered("compaccess") as $mayReadComp'))):
+        try:
+            got = check_composition_link(mutant)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+            got = [f'{type(exc).__name__}: {exc}']
+        if not got:
+            f.append(f'control "{label}": the composition link check passed on it, it is not looking')
     return f
 
 
@@ -205,8 +216,22 @@ def check_composition_link(chart):
     expect(f, 'a composition in another namespace: no link (a tenant\'s incident links only into its own)', out['compRoute'], '')
     out, _ = resolve(chart, incident(LABELS), discovery=None, label='discovery failed')
     expect(f, 'discovery not served: the link still goes to the composition, without a version it cannot name', out['compRoute'], '/compositions/team-a/web-app')
+    # The caller must be allowed to READ the composition, or the link is not drawn (an answer that is no, missing, failed or empty is no).
+    for what, comp in (('the caller may not read it', [{'allowed': False}]), ('the review failed', 'ERROR:the review failed'), ('no review answered', None), ('an empty answer', [])):
+        out, w = resolve(chart, incident(LABELS), label=what, comp=comp)
+        expect(f, f'{what}: no link, not a link to a page that refuses them',
+               (out['compRoute'], 'incident-composition-link' in [i['resourceRefId'] for i in w['incident-detail-chips']['items']]), ('', False))
+    out, _ = resolve(chart, incident(), alert_obj=alert(LABELS), label='alert labels, no access', comp=[{'allowed': False}])
+    expect(f, 'the alert\'s labels follow the same rule', out['compRoute'], '')
     ra = chart.get('RESTAction', 'incident-detail')
     step = [s for s in ra['spec']['api'] if s['name'] == 'compgroup'][0]
+    acc = [s for s in ra['spec']['api'] if s['name'] == 'compaccess'][0]
+    iter_acc = lambda inc, al: tbi.jq(acc['dependsOn']['iterator'], {'incident': inc, 'alert': al})
+    want = {'group': 'composition.krateo.io', 'resource': LABELS['krateo.io/composition-resource'], 'namespace': TENANT, 'name': LABELS['krateo.io/composition-name']}
+    expect(f, 'the access question names the composition the link goes to: the incident\'s labels, else the alert\'s, in its own namespace, and none otherwise',
+           (iter_acc(incident(LABELS), {}), iter_acc(incident(), alert(LABELS)), iter_acc(incident(), alert()), iter_acc(incident(part), {}),
+            iter_acc(incident(dict(LABELS, **{'krateo.io/composition-namespace': 'team-b'})), {}), acc.get('access', {}).get('verb'), acc.get('verb')),
+           ([want], [want], [], [], [], 'get', None))
     iterate = lambda inc, al: tbi.jq(step['dependsOn']['iterator'], {'incident': inc, 'alert': al})
     expect(f, 'the group is read from the incident, else its alert, and not at all without labels',
            (iterate(incident(LABELS), {}), iterate(incident(), alert(LABELS)), iterate(incident(), alert()), iterate(incident({'krateo.io/composition-group': 'bad group/../x'}), {})),
