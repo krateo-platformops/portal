@@ -63,8 +63,12 @@ jobs:
             if grep -q '^dependencies:' "${dir}/Chart.yaml"; then
               helm dependency build "${dir}" >/dev/null 2>&1 || helm dependency update "${dir}" >/dev/null 2>&1 || true
             fi
-            helm lint "${dir}" || fail=1
-            helm template smoke "${dir}" >/dev/null || fail=1
+            # A chart whose per-install fields have no default on purpose keeps example values in
+            # ci/ci-values.yaml (never packaged: .helmignore). Render with them when present.
+            vals=()
+            if [ -f "${dir}/ci/ci-values.yaml" ]; then vals=(-f "${dir}/ci/ci-values.yaml"); fi
+            helm lint "${dir}" ${vals[@]+"${vals[@]}"} || fail=1
+            helm template smoke "${dir}" ${vals[@]+"${vals[@]}"} >/dev/null || fail=1
             echo "::endgroup::"
           done
           exit $fail
@@ -601,6 +605,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-builder-publish-orphan.py
+
+      # A claim is a request to commit to a real repository: no example value may stand in for what it must supply, and the
+      # examples CI renders with (ci/ci-values.yaml) must not ship in the package. Runs its own controls.
+      - name: builder-publish has no per-claim defaults and packages without ci/
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-builder-publish-claim-required.py
 
   # The Builder CRs (files/builders/*.builder.yaml, rendered by templates/builders.yaml) are byte-identical copies of the frontend's fixtures
   # (krateo-platformops/frontend ui/src/builders/fixtures). This compares them with the frontend
