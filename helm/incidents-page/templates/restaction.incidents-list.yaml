@@ -81,6 +81,21 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: alertsError
+    {{/* WHERE THE CALLER MAY READ INCIDENTS: the namespaces they may list incidents in. The scope line is drawn from this list, so a page with no incident still says whose
+         incidents it shows (or that no namespace has been shared). A failed read leaves the scope to the rows. */}}
+    - name: readNamespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: readNamespacesError
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resourcesFrom: '["incidents"]'
+        namespaceFrom: .metadata.name
+      filter: "[ (.readNamespaces.items // [])[] | .metadata.name ]"
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
@@ -361,7 +376,12 @@ spec:
     | {
         {{/* The namespaces the list spans (what the caller may read), and the line the page says about them: one namespace is named, several are counted. A card names its namespace only when the list spans more than one. */}}
         namespaces: ($allRows | map(.namespace) | unique),
-        scope: (($allRows | map(.namespace) | unique) as $n | if $failed then { kind: "none" } elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 } elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) } else { kind: "none" } end),
+        scope: ((if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+                | if $failed then { kind: "none" }
+                  elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
+                  elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }
+                  elif (($in.readNamespacesError // null) == null) then { kind: "empty", namespace: "", count: 0 }
+                  else { kind: "none" } end),
         rows: $shown,
         hasSeverity: ([ $shown[] | select((.severityKey // "app.incidents.severity.unset") != "app.incidents.severity.unset") ] | length > 0),
         hasCategory: ([ $shown[] | select((.category // "") != "") ] | length > 0),

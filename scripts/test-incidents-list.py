@@ -139,7 +139,7 @@ def responses(**over):
     return r
 
 
-def resolve(resp, extras):
+def resolve(resp, extras, read=None):
     """incidents-list over `resp`: a step's response, or a list of errors (as snowplow accumulates
     them under the errorKey) for a failed call."""
     ra = CH.get('RESTAction', 'incidents-list')
@@ -150,6 +150,14 @@ def resolve(resp, extras):
             data[step['errorKey']] = raw
         elif raw is not None:
             data[step['name']] = raw
+    # the namespaces the caller may READ incidents in (the readNamespaces stage's filtered answer); by default the namespaces the incidents are in
+    if read is None:
+        inc = resp.get('incidents')
+        read = sorted({(i.get('metadata') or {}).get('namespace') for i in (inc.get('items', []) if isinstance(inc, dict) else []) if (i.get('metadata') or {}).get('namespace')})
+    if read == 'ERROR':
+        data['readNamespacesError'] = ['forbidden']
+    else:
+        data['readNamespaces'] = read
     return tbi.jq(ra['spec']['filter'], data)
 
 
@@ -931,7 +939,15 @@ def check_admin_reads_every_namespace():
     one = widget_data('Paragraph', 'incidents-scope', resolve({'incidents': {'items': TENANT_INC}, 'alerts': {'items': NS_ALERTS[:1]}}, {}))
     expect(f, 'one namespace is named', (one['textKey'], one['textParams']), ('app.incidents.scope.one', {'namespace': 'team-a', 'count': 1}))
     nothing = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {})
-    expect(f, 'no incident anywhere: no line (nothing to say it of)', (nothing['scope']['kind'], items_of('Flex', 'page-incidents', nothing)[:2]), ('none', ['incidents-page-header', 'incidents-toolbar']))
+    expect(f, 'no incident anywhere and no readable namespace: the honest line', (nothing['scope']['kind'], widget_data('Paragraph', 'incidents-scope', nothing)['text'], items_of('Flex', 'page-incidents', nothing)[:2]), ('empty', 'No namespace has been shared with you.', ['incidents-page-header', 'incidents-scope']))
+    # scope from the READ SET: a readable namespace with no incident is still named; many are counted; an unreadable read set falls back to the rows
+    one = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read=['team-c'])
+    expect(f, 'no incident in the one readable namespace: the line names it', (one['scope'], widget_data('Paragraph', 'incidents-scope', one)['textKey'], items_of('Flex', 'page-incidents', one)[:2]), ({'kind': 'one', 'namespace': 'team-c', 'count': 1}, 'app.incidents.scope.one', ['incidents-page-header', 'incidents-scope']))
+    many = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read=['a', 'b', 'c'])
+    expect(f, 'three readable namespaces, no incident: counted', many['scope'], {'kind': 'many', 'namespace': '', 'count': 3})
+    fb = resolve({'incidents': {'items': TENANT_INC}, 'alerts': {'items': NS_ALERTS[:1]}}, {}, read='ERROR')
+    expect(f, 'the read set unreadable: the rows decide', fb['scope'], {'kind': 'one', 'namespace': 'team-a', 'count': 1})
+    expect(f, 'the read set unreadable and no rows: no line', resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read='ERROR')['scope']['kind'], 'none')
     return f
 
 CHECKS = [check_tenant_reads_its_namespace_only, check_admin_reads_every_namespace, check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,

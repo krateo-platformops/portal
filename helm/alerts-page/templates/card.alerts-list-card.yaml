@@ -23,6 +23,7 @@ spec:
     - listies
     - tables
     - paragraphs
+    - buttons
     - flexes
     - segmenteds
     items:
@@ -35,7 +36,7 @@ spec:
   - forPath: titleKey
     expression: '${ .cardTitleKey // "app.alerts.cards.list" }'
   - forPath: items
-    expression: '${ (if .failed or (.total // 0) == 0 then [] else [ { resourceRefId: "alerts-status-chips" } ] end) + (if .failed or (.matched // 0) == 0 then (if (.failed | not) and (.total // 0) == 0 and (.q // "") == "" and (.mayCreate // false) then [ { resourceRefId: "alerts-empty-intro" }, { resourceRefId: "alerts-empty-actions" }, { resourceRefId: "alerts-empty-services" } ] else [ { resourceRefId: "alerts-empty" } ] end) elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
+    expression: '${ (if .failed or (.total // 0) == 0 then [] else [ { resourceRefId: "alerts-status-chips" } ] end) + (if .failed or (.matched // 0) == 0 then (if (.failed | not) and (.total // 0) == 0 and (.q // "") == "" then (if (.mayCreate // false) then [ { resourceRefId: "alerts-empty-intro" }, { resourceRefId: "alerts-empty-actions" }, { resourceRefId: "alerts-empty-services" } ] else [ { resourceRefId: "alerts-empty" }, { resourceRefId: "alerts-empty-new" } ] end) else [ { resourceRefId: "alerts-empty" } ] end) elif .view == "table" then [ { resourceRefId: "obs-alerts" } ] else [ { resourceRefId: "alerts-cards" } ] end) }'
   - forPath: extraRefId
     expression: '${ if .failed or (.total // 0) == 0 then "" else "alerts-view" end }'
   resourcesRefs:
@@ -69,6 +70,12 @@ spec:
       name: alerts-empty
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: alerts-empty-new
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alerts-empty-new
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: alerts-empty-intro
       apiVersion: widgets.templates.krateo.io/v1beta1
