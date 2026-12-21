@@ -57,6 +57,14 @@ spec:
             - status: "403"
               key: app.service-desk.request-reply.error-forbidden
               fallback: You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form.
+          {{/* The one write confirmation every POST opens, in the person's words: what is said once here is not repeated from the drawer's notice, and the technical facts (verb, resource, the YAML) sit under its collapsed "What will be sent". */}}
+          confirmation:
+            title: Send this reply to Zendesk?
+            titleKey: app.service-desk.request-reply.confirm-title
+            message: It can’t be edited or withdrawn from here.
+            messageKey: app.service-desk.request-reply.confirm-message
+            okLabel: Send reply
+            okLabelKey: app.service-desk.request-reply.send
           loading:
             display: true
           payload:

@@ -816,6 +816,9 @@ def check_form_submit(chart):
     action = form['actions']['rest'][0]
     expect(f, 'on success, the new request\'s page',
            tbi.jq(expr(action['onSuccessNavigateTo']), {'json': body, 'response': {}}), f'/service-desk/acme-retail/{name}')
+    _cn = action['confirmation']
+    expect(f, 'raise: a worded write confirmation, its OK label the form\'s own submit key', (_cn['title'], _cn['titleKey'], _cn['message'], _cn['messageKey'], _cn['okLabel'], _cn['okLabelKey'], form['buttonConfig']['primary']['labelKey'] == _cn['okLabelKey'] and form['buttonConfig']['primary']['label'] == _cn['okLabel']),
+           ('Raise this request in Zendesk?', 'app.service-desk.new.confirm-title', 'It can’t be edited or withdrawn from here.', 'app.service-desk.new.confirm-message', 'Raise a request', 'app.service-desk.header.raise', True))
     msg403 = tbi.jq(expr(action['errorMessage']), {'json': body, 'response': status(403, 'Forbidden', 'zendeskrequests is forbidden')})
     expect(f, '403', msg403, 'You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form.')
     msg409 = tbi.jq(expr(action['errorMessage']), {'json': body, 'response': status(409, 'AlreadyExists', 'exists')})
@@ -1024,6 +1027,9 @@ def check_request_page(chart):
     expect(f, 'reply: no identityContext (nothing of the person is read)', rf.get('identityContext'), None)
     expect(f, 'reply: a 12-row textarea (the drawer is viewport-high; rows is the Form\'s only height knob, max 50)', rf['widgetData']['textareas'], [{'name': 'body', 'rows': 12}])
     _act = rf['widgetData']['actions']['rest'][0]
+    _cf = _act['confirmation']
+    expect(f, 'reply: a worded write confirmation, its OK label the drawer button\'s own key', (_cf['title'], _cf['titleKey'], _cf['message'], _cf['messageKey'], _cf['okLabel'], _cf['okLabelKey'], rf['widgetData']['buttonConfig']['primary']['labelKey'] == _cf['okLabelKey'] and rf['widgetData']['buttonConfig']['primary']['label'] == _cf['okLabel']),
+           ('Send this reply to Zendesk?', 'app.service-desk.request-reply.confirm-title', 'It can’t be edited or withdrawn from here.', 'app.service-desk.request-reply.confirm-message', 'Send reply', 'app.service-desk.request-reply.send', True))
     _cases = {c['status']: c for c in _act['errorMessageCases']}
     expect(f, 'reply: 409 and 403 are keyed cases (the engine adds the keep-and-retry sentence)', (_cases['409']['key'], _cases['409']['fallback'], _cases['403']['key'], _act['errorMessageKey']), ('app.service-desk.request-reply.conflict', 'Another reply was sent at the same moment.', 'app.service-desk.request-reply.error-forbidden', 'app.service-desk.request-reply.error-failed'))
     expect(f, 'reply: the 409 says another reply took the moment, not that this one was sent', 'already sent' not in _cases['409']['fallback'] and 'Send yours again' not in _cases['409']['fallback'], True)

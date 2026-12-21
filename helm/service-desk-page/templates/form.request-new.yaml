@@ -90,6 +90,14 @@ spec:
                was typed. The title of the notification is the Status's "<code> - <reason>". */}}
           errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "A request with this name already exists, so nothing new was filed. Reload the page and raise it again." else ("Nothing was filed. " + (.response.message // "")) end }'
           onSuccessNavigateTo: '${ "/service-desk/" + (.json.metadata.namespace // "") + "/" + (.json.metadata.name // "") }'
+          {{/* The one write confirmation every POST opens, in the person's words; the technical facts sit under its collapsed "What will be sent". The OK label is the form's own submit label (same key). */}}
+          confirmation:
+            title: Raise this request in Zendesk?
+            titleKey: app.service-desk.new.confirm-title
+            message: It can’t be edited or withdrawn from here.
+            messageKey: app.service-desk.new.confirm-message
+            okLabel: Raise a request
+            okLabelKey: app.service-desk.header.raise
           loading:
             display: true
           {{/* What is not an override: the kind, and the raised-by label and annotation (templated
