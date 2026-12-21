@@ -302,7 +302,9 @@ spec:
              end),
             (if $hasId and ($hist.solved // false) and ($hist.resolvedAt // "") != "" then
                { status: "finish", titleKey: "app.service-desk.request-timeline.resolved", title: "Resolved in Zendesk",
-                 descriptionKey: "app.service-desk.request-timeline.resolved-detail", descriptionParams: { when: ($hist.resolvedAt | mom), after: (timeSpan($hist.seconds)) },
+                 {{/* With how long it took: "Resolved {when}, {after} after it was filed"; without (Zendesk gave no resolution_seconds): "Resolved {when}" under its own key, so no dangling ", after it was filed". */}}
+                 descriptionKey: (if timeSpan($hist.seconds) != "" then "app.service-desk.request-timeline.resolved-detail" else "app.service-desk.request-timeline.resolved-detail-at" end),
+                 descriptionParams: (if timeSpan($hist.seconds) != "" then { when: ($hist.resolvedAt | mom), after: (timeSpan($hist.seconds)) } else { when: ($hist.resolvedAt | mom) } end),
                  description: ("Resolved " + ($hist.resolvedAt | stamp) + (if timeSpan($hist.seconds) != "" then ", " + timeSpan($hist.seconds) + " after it was filed" else "" end)) }
              elif $hasId and ($v.updated // "") != "" then
                { status: "process", titleKey: "app.service-desk.request-timeline.status", title: ($v.label + " in Zendesk"), titleParams: { status: $v.label },

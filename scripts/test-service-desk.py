@@ -995,6 +995,16 @@ def check_request_page(chart):
     steps = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved)')['items']
     expect(f, 'timeline: a solved History replaces the status step with Resolved, with the time and how long it took', ([x['titleKey'] for x in steps], steps[-1]['descriptionParams']),
            (['app.service-desk.request-timeline.saved', 'app.service-desk.request-timeline.filed', 'app.service-desk.request-timeline.resolved'], {'when': '{moment:2026-11-14T13:33:00Z}', 'after': '4 h 30 min'}))
+    nohist = {'metadata': {'name': 'h', 'creationTimestamp': '2026-11-14T10:00:00Z'}, 'spec': {'request_id': 4821},
+              'status': {'status': 'solved', 'solved': True, 'resolved_at': '2026-11-14T13:33:00Z'}}
+    out = rd(histories=listing(nohist))
+    last = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved, no duration)')['items'][-1]
+    expect(f, 'timeline: resolved without a duration uses resolved-detail-at, one param, no dangling ", after it was filed"', (last['descriptionKey'], last['descriptionParams'], last['description'].startswith('Resolved ') and 'after it was filed' not in last['description']),
+           ('app.service-desk.request-timeline.resolved-detail-at', {'when': '{moment:2026-11-14T13:33:00Z}'}, True))
+    out = rd(histories=listing(hist))
+    last = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved, duration)')['items'][-1]
+    expect(f, 'timeline: resolved with a duration keeps resolved-detail, both params, and its literal says the same', (last['descriptionKey'], sorted(last['descriptionParams']), last['description'].endswith(', 4 h 30 min after it was filed')),
+           ('app.service-desk.request-timeline.resolved-detail', ['after', 'when'], True))
     d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'), **P), name='zr-p')
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],

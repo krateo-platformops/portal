@@ -20,6 +20,7 @@
       "app.service-desk.request-timeline.filing-detail",
       "app.service-desk.request-timeline.resolved",
       "app.service-desk.request-timeline.resolved-detail",
+      "app.service-desk.request-timeline.resolved-detail-at",
       "app.service-desk.request-timeline.saved",
       "app.service-desk.request-timeline.saved-at",
       "app.service-desk.request-timeline.saved-by",
