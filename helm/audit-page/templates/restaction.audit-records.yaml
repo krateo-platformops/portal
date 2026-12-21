@@ -262,8 +262,10 @@ spec:
     | ($f.ns != "" or $f.usr != "" or $f.oc != "" or $f.kd != "" or $f.nm != "" or $f.q != "") as $filtered
     | (if $rejected == ["search"] then
          "The search is longer than 200 characters or holds a control character, so nothing was read."
-       elif ($rejected | length) > 0 then
-         "The " + ($rejected | join(" and ")) + " filter holds characters this page does not accept, so nothing was read."
+       elif ($rejected | length) == 1 then
+         "The " + $rejected[0] + " filter holds characters this page does not accept, so nothing was read."
+       elif ($rejected | length) > 1 then
+         (($rejected | length) | tostring) + " filters contain characters this page does not accept, so nothing was read."
        elif ($queried | not) then
          "No namespace's audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace."
        elif $failed then
@@ -305,7 +307,7 @@ spec:
          own key; `which` is the one refused filter (several: "several"). */}}
     | (if $rejected == ["search"] then { key: "app.audit.note.search-refused", args: {} }
        elif ($rejected | length) == 1 then { key: "app.audit.note.filter-refused", args: { which: $rejected[0] } }
-       elif ($rejected | length) > 1 then { key: "app.audit.note.filter-refused", args: { which: "several", filters: ($rejected | join(" and ")) } }
+       elif ($rejected | length) > 1 then { key: "app.audit.note.filter-refused", args: { which: "several", count: ($rejected | length) } }
        elif ($queried | not) then { key: "app.audit.note.no-access", args: {} }
        elif $failed then { key: "app.audit.note.unreadable", args: {} }
        else null end) as $state

@@ -1224,7 +1224,7 @@ def check_keyed_text(c):
 # the real ICU formatter must give that text back byte for byte, or the fallback and the key disagree.
 NOTE_MESSAGES_EN = {
     'app.audit.note.search-refused': 'The search is longer than 200 characters or holds a control character, so nothing was read.',
-    'app.audit.note.filter-refused': '{which, select, namespace {The namespace filter holds} user {The user filter holds} outcome {The outcome filter holds} kind {The kind filter holds} name {The name filter holds} other {The {filters} filter holds}} characters this page does not accept, so nothing was read.',
+    'app.audit.note.filter-refused': '{which, select, namespace {The namespace filter holds} user {The user filter holds} outcome {The outcome filter holds} kind {The kind filter holds} name {The name filter holds} other {{count, plural, one {# filter contains} other {# filters contain}}}} characters this page does not accept, so nothing was read.',
     'app.audit.note.no-access': "No namespace's audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace.",
     'app.audit.note.unreadable': 'The audit trail could not be read from ClickHouse.',
     'app.audit.empty.search': 'No record matches "{q}".',
@@ -1278,7 +1278,7 @@ def check_notes_are_keyed(c):
             ('no match for a filter, 7d', {'auditUser': 'nobody-here', 'range': '7d'}, ADMIN, 'app.audit.empty.filtered', {'range': '7d'}),
             ('refused search', {'q': 'x' * 201}, ADMIN, 'app.audit.note.search-refused', {}),
             ('refused filter', {'auditNamespace': 'A B'}, ADMIN, 'app.audit.note.filter-refused', {'which': 'namespace'}),
-            ('two refused filters', {'auditNamespace': 'A B', 'auditUser': 'a b'}, ADMIN, 'app.audit.note.filter-refused', {'which': 'several', 'filters': 'namespace and user'}),
+            ('two refused filters', {'auditNamespace': 'A B', 'auditUser': 'a b'}, ADMIN, 'app.audit.note.filter-refused', {'which': 'several', 'count': 2}),
             ('no namespace shared', {}, NOBODY, 'app.audit.note.no-access', {})):
         _, o, _ = records_all(c, extras, who)
         add(label, 'p', 'audit-empty', o, extras, key)
