@@ -4,7 +4,7 @@
      else gray), who did it, where and when (namespace · UTC time, as the table's Time column), and
      the resource with its API group (or the external host a controller wrote to). A card whose
      trace was kept and may be opened (the table's "Trace linked") opens it; any other card does not
-     navigate. The display rules are the table's own (audit.format, _audit.tpl). */}}
+     navigate. Every card also has a View record row action, which opens the table's record drawer with the table's extras (audit.record.action, _audit.tpl), and a user reads as in the table (audit.user). The display rules are the table's own (audit.format, _audit.tpl). */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -36,6 +36,8 @@ spec:
       secondaryTextKeyField: outcomeKey
       secondaryTextParamsField: outcomeParams
       subPrimaryText: '{user}'
+      subPrimaryTextKeyField: userKey
+      subPrimaryTextParamsField: userParams
       subSecondaryText: '{ns} · {moment:{iso}}'
       description: '{resource}'
       descriptionKeyField: resourceKey
@@ -43,6 +45,11 @@ spec:
       cardCta: Open trace
       cardCtaKey: app.audit.records.open-trace
       navigateTo: '{href}'
+      rowActions:
+        - actionId: view-record
+          label: View record
+          labelKey: app.audit.drawer.view-record
+          icon: fa-eye
       color:
         value: '{tone}'
         map:
@@ -50,9 +57,18 @@ spec:
           failure: red
           denied: orange
         default: gray
+    actions:
+      openDrawer:
+      {{- include "audit.record.action" . | nindent 8 }}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[0:48][] | auditOutcomeTag as $oc | auditAction as $act | (if auditTarget != "" then auditTarget elif .resource != "" then .resource else .kind end | dash) as $obj | { title: (if $act == "—" then $obj else $act + " " + $obj end), outcome: $oc.label, tone: (if .outcome == "success" or .outcome == "failure" or .outcome == "denied" then .outcome else "other" end), user: (.user | dash), ns: (.namespace | dash), iso: (.tsMs | auditIso), resource: auditResource, resourceKey: auditResKey, resourceParams: auditResParams, outcomeKey: auditOutcomeKey, outcomeParams: auditOutcomeParams, titleKey: ({ "Create": "app.audit.cards.title-create", "Update": "app.audit.cards.title-update", "Delete": "app.audit.cards.title-delete", "Export": "app.audit.cards.title-export" }[$act] // ""), titleParams: { target: $obj }, href: (if .link != "" then "/observability/traces/" + .link else "" end) } ] }'
+    expression: '${ {{ include "audit.format" . }} [ (.rows // [])[0:48][] | auditOutcomeTag as $oc | auditAction as $act | (if auditTarget != "" then auditTarget elif .resource != "" then .resource else .kind end | dash) as $obj | { title: (if $act == "—" then $obj else $act + " " + $obj end), outcome: $oc.label, tone: (if .outcome == "success" or .outcome == "failure" or .outcome == "denied" then .outcome else "other" end), user: (.user | auditUserText | dash), userKey: (.user | auditUserKey), userParams: (.user | auditUserParams), ns: (.namespace | dash), iso: (.tsMs | auditIso), resource: auditResource, resourceKey: auditResKey, resourceParams: auditResParams, outcomeKey: auditOutcomeKey, outcomeParams: auditOutcomeParams, titleKey: ({ "Create": "app.audit.cards.title-create", "Update": "app.audit.cards.title-update", "Delete": "app.audit.cards.title-delete", "Export": "app.audit.cards.title-export" }[$act] // ""), titleParams: { target: $obj }, href: (if .link != "" then "/observability/traces/" + .link else "" end) } + auditRecordFields ] }'
   resourcesRefs:
-    items: []
+    items:
+    - id: audit-record
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

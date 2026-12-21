@@ -20,10 +20,12 @@ spec:
     itemTemplate:
       rowVariant: chip
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       navigateTo: '{route}'
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ {{ include "audit.href" . }} {{ include "audit.valid" . }} . as $x | ((.auditUser // "") | tostring) as $sel | [ (.facets.users // [])[] | select(.name | okUser) ] as $top | [ {name: "", count: null} ] + [ $top[] | {name: .name, count: .count} ] + (if $sel != "" and ($sel | okUser) and (any($top[]; .name == $sel) | not) then [ {name: $sel, count: null} ] else [] end) | map(.name as $n | { label: (if $n == "" then "All" elif $n == "(none)" then "—" else ($n | sub("^krateo:pam:user:"; "")) end), active: ($n == $sel), route: ($x | auditHref({auditUser: $n})) } + (if $n == "" then { labelKey: "app.audit.toolbar.chip-all" } else {} end) + (if .count == null then {} else {count: .count} end)) }'
+      expression: '${ {{ include "audit.href" . }} {{ include "audit.valid" . }} {{ include "audit.user" . }} . as $x | ((.auditUser // "") | tostring) as $sel | [ (.facets.users // [])[] | select(.name | okUser) ] as $top | [ {name: "", count: null} ] + [ $top[] | {name: .name, count: .count} ] + (if $sel != "" and ($sel | okUser) and (any($top[]; .name == $sel) | not) then [ {name: $sel, count: null} ] else [] end) | map(.name as $n | { label: (if $n == "" then "All" elif $n == "(none)" then "—" else ($n | auditUserText) end), active: ($n == $sel), route: ($x | auditHref({auditUser: $n})) } + (if $n == "" then { labelKey: "app.audit.toolbar.chip-all" } elif ($n | auditUserPam) then { labelKey: ($n | auditUserKey), labelParams: ($n | auditUserParams) } else {} end) + (if .count == null then {} else {count: .count} end)) }'
   resourcesRefs:
     items: []

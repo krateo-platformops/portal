@@ -231,7 +231,7 @@ spec:
        breakdown stages are read on their own: one failing leaves the table and its note standing,
        and only the figures and charts it feeds say "could not be read" (or are left out). */}}
   filter: >
-    {{ include "portal.tileDefs" . }} {{ include "audit.valid" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.q.valid" . }} {{ include "audit.href" . }} {{ include "audit.buckets" . }}
+    {{ include "portal.tileDefs" . }} {{ include "audit.valid" . }} {{ include "audit.user" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.q.valid" . }} {{ include "audit.href" . }} {{ include "audit.buckets" . }}
     . as $x
     | ((.range // "24h") | tostring) as $range
     | {ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring), q: ((.q // "") | qText)} as $f
@@ -358,10 +358,10 @@ spec:
     | ([ $bd[] | select(.dim == "user") ] | .[0:6]) as $tu
     | (([ $tu[] | .count ] | max) // 0) as $tuMax
     | ([ $tu[] | (if .name == "" then "(none)" else .name end) as $u
-         | ({ label: (if $u == "(none)" then "— (no user name)" else ($u | sub("^krateo:pam:user:"; "")) end), count: (.count | tostring),
+         | ({ label: (if $u == "(none)" then "— (no user name)" else ($u | auditUserText) end), count: (.count | tostring),
              percent: (if $tuMax > 0 then ((.count * 100 / $tuMax) | round) else 0 end),
              href: (if ($u | okUser) then ($x | auditHref({auditUser: $u})) else "" end) }
-            + (if $u == "(none)" then { labelKey: "app.audit.top.no-user" } else {} end)) ]) as $topUsers
+            + (if $u == "(none)" then { labelKey: "app.audit.top.no-user" } elif ($u | auditUserPam) then { labelKey: ($u | auditUserKey), labelParams: ($u | auditUserParams) } else {} end)) ]) as $topUsers
     | ([ $bd[] | select(.dim == "ns") ] | .[0:6]) as $tn
     | (([ $tn[] | .count ] | max) // 0) as $tnMax
     | ([ $tn[] | .name as $n

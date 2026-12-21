@@ -198,6 +198,43 @@ github.com/krateo-platformops/oasgen-provider/audit | no writer on demo yet (zer
 ([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" (printf " AND %s = '" (include "audit.attr.outcome" .)) }}" + .oc + "%27" end) as $ocC | (if .kd == "" then "" else "{{ include "audit.enc" (printf " AND (lower(%s) = lower('" (include "audit.attr.kind" .)) }}" + (.kd | @uri) + "{{ include "audit.enc" (printf "') OR lower(%s) = lower('" (include "audit.attr.resource" .)) }}" + (.kd | @uri) + "{{ include "audit.enc" "'))" }}" end) as $kdC | (if .nm == "" then "" else "{{ include "audit.enc" (printf " AND %s = '" (include "audit.attr.name" .)) }}" + (.nm | @uri) + "%27" end) as $nmC
 {{- end }}
 
+{{/* HOW A USER READS ON THIS PAGE, one definition for every place that shows one: the user chips, Top users, the table's User cell, a Summary card and the record drawer's User fact. The privileged-access proxy records its callers as `krateo:pam:user:<name>`, a different identity from a plain `<name>`, so the two must not read the same: the proxy's reads "<name> (privileged access)" (the catalog message app.audit.user.privileged-access, params {name}) and a plain user reads as it is, with no key. Only the DISPLAY changes: every filter route is built from the full value. Each define reads the full value (a string). */}}
+{{- define "audit.user" -}}
+def auditUserPam: type == "string" and startswith("krateo:pam:user:"); def auditUserName: sub("^krateo:pam:user:"; ""); def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end; def auditUserKey: if auditUserPam then "app.audit.user.privileged-access" else "" end; def auditUserParams: if auditUserPam then {name: auditUserName} else {} end;
+{{- end }}
+
+{{/* THE VIEW RECORD ACTION, one definition for the audit table (a click on a row) and the Summary cards (a row action): the same drawer, given the same extras. The VALUES name a field of the row: a table cell's valueKey, a card's item field, both built from `auditRecordFields` (audit.format), so the two cannot drift. */}}
+{{- define "audit.record.action" -}}
+- id: view-record
+  type: openDrawer
+  resourceRefId: audit-record
+  title: Audit record
+  titleKey: app.audit.drawer.title
+  size: default
+  extras:
+    recTime: timeUtc
+    recUser: userFull
+    recAction: action
+    recResource: resource
+    recResourceBase: resourceBase
+    recResourceServer: resourceServer
+    recName: nameBase
+    recMemberGroup: memberGroup
+    recNamespace: namespace
+    recOutcome: outcomeText
+    recCode: code
+    recGroup: group
+    recDenial: denial
+    recStatus: statusReason
+    recMethod: method
+    recGrant: grantId
+    recApprover: approver
+    recSubresource: subresource
+    recIncomplete: incomplete
+    recTraceKept: traceKept
+    recTraceId: traceId
+{{- end }}
+
 {{/* Display formats. A record time is epoch milliseconds, shown in UTC to the second. Action comes
      from the HTTP method and is never guessed: POST Create, PATCH/PUT Update, DELETE Delete, no
      method "—", any other method verbatim. An export (krateo.action `export`, snowplow
@@ -213,7 +250,7 @@ github.com/krateo-platformops/oasgen-provider/audit | no writer on demo yet (zer
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditPerson: sub("^krateo:pam:user:"; ""); def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}" or .scope == "{{ include "audit.scope.authn" . }}" or .scope == "{{ include "audit.scope.pam" . }}") and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditRes: ((.scope == "{{ include "audit.scope.identity" . }}" and .kind != "" and .server == "") as $obj | (if $obj then .kind elif .resource != "" then .resource else .kind end) as $r | (if $obj or $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | { base: $rg, server: $s, text: (if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end) }); def auditActionKey: ({"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete"}[auditAction]) // ""; def auditResource: auditRes.text; def auditResKey: auditRes as $x | if $x.server == "" then "" elif $x.base == "" then "app.audit.table.on-server" else "app.audit.table.resource-on-server" end; def auditResParams: auditRes as $x | {server: $x.server} + (if $x.base == "" then {} else {resource: $x.base} end); def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeKey: ({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied"}[.outcome]) // ""; def auditOutcomeParams: {suffix: (if .code == "" then "" else " · " + .code end)}; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end;
+{{ include "audit.user" . }} def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}" or .scope == "{{ include "audit.scope.authn" . }}" or .scope == "{{ include "audit.scope.pam" . }}") and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditRes: ((.scope == "{{ include "audit.scope.identity" . }}" and .kind != "" and .server == "") as $obj | (if $obj then .kind elif .resource != "" then .resource else .kind end) as $r | (if $obj or $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | { base: $rg, server: $s, text: (if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end) }); def auditActionKey: ({"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete"}[auditAction]) // ""; def auditResource: auditRes.text; def auditResKey: auditRes as $x | if $x.server == "" then "" elif $x.base == "" then "app.audit.table.on-server" else "app.audit.table.resource-on-server" end; def auditResParams: auditRes as $x | {server: $x.server} + (if $x.base == "" then {} else {resource: $x.base} end); def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeKey: ({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied"}[.outcome]) // ""; def auditOutcomeParams: {suffix: (if .code == "" then "" else " · " + .code end)}; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end; def auditRecordFields: {timeUtc: (.tsMs | auditUtc), userFull: (.user | dash), action: auditAction, resource: auditResource, resourceBase: auditRes.base, resourceServer: auditRes.server, nameBase: (auditTarget | dash), memberGroup: (.mgroup // ""), namespace: (.namespace | dash), outcomeText: .outcome, code: .code, denial: .denial, statusReason: .statusReason, group: .group, method: .method, grantId: .grantId, approver: .approver, subresource: .subresource, incomplete: .incomplete, traceKept: (if .kept and (.untraced | not) then "1" else "" end), traceId: (if .kept then .traceId else "" end)};
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction

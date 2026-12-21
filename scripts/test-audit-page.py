@@ -959,9 +959,9 @@ def check_pam_scopes(c):
     t2 = {cells(r)['action']['stringValue']: cells(r) for r in table(c, o2, {}, 'audit-records (pam raw)')}
     expect(p, 'the Grant is object_ref.name on a grants/breakglass.krateo.io record, pam.grant_id on a hop row',
            (t2['grant.exchange']['grantId']['stringValue'], t2['pam.stream']['grantId']['stringValue']), ('g-7', 'g-7'))
-    expect(p, 'a denied hop row names its subresource in the resource and the person without the principal prefix',
+    expect(p, 'a denied hop row names its subresource in the resource and the proxy\'s person as such, not as a plain user of the same name',
            (t2['pam.stream']['resource']['stringValue'], t2['pam.stream']['user']['stringValue'], t2['grant.exchange']['approver']['stringValue']),
-           ('pods/exec · core', 'ana', 'bob'))
+           ('pods/exec · core', 'ana (privileged access)', 'bob'))
     _, o3, _ = records_all(c, {'auditOutcome': 'denied'}, ADMIN, FakeClickHouse(rows=[ex, hop]))
     expect(p, 'the outcome filter finds a pam-only record', [r['action'] for r in o3['rows']], ['pam.stream'])
     hr = {'recTime': '2026-12-14 09:30:11', 'recUser': 'ana', 'recAction': 'pam.stream', 'recResource': 'pods/exec', 'recName': 'web-0',
@@ -1994,6 +1994,9 @@ def check_dashboard_layout(c):
         allowed = (d['spec'].get('widgetData') or {}).get('allowedResources')
         for ref in (d['spec'].get('resourcesRefs') or {}).get('items') or []:
             # [] is unconstrained (the Table's own enum lists what a CELL holds, not the Card an action opens), absent is not.
+            # A Listy has no such field (Listy.schema.json): the refs it lists are only ever opened by an action, never drawn in it.
+            if d['kind'] == 'Listy':
+                continue
             if allowed is None or (allowed and ref['resource'] not in allowed):
                 p.append(f'{d["kind"]} {d["metadata"]["name"]}: allowedResources {allowed} misses {ref["resource"]} ({ref["id"]})')
     return p
@@ -2092,12 +2095,13 @@ def check_cards(c):
            ['titleKey', 'titleParams', 'outcomeKey', 'outcomeParams', 'resourceKey', 'resourceParams'])
     ds = cards['dataSource']
     expect(p, 'one card per record, newest first', len(ds), 11)
-    expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace', ds[0],
-           {'title': 'Update acmp-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'acmp-new-alert-check'},
+    want0 = {'title': 'Update acmp-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'acmp-new-alert-check'},
             'outcome': 'success · 200', 'outcomeKey': 'app.audit.table.outcome-success', 'outcomeParams': {'suffix': ' · 200'},
-            'tone': 'success', 'user': 'admin', 'ns': 'krateo-system', 'iso': '2026-11-09T10:04:12Z',
+            'tone': 'success', 'user': 'admin', 'userKey': '', 'userParams': {}, 'ns': 'krateo-system', 'iso': '2026-11-09T10:04:12Z',
             'resource': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
-            'href': f'/observability/traces/{TRACE_KEPT_SYS}'})
+            'href': f'/observability/traces/{TRACE_KEPT_SYS}'}
+    expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace',
+           {k: ds[0].get(k) for k in want0}, want0)
     by = {(x['title'], x['outcome']): x for x in ds}
     fail = by.get(('Create storefront-web', 'failure · 409'), {})
     expect(p, 'a failure is red; its trace was not kept: no link', (fail.get('tone'), fail.get('href')), ('failure', ''))
@@ -2124,6 +2128,147 @@ def check_cards(c):
         expect(p, f'{n} records: the table', len(table(c, big, {'view': 'table'}, f'table ({n})')), min(n, 200))
     expect(p, '11 records: no line', out['more'], '')
     return p
+
+
+PAM_USER = 'krateo:pam:user:ana'
+USER_KEY = 'app.audit.user.privileged-access'
+USER_EN = {PAM_USER: 'ana (privileged access)', 'ana': 'ana'}
+
+
+def shown(text, key, params):
+    """What a viewer reads in English: the catalog message (the one request 101 files) filled with its
+    params where the item names a key, else the item's own text."""
+    if key:
+        assert key == USER_KEY, f'unexpected key {key!r}'
+        return '{name} (privileged access)'.replace('{name}', (params or {}).get('name', '{name}'))
+    return text
+
+
+def user_places(c, ch):
+    """How each of the five places that show a user reads each of the two identities: {place: {full value: (shown, key, params)}}."""
+    got = {}
+    _, fac = facets(c, {}, ADMIN, ch)
+    chips = tbi.resolved_widget(c, 'Listy', 'audit-user-chips', fac, {}, 'user chips (identities)')['spec']['widgetData']
+    tpl = chips['itemTemplate']
+    full = lambda route: unquote(route.split('auditUser=')[1].split('&')[0])
+    got['chip'] = {full(i['route']): (shown(i['label'], i.get(tpl['primaryTextKeyField']), i.get(tpl['primaryTextParamsField'])), i.get(tpl['primaryTextKeyField']) or '', i.get(tpl['primaryTextParamsField']) or {})
+                   for i in chips['dataSource'] if 'auditUser=' in i['route'] and i['label'] != 'All'}
+    _, out, _ = records_all(c, {}, ADMIN, ch)
+    top = wd(c, 'Listy', 'audit-top-users', out)
+    tpl = top['itemTemplate']
+    got['top'] = {full(i['href']): (shown(i['label'], i.get(tpl['primaryTextKeyField']), i.get(tpl['primaryTextParamsField'])), i.get(tpl['primaryTextKeyField']) or '', i.get(tpl['primaryTextParamsField']) or {})
+                  for i in top['dataSource'] if i['href']}
+    rows = table(c, out, {}, 'audit-records (identities)')
+    got['cell'] = {}
+    got['card'] = {}
+    got['drawer'] = {}
+    od = c.get('Table', 'audit-records')['spec']['widgetData']['actions']['openDrawer'][0]['extras']
+    for r in rows:
+        x = cells(r)
+        k = x['user'].get('stringValueKey') or ''
+        pr = x['user'].get('stringValueParams') or {}
+        got['cell'][x['userFull']['stringValue']] = (shown(x['user']['stringValue'], k, pr), k, pr)
+        fact = next(f for f in drawer(c, {e: cells(r)[v]['stringValue'] for e, v in od.items()}, ADMIN)['facts'] if f['labelKey'] == 'app.audit.table.column-user')
+        got['drawer'][x['userFull']['stringValue']] = (shown(fact['value'], fact.get('valueKey') or '', fact.get('valueParams')), fact.get('valueKey') or '', fact.get('valueParams') or {})
+    cards = wd(c, 'Listy', 'audit-cards', out)
+    tpl = cards['itemTemplate']
+    for i in cards['dataSource']:
+        k, pr = i.get(tpl['subPrimaryTextKeyField']) or '', i.get(tpl['subPrimaryTextParamsField']) or {}
+        got['card'][i['userFull']] = (shown(i['user'], k, pr), k, pr)
+    return got
+
+
+def user_identity_problems(c):
+    ch = FakeClickHouse(rows=[
+        rec(0, 'team-a', PAM_USER, 'POST', 'githubrepos', 'a1', 'success', 201, group='github.krateo.io'),
+        rec(60 * 1000, 'team-a', 'ana', 'POST', 'githubrepos', 'a2', 'success', 201, group='github.krateo.io'),
+    ])
+    p = []
+    got = user_places(c, ch)
+    for place, by in got.items():
+        expect(p, f'{place}: both identities are there', sorted(by), sorted(USER_EN))
+        for value, (text, key, params) in by.items():
+            expect(p, f'{place}: {value!r} reads', text, USER_EN.get(value))
+            expect(p, f'{place}: {value!r} is keyed only for the proxy\'s', (key, params), (USER_KEY, {'name': 'ana'}) if value == PAM_USER else ('', {}))
+        if len({v[0] for v in by.values()}) != len(by):
+            p.append(f'{place}: two different users read the same: {sorted(v[0] for v in by.values())}')
+    return p
+
+
+def check_user_identities(c):
+    """The privileged-access proxy's `krateo:pam:user:ana` and a plain `ana` are two users: they never read the same, the
+    same value reads the same in the five places that show one (chip, Top users, table cell, Summary card, drawer), and the
+    filters still route on the full value."""
+    p = user_identity_problems(c)
+    ch = FakeClickHouse(rows=[rec(0, 'team-a', PAM_USER, 'POST', 'githubrepos', 'a1', 'success', 201, group='github.krateo.io')])
+    _, fac = facets(c, {}, ADMIN, ch)
+    chip = next(i for i in tbi.widget(c, 'Listy', 'audit-user-chips', 'dataSource', fac, {}) if i['label'] != 'All')
+    expect(p, 'the chip routes on the full value', chip['route'], '/audit?range=24h&auditUser=' + quote(PAM_USER, safe=''))
+    _, out, _ = records_all(c, {}, ADMIN, ch)
+    expect(p, 'Top users routes on the full value', [i['href'] for i in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
+           ['/audit?range=24h&auditUser=' + quote(PAM_USER, safe='')])
+    reqs, out, _ = records(c, {'auditUser': PAM_USER}, ADMIN, ch)
+    expect(p, 'the filter is accepted and reads the full value', (out['rejected'], PAM_USER in unquote(sql_of(reqs[0][1])) if reqs else None), ([], True))
+    # The control: each place, put back to the plain strip, must make the check fail.
+    # The old behaviour: no key, and the text is the prefix stripped. (The text alone is not it: a viewer's catalog message wins over it.)
+    swaps = (('def auditUserPam: type == "string" and startswith("krateo:pam:user:");', 'def auditUserPam: false;'),
+             ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end;', 'def auditUserText: auditUserName;'))
+    for label, doc, path in (('chip', c.get('Listy', 'audit-user-chips'), ('widgetDataTemplate', 0, 'expression')),
+                             ('Top users', c.get('RESTAction', 'audit-records'), ('filter',)),
+                             ('table cell', c.get('Table', 'audit-records'), ('widgetDataTemplate', 0, 'expression')),
+                             ('Summary card', c.get('Listy', 'audit-cards'), ('widgetDataTemplate', 0, 'expression')),
+                             ('drawer', c.get('RESTAction', 'audit-record'), ('filter',))):
+        holder = doc['spec']
+        for step in path[:-1]:
+            holder = holder[step]
+        text = holder[path[-1]]
+        mutated = text
+        for was, now in swaps:
+            assert was in mutated, f'{label}: the shared define is not in the rendered widget'
+            mutated = mutated.replace(was, now)
+        holder[path[-1]] = mutated
+        try:
+            if not user_identity_problems(c):
+                p.append(f'control: {label} back to the plain strip, and the check still passes')
+        finally:
+            holder[path[-1]] = text
+    return p
+
+
+def check_view_record_on_cards(c):
+    """The Summary cards open the same record drawer as a table row, with the same extras for the same record."""
+    p = []
+    _, out, _ = records_all(c, {}, ADMIN)
+    tbl = c.get('Table', 'audit-records')['spec']['widgetData']
+    crd = wd(c, 'Listy', 'audit-cards', out)
+    expect(p, 'the cards\' action is the table\'s, id, drawer and extras', crd['actions']['openDrawer'], tbl['actions']['openDrawer'])
+    expect(p, 'each card has the View record row action, by key', crd['itemTemplate']['rowActions'],
+           [{'actionId': 'view-record', 'label': 'View record', 'labelKey': 'app.audit.drawer.view-record', 'icon': 'fa-eye'}])
+    refs = [r['id'] for r in c.get('Listy', 'audit-cards')['spec']['resourcesRefs']['items']]
+    expect(p, 'the drawer the action opens is a resource of the cards', (crd['actions']['openDrawer'][0]['resourceRefId'] in refs), True)
+    extras = tbl['actions']['openDrawer'][0]['extras']
+
+    def agree(rows, items):
+        q = []
+        expect(q, 'one card per row', len(items), len(rows))
+        for n, (r, item) in enumerate(zip(rows, items)):
+            want = {e: cells(r)[v]['stringValue'] for e, v in extras.items()}
+            got = {e: item.get(v) for e, v in extras.items()}
+            if got != want:
+                q.append(f'record {n}: a card passes {got}, a table row passes {want}')
+        return q
+
+    rows = table(c, out, {}, 'audit-records (extras)')
+    items = crd['dataSource']
+    p += agree(rows, items)
+    expect(p, 'the records have something to compare', (len(items) > 5, any(i['traceId'] for i in items), any(i['group'] for i in items)), (True, True, True))
+    # The control: a card that drops one field must not pass.
+    for field in set(extras.values()):
+        dropped = [{k: v for k, v in i.items() if k != field} for i in items]
+        if not agree(rows, dropped):
+            p.append(f'control: a card without {field} still agrees with the table')
+    return p
+
 
 
 def bucket_starts(size, n):
@@ -2461,6 +2606,9 @@ def main():
         ('A4 figures: Records, Success, Failure, Denied, Untraced; Failure and Denied in the outcome tag colour, highlighted, above 0 only', lambda: check_figures(c)),
         ('A4 figures: a state tile opens the outcome chip\'s route; totals and unread tiles do not', lambda: check_figure_routes(c)),
         ('A4 cards: one per record, the outcome colour, the trace link, 48 and the Full list', lambda: check_cards(c)),
+        ('two users who share a name never share a label: the proxy\'s reads "(privileged access)" in all five places, routes stay on the full value',
+         lambda: check_user_identities(c)),
+        ('Summary cards open the record drawer with the table row\'s extras', lambda: check_view_record_on_cards(c)),
         ('A4 activity: buckets per range, consecutive, ending now, summing to the figures', lambda: check_trend(c)),
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),

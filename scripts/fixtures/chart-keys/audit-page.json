@@ -26,7 +26,8 @@
       "app.audit.table.outcome-success",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-none",
+      "app.audit.user.privileged-access"
     ],
     "Listy/audit-namespace-chips dataSource": [
       "app.audit.toolbar.chip-all"
@@ -38,7 +39,8 @@
       "app.audit.outcome.success"
     ],
     "Listy/audit-user-chips dataSource": [
-      "app.audit.toolbar.chip-all"
+      "app.audit.toolbar.chip-all",
+      "app.audit.user.privileged-access"
     ],
     "RESTAction/audit-recent-by-resource": [
       "app.audit.action.create",
@@ -51,7 +53,8 @@
       "app.audit.table.outcome-success",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-none",
+      "app.audit.user.privileged-access"
     ],
     "RESTAction/audit-record": [
       "app.audit.action.create",
@@ -144,7 +147,8 @@
       "app.audit.table.outcome-denied",
       "app.audit.table.outcome-failure",
       "app.audit.table.outcome-success",
-      "app.audit.table.resource-on-server"
+      "app.audit.table.resource-on-server",
+      "app.audit.user.privileged-access"
     ],
     "RESTAction/audit-records": [
       "app.audit.cards.activity-per-5-minutes",
@@ -175,7 +179,8 @@
       "app.audit.stats.detail-untraced",
       "app.audit.stats.title-untraced",
       "app.audit.top.no-namespace",
-      "app.audit.top.no-user"
+      "app.audit.top.no-user",
+      "app.audit.user.privileged-access"
     ],
     "Table/audit-records dataSource": [
       "app.audit.action.create",
@@ -189,7 +194,8 @@
       "app.audit.table.outcome-success",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-none",
+      "app.audit.user.privileged-access"
     ]
   },
   "fields": {
@@ -244,7 +250,9 @@
       "placeholder": "app.audit.toolbar.search-placeholder"
     },
     "Listy/audit-cards": {
-      "itemTemplate.cardCta": "app.audit.records.open-trace"
+      "actions.openDrawer[0].title": "app.audit.drawer.title",
+      "itemTemplate.cardCta": "app.audit.records.open-trace",
+      "itemTemplate.rowActions[0].label": "app.audit.drawer.view-record"
     },
     "PageHeader/audit-page-header": {
       "title": "app.audit.header.title"
