@@ -95,7 +95,8 @@ spec:
         namespaceFrom: .metadata.name
       filter: "[ (.createNamespaces.items // [])[] | .metadata.name ]"
     {{/* WHETHER THE CALLER MAY LIST ALERTS IN EVERY NAMESPACE (no namespace in the check: cluster-wide), so the scope line can say "every namespace" instead of counting them.
-         Only an explicit yes counts; a failed or unanswered check leaves the count. */}}
+         Only an explicit yes counts; a failed or unanswered check leaves the count.
+         A namespace left out of `access` asks at cluster scope (snowplow apis/templates/v1/core.go:174, AccessSpec.Namespace: "absent or \"\" asks at cluster scope"). */}}
     - name: listAll
       continueOnError: true
       errorKey: listAllError
