@@ -105,6 +105,7 @@
       "actions.rest[0].confirmation.message": "app.service-desk.new.confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.service-desk.header.raise",
       "actions.rest[0].confirmation.title": "app.service-desk.new.confirm-title",
+      "actions.rest[0].errorMessage": "app.service-desk.new.error-failed",
       "buttonConfig.primary.label": "app.service-desk.header.raise",
       "buttonConfig.secondary.label": "app.service-desk.new.cancel"
     },

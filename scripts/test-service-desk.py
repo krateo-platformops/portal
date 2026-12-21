@@ -819,10 +819,10 @@ def check_form_submit(chart):
     _cn = action['confirmation']
     expect(f, 'raise: a worded write confirmation, its OK label the form\'s own submit key', (_cn['title'], _cn['titleKey'], _cn['message'], _cn['messageKey'], _cn['okLabel'], _cn['okLabelKey'], form['buttonConfig']['primary']['labelKey'] == _cn['okLabelKey'] and form['buttonConfig']['primary']['label'] == _cn['okLabel']),
            ('Raise this request in Zendesk?', 'app.service-desk.new.confirm-title', 'It can’t be edited or withdrawn from here.', 'app.service-desk.new.confirm-message', 'Raise a request', 'app.service-desk.header.raise', True))
-    msg403 = tbi.jq(expr(action['errorMessage']), {'json': body, 'response': status(403, 'Forbidden', 'zendeskrequests is forbidden')})
-    expect(f, '403', msg403, 'You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form.')
-    msg409 = tbi.jq(expr(action['errorMessage']), {'json': body, 'response': status(409, 'AlreadyExists', 'exists')})
-    expect(f, '409 is told apart', 'already exists' in msg409, True)
+    _nc = {c['status']: c for c in action['errorMessageCases']}
+    expect(f, 'raise: 403 and 409 are keyed cases, the generic message is keyed too, none is a jq literal',
+           (_nc['403']['key'], _nc['403']['fallback'], _nc['409']['key'], 'already exists' in _nc['409']['fallback'], action['errorMessageKey'], action['errorMessage'].startswith('${')),
+           ('app.service-desk.new.error-forbidden', 'You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form.', 'app.service-desk.new.error-exists', True, 'app.service-desk.new.error-failed', False))
     # Several: the organisation the person chose decides namespace and configurationRef.
     out, ex = raise_ctx(chart, configs(('tern-logistics', 'zendesk-tern'), ('acme-retail', 'zendesk-acme')))
     form = widget(chart, 'Form', 'request-new', out, ex, 'form (several)')
