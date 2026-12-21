@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import _chart_values
 import tempfile
 import urllib.parse
 
@@ -39,9 +40,10 @@ def render(chart_dir):
             text = handle.read().replace('CHART_VERSION', '0.0.0')
         with open(chart, 'w', encoding='utf-8') as handle:
             handle.write(text)
-        out = subprocess.run(['helm', 'template', 't', copy], capture_output=True, text=True)
+        out = subprocess.run(['helm', 'template', 't', copy] + _chart_values.ci_values_args(copy), capture_output=True, text=True)
     if out.returncode != 0:
-        return None
+        # A chart that does not render has not been checked: say so, do not skip it.
+        raise SystemExit(f'helm template {chart_dir} failed:\n{out.stderr.strip()[-600:]}')
     return [d for d in yaml.safe_load_all(out.stdout) if isinstance(d, dict)]
 
 

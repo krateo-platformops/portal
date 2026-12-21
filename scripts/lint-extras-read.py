@@ -53,6 +53,7 @@ import re
 import shutil
 import subprocess
 import sys
+import _chart_values
 import tempfile
 
 import yaml
@@ -96,7 +97,7 @@ def render(chart_dir):
             t = f.read()
         with open(p, 'w') as f:
             f.write(t.replace('CHART_VERSION', '0.0.0-dev'))
-        out = subprocess.run(['helm', 'template', 'lint-extras-read', c, '--namespace', 'krateo-system'] + chart_set(chart_dir),
+        out = subprocess.run(['helm', 'template', 'lint-extras-read', c, '--namespace', 'krateo-system'] + _chart_values.ci_values_args(c) + chart_set(chart_dir),
                              capture_output=True, text=True)
         if out.returncode != 0:
             return None, out.stderr.strip().splitlines()[-1] if out.stderr.strip() else 'helm template failed'
