@@ -138,7 +138,8 @@ spec:
 {{/*
   announcements.restaction: the slot's own RESTAction, rendered by every chart that has the slot (this file is byte-identical in each), only while the slot is on.
   Its one stage reads the RESTAction values `announcements.apiRef` names, by its literal apiserver path, and runs it IN-PROCESS as the caller (`resolve: true`: snowplow
-  fetches the RESTAction CR and substitutes its resolved answer, the caller's own RBAC applying; resolve is opt-in, resolvers/restactions/api/resolve.go `ptr.Deref(apiCall.Resolve, false)`).
+  fetches the RESTAction CR and substitutes its resolved ENVELOPE, the whole {kind, apiVersion, metadata, spec, status} exactly as an HTTP /call returns it
+  (dispatchers/nested_call.go: "the WHOLE RESTAction envelope, NOT the bare Status.Raw"), so the source's answer is under `.source.status`, the caller's own RBAC applying; resolve is opt-in, resolvers/restactions/api/resolve.go `ptr.Deref(apiCall.Resolve, false)`).
   `continueOnError` + `errorKey: announcementsError`: a source that does not exist (404), that the caller may not read (403) or that fails to resolve is recorded there
   as one more entry of the list and the answer is {count: 0, items: [], announcementsError: [...]}, which the strip draws as nothing. The widgets read THIS RESTAction,
   which always exists, so the frontend never meets a dangling apiRef (its "Data source unavailable" card). The source's own announcementsError is carried through.
@@ -163,7 +164,7 @@ spec:
     errorKey: announcementsError
   filter: |
     def aslist: if type == "array" then . elif . == null then [] else [.] end;
-    ((.source // {}) | if type == "array" then (.[0] // {}) else . end) as $s
+    ((.source // {}) | if type == "object" then (.status // {}) else {} end) as $s
     | ($s | if type == "object" then . else {} end) as $s
     | { count: (($s.count // 0) | if type == "number" then . else 0 end),
         items: (($s.items // []) | if type == "array" then . else [] end),

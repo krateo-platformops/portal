@@ -229,7 +229,9 @@ for chart, strip in PAGES:
     ans = lambda d: jq(flt, d)
     # (1) the source answered
     src = {'count': 2, 'items': [item('error', 'A'), item('info', 'B')], 'announcementsError': []}
-    check(f'{chart}: a source that answers is passed through unchanged', ans({'source': src}), {'count': 2, 'items': src['items'], 'announcementsError': []})
+    env = lambda st: {'apiVersion': 'templates.krateo.io/v1', 'kind': 'RESTAction', 'metadata': {'name': 'src-ra', 'namespace': 'src-ns'}, 'spec': {'api': []}, 'status': st}  # the in-process resolve substitutes the WHOLE envelope, as an HTTP /call returns it
+    check(f'{chart}: a source that answers (its envelope, answer under status) is passed through unchanged', ans({'source': env(src)}), {'count': 2, 'items': src['items'], 'announcementsError': []})
+    check(f'{chart}: a source that answers makes the strip place its alerts', [r['resourceRefId'] for r in resolved('Flex', strip, ans({'source': env(src)}), on)['items']], [strip.replace('announcements', 'announcement-1'), strip.replace('announcements', 'announcement-2')])
     # (2) the source is missing (404), refused (403), or the stage failed: the errorKey list, no source
     for label, d in (('404 missing', {'announcementsError': [{'code': 404, 'message': 'restactions \"src-ra\" not found'}]}),
                      ('403 refused', {'announcementsError': [{'code': 403}]}),
@@ -239,9 +241,10 @@ for chart, strip in PAGES:
         check(f'{chart}, source {label}: the strip places nothing', resolved('Flex', strip, out, on)['items'], [])
         check(f'{chart}, source {label}: an alert placed anyway is empty', (resolved('Alert', strip.replace('announcements', 'announcement-1'), out, on)['title'], resolved('Alert', strip.replace('announcements', 'announcement-1'), out, on)['description']), ('', ''))
     # (3) the source answered with its own announcementsError: carried, with the stage's
-    check(f'{chart}: the source\'s own announcementsError is carried, with the stage\'s', len(ans({'source': {'count': 0, 'items': [], 'announcementsError': [{'code': 503}]}, 'announcementsError': [{'code': 1}]})['announcementsError']), 2)
+    check(f'{chart}: the source\'s own announcementsError is carried, with the stage\'s', len(ans({'source': env({'count': 0, 'items': [], 'announcementsError': [{'code': 503}]}), 'announcementsError': [{'code': 1}]})['announcementsError']), 2)
     # (4) nothing at all, a malformed source
     check(f'{chart}: no source and no error: an empty answer', ans({}), {'count': 0, 'items': [], 'announcementsError': []})
+    check(f'{chart}: a bare answer with no envelope is not mistaken for one (nothing is invented)', ans({'source': src}), {'count': 0, 'items': [], 'announcementsError': []})
     check(f'{chart}: a malformed source (a string) does not break the answer', ans({'source': 'x'}), {'count': 0, 'items': [], 'announcementsError': []})
 
 if failures:
