@@ -197,6 +197,57 @@ def check_30d(c):
     return p
 
 
+def check_maintenance(c):
+    """Maintenance-aware statements: the columns after the original's, read when present, in whole minutes rounded up."""
+    p = []
+    note = lambda out, k: (out['maintenance'][k] or {}).get('text')
+    withcol = lambda src, **cols: ch([dict(r, **cols) for r in src['data']])
+    full = fx('30d-1-two-classes')
+    full['data'] = [dict(r, days_with_data=30) for r in full['data']]
+    # Today's statements have no such columns: no notes, no minutes anywhere.
+    _, out = resolve(c, {'range': '7d'})
+    expect(p, 'no columns (range): no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
+    expect(p, 'no columns (range): minutes absent', any('maintenanceMinutes' in a or 'burnMaintenanceMinutes' in a for a in out['availability']), False)
+    _, out = resolve(c, {}, dict(WEEK, avail30=full))
+    expect(p, 'no columns (30d): no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
+    expect(p, 'no columns (30d): minutes absent', any('maintenanceMinutes' in a or 'maintenanceNotAppliedMinutes' in a for a in out['availability']), False)
+    # The range's figures: the avail statement's column, whole minutes rounded up.
+    for secs, want in [(0, None), (1, 1), (59, 1), (60, 1), (61, 2), (3600, 60)]:
+        _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=withcol(WEEK['avail'], maintenance_seconds=secs, window_seconds=604801)))
+        expect(p, f'range, {secs} s', (note(out, 'avail'), out['availability'][0].get('maintenanceMinutes')),
+               (None if want is None else f'Maintenance excluded: {want} min in this window', want if want is not None else 0))
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=withcol(WEEK['avail'], maintenance_seconds='61')))
+    expect(p, 'range: a 64-bit count arrives quoted', out['maintenance']['avail']['textParams'], {'minutes': 2})
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=withcol(WEEK['avail'], maintenance_seconds=61), burn=withcol(WEEK['burn'], maintenance_seconds=120)))
+    expect(p, 'range: the burn window has its own note', (out['maintenance']['burn']['textKey'], out['maintenance']['burn']['textParams']),
+           ('app.observability.slo-maintenance.burn', {'minutes': 2}))
+    expect(p, 'range: the key and the parameter', (out['maintenance']['avail']['textKey'], out['maintenance']['avail']['textParams']),
+           ('app.observability.slo-maintenance.excluded', {'minutes': 2}))
+    # The 30-day figure and what is not applied to it yet.
+    for secs, pending, want, want_pending in [(0, 0, None, None), (1, 0, 'Maintenance excluded: 1 min in this window', None),
+                                              (3600, 0, 'Maintenance excluded: 60 min in this window', None),
+                                              (3600, 90, 'Maintenance excluded: 60 min in this window', '2 min of maintenance not yet applied to the 30-day figure'),
+                                              (0, 1, None, '1 min of maintenance not yet applied to the 30-day figure')]:
+        _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=secs, maintenance_not_applied_seconds=pending, window_seconds=2592000)))
+        expect(p, f'30d, {secs} s excluded, {pending} s not applied', (out['mode'], note(out, 'avail'), note(out, 'notApplied')), ('30d', want, want_pending))
+    _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=61, maintenance_not_applied_seconds=90), burn1h=withcol(WEEK['burn1h'], maintenance_seconds=3000)))
+    expect(p, '30d: the keys and parameters', [(out['maintenance'][k]['textKey'], out['maintenance'][k]['textParams']) for k in ('avail', 'notApplied', 'burn')],
+           [('app.observability.slo-maintenance.excluded', {'minutes': 2}), ('app.observability.slo-maintenance.not-applied', {'minutes': 2}),
+            ('app.observability.slo-maintenance.burn', {'minutes': 50})])
+    expect(p, '30d: per-figure minutes', [(a.get('maintenanceMinutes'), a.get('maintenanceNotAppliedMinutes')) for a in out['availability']], [(2, 2), (2, 2)])
+    # A column that is NULL reads as 0. No rows is "no samples", as before.
+    _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=None, maintenance_not_applied_seconds=None)))
+    expect(p, 'NULL columns: no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
+    _, out = resolve(c, {}, dict(WEEK, avail30=ch([]), burn1h=ch([])))
+    expect(p, 'empty rows: today\'s no-samples path', (out['mode'], [x['value'] for x in out['availability']], out['maintenance']), ('30d', ['—', '—'], {'avail': None, 'notApplied': None, 'burn': None}))
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=ch([]), burn=ch([])))
+    expect(p, 'empty rows (range): no samples', ([x['value'] for x in out['availability']], out['maintenance']['avail']), (['—', '—'], None))
+    # The flex lists a note only when it has one.
+    _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=61, maintenance_not_applied_seconds=0)))
+    expect(p, 'only the avail note is queued', (out['maintenance']['avail'] is not None, out['maintenance']['notApplied'], out['maintenance']['burn']), (True, None, None))
+    return p
+
+
 def check_widgets(c):
     p = []
     _, week = resolve(c, {'range': '7d'})
@@ -236,7 +287,7 @@ def check_widgets(c):
 
 def check_authored(c):
     for kind, name in [('Col', 'obs-tab-slos'), ('Paragraph', 'obs-slo-desc'), ('Card', 'obs-slo-avail-card'), ('Row', 'obs-slo-avail-row'),
-                       ('Card', 'obs-slo-avail-api'), ('Card', 'obs-slo-avail-ui'), ('Alert', 'obs-slo-layout-changed'), ('Tabs', 'obs-main')]:
+                       ('Card', 'obs-slo-avail-api'), ('Card', 'obs-slo-avail-ui'), ('Flex', 'obs-slo-maintenance'), ('Paragraph', 'obs-slo-maintenance-avail'), ('Paragraph', 'obs-slo-maintenance-not-applied'), ('Paragraph', 'obs-slo-maintenance-burn'), ('Alert', 'obs-slo-layout-changed'), ('Tabs', 'obs-main')]:
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     return []
 
@@ -277,6 +328,7 @@ def main():
         ('a one-layout window gives a percentile', lambda: check_one_layout(c)),
         ('the SQL file\'s rules: overflow, straddle, le, no samples, unreadable', lambda: check_rules(c)),
         ('board 3: 30 days and the error budget, or the range while the rollup table is missing', lambda: check_30d(c)),
+        ('maintenance-aware statements: whole minutes rounded up, one note per window, nothing without it', lambda: check_maintenance(c)),
         ('the widgets: explanation or table, exception-only colour, the tab', lambda: check_widgets(c)),
     ]
     if crds_dir:
