@@ -1220,6 +1220,93 @@ def check_keyed_text(c):
     return p
 
 
+# The English of the catalog messages (keys request 100). The chart ships the same sentences as the widgets' text; formatting these with
+# the real ICU formatter must give that text back byte for byte, or the fallback and the key disagree.
+NOTE_MESSAGES_EN = {
+    'app.audit.note.search-refused': 'The search is longer than 200 characters or holds a control character, so nothing was read.',
+    'app.audit.note.filter-refused': '{which, select, namespace {The namespace filter holds} user {The user filter holds} outcome {The outcome filter holds} kind {The kind filter holds} name {The name filter holds} other {The {filters} filter holds}} characters this page does not accept, so nothing was read.',
+    'app.audit.note.no-access': "No namespace's audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace.",
+    'app.audit.note.unreadable': 'The audit trail could not be read from ClickHouse.',
+    'app.audit.empty.search': 'No record matches "{q}".',
+    'app.audit.empty.filtered': 'No record in {range, select, 1h {the last hour} 7d {the last 7 days} 30d {the last 30 days} other {the last 24 hours}} matches these filters.',
+    'app.audit.empty.none': 'No record in {range, select, 1h {the last hour} 7d {the last 7 days} 30d {the last 30 days} other {the last 24 hours}}.',
+    'app.audit.more.summary': '48 of {matched} shown here. Full list has {over, select, true {the latest 200.} other {all {matched}.}}',
+    'app.audit.note.detail': ('{previews, plural, =0 {} one {# preview (a dry run) is not shown. } other {# previews (dry runs) are not shown. }}'
+                              '{canOpen, select, true {"Trace linked" means the request\'s trace was kept. In this range, {linked} of {shown} {shown, plural, one {record links} other {records link}} to a trace.} other {In this range, {linked} of {shown} {shown, plural, one {record has} other {records have}} a kept trace ("Trace linked"). It opens on the trace page, which your groups cannot read.}}'
+                              ' Traces are kept for 7 days, so older records have no link. External-system writes (rest-dynamic-controller) usually have no trace yet.'
+                              '{untraced, plural, =0 {} one { # record was written with no trace context.} other { # records were written with no trace context.}}'
+                              '{unread, plural, =0 {} one { # record lacks a field this page reads (user, namespace, target or outcome); the missing cells show \u2014.} other { # records lack a field this page reads (user, namespace, target or outcome); the missing cells show \u2014.}}'
+                              '{checkOk, select, false { Row-count check: the window holds {shown} records, the table query matched {matched} and classified {classified} of its rows as incomplete against {unread} counted. A record may follow a convention this page does not read.} other {}}'),
+}
+
+
+def check_notes_are_keyed(c):
+    """Every sentence the audit RA writes under or instead of the records (the note, its detail, the empty line, the
+    "48 of N" line) is also a catalog key with params, so it reads in the viewer's language. The English literal stays
+    as `text`; formatting the English message with the params gives that literal back."""
+    p = []
+    cases = []   # (label, widget, resolved widgetData, expected key)
+
+    def add(label, kind, name, out, extras, key):
+        wdata = tbi.resolved_widget(c, 'Paragraph', name, out, extras, label)['spec']['widgetData']
+        cases.append((label, wdata, key))
+        expect(p, f'{label}: the key', wdata['textKey'], key)
+
+    _, out, _ = records(c, {}, ADMIN)
+    add('detail', 'p', 'audit-note-detail', out, {}, 'app.audit.note.detail')
+    expect(p, 'detail params', sorted(cases[-1][1]['textParams']), ['canOpen', 'checkOk', 'classified', 'linked', 'matched', 'previews', 'shown', 'unread', 'untraced'])
+    responses, _ = served()
+    real = responses['summary']
+
+    def summary_plus_one(path):
+        body = real(path)
+        if 'count() AS total' in sql_of(path):
+            body['data'][0]['total'] = str(int(body['data'][0]['total']) + 1)
+        return body
+    responses['summary'] = summary_plus_one
+    _, _, out = resolve(c.get('RESTAction', 'audit-records'), {}, responses, ADMIN)
+    add('detail (counts disagree)', 'p', 'audit-note-detail', out, {}, 'app.audit.note.detail')
+    _, out, _ = records_all(c, {'auditOutcome': 'failure'}, ADMIN)
+    add('detail (can open traces, failure filter)', 'p', 'audit-note-detail', out, {'auditOutcome': 'failure'}, 'app.audit.note.detail')
+    for n in (60, 250):
+        many = [rec(i * 60 * 1000, 'team-a', 'j.doe', 'PATCH', 'githubrepos', f'r{i}', 'success', 200, group='github.krateo.io') for i in range(n)]
+        _, big, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=many))
+        add(f'more ({n})', 'p', 'audit-more', big, {}, 'app.audit.more.summary')
+        expect(p, f'more ({n}): params', cases[-1][1]['textParams'], {'matched': n if n <= 200 else 250, 'over': 'true' if n > 200 else 'false'})
+    for label, extras, who, key, params in (
+            ('no match for a search', {'q': 'zzz'}, ADMIN, 'app.audit.empty.search', {'q': 'zzz'}),
+            ('no match for a filter, 7d', {'auditUser': 'nobody-here', 'range': '7d'}, ADMIN, 'app.audit.empty.filtered', {'range': '7d'}),
+            ('refused search', {'q': 'x' * 201}, ADMIN, 'app.audit.note.search-refused', {}),
+            ('refused filter', {'auditNamespace': 'A B'}, ADMIN, 'app.audit.note.filter-refused', {'which': 'namespace'}),
+            ('two refused filters', {'auditNamespace': 'A B', 'auditUser': 'a b'}, ADMIN, 'app.audit.note.filter-refused', {'which': 'several', 'filters': 'namespace and user'}),
+            ('no namespace shared', {}, NOBODY, 'app.audit.note.no-access', {})):
+        _, o, _ = records_all(c, extras, who)
+        add(label, 'p', 'audit-empty', o, extras, key)
+        expect(p, f'{label}: params', cases[-1][1]['textParams'], params)
+    responses, _ = served()
+    responses['rows'] = responses['summary'] = lambda path: None
+    _, _, down = resolve(c.get('RESTAction', 'audit-records'), {}, responses, ADMIN)
+    add('ClickHouse down (empty line)', 'p', 'audit-empty', down, {}, 'app.audit.note.unreadable')
+    add('ClickHouse down (note)', 'p', 'audit-note', down, {}, 'app.audit.note.unreadable')
+    _, o, _ = records_all(c, {}, ADMIN)
+    expect(p, 'a records-note on rows is the summary, not a state', o['noteKey'], 'app.audit.note.summary')
+    # English round trip through the real ICU formatter (intl-messageformat, from node_modules or $INTL_MESSAGEFORMAT).
+    probe = subprocess.run(['node', '-e', "console.log(require.resolve(process.env.INTL_MESSAGEFORMAT || 'intl-messageformat'))"], capture_output=True, text=True)
+    if probe.returncode != 0:
+        print('  NOTE: intl-messageformat not found (set INTL_MESSAGEFORMAT): the English round trip was NOT run')
+        return p
+    jobs = [{'m': NOTE_MESSAGES_EN[k], 'v': w['textParams']} for _, w, k in cases]
+    js = ("const M=require(process.env.INTL_MESSAGEFORMAT||'intl-messageformat'); const F=M.IntlMessageFormat||M.default||M; "
+          "const jobs=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(JSON.stringify(jobs.map(j=>new F(j.m,'en').format(j.v))));")
+    res = subprocess.run(['node', '-e', js], input=json.dumps(jobs), capture_output=True, text=True)
+    if res.returncode != 0:
+        p.append(f'the ICU formatter failed: {res.stderr[:300]}')
+        return p
+    for (label, w, k), got in zip(cases, json.loads(res.stdout)):
+        expect(p, f'{label}: the English message formats to the literal', got, w['text'])
+    return p
+
+
 def check_kind_and_name_filters(c):
     """AUD-2: ?auditKind= (the record's kind or its resource, exact, case-insensitive) and ?auditName= (exact),
     each a checked value spliced encoded, narrowing inside the caller's namespaces and never widening them."""
@@ -2363,6 +2450,7 @@ def main():
         ('the object of a record: object_ref first, the deprecated attributes else, with or without a server', lambda: check_object_ref_shapes(c)),
         ('per-resource filters: auditKind and auditName', lambda: check_kind_and_name_filters(c)),
         ('keyed note, share tiles and All chips', lambda: check_keyed_text(c)),
+        ('every note, detail, empty and more line is a catalog key with params, English round-trips', lambda: check_notes_are_keyed(c)),
         ('Ask Agentiko: the window, the filters kept, and every failure said', lambda: check_agentiko_ask(c)),
         ('chart conventions: namespace, RBAC, endpoint, keyExtras, nav, values', lambda: check_chart_conventions(c)),
         ('A4 layout: header, toolbar (filters 18, search 6), figures, records 16 beside charts 8', lambda: check_dashboard_layout(c)),

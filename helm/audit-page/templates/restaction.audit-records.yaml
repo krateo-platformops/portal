@@ -299,6 +299,20 @@ spec:
        else { count: $shown, filtered: ($filtered | tostring), range: $range, over: (($matched > 200) | tostring),
               caveat: (if ($checkOk | not) then "disagree" elif $c.unread > 0 then "incomplete" else "none" end) } end) as $noteParams
     | (if ($noteParts | type) == "string" then "" else ($noteParts[1:] | join(" ")) end) as $noteDetail
+    {{- /* The same sentences as catalog keys with parameters, so they read in the viewer's language: the English text
+         above stays as `note` / `noteDetail` / `empty` / `more` (the widgets' fallback and what the agent reads).
+         A read that did not happen (a refused filter, no readable namespace, an unreadable trail) is a state with its
+         own key; `which` is the one refused filter (several: "several"). */}}
+    | (if $rejected == ["search"] then { key: "app.audit.note.search-refused", args: {} }
+       elif ($rejected | length) == 1 then { key: "app.audit.note.filter-refused", args: { which: $rejected[0] } }
+       elif ($rejected | length) > 1 then { key: "app.audit.note.filter-refused", args: { which: "several", filters: ($rejected | join(" and ")) } }
+       elif ($queried | not) then { key: "app.audit.note.no-access", args: {} }
+       elif $failed then { key: "app.audit.note.unreadable", args: {} }
+       else null end) as $state
+    | (if $state != null then $state
+       elif $f.q != "" then { key: "app.audit.empty.search", args: { q: $f.q } }
+       elif $filtered then { key: "app.audit.empty.filtered", args: { range: $range } }
+       else { key: "app.audit.empty.none", args: { range: $range } } end) as $emptyState
     | (if ($rejected | length) > 0 or ($queried | not) or $failed then $note
        elif $f.q != "" then "No record matches \"" + $f.q + "\"."
        elif $filtered then "No record in " + ($range | rangeLabel) + " matches these filters."
@@ -365,6 +379,15 @@ spec:
         note: $note,
         noteParams: $noteParams,
         noteDetail: $noteDetail,
+        noteKey: ($state.key // "app.audit.note.summary"),
+        noteArgs: ($state.args // $noteParams // {}),
+        noteDetailKey: "app.audit.note.detail",
+        moreKey: "app.audit.more.summary",
+        noteDetailArgs: { previews: $c.previews, canOpen: ($canOpen | tostring), linked: $c.linked, shown: $shown, untraced: $c.untraced,
+                          unread: $c.unread, checkOk: ($checkOk | tostring), matched: $matched, classified: $classifiedUnread },
+        emptyKey: $emptyState.key,
+        emptyArgs: $emptyState.args,
+        moreArgs: { matched: $matched, over: (($matched > 200) | tostring) },
         q: $f.q,
         view: (if $tableView then "table" else "" end),
         range: $range,

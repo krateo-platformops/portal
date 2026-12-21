@@ -1,6 +1,10 @@
 {
   "dataKeys": [
-    "Card/audit-activity-card extra"
+    "Card/audit-activity-card extra",
+    "Paragraph/audit-empty text",
+    "Paragraph/audit-more text",
+    "Paragraph/audit-note text",
+    "Paragraph/audit-note-detail text"
   ],
   "emitted": {
     "Card/audit-activity-card extra": [
@@ -146,6 +150,16 @@
       "app.audit.cards.activity-per-5-minutes",
       "app.audit.cards.activity-per-day",
       "app.audit.cards.activity-per-hour",
+      "app.audit.empty.filtered",
+      "app.audit.empty.none",
+      "app.audit.empty.search",
+      "app.audit.more.summary",
+      "app.audit.note.detail",
+      "app.audit.note.filter-refused",
+      "app.audit.note.no-access",
+      "app.audit.note.search-refused",
+      "app.audit.note.summary",
+      "app.audit.note.unreadable",
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
       "app.audit.outcome.success",
@@ -238,8 +252,20 @@
     "Paragraph/audit-completeness": {
       "text": "app.audit.records.completeness-plain"
     },
+    "Paragraph/audit-empty": {
+      "text": []
+    },
+    "Paragraph/audit-more": {
+      "text": []
+    },
     "Paragraph/audit-namespace-label": {
       "text": "app.audit.toolbar.namespace-label"
+    },
+    "Paragraph/audit-note": {
+      "text": []
+    },
+    "Paragraph/audit-note-detail": {
+      "text": []
     },
     "Paragraph/audit-note-keyed": {
       "text": "app.audit.note.summary"

@@ -21,6 +21,10 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .empty // "" }'
+  - forPath: textKey
+    expression: '${ .emptyKey }'
+  - forPath: textParams
+    expression: '${ .emptyArgs // {} }'
   - forPath: type
     expression: '${ if .emptyWarn then "warning" else "secondary" end }'
   resourcesRefs:
