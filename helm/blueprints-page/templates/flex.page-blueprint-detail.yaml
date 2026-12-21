@@ -35,12 +35,18 @@ spec:
     gap: middle
     allowedResources:
       - pageheaders
+{{- if include "announcements.on" . }}
+      - flexes
+{{- end }}
       - alerts
       - paragraphs
       - rows
       - cards
     items:
       - resourceRefId: blueprint-detail-page-header
+{{- if include "announcements.on" . }}
+      - resourceRefId: blueprint-detail-announcements
+{{- end }}
       - resourceRefId: card-blueprint-detail-verdict
       - resourceRefId: blueprint-detail-grid
   {{/* Between them, only when core-provider reports status.schemaDefaults (portal#576), the neutral notice */}}
@@ -52,6 +58,7 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "blueprint-detail-page-header" } ]
+        {{ if include "announcements.on" . }}+ [ { resourceRefId: "blueprint-detail-announcements" } ]{{ end }}
         + (if (.definitionAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-definition-failed" } ] else [] end)
         + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
         + (if (.chartImagesAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-chart-images" } ] else [] end)
@@ -67,6 +74,14 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
+{{- if include "announcements.on" . }}
+      - id: blueprint-detail-announcements
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-announcements
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+{{- end }}
       - id: alert-blueprint-detail-definition-failed
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-blueprint-detail-definition-failed
