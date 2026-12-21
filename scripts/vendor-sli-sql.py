@@ -62,6 +62,9 @@ NAMES = [
     '30d-2-api-latency',
     '30d-3-ui-latency',
 ]
+# Named so that the cut keeps its positions, but NOT vendored: the tab runs the maintenance-aware twins of these three
+# (MAINTENANCE 4, 5, 6 below), so a copy of the original would be a file nothing reads.
+NOT_VENDORED = {'1-availability', '5-burn', '30d-1-availability-budget'}
 # The tiles of the dashboard, by id, in file order: the nine series and the three diagnostics.
 SERIES = [
     'page-load-p95',
@@ -289,6 +292,10 @@ def main(argv):
             problems.append(f'the tag {have["tag"]} points at {PATH} blob {at_tag[:12]}, the pin says {have["blob"][:12]}: the tag moved')
     for name, stmt in zip(NAMES, statements):
         path = os.path.join(DIR, name + '.sql')
+        if name in NOT_VENDORED:
+            if '--check' in argv and os.path.exists(path):
+                problems.append(f'{name}.sql is vendored, and nothing reads it: the tab runs its maintenance-aware twin')
+            continue
         if '--check' in argv:
             have = open(path, encoding='utf-8').read() if os.path.exists(path) else None
             if have != stmt:
@@ -326,7 +333,7 @@ def main(argv):
     for p in problems:
         print(f'[FAIL] {p}')
     if not problems:
-        print(f'[PASS] {len(NAMES)} statements, {len(MAINT)} maintenance twins and {len(SERIES)} series {"match" if "--check" in argv else "written from"} {PATH}@{sha[:12]}')
+        print(f'[PASS] {len(NAMES) - len(NOT_VENDORED)} statements, {len(MAINT)} maintenance twins and {len(SERIES)} series {"match" if "--check" in argv else "written from"} {PATH}@{sha[:12]}')
     return len(problems)
 
 

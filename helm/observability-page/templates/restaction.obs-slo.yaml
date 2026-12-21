@@ -183,6 +183,7 @@ spec:
         | ([ (.avail30 // [])[] | select(.sli_service == $c.key) ][0] // null) as $row
         | ($row.availability | num) as $a
         | ($row.budget_remaining | num) as $left
+        | ($row != null and (($row.calls | num) // 0) == 0 and ($m30 // 0) > 0) as $allMaint30
         | {key: $c.key, title: $c.label,
            value: (if $mode != "30d" or $a == null then "—" else ($a | pct) + " %" end),
            below: ($mode == "30d" and $a != null and $a < 0.999),
@@ -196,12 +197,13 @@ spec:
                     elif $days < 30 then "Budget from 30 days of data: " + ($days | tostring) + " of 30 so far."
                     else "Error budget left " + (($left * 1000 | round) / 10 | tostring) + " %" end),
            detail: (if $mode == "error" then "Couldn’t read this from ClickHouse."
+                    elif $a == null and $allMaint30 then "No " + $c.unit + " outside maintenance in the last 30 days."
                     elif $a == null then "No " + $c.unit + " in the last 30 days."
                     else verdict($a) + (($row.sli_errors | num // 0) | commas) + " failed of " + (($row.calls | num // 0) | commas) + " " + $c.unit
                          + (if $burn1h[$c.key] != null then " · last hour burning " + (($burn1h[$c.key] * 10 | round) / 10 | tostring) + "× the budget rate"
                                 + (if $burn1h[$c.key] > 14.4 then ", above the 14.4× line the alerts page on" else "" end) else "" end)
                     end),
-           detailKey: (if $mode == "error" then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-30d" else "app.observability.slo-line.30d" end),
+           detailKey: (if $mode == "error" then "app.observability.slo-detail.error" elif $a == null and $allMaint30 then "app.observability.slo-maintenance.no-calls-30d" elif $a == null then "app.observability.slo-detail.none-30d" else "app.observability.slo-line.30d" end),
            detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end),
                            errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
                            burn: (if $burn1h[$c.key] != null then (($burn1h[$c.key] * 10 | round) / 10 | tostring) else "none" end),
@@ -211,16 +213,18 @@ spec:
     | [ $classes[] as $c
         | (if failed("availError") then null else ([ (.avail // [])[] | select(.sli_service == $c.key) ][0] // null) end) as $row
         | ($row.availability | num) as $a
+        | ($row != null and (($row.calls | num) // 0) == 0 and ($mRange // 0) > 0) as $allMaintRange
         | {key: $c.key, title: $c.label,
            value: (if failed("availError") then "—" elif $a == null then "—" else ($a | pct) + " %" end),
            below: ($a != null and $a < 0.999),
            detail: (if failed("availError") then "Couldn’t read this from ClickHouse."
+                    elif $a == null and $allMaintRange then "No " + $c.unit + " outside maintenance in this window."
                     elif $a == null then "No " + $c.unit + " in this window."
                     else verdict($a) + (($row.sli_errors | num // 0) | commas) + " failed of " + (($row.calls | num // 0) | commas) + " " + $c.unit
                          + (if $burn[$c.key] != null then " · " + $adj + " burn " + (($burn[$c.key] * 100 | round) / 100 | tostring) + "×" else "" end)
                          + (if $c.key == "krateo-frontend" and (($f.fetches | num) // 0) > 0 then " · widget fetches: " + (($f.failed | num // 0) | commas) + " failed of " + (($f.fetches | num) | commas) else "" end)
                     end),
-           detailKey: (if failed("availError") then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-range" else "app.observability.slo-line.range" end),
+           detailKey: (if failed("availError") then "app.observability.slo-detail.error" elif $a == null and $allMaintRange then "app.observability.slo-maintenance.no-calls-range" elif $a == null then "app.observability.slo-detail.none-range" else "app.observability.slo-line.range" end),
            detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end), range: $r,
                            errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
                            burn: (if $burn[$c.key] != null then (($burn[$c.key] * 100 | round) / 100 | tostring) else "none" end),

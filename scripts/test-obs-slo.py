@@ -250,7 +250,8 @@ def check_maintenance(c):
                                                                           for k in ('snowplow', 'krateo-frontend')])))
     a = {x['key']: x for x in out['availability']}
     expect(p, 'range, all in maintenance: no samples', [(a[k]['value'], a[k]['below'], a[k]['detail']) for k in a],
-           [('—', False, 'No calls in this window.'), ('—', False, 'No interactions in this window.')])
+           [('—', False, 'No calls outside maintenance in this window.'), ('—', False, 'No interactions outside maintenance in this window.')])
+    expect(p, 'range, all in maintenance: the key', {x['detailKey'] for x in a.values()}, {'app.observability.slo-maintenance.no-calls-range'})
     expect(p, 'range, all in maintenance: no burn in the line', any('burn' in x['detail'] for x in a.values()), False)
     expect(p, 'range, all in maintenance: the health tile reads no samples', (out['health']['value'], out['health']['detail']), ('—', 'no samples in this window'))
     expect(p, 'range, all in maintenance: the maintenance still shows', note(out, 'avail'), 'Maintenance excluded: 10081 min in this window')
@@ -260,9 +261,25 @@ def check_maintenance(c):
     _, out = resolve(c, {}, dict(WEEK, avail30=full_m, burn1h=ch([])))
     a = {x['key']: x for x in out['availability']}
     expect(p, '30d, all in maintenance: no samples, no bar, no budget', [(a[k]['value'], a[k]['below'], a[k]['showBar'], a[k]['budget'], a[k]['detail']) for k in a],
-           [('—', False, False, '', 'No calls in the last 30 days.'), ('—', False, False, '', 'No interactions in the last 30 days.')])
+           [('—', False, False, '', 'No calls outside maintenance in the last 30 days.'), ('—', False, False, '', 'No interactions outside maintenance in the last 30 days.')])
+    expect(p, '30d, all in maintenance: the key', {x['detailKey'] for x in a.values()}, {'app.observability.slo-maintenance.no-calls-30d'})
     expect(p, '30d, all in maintenance: the health tile reads no samples', (out['health']['value'], out['health']['detail']), ('—', 'no samples in this window'))
     expect(p, '30d, all in maintenance: the maintenance still shows, nothing pending', (note(out, 'avail'), note(out, 'notApplied')), ('Maintenance excluded: 43201 min in this window', None))
+    # Calls 0 with NO maintenance, or no row at all, keep today's wording and keys (nothing was excluded).
+    zero = ch([{'sli_service': k, 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 0} for k in ('snowplow', 'krateo-frontend')])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=zero))
+    expect(p, 'range, calls 0, no maintenance: the plain wording', [(x['detail'], x['detailKey']) for x in out['availability']],
+           [('No calls in this window.', 'app.observability.slo-detail.none-range'), ('No interactions in this window.', 'app.observability.slo-detail.none-range')])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=ch([])))
+    expect(p, 'range, no row: the plain wording', {x['detailKey'] for x in out['availability']}, {'app.observability.slo-detail.none-range'})
+    _, out = resolve(c, {}, dict(WEEK, avail30=ch([dict(r, maintenance_seconds=0, maintenance_not_applied_seconds=0) for r in full_m['data']])))
+    expect(p, '30d, calls 0, no maintenance: the plain wording', [(x['detail'], x['detailKey']) for x in out['availability']],
+           [('No calls in the last 30 days.', 'app.observability.slo-detail.none-30d'), ('No interactions in the last 30 days.', 'app.observability.slo-detail.none-30d')])
+    _, out = resolve(c, {}, dict(WEEK, avail30=ch([])))
+    expect(p, '30d, no row: the plain wording', {x['detailKey'] for x in out['availability']}, {'app.observability.slo-detail.none-30d'})
+    # Calls 0 with maintenance in only the OTHER window does not count: the range statement says what the range's own maintenance was.
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=zero, burn=ch([{'sli_service': 'snowplow', 'calls': 0, 'burn_rate': None, 'maintenance_seconds': 600}])))
+    expect(p, 'range: the burn window\'s maintenance does not word the availability line', {x['detailKey'] for x in out['availability']}, {'app.observability.slo-detail.none-range'})
     # One class all in maintenance, the other with calls: only the first reads as no samples.
     mixed = ch([{'sli_service': 'snowplow', 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 600},
                 {'sli_service': 'krateo-frontend', 'calls': 1000, 'sli_errors': 0, 'availability': 1, 'window_seconds': 604801, 'maintenance_seconds': 600}])

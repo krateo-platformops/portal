@@ -45,6 +45,6 @@ annotations:
   # krateo-observability creates and fills from 0.1.110, and the 30-day one reads the krateo_slo_daily columns
   # (in_maintenance, computed_at) that krateo-slo-rollup writes from 0.1.9. Installer's check-chart-requires-floors refuses a pin below either.
   krateo.io/requires-krateo-observability: ">= 0.1.110"
-  krateo.io/requires-krateo-observability-reason: "the SLOs tab runs the maintenance-aware twins of its availability, burn-rate and 30-day statements (observability 3.1.186, MAINTENANCE 4, 5 and 6); they read the krateo_maintenance_windows table that the maintenance-window sync of krateo-observability keeps, and without that table those reads fail"
+  krateo.io/requires-krateo-observability-reason: "the SLOs tab runs the maintenance-aware twins of its availability, burn-rate and 30-day statements (observability 3.1.186, MAINTENANCE 4, 5 and 6); they read the krateo_maintenance_windows table that the maintenance-window sync of krateo-observability keeps, and the snowplow_reader grant those reads need comes with 0.1.110; without them those reads fail"
   krateo.io/requires-krateo-slo-rollup: ">= 0.1.9"
   krateo.io/requires-krateo-slo-rollup-reason: "the 30-day twin (MAINTENANCE 6) reads the in_maintenance split and computed_at that krateo-slo-rollup 0.1.9 writes to krateo_slo_daily; below it those columns are not written and the 30-day statement cannot leave the maintenance out"
