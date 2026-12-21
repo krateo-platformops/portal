@@ -104,6 +104,42 @@ spec:
         group: observability.krateo.io
         resource: alerts
         namespace: ${ .namespace }
+    {{/* THE COMPOSITION THIS ALERT IS ABOUT, as a link (portal.compositionLinkDefs, the incident page's own rule): the alert's
+         krateo.io/composition-{namespace,name,kind,group,resource} labels (alert-provider >= 0.2.96), all five or none, and only a
+         composition in the alert's own namespace. Two reads, both gated on exactly that, so an alert without the labels makes no call:
+           compgroup   the served version of the group, from the API's own discovery document (/apis/<group>, readable by every
+                       authenticated caller), the way the incident page and the composition page resolve it;
+           compaccess  whether the CALLER may GET that composition (an `access` stage: their own RBAC). FAILS CLOSED: only an explicit
+                       yes draws the link, so a caller who can read the alert but not the service it is about is never sent to a page
+                       that refuses them. */}}
+    - name: compgroup
+      dependsOn:
+        name: alert
+        iterator: >-
+          [ (.alert.metadata.labels // {}) as $l | (.alert.metadata.namespace // "") as $ns
+          | select($ns != "" and all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "") and $l["krateo.io/composition-namespace"] == $ns)
+            | $l["krateo.io/composition-group"] as $g
+            | select($g | test("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"))
+            | { group: $g } ]
+      path: ${ "/apis/" + .group }
+      verb: GET
+      continueOnError: true
+      errorKey: compgroupError
+    - name: compaccess
+      dependsOn:
+        name: alert
+        iterator: >-
+          [ (.alert.metadata.labels // {}) as $l | (.alert.metadata.namespace // "") as $ns
+          | select($ns != "" and all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "") and $l["krateo.io/composition-namespace"] == $ns)
+            | { group: $l["krateo.io/composition-group"], resource: $l["krateo.io/composition-resource"], namespace: $ns, name: $l["krateo.io/composition-name"] } ]
+      continueOnError: true
+      errorKey: compaccessError
+      access:
+        verb: get
+        group: ${ .group }
+        resource: ${ .resource }
+        namespace: ${ .namespace }
+        name: ${ .name }
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
@@ -121,6 +157,7 @@ spec:
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end)) | todate end end end;
     {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     {{- include "alerts.signalDefs" . | nindent 4 }}
+    {{- include "portal.compositionLinkDefs" . | nindent 4 }}
     # A control is disabled only on an explicit no: the probe was evaluated and did not allow (see the stages above).
     def may($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
     # The inverse of may(): true only on an explicit yes (tenant mode, see the mayCreate stage).
@@ -131,6 +168,9 @@ spec:
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
     | (.alert.spec // {}) as $sp
     | (.alert.status // {}) as $st
+    # The link to the composition this alert is about: none unless the labels are all there AND the caller may read it (fails closed).
+    | ( creator(.compaccess) ) as $mayReadComp
+    | ( if $mayReadComp then compLink(compLabels(.alert); $ns; compVersion(.compgroup)) else compLink(null; $ns; "") end ) as $clink
     | ($sp.displayName // .alert.metadata.name // $n) as $dn
     | ($st.state // "PENDING") as $state
     # Metric and value Alerts open no incidents; only counted rows do.
@@ -275,6 +315,9 @@ spec:
         # AND the reconciler recorded the id (no default URL invented; nothing-hardcoded).
         alertLink: (if ($creator and $console != "" and $haid != "") then ($console + "/alerts/" + $haid) else "" end),
         dashboardLink: (if ($creator and $console != "" and $hdid != "") then ($console + "/dashboards/" + $hdid) else "" end),
+        compLabel: $clink.label,
+        compRoute: $clink.route,
+        compParams: $clink.params,
         hasConsole: ($creator and ($console != "") and (($haid != "") or ($hdid != ""))),
         # Autopilot seed for the detail-page "Investigate with Autopilot" button (the ask flow
         # the OLD /alerts row-click used, preserved here now the row deep-links to this page).
