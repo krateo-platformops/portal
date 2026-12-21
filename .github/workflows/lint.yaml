@@ -64,9 +64,9 @@ jobs:
               helm dependency build "${dir}" >/dev/null 2>&1 || helm dependency update "${dir}" >/dev/null 2>&1 || true
             fi
             # A chart whose per-install fields have no default on purpose keeps example values in
-            # ci/ci-values.yaml (never packaged: .helmignore). Render with them when present.
+            # ci/*-values.yaml (never packaged: .helmignore). Render with them when present, as the release gate does.
             vals=()
-            if [ -f "${dir}/ci/ci-values.yaml" ]; then vals=(-f "${dir}/ci/ci-values.yaml"); fi
+            for f in "${dir}"/ci/*-values.yaml; do if [ -f "$f" ]; then vals+=(-f "$f"); fi; done
             helm lint "${dir}" ${vals[@]+"${vals[@]}"} || fail=1
             helm template smoke "${dir}" ${vals[@]+"${vals[@]}"} >/dev/null || fail=1
             echo "::endgroup::"
