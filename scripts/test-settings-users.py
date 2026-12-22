@@ -200,6 +200,7 @@ def check_user_row_actions():
     acts = {a['actionId']: a for a in wd['rowActions']}
     expect(f, 'row actions', list(acts), ['manage-access', 'change-group', 'reset-password', 'disable-user', 'enable-user', 'delete-user'])
     expect(f, 'Manage access is always offered', acts['manage-access'].get('visibleWhenKey'), None)
+    expect(f, 'Manage access is the one visible link beside the menu (inline), the others stay in it', [n for n, a in acts.items() if a.get('inline')], ['manage-access'])
     expect(f, 'account-changing actions gated on', [acts[a].get('visibleWhenKey') for a in ('change-group', 'reset-password', 'delete-user', 'disable-user', 'enable-user')], ['hasAccount'] * 3 + ['canDisable', 'isDisabled'])
     nav = {a['id']: a['path'] for a in wd['actions']['navigate']}
     expect(f, 'navigate paths', nav, {'manage-access': '/settings/access/${user}', 'change-group': '/settings/users/${user}/group',
