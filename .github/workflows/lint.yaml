@@ -411,6 +411,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ref-namespace.py
 
+      - name: A group a page chart presets in readerGroups is granted the shell by default too
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-reader-groups-shell.py
+
       # The namespace rule above cannot tell whether the object is actually THERE: a ref can
       # satisfy it and still dangle. Four did, live on the demo cluster for the whole 1.8.78-1.8.81 window,
       # because nothing rendered the charts TOGETHER (the boundary is new since #261) and nothing
@@ -1071,6 +1077,12 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           jq --version
           python3 scripts/test-cluster-detail.py --floor
+      # Both compare with the charts of 1.8.313, the last release before the change; a tag (each test fetches it when the checkout has none), because main is the new chart once this is merged.
+      - name: Detail pages say refused, gone or not known, and keep the permission flags of 1.8.313
+        run: |
+          set -euo pipefail
+          python3 scripts/test-detail-access-stages.py
+          python3 scripts/test-detail-presence.py
 
   # The register-cluster wizard (the namespace the body names, the namespaces offered, the reserved name `hub`,
   # the Secret typed and never read), over the chart's own jq, widgets validated against frontend-crds at the floor
@@ -1296,6 +1308,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-rollout.py
 
+      # The composition header's Sync now: the state the RESTAction computes, the write, and the tooltip and line keys, over the chart's own jq
+      - name: Composition Sync now
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-sync-now.py
+
       # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
       # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
       - name: dashboard first visit and default guide, over the charts' own jq
@@ -1487,6 +1506,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-shell-docs-licence.py
 
+      # The blueprint palette's two list questions (may the caller list CRDs and CompositionDefinitions) are access stages: a refusal is
+      # told from "nothing installed". Runs the chart's own jq over each answer, with controls.
+      - name: Blueprint palette tells a refusal from nothing installed, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-palette-access.py
+
       # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
       # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
       - name: forPath parents exist
@@ -1571,6 +1598,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-header-actions.py
 
+      # One filled button per row of actions (P6): "Ask Agentiko" is outlined (`type: default`) beside a main action, and
+      # filled alone. Over every chart as CI renders it, with controls (scripts/test-one-filled-button-per-row.py).
+      - name: One filled button per row
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-one-filled-button-per-row.py
+
       # The blueprint header's pill reads Degraded from Ready=False only: a CompositionDefinition's
       # other conditions (AuthnMappingApplied, ControllerActive, ...) can be False on a healthy one.
       # Runs the chart's own jq, with a control that the old "any False" rule fails the test. Under the
@@ -1652,6 +1687,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
+
+      # core-provider 2.13.183 writes Ready=False, reason CredentialsNotExplicit on a target whose kubeconfig carries no credential of its own.
+      # Every page reads a cluster's reason through ONE jq (_target-health.tpl, copied into four page charts): this runs each copy over that reason,
+      # an unknown one and a healthy target, holds clusters-page's core-provider floor and the forms' note, and breaks the defs three ways (controls).
+      - name: CredentialsNotExplicit is named on every page that shows a cluster's reason
+        run: |
+          set -euo pipefail
+          python3 scripts/test-credentials-not-explicit.py
 
       # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
       # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
@@ -1892,6 +1935,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-duration-labels.py
+
+      # Every jq program a chart renders must compile in the jq SNOWPLOW runs (its gojq fork, its builtins, its modules), not in jq:
+      # keys_unsorted compiled everywhere but there and the Marketplace drew "unable to compile jq query". The snowplow is the one
+      # the installer pins (fetched above), so the fork's version is never written down twice.
+      - name: Every jq program compiles in snowplow's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/lint-jq-snowplow.py
 
   # The root-pages overviews (slices 1 and 3a) and the filter helper every filtered
   # overview page shares. portal.facets: the copies of _facets.tpl are byte-identical and its counts,

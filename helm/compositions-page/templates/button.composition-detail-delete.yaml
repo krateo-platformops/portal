@@ -31,6 +31,14 @@ spec:
           resourceRefId: delete-composition
           headers:
             - 'Accept: application/json'
+          {{/* The words of the dialog, in place of the generic "Confirm write"; the request itself stays one click away under "What will be sent". */}}
+          confirmation:
+            title: Delete this composition?
+            titleKey: app.compositions.detail.delete-confirm-title
+            message: The composition and the resources it manages are removed from the platform. This cannot be undone.
+            messageKey: app.compositions.detail.delete-confirm-message
+            okLabel: Delete
+            okLabelKey: app.compositions.detail.delete-confirm-ok
           requireConfirmation: true
           successMessage: Composition deleted
           successMessageKey: app.compositions.detail.deleted

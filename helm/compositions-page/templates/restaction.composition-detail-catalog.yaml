@@ -193,6 +193,9 @@ spec:
           description: (($entry.description // "") | tostring),
           certified: ((($entry.certified // "") | tostring) == "true"),
           installed: ($st.helmChartVersion // ""),
+          {{/* HOW FAR BEHIND: the listed versions of this chart newer than the one it runs (semver by number, as the catalog sorts them); `latest` only when the catalog lists versions and none is newer. Unknown (nothing listed, or no installed version) is neither. */}}
+          behind: (($st.helmChartVersion // "") as $inst | if $inst == "" then 0 else ([ $vers[] | select(type == "object" and ((.version // "") != "") and ((.version | withLiveVer) > ($inst | withLiveVer))) ] | length) end),
+          latest: (($st.helmChartVersion // "") as $inst | ($inst != "") and (([ $vers[] | select(type == "object" and (.version // "") != "") ] | length) > 0) and (([ $vers[] | select(type == "object" and ((.version // "") != "") and ((.version | withLiveVer) > ($inst | withLiveVer))) ] | length) == 0)),
           chart: (($cr.chartUrl // "") as $u | ($st.helmChartVersion // "") as $v
                   | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
         },

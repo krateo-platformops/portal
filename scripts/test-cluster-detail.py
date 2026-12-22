@@ -84,6 +84,7 @@ class Raw:
 
 UNAVAILABLE_503 = {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'code': 503, 'reason': 'ServiceUnavailable', 'message': 'upstream timeout'}
 DISCOVERY = 'target discovery failed: Get "https://34.89.12.7/version": dial tcp 34.89.12.7:443: i/o timeout'
+EXPLICIT = 'kubeconfig user "admin" gets its credential from exec; remove users[0].user.exec'
 CREDENTIALS = 'cannot build target clients: secret "prod-us-kubeconfig" key "kubeconfig" not found'
 REJECTED = 'target discovery failed: the server has asked for the client to provide credentials'
 SAR_YES = Raw({'status': {'allowed': True}})
@@ -187,6 +188,17 @@ def resolve(chart, responses, extras):
             elements = elements if isinstance(elements, list) else []
         collected = []
         for el in elements:
+            if 'access' in step:
+                # An `access` stage (snowplow #1730): the caller's own RBAC, no request; one `{verb, group, resource, namespace, name, allowed}` per element.
+                # `responses[name]` is Raw (the answer: status.allowed), an Err (the stage failed: an error entry, no result) or absent (no answer).
+                blk = {k: (tbi.jq(expr(v), el) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
+                dialled.append((name, 'access:%s:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('namespace'), blk.get('name', ''))))
+                raw = responses.get(name)
+                if isinstance(raw, Err):
+                    data.setdefault(key, []).append(raw.value)
+                elif isinstance(raw, Raw):
+                    collected.append([dict({k: blk.get(k, '') for k in ('verb', 'group', 'resource', 'namespace', 'name')}, allowed=raw.value['status']['allowed'] is True)])
+                continue
             path = tbi.jq(expr(step['path']), el) if expr(step['path']) else step['path']
             if it:
                 dialled.append((name, path))
@@ -243,7 +255,7 @@ def down_fleet(reason=None, msg=DISCOVERY):
     return targets, cds, comps
 
 
-KEBAB = {'CredentialsUnreadable': 'credentials-unreadable', 'AuthFailed': 'auth-failed', 'Unreachable': 'unreachable'}
+KEBAB = {'CredentialsUnreadable': 'credentials-unreadable', 'CredentialsNotExplicit': 'credentials-not-explicit', 'AuthFailed': 'auth-failed', 'Unreachable': 'unreachable'}
 
 
 def lines(notice):
@@ -255,6 +267,8 @@ def check_each_reason(chart):
     f = []
     cases = [
         ('CredentialsUnreadable', CREDENTIALS, 'error', 'The kubeconfig Secret for prod-us cannot be used',
+         'whoever manages the Secret or its ExternalSecret'),
+        ('CredentialsNotExplicit', EXPLICIT, 'error', 'The kubeconfig for prod-us doesn’t hold its own credential',
          'whoever manages the Secret or its ExternalSecret'),
         ('AuthFailed', REJECTED, 'error', 'The cluster rejected the credential for prod-us', 'the cluster owner'),
         ('Unreachable', DISCOVERY, 'error', 'prod-us cannot be reached', 'the cluster owner or the network team'),
@@ -314,6 +328,7 @@ def check_the_diagnosis_carries_its_buttons(chart):
     f = []
     # Which cause gets which button, and for whom.
     cases = [('CredentialsUnreadable', CREDENTIALS, SAR_YES, True, True), ('AuthFailed', REJECTED, SAR_YES, True, True),
+             ('CredentialsNotExplicit', EXPLICIT, SAR_YES, True, True), ('CredentialsNotExplicit', EXPLICIT, SAR_NO, False, True),
              ('Unreachable', DISCOVERY, SAR_YES, False, True), ('CredentialsUnreadable', CREDENTIALS, SAR_NO, False, True),
              ('AuthFailed', REJECTED, Err(UNAVAILABLE_503), True, True)]
     for reason, msg, patch, want_edit, want_ask in cases:
@@ -453,6 +468,26 @@ def check_recheck_now_and_open_in_compositions(chart):
     card = widget_data(chart, 'Card', 'card-cluster-detail-compositions', out2, ex(name='prod-eu'), 'compositions card (none)')
     expect(f, 'with none listed there is no caption', ids(card['items']), ['cluster-detail-compositions'])
     expect(f, 'the card carries it in its header', chart.get('Card', 'card-cluster-detail-compositions')['spec']['widgetData']['extraRefId'], 'cluster-detail-compositions-open')
+    return f
+
+
+def check_credentials_not_explicit(chart):
+    """core-provider 2.13.183: Ready=False, reason CredentialsNotExplicit, Down. Named with its own title and steps; an unknown reason is NOT it; a healthy target has nothing."""
+    f = []
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=EXPLICIT, reason='CredentialsNotExplicit', secret='my-kc', secret_ns='team-secrets', key='kc.yaml')])
+    dx = out['diagnosis']
+    expect(f, 'its own title, sentence and keys',
+           (dx['title'], dx['titleKey'], dx['descriptionKey'], dx['description'].startswith('core-provider refused team-secrets/my-kc and never contacted the cluster: the kubeconfig gets its credential from a sign-in command or a file, and only a credential stored in the Secret is accepted. Who fixes it:')),
+           ('The kubeconfig for prod-us doesn’t hold its own credential', 'app.clusters.diagnosis.credentials-not-explicit-title', 'app.clusters.diagnosis.credentials-not-explicit-description', True))
+    expect(f, 'its own steps, each a key', [i['textKey'] for i in dx['rowItems']],
+           ['app.clusters.step.credential-inline', 'app.clusters.step.remove-named-field', 'app.clusters.step.externalsecret-ready'])
+    by = {p['label']: p for p in out['prerequisites']}
+    expect(f, 'the credential prerequisite is unmet and points at Edit credentials', (by['Credential readable and accepted']['state'], 'Edit credentials' in by['Credential readable and accepted']['fix']), ('unmet', True))
+    # Control: a reason this chart does not know is not this diagnosis, and a healthy target has none.
+    out, _ = run(chart, [target('prod-us', 'Down', 'v1.36.1', msg=EXPLICIT, reason='SomeFutureReason')])
+    expect(f, 'control: an unknown reason is the generic Down, not CredentialsNotExplicit', (out['cause'], out['diagnosis']['titleKey']), ('Down', 'app.clusters.diagnosis.down-title'))
+    out, _ = run(chart, [target('prod-eu', 'Healthy', 'v1.36.2', probed_ago=40)], name='prod-eu')
+    expect(f, 'control: a healthy target has no diagnosis', out['diagnosis']['show'], False)
     return f
 
 
@@ -1249,7 +1284,7 @@ def check_the_header_does_not_repeat_the_alert_s_edit_credentials(chart):
     return f
 
 
-CHECKS = [check_the_header_does_not_repeat_the_alert_s_edit_credentials, check_every_text_on_the_page_is_a_catalog_message, check_two_definitions_of_one_kind_list_apart, check_each_reason, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
+CHECKS = [check_the_header_does_not_repeat_the_alert_s_edit_credentials, check_every_text_on_the_page_is_a_catalog_message, check_two_definitions_of_one_kind_list_apart, check_each_reason, check_credentials_not_explicit, check_the_diagnosis_carries_its_buttons, check_unmet_prerequisites_say_where_to_fix_them, check_the_first_step_is_the_one_the_card_says, check_the_steps_are_keyed_items, check_the_authn_prerequisite, check_recheck_now_and_open_in_compositions, check_seed_ownership_is_a_diagnosis_row_never_a_blocker, check_a_target_that_is_the_hub, check_an_older_core_provider_with_no_reason, check_a_healthy_cluster_has_nothing_to_diagnose,
           check_the_blueprint_side_and_the_authn_hint, check_the_private_chart_rule_is_gone, check_retire_vs_projected_credentials, check_a_target_being_deleted, check_compositions_come_from_the_hub, check_two_same_named_clusters,
           check_retire_in_use, check_retire_empty, check_edit_credentials, check_controls_follow_the_authorizer,
           check_overview_and_asks, check_links_and_routes, check_rbac_is_the_callers, check_the_chart_leaves_the_old_spoke_values_behind,

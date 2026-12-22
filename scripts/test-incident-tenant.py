@@ -36,6 +36,17 @@ LABELS = {'krateo.io/composition-namespace': TENANT, 'krateo.io/composition-name
           'krateo.io/composition-group': 'composition.krateo.io', 'krateo.io/composition-resource': 'webapps'}
 DISCOVERY = {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v1-2-3', 'version': 'v1-2-3'},
              'versions': [{'groupVersion': 'composition.krateo.io/v1-2-3', 'version': 'v1-2-3'}]}
+def group(pref, *versions):
+    return {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/' + pref, 'version': pref},
+            'versions': [{'groupVersion': 'composition.krateo.io/' + v, 'version': v} for v in versions]}
+
+
+def served(version, *plurals):
+    # /apis/<group>/<version>: what THAT version serves (each chart brings its own version into the one group)
+    return {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/' + version, 'resources': [{'name': n, 'kind': n} for n in plurals]}
+
+
+VERSIONS = [served('v1-2-3', 'webapps')]
 WIDGETS = (('Flex', 'incident-detail-actions'), ('Dropdown', 'incident-detail-more'), ('Flex', 'incident-detail-chips'),
            ('Button', 'incident-composition-link'))
 
@@ -53,12 +64,13 @@ def alert(labels=None, ns=TENANT):
             'metadata': {'name': 'sre-probe-failing', 'namespace': ns, 'labels': dict(labels or {})}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
 
 
-def resolve(chart, inc, alert_obj=None, access=None, discovery=DISCOVERY, label='', comp=({'allowed': True},)):
+def resolve(chart, inc, alert_obj=None, access=None, discovery=DISCOVERY, label='', comp=({'allowed': True},), versions=VERSIONS):
     ex = {'name': inc['metadata']['name'], 'namespace': inc['metadata']['namespace']}
     resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': 'ERROR:the server could not find the requested resource',
             'alert': alert_obj if alert_obj is not None else 'ERROR:alerts "sre-probe-failing" not found'}
     if discovery is not None:
         resp['compgroup'] = discovery
+        resp['compversions'] = versions
     if comp is not None:
         resp['compaccess'] = list(comp) if isinstance(comp, tuple) else comp
     resp.update(access if access is not None else tre.OWNER)
@@ -177,6 +189,18 @@ def check_access_checks_have_teeth(chart):
             got = [f'{type(exc).__name__}: {exc}']
         if not got:
             f.append(f'control "{label}": the access checks passed on it, they are not looking')
+    # The served-version rule: with compVersion reading only the preferred version again, check_composition_link must fail.
+    docs = copy.deepcopy(chart.docs)
+    ra = next(x for x in docs if x.get('kind') == 'RESTAction' and x['metadata']['name'] == 'incident-detail')
+    i = ra['spec']['filter'].index('def compVersion(')
+    j = ra['spec']['filter'].index('\n', i)
+    ra['spec']['filter'] = ra['spec']['filter'][:i] + 'def compVersion($g; $vs; $res): ($g // null) | if type == "object" then (.preferredVersion.version // "") else "" end;' + ra['spec']['filter'][j:]
+    try:
+        got = check_composition_link(tbi.Chart(docs))
+    except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+        got = [f'{type(exc).__name__}: {exc}']
+    if not got:
+        f.append('control "compVersion takes the preferred version only": the composition link check passed on it, it is not looking')
     # The composition link's gate: with it taken out (the link built whatever the caller may read) check_composition_link must fail.
     for label, mutant in (('the link drawn without the access gate', broken('RESTAction', 'incident-detail', 'allowed("compaccess") as $mayReadComp', 'true as $mayReadComp')),
                           ('the link gated on any answer, not a yes', broken('RESTAction', 'incident-detail', 'allowed("compaccess") as $mayReadComp', 'answered("compaccess") as $mayReadComp'))):
@@ -216,6 +240,17 @@ def check_composition_link(chart):
     expect(f, 'a composition in another namespace: no link (a tenant\'s incident links only into its own)', out['compRoute'], '')
     out, _ = resolve(chart, incident(LABELS), discovery=None, label='discovery failed')
     expect(f, 'discovery not served: the link still goes to the composition, without a version it cannot name', out['compRoute'], '/compositions/team-a/web-app')
+    # The version in the link is one in which the resource is SERVED: the preferred version of the group may not know the kind at all.
+    many = group('v0-1-1', 'v0-1-0', 'v0-1-1', 'v0-1-2')
+    for what, vers, want_v in (('the preferred version lacks the kind: the last that serves it', [served('v0-1-0', 'webapps'), served('v0-1-1', 'selfservicekrateos'), served('v0-1-2', 'webapps')], 'v0-1-2'),
+                               ('the preferred version serves it among others: the preferred', [served('v0-1-0', 'webapps'), served('v0-1-1', 'webapps'), served('v0-1-2', 'webapps')], 'v0-1-1'),
+                               ('no version serves it: none named', [served('v0-1-0', 'x'), served('v0-1-1', 'x'), served('v0-1-2', 'x')], ''),
+                               ('a version document that failed is skipped', ['ERROR:not found', served('v0-1-1', 'webapps'), served('v0-1-2', 'selfservicekrateos')], 'v0-1-1')):
+        out, _ = resolve(chart, incident(LABELS), discovery=many, versions=vers, label=what)
+        want_route = '/compositions/team-a/web-app' + (f'?apiVersion=composition.krateo.io%2F{want_v}&kind=WebApp' if want_v else '')
+        expect(f, f'incident, {what}', out['compRoute'], want_route)
+        out, _ = resolve(chart, incident(), alert_obj=alert(LABELS), discovery=many, versions=vers, label=what + ' (alert labels)')
+        expect(f, f'incident by its alert, {what}', out['compRoute'], want_route)
     # The caller must be allowed to READ the composition, or the link is not drawn (an answer that is no, missing, failed or empty is no).
     for what, comp in (('the caller may not read it', [{'allowed': False}]), ('the review failed', 'ERROR:the review failed'), ('no review answered', None), ('an empty answer', [])):
         out, w = resolve(chart, incident(LABELS), label=what, comp=comp)

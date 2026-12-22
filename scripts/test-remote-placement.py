@@ -297,7 +297,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     f = []
     ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
     local_tab = ['composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']
-    derived = ['composition-detail-rollout', 'composition-detail-status-verdict', 'list-composition-detail-rail', 'list-composition-detail-problems']
+    derived = ['composition-detail-rollout', 'composition-detail-status-verdict', 'list-composition-detail-problems']
     # A Ready composition's card is the rollout block (headline, evidence, bar, stages) and the problems: the verdict and the rail step aside.
     local_derived = ['composition-detail-rollout', 'list-composition-detail-problems']
     for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
@@ -451,6 +451,13 @@ def check_deployed_on_lists_the_definitions_of_this_chart(chart):
     by = {r['name']: r for r in out['deployedOn']['rows']}
     expect(f, 'a Down target says why, as every picker words it', by['payments-api-prod-us']['detail'],
            'payments-api-prod-us · 1 composition · prod-us is Down: Unreachable')
+    # core-provider 2.13.183: a target whose kubeconfig holds no credential of its own is named with its own words; an unknown reason says its message.
+    cds3 = [origin, cdobj('payments-api-e', 'e'), cdobj('payments-api-f', 'f')]
+    out3, _ = resolve_blueprint(chart, origin, cds3, [tgt('e', 'Down', msg='kubeconfig user gets its credential from exec', reason='CredentialsNotExplicit'),
+                                                      tgt('f', 'Down', msg='a reason from the future', reason='SomeFutureReason')], comps)
+    by3 = {r['name']: r for r in out3['deployedOn']['rows']}
+    expect(f, 'CredentialsNotExplicit and an unknown reason', (by3['payments-api-e']['detail'], by3['payments-api-f']['detail']),
+           ('payments-api-e · 0 compositions · e is Down: Credential not in the Secret', 'payments-api-f · 0 compositions · f is Down: a reason from the future'))
     expect(f, 'a not-ready definition says so beside a Healthy target', by['payments-api-staging']['detail'].startswith('payments-api-staging · 0 compositions · not ready: '), True)
     expect(f, 'another namespace is named', by['payments-api-eu-b']['detail'], 'payments-api-eu-b · 1 composition · other-ns')
     expect(f, 'the origin is the current one', [r['name'] for r in out['deployedOn']['rows'] if r['current']], ['payments-api'])

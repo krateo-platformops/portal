@@ -171,38 +171,47 @@ spec:
               apiStatus: ($api.status // ""),
               apiReason: ($api.reason // ""),
               placement: (.status.placement // null) } ]
-    {{/* The caller's own access to this target, one probe per control, the request the control makes.
-         A control is left out only on an explicit NO (evaluated and not allowed); a probe that could
-         not be evaluated keeps it, and the apiserver still refuses a write the caller may not make.
-         Same probe shape as blueprint-detail's mayDelete and mayPatch. */}}
+    {{/* The caller's own access to this target, one question per control, the request the control makes: the caller's own RBAC (an `access` stage, snowplow 1.12.92: no POST, so this RESTAction is stored and pushed). It answers from RBAC only: another authorizer (a cloud's IAM) can allow where RBAC says no, and the control is then drawn disabled; the apiserver still decides every write. A stage with no answer is "not known": the control stays enabled.
+         A control is left out only on an explicit NO; the apiserver still refuses a write the caller may not make. */}}
+    {{/* May the caller READ clusters in this namespace? The `targets` read keeps a row only where the caller may list kubernetestargets (the userAccessFilter), so an
+         empty answer is a retired cluster AND a person who may not see it. This asks what that read asks, `list` in the route's namespace (an `access` stage, snowplow
+         1.12.92: RBAC only, no POST): allowed and no row is "no such cluster"; refused is a refusal, given by RBAC before anything is looked up, so it says nothing about
+         whether the cluster exists; no answer (the stage failed) keeps the sentence that is true either way. */}}
+    - name: mayList
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "") ]'
+      continueOnError: true
+      errorKey: mayListError
+      access:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespace: ${ .namespace }
     - name: mayPatch
       dependsOn:
         name: ""
         iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayPatchError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayPatch.status.allowed == true), evaluated: ((.mayPatch.status // null) != null)}
+      access:
+        verb: patch
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: mayDelete
       dependsOn:
         name: ""
         iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayDeleteError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
+      access:
+        verb: delete
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespace: ${ .namespace }
+        name: ${ .name }
   {{/* A literal `|` block: the program carries `#` comments, which a folded block would join into one
        line and so comment out the rest. */}}
   filter: |
@@ -214,14 +223,15 @@ spec:
     def lst: if type == "array" then . else [] end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errText($e): $e | errCause;
     # "a, b, +2": the first two names and how many more.
     def sample: if length == 0 then "" else ((.[0:2] | join(", ")) + (if length > 2 then ", +" + ((length - 2) | tostring) else "" end)) end;
     # The Kubernetes floor for a remote target (targetFloor, belowFloor) is stated once, in portal.targetHealthDefs. An unparseable version is not "below".
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
-    # A hidden control is left out only on an explicit no: evaluated, and not allowed.
-    def shown($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
+    # A hidden control is left out only on an explicit no: the stage answered, and the answer is not allowed.
+    def shown($p): (accessVerdict($p) == false) | not;
     def esc: gsub("\\."; "\\.");
     ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n
     | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns
@@ -280,6 +290,9 @@ spec:
         "CredentialsUnreadable": { tk: "app.clusters.diagnosis.credentials-unreadable-title", dk: "app.clusters.diagnosis.credentials-unreadable-description", type: "error", title: ("The kubeconfig Secret for " + $n + " cannot be used"),
           what: ("core-provider could not build a client from " + $secret + ", so it never contacted the cluster."),
           who: "whoever manages the Secret or its ExternalSecret" },
+        "CredentialsNotExplicit": { tk: "app.clusters.diagnosis.credentials-not-explicit-title", dk: "app.clusters.diagnosis.credentials-not-explicit-description", type: "error", title: ("The kubeconfig for " + $n + " doesn’t hold its own credential"),
+          what: ("core-provider refused " + $secret + " and never contacted the cluster: the kubeconfig gets its credential from a sign-in command or a file, and only a credential stored in the Secret is accepted."),
+          who: "whoever manages the Secret or its ExternalSecret" },
         "AuthFailed": { tk: "app.clusters.diagnosis.auth-failed-title", dk: "app.clusters.diagnosis.auth-failed-description", type: "error", title: ("The cluster rejected the credential for " + $n),
           what: ("The cluster answered, but did not accept the identity in " + $secret + "."),
           who: "the cluster owner" },
@@ -319,16 +332,16 @@ spec:
         # The same steps as keyed items with their values (Alert rowItems, frontend B10); `rows` stays as the literal and what the tests read.
         rowItems: $steps,
         details: (if $dx != null then $msg else "" end),
-        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end),
+        tag: (if $dx != null and ($reason | IN("CredentialsUnreadable", "CredentialsNotExplicit", "AuthFailed", "Unreachable", "VersionTooOld", "TargetIsHub")) then $reason else "" end),
         # The buttons under the alert. Edit credentials only where the credential is the cause and the caller may
         # patch the target (the same gate as the header's button; kept when the authorizer could not say, because
         # the apiserver still refuses a write the caller may not make). Ask Agentiko for every diagnosis that is a
         # fault; "waiting for the first probe" is not one.
-        actions: { edit: ($found and ($cause | IN("CredentialsUnreadable", "AuthFailed")) and shown(.mayPatch) and ($deleting | not)),
+        actions: { edit: ($found and ($cause | IN("CredentialsUnreadable", "CredentialsNotExplicit", "AuthFailed")) and shown(.mayPatch) and ($deleting | not)),
                    ask: ($found and $dx != null and $dx.type != "info"),
                    # Re-check now: a fault that a fix can clear, for a caller who may patch the target. A cluster that is below the
                    # floor or is the platform itself is not cleared by a probe, so it has none.
-                   recheck: ($found and ($cause | IN("CredentialsUnreadable", "AuthFailed", "Unreachable", "DiscoveryFailed", "Down")) and shown(.mayPatch) and ($deleting | not)),
+                   recheck: ($found and ($cause | IN("CredentialsUnreadable", "CredentialsNotExplicit", "AuthFailed", "Unreachable", "DiscoveryFailed", "Down")) and shown(.mayPatch) and ($deleting | not)),
                    # The request core-provider has not answered yet: the annotation the page wrote is not what status.lastProbeRequest
                    # echoes (core-provider#921). Said as a state of the button, never as a verdict on the cluster.
                    recheckPending: (($t.probeRequested // "") != "" and ($t.probeRequested // "") != ($t.probeAnswered // "")) } } as $diagnosis
@@ -386,7 +399,7 @@ spec:
         tag: "AuthnUnreachable" } as $authnAlert
     # THE PREREQUISITES (frame 5): four facts, each met, not met, or not known; never a guess. A fact that
     # cannot be told from what core-provider records is "not known".
-    | (($cause == "CredentialsUnreadable") or ($cause == "AuthFailed")) as $credBad
+    | (($cause == "CredentialsUnreadable") or ($cause == "CredentialsNotExplicit") or ($cause == "AuthFailed")) as $credBad
     | ({ met: { color: "green", label: "Met" }, unmet: { color: "red", label: "Not met" }, unknown: { color: "gray", label: "Not known" }, warn: { color: "orange", label: "Warning" } }) as $st
     | ([
         (if $ver == "" then { label: ("Kubernetes " + targetFloor.label + " or later"), detail: "Not probed yet", dk: "app.clusters.prereq.detail-not-probed", dp: {}, state: "unknown" }
@@ -396,10 +409,10 @@ spec:
          elif $cause == "Unreachable" then { label: "API server reachable", detail: "The last probe reached no API server", dk: "app.clusters.prereq.detail-api-none", dp: {}, state: "unmet" }
          elif $cause == "AuthFailed" then { label: "API server reachable", detail: "Answered, and refused the credential", dk: "app.clusters.prereq.detail-api-refused", dp: {}, state: "met" }
          elif $cause == "DiscoveryFailed" then { label: "API server reachable", detail: "The last probe got no usable answer", dk: "app.clusters.prereq.detail-api-no-answer", dp: {}, state: "unmet" }
-         elif $cause == "CredentialsUnreadable" then { label: "API server reachable", detail: "Not tried: no client could be built", dk: "app.clusters.prereq.detail-api-not-tried", dp: {}, state: "unknown" }
+         elif ($cause == "CredentialsUnreadable" or $cause == "CredentialsNotExplicit") then { label: "API server reachable", detail: "Not tried: no client could be built", dk: "app.clusters.prereq.detail-api-not-tried", dp: {}, state: "unknown" }
          elif $down then { label: "API server reachable", detail: "The last probe failed", dk: "app.clusters.prereq.detail-api-failed", dp: {}, state: "unmet" }
          else { label: "API server reachable", detail: "Not probed yet", dk: "app.clusters.prereq.detail-not-probed", dp: {}, state: "unknown" } end),
-        (if $cause == "CredentialsUnreadable" then { label: "Credential readable and accepted", detail: "The Secret could not be used", dk: "app.clusters.prereq.detail-cred-unusable", dp: {}, state: "unmet" }
+        (if ($cause == "CredentialsUnreadable" or $cause == "CredentialsNotExplicit") then { label: "Credential readable and accepted", detail: "The Secret could not be used", dk: "app.clusters.prereq.detail-cred-unusable", dp: {}, state: "unmet" }
          elif $cause == "AuthFailed" then { label: "Credential readable and accepted", detail: "Read, but the cluster refused it", dk: "app.clusters.prereq.detail-cred-refused", dp: {}, state: "unmet" }
          elif $tconn == "Healthy" then { label: "Credential readable and accepted", detail: ("Used for the last probe" + (if ($t.secretVersion // "") != "" then " (Secret version " + $t.secretVersion + ")" else "" end)), dk: "app.clusters.prereq.detail-cred-used", dp: { secretVersion: ($t.secretVersion // "none") }, state: "met" }
          elif $cause == "DiscoveryFailed" or $cause == "Unreachable" then { label: "Credential readable and accepted", detail: "Read; whether the cluster accepts it is not known", dk: "app.clusters.prereq.detail-cred-unknown", dp: {}, state: "unknown" }
@@ -496,6 +509,8 @@ spec:
         # cluster the caller may not list, which is undecidable from here.
         missing: (if $found then { status: "info", title: "", subTitle: "" }
                   elif $tErr != "" then { status: "error", titleKey: "app.clusters.missing.read-failed-title", subTitleKey: "app.clusters.missing.read-failed", subTitleParams: { error: $tErr }, title: "The cluster could not be read.", subTitle: ("The request to read clusters failed (" + $tErr + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
+                  elif accessVerdict(.mayList) == false then { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.refused", subTitleParams: { namespace: $ns }, title: "No such cluster", subTitle: ("You can’t read clusters in " + $ns + " with your access.") }
+                  elif accessVerdict(.mayList) == true then { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.gone", subTitleParams: { name: $n, namespace: $ns }, title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + ". It may have been retired.") }
                   else { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.not-found", subTitleParams: { name: $n, namespace: $ns }, title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + " that you may see. It may have been retired, or your role may not list clusters in that namespace.") } end),
         secretRef: $sref,
         secretNamespace: $sns,

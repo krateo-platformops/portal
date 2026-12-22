@@ -247,6 +247,18 @@ def check_an_older_core_provider_with_no_reason(chart):
     return f
 
 
+def check_credentials_not_explicit(chart):
+    """core-provider 2.13.183: Ready=False, reason CredentialsNotExplicit. Left out and named with its own label; an unknown reason is left out with the message; a healthy target is offered."""
+    f = []
+    out, _ = fleet(chart, [target('prod-eu', 'Healthy', 'v1.36.2'),
+                           target('down-explicit', 'Down', msg='kubeconfig user gets its credential from exec', reason='CredentialsNotExplicit'),
+                           target('down-future', 'Down', msg='a reason from the future', reason='SomeFutureReason')])
+    expect(f, 'only the healthy one is offered', enum_of(out), [HUB, 'prod-eu'])
+    expect(f, 'named: its own label; an unknown reason says the message', body(notices_of(out)[0]),
+           ['down-explicit is Down: Credential not in the Secret.', 'down-future is Down: a reason from the future.'])
+    return f
+
+
 def check_many_exclusions_are_capped(chart):
     f = []
     out, _ = fleet(chart, [target(f'down-{i:02d}', 'Down', msg=DISCOVERY) for i in range(11)])
@@ -355,6 +367,18 @@ def check_install_leaves_out_a_target_that_is_the_hub(chart):
     expect(f, 'install: named with the reason', [body(n) for n in notices_of(out)], [[want]])
     out, _ = install(chart, [target('self', 'Healthy', 'v1.36.2')])
     expect(f, 'older core-provider: offered, nothing named', (name_field(out)['enum'], notices_of(out)), ([HUB, 'self'], []))
+    return f
+
+
+def check_install_credentials_not_explicit(chart):
+    """Marketplace install: CredentialsNotExplicit is left out and named with its own label; an unknown reason says its message; a healthy target is offered."""
+    f = []
+    out, _ = install(chart, [target('prod-eu', 'Healthy', 'v1.36.2'),
+                             target('down-explicit', 'Down', msg='kubeconfig user gets its credential from exec', reason='CredentialsNotExplicit'),
+                             target('down-future', 'Down', msg='a reason from the future', reason='SomeFutureReason')])
+    expect(f, 'install: only the healthy one is offered', name_field(out)['enum'], [HUB, 'prod-eu'])
+    expect(f, 'install: named', [body(n) for n in notices_of(out)],
+           [['down-explicit is Down: Credential not in the Secret.', 'down-future is Down: a reason from the future.']])
     return f
 
 
@@ -490,10 +514,10 @@ def check_the_forms_declare_the_notices(chart):
     return f
 
 
-FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason,
+FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason, check_credentials_not_explicit,
                 check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_fleet_carries_the_origin_spec,
                 check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_the_usual_list, check_a_target_that_is_the_hub_is_left_out, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
-INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_posts_no_deploy_for_the_hub,
+INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_credentials_not_explicit, check_install_posts_no_deploy_for_the_hub,
                   check_install_with_no_registered_cluster_is_unchanged, check_install_no_longer_warns_about_private_charts, check_install_leaves_out_a_target_that_is_the_hub, check_the_forms_declare_the_notices]
 
 
