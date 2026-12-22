@@ -46,8 +46,8 @@ annotations:
   # release that adds them: 1.8.134).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.219"
-  krateo.io/requires-snowplow-crd: ">= 1.9.0"
-  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py); 1.12.92 is the first with the `access` stage field that agentiko-licence-access and blueprint-palette declare (spec.api[].access): an older RESTAction CRD prunes it when the RESTAction is applied, so the stage never gets an answer (the rail keeps Activate licence, the palette cannot tell a refusal from an empty list)"
   krateo.io/requires-authn-crd: ">= 0.26.0"
   krateo.io/requires-authn-crd-reason: "the chart ships the admin User (basic.authn.krateo.io/v1alpha1), a kind only the authn-crds chart defines; 0.26.0, the first released authn-crds, admits it (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
   krateo.io/requires-core-provider-crds: ">= 0.36.16"
@@ -63,7 +63,9 @@ annotations:
   # The sidebar badges (restaction.sidebar-nav step `badges`) fetch a RESTAction by its apiserver path and rely on snowplow resolving it in-process
   # as the caller (spec.api[].resolve, default true). That is in snowplow from commit 416a6206 (feat(resolver): in-process RA/widget resolve, #40),
   # first contained in tag 1.4.0, so the floor below (>= 1.12.87, set for other reasons) already covers it.
-  krateo.io/requires-snowplow: ">= 1.12.87"
+  # 1.12.92 has the `access` stage kind (snowplow #1730), which agentiko-licence-access and blueprint-palette use for the caller's own permission checks (no POST, so the RESTActions stay stored and pushed).
+  # It answers from RBAC ONLY: it can say no where the cluster would say yes (an authorizer other than RBAC), never the other way.
+  krateo.io/requires-snowplow: ">= 1.12.92"
   # Core-provider 2.13.156 projects a chart's credentials (username+passwordRef AND pullSecretRef) to a target
   # and blocks its deletion while copies remain (the ProjectedCredentials condition). This chart no longer
   # keeps private charts off remote clusters, which is only safe from that release. The component is `core-provider`.
