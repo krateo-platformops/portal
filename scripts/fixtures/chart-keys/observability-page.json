@@ -6,6 +6,9 @@
     "Paragraph/obs-slo-avail-api-detail text",
     "Paragraph/obs-slo-avail-ui-budget text",
     "Paragraph/obs-slo-avail-ui-detail text",
+    "Paragraph/obs-slo-maintenance-avail text",
+    "Paragraph/obs-slo-maintenance-burn text",
+    "Paragraph/obs-slo-maintenance-not-applied text",
     "Paragraph/obs-slo-note text",
     "Paragraph/obs-slo-window text"
   ],

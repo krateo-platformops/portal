@@ -1,0 +1,42 @@
+{{/* The SLOs tab's maintenance notes: one secondary line per window whose figure excluded declared maintenance (obs-slo's `maintenance`), nothing when none did. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-maintenance
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-slo
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    vertical: true
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.maintenance // {}) as $m | [ (if $m.avail != null then { resourceRefId: "obs-slo-maintenance-avail" } else empty end), (if $m.notApplied != null then { resourceRefId: "obs-slo-maintenance-not-applied" } else empty end), (if $m.burn != null then { resourceRefId: "obs-slo-maintenance-burn" } else empty end) ] }'
+  resourcesRefs:
+    items:
+    - id: obs-slo-maintenance-avail
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-maintenance-avail
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: obs-slo-maintenance-not-applied
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-maintenance-not-applied
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: obs-slo-maintenance-burn
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-maintenance-burn
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
