@@ -51,6 +51,9 @@ spec:
     - forPath: disabledReason
       expression: >-
         ${ if (.deleteAccess // "unchecked") == "yes" then "" elif (.deleteAccess // "unchecked") == "no" then "You need delete access to this incident to delete it. Ask an admin to grant it." else "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." end }
+    {{/* The person types the incident's name before OK turns on: it removes the incident and its analysis. */}}
+    - forPath: actions.rest[0].confirmation.typeToConfirm
+      expression: '${ { value: (.incidentGvr.name // "") } }'
     {{/* The incident is data, so it sits in the confirmation's alert item, not in the translated sentence. */}}
     - forPath: actions.rest[0].confirmation.alert
       expression: >-

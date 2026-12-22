@@ -63,13 +63,17 @@ spec:
         payload: { metadata: { annotations: { "krateo.io/external-create-pending": null } } },
         successMessage: "Annotation cleared — the provider will retry the create on its next reconcile.",
         errorMessage: "Could not clear the annotation. You may not hold patch on this resource, or it may already be gone.",
-        confirmation: { title: "Clear the create-pending marker?", titleKey: "app.resources.create-pending.confirm-title",
-        message: "The provider will retry the create on its next reconcile. If the external object was already created, you will get a second one.",
-        messageKey: "app.resources.create-pending.confirm-message",
+        confirmation: (((.createPendingMessage // "") | gsub("[$]\u007b"; "$ ") | gsub("\\s+"; " ") | .[0:600]) as $says
+        | { title: ("Clear the create-pending marker on " + (.kindName // "") + "?"), titleKey: "app.resources.create-pending.confirm-title-named",
+        titleParams: { name: (.kindName // "") },
+        message: (if $says != "" then ("The controller says: " + $says + " The provider will retry the create on its next reconcile. If the external object was already created, you will get a second one.")
+                  else "The provider will retry the create on its next reconcile. If the external object was already created, you will get a second one." end),
+        messageKey: (if $says != "" then "app.resources.create-pending.confirm-message-says" else "app.resources.create-pending.confirm-message" end),
+        messageParams: (if $says != "" then { says: $says } else {} end),
         alert: { type: "warning", message: "Clears the marker on:", messageKey: "app.resources.create-pending.confirm-alert",
         items: [ { label: (.kindName // "") } ] },
         okLabel: "Clear and retry the create", okLabelKey: "app.resources.create-pending.confirm-ok",
-        typeToConfirm: { value: (.patchName // "") } },
+        typeToConfirm: { value: (.patchName // "") } }),
         loading: { display: true } } ] } }
   resourcesRefs:
     items: []

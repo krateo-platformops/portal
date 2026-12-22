@@ -190,6 +190,13 @@ def clear_confirm_checks(docs, failures):
         check(f'{label} -> ok label', c['okLabel'], 'Clear and retry the create')
         check(f'{label} -> message repeats the risk', 'second one' in c['message'], True)
         check(f'{label} -> keyed', sorted(k for k in c if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('computed -> the title names the object', (computed['title'], computed['titleKey'], computed['titleParams']),
+          ('Clear the create-pending marker on LocalResource · release-notes-ticket?', 'app.resources.create-pending.confirm-title-named', {'name': 'LocalResource · release-notes-ticket'}))
+    check('computed -> no controller text: the standing message', (computed['messageKey'], computed['messageParams']), ('app.resources.create-pending.confirm-message', {}))
+    said = jq(expr, {'kindName': 'LocalResource · x', 'patchName': 'x', 'createPendingMessage': 'refusing to retry:  external-create-pending is set\non ${name}  ' + 'z' * 700})['rest'][0]['confirmation']
+    check('computed -> the controller\'s words are a message value, in the message that quotes them', (said['messageKey'], sorted(said['messageParams'])), ('app.resources.create-pending.confirm-message-says', ['says']))
+    check('computed -> one line, no placeholder syntax, at most 600 characters', ('\n' in said['messageParams']['says'], '${' in said['messageParams']['says'], len(said['messageParams']['says']) <= 600), (False, False, True))
+    check('computed -> said message starts with what the controller says', said['message'].startswith('The controller says: refusing to retry: external-create-pending is set on $ {name}'), True)
     check('computed -> asks for the name to be typed', computed.get('typeToConfirm'), {'value': 'release-notes-ticket'})
     check('computed -> names the object', computed['alert']['items'], [{'label': 'LocalResource · release-notes-ticket'}])
     check('computed -> still patches the marker out', action['payload'],

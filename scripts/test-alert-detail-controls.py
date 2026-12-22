@@ -203,6 +203,10 @@ def main():
         tparams, mparams = (run(d, 'actions.rest[0].confirmation.' + k, out) for k in ('titleParams', 'messageParams'))
         if tparams != {'name': 'snowplow-errors'} or mparams != {'count': want_n}:
             f.append(f'Delete confirmation params with {want_n} incidents: title {tparams}, message {mparams}')
+    # The name to type is the alert's own: OK turns on only when it is typed.
+    typed = run(d, 'actions.rest[0].confirmation.typeToConfirm', page(n_incidents=1, others=0))
+    if typed != {'value': 'snowplow-errors'}:
+        f.append(f'Delete: the name to type is {typed}, want the alert name')
     # The title and message are catalog texts filled from those params; neither is a forPath (a keyed field never is).
     for k in ('title', 'message'):
         if tmpl(d, 'actions.rest[0].confirmation.' + k) is not None:
