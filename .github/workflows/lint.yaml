@@ -1893,6 +1893,14 @@ jobs:
           jq --version
           python3 scripts/test-duration-labels.py
 
+      # Every jq program a chart renders must compile in the jq SNOWPLOW runs (its gojq fork, its builtins, its modules), not in jq:
+      # keys_unsorted compiled everywhere but there and the Marketplace drew "unable to compile jq query". The snowplow is the one
+      # the installer pins (fetched above), so the fork's version is never written down twice.
+      - name: Every jq program compiles in snowplow's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/lint-jq-snowplow.py
+
   # The root-pages overviews (slices 1 and 3a) and the filter helper every filtered
   # overview page shares. portal.facets: the copies of _facets.tpl are byte-identical and its counts,
   # visibility and hrefs follow decisions Q1 and Q2. The inbox: a source whose page the caller cannot
