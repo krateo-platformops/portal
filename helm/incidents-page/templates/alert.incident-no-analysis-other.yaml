@@ -1,0 +1,25 @@
+{{/* The notice for an AnalysisUnavailable reason this chart does not know (the three it does know have their own title and sentence in
+     incident-no-analysis): information, in the condition's own words, never a guess. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-no-analysis-other
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: No analysis for this incident
+    titleKey: app.incidents.no-analysis.title-not-confined
+    type: info
+    showIcon: true
+    description: ''
+  widgetDataTemplate:
+  - forPath: description
+    expression: '${ .noAnalysisText // "" }'
+  resourcesRefs:
+    items: []

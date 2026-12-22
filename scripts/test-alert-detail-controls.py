@@ -11,7 +11,7 @@ Four things are checked, over the chart as rendered:
      (DELETE) really send: verb, group, resource, namespace and name. A probe that asked about another verb would lock a caller
      out of what they may do, or leave a control open to one who may not, and nothing else would notice.
   2. THE FLAGS. alert-detail's filter is run over every combination of the two probes: a control is off only on an explicit no
-     (evaluated and not allowed); a probe that was skipped, failed or returned nothing keeps it on, so a failed probe never locks
+     (the review answered, and said no); a probe that was skipped, failed or returned nothing keeps it on, so a failed probe never locks
      an admin out. The flags are always booleans.
   3. THE BUTTONS. Each one's `disabled` expression is run over the flags (true only for an explicit false), and each carries
      `disabledReason` and its catalog key.
@@ -84,13 +84,16 @@ def run(button, path, data):
 
 
 def probe(ra, name, item):
-    """(verb, group, resource, namespace, name) a probe asks about, its payload rendered for `item`."""
+    """(verb, group, resource, namespace, name) a probe asks about: its `access` block, rendered for `item`. A probe that is not an `access`
+    stage (a POSTed SelfSubjectAccessReview makes the RESTAction uncacheable: lint-ra-write-readers) is a failure to the caller."""
     step = next((s for s in ra['spec']['api'] if s['name'] == name), None)
     if step is None:
         return None
-    body = jq(template(step['payload']) + ' | fromjson', item)
-    a = body['spec']['resourceAttributes']
-    return (a['verb'], a['group'], a['resource'], a.get('namespace'), a.get('name'))
+    if 'access' not in step or step.get('verb') or step.get('payload'):
+        return ('NOT AN ACCESS STAGE', step.get('verb'), None, None, None)
+    a = step['access']
+    val = lambda v: jq(template(v), item) if isinstance(v, str) and v.startswith('${') else v
+    return (a['verb'], a['group'], a['resource'], val(a.get('namespace')), val(a.get('name')))
 
 
 def main():
@@ -119,6 +122,16 @@ def main():
     if probe(ra, 'mayUpdate', item) is not None and probe(ra, 'mayUpdate', item) != control('patch'):
         f.append(f'mayUpdate asks {probe(ra, "mayUpdate", item)}, not {control("patch")}')
 
+    # Control: a probe put back as a POSTed SelfSubjectAccessReview (what made the RESTAction uncacheable) must be reported, and so must one
+    # that asks about another verb.
+    import copy as _copy
+    for label, edit in (('a POST stage', lambda st: st.update(verb='POST', path='/apis/authorization.k8s.io/v1/selfsubjectaccessreviews')),
+                        ('another verb', lambda st: st['access'].update(verb='get'))):
+        mut = _copy.deepcopy(ra)
+        edit(next(x for x in mut['spec']['api'] if x['name'] == 'mayUpdate'))
+        if probe(mut, 'mayUpdate', item) == control('patch'):
+            f.append(f'control {label}: the probe check did not notice it')
+
     # 2. The flags: off only on an explicit no, always booleans.
     prog = ra['spec']['filter']
     alert = {'metadata': {'name': 'snowplow-errors', 'namespace': 'team-platform'}, 'spec': {'displayName': 'Snowplow errors', 'threshold': 5}, 'status': {'state': 'OK'}}
@@ -133,8 +146,11 @@ def main():
         data.update(probes)
         return jq(prog, data)
 
-    yes, no, unevaluated = {'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}
-    cases = [('yes', yes, True), ('no', no, False), ('unevaluated', unevaluated, True), ('missing', None, True), ('empty', {}, True), ('as a list', [no], False)]
+    # What an `access` stage leaves under its key: {allowed: bool}, once per iterated item (a list). Disabled only on an explicit no: a review
+    # that came back with no answer (an error string, nothing, an empty object or list) leaves the control enabled, as before.
+    yes, no = {'allowed': True}, {'allowed': False}
+    cases = [('yes', yes, True), ('no', no, False), ('failed', 'ERROR:the review failed', True), ('missing', None, True), ('empty', {}, True),
+             ('empty list', [], True), ('as a list, yes', [yes], True), ('as a list, no', [no], False)]
     for (ul, up, uw), (dl, dp, dw) in itertools.product(cases, repeat=2):
         probes = {}
         if up is not None:

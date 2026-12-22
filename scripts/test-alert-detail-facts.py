@@ -100,7 +100,7 @@ def main():
         return {'metadata': meta, 'spec': spec, 'status': dict({'state': 'OK', 'hyperdxAlertId': 'h1', 'hyperdxDashboardId': 'd1'}, **(status or {}))}
 
     def page(al, **more):
-        return jq(detail, dict({'name': al['metadata']['name'], 'namespace': 'team-a', 'alert': al, 'incidents': {'items': []}}, **more))
+        return jq(detail, dict({'name': al['metadata']['name'], 'namespace': 'team-a', 'alert': al, 'incidents': {'items': []}, 'mayCreate': {'allowed': True}}, **more))   # a creator: tenant mode is scripts/test-alerts-tenant.py
 
     def row(al):
         out = jq(lst, {'alerts': {'items': [al]}, 'incidents': [], 'status': 'all'})
@@ -209,6 +209,16 @@ def main():
     got = jq(tags, {'stateLabel': 'OK', 'stateColor': 'green', 'paused': True})
     if len(got) != 2 or got[1].get('labelKey') != 'app.alerts.detail.tag-paused':
         f.append(f'the Paused pill: {got}')
+
+    # Firing with no incident opened: what to do next follows what the caller may read (the provider's logs are an administrator's), each in its own widget.
+    firing = alert({'threshold': 5, 'interval': '5m'}, {'state': 'ALERT', 'conditions': [{'type': 'OpensIncidents', 'status': 'True'}]})
+    got = (page(firing)['sections']['noIncident'], page(firing, mayCreate={'allowed': False})['sections']['noIncident'], page(alert({'threshold': 5, 'interval': '5m'}))['sections']['noIncident'])
+    if got != ('logs', 'ask', ''):
+        f.append(f'no incident opened: a creator is told to check the logs, anyone else to ask an administrator, a quiet alert nothing: {got}')
+    flex = get(docs, 'Flex', 'page-alert-detail')['spec']['widgetDataTemplate'][0]['expression']
+    words = {n: get(docs, 'Alert', n)['spec']['widgetData'] for n in ('alert-detail-no-incident-logs', 'alert-detail-no-incident-ask')}
+    if [(w['titleKey'], w['descriptionKey']) for w in words.values()] != [('app.alerts.detail.no-incident-title', 'app.alerts.detail.no-incident-check-logs'), ('app.alerts.detail.no-incident-title', 'app.alerts.detail.no-incident-ask-admin')] or 'administrator' in words['alert-detail-no-incident-logs']['description'] or 'logs' in words['alert-detail-no-incident-ask']['description'] or 'alert-detail-no-incident-ask' not in flex:
+        f.append(f'the two warnings, each with its own words and keys: {words}')
 
     for x in f:
         print(f'FAIL  {x}')

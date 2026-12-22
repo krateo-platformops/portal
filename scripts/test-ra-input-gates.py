@@ -630,7 +630,7 @@ def check_degraded_reads(charts):
     extras = {'name': 'a1', 'namespace': 'team-a'}
     alert = {'metadata': {'name': 'a1', 'namespace': 'team-a'}, 'spec': {'displayName': 'x'}}
     for label, crd in (('CRD read failed', None), ('CRD serves no v1alpha1', {'spec': {'versions': [{'name': 'v2'}]}})):
-        responses = {'alert': alert} if crd is None else {'alert': alert, 'crd': crd}
+        responses = {'alert': alert, 'mayUpdate': {'allowed': True}} if crd is None else {'alert': alert, 'crd': crd, 'mayUpdate': {'allowed': True}}
         try:
             _, _, out = resolve(ra, extras, responses)
         except RuntimeError as exc:
@@ -966,7 +966,7 @@ def check_alert_about_card(charts):
         'not accepted, no error': ({'description': desc}, {'state': 'PENDING'}, [], None,
                                    ('Not running', "HyperDX hasn't accepted this alert, so nothing checks it."), None),
         'firing, no incident': ({'description': desc}, {**synced, 'state': 'ALERT'}, [], None,
-                                ('Firing, but no incident has opened', "One normally opens within a minute; if none does, check the alert-provider's logs."), None),
+                                None, None),
         'firing, an open incident': ({'description': desc}, {**synced, 'state': 'ALERT'},
                                      [incident('Open', rootCause={'statement': 'r'})], None, None, None),
         'metric alert firing, no incident': ({'description': desc, 'metricRef': {'name': 'm'}, 'aggregation': 'max'},
@@ -1007,7 +1007,7 @@ def check_alert_about_card(charts):
         alert = {'metadata': {'name': 'a1'}, 'spec': {'interval': '5m', 'threshold': 1, 'thresholdType': 'above', **spec},
                  'status': status}
         _, _, out = resolve(ra, {'name': 'a1', 'namespace': 'team-a'},
-                            {'alert': alert, 'incidents': {'items': incidents}, 'reports': EMPTY})
+                            {'alert': alert, 'incidents': {'items': incidents}, 'reports': EMPTY, 'mayCreate': {'allowed': True}})   # a creator (tenant mode: scripts/test-alerts-tenant.py)
         metric = (spec.get('metricRef') or {}).get('name')
         # What it watches is a fact of the card (test-alerts-filter), not a line of the description.
         want = '\n\n'.join(x for x in (spec.get('description'), notice) if x)
@@ -1017,6 +1017,7 @@ def check_alert_about_card(charts):
         if got != (run, analysis):
             problems.append(f'{name}: the warnings are {got!r}, want {(run, analysis)!r}')
         sections = out.get('sections') or {}
+        # Firing with no incident opened is its own section (noIncident: logs for a creator, ask for anyone else), pinned in test-alert-detail-facts.
         if (sections.get('runWarning'), sections.get('analysisWarning')) != (run is not None, analysis is not None):
             problems.append(f'{name}: sections {sections!r} do not match the warnings')
     alert = {'metadata': {'name': 'a1', 'annotations': {'krateo.io/paused': 'true'}},

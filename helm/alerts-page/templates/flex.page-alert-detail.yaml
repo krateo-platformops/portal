@@ -43,6 +43,7 @@ spec:
         ${ (.sections // {}) as $s
         | [ { resourceRefId: "alert-detail-page-header" } ]
         + (if ($s.runWarning // false) then [ { resourceRefId: "alert-detail-run-warning" } ] else [] end)
+        + (if ($s.noIncident // "") == "logs" then [ { resourceRefId: "alert-detail-no-incident-logs" } ] elif ($s.noIncident // "") == "ask" then [ { resourceRefId: "alert-detail-no-incident-ask" } ] else [] end)
         + (if ($s.analysisWarning // false) then [ { resourceRefId: "alert-detail-analysis-warning" } ] else [] end)
         + [ { resourceRefId: "alert-detail-details-card" } ]
         + (if ($s.signal // false) then [ { resourceRefId: "card-alert-detail-signal" } ] else [] end)
@@ -59,6 +60,18 @@ spec:
     - id: alert-detail-run-warning
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: alert-detail-run-warning
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: alert-detail-no-incident-logs
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-no-incident-logs
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: alert-detail-no-incident-ask
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alert-detail-no-incident-ask
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET

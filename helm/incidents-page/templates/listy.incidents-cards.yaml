@@ -39,7 +39,7 @@ spec:
       primaryText: '{title}'
       secondaryText: '{cardState}'
       secondaryTextKeyField: cardStateKey
-      subPrimaryText: '{category}'
+      subPrimaryText: '{tag}'
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
       subSecondaryTextKeyField: openedLineKey
       subSecondaryTextParamsField: openedLineParams
@@ -63,7 +63,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | . + (if .fixReady then { fixIcon: "fa-wrench", fixColor: "primary", fixTooltip: "A fix is ready to apply" } else { fixIcon: "", fixColor: "", fixTooltip: "" } end) ] }'
+    expression: '${ ((.namespaces // []) | length > 1) as $multi | [ (.rows // [])[] | . + { tag: (if $multi then ([ .category, .namespace ] | map(select(. != "")) | join(" · ")) else .category end) } + (if .fixReady then { fixIcon: "fa-wrench", fixColor: "primary", fixTooltip: "A fix is ready to apply" } else { fixIcon: "", fixColor: "", fixTooltip: "" } end) ] }'
   {{/* Two columns from xl, but only when there are two cards to put in them: one card takes the full width instead of leaving half the row empty. */}}
   - forPath: grid
     expression: '${ { gutter: 12, column: 1, xl: (if ((.rows // []) | length) > 1 then 2 else 1 end) } }'

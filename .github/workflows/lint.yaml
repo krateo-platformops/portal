@@ -741,6 +741,20 @@ jobs:
       - name: Incidents dashboard and Agentiko prompt, evaluated and validated
         run: python3 scripts/test-incidents-list.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The incident page for a person who may only view it (access reviews as the caller, fail closed) and the link to the
+      # composition it is about (its own labels, else its alert's; none when neither has them).
+      - name: Incident page, viewer and composition link
+        run: python3 scripts/test-incident-tenant.py
+
+      # Tenant mode: a caller who may read alerts and not create them is shown no spec.where or spec.value, no console and no signal, and is refused
+      # the four RESTActions that read the telemetry store with the platform credential or hand out the query (the rendered Roles, evaluated).
+      - name: Alerts and incidents for a tenant (no query, no console, RBAC)
+        run: python3 scripts/test-alerts-tenant.py
+
+      # ?projects= is a scope on /alerts and /incidents (rows, chips, figures and the line under the header), not only a parameter of their links.
+      - name: Alerts and incidents follow ?projects=
+        run: python3 scripts/test-tenant-projects-scope.py
+
       # The dashboard inbox, a composition's incidents and the global search list every namespace the caller may read (a
       # userAccessFilter, no namespace written): a two-tenant fixture and an unfiltered control for each.
       - name: Incidents and alerts read every namespace the caller may read
@@ -2032,6 +2046,8 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
+          # The alert page links to the composition it is about, by the incident page's rule, only for a caller who may read it.
+          python3 scripts/test-alert-composition-link.py
           python3 scripts/test-alerts-empty-state.py
           python3 scripts/test-alerts-create-preview.py
           python3 scripts/test-alert-detail-facts.py

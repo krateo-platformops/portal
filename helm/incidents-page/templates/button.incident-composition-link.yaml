@@ -1,0 +1,34 @@
+{{/* The composition this incident is about, as a link to its page (/compositions/{ns}/{name}?apiVersion=…&kind=…). From the
+     incident's own krateo.io/composition-* labels, else its alert's, in the incident's own namespace (incident-detail: compRoute,
+     "" when neither has them, and the chips Flex then leaves this out: no link at all rather than a broken one). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-composition-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Composition
+    labelKey: app.incidents.detail.composition-link
+    type: link
+    size: small
+    icon: fa-cubes
+    clickActionId: open-composition
+    actions:
+      navigate:
+        - id: open-composition
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ .compParams // { kind: "", name: "" } }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open-composition", type: "navigate", path: (if (.compRoute // "") != "" then .compRoute else "/compositions" end) } ] } }'
+  resourcesRefs:
+    items: []
