@@ -93,14 +93,15 @@ def validate_against(crds_dir):
     tsp.CHART = settings
     theme_out = tsp.read(tsp.ALL)
     for kind, name, out in (('Card', 'settings-theme-card', theme_out), ('Flex', 'settings-theme-reset-row', {}), ('Paragraph', 'settings-theme-reset-note', {}),
-                            ('Button', 'settings-theme-reset', theme_out), ('Select', 'access-ns-select', {}), ('Card', 'access-grants-card', {})):
+                            ('Button', 'settings-theme-reset', theme_out), ('Select', 'access-ns-select', {'options': [{'label': 'team-a', 'value': 'team-a'}]}), ('Card', 'access-grants-card', {})):
         tbi.resolved_widget(settings, kind, name, out, {}, f'{kind}/{name}')
     reviews = chart('reviews-page')
     review_out = tpr.resolved(reviews, 'platform-reviews', tpr.list_responses(), {})
     for kind, name in (('Paragraph', 'reviews-more'), ('Button', 'review-proposal-record')):
         tbi.resolved_widget(reviews, kind, name, review_out, {}, f'{kind}/{name}')
     tbi.resolved_widget(chart('clusters-page'), 'Input', 'clusters-search', {}, {}, 'Input/clusters-search')
-    tbi.resolved_widget(chart('portal-agents'), 'Form', 'agent-create', {}, {}, 'Form/agent-create')
+    # the agent form reads what agent-formdef emits: a schema string, the properties to hide, the values to open with (the shapes, not a run of the RESTAction)
+    tbi.resolved_widget(chart('portal-agents'), 'Form', 'agent-create', {'schemaString': '{"type": "object", "properties": {}}', 'propertiesToHide': [], 'initialValues': {}}, {}, 'Form/agent-create')
     problems = tbi.validate_resolved(crds_dir)
     print(f'{len(tbi.RESOLVED)} resolved widgets validated against {crds_dir}')
     return list(dict.fromkeys(problems))
