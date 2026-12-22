@@ -47,7 +47,7 @@ def fetchableTarget: (tostring | select(fetchablePath and (test("[?#%\\\\]") | n
   held in one field is refused there. This builds the same path from single values, which renders the
   same on every snowplow. A Kubernetes path has a fixed grammar (a group or the core API, a version, an
   optional namespace, then a resource and a name), so nothing here depends on how many segments it has.
-  Measured 2026-11-05: 1822 status.managed paths on the demo cluster and alpitour, none outside that grammar.
+  Measured 2026-11-05: 1822 status.managed paths on the demo cluster and a second one, none outside that grammar.
 */}}
 {{- define "portal.targetPath" -}}
 (if .g == "" then "/api/" + .v else "/apis/" + .g + "/" + .v end) + (if .ns == "" then "" else "/namespaces/" + .ns end) + (if .pl == "" then "" else "/" + .pl end) + (if .nm == "" then "" else "/" + .nm end)
