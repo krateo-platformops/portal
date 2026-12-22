@@ -1,0 +1,61 @@
+{{/* ONE "Set at install time" panel (SET-6): what the installer decided and this page cannot change, read from
+     the same platform-settings RESTAction the three separate cards were. The Sign-in page rows are prefixed
+     ("Sign-in page · Installation name") so a label is not ambiguous beside "Platform name". Read-only: the
+     panel holds no control that writes.
+     A HOW-TO-CHANGE LINK ON EVERY ROW (the canvas: "with a How to change link on every row"): an inline row action that opens the
+     address the installation publishes for it (`installSettingsUrl` of the portal-docs-links ConfigMap, read by platform-settings
+     as `.howToChangeUrl`; empty when none is configured or it is not an http(s) address). With no address the rows carry no link, never a dead one.
+     It is a Table, not a Descriptions: a Descriptions item has no second control beside its value. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-install-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: middle
+    columns:
+    - valueKey: setting
+      title: Setting
+      titleKey: app.settings.install.column-setting
+      minWidth: 200
+      wrap: true
+    - valueKey: value
+      title: Value
+      titleKey: app.settings.install.column-value
+      minWidth: 240
+      wrap: true
+    rowActions:
+    - actionId: how-to-change
+      label: How to change
+      labelKey: app.settings.install.how-to-change
+      inline: true
+      visibleWhenKey: hasHow
+    actions:
+      navigate:
+      - id: how-to-change
+        type: navigate
+        pathValueKey: howUrl
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: >
+        ${ (.howToChangeUrl // "") as $how
+           | def words($k): { valueKey: $k, kind: "jsonSchemaType", type: "string" };
+             def text($k; $text; $key; $params): words($k) + { stringValue: ($text | tostring) } + (if ($key // "") != "" then { stringValueKey: $key } else {} end) + (if ($params // null) != null then { stringValueParams: $params } else {} end);
+             [ ((.install.signIn // [])[],
+                ((.install.signInPage // [])[] | . + { label: ("Sign-in page · " + .label) }),
+                (.install.portal // [])[])
+               | [ text("setting"; .label; .labelKey; null), text("value"; .value; .valueKey; .valueParams),
+                   (words("howUrl") + { stringValue: $how }),
+                   (words("hasHow") + { stringValue: (if $how != "" then "true" else "false" end) }) ] ] }
+  resourcesRefs:
+    items: []

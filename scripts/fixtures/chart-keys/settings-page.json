@@ -689,6 +689,11 @@
       "rowActions[4].label": "app.settings.registries.remove",
       "rowActions[5].label": "app.settings.registries.remove"
     },
+    "Table/settings-install-facts": {
+      "columns[0].title": "app.settings.install.column-setting",
+      "columns[1].title": "app.settings.install.column-value",
+      "rowActions[0].label": "app.settings.install.how-to-change"
+    },
     "Table/settings-users": {
       "actions.rest[0].confirmation.message": "app.settings.users.disable-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.settings.users.disable",
