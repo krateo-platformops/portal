@@ -354,6 +354,11 @@ def resolved(name, kind, out):
     return timeswitch.resolve_tree(data, CLOCK['now'], CLOCK['tz'])
 
 
+def slot(out):
+    """The "Open issues" slot of the main column: the card (or the calm line) the column places from this inbox answer, nothing when it places none."""
+    return [i['resourceRefId'] for i in resolved('dashboard-main-left', 'Flex', out)['items'] if i['resourceRefId'].startswith('dashboard-needs-')]
+
+
 def page(out):
     """What /dashboard shows for one dashboard-inbox output."""
     def kids(name):
@@ -363,7 +368,7 @@ def page(out):
     # What the page draws from this answer, top to bottom: the toolbar, the stat cards (a Listy with no
     # tile draws nothing), the side column's health and capacity, "Open issues" when it has an item, the calm line.
     body = ((['dashboard-strip'] if strip_w['dataSource'] else []) + kids('dashboard-controls')
-            + kids('dashboard-side-health') + kids('dashboard-side-capacity')
+            + [c for c in kids('dashboard-side') if c in ('dashboard-health', 'dashboard-capacity')]
             + (['dashboard-needs-list'] if count > 0 else []) + kids('dashboard-footer'))
     strip_rows = rows(strip_w['itemTemplate'], strip_w['dataSource'])
     strip = [(r['primaryText'], r['secondaryText'], r['subPrimaryText'], r['color']) for r in strip_rows]
@@ -676,8 +681,8 @@ def _():
     out = inbox(gates={g: False for g in GATES})
     got = page(out)
     check('no page open: nothing under the row (nobody knows whether something needs them, so no calm line)', got['body'], [])
-    check('no page open: no card and no sentence, and with nothing in the side column either the main column takes the row', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], resolved('dashboard-needs-slot', 'Flex', out)['items']), ([('dashboard-main-left', 24)], []))
-    check('a page open: the main column and the side column; the slot holds the card', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', inbox())['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-list']))
+    check('no page open: no card and no sentence, and with nothing in the side column either the main column takes the row', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], slot(out)), ([('dashboard-main-left', 24)], []))
+    check('a page open: the main column and the side column; the slot holds the card', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', inbox())['items']], slot(inbox())), ([('dashboard-main-left', 16), ('dashboard-side', 8)], ['dashboard-needs-list']))
     check('no page open: the sentence', got['quiet'],
           'None of the pages this inbox reads (Incidents, Alerts, Agents, Platform review, Compositions) is open to you.')
     check('no page open: the prompt asks about access', got['ask'][1].startswith('None of the pages behind my Dashboard inbox'), True)
@@ -1077,7 +1082,7 @@ def _():
     got = page(out)
     check('all quiet: no Open issues item, no facet', got['body'], ['dashboard-strip', 'dashboard-health'])
     check('all quiet: nothing counted', got['panel'], None)
-    check('all quiet with every source read: no sentence (the stat cards say 0), Recent changes under it, the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']]), ([('dashboard-main-left', 16), ('dashboard-side', 8)], []))
+    check('all quiet with every source read: no sentence (the stat cards say 0), Recent changes under it, the side column beside it', ([(i['resourceRefId'], i['lg']) for i in resolved('dashboard-main', 'Row', out)['items']], slot(out)), ([('dashboard-main-left', 16), ('dashboard-side', 8)], []))
     calm = resolved('dashboard-needs-calm', 'Card', out)
     check('all quiet: the card is the one line, no title, no chips, no view switch', ([i['resourceRefId'] for i in calm['items']], 'title' in calm, 'extraRefId' in calm), (['dashboard-needs-calm-text'], False, False))
     check('all quiet: the line is a catalog message, the English beside it', (lambda w: (w['text'], w['textKey']))(resolved('dashboard-needs-calm-text', 'Paragraph', out)), ('Nothing needs you right now.', 'app.dashboard.needs.calm'))
@@ -1085,10 +1090,10 @@ def _():
     # THE LINE IS TRUE ONLY WHEN EVERY SOURCE WAS READ: an agent gateway that was not checked, or a failed read, is named.
     nc = copy.deepcopy(out)
     nc['agents']['gatewayKnown'] = False
-    check('the calm line is placed ONLY when something was not checked (every source read: it would repeat the 0s of the stat cards)', ([i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', out)['items']], [i['resourceRefId'] for i in resolved('dashboard-needs-slot', 'Flex', nc)['items']]), ([], ['dashboard-needs-calm']))
+    check('the calm line is placed ONLY when something was not checked (every source read: it would repeat the 0s of the stat cards)', (slot(out), slot(nc)), ([], ['dashboard-needs-calm']))
     check('all quiet but the gateway was not checked: "in what could be checked", and the sentence naming it', ([i['resourceRefId'] for i in resolved('dashboard-needs-calm', 'Card', nc)['items']], resolved('dashboard-needs-calm-text', 'Paragraph', nc)['textKey'], resolved('dashboard-needs-calm-unchecked', 'Paragraph', nc)['textParams']),
           (['dashboard-needs-calm-text', 'dashboard-needs-calm-unchecked'], 'app.dashboard.needs.calm-partial', {'incidents': 'no', 'alerts': 'no', 'gateway': 'yes', 'reviews': 'no', 'compositions': 'no', 'clusters': 'no'}))
-    check('all quiet: no donut', resolved('dashboard-side-by-source', 'Flex', out)['items'], [])
+    check('all quiet: no donut', [i['resourceRefId'] for i in resolved('dashboard-side', 'Flex', out)['items'] if i['resourceRefId'] == 'dashboard-needs-by-source-card'], [])
     check('all quiet: the strip is neutral', [t[3] for t in got['strip']], [None] * 5)
     check('all quiet: nothing is highlighted', got['strip_hl'], [False] * 5)
     check('all quiet: the calm line', got['quiet'],
@@ -1173,8 +1178,8 @@ def _():
     _, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': odd})
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
-    side = named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']
-    check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in side][1:2], ['dashboard-recent'])
+    column = resolved('dashboard-main-left', 'Flex', {'sources': [{'key': 'compositions', 'inView': True}], 'needs': {'count': 1}})['items']
+    check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in column][1:2], ['dashboard-recent'])
 
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------

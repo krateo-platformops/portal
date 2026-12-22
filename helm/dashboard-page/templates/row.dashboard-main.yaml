@@ -1,47 +1,178 @@
-{{/* The main row of /dashboard: the MAIN COLUMN on the left two thirds (flex.dashboard-main-left.yaml: "Open issues", or its one calm line, or nothing when the caller can open none
-     of the five pages, and under it Recent changes) and the side column on the right third (flex.dashboard-side.yaml: By source when issues come from two or more pages, Health of
-     compositions, Capacity). When the side column draws nothing the main column takes the whole row (no empty third). At narrow widths, or with the Agentiko rail open, both
-     take the full width and the side column goes below. */}}
-kind: Row
+{{/* The main row of /dashboard: the MAIN COLUMN on the left two thirds ("Open issues", or its one calm line, or nothing when the caller can open none of the five pages,
+     and under it Recent changes) and the side column on the right third (By source when issues come from two or more pages, Health of compositions, Capacity). When
+     the side column draws nothing the main column takes the whole row (no empty third). At narrow widths, or with the Agentiko rail open, both take the full width and
+     the side column goes below.
+
+     WHY THERE IS ONE ROW, ONE MAIN COLUMN AND ONE SIDE COLUMN PER SET OF HIDDEN SECTIONS. A person may hide Recent changes, Health and Capacity (Customize, _layout.tpl),
+     and the hiding is known from their layout, which the page root reads; whether a section has anything to draw is known from the inbox, which these widgets read. A
+     widget reads one of the two. They used to alternate: the Row read the inbox, the columns the layout, and a Flex around each card the inbox again, so the page asked for
+     the card in four rounds that each waited for the one before (Row, column, the Flex that placed the card, the card), and the card's own content came after. Now the
+     ROOT, which has the layout, names the Row for the sections this person shows (dashboard-main, or dashboard-main-no-health, ... one per subset, generated below),
+     and that Row, its two columns and the cards read only the inbox, so the cards are the columns' own children and the whole column is asked for in two rounds after the Row.
+     The columns no longer read the layout, so they no longer declare identityContext: every reader shares one cache cell per set of hidden sections instead of one per person.
+     A card a person hid is not in the column, so it is never asked for. A card with nothing to draw is not placed (the column decides from the inbox, as the wrapper Flexes did):
+       needs     the open-issues card when something needs the caller, the one calm line when every read worked and nothing is open, nothing when the caller can open none of
+                 the five pages (nobody knows whether something needs them: no card, no sentence)
+       by-source things from two or more pages need someone (the donut of "Open issues" by the page it comes from; with one page it would show nothing the card does not)
+       health    the compositions source is in view and its read worked
+       capacity  ?projects names exactly one Namespace (dashboard-inbox's `capacity` is null otherwise)
+     scripts/lint-render-depth.py keeps the number of rounds from growing; scripts/test-dashboard-layout.py checks every variant against the layout it stands for. */}}
+{{- $ns := $.Values.namespace }}
+{{- $cols := list }}
+{{- range $s := include "dashboard.sections" . | fromJsonArray }}{{ if or (eq $s.where "main") (eq $s.where "side") }}{{ $cols = append $cols $s }}{{ end }}{{ end }}
+{{- /* every subset of the hideable column sections, as a list of section ids: [], [health], [capacity], [health capacity], ... */}}
+{{- $subsets := list (list) }}
+{{- range $s := $cols }}
+{{- $next := list }}
+{{- range $sub := $subsets }}{{ $next = append $next $sub }}{{ $next = append $next (append $sub $s.id) }}{{ end }}
+{{- $subsets = $next }}
+{{- end }}
+{{- $conds := dict "health" "(.health != null and any((.sources // [])[]; .inView and .key == \"compositions\"))" "capacity" "(.capacity != null)" }}
+{{- $bySource := "(((.needs.bySource // []) | length) >= 2)" }}
+{{- /* the ids of $sub that are in $where's column, in the sections' own order */}}
+{{- $mains := list }}{{ range $s := $cols }}{{ if eq $s.where "main" }}{{ $mains = append $mains $s }}{{ end }}{{ end }}
+{{- $sides := list }}{{ range $s := $cols }}{{ if eq $s.where "side" }}{{ $sides = append $sides $s }}{{ end }}{{ end }}
+{{- /* the column variants: a name suffix per hidden subset of that column's own sections */}}
+{{- $mainSubsets := list (list) }}
+{{- range $s := $mains }}{{ $next := list }}{{ range $sub := $mainSubsets }}{{ $next = append $next $sub }}{{ $next = append $next (append $sub $s.id) }}{{ end }}{{ $mainSubsets = $next }}{{ end }}
+{{- $sideSubsets := list (list) }}
+{{- range $s := $sides }}{{ $next := list }}{{ range $sub := $sideSubsets }}{{ $next = append $next $sub }}{{ $next = append $next (append $sub $s.id) }}{{ end }}{{ $sideSubsets = $next }}{{ end }}
+
+{{- range $hidden := $mainSubsets }}
+{{- $name := "dashboard-main-left" }}{{ range $s := $mains }}{{ if has $s.id $hidden }}{{ $name = printf "%s-no-%s" $name $s.id }}{{ end }}{{ end }}
+---
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: dashboard-main
-  namespace: {{ $.Values.namespace }}
+  name: {{ $name }}
+  namespace: {{ $ns }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
   apiRef:
     name: dashboard-inbox
-    namespace: {{ $.Values.namespace }}
+    namespace: {{ $ns }}
   widgetData:
     allowedResources:
     - cards
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if ((.sources // []) | length) == 0 then [] elif (.needs.count // 0) == 0 then (if ({{ include "dashboard.uncheckedAny" . }}) then [ { resourceRefId: "dashboard-needs-calm" } ] else [] end) else [ { resourceRefId: "dashboard-needs-list" } ] end){{ range $s := $mains }}{{ if not (has $s.id $hidden) }} + [ { resourceRefId: {{ $s.widget | quote }} } ]{{ end }}{{ end }} }'
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-list
+      namespace: {{ $ns }}
+      resource: cards
+      verb: GET
+    - id: dashboard-needs-calm
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-calm
+      namespace: {{ $ns }}
+      resource: cards
+      verb: GET
+{{- range $s := $mains }}{{ if not (has $s.id $hidden) }}
+    - id: {{ $s.widget }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $s.widget }}
+      namespace: {{ $ns }}
+      resource: {{ $s.kind }}
+      verb: GET
+{{- end }}{{ end }}
+{{- end }}
+
+{{- range $hidden := $sideSubsets }}
+{{- $name := "dashboard-side" }}{{ range $s := $sides }}{{ if has $s.id $hidden }}{{ $name = printf "%s-no-%s" $name $s.id }}{{ end }}{{ end }}
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $ns }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if {{ $bySource }} then [ { resourceRefId: "dashboard-needs-by-source-card" } ] else [] end){{ range $s := $sides }}{{ if not (has $s.id $hidden) }} + (if {{ index $conds $s.id }} then [ { resourceRefId: {{ $s.widget | quote }} } ] else [] end){{ end }}{{ end }} }'
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-by-source-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-by-source-card
+      namespace: {{ $ns }}
+      resource: cards
+      verb: GET
+{{- range $s := $sides }}{{ if not (has $s.id $hidden) }}
+    - id: {{ $s.widget }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $s.widget }}
+      namespace: {{ $ns }}
+      resource: {{ $s.kind }}
+      verb: GET
+{{- end }}{{ end }}
+{{- end }}
+
+{{- range $hidden := $subsets }}
+{{- $left := "dashboard-main-left" }}{{ range $s := $mains }}{{ if has $s.id $hidden }}{{ $left = printf "%s-no-%s" $left $s.id }}{{ end }}{{ end }}
+{{- $side := "dashboard-side" }}{{ range $s := $sides }}{{ if has $s.id $hidden }}{{ $side = printf "%s-no-%s" $side $s.id }}{{ end }}{{ end }}
+{{- $name := "dashboard-main" }}{{ range $s := $cols }}{{ if has $s.id $hidden }}{{ $name = printf "%s-no-%s" $name $s.id }}{{ end }}{{ end }}
+---
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $ns }}
+  widgetData:
+    allowedResources:
     - flexes
     alignment: top
     items:
-    - resourceRefId: dashboard-main-left
+    - resourceRefId: {{ $left }}
       size: 16
       xs: 24
       lg: 16
-    - resourceRefId: dashboard-side
+    - resourceRefId: {{ $side }}
       size: 8
       xs: 24
       lg: 8
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (((.needs.bySource // []) | length) >= 2 or (.health != null and any((.sources // [])[]; .inView and .key == "compositions")) or .capacity != null) as $sideDraws | if $sideDraws then [ { resourceRefId: "dashboard-main-left", size: 16, xs: 24, lg: 16 }, { resourceRefId: "dashboard-side", size: 8, xs: 24, lg: 8 } ] else [ { resourceRefId: "dashboard-main-left", size: 24, xs: 24, lg: 24 } ] end }'
+    expression: '${ ({{ $bySource }} or (.health != null and any((.sources // [])[]; .inView and .key == "compositions")) or .capacity != null) as $sideDraws | if $sideDraws then [ { resourceRefId: {{ $left | quote }}, size: 16, xs: 24, lg: 16 }, { resourceRefId: {{ $side | quote }}, size: 8, xs: 24, lg: 8 } ] else [ { resourceRefId: {{ $left | quote }}, size: 24, xs: 24, lg: 24 } ] end }'
   resourcesRefs:
     items:
-    - id: dashboard-main-left
+    - id: {{ $left }}
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-main-left
-      namespace: {{ $.Values.namespace }}
+      name: {{ $left }}
+      namespace: {{ $ns }}
       resource: flexes
       verb: GET
-    - id: dashboard-side
+    - id: {{ $side }}
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-side
-      namespace: {{ $.Values.namespace }}
+      name: {{ $side }}
+      namespace: {{ $ns }}
       resource: flexes
       verb: GET
+{{- end }}

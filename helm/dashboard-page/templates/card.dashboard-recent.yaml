@@ -1,4 +1,4 @@
-{{/* RECENT CHANGES (decision Q5), a card of the right third (flex.dashboard-side.yaml), as /alerts' "Most
+{{/* RECENT CHANGES (decision Q5), a card of the right third (row.dashboard-main.yaml), as /alerts' "Most
      incidents": the latest eight changes of the last 7 days from the audit trail (dashboard-recent-changes),
      one line each ("<action> <resource>/<name>", who and when, UTC, as on /audit), and "See all N in
      Audit →" to the /audit page on the same 7 days when the week holds more. The header says the window.

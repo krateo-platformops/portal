@@ -3,7 +3,7 @@
 
 A person who has just signed in and owns no composition used to meet the inbox with its zero figures and four welcome tiles that pointed at the
 Marketplace. The page's job for them is one thing, to create the first composition, so the root now places the first visit instead
-(flex.dashboard-first-visit.yaml): a header that says where what they create lives, the guide, the blueprints they may create from and why there
+(the page root: flex.dashboard-flex.yaml): a header that says where what they create lives, the guide, the blueprints they may create from and why there
 may be none, an Agentiko help card whose buttons stay LOCKED where Agentiko is off, and what they can do here. Every widget is read here through
 the jq it ships with, over the answers of the RESTActions it binds.
 
@@ -184,7 +184,8 @@ BP = [{'name': 'web-app', 'ns': 'bp', 'kind': 'WebApp', 'version': '1.4.0', 'cre
       {'name': 'db', 'ns': 'bp', 'kind': 'PostgresDatabase', 'version': '2.1.0', 'createNs': 'alex', 'createHref': '/blueprints/bp/db/new'}]
 flex = lambda name, **d: [i['resourceRefId'] for i in resolved('Flex', name, d)['items']]  # noqa: E731
 body = lambda **d: flex('dashboard-first-visit-body', **d)  # noqa: E731
-check('the first visit: header, trial, body (the guide is the body\'s to place)', flex('dashboard-first-visit', available=True, sections=[]),
+# The first visit is the root's own items (no Flex of its own: a round saved), so it is the root answering a first visit.
+check('the first visit: header, trial, body (the guide is the body\'s to place)', flex('page-dashboard', available=True, sections=[], firstVisit=True),
       ['dashboard-first-visit-header', 'dashboard-trial', 'dashboard-first-visit-body'])
 check('blueprints and the guide not hidden: the guide, then the columns', body(blueprints=BP, guideHidden=False), ['dashboard-guide', 'dashboard-first-visit-columns'])
 check('blueprints and the guide hidden by the person: the columns only', body(blueprints=BP, guideHidden=True), ['dashboard-first-visit-columns'])

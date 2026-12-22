@@ -56,9 +56,9 @@ IDS = ['guide', 'stats', 'tenants', 'health', 'capacity', 'recent']
 ALWAYS = ['stats', 'health', 'recent']
 LABELS = {'guide': 'Get started', 'tenants': 'Tenants', 'stats': 'Stat cards', 'health': 'Health of compositions', 'capacity': 'Capacity in use',
           'recent': 'Recent changes'}
-# Where each section is placed, and by which widget: the root places the top ones, dashboard-side the side ones.
+# Where each section is placed, and by which widget: the root places the top ones and names the main row; the main row's columns place the cards.
 TOP = {'guide': 'dashboard-guide', 'stats': 'dashboard-strip', 'tenants': 'dashboard-tenants'}
-SIDE = {'health': 'dashboard-side-health', 'capacity': 'dashboard-side-capacity'}
+SIDE = {'health': 'dashboard-health', 'capacity': 'dashboard-capacity'}
 MAIN = {'recent': 'dashboard-recent'}
 USER = 'dana'
 
@@ -345,16 +345,24 @@ def placed_from(ds):
 
 
 DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer']
-SIDE_ALL = ['dashboard-side-by-source', 'dashboard-side-health', 'dashboard-side-capacity']
-MAIN_ALL = ['dashboard-needs-slot', 'dashboard-recent']
+SIDE_ALL = ['dashboard-needs-by-source-card', 'dashboard-health', 'dashboard-capacity']
+MAIN_ALL = ['dashboard-needs-list', 'dashboard-recent']
+# What the inbox says when every card has something to draw: the columns decide from it, the layout is the root's alone.
+SRC = [{'key': 'compositions', 'inView': True, 'failed': False, 'items': 0}]
+INBOX = {'sources': SRC, 'needs': {'count': 3, 'bySource': [{'source': 'Alerts', 'count': 2}, {'source': 'Agents', 'count': 1}]}, 'health': {'summary': 'x'}, 'capacity': {'rows': []}}
 
 
-def side(layout=None, **kw):
-    return [i['resourceRefId'] for i in resolved('dashboard-side', 'Flex', layout_out(layout=layout, **kw))['items']]
+def side(variant='dashboard-side', **ds):
+    return [i['resourceRefId'] for i in resolved(variant, 'Flex', dict(INBOX, **ds))['items']]
 
 
-def main_left(layout=None, **kw):
-    return [i['resourceRefId'] for i in resolved('dashboard-main-left', 'Flex', layout_out(layout=layout, **kw))['items']]
+def main_left(variant='dashboard-main-left', **ds):
+    return [i['resourceRefId'] for i in resolved(variant, 'Flex', dict(INBOX, **ds))['items']]
+
+
+def main_row(items):
+    """The main row the root named: the one item of `items` that is a variant of dashboard-main."""
+    return [i for i in items if i == 'dashboard-main' or i.startswith('dashboard-main-no-')]
 
 
 @case('the root places the dashboard as every root page: header, toolbar, stat cards, the main row, the calm line')
@@ -363,13 +371,19 @@ def _():
     check('enabled, nothing saved', items, DEFAULT)
     check('the side column: by source, health, capacity', side(), SIDE_ALL)
     check('the main column: Open issues (or its calm line), then Recent changes', main_left(), MAIN_ALL)
+    check('a layout that cannot be read shows every section, so the root names the main row with none hidden',
+          [main_row(placed(error=e)[0]) for e in (STATUS(404), STATUS(403), STATUS(500))] + [main_row(placed(user=None)[0])], [['dashboard-main']] * 4)
     check('no default Namespace', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
     for state, err in (('not enabled (404)', STATUS(404)), ('forbidden (403)', STATUS(403)), ('unreadable', STATUS(500))):
-        check(f'{state}: every section shown', (placed(error=err)[0], side(error=err)), (DEFAULT, SIDE_ALL))
-    check('anonymous (prewarm): the same', (placed(user=None)[0], side(user=None)), (DEFAULT, SIDE_ALL))
-    for name in ('page-dashboard', 'dashboard-side', 'dashboard-main-left'):
+        check(f'{state}: every section shown', placed(error=err)[0], DEFAULT)
+    check('anonymous (prewarm): the same', placed(user=None)[0], DEFAULT)
+    w = named(DASH, 'Flex', 'page-dashboard')['spec']
+    check('page-dashboard declares the identity its answer depends on, and the layout as its data', (w.get('identityContext'), w['apiRef']['name']), (['username'], 'dashboard-layout'))
+    # The columns and the row read the inbox, which is shared; the person's layout reaches them only through the variant the root names.
+    for name in ('dashboard-side', 'dashboard-main-left'):
         w = named(DASH, 'Flex', name)['spec']
-        check(f'{name} declares the identity its answer depends on, and the layout as its data', (w.get('identityContext'), w['apiRef']['name']), (['username'], 'dashboard-layout'))
+        check(f'{name} reads the inbox alone: no identity, so one cache cell for everyone', (w.get('identityContext'), w['apiRef']['name']), (None, 'dashboard-inbox'))
+    check('the main row reads the inbox alone too', (named(DASH, 'Row', 'dashboard-main')['spec'].get('identityContext'), named(DASH, 'Row', 'dashboard-main')['spec']['apiRef']['name']), (None, 'dashboard-inbox'))
     main = named(DASH, 'Row', 'dashboard-main')['spec']['widgetData']['items']
     check('the main row: the main column on two thirds, the side column on one, full width when narrow',
           [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in main], [('dashboard-main-left', 16, 24, 16), ('dashboard-side', 8, 24, 8)])
@@ -383,14 +397,12 @@ def _():
     root = next(d for d in DASH if d.get('metadata', {}).get('name') == 'page-dashboard' and d['kind'] == 'Flex')
     check('the root says why it opts out', 'krateo.io/no-page-header' in root['metadata']['annotations'], True)
     check('the operator dashboard: the first static child is a PageHeader', (root['spec']['widgetData']['items'][0]['resourceRefId'], kind_of('dashboard-page-header')), ('dashboard-page-header', 'PageHeader'))
-    first_visit = next(d for d in DASH if d.get('metadata', {}).get('name') == 'dashboard-first-visit' and d['kind'] == 'Flex')
-    template = next(t['expression'] for t in first_visit['spec'].get('widgetDataTemplate', []) if t['forPath'] == 'items')
-    first = (first_visit['spec']['widgetData']['items'] or [{}])[0].get('resourceRefId') or re.search(r'resourceRefId"?\s*:\s*"([^"]+)"', template).group(1)
-    check('the first visit: its first child is a PageHeader', kind_of(first), 'PageHeader')
-    returning = next(d for d in DASH if d.get('metadata', {}).get('name') == 'dashboard-returning' and d['kind'] == 'Flex')
-    rtemplate = next(t['expression'] for t in returning['spec'].get('widgetDataTemplate', []) if t['forPath'] == 'items')
-    rfirst = (returning['spec']['widgetData']['items'] or [{}])[0].get('resourceRefId') or re.search(r'resourceRefId"?\s*:\s*"([^"]+)"', rtemplate).group(1)
-    check('the returning page: its first child is a PageHeader', kind_of(rfirst), 'PageHeader')
+    # The first visit and the returning page are branches of the root's own items (not Flexes of their own: a round saved).
+    template = next(t['expression'] for t in root['spec'].get('widgetDataTemplate', []) if t['forPath'] == 'items')
+    branch = lambda cond: re.search(re.escape(cond) + r'[^\[]*\[ \{ resourceRefId: "([^"]+)"', template).group(1)
+    check('the first visit: its first child is a PageHeader', kind_of(branch('(.firstVisit // false) then')), 'PageHeader')
+    check('the returning page: its first child is a PageHeader', kind_of(branch('((.isAdmin // false) | not) and ((.owned // 0) > 0) then')), 'PageHeader')
+    check('there is no first-visit or returning Flex of its own', [d['metadata']['name'] for d in DASH if d.get('kind') == 'Flex' and d['metadata']['name'] in ('dashboard-first-visit', 'dashboard-returning')], [])
 
 
 @case('the root and the side column place the sections the person shows, and nothing else')
@@ -398,11 +410,14 @@ def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
-    check('the side column without capacity and recent changes; by source is not a section', side(layout), ['dashboard-side-by-source', 'dashboard-side-health'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-controls', 'dashboard-main-no-capacity-no-recent', 'dashboard-tenants', 'dashboard-footer', 'dashboard-hidden'])
+    check('the root names the main row for the sections shown: no capacity, no recent changes', main_row(items), ['dashboard-main-no-capacity-no-recent'])
+    check('the side column without capacity; by source is not a section', side('dashboard-side-no-capacity'), ['dashboard-needs-by-source-card', 'dashboard-health'])
+    check('the main column without recent changes', main_left('dashboard-main-left-no-recent'), ['dashboard-needs-list'])
     items, _r, _o = placed(doc([sec(i, visible=False) for i in IDS]))
-    check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')],
-          ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
+    check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main-no-health-no-capacity-no-recent', 'dashboard-footer')],
+          ['dashboard-controls', 'dashboard-main-no-health-no-capacity-no-recent', 'dashboard-footer'])
+    check('and what that row still places: Open issues, and no card of a hidden section', (main_left('dashboard-main-left-no-recent'), side('dashboard-side-no-health-no-capacity')), (['dashboard-needs-list'], ['dashboard-needs-by-source-card']))
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
     check('Pinned under the guide, above the stat cards, only when something is pinned', items[:7],
           ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-pinned', 'dashboard-strip'])
@@ -414,10 +429,26 @@ def _():
           ('Manage pins', 'app.dashboard.pinned.manage', 'dashboard-customize-body', False))
     _items, root, _out = placed(doc(namespaces=['team-b', 'team-a']))
     check('the default Namespaces are the root\'s queryDefaults', root['queryDefaults'], [{'name': 'projects', 'value': 'team-a,team-b'}])
-    for wname, layout_ in (('page-dashboard', doc()), ('page-dashboard', layout), ('dashboard-side', doc()), ('dashboard-side', layout)):
+    for wname, layout_ in (('page-dashboard', doc()), ('page-dashboard', layout)):
         allrefs = {r['id'] for r in named(DASH, 'Flex', wname)['spec']['resourcesRefs']['items']}
         got = [i['resourceRefId'] for i in resolved(wname, 'Flex', layout_out(layout=layout_))['items']]
         check(f'{wname}: every placed widget is one of its refs', [i for i in got if i not in allrefs], [])
+    # Every set of hidden sections has its row, its main column and its side column in the chart, each placing exactly the cards of the sections shown.
+    import itertools
+    cols = [i for i in IDS if i in SIDE or i in MAIN]
+    for n in range(len(cols) + 1):
+        for hidden in itertools.combinations(cols, n):
+            sfx = ''.join(f'-no-{h}' for h in hidden)
+            row = named(DASH, 'Row', 'dashboard-main' + sfx)['spec']['widgetData']['items']
+            left = 'dashboard-main-left' + ''.join(f'-no-{h}' for h in hidden if h in MAIN)
+            sd = 'dashboard-side' + ''.join(f'-no-{h}' for h in hidden if h in SIDE)
+            check(f'hidden {list(hidden)}: the row places its own two columns', [i['resourceRefId'] for i in row], [left, sd])
+            shown_side = [SIDE[k] for k in SIDE if k not in hidden]
+            shown_main = [MAIN[k] for k in MAIN if k not in hidden]
+            check(f'hidden {list(hidden)}: the side column places the cards of the sections shown', side(sd), ['dashboard-needs-by-source-card'] + shown_side)
+            check(f'hidden {list(hidden)}: the main column places Open issues and the sections shown', main_left(left), ['dashboard-needs-list'] + shown_main)
+            lay = doc([sec(k, visible=False) for k in hidden]) if hidden else doc()
+            check(f'hidden {list(hidden)}: the root names exactly that row', main_row(placed(lay)[0]), ['dashboard-main' + sfx])
 
 
 @case('every section id agrees across the chart')
@@ -430,6 +461,7 @@ def _():
     main_refs = {r['id']: r for r in named(DASH, 'Flex', 'dashboard-main-left')['spec']['resourcesRefs']['items']}
     check('the top sections are the root\'s refs', [w in root_refs for w in TOP.values()], [True] * len(TOP))
     check('the side sections are the side column\'s refs', [w in side_refs for w in SIDE.values()], [True] * len(SIDE))
+    check('and the root has a ref for every main row', sorted(r for r in root_refs if r.startswith('dashboard-main')), sorted(['dashboard-main'] + ['dashboard-main' + ''.join(f'-no-{h}' for h in c) for n in range(1, 4) for c in __import__('itertools').combinations(['health', 'capacity', 'recent'], n)]))
     check('the main sections are the main column\'s refs', [w in main_refs for w in MAIN.values()], [True] * len(MAIN))
     for w in list(TOP.values()) + list(SIDE.values()) + list(MAIN.values()):
         ref = root_refs.get(w) or side_refs.get(w) or main_refs.get(w)
@@ -493,9 +525,9 @@ COULDNT = "Personalization couldn't be loaded"
 def _():
     readers = [d for d in DASH if d.get('apiVersion', '').startswith('widgets.templates.krateo.io')
                and d['spec'].get('apiRef', {}).get('name') == 'dashboard-layout']
-    check('the readers are the root, the side column, the Customize button, the writers and the note',
+    check('the readers are the root, the Customize button, the writers and the note (the columns read the inbox alone)',
           sorted(d['metadata']['name'] for d in readers),
-          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-first-visit', 'dashboard-guide-hide', 'dashboard-hidden', 'dashboard-hidden-customize', 'dashboard-hidden-note', 'dashboard-main-left', 'dashboard-pinned-manage', 'dashboard-returning', 'dashboard-side', 'page-dashboard'])
+          ['dashboard-customize', 'dashboard-customize-form', 'dashboard-customize-reset', 'dashboard-guide-hide', 'dashboard-hidden', 'dashboard-hidden-customize', 'dashboard-hidden-note', 'dashboard-pinned-manage', 'page-dashboard'])
     for d in readers:
         check(f'{d["kind"]} {d["metadata"]["name"]} asks for the template to run on a failed apiRef',
               d['metadata'].get('annotations', {}).get('krateo.io/api-ref-on-error'), 'template')
@@ -510,7 +542,7 @@ def _():
 def _():
     for m in MARKERS:
         items, root, _out = placed_from(m)
-        check(f'{m["reason"]}: every section shown', (items, [i['resourceRefId'] for i in resolved('dashboard-side', 'Flex', m)['items']]), (DEFAULT, SIDE_ALL))
+        check(f'{m["reason"]}: every section shown', items, DEFAULT)
         check(f'{m["reason"]}: no default Namespace, as for any default', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
         d = resolved('dashboard-customize', 'Button', m)
         check(f'{m["reason"]}: Customize disabled with the reason', (d['disabled'], d['tooltip']), (True, COULDNT))
@@ -688,14 +720,15 @@ def _():
     src = lambda *keys: [{'key': k, 'inView': True, 'failed': False, 'items': 0} for k in keys]  # noqa: E731
     strip = named(DASH, 'Listy', 'dashboard-strip')['spec']['widgetData']
     check('stat cards: nothing drawn when no source is in view', (strip['hideWhenEmpty'], resolved('dashboard-strip', 'Listy', {'sources': []})['dataSource']), (True, []))
-    check('health: needs the compositions source and its read', (items('dashboard-side-health', {'sources': src('compositions'), 'health': {'summary': '1 paused · 9 in all'}}),
-                                                                 items('dashboard-side-health', {'sources': src('alerts'), 'health': {'summary': 'x'}}),
-                                                                 items('dashboard-side-health', {'sources': src('compositions'), 'health': None})), (['dashboard-health'], [], []))
-    check('capacity: only when the inbox has capacity (one Namespace)', (items('dashboard-side-capacity', {'capacity': {'rows': []}}), items('dashboard-side-capacity', {'capacity': None})), (['dashboard-capacity'], []))
-    check('by source: only when issues come from two or more pages (one page: the donut shows nothing the card does not)', (items('dashboard-side-by-source', {'needs': {'count': 3, 'bySource': [{'source': 'Alerts', 'count': 2}, {'source': 'Agents', 'count': 1}]}}), items('dashboard-side-by-source', {'needs': {'count': 2, 'bySource': [{'source': 'Alerts', 'count': 2}]}}), items('dashboard-side-by-source', {'needs': {'count': 0, 'bySource': []}}), items('dashboard-side-by-source', {})),
+    only = lambda ds, keep: [i for i in items('dashboard-side', ds) if i in keep]  # noqa: E731  (the column places each card by its own condition)
+    check('health: needs the compositions source and its read', (only({'sources': src('compositions'), 'health': {'summary': '1 paused · 9 in all'}}, ['dashboard-health']),
+                                                                 only({'sources': src('alerts'), 'health': {'summary': 'x'}}, ['dashboard-health']),
+                                                                 only({'sources': src('compositions'), 'health': None}, ['dashboard-health'])), (['dashboard-health'], [], []))
+    check('capacity: only when the inbox has capacity (one Namespace)', (only({'capacity': {'rows': []}}, ['dashboard-capacity']), only({'capacity': None}, ['dashboard-capacity'])), (['dashboard-capacity'], []))
+    check('by source: only when issues come from two or more pages (one page: the donut shows nothing the card does not)', (only({'needs': {'count': 3, 'bySource': [{'source': 'Alerts', 'count': 2}, {'source': 'Agents', 'count': 1}]}}, ['dashboard-needs-by-source-card']), only({'needs': {'count': 2, 'bySource': [{'source': 'Alerts', 'count': 2}]}}, ['dashboard-needs-by-source-card']), only({'needs': {'count': 0, 'bySource': []}}, ['dashboard-needs-by-source-card']), only({}, ['dashboard-needs-by-source-card'])),
           (['dashboard-needs-by-source-card'], [], [], []))
-    check('the first visit replaces the inbox only while the caller owns no composition (and a failed read is not a first visit)', (placed(owned=[])[0], placed()[0][:1], placed(owned=[], readfail=True)[0][:1]),
-          (['dashboard-first-visit'], ['dashboard-page-header'], ['dashboard-page-header']))
+    check('the first visit replaces the inbox only while the caller owns no composition (and a failed read is not a first visit)', (placed(owned=[])[0][:1], placed()[0][:1], placed(owned=[], readfail=True)[0][:1]),
+          (['dashboard-first-visit-header'], ['dashboard-page-header'], ['dashboard-page-header']))
 
 
 # --- 9. every widget against the CRDs ------------------------------------------------------------------------

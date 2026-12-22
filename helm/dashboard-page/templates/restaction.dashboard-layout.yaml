@@ -47,7 +47,7 @@ spec:
   {{- include "dashboard.layoutStage" . | nindent 2 }}
   {{/* THE COMPOSITIONS THE CALLER MAY SEE (the same two steps as the list, the inbox and the guide: one cached read for all of them), for ONE
        fact the page root needs: whether this is a FIRST VISIT, the caller owning no composition yet, so it shows the first-visit page
-       (flex.dashboard-first-visit.yaml) instead of the inbox with its zero figures. A failed read is never a first visit. */}}
+       (the page root: flex.dashboard-flex.yaml) instead of the inbox with its zero figures. A failed read is never a first visit. */}}
   {{- include "dashboard.compositionStages" . | nindent 2 }}
   {{/* WHO THE PAGE IS FOR: a platform admin keeps the operator dashboard, everyone else gets the page that is about their own compositions (the root
        places it). The same shared gate as the Tenants card and the guide (portal.adminAccessStage); a failed check reads as not an admin. */}}

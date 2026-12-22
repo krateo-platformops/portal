@@ -2,7 +2,7 @@
      /incidents, /clusters, /reviews, /audit): no folding panels, top to bottom
        - the header, with Customize, Ask Agentiko and New composition;
        - the trial banner and the "Get started" guide (never to a platform admin). While the caller owns NO composition the
-         whole page below the root is the first visit instead (flex.dashboard-first-visit.yaml), not the inbox with its zeros;
+         whole page below the root is the first visit instead (the page root: flex.dashboard-flex.yaml), not the inbox with its zeros;
        - Pinned, when the person pinned something;
        - the stat cards, one per source in view (dashboard-strip): a card FILTERS Open issues to its source in place;
        - the active-filter chip a card leaves (dashboard-controls), when a filter is applied;
@@ -17,6 +17,20 @@
      person's layout (dashboard-layout, one cheap read of one ConfigMap, never the inbox's) and places the
      top sections; the right column reads it too and places the side ones. Where personalization is not
      enabled (the layout cannot be read: 403, 404, any failure) every section is shown.
+
+     THE FIRST VISIT AND THE RETURNING PAGE ARE THIS ROOT'S OWN ITEMS, not widgets of their own. They used to be two Flexes the root placed,
+     each holding the list it now holds here, from the same dashboard-layout answer: a whole round (the page asks for a container's children
+     only when the container's answer arrives) spent on a widget that decided nothing the root had not already decided. The root is the same
+     vertical, gap-middle Flex they were, so the page draws the same. (scripts/lint-render-depth.py keeps the number of rounds from growing.)
+       - the first visit, while the caller owns no composition (restaction.dashboard-layout: firstVisit; the page's job is then to create the
+         first one, and the inbox would only show zeros): the header, the trial banner when this is a trial, and the body (the guide while the
+         person has not hidden it, then the blueprints they may use, or, when there are none, why: flex.dashboard-first-visit-body);
+       - the returning page, for a person who owns compositions and is not a platform admin (the inbox's sources, its donut and tiles are the
+         platform's, not theirs): the header, the trial banner and one line that says which composition needs them and what the platform said
+         (the most urgent thing first, but only where nothing else says it: while the guide is shown with ONE composition, the first-composition
+         card is the "needs you" surface, so the banner waits for the guide to be hidden or a second composition), the guide and the
+         first-composition card, then the main row: their compositions, their recent changes and the blueprints to create from. A section the
+         person hid stays hidden (`guide`).
 
      IT DECLARES identityContext: [username], and so does every widget that reads the layout: snowplow
      injects the caller's own username for them and folds it into their cache key, so one person's
@@ -82,13 +96,14 @@ spec:
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] elif ((.isAdmin // false) | not) and ((.owned // 0) > 0) then [ { resourceRefId: "dashboard-returning" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-since" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }} ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden" } ] else [] end) end }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit-header" }, { resourceRefId: "dashboard-trial" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }}, { resourceRefId: "dashboard-first-visit-body" } ] elif ((.isAdmin // false) | not) and ((.owned // 0) > 0) then [ { resourceRefId: "dashboard-returning-header" }, { resourceRefId: "dashboard-trial" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }} ] + (if ($v.guide | not) or ((.owned // 0) > 1) then [ { resourceRefId: "dashboard-returning-attention" } ] else [] end) + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + [ { resourceRefId: "dashboard-returning-main" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-since" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }} ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-controls" }, { resourceRefId: {{ include "dashboard.mainRowExpr" . }} } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden" } ] else [] end) end }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
-{{- $ids := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-since:flexes" "dashboard-guide:flexes" "dashboard-first-composition:flexes" "dashboard-first-visit:flexes" "dashboard-returning:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden:flexes" }}
+{{- $ids := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-since:flexes" "dashboard-guide:flexes" "dashboard-first-composition:flexes" "dashboard-first-visit-header:pageheaders" "dashboard-first-visit-body:flexes" "dashboard-returning-header:pageheaders" "dashboard-returning-attention:flexes" "dashboard-returning-main:rows" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-footer:flexes" "dashboard-hidden:flexes" }}
 {{- if include "announcements.on" . }}{{- $ids = append $ids "dashboard-announcements:flexes" }}{{- end }}
+{{- range $row := include "dashboard.mainRows" . | fromJsonArray }}{{- $ids = append $ids (printf "%s:rows" $row) }}{{- end }}
 {{- range $id := $ids }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}

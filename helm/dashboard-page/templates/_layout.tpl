@@ -13,8 +13,8 @@
   {"id": "guide",    "label": "Get started", "labelKey": "app.dashboard.guide.title",            "where": "top",  "widget": "dashboard-guide",         "kind": "flexes",  "always": false},
   {"id": "stats",    "label": "Stat cards", "labelKey": "app.dashboard.customize-fields.section-stats",             "where": "top",  "widget": "dashboard-strip",         "kind": "listies", "always": true},
   {"id": "tenants",  "label": "Tenants", "labelKey": "app.dashboard.tenants.title",                "where": "top",  "widget": "dashboard-tenants",       "kind": "flexes",  "always": false},
-  {"id": "health",   "label": "Health of compositions", "labelKey": "app.dashboard.health.title", "where": "side", "widget": "dashboard-side-health",   "kind": "flexes",  "always": true},
-  {"id": "capacity", "label": "Capacity in use", "labelKey": "app.dashboard.capacity.title",        "where": "side", "widget": "dashboard-side-capacity", "kind": "flexes",  "always": false},
+  {"id": "health",   "label": "Health of compositions", "labelKey": "app.dashboard.health.title", "where": "side", "widget": "dashboard-health",        "kind": "cards",  "always": true},
+  {"id": "capacity", "label": "Capacity in use", "labelKey": "app.dashboard.capacity.title",        "where": "side", "widget": "dashboard-capacity",      "kind": "cards",  "always": false},
   {"id": "recent",   "label": "Recent changes", "labelKey": "app.dashboard.recent.title",         "where": "main", "widget": "dashboard-recent",        "kind": "cards",   "always": true}
 ]
 {{- end -}}
@@ -47,4 +47,26 @@
 {{- define "dashboard.compositionStages" -}}
 {{ include "portal.crdsStage" . }}
 {{ include "portal.allCompositionsStage" . }}
+{{- end -}}
+
+{{/*
+  dashboard.mainRows: the JSON list of the names of the main row's variants, one per set of hidden column sections (the sections whose `where` is `main` or
+  `side`): "dashboard-main" for none hidden, then "dashboard-main-no-health", "dashboard-main-no-health-no-capacity", ... (row.dashboard-main.yaml makes them; the
+  page root names the one for the sections this person shows). A hidden section's id follows "-no-" in the sections' own order.
+*/}}
+{{- define "dashboard.mainRows" -}}
+{{- $cols := list }}
+{{- range $s := include "dashboard.sections" . | fromJsonArray }}{{ if or (eq $s.where "main") (eq $s.where "side") }}{{ $cols = append $cols $s }}{{ end }}{{ end }}
+{{- $subsets := list (list) }}
+{{- range $s := $cols }}{{ $next := list }}{{ range $sub := $subsets }}{{ $next = append $next $sub }}{{ $next = append $next (append $sub $s.id) }}{{ end }}{{ $subsets = $next }}{{ end }}
+{{- $names := list }}
+{{- range $hidden := $subsets }}{{ $name := "dashboard-main" }}{{ range $s := $cols }}{{ if has $s.id $hidden }}{{ $name = printf "%s-no-%s" $name $s.id }}{{ end }}{{ end }}{{ $names = append $names $name }}{{ end }}
+{{- $names | toJson -}}
+{{- end -}}
+
+{{/*
+  dashboard.mainRowExpr: the jq that names the main row for the sections `$v` (dashboard.visible's map) shows: "dashboard-main" then "-no-<id>" for each hidden column section.
+*/}}
+{{- define "dashboard.mainRowExpr" -}}
+("dashboard-main"{{ range $s := include "dashboard.sections" . | fromJsonArray }}{{ if or (eq $s.where "main") (eq $s.where "side") }} + (if $v[{{ $s.id | quote }}] then "" else "-no-{{ $s.id }}" end){{ end }}{{ end }})
 {{- end -}}

@@ -122,6 +122,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-keyextras.py
 
+      # A page asks for its widgets one round at a time (a container's answer names its children); every level of nesting is one more round that waits for the one
+      # before it. The budget (scripts/render-depth-budget.json) is the depth each page root and each named branch has today; a page that grows a round fails, and the
+      # test runs the lint over a chart of its own so that it is known to fail.
+      - name: Render depth, the rounds a page asks in against its budget
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-render-depth.py
+          python3 scripts/lint-render-depth.py
+
       # snowplow drops a request extra a widget does not declare in keyExtras (snowplow #1793). The reader's own
       # cases and mutations gate, and so does every widget that reads an extra it does not declare (an
       # allowUndeclared entry in scripts/fixtures/extras-read.json needs a reason). The second run renders

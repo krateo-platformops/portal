@@ -106,8 +106,8 @@ def root(owned, admin, readfail=False):
     return [i['resourceRefId'] for i in resolved('Flex', 'page-dashboard', out)['items']][:1]
 
 
-check('nothing owned: the first visit, admin or not', (root(0, False), root(0, True)), (['dashboard-first-visit'], ['dashboard-first-visit']))
-check('owns compositions and is not an admin: the returning page', root(2, False), ['dashboard-returning'])
+check('nothing owned: the first visit, admin or not', (root(0, False), root(0, True)), (['dashboard-first-visit-header'], ['dashboard-first-visit-header']))
+check('owns compositions and is not an admin: the returning page', root(2, False), ['dashboard-returning-header'])
 check('an admin keeps the operator dashboard', root(2, True), ['dashboard-page-header'])
 check('a failed read of the compositions is neither: the operator dashboard says so', root(0, False, readfail=True), ['dashboard-page-header'])
 check('a failed admin check reads as not an admin (the returning page, never the operator one)', jq(LAYOUT_RA, {'username': 'u', 'layoutCm': cm_for('u'), 'allCompositions': [{}], 'adminError': [{'code': 500}]})['isAdmin'], False)
@@ -144,7 +144,7 @@ check('the platform\'s words come from P2: the chart\'s last error when the inst
 
 
 # the banner waits where the first-composition card already says it
-RET_ROOT = lambda owned, guide: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-returning', {'available': True, 'owned': owned, 'sections': [{'id': 'guide', 'visible': guide}]})['items']]  # noqa: E731
+RET_ROOT = lambda owned, guide: [i['resourceRefId'] for i in resolved('Flex', 'page-dashboard', {'available': True, 'owned': owned, 'isAdmin': False, 'firstVisit': False, 'sections': [{'id': 'guide', 'visible': guide}]})['items']]  # noqa: E731
 check('one composition, guide shown: the first-composition card is the "needs you" surface, so no banner',
       RET_ROOT(1, True), ['dashboard-returning-header', 'dashboard-trial', 'dashboard-guide', 'dashboard-first-composition', 'dashboard-returning-main'])
 check('the guide hidden: the banner shows', RET_ROOT(1, False), ['dashboard-returning-header', 'dashboard-trial', 'dashboard-returning-attention', 'dashboard-returning-main'])
@@ -237,7 +237,7 @@ check('the side column: recent changes, and the blueprints card only when there 
 cr = resolved('Listy', 'dashboard-returning-create-list', {'blueprints': [{'name': f'b{i}', 'createHref': f'/blueprints/ns/b{i}/new'} for i in range(5)]})['dataSource']
 check('three blueprints, each opening its own create page', [(r['name'], r['createHref']) for r in cr], [(f'b{i}', f'/blueprints/ns/b{i}/new') for i in range(3)])
 check('the returning page has no operator widget: no donut, no tiles, no inbox', sorted(set(i['resourceRefId'] for d in DOCS if d.get('kind') in ('Flex', 'Row', 'Card') and d['metadata']['name'].startswith('dashboard-returning') for i in d['spec']['widgetData'].get('items', []) if isinstance(i, dict))
-      & {'dashboard-strip', 'dashboard-main', 'dashboard-needs-by-source-card', 'dashboard-controls', 'dashboard-side-by-source', 'dashboard-side-health'}), [])
+      & {'dashboard-strip', 'dashboard-main', 'dashboard-needs-by-source-card', 'dashboard-controls', 'dashboard-side', 'dashboard-health'}), [])
 check('no button of the returning page is a primary but Create composition: none of its own is', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-returning-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])
 
 # no keyed text on this page may show a brace in its English literal: a person sees the literal whenever the catalog lacks the key.
