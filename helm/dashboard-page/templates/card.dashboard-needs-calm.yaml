@@ -20,6 +20,8 @@ spec:
     items:
     - resourceRefId: dashboard-needs-calm-text
   widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.sources // []) | length) == 0 or (.needs.count // 0) != 0 or (({{ include "dashboard.uncheckedAny" . }}) | not) }'
   - forPath: items
     expression: '${ [ { resourceRefId: "dashboard-needs-calm-text" } ] + (if ({{ include "dashboard.uncheckedAny" . }}) then [ { resourceRefId: "dashboard-needs-calm-unchecked" } ] else [] end) }'
   resourcesRefs:

@@ -1,4 +1,4 @@
-{{/* "NOT SURE WHERE TO START?": the three starter questions for Agentiko, in one row under the blueprints. They are Agentiko buttons, locked where Agentiko is not
+{{/* "NOT SURE WHERE TO START?": the three starter questions for Agentiko, the card's own items, one under the other (a Flex around them was a round of the page). They are Agentiko buttons, locked where Agentiko is not
      enabled; the blueprints and the guide beside them are the whole job and need none of this. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -16,10 +16,12 @@ spec:
     variant: outlined
     allowedResources:
     - paragraphs
-    - flexes
+    - buttons
     items:
     - resourceRefId: dashboard-help-text
-    - resourceRefId: dashboard-help-questions
+    - resourceRefId: dashboard-help-which
+    - resourceRefId: dashboard-help-diff
+    - resourceRefId: dashboard-help-first
   resourcesRefs:
     items:
     - id: dashboard-help-text
@@ -28,9 +30,21 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
-    - id: dashboard-help-questions
+    - id: dashboard-help-which
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-help-questions
+      name: dashboard-help-which
       namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: buttons
+      verb: GET
+    - id: dashboard-help-diff
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-help-diff
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-help-first
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-help-first
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

@@ -20,5 +20,7 @@ spec:
   widgetDataTemplate:
   - forPath: textKey
     expression: '${ .defaultGuide.introKey // "app.dashboard.guide-default.intro-first" }'
+  - forPath: textParams
+    expression: '${ .defaultGuide.introParams // {} }'
   resourcesRefs:
     items: []

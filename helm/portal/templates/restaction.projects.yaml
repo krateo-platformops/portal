@@ -56,23 +56,28 @@ spec:
         namespaceFrom: .metadata.name
   {{/* Build the Select options from every listable namespace — no exclusion. An empty selection */}}
   {{/* still means "All projects" (cluster-wide), shown via the placeholder. */}}
-  {{/* THE OPTIONS. A namespace labelled krateo.io/tenant (a marker, "true") belongs to a tenant (a */}}
-  {{/* customer, CMP). The onboarding policy writes the tenant's name as krateo.io/tenant-user (acmp, */}}
-  {{/* read on demo: tenant-acme -> acme); it is listed by that name, the namespace muted beside it, */}}
-  {{/* under "Tenants", or by the namespace when the name label is missing. Where any */}}
-  {{/* exists, the rest go under "Other namespaces"; where none does, there are no headings at all. */}}
-  {{/* The value is always the namespace, so ?projects= and saved links are unchanged. */}}
+  {{/* THE OPTIONS. Every namespace the caller may list compositions in is a TENANT's, except the platform's own (the chart value
+       tenancy.platformNamespaces: names and prefixes, preset kube-system, kube-public, kube-node-lease and krateo-*). A tenant is listed by its
+       name (the annotation krateo.io/display-name, which somebody set on purpose, else the krateo.io/tenant-user label the onboarding policy writes
+       (the owner's username), else the namespace's own name), the namespace muted beside it when the two differ; the value is always the namespace, so ?projects= and saved links are unchanged.
+       ONE more entry, Platform (value `~platform`, which no namespace name can be), is offered only to a caller for whom at least one platform
+       namespace is in this very list, i.e. who may read one. A tenant's user has none in it, so gets no Platform; and an address that names
+       `~platform` anyway reads, in every RESTAction that takes ?projects=, only the rows that person's own reads returned (tenancy.platformDefs). */}}
   filter: >
+    {{- if eq (include "tenancy.tenantsBy" .) "label" }}
+    (. + { platformNs: [ .namespaces.items[]? | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | not) | .metadata.name ] }) |
+    {{- end }}
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     ([ .namespaces.items[]? | select((.metadata.name // "") != "")
        | (.metadata.labels // {}) as $l
-       | { ns: .metadata.name, tenant: ($l["krateo.io/tenant-user"] // ""), isTenant: (($l["krateo.io/tenant"] // "") != "") } ]) as $all
-    | ([ $all[] | select(.isTenant) ] | length > 0) as $grouped
+       | (.metadata.annotations // {}) as $a
+       | { ns: .metadata.name, name: ($a["krateo.io/display-name"] // $l["krateo.io/tenant-user"] // "") } ]) as $all
+    | ([ $all[] | select(.ns | isPlatformNs(.) | not) ] | sort_by(((if .name != "" then .name else .ns end) | ascii_downcase), .ns)) as $tenants
+    | ([ $all[] | select(.ns | isPlatformNs(.)) ]) as $platform
     | {
         options: (
-          ([ $all[] | select(.isTenant) ] | sort_by(.tenant, .ns)
-           | map(if .tenant != "" and .tenant != .ns then { label: .tenant, hint: .ns, value: .ns, group: "Tenants" }
-                 else { label: .ns, value: .ns, group: "Tenants" } end))
-          + ([ $all[] | select(.isTenant | not) ] | sort_by(.ns)
-             | map({ label: .ns, value: .ns } + (if $grouped then { group: "Other namespaces" } else {} end)))
+          ($tenants | map(if .name != "" and .name != .ns then { label: .name, hint: .ns, value: .ns, group: "Tenants" }
+                          else { label: .ns, value: .ns, group: "Tenants" } end))
+          + (if ($platform | length) > 0 then [ { label: "Platform", labelKey: "app.portal.namespaces.platform", value: "~platform", group: "Platform" } ] else [] end)
         )
       }

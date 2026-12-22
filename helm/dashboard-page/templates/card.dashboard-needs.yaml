@@ -31,6 +31,8 @@ spec:
     - resourceRefId: dashboard-needs-state-chips
     - resourceRefId: dashboard-needs-cards
   widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.sources // []) | length) == 0 or (.needs.count // 0) == 0 }'
   - forPath: items
     expression: '${ [ { resourceRefId: "dashboard-needs-state-chips" } ] + (if ((.needs.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-needs-empty" } ] elif (.needs.table // false) then [ { resourceRefId: "dashboard-needs-table" } ] else [ { resourceRefId: "dashboard-needs-cards" } ] + (if ((.needs.rows // []) | length) > 6 then [ { resourceRefId: "dashboard-needs-more-row" } ] else [] end) end) }'
   resourcesRefs:
@@ -272,6 +274,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: "By source"
     titleKey: app.dashboard.needs.by-source-title
@@ -281,6 +286,9 @@ spec:
     - piecharts
     items:
     - resourceRefId: dashboard-needs-by-source
+  widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.needs.bySource // []) | length) < 2 }'
   resourcesRefs:
     items:
     - id: dashboard-needs-by-source

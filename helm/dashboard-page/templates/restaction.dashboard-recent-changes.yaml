@@ -66,14 +66,16 @@
 {{- /* The /audit iterator reads ?range and the three chip filters; the Dashboard has none of them, so
        this one fixes the window at 7 days, the namespace and user filters empty and the outcome to
        "success" (only writes that happened), and keeps the access rule. */ -}}
-{{- /* THE TENANT THE PAGE IS ON (?projects=, the extra every card of this page reads): a list of Namespace names. The element carries `sel`, each name checked
-       as a Namespace name again before it goes into SQL, and the SQL narrows to them IN ADDITION TO the access predicate, never instead of it: a name the
-       person may not read matches nothing. Nothing chosen (or only the menu's `~platform`, which is not a Namespace name): no predicate, as before. A
-       selection with nothing valid in it (`ok` false) makes no ClickHouse call: it reads nothing, never everything. */ -}}
-{{- $selection := "(((.projects // \"\") | tostring | split(\",\") | map(select(. != \"\" and . != \"~platform\"))) as $want | ($want | map(select(okNs)) | unique) as $sel | {sel: $sel, ok: (($want | length) == 0 or ($sel | length) > 0)})" -}}
+{{- /* THE TENANT THE PAGE IS ON (?projects=, the extra every card of this page reads): a list of Namespaces and `~platform`. The element carries `sel` (names) and
+       `pfx` (prefixes), each name checked as a Namespace name again before it goes into SQL, and the SQL narrows to them IN ADDITION TO the access predicate,
+       never instead of it: naming a Namespace the person may not read widens nothing. `~platform` is tenancy.platformPatterns (names and `prefix*`) and, with
+       tenancy.tenantsBy=label, the Namespaces without the label (`.platformNs`, the steps tenancy.platformStage adds). No selection: no predicate, as before.
+       A selection with nothing valid in it (`ok` false) makes no ClickHouse call: it reads nothing, never everything. */ -}}
+{{- $plat := include "tenancy.platformPatterns" . -}}
+{{- $selection := printf "(((.projects // \"\") | tostring | split(\",\") | map(select(. != \"\"))) as $want | ($want | map(select(. != \"~platform\" and okNs))) as $named | (($want | index(\"~platform\")) != null) as $plat | (%s | map(select(endswith(\"*\") | not))) as $exact | (%s | map(select(endswith(\"*\")) | .[0:-1])) as $prefixes | (($named + (if $plat then ($exact + ((.platformNs // []) | map(select(okNs)))) else [] end)) | unique) as $sel | (if $plat then $prefixes else [] end) as $pfx | {sel: $sel, pfx: $pfx, ok: (($want | length) == 0 or ($sel | length) + ($pfx | length) > 0)})" $plat $plat -}}
 {{- $iterator := printf "%s [ ({r: \"7d\", ns: \"\", usr: \"\", oc: \"success\"} + (%s) + %s) | select((.all or (.acc | length) > 0) and .ok) ]" (include "audit.valid" .) (include "audit.access" .) $selection -}}
-{{- /* The piece is `if … then "literal" + (checked value) …`, the shape audit.sql.filters uses, so snowplow sends the literals as written and escapes only the values. */ -}}
-{{- $selDef := printf "(if (.sel | length) == 0 then \"\" else \"%s\" + (.sel | map($q + . + $q) | join(\", \") | @uri) + \"%%29\" end) as $selC" (include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (") -}}
+{{- /* Each piece is `if … then "literal" + (checked value) …`, the shape audit.sql.filters uses, so snowplow sends the literals as written and escapes only the values. */ -}}
+{{- $selDef := printf "(if (.sel | length) + (.pfx | length) == 0 then \"\" else \"%s\" + (if (.sel | length) > 0 then \"%s\" + (.sel | map($q + . + $q) | join(\", \") | @uri) + \"%%29\" else \"\" end) + (if (.sel | length) > 0 and (.pfx | length) > 0 then \"%s\" else \"\" end) + (if (.pfx | length) > 0 then \"%s\" + (.pfx | map($q + . + $q) | join(\", \") | @uri) + \"%%5D%%29\" else \"\" end) + \"%%29\" end) as $selC" (include "audit.enc" " AND (") (include "audit.enc" "LogAttributes['k8s.namespace.name'] IN (") (include "audit.enc" " OR ") (include "audit.enc" "arrayExists(p -> startsWith(LogAttributes['k8s.namespace.name'], p), [") -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -84,6 +86,7 @@ metadata:
 spec:
   api:
     {{- include "audit.accessStages" . | nindent 4 }}
+    {{- include "tenancy.platformStage" . | nindent 4 }}
     - name: recent
       dependsOn:
         name: allNamespaces

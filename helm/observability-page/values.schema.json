@@ -51,6 +51,19 @@
       "pattern": "^[A-Za-z0-9._-]{0,128}$",
       "title": "tracesHiddenService",
       "type": "string"
+    },
+    "tenancy": {
+      "description": "Which Namespaces are the platform's and which are tenants'.",
+      "type": "object",
+      "properties": {
+        "platformNamespaces": {
+          "description": "The Namespaces that are the platform's, not a tenant's: names, and prefixes with a closing `*` (`krateo-*` is every Namespace starting with `krateo-`). Every other Namespace a person may read is a tenant's. The namespace menu lists the tenants and, for a person who may read at least one of these, one entry Platform; `?projects=~platform` stands for them, cut to what the person may read. Empty or unset: kube-system, kube-public, kube-node-lease and krateo-* (`default` is not in it). No schema default: unset means that list.",
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[a-z0-9][-a-z0-9.]*\\*?$"}
+        },
+        "tenantsBy": {"description": "What makes a Namespace a tenant's: namespace (every Namespace a person may read, outside platformNamespaces) or label (only a Namespace carrying `tenancy.label` (unset: krateo.io/tenant) is a tenant's; every other one a person may read is the platform's, and platformNamespaces is then optional: what it names is the platform's even when it carries the label, and its preset is not applied). It never switches by itself: a wrong value fails the render. With label, a person who may not list Namespaces cluster-wide gets from `~platform` only what platformNamespaces names. No schema default: unset means namespace.", "type": "string", "enum": ["namespace", "label"]},
+        "label": {"description": "A label key, or `key=value`. Empty or unset: `krateo.io/tenant` as before.", "type": "string", "pattern": "^$|^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?(=([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?)?$"}
+      }
     }
   },
   "type": "object"

@@ -122,6 +122,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-keyextras.py
 
+      # A page asks for its widgets one round at a time (a container's answer names its children); every level of nesting is one more round that waits for the one
+      # before it. The budget (scripts/render-depth-budget.json) is the depth each page root and each named branch has today; a page that grows a round fails, and the
+      # test runs the lint over a chart of its own so that it is known to fail.
+      - name: Render depth, the rounds a page asks in against its budget
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-render-depth.py
+          python3 scripts/lint-render-depth.py
+
       # snowplow drops a request extra a widget does not declare in keyExtras (snowplow #1793). The reader's own
       # cases and mutations gate, and so does every widget that reads an extra it does not declare (an
       # allowUndeclared entry in scripts/fixtures/extras-read.json needs a reason). The second run renders
@@ -1317,6 +1327,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-sync-now.py
+      # The shared composition stages (crds, allCompositions) in the portal, dashboard-page and resources-page charts: the definition's kind, the time a
+      # composition was first Ready and the chart version it runs are the only additions, and a composition that has neither costs no byte more.
+      - name: shared composition stages, over the charts' own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-stages-shared.py
 
       # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
       # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
@@ -1502,6 +1519,15 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-sidebar-nav.py
 
+      # tenancy.label: the sidebar's ranking, the picker's grouping and Expose's tenant list recognise a tenant by the one label
+      # the install names, so a customer's portal does not contradict itself. A control ignores the value in each.
+      - name: Tenancy label is read the same everywhere
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-tenancy-label.py
+          python3 scripts/test-tenancy-label.py --controls
+
       # The shell's docs links ConfigMap and the Agentiko licence access RESTAction.
       - name: Shell docs links and licence access, over the chart's own jq
         run: |
@@ -1555,6 +1581,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-namespace-switcher.py
+
+      # The namespace menu's server side: the tenants and the one Platform entry for who may read a platform namespace, over the chart's own jq.
+      - name: Namespace menu, tenants and the Platform entry
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-platform-namespaces.py
 
       # The access page checks a user with the groups they have. A control looks them up where the name is not.
       - name: Access preview uses the user's groups
@@ -1745,6 +1778,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-since.py
+
+      # Every widget the dashboard's widgets ref is asked for by the plural of its own kind (a Flex asked for as `paragraphs` never loads).
+      - name: Dashboard refs ask for the plural of their target's kind
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-refs-plural.py
 
       # DASH-4: Pin to dashboard on a composition's page: the state read as the person (ready, not enabled, unreadable, unknown kind, full), the
       # label and reasons by catalog key, and the write: add or remove exactly this composition in the person's own layout, keeping the rest.
@@ -2023,6 +2063,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-group-names.py
 
+      # What the installation calls its customers (tenancy.word: tenant | organization) changes texts only: the key and the English literal
+      # switch together through one helper, an unknown word fails, and no label, object name or address moves.
+      - name: The tenancy word changes texts only
+        run: |
+          set -euo pipefail
+          python3 scripts/test-tenancy-word.py
+
       # installer's CI reads retracted-versions.yaml over every pin and refuses a listed version. A
       # malformed entry would match nothing there, so it is checked here: only this repo's charts,
       # plain semver, and both the retracted version and its `use` published (helm show chart).
@@ -2046,6 +2093,11 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-lint-dangling-refs.py
+
+      - name: The lints' test value for an empty text field is one the field may hold
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-lint-sentinel.py
 
       - name: Dashboard inbox, evaluated and validated
         run: |

@@ -1,0 +1,34 @@
+{{/* "Open ↗" on the address row, with the word the blueprint gives its address (status.urlLabel, shown as written: it is the blueprint's own text, never keyed). A blueprint that names none gets
+     dashboard-fc-address-open-default, whose word is a catalog message. Drawn only when the composition's address is to be opened (portal.compositionRollout: serving, not stale, https); the address
+     opens in a new tab (navigate follows an http(s) address that way). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-address-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open
+    type: default
+    size: middle
+    icon: fa-arrow-up-right-from-square
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /
+  widgetDataTemplate:
+  - forPath: label
+    expression: '${ .first.ro.address.label // "Open" }'
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "open", type: "navigate", path: (.first.ro.address.url // "/") } ] } }'
+  resourcesRefs:
+    items: []

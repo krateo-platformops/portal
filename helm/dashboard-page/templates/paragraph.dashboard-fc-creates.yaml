@@ -1,0 +1,24 @@
+{{/* What the first composition's blueprint creates, in counts and kinds as the chart stamped them (krateo.io/creates), and which blueprint and version they come from. No description per kind: the chart says none. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-creates
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-first-creates
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: What it creates
+    textKey: app.dashboard.fc.creates
+    textParams: {}
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { summary: (.summary // ""), blueprint: (.blueprint // ""), version: (.version // ""), hasVersion: (if (.version // "") != "" then "yes" else "no" end) } }'
+  resourcesRefs:
+    items: []

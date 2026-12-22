@@ -16,6 +16,7 @@ spec:
     type: warning
     showIcon: true
     title: Approval
+    description: Approve is not available. This blueprint has opted in to contract v2 and the last contract test failed. Fix the contract in a new version, then run the sandbox test again.
     titleKey: app.blueprint-onboarding.approve.alert-title
     rowsMonospace: true
     rowsFold:
@@ -23,8 +24,12 @@ spec:
       labelKey: app.blueprint-onboarding.sandbox.reason-label
       open: true
   widgetDataTemplate:
-  - forPath: description
-    expression: '${ .approval.contractFail.text // "" }'
+  # The sentence is a catalog message, chosen by the kind the state names: the approved one names the blueprint and says the installation's word for its
+  # customers (tenancyKey), the closed-gate one has no argument. The literal in widgetData is the closed-gate sentence, the fallback a frontend without the catalog shows.
+  - forPath: descriptionKey
+    expression: '${ if .approval.contractFail.kind == "approved" then "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.approve.contract-failed-approved") }}" elif .approval.contractFail.kind == "gate" then "app.blueprint-onboarding.approve.contract-failed-gate" else "" end }'
+  - forPath: descriptionParams
+    expression: '${ .approval.contractFail.textParams // {} }'
   - forPath: rows
     expression: '${ [ (.approval.contractFail.reason // empty | select(. != "")) ] }'
   resourcesRefs:

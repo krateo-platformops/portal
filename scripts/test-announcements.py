@@ -105,11 +105,12 @@ check('on: the strip and its four alerts exist', [bool(named(ON, 'Flex', 'dashbo
 bound = {(named(ON, 'Flex', 'dashboard-announcements') or named(ON, 'Alert', n))['spec']['apiRef']['name'] for n in ANN[1:]} | {named(ON, 'Flex', 'dashboard-announcements')['spec']['apiRef']['name']}
 check('on: every widget reads the portal\'s own slot RESTAction, never the one the install named', bound, {'announcements-slot'})
 check('on: the slot RESTAction is in the chart\'s own namespace', {named(ON, 'Flex', 'dashboard-announcements')['spec']['apiRef']['namespace'], named(ON, 'RESTAction', 'announcements-slot')['metadata']['namespace']}, {'krateo-dashboard'})
-for root, header in (('page-dashboard', 'dashboard-page-header'), ('dashboard-returning', 'dashboard-returning-header'), ('dashboard-first-visit', 'dashboard-first-visit-header')):
+# The first visit and the returning page are the root's own branches now, so all three headers are read in the root's one expression.
+for root, header in (('page-dashboard', 'dashboard-page-header'), ('page-dashboard', 'dashboard-returning-header'), ('page-dashboard', 'dashboard-first-visit-header')):
     spec = named(ON, 'Flex', root)['spec']
     expr = unwrap(next(t['expression'] for t in spec['widgetDataTemplate'] if t['forPath'] == 'items'))
     refs = {r['id'] for r in spec['resourcesRefs']['items']}
-    check(f'on: the {root} root places the strip under its header and declares it', ('dashboard-announcements' in refs, header in expr and expr.find('dashboard-announcements') > expr.find(header) >= 0), (True, True))
+    check(f'on: the {root} root places the strip under its header and declares it', ('dashboard-announcements' in refs, header in expr and expr.find('dashboard-announcements', max(expr.find(header), 0)) > expr.find(header) >= 0), (True, True))
     off_spec = named(OFF, 'Flex', root)['spec']
     check(f'off: the {root} root does not mention it', 'dashboard-announcements' in json.dumps(off_spec), False)
 check('on: the strip draws only Alerts', named(ON, 'Flex', 'dashboard-announcements')['spec']['widgetData']['allowedResources'], ['alerts'])

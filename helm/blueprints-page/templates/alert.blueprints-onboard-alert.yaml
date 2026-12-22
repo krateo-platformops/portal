@@ -17,8 +17,8 @@ spec:
     title: Some installed blueprints are not onboarded.
     titleKey: app.blueprints.onboard.banner
     titleParams: {}
-    description: Onboard them to earn Approved here and offer them to tenants.
-    descriptionKey: app.blueprints.onboard.banner-detail
+    description: {{ include "portal.tenancyText" (list $ "Onboard them to earn Approved here and offer them to tenants." "Onboard them to earn Approved here and offer them to organizations.") | quote }}
+    descriptionKey: {{ include "portal.tenancyKey" (list $ "app.blueprints.onboard.banner-detail") }}
   widgetDataTemplate:
     - forPath: titleParams
       expression: '${ { count: (.notOnboarded // 0) } }'

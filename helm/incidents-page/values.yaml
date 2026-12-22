@@ -11,3 +11,13 @@ namespace: krateo-incidents
 # @schema
 readerGroups:
   - admins
+
+# @schema
+# description: Which Namespaces are the platform's and which are tenants'. `platformNamespaces`: The Namespaces that are the platform's, not a tenant's: names, and prefixes with a closing `*` (`krateo-*` is every Namespace starting with `krateo-`). Every other Namespace a person may read is a tenant's. The namespace menu lists the tenants and, for a person who may read at least one of these, one entry Platform; `?projects=~platform` stands for them, cut to what the person may read. Empty or unset: kube-system, kube-public, kube-node-lease and krateo-* (`default` is not in it). No schema default: unset means that list.
+# type: object
+# @schema
+tenancy:
+  platformNamespaces: []
+  # The label that marks a Namespace as a tenant's, used when tenantsBy is label. Empty or unset: krateo.io/tenant.
+  label: ""
+  tenantsBy: namespace   # what makes a Namespace a tenant's: namespace (the preset: every readable one outside platformNamespaces) or label (only those carrying `label`; the rest are the platform's). The main platform sets label. No schema default: the default lives here.

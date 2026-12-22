@@ -278,7 +278,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
            go/composition-dynamic-controller/internal/composition/childhealth.go:832-879, at
            f2e0ab1), and this chain is a port of it, so the page's "N of M healthy" is the count the
            composition's own Ready verdict was made from. Change it there first, then here. (The page
-           will read core-provider's counts directly later — portal P3/C6 — and this port goes.)
+           will read core-provider's counts directly later — and this port goes.)
 
            It is a GROUP rule, not a list of kinds, and it dispatches on group AND kind:
              *krateo.io                      → krateoEval (:1064-1410): the Ready condition only.

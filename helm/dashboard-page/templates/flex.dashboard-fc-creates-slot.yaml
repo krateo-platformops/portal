@@ -1,0 +1,30 @@
+{{/* The slot of "what its blueprint creates" on the creating and failed card: holds the line only when the chart said what it creates (its krateo.io/creates annotation, restaction.dashboard-first-creates), and nothing (no empty row) otherwise. Requested only while the card is in one of those states. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-creates-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-first-creates
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.known // false) then [ { resourceRefId: "dashboard-fc-creates" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-creates
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-creates
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

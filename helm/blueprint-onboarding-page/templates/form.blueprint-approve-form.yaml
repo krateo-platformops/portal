@@ -58,8 +58,8 @@ spec:
         confirmation:
           title: Approve this blueprint?
           titleKey: app.blueprint-onboarding.approve.confirm-title
-          message: It becomes Approved here, under your name, for the version and digest listed. Approval cannot be withdrawn from the portal. Tenants do not see it until you raise it in step 5.
-          messageKey: app.blueprint-onboarding.approve.confirm-message
+          message: {{ include "portal.tenancyText" (list $ "It becomes Approved here, under your name, for the version and digest listed. Approval cannot be withdrawn from the portal. Tenants do not see it until you raise it in step 5." "It becomes Approved here, under your name, for the version and digest listed. Approval cannot be withdrawn from the portal. Organizations do not see it until you raise it in step 5.") | quote }}
+          messageKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.approve.confirm-message") }}
           okLabel: Approve
           okLabelKey: app.blueprint-onboarding.approve.title
   widgetDataTemplate:

@@ -32,6 +32,8 @@ spec:
     - resourceRefId: dashboard-capacity-over-time-label
     - resourceRefId: dashboard-capacity-over-time
   widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ .capacity == null }'
   - forPath: items
     expression: '${ (if ((.capacity.rows // []) | length) > 0 then [ { resourceRefId: "dashboard-capacity-rows" } ] else [ { resourceRefId: "dashboard-capacity-note" } ] end) + [ { resourceRefId: "dashboard-capacity-over-time-label" }, { resourceRefId: "dashboard-capacity-over-time" } ] }'
   resourcesRefs:

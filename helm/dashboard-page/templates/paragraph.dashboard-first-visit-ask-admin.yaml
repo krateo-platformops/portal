@@ -1,0 +1,15 @@
+{{/* Where there is no service desk to ask through: whom to ask (the audit page's sentence and key). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-ask-admin
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: An administrator can grant you another namespace.
+    textKey: app.audit.scope.ask-administrator
+  resourcesRefs:
+    items: []

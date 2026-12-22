@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The namespace switcher (approved mockup, 2026-11-24): one word per thing.
 
-- A namespace labelled krateo.io/tenant belongs to a tenant (a customer). It is listed by the tenant's
-  name with the namespace muted beside it, under "Tenants"; the rest under "Other namespaces". Where
-  no tenant exists there are no headings. The value is always the namespace (?projects= unchanged).
+- Every namespace the caller may read is a tenant's (a customer's), except the platform's own (tenancy.platformNamespaces;
+  test-platform-namespaces.py holds that). A tenant is listed by its name (the krateo.io/tenant-user label) with the namespace muted
+  beside it, under "Tenants"; one entry Platform follows, only where a platform namespace is readable. The value is always the
+  namespace (?projects= unchanged).
 - The panel says Namespaces / All namespaces, never "project", and several picked read as one line.
 - The chip is the PLATFORM's name (platformName); with none set there is no chip at all.
 
@@ -78,18 +79,19 @@ docs = tbi.render(CHART)
 named = {(d.get('kind'), d['metadata']['name']): d for d in docs if d}
 expr = named[('RESTAction', 'projects')]['spec']['filter']
 
-# demo-cluster today: no tenant, so no headings, alphabetical.
-check('no tenants: plain namespaces, no headings', options(expr, [ns('krateo-system'), ns('cert-manager')]),
-      [{'label': 'cert-manager', 'value': 'cert-manager'}, {'label': 'krateo-system', 'value': 'krateo-system'}])
-# Where tenants exist: tenants first, by their name, the namespace as the hint; the rest under their heading.
+# A namespace outside the platform's is a tenant's, named by its label, else by itself; the platform's own become one entry Platform.
+check('namespaces with no name label: listed by themselves under Tenants, alphabetical, and Platform after them',
+      options(expr, [ns('krateo-system'), ns('cert-manager'), ns('shop')]),
+      [{'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Tenants'}, {'label': 'shop', 'value': 'shop', 'group': 'Tenants'},
+       {'label': 'Platform', 'labelKey': 'app.portal.namespaces.platform', 'value': '~platform', 'group': 'Platform'}])
 got = options(expr, [ns('krateo-system'), ns('tenant-zeta', 'zeta'), ns('tenant-acme', 'acme'), ns('cert-manager')])
-check('tenants first, by name, the namespace muted; the rest under Other namespaces', got, [
+check('tenants by name, the namespace muted; Platform last', got, [
     {'label': 'acme', 'hint': 'tenant-acme', 'value': 'tenant-acme', 'group': 'Tenants'},
+    {'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Tenants'},
     {'label': 'zeta', 'hint': 'tenant-zeta', 'value': 'tenant-zeta', 'group': 'Tenants'},
-    {'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Other namespaces'},
-    {'label': 'krateo-system', 'value': 'krateo-system', 'group': 'Other namespaces'}])
-check('a tenant with no name label shows the namespace alone, still a tenant',
-      options(expr, [ns('tenant-x', ''), ns('a')])[0], {'label': 'tenant-x', 'value': 'tenant-x', 'group': 'Tenants'})
+    {'label': 'Platform', 'labelKey': 'app.portal.namespaces.platform', 'value': '~platform', 'group': 'Platform'}])
+check('a tenant with no name label shows the namespace alone',
+      options(expr, [ns('tenant-x', ''), ns('a')])[1], {'label': 'tenant-x', 'value': 'tenant-x', 'group': 'Tenants'})
 old = "{ options: ([ .namespaces.items[]? | { label: .metadata.name, value: .metadata.name } ] | sort_by(.value)) }"
 check('control: the old filter names no tenant', 'Tenants' in json.dumps(options(old, [ns('tenant-acme', 'acme')])), False)
 

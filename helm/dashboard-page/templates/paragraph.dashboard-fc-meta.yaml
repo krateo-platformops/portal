@@ -1,0 +1,23 @@
+{{/* The line under the first composition's name: its kind, the namespace it lives in and, when its creation time is known, when it was created ("WebApp · alex · created 1 min ago"). The time is the frontend's own wording of the token (never computed here, and never made up: with no creation time the line ends at the namespace). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-meta
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: WebApp · alex
+    textKey: app.dashboard.fc.meta
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ (.first.ts // "") as $t | { kind: (.first.kind // ""), namespace: (.first.ns // ""), hasWhen: (if $t != "" then "yes" else "no" end), when: (if $t != "" then ("{ago:" + $t + "}") else "" end) } }'
+  resourcesRefs:
+    items: []
