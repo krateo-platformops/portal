@@ -36,7 +36,7 @@ spec:
     rowActions:
     - actionId: how-to-change
       label: How to change
-      labelKey: app.settings.install.how-to-change
+      labelKey: app.settings.install.row-how-to-change
       inline: true
       visibleWhenKey: hasHow
     actions:
