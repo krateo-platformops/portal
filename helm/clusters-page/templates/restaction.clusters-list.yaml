@@ -38,7 +38,7 @@
 {{/* cluster of the blueprints that share its Kind: one CD per cluster for the same chart share a Kind. */}}
 {{/* */}}
 {{/* WHY comes from the target's Ready condition. When core-provider writes a structured reason */}}
-{{/* (CredentialsUnreadable, AuthFailed, Unreachable, VersionTooOld; proposed, literals to be confirmed) */}}
+{{/* (CredentialsUnreadable, CredentialsNotExplicit, AuthFailed, Unreachable, VersionTooOld; proposed, literals to be confirmed) */}}
 {{/* it names the label. A core-provider that writes none (today's) falls back to the TWO message */}}
 {{/* prefixes it writes (markDown) and then to the message as it is: TEMPORARY, to delete once the */}}
 {{/* reasons are the floor. The full message is always the tooltip. */}}
@@ -287,7 +287,7 @@ spec:
         | firstStepItem($cause; ($t.secretNamespace // "")) as $stepItem
         | ([ $pAll[] | select(.namespace == $t.namespace and .name == $name) ] | first // {}) as $pr
         | ($pr.allowed == false) as $cannotPatch
-        | ($cause | IN("CredentialsUnreadable", "AuthFailed")) as $credCause
+        | ($cause | IN("CredentialsUnreadable", "CredentialsNotExplicit", "AuthFailed")) as $credCause
         | ($t.probed // "") as $probed
         | ($t.since // "") as $since
         # WHY, one short label and, when there is more to say, the full text for the tooltip. A
@@ -308,7 +308,7 @@ spec:
            end) as $why0
         | ({ "Below 1.36": "app.clusters.why.below", "This platform's own cluster": "app.clusters.why.own-cluster", "This is the platform's own cluster: deploy here with a local blueprint": "app.clusters.why.own-cluster-deploy",
              "Blueprints report it Down": "app.clusters.why.blueprints-down", "Healthy": "app.clusters.why.healthy", "Not probed yet": "app.clusters.why.not-probed", "No reason recorded": "app.clusters.why.no-reason",
-             "Credentials unreadable": "app.clusters.why.credentials-unreadable", "Credential rejected": "app.clusters.why.credential-rejected", "Unreachable": "app.clusters.why.unreachable", "Discovery failed": "app.clusters.why.discovery-failed" }) as $whyKeys
+             "Credentials unreadable": "app.clusters.why.credentials-unreadable", "Credential not in the Secret": "app.clusters.why.credentials-not-explicit", "Credential rejected": "app.clusters.why.credential-rejected", "Unreachable": "app.clusters.why.unreachable", "Discovery failed": "app.clusters.why.discovery-failed" }) as $whyKeys
         | ($why0 + (if ($why0.at // "") != "" then { key: "app.clusters.why.probed", params: { probed: ("{ago:" + $why0.at + "}") } } else { key: ($whyKeys[$why0.label] // ""), params: {} } end)) as $why
         | { name: $name,
             namespace: $t.namespace,
