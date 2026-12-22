@@ -70,14 +70,6 @@
     ],
     "reason": "Its content IS the result of POSTs: the `resolve`, `validateInspect` and `validate` stages post the chart reference to the render service, and the Validate step and the Register step before a record exists show what they answer. Everything else on the page reads `blueprint-onboard-state`, which declares only GETs."
   },
-  "krateo-blueprints/blueprints-list-state": {
-    "readers": [
-      "Flex/krateo-blueprints/page-blueprints",
-      "Result/krateo-blueprints/blueprints-empty-state",
-      "Result/krateo-blueprints/blueprints-refused-state"
-    ],
-    "reason": "Released access-review stage(s) (SelfSubjectAccessReview POST) that make this RESTAction uncacheable: not stored, not pushed, so the widgets that read it are not refreshed in place. Not yet converted to `access` stages (snowplow 1.12.92); remove this entry when it is."
-  },
   "krateo-blueprints/upgrade-impact": {
     "readers": [
       "Card/krateo-blueprints/card-blueprint-detail-impact",
