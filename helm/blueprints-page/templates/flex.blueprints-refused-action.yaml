@@ -1,0 +1,23 @@
+{{/* Centres Reload under the refused-read sentence (canvas A1b). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-refused-action
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - buttons
+    justify: center
+    items:
+      - resourceRefId: blueprints-refused-reload
+  resourcesRefs:
+    items:
+      - id: blueprints-refused-reload
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprints-refused-reload
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

@@ -1,0 +1,35 @@
+{{/* "Reload" under the refused-read sentence (canvas A1b): reads the list state again (a GET, nothing written) and the widgets refresh, as
+     "Retry" does on the observability component page. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-refused-reload
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  apiRef:
+    name: blueprints-list-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reload
+    labelKey: app.blueprints.refused.reload
+    type: default
+    size: middle
+    icon: fa-rotate-right
+    clickActionId: reload
+    actions:
+      rest:
+        - id: reload
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: blueprints-list-state
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET
