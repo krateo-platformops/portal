@@ -21,5 +21,7 @@ spec:
     disabledReasonKey: app.observability.components.no-patch
     type: default
     size: middle
+    clickActionId: scale
+    actions: {}
   resourcesRefs:
     items: []
