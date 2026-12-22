@@ -116,7 +116,9 @@ import urllib.request
 # Then moved to 83964c781bfc94161b7b8ba82318fd5ad18594bf, core-provider's final commit for 2.13.183 (the tag follows 12-23): sinceVersion is 2.13.183 there; the
 # generated .tpl files do not carry it and are byte-identical to those at 38cdfd01.
 # Then moved to the release tag 2.13.183 (24736cb4): only go.mod and go.sum differ from that commit, the reasons are unchanged.
-CORE_PROVIDER_REF = '2.13.183'
+# Then moved to eeb26c7d166ed8af3ca01e76e7eef8b40632ab4a (core-provider main, merged 22 Dec 17:35; NOT tagged yet): the condition KindFromOneChart and
+# the `display` field (none, info, warning, error) on every reason, in one commit. 2.13.185 is the planned release: re-pin to the tag 2.13.185 when it's cut.
+CORE_PROVIDER_REF = 'eeb26c7d166ed8af3ca01e76e7eef8b40632ab4a'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -195,7 +197,7 @@ READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
 UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
 UNKNOWN_SPAN = re.compile(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];')
-CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
+CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\}; def cdDisplay: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
 copied_helpers = importlib.util.module_from_spec(_spec)
@@ -352,6 +354,22 @@ def cd_ready_verdict(doc):
             raise ValueError(f'Ready/{e["reason"]} carries two verdicts ({out[e["reason"]]}, {e["verdict"]}) for two '
                              'statuses: cdReadyVerdict is keyed by reason alone and cannot express it')
         out[e['reason']] = e['verdict']
+    return out
+
+
+DISPLAYS = ('none', 'info', 'warning', 'error')
+
+
+def cd_display(doc):
+    """cdDisplay, in the table's order: {"Condition/Status/Reason": display} for every row of a condition other than Ready that carries a `display`
+    (core-provider's field: none, info, warning, error). A row without one is left out, so the page reads it as it did before the field existed."""
+    out = {}
+    for e in doc['reasons']:
+        if e['condition'] == 'Ready' or 'display' not in e:
+            continue
+        if e['display'] not in DISPLAYS:
+            raise ValueError(f'{e["condition"]}/{e["status"]}/{e["reason"]}: display {e["display"]!r} is none of {DISPLAYS}')
+        out[f'{e["condition"]}/{e["status"]}/{e["reason"]}'] = e['display']
     return out
 
 
@@ -559,7 +577,7 @@ def render(root, tables):
                                 UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
                                 UNKNOWN_SPAN, unknown_defs(tables[COMPOSITION]), READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
-                             f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
+                             f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))}; def cdDisplay: {jq(cd_display(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
     }
     out = {}
@@ -623,7 +641,8 @@ def controls(root, tables):
              ('a hand-edited readyUnknownFailed', READY_TPL, 'def readyUnknownFailed: [', 'def readyUnknownFailed: ["HandEdited", '),
              ('a hand-edited readyUnknownHealthy', READY_TPL, 'def readyUnknownHealthy: [', 'def readyUnknownHealthy: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
-             ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
+             ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", '),
+             ('a hand-edited cdDisplay', CD_TPL, 'def cdDisplay: {', 'def cdDisplay: {"HandEdited/False/X": "error"')]
     copy = next(iter(copies_of(root, READY_TPL)), None)
     if copy:
         edits.append(('a copy edited and its source not', os.path.relpath(copy, root), 'def readyFalseConverging: {',

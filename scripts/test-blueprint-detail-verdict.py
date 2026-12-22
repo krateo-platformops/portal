@@ -62,7 +62,7 @@ def c(type_, status, reason='', message=''):
 
 
 HEALTHY = [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Available'),
-           c('SchemaFullyEnforced', 'False', 'ConstraintsNotEnforced')]
+           c('SchemaFullyEnforced', 'Unknown', 'SchemaInferred')]
 
 
 def cd(conds, version='1.3.0'):
@@ -123,7 +123,7 @@ def main():
     three = run(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')])
     check('healthy: schema, controller and values schema, as reported', (tile(three, 'Conditions')['detail'], tile(three, 'Conditions')['detailParams']),
           ('Schema not enforced, controller active, values schema authored.', {'schema': 'no', 'controller': 'yes', 'authored': 'yes'}))
-    two = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages'), c('ReplicasAvailable', 'False', 'Unavailable')])
+    two = run(HEALTHY + [c('PodsScheduled', 'False', 'Unschedulable'), c('ReplicasAvailable', 'False', 'Unavailable')])
     check('failing conditions: "2 failing" and how many are healthy', (tile(two, 'Conditions')['text'], tile(two, 'Conditions')['textKey'], tile(two, 'Conditions')['detailKey'], tile(two, 'Conditions')['detailParams']),
           ('2 failing', 'app.blueprints.detail.fact-conditions-failing', 'app.blueprints.detail.fact-conditions-rest', {'healthy': 4, 'total': 6}))
     cv = down['conditionsView']
@@ -180,7 +180,7 @@ def main():
     summ = docs[('Listy', 'blueprint-detail-conditions-summary')]
     row1 = lambda o: jq(expr(summ, 'dataSource'), o)[0]
     check('conditions headline: a check before "4 of 4 healthy", green', (row1(out)['titleKey'], row1(out)['titleParams'], row1(out)['icon'], row1(out)['tone']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'fa-check', 'success'))
-    sick2 = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')])
+    sick2 = run(HEALTHY + [c('PodsScheduled', 'False', 'Unschedulable')])
     check('conditions headline: a cross and the failing and healthy counts, red; a converging one is a warning', (row1(sick2)['titleKey'], row1(sick2)['titleParams'], row1(sick2)['icon'], row1(sick2)['tone'], row1(conv)['tone']),
           ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 4}, 'fa-xmark', 'danger', 'warning'))
     check('the conditions that need attention carry a cross, a clock or a question mark', (sick2['conditionsView']['attention'][0]['icon'], conv['conditionsView']['attention'][0]['icon']), ('fa-xmark', 'fa-clock'))

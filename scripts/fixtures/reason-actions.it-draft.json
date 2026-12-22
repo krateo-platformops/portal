@@ -156,5 +156,10 @@
  "Changes to this blueprint aren't applied: its management policy can't be read": "Le modifiche a questo blueprint non vengono applicate: la sua management policy non può essere letta",
  "This blueprint's deletion policy is not valid": "La deletion policy di questo blueprint non è valida",
  "This blueprint can't be removed: its remote cluster can't be reached": "Questo blueprint non può essere rimosso: il suo cluster remoto non è raggiungibile",
- "This blueprint can't be offered": "Questo blueprint non può essere offerto"
+ "This blueprint can't be offered": "Questo blueprint non può essere offerto",
+ "Two different charts share one Kind: give one of them another chart name, or point both blueprints at the same chart. The message names the other blueprint.": "Due chart diversi condividono lo stesso Kind: dai a uno dei due un altro nome di chart, oppure fai puntare entrambi i blueprint allo stesso chart. Il messaggio indica l’altro blueprint.",
+ "Nothing to do: no older blueprint produces this Kind.": "Non devi fare nulla: nessun blueprint più vecchio produce questo Kind.",
+ "Nothing to do: the older blueprint the message names produces this Kind from the same chart.": "Non devi fare nulla: il blueprint più vecchio indicato dal messaggio produce questo Kind dallo stesso chart.",
+ "Wait: it is retried when the other blueprint has read its chart. If it lasts, the message names which blueprint has no recorded chart.": "Attendi: viene ritentato quando l’altro blueprint ha letto il suo chart. Se dura, il messaggio indica quale blueprint non ha un chart registrato.",
+ "Check that the two sources are the same chart (a mirror) and not two different charts that share a name.": "Controlla che le due sorgenti siano lo stesso chart (uno specchio) e non due chart diversi con lo stesso nome."
 }
