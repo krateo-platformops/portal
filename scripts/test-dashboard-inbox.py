@@ -1723,14 +1723,15 @@ def _():
     seven = remote([target(f'c{i}', conn='Down', ready='False', reason='Unreachable') for i in range(7)], [])
     kids = lambda o: [i['resourceRefId'] for i in resolved('dashboard-needs-list', 'Card', o)['items']]
     n = len(seven['needs']['rows'])
-    check('more than six items: the cards, then "Showing 6 of N" with the Full list link', (n > 6, kids(seven)[-2:]), (True, ['dashboard-needs-cards', 'dashboard-needs-more-row']))
+    foot = lambda o: [i['resourceRefId'] for i in resolved('dashboard-needs-list', 'Card', o)['footer']]
+    check('more than six items: the cards, and "Showing 6 of N" with the Full list link in the card\'s footer', (n > 6, kids(seven)[-1], foot(seven)), (True, 'dashboard-needs-cards', ['dashboard-needs-more', 'dashboard-needs-more-link']))
     check('the Summary holds six cards, not all', len(page(seven)['cards']), 6)
     more = resolved('dashboard-needs-more', 'Paragraph', seven)
     check('the count line, by key, with the real numbers', (more['textKey'], more['textParams']), ('app.dashboard.needs.showing', {'shown': 6, 'total': n}))
     link = resolved('dashboard-needs-more-link', 'Button', seven)
     check('the link opens this state as a table', (link['labelKey'], link['actions']['navigate'][0]['path']), ('app.dashboard.needs.view-full-list', seven['needs']['chips'][0]['route'].split('?')[0] + '?view=table'))
     one = remote([target('c0', conn='Down', ready='False', reason='Unreachable')], [])
-    check('six or fewer: no count line', 'dashboard-needs-more-row' in kids(one), False)
+    check('six or fewer: no count line', (kids(one)[-1], foot(one)), ('dashboard-needs-cards', []))
 
 
 @case('remote deploy: the cap, and the cards stay bounded')
