@@ -42,12 +42,16 @@ def render(chart_dir, name):
         c = os.path.join(tmp, 'c')
         subprocess.run(['cp', '-r', chart_dir, c], check=True)
         meta = os.path.join(c, 'Chart.yaml')
-        open(meta, 'w').write(open(meta).read().replace('CHART_VERSION', '0.0.0-test').replace('APP_VERSION', '0.0.0-test').replace('SOURCE_REF', '0.0.0-test'))
+        text = open(meta).read().replace('CHART_VERSION', '0.0.0-test').replace('APP_VERSION', '0.0.0-test').replace('SOURCE_REF', '0.0.0-test')
+        with open(meta, 'w') as meta_file:   # read first: open(..., 'w') empties the file before the argument is evaluated
+            meta_file.write(text)
         out = subprocess.run(['helm', 'template', 't', c, '--namespace', NS, '--set', f'namespace={NS}', '--set', 'readerGroups={admins}'], capture_output=True, text=True, check=True).stdout
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(out) if isinstance(d, dict) and d.get('metadata')}
 
 
 def old_chart(chart):
+    if os.environ.get('OLD_TREE'):  # the control's tree (a machine with no git history): OLD_TREE=/path that holds helm/
+        return os.path.join(os.environ['OLD_TREE'], 'helm', chart)
     tmp = tempfile.mkdtemp()
     tar = subprocess.run(['git', '-C', ROOT, 'archive', OLD_REF, f'helm/{chart}'], capture_output=True, check=True).stdout
     subprocess.run(['tar', '-x', '-C', tmp], input=tar, check=True)
