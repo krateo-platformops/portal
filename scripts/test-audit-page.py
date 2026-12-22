@@ -2091,7 +2091,7 @@ def check_figures(c):
            (stats['itemTemplate']['rowVariant'], stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')),
            ('statistic', {'value': '{color}'}, '{highlight}'))
     # Colour marks the exceptions (decided 2026-11-26): a success is gray, only Failure and Denied are coloured.
-    expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange', 'unknown': 'purple', 'started': 'blue'})
+    expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange', 'unknown': 'violet', 'started': 'blue'})
     expect(p, 'above 0, Failure and Denied wear their card colour, highlighted; Records, Success and Untraced neutral',
            looks(out), [('', False), ('', False), (cmap['map']['failure'], True), (cmap['map']['denied'], True), ('', False)])
     # A chart is read by telling its series apart (audit finding 55): Success is green in the donut and the bars (the tag and
