@@ -399,7 +399,7 @@ def check_widgets(c):
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     # the tab, in order: the figures stay, the trends follow, Diagnostics last
     tab = [i['resourceRefId'] for i in c.get('Col', 'obs-tab-slos')['spec']['widgetData']['items']]
-    expect(p, 'the SLOs tab', tab, ['obs-slos-state', 'obs-slo-desc', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
+    expect(p, 'the SLOs tab', tab, ['obs-slos-state', 'obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
     return p
 
 
