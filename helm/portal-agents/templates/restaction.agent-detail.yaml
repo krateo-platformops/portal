@@ -176,60 +176,63 @@ spec:
             wanted: (.spec.replicas // 1),
             status: (.status // {}),
             containers: [ (.spec.template.spec.containers // [])[] | { name: .name, image: .image, env: (.env // []) } ] } ]
-  {{/* The caller's own patch grant on THIS agent, asked of the apiserver as the caller (a
-       SelfSubjectAccessReview), so the page draws the control disabled with its reason instead of refusing after
-       the click. Withheld when the review cannot be evaluated: then the control stays enabled and the apiserver
-       still decides. Same probe shape as cluster-detail's mayPatch. */}}
+  {{/* May the caller READ this agent? The `agent` read above is a GET under a userAccessFilter (get, agents), which answers an EMPTY object both for an agent that
+       is gone and for a caller who may not get it, so the page cannot tell them apart from it. This asks what that read asks (an `access` stage, snowplow 1.12.92: RBAC
+       only, no POST): allowed and nothing read is "no such agent"; refused is a refusal, given by RBAC before anything is looked up, so it says nothing about whether the
+       agent exists; no answer keeps the sentence that is true either way. */}}
+  - name: mayGet
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: ((.namespace // "{{ .Release.Namespace }}") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
+    continueOnError: true
+    errorKey: mayGetError
+    access:
+      verb: get
+      group: kagent.dev
+      resource: agents
+      namespace: ${ .namespace }
+      name: ${ .name }
+  {{/* The caller's own patch grant on THIS agent: the caller's own RBAC (an `access` stage, snowplow 1.12.92: no POST, so this RESTAction is stored and pushed). It answers from RBAC only: another authorizer (a cloud's IAM) can allow where RBAC says no, and the control is then drawn disabled; the apiserver still decides every write. A stage with no answer is "not known": the control stays enabled. The page draws the control disabled with its reason instead of refusing after
+       the click. Same shape as cluster-detail's mayPatch. */}}
   - name: mayPatch
     dependsOn:
       name: ""
       iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-    path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-    verb: POST
-    headers:
-      - 'Content-Type: application/json'
-      - 'Accept: application/json'
     continueOnError: true
     errorKey: mayPatchError
-    payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "kagent.dev", resource: "agents", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
-    filter: >
-      {allowed: (.mayPatch.status.allowed == true), evaluated: ((.mayPatch.status // null) != null)}
-  {{/* The caller's own delete grant on THIS agent, asked of the apiserver as the caller (a
-       SelfSubjectAccessReview), so the page draws the control disabled with its reason instead of refusing after
-       the click. Withheld when the review cannot be evaluated: then the control stays enabled and the apiserver
-       still decides. Same probe shape as cluster-detail's mayPatch. */}}
+    access:
+      verb: patch
+      group: kagent.dev
+      resource: agents
+      namespace: ${ .namespace }
+      name: ${ .name }
+  {{/* The caller's own delete grant on THIS agent: the caller's own RBAC (an `access` stage, snowplow 1.12.92: no POST, so this RESTAction is stored and pushed). It answers from RBAC only: another authorizer (a cloud's IAM) can allow where RBAC says no, and the control is then drawn disabled; the apiserver still decides every write. A stage with no answer is "not known": the control stays enabled. The page draws the control disabled with its reason instead of refusing after
+       the click. Same shape as cluster-detail's mayPatch. */}}
   - name: mayDelete
     dependsOn:
       name: ""
       iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-    path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-    verb: POST
-    headers:
-      - 'Content-Type: application/json'
-      - 'Accept: application/json'
     continueOnError: true
     errorKey: mayDeleteError
-    payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "kagent.dev", resource: "agents", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
-    filter: >
-      {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
-  {{/* The caller's own create grant on THIS agent, asked of the apiserver as the caller (a
-       SelfSubjectAccessReview), so the page draws the control disabled with its reason instead of refusing after
-       the click. Withheld when the review cannot be evaluated: then the control stays enabled and the apiserver
-       still decides. Same probe shape as cluster-detail's mayPatch. */}}
+    access:
+      verb: delete
+      group: kagent.dev
+      resource: agents
+      namespace: ${ .namespace }
+      name: ${ .name }
+  {{/* The caller's own create grant on THIS agent: the caller's own RBAC (an `access` stage, snowplow 1.12.92: no POST, so this RESTAction is stored and pushed). It answers from RBAC only: another authorizer (a cloud's IAM) can allow where RBAC says no, and the control is then drawn disabled; the apiserver still decides every write. A stage with no answer is "not known": the control stays enabled. The page draws the control disabled with its reason instead of refusing after
+       the click. Same shape as cluster-detail's mayPatch. */}}
   - name: mayCreate
     dependsOn:
       name: ""
       iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-    path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-    verb: POST
-    headers:
-      - 'Content-Type: application/json'
-      - 'Accept: application/json'
     continueOnError: true
     errorKey: mayCreateError
-    payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "kagent.dev", resource: "agents", verb: "create", namespace: .namespace}}} | tojson }'
-    filter: >
-      {allowed: (.mayCreate.status.allowed == true), evaluated: ((.mayCreate.status // null) != null)}
+    access:
+      verb: create
+      group: kagent.dev
+      resource: agents
+      namespace: ${ .namespace }
   {{/* LITERAL block (|-), not folded (>-). A folded scalar joins consecutive lines with a space, which */}}
   {{/* would splice every `#` comment below into the jq that follows it and comment that jq out. jq */}}
   {{/* itself does not care about newlines, so the literal form parses identically and lets the */}}
@@ -246,6 +249,7 @@ spec:
     errorKey: policiesError
   
   filter: |-
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.agentStatusWords" . | nindent 4 }}
     def clip($n): if ((. // "") | length) > $n then ((.[0:$n]) + "…") else (. // "") end;
@@ -299,9 +303,9 @@ spec:
     | ( ($md.name // "") != "" ) as $found
     | ( $md.name // $rn ) as $an
     | ( $md.namespace // $rns ) as $ans
-    # A write is drawn disabled only when the review RAN and said no; an unevaluated review leaves the control
+    # A write is drawn disabled only when the stage ANSWERED and said no; no answer ("not known") leaves the control
     # enabled and the apiserver decides.
-    | ( def denied($m): ($m // {}) as $x | (($x.evaluated // false) and (($x.allowed // false) | not));
+    | ( def denied($m): (accessVerdict($m) == false);
         { edit: (denied(.mayPatch) | not), delete: (denied(.mayDelete) | not), duplicate: (denied(.mayCreate) | not) } ) as $can
     | ( $md.labels // {} ) as $lb
     | ( $md.annotations // {} ) as $ann
@@ -521,7 +525,15 @@ spec:
         description: ( $sp.description // "" ),
         emptyText: ( if ($rn == "") then "No agent was named in the route."
                      elif ($agentErr != null) then ("The Agent " + $rns + "/" + $rn + " could not be read — " + errOf($agentErr) + ". That is a failed read, not evidence the agent is absent.")
-                     else ("No Agent named " + $rn + " is readable in namespace " + $rns + " — it does not exist, or your permissions do not cover it.") end ),
+                     elif accessVerdict(.mayGet) == false then ("You can’t read the Agent " + $rn + " in namespace " + $rns + " with your access.")
+                     elif accessVerdict(.mayGet) == true then ("No Agent named " + $rn + " exists in namespace " + $rns + ".")
+                     else ("No Agent named " + $rn + " is readable in namespace " + $rns + ": it doesn’t exist, or your permissions don’t cover it.") end ),
+        {{/* The same sentence as a key, for the three cases the access stage decides (the other two are literal: no key, so the text above shows). */}}
+        emptyTextKey: ( if ($rn == "") or ($agentErr != null) then ""
+                        elif accessVerdict(.mayGet) == false then "app.agents.detail.empty-refused"
+                        elif accessVerdict(.mayGet) == true then "app.agents.detail.empty-gone"
+                        else "app.agents.detail.empty-not-known" end ),
+        emptyTextParams: { name: $rn, namespace: $rns },
         # The header's state pill, as every other detail page has one: the exceptions when there
         # are any, else "Ready" (green, the other headers' Ready) from a Ready=True condition. It was
         # exception-only, so a working agent had no state in its header at all (UX audit AGT-4). No

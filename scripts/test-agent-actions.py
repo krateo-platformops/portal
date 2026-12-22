@@ -134,7 +134,8 @@ orch = declared('autopilot', ['k8s-agent'])
 base = {'name': 'k8s-agent', 'namespace': NS, 'agent': agent('k8s-agent', READY), 'models': MODELS, 'servers': {'items': []},
         'peers': {'items': [orch, agent('k8s-agent', READY)]}, 'deployments': [],
         'routes': {'items': [route('k8s-agent.krateo-system')]}, 'policies': {'items': [policy('k8s-agent.krateo-system')]}}
-yes, no_ = {'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}
+ans = lambda verb, allowed: [{'verb': verb, 'group': 'kagent.dev', 'resource': 'agents', 'namespace': NS, 'name': 'k8s-agent', 'allowed': allowed}]
+yes, no_ = ans('patch', True), ans('patch', False)  # an `access` stage answers a list; the filter reads only `allowed`
 allowed = dict(base, mayPatch=yes, mayDelete=yes, mayCreate=yes)
 out = jq(det, allowed)
 check('detail: with every grant, nothing is disabled', out['can'], {'edit': True, 'delete': True, 'duplicate': True, 'declarative': True})
@@ -142,9 +143,19 @@ check('detail: who delegates to this agent is named', out['delegatedBy'], [{'nam
 out = jq(det, dict(allowed, mayDelete=no_, mayPatch=no_, mayCreate=no_))
 check('detail: a review that ran and said no disables the control', (out['can']['edit'], out['can']['delete'], out['can']['duplicate']), (False, False, False))
 out = jq(det, base)
-check('detail: a review that did not run leaves the control enabled, the apiserver decides', (out['can']['edit'], out['can']['delete'], out['can']['duplicate']), (True, True, True))
-out = jq(det, dict(allowed, mayPatch={'allowed': False, 'evaluated': False}))
-check('detail: an unevaluated review is not a denial', out['can']['edit'], True)
+check('detail: a stage that gave no answer leaves the control enabled, the apiserver decides', (out['can']['edit'], out['can']['delete'], out['can']['duplicate']), (True, True, True))
+out = jq(det, dict(allowed, mayPatch=[]))
+check('detail: an empty answer (no iterator element) is not a denial', out['can']['edit'], True)
+out = jq(det, dict(allowed, mayPatch=ans('patch', False)[0]))
+check('detail: a single answer object reads the same as a list', out['can']['edit'], False)
+# The three stages are bare access stages asking the control's own question (no verb, path, headers or payload; create has no name).
+stages = {st['name']: st for st in named(docs, 'RESTAction', 'agent-detail')['spec']['api'] if st['name'] in ('mayPatch', 'mayDelete', 'mayCreate')}
+check('detail: mayPatch, mayDelete and mayCreate are access stages', sorted(stages), ['mayCreate', 'mayDelete', 'mayPatch'])
+for n, verb in (('mayPatch', 'patch'), ('mayDelete', 'delete'), ('mayCreate', 'create')):
+    st = stages[n]
+    check(f'detail: {n} asks {verb} on kagent.dev agents, as a bare access stage',
+          (st['access']['verb'], st['access']['group'], st['access']['resource'], st['access']['namespace'], 'name' in st['access'], [k for k in ('verb', 'path', 'headers', 'payload') if k in st]),
+          (verb, 'kagent.dev', 'agents', '${ .namespace }', verb != 'create', []))
 byo = dict(allowed, agent={'apiVersion': 'kagent.dev/v1alpha2', 'kind': 'Agent', 'metadata': {'name': 'k8s-agent', 'namespace': NS}, 'spec': {'type': 'BYO', 'byo': {'deployment': {'image': 'x'}}}, 'status': {'conditions': READY}})
 check('detail: a BYO agent cannot be edited here', jq(det, byo)['can']['declarative'], False)
 

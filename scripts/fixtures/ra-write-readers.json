@@ -1,36 +1,4 @@
 {
-  "krateo-agents/agent-detail": {
-    "readers": [
-      "Button/krateo-agents/agent-detail-ask-agentiko",
-      "Button/krateo-agents/agent-detail-copy-request",
-      "Button/krateo-agents/agent-detail-delete",
-      "Button/krateo-agents/agent-detail-duplicate",
-      "Button/krateo-agents/agent-detail-edit",
-      "Card/krateo-agents/card-agent-detail-delegates",
-      "Card/krateo-agents/card-agent-detail-deployment",
-      "Card/krateo-agents/card-agent-detail-prompt",
-      "Card/krateo-agents/card-agent-detail-registration",
-      "Card/krateo-agents/card-agent-detail-skills",
-      "Card/krateo-agents/card-agent-detail-tools",
-      "Descriptions/krateo-agents/descriptions-agent-detail-deployment",
-      "Descriptions/krateo-agents/descriptions-agent-detail-identity",
-      "Descriptions/krateo-agents/descriptions-agent-detail-memory",
-      "Descriptions/krateo-agents/descriptions-agent-detail-model",
-      "Flex/krateo-agents/agent-detail-actions",
-      "Flex/krateo-agents/page-agent-detail",
-      "Markdown/krateo-agents/agent-detail-prompt",
-      "Markdown/krateo-agents/agent-detail-registration-technical-body",
-      "PageHeader/krateo-agents/agent-detail-page-header",
-      "Paragraph/krateo-agents/agent-detail-empty",
-      "Steps/krateo-agents/agent-detail-journey",
-      "Table/krateo-agents/agent-detail-delegates",
-      "Table/krateo-agents/agent-detail-env",
-      "Table/krateo-agents/agent-detail-skills",
-      "Table/krateo-agents/agent-detail-tools",
-      "YamlViewer/krateo-agents/agent-detail-manifest"
-    ],
-    "reason": "Released access-review stage(s) (SelfSubjectAccessReview POST) that make this RESTAction uncacheable: not stored, not pushed, so the widgets that read it are not refreshed in place. Not yet converted to `access` stages (snowplow 1.12.92); remove this entry when it is."
-  },
   "krateo-blueprint-onboarding/blueprint-onboard-render": {
     "readers": [
       "Alert/krateo-blueprint-onboarding/blueprint-onboard-failed",
@@ -62,33 +30,6 @@
       "Table/krateo-blueprints/blueprint-impact-table"
     ],
     "reason": "Its content IS the result of a POST: the `impact` stage posts the definition to the render service's /diff and the card shows the diff it answers. An access stage cannot express it."
-  },
-  "krateo-clusters/cluster-detail": {
-    "readers": [
-      "Alert/krateo-clusters/cluster-detail-authn-alert",
-      "Alert/krateo-clusters/cluster-detail-chart-alert",
-      "Alert/krateo-clusters/cluster-detail-diagnosis",
-      "Alert/krateo-clusters/cluster-detail-retiring-alert",
-      "Alert/krateo-clusters/cluster-detail-seed-alert",
-      "Button/krateo-clusters/cluster-detail-ask-agentiko",
-      "Button/krateo-clusters/cluster-detail-compositions-open",
-      "Button/krateo-clusters/cluster-detail-diagnosis-ask",
-      "Button/krateo-clusters/cluster-detail-diagnosis-recheck",
-      "Card/krateo-clusters/card-cluster-detail-compositions",
-      "Descriptions/krateo-clusters/descriptions-cluster-detail-overview",
-      "Dropdown/krateo-clusters/cluster-detail-more",
-      "Flex/krateo-clusters/cluster-detail-actions",
-      "Flex/krateo-clusters/page-cluster-detail",
-      "Form/krateo-clusters/cluster-detail-edit-form",
-      "Form/krateo-clusters/cluster-detail-retire-form",
-      "Listy/krateo-clusters/cluster-detail-blueprints",
-      "Listy/krateo-clusters/cluster-detail-prereqs",
-      "Markdown/krateo-clusters/cluster-detail-compositions-caption",
-      "PageHeader/krateo-clusters/cluster-detail-page-header",
-      "Result/krateo-clusters/cluster-detail-missing",
-      "Table/krateo-clusters/cluster-detail-compositions"
-    ],
-    "reason": "Released access-review stage(s) (SelfSubjectAccessReview POST) that make this RESTAction uncacheable: not stored, not pushed, so the widgets that read it are not refreshed in place. Not yet converted to `access` stages (snowplow 1.12.92); remove this entry when it is."
   },
   "krateo-settings/access-preview": {
     "readers": [

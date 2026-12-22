@@ -187,6 +187,17 @@ def resolve(chart, responses, extras):
             elements = elements if isinstance(elements, list) else []
         collected = []
         for el in elements:
+            if 'access' in step:
+                # An `access` stage (snowplow #1730): the caller's own RBAC, no request; one `{verb, group, resource, namespace, name, allowed}` per element.
+                # `responses[name]` is Raw (the answer: status.allowed), an Err (the stage failed: an error entry, no result) or absent (no answer).
+                blk = {k: (tbi.jq(expr(v), el) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
+                dialled.append((name, 'access:%s:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('namespace'), blk.get('name', ''))))
+                raw = responses.get(name)
+                if isinstance(raw, Err):
+                    data.setdefault(key, []).append(raw.value)
+                elif isinstance(raw, Raw):
+                    collected.append([dict({k: blk.get(k, '') for k in ('verb', 'group', 'resource', 'namespace', 'name')}, allowed=raw.value['status']['allowed'] is True)])
+                continue
             path = tbi.jq(expr(step['path']), el) if expr(step['path']) else step['path']
             if it:
                 dialled.append((name, path))

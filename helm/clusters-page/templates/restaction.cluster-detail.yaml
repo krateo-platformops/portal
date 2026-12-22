@@ -171,38 +171,47 @@ spec:
               apiStatus: ($api.status // ""),
               apiReason: ($api.reason // ""),
               placement: (.status.placement // null) } ]
-    {{/* The caller's own access to this target, one probe per control, the request the control makes.
-         A control is left out only on an explicit NO (evaluated and not allowed); a probe that could
-         not be evaluated keeps it, and the apiserver still refuses a write the caller may not make.
-         Same probe shape as blueprint-detail's mayDelete and mayPatch. */}}
+    {{/* The caller's own access to this target, one question per control, the request the control makes: the caller's own RBAC (an `access` stage, snowplow 1.12.92: no POST, so this RESTAction is stored and pushed). It answers from RBAC only: another authorizer (a cloud's IAM) can allow where RBAC says no, and the control is then drawn disabled; the apiserver still decides every write. A stage with no answer is "not known": the control stays enabled.
+         A control is left out only on an explicit NO; the apiserver still refuses a write the caller may not make. */}}
+    {{/* May the caller READ clusters in this namespace? The `targets` read keeps a row only where the caller may list kubernetestargets (the userAccessFilter), so an
+         empty answer is a retired cluster AND a person who may not see it. This asks what that read asks, `list` in the route's namespace (an `access` stage, snowplow
+         1.12.92: RBAC only, no POST): allowed and no row is "no such cluster"; refused is a refusal, given by RBAC before anything is looked up, so it says nothing about
+         whether the cluster exists; no answer (the stage failed) keeps the sentence that is true either way. */}}
+    - name: mayList
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "") ]'
+      continueOnError: true
+      errorKey: mayListError
+      access:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespace: ${ .namespace }
     - name: mayPatch
       dependsOn:
         name: ""
         iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayPatchError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "patch", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayPatch.status.allowed == true), evaluated: ((.mayPatch.status // null) != null)}
+      access:
+        verb: patch
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: mayDelete
       dependsOn:
         name: ""
         iterator: '[ { namespace: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")), name: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.namespace != "" and .name != "") ]'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayDeleteError
-      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "core.krateo.io", resource: "kubernetestargets", verb: "delete", namespace: .namespace, name: .name}}} | tojson }'
-      filter: >
-        {allowed: (.mayDelete.status.allowed == true), evaluated: ((.mayDelete.status // null) != null)}
+      access:
+        verb: delete
+        group: core.krateo.io
+        resource: kubernetestargets
+        namespace: ${ .namespace }
+        name: ${ .name }
   {{/* A literal `|` block: the program carries `#` comments, which a folded block would join into one
        line and so comment out the rest. */}}
   filter: |
@@ -214,14 +223,15 @@ spec:
     def lst: if type == "array" then . else [] end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errText($e): $e | errCause;
     # "a, b, +2": the first two names and how many more.
     def sample: if length == 0 then "" else ((.[0:2] | join(", ")) + (if length > 2 then ", +" + ((length - 2) | tostring) else "" end)) end;
     # The Kubernetes floor for a remote target (targetFloor, belowFloor) is stated once, in portal.targetHealthDefs. An unparseable version is not "below".
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
-    # A hidden control is left out only on an explicit no: evaluated, and not allowed.
-    def shown($p): ($p // {}) | (if type == "array" then (.[0] // {}) else . end) | (((.evaluated == true) and (.allowed != true)) | not);
+    # A hidden control is left out only on an explicit no: the stage answered, and the answer is not allowed.
+    def shown($p): (accessVerdict($p) == false) | not;
     def esc: gsub("\\."; "\\.");
     ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n
     | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns
@@ -496,6 +506,8 @@ spec:
         # cluster the caller may not list, which is undecidable from here.
         missing: (if $found then { status: "info", title: "", subTitle: "" }
                   elif $tErr != "" then { status: "error", titleKey: "app.clusters.missing.read-failed-title", subTitleKey: "app.clusters.missing.read-failed", subTitleParams: { error: $tErr }, title: "The cluster could not be read.", subTitle: ("The request to read clusters failed (" + $tErr + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
+                  elif accessVerdict(.mayList) == false then { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.refused", subTitleParams: { namespace: $ns }, title: "No such cluster", subTitle: ("You can’t read clusters in " + $ns + " with your access.") }
+                  elif accessVerdict(.mayList) == true then { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.gone", subTitleParams: { name: $n, namespace: $ns }, title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + ". It may have been retired.") }
                   else { status: "info", titleKey: "app.clusters.missing.title", subTitleKey: "app.clusters.missing.not-found", subTitleParams: { name: $n, namespace: $ns }, title: "No such cluster", subTitle: ("There is no cluster named " + $n + " in " + $ns + " that you may see. It may have been retired, or your role may not list clusters in that namespace.") } end),
         secretRef: $sref,
         secretNamespace: $sns,
