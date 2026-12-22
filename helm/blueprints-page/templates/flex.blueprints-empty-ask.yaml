@@ -1,0 +1,23 @@
+{{/* Centres the empty state's one action for anyone who may not install: Ask Agentiko (canvas A1b "Tenant"), where an administrator can be asked to offer a blueprint. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-empty-ask-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - buttons
+    justify: center
+    items:
+      - resourceRefId: blueprints-empty-ask
+  resourcesRefs:
+    items:
+      - id: blueprints-empty-ask
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprints-empty-ask
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

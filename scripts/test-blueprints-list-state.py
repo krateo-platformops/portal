@@ -130,10 +130,20 @@ def main():
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]
     check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
     check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-action'])
-    check('empty for anyone else: the sentence only', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
-    check('refused: the sentence, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state'])
+    check('empty for anyone else: the sentence and Ask Agentiko', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-ask-row'])
+    check('refused: the sentence and Reload, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state', 'blueprints-refused-action'])
     check('every mounted id is declared', all(i in [r['id'] for r in page['spec']['resourcesRefs']['items']] for s in (state(['a']), state([]), state([], [{'code': 403}])) for i in items(s)), True)
 
+    flexes = lambda n: [i['resourceRefId'] for i in docs[('Flex', n)]['spec']['widgetData']['items']]
+    check('the admin empty state offers the Marketplace and the Blueprint Builder', flexes('blueprints-empty-action'), ['blueprints-empty-marketplace', 'blueprints-empty-builder'])
+    builder = docs[('Button', 'blueprints-empty-builder')]['spec']['widgetData']
+    check('the Builder button: label, key, route, and the Marketplace stays the one primary', (builder['label'], builder['labelKey'], builder['actions']['navigate'][0]['path'], builder['type']),
+          ('Open the Blueprint Builder', 'app.blueprints.empty.open-builder', '/blueprint-builder', 'default'))
+    ask = docs[('Button', 'blueprints-empty-ask')]['spec']['widgetData']
+    check('the tenant empty state: the one Agentiko entry', (flexes('blueprints-empty-ask-row'), ask['intent'], ask['labelKey']), (['blueprints-empty-ask'], 'agentiko', 'app.blueprints.header.ask-agentiko'))
+    reload_ = docs[('Button', 'blueprints-refused-reload')]['spec']
+    check('Reload re-reads the list state (a GET) and says so by key', (flexes('blueprints-refused-action'), reload_['widgetData']['labelKey'], reload_['widgetData']['actions']['rest'][0]['resourceRefId'], reload_['resourcesRefs']['items'][0]['name'], reload_['resourcesRefs']['items'][0]['verb']),
+          (['blueprints-refused-reload'], 'app.blueprints.refused.reload', 'read', 'blueprints-list-state', 'GET'))
     empty = docs[('Result', 'blueprints-empty-state')]
     check('empty: admin and others read different sentences', (jq(expr(empty, 'subTitleKey'), state([])), jq(expr(empty, 'subTitleKey'), state([], may=DENY))),
           ('app.blueprints.empty.subtitle-admin', 'app.blueprints.empty.subtitle-user'))

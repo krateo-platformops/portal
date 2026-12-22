@@ -441,11 +441,20 @@
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
     },
+    "Button/blueprints-empty-ask": {
+      "label": "app.blueprints.header.ask-agentiko"
+    },
+    "Button/blueprints-empty-builder": {
+      "label": "app.blueprints.empty.open-builder"
+    },
     "Button/blueprints-empty-marketplace": {
       "label": "app.blueprints.empty.browse"
     },
     "Button/blueprints-onboard-review": {
       "label": "app.blueprints.onboard.review"
+    },
+    "Button/blueprints-refused-reload": {
+      "label": "app.blueprints.refused.reload"
     },
     "Card/card-blueprint-detail-about": {
       "title": "app.blueprints.detail.about-title"

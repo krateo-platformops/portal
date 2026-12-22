@@ -1,4 +1,4 @@
-{{/* Centres the empty state's one action under its sentence (BP-1): a lone Button in the page Flex sits at the left edge. */}}
+{{/* Centres the empty state's actions under its sentence (BP-1): the Marketplace, where a blueprint is installed from, and the Blueprint Builder, where one is made (canvas A1b). Drawn only for someone who may install. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,11 +13,18 @@ spec:
     justify: center
     items:
       - resourceRefId: blueprints-empty-marketplace
+      - resourceRefId: blueprints-empty-builder
   resourcesRefs:
     items:
       - id: blueprints-empty-marketplace
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprints-empty-marketplace
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: blueprints-empty-builder
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprints-empty-builder
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET
