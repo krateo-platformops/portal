@@ -287,6 +287,9 @@
         "Button/obs-state-retry-traces": {
           "label": "app.observability.state.retry"
         },
+        "Button/obs-traces-clear-all": {
+          "label": "app.shared.filters.clear-all"
+        },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.review-health"
         },
@@ -1029,6 +1032,9 @@
         },
         "Button/obs-state-retry-traces": {
           "label": "app.observability.state.retry"
+        },
+        "Button/obs-traces-clear-all": {
+          "label": "app.shared.filters.clear-all"
         },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.review-health"
