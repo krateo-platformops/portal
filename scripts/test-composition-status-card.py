@@ -94,8 +94,6 @@ def main():
     vkey = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'textKey')
     vparams = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'textParams')
     problems = program(docs, 'Listy', 'list-composition-detail-problems', 'dataSource')
-    rail = program(docs, 'Listy', 'list-composition-detail-rail', 'dataSource')
-    rail_map = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'list-composition-detail-rail')['spec']['widgetData']['itemTemplate']['bar']['color']['map']
     bad = 0
 
     def check(what, got, want):
@@ -112,6 +110,10 @@ def main():
         return run(vkey, data), {n: params[n] for n in names}
 
     check('verdict healthy', verdict(HEALTHY, 'total', 'lead'), (K + 'converged', {'total': 3, 'lead': 'none'}))
+    # One resource reads in the singular: "all 1 resources match" was the plural message with a 1 in it. Its own key; two or more keep the old one.
+    ONE = dict(HEALTHY, total=1, healthyCount=1, resources=HEALTHY['resources'][:1])
+    check('verdict healthy, one resource: its own singular key', (run(vkey, ONE), run(vkey, HEALTHY)), (K + 'converged-one', K + 'converged'))
+    check('verdict paused, one resource: the singular too, with the lead', verdict(dict(ONE, composition=PAUSED_OK['composition']), 'total', 'lead'), (K + 'converged-one', {'total': 1, 'lead': 'paused'}))
     check('verdict broken', verdict(BROKEN, 'bad', 'total'), (K + 'attention', {'bad': 2, 'total': 9}))
     check('verdict converging', verdict(CONVERGING, 'healthy', 'total'), (K + 'moving-rest', {'healthy': 2, 'total': 4}))
     check('verdict empty', verdict(EMPTY, 'lead'), (K + 'none', {'lead': 'none'}))
@@ -190,11 +192,6 @@ def main():
     check('failedFields malformed (a string, non-string elements): nothing shown', (shown(with_fields(failedFields='url')), shown(with_fields(failedFields=[1, None, '']))), (False, False))
     remote_ff = dict(with_fields(failedFields=['access.url']), cluster={'name': 'remote-a', 'hub': False})
     check('failedFields on a remote composition: shown too', shown(remote_ff), True)
-    gauge = lambda d: (lambda r: (r['railState'], rail_map.get(r['railState'])))(run(rail, d)[0])
-    check('gauge paused: gray, not the amber of progress', gauge(PAUSED_MISSING), ('paused', 'gray'))
-    check('gauge unknown health: gray', gauge(UNKNOWN), ('unknown', 'gray'))
-    check('gauge missing, not paused: a failure', gauge(MISSING), ('failed', 'red'))
-    check('gauge converging: unchanged', gauge(CONVERGING), ('pending', 'orange'))
     got = run(problems, BROKEN)
     check('problems broken: failed first, then drifted, nothing healthy', [(p['kind'], p['name'], p['state']) for p in got],
           [('Deployment', 'api', 'failed'), ('ConfigMap', 'env', 'drift')])
@@ -219,7 +216,8 @@ def main():
     check('card, creating: the rollout block leads', ids(items, dict(base, rollout={'phase': 'converging'}))[0], 'rollout')
     check('card, creating: the match rail steps aside too (the resources bar says it), the problems stay', ('list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'converging'})), 'list-composition-detail-problems' in ids(items, dict(base, rollout={'phase': 'converging'}))), (False, True))
     check('card, ready: the rollout block (headline, evidence, bar, stages) leads and the rail steps aside, the problems stay', (ids(items, dict(base, rollout={'phase': 'ready'}))[0], 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'ready'})), 'list-composition-detail-problems' in ids(items, dict(base, rollout={'phase': 'ready'}))), ('rollout', False, True))
-    check('card, paused: the rail stays', 'list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': 'paused'})), True)
+    # R7: no separate progress bar above the steps, in ANY phase (a paused composition drew the match rail, "100% match"): the verdict line says it once.
+    check('card: no match rail in any phase (R7)', [('list-composition-detail-rail' in ids(items, dict(base, rollout={'phase': ph}))) for ph in ('paused', 'converging', 'ready', 'failed', 'submitted', '')], [False] * 6)
     check('card, creating: the verdict line steps aside', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'converging'})), False)
     check('card, ready: the rollout block, the verdict line steps aside', ('rollout' in ids(items, dict(base, rollout={'phase': 'ready'})), 'status-verdict' in ids(items, dict(base, rollout={'phase': 'ready'}))), (True, False))
     check('card, paused: the verdict line stays (it carries since when)', 'status-verdict' in ids(items, dict(base, rollout={'phase': 'paused'})), True)
