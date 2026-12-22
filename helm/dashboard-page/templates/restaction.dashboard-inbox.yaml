@@ -338,7 +338,10 @@ spec:
     | ($projects | split(",") | map(select(. != ""))) as $projSel
     | def inScope: ($projSel | length) == 0 or (.ns as $n | any($projSel[]; . == $n));
     # ── incidents ──────────────────────────────────────────────────────────────────────────────
-      ([ (.incidents // [])[] | select(.state == "Open") ]) as $openInc
+    # With ?projects= the inbox counts the incidents and the alerts of those namespaces only, as it counts their
+    # compositions: the figure, the cards, the chips and "By source" all come from these rows (inScope, above).
+    # No selection is every namespace the caller may read; a selection with none of either reads 0.
+      ([ (.incidents // [])[] | select(type == "object") | select(inScope) | select(.state == "Open") ]) as $openInc
     | ($openInc | group_by([(.ns // ""), .alert]) | map({alert: .[0].alert, count: length}) | sort_by(-.count, .alert)) as $byAlert
     | { open: ($openInc | length),
         alerts: ($byAlert | length),
@@ -346,7 +349,7 @@ spec:
         topAlertCount: (($byAlert[0].count) // 0),
         oldestOpenedAt: ([ $openInc[] | .at | select(. != "") ] | min // "") } as $inc
     # ── alerts ─────────────────────────────────────────────────────────────────────────────────
-    | ((.alerts // []) | map(select(type == "object"))) as $alertRows
+    | ((.alerts // []) | map(select(type == "object") | select(inScope))) as $alertRows
     | ([ $alertRows[] | select(.state == "ALERT") ]) as $firingRows
     | { total: ($alertRows | length),
         firing: ($firingRows | length),
