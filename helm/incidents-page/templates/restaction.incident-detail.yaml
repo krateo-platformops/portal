@@ -141,6 +141,7 @@ spec:
   filter: |
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
     {{- include "portal.compositionLinkDefs" . | nindent 4 }}
+    {{ include "portal.alertWords" . }}
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
     # An absolute time, never one relative to now: the page is cached until the incident changes, and
@@ -540,8 +541,10 @@ spec:
         alertTextKey: (if $alert == null and $alertName != "" then "app.incidents.detail.alert-gone" else "app.incidents.detail.alert-label" end),
         alertTextLabel: (if $alert == null and $alertName != "" then ("The alert " + (if $alertDisplay != "" then $alertDisplay else $alertName end) + " no longer exists") else ("Alert: " + (if $alertDisplay != "" then $alertDisplay else $alertName end)) end),
         alertTextParams: { name: (if $alertDisplay != "" then $alertDisplay else $alertName end) },
-        alertStateLabel: (if $alert == null then "" else ($alert.status.state // "PENDING") end),
-        alertStateColor: (if $alert == null then "gray" else ({ OK: "green", ALERT: "red", PENDING: "orange" }[$alert.status.state // "PENDING"] // "gray") end),
+        # The alert's state in the words of the Alerts page (portal.alertWords, the one definition both share): "Firing", never the raw "ALERT".
+        alertStateLabel: (if $alert == null then "" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).label end),
+        alertStateWord: (if $alert == null then "" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).key end),
+        alertStateColor: (if $alert == null then "gray" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).color end),
         alertOkFor: (if $alert != null and ($alert.status.state // "") == "OK" and ($alert.status.okSince // "") != "" then ("since " + ($alert.status.okSince | mom)) else "" end),
         alertOkKey: "app.incidents.detail.alert-ok-since",
         alertOkParams: { when: (($alert.status.okSince // "") | mom) },

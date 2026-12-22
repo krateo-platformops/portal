@@ -31,6 +31,11 @@
       "app.incidents.state.verifying"
     ],
     "RESTAction/incident-detail": [
+      "app.alerts.detail.tag-paused",
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending",
       "app.incidents.detail.alert-gone",
       "app.incidents.detail.alert-label",
       "app.incidents.detail.alert-ok-since",
@@ -398,7 +403,19 @@
     },
     "Tabs/incident-why-tabs": {
       "items[0].label": "app.incidents.detail.reasoning-trace"
+    },
+    "Tag/incident-alert-state": {
+      "label": [
+        "app.alerts.detail.tag-paused",
+        "app.alerts.state.firing",
+        "app.alerts.state.not-evaluated",
+        "app.alerts.state.ok",
+        "app.alerts.state.pending"
+      ]
     }
   },
-  "keyPrefix": "app.incidents."
+  "keyPrefix": "app.incidents.",
+  "sharedPrefixes": [
+    "app.alerts."
+  ]
 }

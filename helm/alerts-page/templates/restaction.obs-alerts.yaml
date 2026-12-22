@@ -123,6 +123,7 @@ spec:
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
+    {{ include "portal.alertWords" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
     # status.stateSince (alert-provider 0.2.83; RFC 3339): when .status.state last CHANGED, never moved
@@ -144,8 +145,8 @@ spec:
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
     . as $in
     # Triage order: the order of the chips, the donut, the figures and the cards.
-    | [ "alert", "not-evaluated", "pending", "ok" ] as $keys
-    | { alert: "Firing", "not-evaluated": "Not evaluated", pending: "Pending", ok: "OK" } as $stateNames
+    | [ "alert", "not-evaluated", "pending", "ok", "paused" ] as $keys
+    | { alert: "Firing", "not-evaluated": "Not evaluated", pending: "Pending", ok: "OK", paused: "Paused" } as $stateNames
     # The default state is the view's: `alert` on the Summary, `all` on the Full list (?view=table shows
     # everything unless a state was picked). A route leaves its view's default out of the URL.
     | ((($in.view // "") | tostring) == "table") as $tableView
@@ -202,10 +203,12 @@ spec:
         openIncidents: (if $incidentsFailed then null else ($openBy[(.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")] // 0) end),
         opens: ([ (.status.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {}),
         suppressedBy: (.status.suppressedBy // {})
-      } | .stateKey = (if .evaluated then (.state | ascii_downcase) else "not-evaluated" end)
-        | .stateLabel = (($stateNames[.stateKey] // .state) + (if .paused then " · paused" else "" end))
-        # The card's colour: the state's, gray while paused.
-        | .tone = (if .paused then "paused" else .stateKey end)
+      # The state's words come from the one definition every page shares (portal.alertWords): Paused is a state of its own, not a suffix on the one the alert was in.
+      } | alertWords(.state; .evaluated; .paused) as $words
+        | .stateKey = $words.key
+        | .stateLabel = $words.label
+        # The card's colour: the state's (gray for Paused).
+        | .tone = .stateKey
         | .opensNone = (.opens.status == "False")
         # The reason in a word: an aggregated Alert is a metric or a value read from rows.
         | .opensWhy = (if .opens.status == "False" then opensWhy(.opens; .type; .suppressedBy) else "" end)
@@ -223,7 +226,7 @@ spec:
                     else "" end) as $s
                    | $s)
         # The card's words as catalog messages (the literal is the English fallback beside each): the state, the footer, the mark's tooltip.
-        | .tag = .stateLabel | .tagKey = "app.alerts.cards.state" | .tagParams = { state: (.stateKey | gsub("-"; "_")), paused: (.paused | tostring) }
+        | .tag = .stateLabel | (if .paused then (.tagKey = "app.alerts.detail.tag-paused" | .tagParams = {}) else (.tagKey = "app.alerts.cards.state" | .tagParams = { state: (.stateKey | gsub("-"; "_")), paused: "false" }) end)
         | .detail = .foot | .detailKey = "app.alerts.cards.foot"
         | .detailParams = { since_kind: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "alert" else "unknown" end)
                                          elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "ok" else "none" end),
@@ -321,7 +324,7 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: (([ { key: "all", label: "All", labelKey: "app.alerts.state.all" }, ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing-plural", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }) ]
+        chips: (([ { key: "all", label: "All", labelKey: "app.alerts.state.all" }, ($keys[] | select(. != "paused" or $counts.paused > 0 or $sel == "paused") | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing-plural", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok", paused: "app.alerts.detail.tag-paused" }[.]) }) ]
                  | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", labelKey: "app.alerts.stats.title-open-incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),

@@ -123,7 +123,7 @@ def main():
     # an ICU select key is an identifier: a hyphen makes the whole message unparseable and the literal shows (found in the Italian shots)
     if any('-' in str(v) for r in out['rows'] for v in r['tagParams'].values()):
         f.append('a tag param holds a hyphen: it is a select key')
-    if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or r3['tagParams'] != {'state': 'pending', 'paused': 'true'}:
+    if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or (r3['tagKey'], r3['tagParams']) != ('app.alerts.detail.tag-paused', {}):
         f.append(f'card state: {r1["tagParams"]}, {r3["tagParams"]}')
     if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != 'none' or r1['detailParams']['sep'] != 'no':
         f.append(f'card footer: {r1["detailParams"]}')

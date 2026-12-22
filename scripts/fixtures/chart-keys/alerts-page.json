@@ -9,6 +9,14 @@
     "Paragraph/alerts-empty text"
   ],
   "emitted": {
+    "Listy/alerts-cards dataSource": [
+      "app.alerts.cards.signal-in",
+      "app.alerts.signal.log-value",
+      "app.alerts.signal.logs",
+      "app.alerts.signal.metric",
+      "app.alerts.signal.trace-value",
+      "app.alerts.signal.traces"
+    ],
     "PageHeader/alert-detail-page-header tags": [
       "app.alerts.detail.tag-paused",
       "app.alerts.state.firing",
@@ -102,12 +110,14 @@
       "app.alerts.cards.unresolved",
       "app.alerts.detail.every",
       "app.alerts.detail.fires-when",
+      "app.alerts.detail.tag-paused",
       "app.alerts.empty.read-denied",
       "app.alerts.empty.read-failed",
       "app.alerts.incidents.no",
       "app.alerts.incidents.no-until",
       "app.alerts.incidents.yes",
       "app.alerts.state.all",
+      "app.alerts.state.firing",
       "app.alerts.state.firing-plural",
       "app.alerts.state.not-evaluated",
       "app.alerts.state.ok",
@@ -123,6 +133,13 @@
       "app.alerts.stats.title-open-incidents",
       "app.alerts.stats.title-pending"
     ],
+    "Table/obs-alerts dataSource": [
+      "app.alerts.detail.tag-paused",
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending"
+    ],
     "Tabs/alert-detail-tabs items": [
       "app.alerts.detail.tab-incidents",
       "app.alerts.detail.tab-incidents-open",
@@ -135,6 +152,14 @@
   "fields": {
     "Alert/alert-detail-analysis-warning": {
       "title": []
+    },
+    "Alert/alert-detail-no-incident-ask": {
+      "description": "app.alerts.detail.no-incident-ask-admin",
+      "title": "app.alerts.detail.no-incident-title"
+    },
+    "Alert/alert-detail-no-incident-logs": {
+      "description": "app.alerts.detail.no-incident-check-logs",
+      "title": "app.alerts.detail.no-incident-title"
     },
     "Alert/alert-detail-signal-note": {
       "description": [],

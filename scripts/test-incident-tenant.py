@@ -262,7 +262,29 @@ def check_analysis_notice_per_reason(chart):
            (out['noAnalysisTitleKind'], out['noAnalysisText'], 'incident-no-analysis-other' in page, 'incident-no-analysis' in page), ('other', 'the condition says this', True, False))
     return f
 
-CHECKS = [check_actions_follow_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason]
+def check_alert_pill_words(chart):
+    """The pill beside the alert on an incident says the Alerts page's words, from the one definition both include
+    (portal.alertWords): Firing, never the raw ALERT; Pending, OK, Not evaluated and Paused likewise, with their keys and colours."""
+    f = []
+    def pill(state, hyperdx=True, paused=False):
+        a = alert()
+        a['status'] = {'state': state}
+        if hyperdx:
+            a['status']['hyperdxAlertId'] = 'hdx-1'
+        if paused:
+            a['metadata']['annotations'] = {'krateo.io/paused': 'true'}
+        out, _ = resolve(chart, incident(), a, label=f'pill {state}')
+        tag = tbi.resolved_widget(chart, 'Tag', 'incident-alert-state', out, {'name': 'ten-1', 'namespace': TENANT}, 'pill')['spec']['widgetData']
+        return out['alertStateLabel'], out['alertStateWord'], tag['labelKey'], tag['color']
+    expect(f, 'firing', pill('ALERT'), ('Firing', 'alert', 'app.alerts.state.firing', 'red'))
+    expect(f, 'pending', pill('PENDING'), ('Pending', 'pending', 'app.alerts.state.pending', 'orange'))
+    expect(f, 'ok', pill('OK'), ('OK', 'ok', 'app.alerts.state.ok', 'green'))
+    expect(f, 'no HyperDX alert behind it: not evaluated, whatever it last said', pill('OK', hyperdx=False), ('Not evaluated', 'not-evaluated', 'app.alerts.state.not-evaluated', 'gray'))
+    expect(f, 'paused: a state of its own', pill('ALERT', paused=True), ('Paused', 'paused', 'app.alerts.detail.tag-paused', 'gray'))
+    return f
+
+
+CHECKS = [check_actions_follow_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words]
 
 
 def main():

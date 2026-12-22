@@ -1,7 +1,7 @@
 {{/* The alert page's warnings (audit ALD-1), each an amber Alert above the Details card, shown only */}}
 {{/* while it holds (alert-detail's sections): what the page would otherwise hide. */}}
-{{/*   run       whether the alert runs at all: "Not running" (HyperDX has not accepted it) or */}}
-{{/*             "Firing, but no incident has opened"; */}}
+{{/*   run       whether the alert runs at all: "Not running" (HyperDX has not accepted it); */}}
+{{/*   no-incident  "Firing, but no incident has opened", in the words that fit what the caller may read: check the provider's logs, or ask an administrator; */}}
 {{/*   analysis  whether its latest incident's analysis failed or produced no result. */}}
 {{/* An incident no model analyses is information, not a warning: the Details card says it. */}}
 kind: Alert
@@ -89,5 +89,43 @@ spec:
   widgetDataTemplate:
     - forPath: actions
       expression: '${ { navigate: [ { id: "open-incident", type: "navigate", path: (if (.analysisRoute // "") != "" then .analysisRoute else "/incidents" end) } ] } }'
+  resourcesRefs:
+    items: []
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-no-incident-logs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    title: Firing, but no incident has opened
+    titleKey: app.alerts.detail.no-incident-title
+    type: warning
+    showIcon: true
+    description: One normally opens within a minute; if none does, check the alert-provider's logs.
+    descriptionKey: app.alerts.detail.no-incident-check-logs
+  resourcesRefs:
+    items: []
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-detail-no-incident-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    title: Firing, but no incident has opened
+    titleKey: app.alerts.detail.no-incident-title
+    type: warning
+    showIcon: true
+    description: One normally opens within a minute; if none does, ask an administrator.
+    descriptionKey: app.alerts.detail.no-incident-ask-admin
   resourcesRefs:
     items: []

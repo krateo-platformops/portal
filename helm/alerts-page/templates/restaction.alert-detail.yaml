@@ -222,9 +222,9 @@ spec:
     # Whether the alert runs at all (not accepted by HyperDX, or firing with no incident) ...
     | (if $haid == "" then { title: "Not running", text: ("HyperDX hasn't accepted this alert, so nothing checks it."
                                                           + (if $creator and ($st.error // "") != "" then " The Manifest tab shows the error." else "" end)) }
-       elif $state == "ALERT" and ($paused | not) and $opensIncidents and ($open | length) == 0
-       then { title: "Firing, but no incident has opened", text: "One normally opens within a minute; if none does, check the alert-provider's logs." }
        else null end) as $runWarning
+    # ... and whether it fires with no incident opened: what to do next depends on what the caller may read (the provider's logs are a platform administrator's, so a tenant is told to ask one), each its own widget with its own words by key.
+    | (if $haid != "" and $state == "ALERT" and ($paused | not) and $opensIncidents and ($open | length) == 0 then (if $creator then "logs" else "ask" end) else "" end) as $noIncident
     # ... and whether its latest incident's analysis went wrong.
     | (if $rep == null or $repNoAnalysis or ($rep.state // "") == "Analyzing" or $repProduced then null
        elif $repFailed then { title: "The latest analysis failed", titleKey: "app.alerts.detail.analysis-failed", route: $rep.route }
@@ -352,6 +352,7 @@ spec:
         consoleNone: (if ($creator | not) then "" elif $console == "" then "url" elif ($haid == "" and $hdid == "") then "id" else "" end),
         sections: {
           runWarning: ($runWarning != null),
+          noIncident: $noIncident,
           analysisWarning: ($analysisWarning != null),
           incident: ($rep != null),
           # The 24-hour signal card only while a chart can be drawn for this alert (its note is for a failed read); the Console card only
