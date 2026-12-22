@@ -155,9 +155,9 @@ def main():
         data = dict({'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating'}], 'workloadHealthy': None, 'rollout': {'phase': phase, 'stages': [{'key': 'installed', 'state': 'done' if installed_done else 'pending'}]}}, **kw)
         return [r for r in jq(conds, data) if r['type'] == 'Workload']
     nothing = wrow('failed')
-    check('a composition that is not ready and has no workload verdict says Workload is not evaluated, and that nothing is running yet', [(r['title'], r['titleKey'], r['desc'], r['descKey'], r['tone']) for r in nothing],
+    check('a composition that is not ready and has no workload verdict says Workload is not evaluated, and that nothing is running yet', [(r['title'], r['titleKey'], r['description'], r['descKey'], r['tone']) for r in nothing],
           [('Workload · not evaluated', 'app.compositions.conditions.workload-not-evaluated', 'nothing is running yet', 'app.compositions.conditions.workload-nothing-running', 'unknown')])
-    check('the same after the install finished: not evaluated, without claiming nothing runs', [(r['titleKey'], r['desc'], 'descKey' in r) for r in wrow('converging', installed_done=True)], [('app.compositions.conditions.workload-not-evaluated', '', False)])
+    check('the same after the install finished: not evaluated, without claiming nothing runs', [(r['titleKey'], r['description'], 'descriptionKey' in r) for r in wrow('converging', installed_done=True)], [('app.compositions.conditions.workload-not-evaluated', '', False)])
     check('CONTROL: a ready composition, a reported verdict, or a Workload condition already there adds no such row', (wrow('ready'), [r['title'] for r in wrow('failed', workloadHealthy=True)], [r['status'] for r in wrow('failed', workloadHealthy=False, conditions=[{'type': 'Workload', 'status': 'False', 'reason': 'x'}])]), ([], ['Workload · Healthy'], ['False']))
     print(f'composition detail notes: {len(bad)} failure(s)')
     return 1 if bad else 0
