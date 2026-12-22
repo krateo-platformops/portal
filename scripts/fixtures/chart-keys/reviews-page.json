@@ -1,4 +1,7 @@
 {
+  "dataKeys": [
+    "Paragraph/reviews-more text"
+  ],
   "emitted": {
     "Listy/reviews-today-toggle dataSource": [
       "app.reviews.filters.new-today"
@@ -13,6 +16,7 @@
       "app.reviews.filters.chip-kind",
       "app.reviews.filters.chip-repo",
       "app.reviews.filters.chip-today",
+      "app.reviews.more.sentence",
       "app.reviews.proposal-kind.alert",
       "app.reviews.proposal-kind.documentation",
       "app.reviews.proposal-kind.policy",
@@ -351,6 +355,9 @@
     "Paragraph/review-run-sources-empty": {
       "text": "app.reviews.run-sources.empty"
     },
+    "Paragraph/reviews-more": {
+      "text": []
+    },
     "Paragraph/reviews-range-label": {
       "text": "app.reviews.range.label"
     },
@@ -425,8 +432,5 @@
   "keyPrefix": "app.reviews.",
   "sharedPrefixes": [
     "app.shared."
-  ],
-  "dataKeys": [
-    "Paragraph/reviews-more text"
   ]
 }
