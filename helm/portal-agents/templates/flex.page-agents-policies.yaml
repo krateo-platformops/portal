@@ -46,17 +46,31 @@ metadata:
     "krateo.io/nav-path": "/agents/policies"
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: agents-assistant-state
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
     - flexes
+    - alerts
     vertical: true
     gap: middle
     items:
     - resourceRefId: agents-policies-page-header
     - resourceRefId: agents-policies-groups
+  {{/* Policies and routes are the gateway's kinds: a platform without it says so in one sentence in place of empty groups (agents-not-installed-policies names the part). */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.gatewayMissing // false) then [ { resourceRefId: "agents-policies-page-header" }, { resourceRefId: "agents-not-installed-policies" } ] else [ { resourceRefId: "agents-policies-page-header" }, { resourceRefId: "agents-policies-groups" } ] end }'
   resourcesRefs:
     items:
+    - id: agents-not-installed-policies
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-not-installed-policies
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     {{/* Written out rather than looped. The `range (list "a" "b" "c")` this replaces existed to */}}
     {{/* avoid repeating one identical block three times; with the header now a PageHeader and the */}}
     {{/* CTA absorbed into it, the two survivors have DIFFERENT `resource:` values, so the loop */}}

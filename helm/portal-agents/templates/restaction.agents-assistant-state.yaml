@@ -1,0 +1,46 @@
+{{/* Which part of the agent plane this platform does not serve: the assistant (kagent.dev) and its gateway (Gateway API routes, agentgateway.dev
+     policies). The one small read every Agents page other than the inventory takes its "not installed" state from (the inventory has it in agents-list):
+     three one-line list reads, each under continueOnError + its own errorKey, and the rule of portal.agentsStateDefs (every entry of the errorKey is a
+     404). Nothing here is shown as a list; a refusal, a failed read or an empty list is NOT "not installed" and leaves both flags false. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: agents-assistant-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+  - name: agents
+    path: /apis/kagent.dev/v1alpha2/agents
+    verb: GET
+    userAccessFilter:
+      verb: list
+      group: kagent.dev
+      resource: agents
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: agentsError
+  - name: routes
+    path: /apis/gateway.networking.k8s.io/v1/httproutes
+    verb: GET
+    userAccessFilter:
+      verb: list
+      group: gateway.networking.k8s.io
+      resource: httproutes
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: routesError
+  - name: policies
+    path: /apis/agentgateway.dev/v1alpha1/agentgatewaypolicies
+    verb: GET
+    userAccessFilter:
+      verb: list
+      group: agentgateway.dev
+      resource: agentgatewaypolicies
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: policiesError
+  filter: |
+    {{- include "portal.agentsStateDefs" . | nindent 4 }}
+    agentsMissing(.agentsError; .routesError; .policiesError)

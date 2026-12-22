@@ -2018,6 +2018,15 @@ jobs:
           python3 scripts/test-alerts-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-agents-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The Agents pages on a platform without the assistant or its gateway (kagent.dev, Gateway API routes, agentgateway.dev policies): one sentence naming the part
+      # that is missing in place of lists, tabs and forms; "New agent" greyed out with its reason; a refusal or a failed read is never "not installed"; the forms'
+      # RESTActions answer without their CRD; and every widget of the pages resolves in six states. Runs the chart's own jq.
+      - name: Agents pages without the assistant or its gateway, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-not-installed.py
+
       # The alert page draws Edit, Pause, Resume and Delete disabled, with the reason, for a caller who may not use them
       # (ALR-1): each access review is the request its control makes, the flags are off only on an explicit no, and Delete's
       # confirmation carries the number of incidents that stay (ALR-1); the /alerts empty state offers New alert and Ask Agentiko, and New

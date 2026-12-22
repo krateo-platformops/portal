@@ -176,6 +176,54 @@
         "app.agents.gateway-notice.title-unchecked"
       ]
     },
+    "Alert/agents-not-installed": {
+      "description": [
+        "app.agents.not-installed.body-assistant",
+        "app.agents.not-installed.body-both",
+        "app.agents.not-installed.body-gateway"
+      ],
+      "title": [
+        "app.agents.gateway-notice.title-absent",
+        "app.agents.not-installed.title-assistant",
+        "app.agents.not-installed.title-both"
+      ]
+    },
+    "Alert/agents-not-installed-create": {
+      "description": [
+        "app.agents.not-installed.body-assistant",
+        "app.agents.not-installed.body-both",
+        "app.agents.not-installed.body-gateway"
+      ],
+      "title": [
+        "app.agents.gateway-notice.title-absent",
+        "app.agents.not-installed.title-assistant",
+        "app.agents.not-installed.title-both"
+      ]
+    },
+    "Alert/agents-not-installed-detail": {
+      "description": [
+        "app.agents.not-installed.body-assistant",
+        "app.agents.not-installed.body-both",
+        "app.agents.not-installed.body-gateway"
+      ],
+      "title": [
+        "app.agents.gateway-notice.title-absent",
+        "app.agents.not-installed.title-assistant",
+        "app.agents.not-installed.title-both"
+      ]
+    },
+    "Alert/agents-not-installed-policies": {
+      "description": [
+        "app.agents.not-installed.body-assistant",
+        "app.agents.not-installed.body-both",
+        "app.agents.not-installed.body-gateway"
+      ],
+      "title": [
+        "app.agents.gateway-notice.title-absent",
+        "app.agents.not-installed.title-assistant",
+        "app.agents.not-installed.title-both"
+      ]
+    },
     "Alert/agents-policy-ownership": {
       "description": "app.agents.policy-create.alert-body",
       "title": "app.agents.policy-create.alert-title"
@@ -215,6 +263,9 @@
       "label": "app.agents.action.ask-agentiko"
     },
     "Button/agents-new": {
+      "disabledReason": [
+        "app.agents.not-installed.new-agent-reason"
+      ],
       "label": "app.agents.action.new-agent"
     },
     "Button/agents-policy-new": {

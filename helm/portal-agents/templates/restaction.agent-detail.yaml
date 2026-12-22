@@ -247,6 +247,7 @@ spec:
   
   filter: |-
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "portal.agentsStateDefs" . | nindent 4 }}
     {{- include "portal.agentStatusWords" . | nindent 4 }}
     def clip($n): if ((. // "") | length) > $n then ((.[0:$n]) + "…") else (. // "") end;
     def errOf($e): if $e == null then "" else ($e | readCause) end;
@@ -517,6 +518,8 @@ spec:
         name: $an,
         namespace: $ans,
         found: $found,
+        # The Agent kind is not served at all (every entry of the read's errorKey is a 404): the page says the assistant is not installed, not "agent not found".
+        assistantMissing: notServed($agentErr),
         askHref: $askHref,
         description: ( $sp.description // "" ),
         emptyText: ( if ($rn == "") then "No agent was named in the route."

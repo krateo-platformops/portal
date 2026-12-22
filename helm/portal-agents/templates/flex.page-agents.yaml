@@ -82,9 +82,16 @@ spec:
     - resourceRefId: agents-main
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "agents-page-header" } ] + (if (.failedCount // 0) > 0 then [ { resourceRefId: "agents-read-failed" } ] else [] end) + [ { resourceRefId: "agents-main" } ] }'
+    {{/* A platform that does not serve the assistant gets the header (its New agent greyed out with the reason) and ONE sentence, not tabs of empty lists and zeros. */}}
+    expression: '${ if (.assistantMissing // false) then [ { resourceRefId: "agents-page-header" }, { resourceRefId: "agents-not-installed" } ] else [ { resourceRefId: "agents-page-header" } ] + (if (.failedCount // 0) > 0 then [ { resourceRefId: "agents-read-failed" } ] else [] end) + [ { resourceRefId: "agents-main" } ] end }'
   resourcesRefs:
     items:
+    - id: agents-not-installed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-not-installed
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agents-read-failed
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-read-failed

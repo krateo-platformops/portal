@@ -17,17 +17,27 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-assistant-state
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: New agent
     labelKey: app.agents.action.new-agent
     icon: fa-plus
     type: primary
     size: middle
+    disabledReason: The assistant isn’t installed on this platform.
     clickActionId: new-agent
     actions:
       navigate:
         - id: new-agent
           type: navigate
           path: /agents/new
+  {{/* Without the assistant there is no agent to create: greyed out, with the reason beside it (never a button that opens a form that cannot be saved). */}}
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .assistantMissing // false }'
+  - forPath: disabledReasonKey
+    expression: '${ if (.assistantMissing // false) then "app.agents.not-installed.new-agent-reason" else "" end }'
   resourcesRefs:
     items: []

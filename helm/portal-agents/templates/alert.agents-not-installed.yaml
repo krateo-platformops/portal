@@ -1,0 +1,37 @@
+{{/* "The assistant isn't installed on this platform": one sentence and what an administrator can do, in place of empty lists, counts of zero and failed
+     cards (portal.agentsStateDefs decides, from the part the platform does not serve: "assistant", "gateway" or "both"). An information, not a fault: the same
+     rule and the same look as the gateway notice and the nightly review's "not installed". Drawn by the Agents pages only when the state says so.
+     ONE widget per page, because every widget declares the extras of the page that places it (an undeclared one makes snowplow decline to cache it): the inventory's
+     filter keys, the create page's copyOf, the detail page's name and namespace, none on the policies pages. */}}
+{{- range (list (dict "name" "agents-not-installed" "keys" "projects, kind, status, owner, q, view, range, group, from, to") (dict "name" "agents-not-installed-create" "keys" "copyOf") (dict "name" "agents-not-installed-detail" "keys" "name, namespace") (dict "name" "agents-not-installed-policies" "keys" "")) }}
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ .keys }}]
+  apiRef:
+    name: agents-assistant-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The assistant isn’t installed on this platform
+    titleKey: app.agents.not-installed.title-assistant
+    description: Agents, their models and their tool servers are served by the assistant, which this installation doesn’t include. A platform administrator can add it to the installer’s components; the agents appear here once it is running.
+    descriptionKey: app.agents.not-installed.body-assistant
+    type: info
+    showIcon: true
+  widgetDataTemplate:
+  {{/* One literal per key (lint-chart-keys). The English literals above are the assistant's; the catalog names the part that is missing. The gateway's title is the one the gateway notice already has. */}}
+  - forPath: titleKey
+    expression: >-
+      ${ { "assistant": "app.agents.not-installed.title-assistant", "gateway": "app.agents.gateway-notice.title-absent", "both": "app.agents.not-installed.title-both" }[.missing // ""] // "app.agents.not-installed.title-assistant" }
+  - forPath: descriptionKey
+    expression: >-
+      ${ { "assistant": "app.agents.not-installed.body-assistant", "gateway": "app.agents.not-installed.body-gateway", "both": "app.agents.not-installed.body-both" }[.missing // ""] // "app.agents.not-installed.body-assistant" }
+  resourcesRefs:
+    items: []
+{{- end }}

@@ -19,10 +19,14 @@ metadata:
     "krateo.io/nav-path": "/agents/policies/new"
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: agents-assistant-state
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
     - cards
+    - alerts
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     {{/* This root previously declared its own value; see design/03-composition.md P9. */}}
@@ -31,8 +35,17 @@ spec:
     - resourceRefId: agents-policy-create-page-header
     - resourceRefId: agents-policy-ownership-card
     - resourceRefId: agents-policy-create-form-card
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.gatewayMissing // false) then [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-not-installed-policies" } ] else [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-ownership-card" }, { resourceRefId: "agents-policy-create-form-card" } ] end }'
   resourcesRefs:
     items:
+    - id: agents-not-installed-policies
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-not-installed-policies
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agents-policy-create-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-policy-create-page-header

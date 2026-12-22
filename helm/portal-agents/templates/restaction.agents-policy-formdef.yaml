@@ -44,6 +44,9 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
+      {{/* A platform without the kind has no such CRD: the 404 must not fail the whole action (the form then could not be resolved at all). The filter reads .crd with `?` and falls back to a plain field. */}}
+      continueOnError: true
+      errorKey: crdError
     {{/* Namespaces the caller may CREATE an AgentgatewayPolicy in — filtered by snowplow against the */}}
     {{/* real verb, so the Namespace select never offers somewhere the POST would 403. */}}
     - name: namespaces

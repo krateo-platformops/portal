@@ -124,6 +124,9 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
+      {{/* A platform without the kind has no such CRD: the 404 must not fail the whole action (the form then could not be resolved at all). The filter reads .crd with `?` and falls back to a plain field. */}}
+      continueOnError: true
+      errorKey: crdError
     {{/* Model catalogue. `.spec.model` is carried into the field description so the picker shows what */}}
     {{/* a config actually resolves to — gemini-pro and gemini-flash both point at gemini-3.8-flash */}}
     {{/* today, and a bare config name would imply two models where there is one. */}}
@@ -268,7 +271,9 @@ spec:
     | (errText(.serversError))    as $srvErr
     | (errText(.agentsError))     as $agErr
     | (errText(.namespacesError)) as $nsErr
-    | (.crd.spec.versions[]? | select(.name == $ver) | .schema.openAPIV3Schema.properties.spec) as $spec
+    # `first // null`, not a bare generator: with no CRD (the assistant is not installed) the generator yields nothing, and `... as $spec` over nothing makes the WHOLE filter
+    # answer nothing, so the form could not be resolved at all.
+    | ( [ .crd.spec.versions[]? | select(.name == $ver) | .schema.openAPIV3Schema.properties.spec ] | first // null ) as $spec
     | ($spec.properties.description // { type: "string" }) as $pDesc
     | ($spec.properties.declarative.properties.runtime // { type: "string" }) as $pRuntime
     | ($spec.properties.declarative.properties.systemMessage // { type: "string" }) as $pSysMsg

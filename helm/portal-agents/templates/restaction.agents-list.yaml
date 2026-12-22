@@ -162,11 +162,7 @@ spec:
     # (a tenant Platform has no Gateway API or agentgateway CRDs): the paths below are the served
     # ones (HTTPRoute gateway.networking.k8s.io/v1, AgentgatewayPolicy agentgateway.dev/v1alpha1).
     # Same test as dashboard-inbox. Anything else (403, 5xx, a mix) stays a failed read.
-    def notServed($e):
-      if $e == null then false
-      else ( [ ($e | if type == "array" then .[] else . end) ] ) as $l
-           | (($l | length) > 0) and all($l[]; type == "object" and .code == 404)
-      end;
+    {{- include "portal.agentsStateDefs" . | nindent 4 }}
     {{- include "portal.agentsGateway" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     # THE FILTERS (portal.facets; root-pages UX slice 3a, build plan §3.4, mockup screen 09). One
@@ -195,9 +191,9 @@ spec:
     | ( errText(.serversError) ) as $srvErr
     | ( errText(.routesError) )   as $rtErr
     | ( errText(.policiesError) ) as $polErr
-    | ( [ (if $agErr  != "" then ("Agents (" + $agErr + ")") else empty end),
-          (if $mcErr  != "" then ("ModelConfigs (" + $mcErr + ")") else empty end),
-          (if $srvErr != "" then ("RemoteMCPServers (" + $srvErr + ")") else empty end) ] ) as $failed
+    | ( [ (if $agErr  != "" and (notServed(.agentsError) | not) then ("Agents (" + $agErr + ")") else empty end),
+          (if $mcErr  != "" and (notServed(.modelsError) | not) then ("ModelConfigs (" + $mcErr + ")") else empty end),
+          (if $srvErr != "" and (notServed(.serversError) | not) then ("RemoteMCPServers (" + $srvErr + ")") else empty end) ] ) as $failed
     # ── gateway registration ────────────────────────────────────────────────────────────────────
     # portal.agentsGateway (_agents-gateway.tpl, shared byte-for-byte with dashboard-page) decides
     # it: which hosts the gateway routes, which Allow clauses name them, and whether either read
@@ -207,6 +203,7 @@ spec:
     | agw_known($rtErr; $polErr) as $gatewayKnown
     | agw_unknown_why($rtErr; $polErr) as $gatewayUnknownWhy
     | (notServed(.routesError) or notServed(.policiesError)) as $gwAbsent
+    | agentsMissing(.agentsError; .routesError; .policiesError) as $plane
     | ( reduce ((.models.items // [])[]) as $m ({}; .[$m.metadata.name] = ($m.spec.model // "")) ) as $modelOf
     | ( if $srvErr != "" then null
         else ( [ (.servers.items // [])[] | (.status.discoveredTools // []) | length ] | add // 0 ) end ) as $toolsDiscovered
@@ -362,6 +359,10 @@ spec:
             # it is danger when EITHER is non-zero, so a page with both would have reported only the
             # one the expression happened to test first.
             failedCount: ( $failed | length ),
+            # Which part of the agent plane this platform does not serve (portal.agentsStateDefs): the page then says so in one sentence instead of empty lists, zeros and failed cards.
+            assistantMissing: $plane.assistantMissing,
+            gatewayMissing: $plane.gatewayMissing,
+            missing: $plane.missing,
             gatewayKnown: $gatewayKnown,
             toolsDiscovered: $toolsDiscovered,
             # Rendered verbatim by paragraph.agents-subtitle. A failed read is stated FIRST and in
