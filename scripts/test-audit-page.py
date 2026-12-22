@@ -2388,7 +2388,7 @@ def check_group_refusal_words(c):
         'group_in_use': 'The group is still in use.',
         'group_changed': 'The group has more people than were confirmed.',
         'group_too_large': 'The group has more than 10,000 people, too many to delete in one step.',
-        'group_names_not_full': "Groups cannot be changed here yet: this installation's sign-in sends short group names.",
+        'group_names_not_full': "Groups cannot be changed here yet: this installation’s sign-in sends short group names.",
         'not_administrator': 'Only an administrator may do this.',
         'human_required': 'Only a person who has signed in themselves may change groups; a service or an agent asked.',
         'step_up_required': 'This action needs a fresh, stronger sign-in.',  # the library's own sentence, an existing key
