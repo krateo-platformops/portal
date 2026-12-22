@@ -28,7 +28,6 @@ spec:
          above it). There is no badge here: the one state is the pill beside the name and the sentence under the title, and Synced is a condition, read under Conditions & metadata. */}}
     items:
     - resourceRefId: composition-detail-status-verdict
-    - resourceRefId: list-composition-detail-rail
     - resourceRefId: list-composition-detail-problems
     - resourceRefId: composition-incidents
   widgetDataTemplate:
