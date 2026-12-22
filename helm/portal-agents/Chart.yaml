@@ -47,8 +47,12 @@ annotations:
   # them (1.8.213 does not). A refused write is always one plain sentence in 1.8.214+: there is no opt-in field.
   # 1.8.216 is the first frontend-crds with the journey's Steps item `time` (the "created ... ago" line); the CRDs are strict, so a frontend below it prunes it.
   krateo.io/requires-frontend-crd: ">= 1.8.216"
-  krateo.io/requires-snowplow-crd: ">= 1.9.0"
-  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
+  # 1.12.92 has the `access` stage kind (snowplow #1730): the caller's own RBAC answers a permission with no POST, so the RESTAction that carries it is still stored and pushed.
+  # It answers from RBAC ONLY: it can say no where the cluster would say yes (an authorizer other than RBAC), never the other way. The `access` field is in the snowplow-crd
+  # component from the version that goes with snowplow 1.12.92; a RESTAction CRD older than that PRUNES it silently, the stage never gets an answer and the controls stay enabled for everyone.
+  krateo.io/requires-snowplow: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd: ">= 1.12.92"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py); 1.12.92 is the first with the `access` stage field that the agent detail's Edit, Duplicate and Delete checks declare (spec.api[].access): an older RESTAction CRD prunes it when the RESTAction is applied, so the stage never gets an answer and the controls stay enabled for everyone"
   # The frontend release that ships every app.agents.* entry this chart names; the floor comes from lint-chart-keys-floor.
   # 1.8.222 is the first frontend whose catalog holds every app.agents.* and app.shared.* entry this chart names (the filter chips are the last);
   # a frontend without them shows the English literal for the missing ones.
