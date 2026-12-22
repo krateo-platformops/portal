@@ -9,12 +9,23 @@
 # among them one deletion of a group with 10,000 people (one group.delete intent, 10,000 membership.leave intents, one group.delete result). Then it times, for the OLD and
 # the NEW chart, the list (rows), the figures, the chips (facets) and, new only, the drawer's two reads, REPEATS times each (default 5), and prints min/median seconds
 # and the NEW/OLD ratio. The agreed limit: no more than a quarter slower than before (ratio <= 1.25) for the list, the figures and the chips; the script exits 1 when one is over.
+# CLICKHOUSE_IMAGE note: use the ClickHouse version the platform ships (clickhouse-local of that version); 24.8 is what the SQL was checked on.
 # It also checks correctness on the fabricated data: the NEW figure counts the deletion once, and the drawer reads 10,000 people.
 set -euo pipefail
 NEW=${1:?new tree}; OLD=${2:?old tree}; RECORDS=${3:-5000000}; REPEATS=${REPEATS:-5}
 HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-CH="clickhouse-local --path $W/db"
+for t in clickhouse-local bc awk; do command -v $t >/dev/null || { echo "$t is required" >&2; exit 2; }; done
+[ "$(date +%N)" != N ] && [ -n "$(date +%N)" ] || { echo "GNU date (%N) is required" >&2; exit 2; }
+# clickhouse-local does not keep its default database between two calls on --path: the table lives in a named one, and every call selects it.
+clickhouse-local --path "$W/db" --query "CREATE DATABASE bench ENGINE = Atomic"
+cat > "$W/chb" <<'WRAP'
+#!/bin/bash
+a=(); q=0; while [ $# -gt 0 ]; do case $1 in --query) a+=(--multiquery --query "USE bench; $2"); q=1; shift 2;; --multiquery) shift;; *) a+=("$1"); shift;; esac; done
+if [ $q = 1 ]; then exec clickhouse-local "${a[@]}" </dev/null; else { echo "USE bench;"; cat; } | clickhouse-local "${a[@]}" --multiquery; fi
+WRAP
+chmod +x "$W/chb"
+CH="$W/chb --path $W/db"
 
 echo "== rendering the SQL (new, old)"
 python3 "$HERE/bench-audit-pairing-sql.py" "$NEW" "$W/new" >/dev/null
@@ -53,6 +64,9 @@ INSERT INTO krateo_audit VALUES ('github.com/krateo-platformops/identity-lifecyc
       'krateo.audit.request_id', 'bench-del-1', 'krateo.audit.record_phase', 'result', 'krateo.audit.outcome', 'success'));
 SELECT count() AS records, uniqExact(LogAttributes['krateo.audit.request_id']) - 1 AS change_ids FROM krateo_audit;
 SQL
+
+# The list and the figures also read otel_traces (is a record's trace kept): half the traces of the records are.
+$CH --query "CREATE TABLE otel_traces (Timestamp DateTime64(9), TraceId String) ENGINE = MergeTree ORDER BY (Timestamp, TraceId); INSERT INTO otel_traces SELECT Timestamp, TraceId FROM krateo_audit WHERE TraceId != '' AND cityHash64(TraceId) % 2 = 0"
 
 timeit() {   # timeit <sql file> [param_rid]  -> prints seconds of the median of REPEATS
   local f=$1 prm=${2:-} ts=()
