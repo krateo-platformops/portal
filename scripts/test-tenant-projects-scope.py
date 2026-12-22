@@ -44,7 +44,8 @@ def incident(name, ns, alert_name, state='Open'):
 ALERTS = [alert('probe', 'team-a'), alert('lat', 'team-a', 'OK'), alert('probe', 'team-b', 'OK'), alert('disk', 'krateo-system'), alert('mem', 'krateo-system')]
 INCIDENTS = [incident('probe-1', 'team-a', 'probe'), incident('probe-2', 'team-a', 'probe'), incident('probe-1', 'team-b', 'probe'),
              incident('old', 'team-b', 'probe', 'Resolved'), incident('disk-1', 'krateo-system', 'disk'), incident('disk-2', 'krateo-system', 'disk')]
-READ = {'readNamespaces': ['team-a', 'team-b', 'krateo-system']}
+# The raw answers of the two stages that say what the caller may read: not every namespace of the cluster, but these three.
+READ = {'readNamespaces': {'items': [{'metadata': {'name': n}} for n in ('team-a', 'team-b', 'krateo-system')]}, 'listAll': {'allowed': False}}
 
 
 def expect(f, what, got, want):
@@ -53,7 +54,8 @@ def expect(f, what, got, want):
 
 
 def alerts_page(chart, projects):
-    extras = {'projects': projects} if projects is not None else {}
+    # ?status=all: the page opens on the firing ones, and the scope is about every state.
+    extras = {'status': 'all', **({'projects': projects} if projects is not None else {})}
     return tbi.resolve(chart, 'obs-alerts', {'alerts': {'items': ALERTS}, 'incidents': {'items': INCIDENTS}, 'createNamespaces': {'items': []}, **READ}, extras)
 
 

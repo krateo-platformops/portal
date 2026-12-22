@@ -119,14 +119,14 @@ def check_counts_and_rows():
 
 def check_state_chips():
     f = []
-    ex = {'projects': 'team a'}
+    ex = {'projects': 'krateo-system,team a'}
     out = resolve(ex)
     expect(f, 'every state, in triage order, with its count, Firing active', states(out, ex),
            [('All', 7, False), ('Firing', 1, True), ('Not evaluated', 1, False), ('Pending', 1, False), ('OK', 3, False), ('Paused', 1, False),
             ('With unresolved incidents', 0, False)])
     expect(f, 'the routes keep the scope and leave the default out', [c['route'] for c in out['chips']],
-           ['/alerts?projects=team%20a&status=all', '/alerts?projects=team%20a', '/alerts?projects=team%20a&status=not-evaluated', '/alerts?projects=team%20a&status=pending',
-            '/alerts?projects=team%20a&status=ok', '/alerts?projects=team%20a&status=paused', '/alerts?projects=team%20a&status=open-incidents'])
+           ['/alerts?projects=krateo-system%2Cteam%20a&status=all', '/alerts?projects=krateo-system%2Cteam%20a', '/alerts?projects=krateo-system%2Cteam%20a&status=not-evaluated', '/alerts?projects=krateo-system%2Cteam%20a&status=pending',
+            '/alerts?projects=krateo-system%2Cteam%20a&status=ok', '/alerts?projects=krateo-system%2Cteam%20a&status=paused', '/alerts?projects=krateo-system%2Cteam%20a&status=open-incidents'])
     ex = {'status': 'firing'}
     expect(f, 'not a state: no chip active', [a for _, _, a in states(resolve(ex), ex)], [False] * 7)
     return f

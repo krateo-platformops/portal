@@ -358,7 +358,7 @@ def check_header_and_asks():
     hdr = w('PageHeader', 'alerts-page-header', resolve({}))
     expect(f, 'header: no subtitle; Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
            (False, ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new']))
-    ex = {'projects': 'team-a', 'status': 'ok', 'range': '30d', 'view': 'table'}
+    ex = {'projects': 'krateo-system', 'status': 'ok', 'range': '30d', 'view': 'table'}
     out = resolve(ex)
     path = w('Button', 'alerts-ask-agentiko', out, ex)['actions']['navigate'][0]['path']
     params = parse_qs(path.partition('?')[2])
@@ -408,14 +408,14 @@ def check_full_list_shows_all():
 
 def check_tile_routes():
     f = []
-    ex = {'projects': 'team-a', 'status': 'ok', 'range': '30d', 'view': 'table', 'q': 'o'}
+    ex = {'projects': 'krateo-system', 'status': 'ok', 'range': '30d', 'view': 'table', 'q': 'o'}
     out = resolve(ex)
     chip = {c['label']: c['route'] for c in out['chips']}
     expect(f, 'each figure routes as its chip (q, view, range, projects kept)', [(s['title'], s['route']) for s in out['stats']],
            [(t, chip[t]) for t in ('Firing', 'Not evaluated', 'Pending', 'OK', 'With unresolved incidents')])
     expect(f, 'Firing is the Summary default, not the Full list one: it is named in the table view; With unresolved incidents is a status value',
            (out['stats'][0]['route'], out['stats'][4]['route']),
-           ('/alerts?projects=team-a&status=alert&range=30d&view=table&q=o', '/alerts?projects=team-a&status=open-incidents&range=30d&view=table&q=o'))
+           ('/alerts?projects=krateo-system&status=alert&range=30d&view=table&q=o', '/alerts?projects=krateo-system&status=open-incidents&range=30d&view=table&q=o'))
     zero = resolve({}, [alert('a', 'OK')], incidents=[])
     expect(f, 'a zero figure still routes', [(s['value'], s['route']) for s in zero['stats']],
            [('0', '/alerts'), ('0', '/alerts?status=not-evaluated'), ('0', '/alerts?status=pending'), ('1', '/alerts?status=ok'),

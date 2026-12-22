@@ -186,10 +186,10 @@ def items_of(kind, name, out, extras=None):
 
 def check_default_is_open():
     f = []
-    out = resolve(responses(), {'projects': 'team-a'})
+    out = resolve(responses(), {'projects': 'krateo-system'})
     expect(f, 'no ?status: Open', (out['status'], [r['name'] for r in out['rows']]), ('open', ['inc-lat', 'inc-disk']))
     href, prompt = ask(out['askHref'])
-    expect(f, 'self page, scope kept, the default left out', href, '/incidents?projects=team-a')
+    expect(f, 'self page, scope kept, the default left out', href, '/incidents?projects=krateo-system')
     expect(f, 'the prompt is about the open ones', prompt,
            'Triage my open incidents: 2 of 5 incidents. They are: 1. "API latency p95" — connection pool exhausted on '
            'orders-db (triggered 2026-11-08) 2. "Disk pressure" — PVC data-pg-0 at 97% (triggered 2026-11-06).' + TAIL)
@@ -202,9 +202,9 @@ def check_default_is_open():
            [('All', 'app.incidents.state.all'), ('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'),
             ('Verifying', 'app.incidents.state.verifying'), ('Resolved', 'app.incidents.state.resolved')])
     expect(f, 'the chips keep the scope', [c['route'] for c in out['chips']],
-           ['/incidents?projects=team-a&status=all', '/incidents?projects=team-a',
-            '/incidents?projects=team-a&status=analyzing', '/incidents?projects=team-a&status=verifying',
-            '/incidents?projects=team-a&status=resolved'])
+           ['/incidents?projects=krateo-system&status=all', '/incidents?projects=krateo-system',
+            '/incidents?projects=krateo-system&status=analyzing', '/incidents?projects=krateo-system&status=verifying',
+            '/incidents?projects=krateo-system&status=resolved'])
     expect(f, 'the per-alert links are untouched', [a['askHref'].split('?ask=')[0] for a in out['awaiting']], ['/incidents'])
     many = [incident(f'i{i}', 'Open', f'2026-11-{i + 10:02d}T00:00:00Z', cause='x' * 200) for i in range(10)]
     _, prompt = ask(resolve(responses(incidents={'items': many}), {})['askHref'])
@@ -241,10 +241,10 @@ def check_status_param():
     expect(f, 'empty state: the line in place of the cards', items_of('Card', 'incidents-list-card', out, {'status': 'closed'}),
            ['incidents-status-chips', 'incidents-empty'])
     expect(f, 'empty state: the line says the range', widget_data('Paragraph', 'incidents-empty', out)['text'], 'No incident closed in the last 7 days.')
-    out = resolve(responses(), {'status': 'foo', 'projects': 'team-a'})
+    out = resolve(responses(), {'status': 'foo', 'projects': 'krateo-system'})
     href, prompt = ask(out['askHref'])
     expect(f, 'not a state: no rows, no chip active', (out['rows'], [c['active'] for c in out['chips']]), ([], [False] * 5))
-    expect(f, 'not a state: kept', href, '/incidents?projects=team-a&status=foo')
+    expect(f, 'not a state: kept', href, '/incidents?projects=krateo-system&status=foo')
     expect(f, 'not a state: the prompt says nothing is in it', prompt,
            'No incident is in the state "foo"; my 5 incidents are in other states, with 1 alert firing with no incident '
            '(Pod restarts). Tell me whether anything here needs attention — grounded in the evidence on this page.')
@@ -445,7 +445,7 @@ def check_no_model_analysis():
 
 def check_routes():
     f = []
-    ex = {'projects': 'team-a', 'status': 'resolved', 'range': '30d', 'view': 'table'}
+    ex = {'projects': 'krateo-system', 'status': 'resolved', 'range': '30d', 'view': 'table'}
     out = resolve(responses(), ex)
     # The range and the view are URL-bound Segmented switches: the frontend writes the param and keeps
     # the others, so incidents-list builds no route for them; the chart owns the param, the options
@@ -459,9 +459,9 @@ def check_routes():
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'state chips keep range and view', [c['route'] for c in out['chips']][:2],
-           ['/incidents?projects=team-a&range=30d&view=table', '/incidents?projects=team-a&status=open&range=30d&view=table'])
+           ['/incidents?projects=krateo-system&range=30d&view=table', '/incidents?projects=krateo-system&status=open&range=30d&view=table'])
     href, _ = ask(out['askHref'])
-    expect(f, 'Ask Agentiko keeps every param, in the page order', href, '/incidents?projects=team-a&status=resolved&range=30d&view=table')
+    expect(f, 'Ask Agentiko keeps every param, in the page order', href, '/incidents?projects=krateo-system&status=resolved&range=30d&view=table')
     expect(f, 'an unknown range is 7d', resolve(responses(), {'range': '1y'})['range'], '7d')
     tpl = widget_data('Listy', 'incidents-status-chips', out, ex)['itemTemplate']
     expect(f, 'incidents-status-chips: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
@@ -822,16 +822,16 @@ def check_full_list_shows_all():
 
 def check_tile_routes():
     f = []
-    ex = {'projects': 'team-a', 'status': 'verifying', 'range': '30d', 'view': 'table', 'q': 'a b'}
+    ex = {'projects': 'krateo-system', 'status': 'verifying', 'range': '30d', 'view': 'table', 'q': 'a b'}
     out = timed(ex)
     ex_all = {k: v for k, v in ex.items() if k != 'q'}  # with the search nothing matches: no figure but Open is drawn
     out_all = timed(ex_all)
     chip = {c['label']: c['route'] for c in out_all['chips']}
     expect(f, 'a state figure routes as its chip (view, range, projects kept); Time to resolve does not',
            [(s['title'], s['route']) for s in out_all['stats']],
-           [(t, chip.get(t, '/incidents?projects=team-a&status=open&range=30d&view=table')) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
+           [(t, chip.get(t, '/incidents?projects=krateo-system&status=open&range=30d&view=table')) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
     expect(f, 'Open is the Summary default, not the Full list one: it is named in the table view, the rest kept', out['stats'][0]['route'],
-           '/incidents?projects=team-a&status=open&range=30d&view=table&q=a%20b')
+           '/incidents?projects=krateo-system&status=open&range=30d&view=table&q=a%20b')
     zero = resolve(responses(incidents={'items': []}), {})
     expect(f, 'a zero Open figure still routes (the others are not drawn at 0)', [s['route'] for s in zero['stats']], ['/incidents'])
     failed = resolve(responses(incidents=['dial tcp: i/o timeout']), ex)
