@@ -50,6 +50,8 @@ def _load(name, file):
 traces = _load('traces', 'test-observability-traces.py')   # render() of observability-page
 gates = traces.gates
 tbi = traces.tbi
+tbi.one_clock('OBS_SLO_SERIES_NOW')
+traces.gates.tbi.CLOCK = tbi.CLOCK      # the resolver model loads its own copy of the helper: one clock for it too
 
 SERIES, DIAG = 'obs-slo-series', 'obs-slo-diagnostics'
 STAGES = {SERIES: {'uiLoad': 'page-load-p95', 'uiOpen': 'composition-open-p95', 'uiSubmit': 'form-submit-p95', 'uiPublish': 'page-publish-p95',
@@ -101,7 +103,7 @@ def day(ra, delta, **override):
 
 def now_slot(rng):
     step = WINDOWS[rng][0]
-    return (int(time.time()) // step) * step
+    return (int(tbi.one_clock('OBS_SLO_SERIES_NOW').timestamp()) // step) * step
 
 
 def resolve(c, ra, rng, make):

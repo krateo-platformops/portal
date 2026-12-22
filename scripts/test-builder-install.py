@@ -140,6 +140,24 @@ def pin_clock(program, epoch):
     return '\n'.join(lines[:i] + [f'def now: {epoch!r};'] + lines[i:])
 
 
+_ONE_CLOCK = None
+
+
+def one_clock(env='TEST_NOW'):
+    """THE clock of a test whose fixtures, expectations and filter all read the time: a datetime, and jq's `now` pinned to it (CLOCK).
+
+    Python's time and the filter's `now` are two readings of the wall clock, and across an hour or midnight UTC the two disagree (a bucket
+    "ends now" at 23:59:59 in one and 00:00:03 in the other). One reading, shared, cannot. The environment variable `env` (ISO 8601, for
+    example 2026-11-29T23:59:59Z) sets it, to test a boundary on purpose; otherwise it is the wall clock, read once."""
+    import datetime
+    global CLOCK, _ONE_CLOCK
+    if _ONE_CLOCK is None:           # read ONCE per process: every later call answers the same instant
+        at = os.environ.get(env) or os.environ.get('TEST_NOW')
+        _ONE_CLOCK = datetime.datetime.fromisoformat(at.replace('Z', '+00:00')) if at else datetime.datetime.now(datetime.timezone.utc)
+        CLOCK = _ONE_CLOCK.timestamp()
+    return _ONE_CLOCK
+
+
 def jq(program, data):
     if CLOCK is not None:
         program = pin_clock(program, CLOCK)
