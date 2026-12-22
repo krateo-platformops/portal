@@ -35,7 +35,7 @@ spec:
     - forPath: items
       expression: '${ if .theme.state == "failed" then [ { resourceRefId: "settings-theme-failed" } ] else [ { resourceRefId: "settings-theme-intro" }, { resourceRefId: "settings-theme-form" } ] end }'
     - forPath: footer
-      expression: '${ if .theme.state == "present" then [ { resourceRefId: "settings-theme-reset" } ] else [] end }'
+      expression: '${ if .theme.state == "present" then [ { resourceRefId: "settings-theme-reset-note" }, { resourceRefId: "settings-theme-reset" } ] else [] end }'
   resourcesRefs:
     items:
     - id: settings-theme-audit-link
@@ -61,6 +61,12 @@ spec:
       name: settings-theme-form
       namespace: {{ $.Values.namespace }}
       resource: forms
+      verb: GET
+    - id: settings-theme-reset-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-theme-reset-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: settings-theme-reset
       apiVersion: widgets.templates.krateo.io/v1beta1

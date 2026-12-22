@@ -16,6 +16,9 @@ spec:
   widgetData:
     label: Record as change request open
     labelKey: app.reviews.record.label
+    {{/* What the label does not say: the change request is already open; this only records that here. It opens nothing. */}}
+    tooltip: A change request for this finding is already open, but nothing here says so. This records that it is open; it opens nothing new.
+    tooltipKey: app.reviews.record.tooltip
     type: default
     icon: fa-code-pull-request
     clickActionId: record
