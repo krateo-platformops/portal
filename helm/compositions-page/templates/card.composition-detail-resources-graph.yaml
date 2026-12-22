@@ -25,7 +25,7 @@ spec:
       - resourceRefId: composition-detail-resources-graph-note
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "flowchart-composition-detail-resources-graph" } ] else [] end) + [ { resourceRefId: "composition-detail-resources-graph-note" } ] }'
+      expression: '${ (if ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "flowchart-composition-detail-resources-graph" } ] + (if (.noSignal.count // 0) > 0 and (.total // 0) > 0 then [ { resourceRefId: "composition-detail-resources-graph-legend" } ] else [] end) else [] end) + [ { resourceRefId: "composition-detail-resources-graph-note" } ] }'
   resourcesRefs:
     items:
       - id: flowchart-composition-detail-resources-graph
@@ -33,6 +33,12 @@ spec:
         name: flowchart-composition-detail-resources-graph
         namespace: {{ $.Values.namespace }}
         resource: flowcharts
+        verb: GET
+      - id: composition-detail-resources-graph-legend
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-resources-graph-legend
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET
       - id: composition-detail-resources-graph-note
         apiVersion: widgets.templates.krateo.io/v1beta1

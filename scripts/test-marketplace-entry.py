@@ -69,6 +69,24 @@ def checks(chart):
     rows = tbi.jq(about['spec']['widgetDataTemplate'][0]['expression'][2:-1] if about['spec']['widgetDataTemplate'][0]['forPath'] == 'items' else '.', rd)
     expect('the About card has Keywords, and Home and Source as links', ([r['value'] for r in rows if r['label'] == 'Keywords'], [(r['label'], r['href']) for r in rows if r['label'] in ('Home', 'Source')]),
            (['database, cache'], [('Home', 'https://example.org/bp'), ('Source', 'https://github.com/example/bp')]))
+    def about_rows(sources):
+        e2 = entry('1.3.0'); e2['sources'] = sources
+        r2 = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [e2]}), 'compdefs': {'items': []}}, {'name': 'bp'})
+        return {r['label']: r for r in tbi.jq(about['spec']['widgetDataTemplate'][0]['expression'][2:-1], r2)}
+    both = about_rows(['https://github.com/example/bp/tree/main/charts/x', 'https://github.com/example/bp'])
+    expect('a source that sits inside another is the Directory, whatever the order; Source is the repository', ([both['Source']['value'], both['Source']['href']], [both['Directory']['value'], both['Directory']['href']]),
+           (['https://github.com/example/bp', 'https://github.com/example/bp'], ['…/bp/tree/main/charts/x', 'https://github.com/example/bp/tree/main/charts/x']))
+    expect('CONTROL: one source, or two unrelated ones, has no Directory and keeps the first as Source', [('Directory' in about_rows(s), about_rows(s)['Source']['value']) for s in (['https://github.com/example/bp'], ['https://github.com/a/x', 'https://github.com/b/y'])],
+           [(False, 'https://github.com/example/bp'), (False, 'https://github.com/a/x')])
+    # KUBERNETES VERSION AND DEPENDENCIES from the entry: a row each, "name version" per dependency, a nameless one left out; none when the entry has neither.
+    def kd(extra):
+        e3 = entry('1.3.0'); e3.update(extra)
+        r3 = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [e3]}), 'compdefs': {'items': []}}, {'name': 'bp'})
+        return {r['label']: r for r in tbi.jq(about['spec']['widgetDataTemplate'][0]['expression'][2:-1], r3)}
+    withkd = kd({'kubeVersion': '>=1.27.0-0', 'dependencies': [{'name': 'postgresql', 'version': '15.x.x', 'repository': 'oci://r'}, {'version': '1'}, {'name': 'redis'}]})
+    expect('Kubernetes and Dependencies rows, with their keys', (withkd['Kubernetes']['value'], withkd['Kubernetes']['labelKey'], withkd['Dependencies']['lines'], withkd['Dependencies']['labelKey']),
+           ('>=1.27.0-0', 'app.marketplace.detail.about-kubeversion', [{'text': 'postgresql 15.x.x'}, {'text': 'redis'}], 'app.marketplace.detail.about-dependencies'))
+    expect('CONTROL: an entry with neither has neither row', [lbl in kd({}) for lbl in ('Kubernetes', 'Dependencies')], [False, False])
     new = detail(chart, ['1.3.0'], [])
     expect('not installed', (new['installed'], new['compositionsState'], new['updateTo'], new['createHref']), (False, 'none', '', ''))
     expect('no prereqs declared', new['prerequisitesKey'], 'app.marketplace.detail.prereq-none')

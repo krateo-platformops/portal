@@ -36,6 +36,7 @@
       "app.blueprints.detail.about-category-none",
       "app.blueprints.detail.about-description",
       "app.blueprints.detail.about-description-none",
+      "app.blueprints.detail.about-directory",
       "app.blueprints.detail.about-home",
       "app.blueprints.detail.about-keywords",
       "app.blueprints.detail.about-maintainers",
@@ -395,6 +396,13 @@
     "app.compositions."
   ],
   "fields": {
+    "Paragraph/blueprint-detail-gone": {
+      "text": [
+        "app.blueprints.detail.gone",
+        "app.blueprints.detail.not-known",
+        "app.blueprints.detail.refused"
+      ]
+    },
     "Alert/alert-blueprint-detail-definition-failed": {
       "description": [],
       "title": []

@@ -556,8 +556,17 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
         elif ($e | any(if type == "object" then (((.code // 0) | tonumber? // 0) == 403 or (.reason // "") == "Forbidden") else (tostring | test("forbidden|403"; "i")) end)) then "denied"
         else "failed" end end),
     rollout: $rollout,
+    {{/* WHICH RESOURCES HAVE NO HEALTH SIGNAL, and how to get to them. the page's ?show= is NOT read here (that would make every widget on this query declare it): the list and its two lines read it themselves. noSignal.href is the one resource's own page when
+         exactly one has no signal, else this composition's page narrowed to them. The buckets are the evidence line's (no readiness, Ready Unknown, not observed, no Ready set), and the same four the graph draws as unknown. */}}
+    noSignal: (($rows | map(select(.state == "noReadiness" or .state == "unknown" or .state == "notObserved" or .state == "readyNotSet"))) as $ns2
+      | { count: ($ns2 | length),
+          allHref: (if $meta == null then "" else ("/compositions/" + $meta._cns + "/" + $meta._cn + "?apiVersion=" + (($meta._capi // "") | @uri) + "&kind=" + (($meta._ckind // "") | @uri)) end),
+          href: (if ($ns2 | length) == 1 and (($ns2[0].navHref // "") != "") then $ns2[0].navHref
+                 elif $meta == null then ""
+                 else ("/compositions/" + $meta._cns + "/" + $meta._cn + "?apiVersion=" + (($meta._capi // "") | @uri) + "&kind=" + (($meta._ckind // "") | @uri) + "&show=no-signal") end) }),
     failure: (if $meta == null then null else ({status: $meta._st} | compositionFailure) end),
-    resources: $rows,
+    {{/* Each row says whether it has no health signal (the four states the evidence line and the graph count as unjudged), so a widget that narrows the list reads a flag, not a list of states. */}}
+    resources: ($rows | map(. + {unjudged: (.state == "noReadiness" or .state == "unknown" or .state == "notObserved" or .state == "readyNotSet")})),
     {{/* The graph, or null (nothing true to draw): see _graph.tpl. Reads only what this page already read, as the caller. */}}
     graph: graphOf($fetched; $rows),
     total: $total,
