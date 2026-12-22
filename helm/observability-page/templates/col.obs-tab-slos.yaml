@@ -24,6 +24,8 @@ spec:
     - resourceRefId: obs-slo-desc
 {{- if .Values.observabilityConsoleUrl }}
     - resourceRefId: obs-slo-hyperdx-link
+{{- else }}
+    - resourceRefId: obs-slo-no-console
 {{- end }}
     - resourceRefId: obs-slo-window
     - resourceRefId: obs-slo-avail-card
@@ -51,6 +53,13 @@ spec:
       name: obs-slo-hyperdx-link
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+{{- else }}
+    - id: obs-slo-no-console
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-no-console
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
 {{- end }}
     - id: obs-slo-window
