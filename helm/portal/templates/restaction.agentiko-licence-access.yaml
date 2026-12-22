@@ -1,7 +1,8 @@
 {{/* MAY THIS CALLER ACTIVATE THE AGENTIKO LICENCE? The licence is the key `AGENTIKO_AVAILABLE` of the frontend's config
      ConfigMap (`{{ .Values.licence.frontendConfigMap }}` in the release namespace; the frontend chart names it `<fullname>-config-vars`, helm/frontend/templates/configmap.yaml, where fullname is the release name when it contains "frontend", so `frontend-config-vars` for a release named frontend), so
      activating it is patching that ConfigMap. The agent rail shows "Activate licence" only to a person who may: this is
-     a SelfSubjectAccessReview as the CALLER (patch configmaps, by that name), never a read of the ConfigMap itself.
+     the CALLER's own RBAC (an `access` stage, snowplow 1.12.92: patch configmaps, by that name; no POST, so this RESTAction is stored and pushed), never a read of the ConfigMap itself.
+     It answers from RBAC only: another authorizer could allow where RBAC says no, and the rail would then hide the button.
 
      Output: { allowed: bool, evaluated: bool }. `evaluated` is true when the review ran; `allowed` is its answer. The rail HIDES "Activate
      licence" ONLY for `evaluated: true, allowed: false`. When the review cannot be made (`evaluated: false`, a failed read, an unset
@@ -16,15 +17,14 @@ metadata:
 spec:
   api:
     - name: mayActivate
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
       continueOnError: true
       errorKey: mayActivateError
-      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"configmaps","verb":"patch","namespace":"{{ .Release.Namespace }}","name":"{{ .Values.licence.frontendConfigMap }}"}}}'
-      filter: >
-        {allowed: (.mayActivate.status.allowed == true), evaluated: ((.mayActivate.status // null) != null)}
+      access:
+        verb: patch
+        group: ""
+        resource: configmaps
+        namespace: {{ .Release.Namespace | quote }}
+        name: {{ .Values.licence.frontendConfigMap | quote }}
   filter: >
-    {allowed: (.mayActivate.allowed // false), evaluated: (.mayActivate.evaluated // false)}
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
+    accessVerdict(.mayActivate) as $v | {allowed: ($v == true), evaluated: ($v != null)}
