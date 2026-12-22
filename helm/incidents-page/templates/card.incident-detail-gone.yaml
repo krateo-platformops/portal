@@ -1,0 +1,24 @@
+{{/* The body of the incident page when there is no incident to show: one sentence in place of every card, mounted by the page root only when incident-detail says its `presence` is not "present". See paragraph.incident-detail-gone.yaml for the three sentences. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-incident-detail-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    variant: outlined
+    allowedResources:
+      - paragraphs
+    items:
+      - resourceRefId: paragraph-incident-detail-gone
+  resourcesRefs:
+    items:
+      - id: paragraph-incident-detail-gone
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: incident-detail-gone
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

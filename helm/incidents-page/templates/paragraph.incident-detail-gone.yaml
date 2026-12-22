@@ -1,0 +1,24 @@
+{{/* What the page says in place of a incident that is not there. Three cases never read the same, and each says only what the portal knows:
+     gone      the caller's access lets it read incidents here, and nothing is there: "This incident no longer exists";
+     refused   the caller's access does not let it read this incident (an `access` stage answered no): given by RBAC before anything is looked up, so it says nothing about whether it exists;
+     notKnown  anything else (no answer, or a read that failed): one sentence that is true whether or not it exists. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-detail-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: This incident doesn’t exist, or you can’t read it with your access.
+    textKey: app.incidents.detail.not-known
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.presence // "") == "gone" then "app.incidents.detail.gone" elif (.presence // "") == "refused" then "app.incidents.detail.refused" else "app.incidents.detail.not-known" end }'
+  resourcesRefs:
+    items: []

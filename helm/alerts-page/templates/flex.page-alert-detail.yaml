@@ -41,14 +41,15 @@ spec:
     - forPath: items
       expression: >-
         ${ (.sections // {}) as $s
-        | [ { resourceRefId: "alert-detail-page-header" } ]
+        | if (.presence // "present") != "present" then [ { resourceRefId: "alert-detail-page-header" }, { resourceRefId: "alert-detail-gone" } ] else
+        [ { resourceRefId: "alert-detail-page-header" } ]
         + (if ($s.runWarning // false) then [ { resourceRefId: "alert-detail-run-warning" } ] else [] end)
         + (if ($s.noIncident // "") == "logs" then [ { resourceRefId: "alert-detail-no-incident-logs" } ] elif ($s.noIncident // "") == "ask" then [ { resourceRefId: "alert-detail-no-incident-ask" } ] else [] end)
         + (if ($s.analysisWarning // false) then [ { resourceRefId: "alert-detail-analysis-warning" } ] else [] end)
         + [ { resourceRefId: "alert-detail-details-card" } ]
         + (if ($s.signal // false) then [ { resourceRefId: "card-alert-detail-signal" } ] else [] end)
         + [ { resourceRefId: "alert-detail-tabs-card" } ]
-        + (if ($s.console // false) then [ { resourceRefId: "card-alert-detail-console" } ] else [] end) }
+        + (if ($s.console // false) then [ { resourceRefId: "card-alert-detail-console" } ] else [] end) end }
   resourcesRefs:
     items:
     - id: alert-detail-page-header
@@ -80,6 +81,12 @@ spec:
       name: alert-detail-analysis-warning
       namespace: {{ $.Values.namespace }}
       resource: alerts
+      verb: GET
+    - id: alert-detail-gone
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: card-alert-detail-gone
+      namespace: {{ $.Values.namespace }}
+      resource: cards
       verb: GET
     - id: alert-detail-details-card
       apiVersion: widgets.templates.krateo.io/v1beta1

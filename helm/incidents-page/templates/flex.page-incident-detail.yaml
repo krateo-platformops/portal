@@ -38,7 +38,8 @@ spec:
     - forPath: items
       expression: >-
         ${ (.sections // {}) as $s
-        | [ { resourceRefId: "incident-detail-page-header" }, { resourceRefId: "incident-detail-header-block" } ]
+        | if (.presence // "present") != "present" then [ { resourceRefId: "incident-detail-page-header" }, { resourceRefId: "incident-detail-gone" } ] else
+        [ { resourceRefId: "incident-detail-page-header" }, { resourceRefId: "incident-detail-header-block" } ]
         + (if ($s.error // false) then [ { resourceRefId: "incident-error" } ] else [] end)
         + (if ($s.noAnalysis // false) and (($s.noAnalysisOther // false) | not) then [ { resourceRefId: "incident-no-analysis" } ] else [] end)
         + (if ($s.noAnalysisOther // false) then [ { resourceRefId: "incident-no-analysis-other" } ] else [] end)
@@ -47,7 +48,7 @@ spec:
         + [ { resourceRefId: "incident-tickets-slot" } ]
         + (if ($s.fix // false) then [ { resourceRefId: "incident-sec-remediation-card" } ] else [] end)
         + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end)
-        + (if ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end) }
+        + (if ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end) end }
   resourcesRefs:
     items:
     - id: incident-detail-page-header
@@ -55,6 +56,12 @@ spec:
       name: incident-detail-page-header
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
+      verb: GET
+    - id: incident-detail-gone
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: card-incident-detail-gone
+      namespace: {{ $.Values.namespace }}
+      resource: cards
       verb: GET
     - id: incident-detail-header-block
       apiVersion: widgets.templates.krateo.io/v1beta1

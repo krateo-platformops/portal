@@ -38,6 +38,22 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: incidentAppliesError
+    {{/* May the caller READ this incident? The `incident` read is a GET as the caller, so a caller who may not get it sees a refusal and one who may sees a 404 for an incident
+         that is gone, and both used to draw the same near-empty page. This asks what that read asks (an `access` stage, snowplow 1.12.92: RBAC only, no POST, so this
+         RESTAction stays stored and pushed): allowed and nothing read (a 404, or no error) is "no longer exists"; refused is a refusal, given by RBAC before anything is looked up,
+         so it says nothing about whether the incident exists; no answer, or allowed with a read that failed some other way, is "doesn't exist, or you can't read it". */}}
+    - name: mayGet
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: mayGetError
+      access:
+        verb: get
+        group: observability.krateo.io
+        resource: incidents
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: alert
       dependsOn:
         name: incident
@@ -139,6 +155,7 @@ spec:
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
     {{- include "portal.compositionLinkDefs" . | nindent 4 }}
     {{ include "portal.alertWords" . }}
@@ -198,6 +215,11 @@ spec:
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
     | ((.incident // {}) | if type == "object" and ((.metadata.name // "") != "") then . else {} end) as $r
     | (($r | length) > 0) as $exists
+    | ([ (.incidentError // empty) | [ . ] | flatten[] | objects | (.code // empty) ]) as $incCodes
+    | (if $n == "" or $exists then "present"
+       elif accessVerdict(.mayGet) == false or ($incCodes | index(403)) != null then "refused"
+       elif accessVerdict(.mayGet) == true and (($incCodes | length) == 0 or ($incCodes | index(404)) != null) then "gone"
+       else "notKnown" end) as $presence
     | ($r.spec // {}) as $sp
     | ($r.status // {}) as $st
     | ($r | incidentAlert) as $alertName
@@ -516,7 +538,8 @@ spec:
                | if ($t // "") != "" then { label: ("Resolved" + (if $resolvedBy != "" then " " + $resolvedBy else "" end) + " at"), since: $t, live: false } else null end)
             else null end),
         # The state pill alone: "Flagged" is not a state, so it is the header's note (headerNote).
-        headerTags: (if ($exists | not) then [ { label: "Not found", color: "gray" } ] else [ ({ label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
+        presence: $presence,
+        headerTags: (if ($exists | not) then (if $presence == "gone" then [ { label: "Not found", color: "gray" } ] else [] end) else [ ({ label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
                                                       + (({ Analyzing: "app.incidents.state-word.analyzing", Open: "app.incidents.state-word.open", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[$state]) as $k | if $k != null then { labelKey: $k } else {} end)) ]
                                                  # Severity beside the state: Critical, High, Medium or Low from status.severity; nothing while the
                                                  # incident carries none (never read as Low, and no "Not set" pill on every incident). labelKey names the catalog entry of the word.
