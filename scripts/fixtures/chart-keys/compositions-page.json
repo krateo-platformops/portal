@@ -600,7 +600,8 @@
     "Table/table-composition-detail-relations dataSource": [
       "app.compositions.resources.failed-note",
       "app.compositions.resources.no-signal",
-      "app.compositions.resources.no-signal-secret"
+      "app.compositions.resources.no-signal-secret",
+      "app.compositions.resources.state-no-signal"
     ],
     "Table/table-composition-detail-values dataSource": [
       "app.compositions.values.changed",
