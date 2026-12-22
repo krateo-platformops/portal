@@ -1,0 +1,35 @@
+{{/* Under the Summary's cards when the picked state holds more than the 6 drawn: how many are shown, and the link to the Full list that has them all
+     (canvas "Showing 6 of 7 · Full list"). Same shape as compositions-more-row. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-more-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    gap: small
+    align: center
+    wrap: true
+    allowedResources:
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: dashboard-needs-more
+      - resourceRefId: dashboard-needs-more-link
+  resourcesRefs:
+    items:
+      - id: dashboard-needs-more
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: dashboard-needs-more
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: dashboard-needs-more-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: dashboard-needs-more-link
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
