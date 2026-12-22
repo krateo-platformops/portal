@@ -9,6 +9,8 @@
 # among them one deletion of a group with 10,000 people (one group.delete intent, 10,000 membership.leave intents, one group.delete result). Then it times, for the OLD and
 # the NEW chart, the list (rows), the figures, the chips (facets) and, new only, the drawer's two reads, REPEATS times each (default 5), and prints min/median seconds
 # and the NEW/OLD ratio. The agreed limit: no more than a quarter slower than before (ratio <= 1.25) for the list, the figures and the chips; the script exits 1 when one is over.
+# The table has the real krateo_audit shape and index, and is merged (OPTIMIZE FINAL) before timing. RANGE (default 24h, the page's own default; 30d, 7d, 1h) is the window the reads are
+# rendered for: the pairing lookups read the same window as the rows. For a trail with no paired records at all, leave out the second and third INSERT of the data.
 # CLICKHOUSE_IMAGE note: use the ClickHouse version the platform ships (clickhouse-local of that version); 24.8 is what the SQL was checked on.
 # It also checks correctness on the fabricated data: the NEW figure counts the deletion once, and the drawer reads 10,000 people.
 set -euo pipefail
@@ -33,10 +35,11 @@ python3 "$HERE/bench-audit-pairing-sql.py" "$OLD" "$W/old" >/dev/null
 
 echo "== fabricating $RECORDS records over 30 days"
 $CH --multiquery <<SQL
-CREATE TABLE krateo_audit (ScopeName LowCardinality(String), Timestamp DateTime64(3), TraceId String, LogAttributes Map(String, String))
-ENGINE = MergeTree ORDER BY (ScopeName, Timestamp);
+-- the shape of the real table (observability's tests/fixtures/krateo_audit.sql): partitioned by day, sorted by time then service, with the text index on the map's keys
+CREATE TABLE krateo_audit (Timestamp DateTime64(9) CODEC(Delta(8), ZSTD(1)), TraceId String CODEC(ZSTD(1)), ServiceName LowCardinality(String), ScopeName String CODEC(ZSTD(1)), LogAttributes Map(LowCardinality(String), String) CODEC(ZSTD(1)), INDEX idx_log_attr_key mapKeys(LogAttributes) TYPE text(tokenizer = 'array') GRANULARITY 100000000)
+ENGINE = MergeTree PARTITION BY toDate(Timestamp) ORDER BY (toStartOfFiveMinutes(Timestamp), ServiceName, Timestamp);
 -- plain records: the page's population, mostly snowplow calls and some identity-lifecycle writes, 20 namespaces, 50 users
-INSERT INTO krateo_audit
+INSERT INTO krateo_audit (ScopeName, Timestamp, TraceId, LogAttributes)
 SELECT if(number % 10 = 0, 'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/snowplow/audit') AS s,
        now64(3) - toIntervalMillisecond(rand64() % (30 * 86400 * 1000)) AS t,
        if(number % 3 = 0, hex(rand64()), '') AS tr,
@@ -46,22 +49,23 @@ SELECT if(number % 10 = 0, 'github.com/krateo-platformops/identity-lifecycle/aud
            'krateo.audit.object_ref.resource', ['compositions','secrets','pods','widgets'][1 + number % 4], 'krateo.audit.object_ref.name', concat('obj-', toString(number % 5000)))
 FROM numbers($RECORDS);
 -- the paired ones: 0.1% of the records, an intent and a result per change, one id each; the results are 90% success, 5% failure, 5% unknown
-INSERT INTO krateo_audit
+INSERT INTO krateo_audit (ScopeName, Timestamp, TraceId, LogAttributes)
 SELECT 'github.com/krateo-platformops/identity-lifecycle/audit', t + toIntervalMillisecond(p * 1000), '',
        map('user.name', 'admin', 'k8s.namespace.name', '', 'krateo.action', 'group.create', 'krateo.audit.object_ref.kind', 'Group', 'krateo.audit.object_ref.name', concat('team-', toString(n)),
            'krateo.audit.request_id', concat('bench-', toString(n)), 'krateo.audit.record_phase', ph, 'krateo.audit.outcome', if(ph = 'intent', '', ['success','success','success','success','success','success','success','success','success','failure','unknown'][1 + n % 11]))
 FROM (SELECT number AS n, now64(3) - toIntervalMillisecond(rand64() % (30 * 86400 * 1000)) AS t FROM numbers(intDiv($RECORDS, 1000))) ARRAY JOIN ['intent', 'result'] AS ph, [0, 1] AS p WHERE (ph = 'intent') = (p = 0);
 -- one deletion of a group with 10,000 people
-INSERT INTO krateo_audit
+INSERT INTO krateo_audit (ScopeName, Timestamp, TraceId, LogAttributes)
 SELECT 'github.com/krateo-platformops/identity-lifecycle/audit', now64(3) - toIntervalHour(2) + toIntervalMillisecond(number), '',
        map('user.name', 'admin', 'k8s.namespace.name', '', 'krateo.action', if(number = 0, 'group.delete', 'membership.leave'), 'krateo.audit.object_ref.kind', if(number = 0, 'Group', 'KeycloakUserGroupMembership'),
            'krateo.audit.object_ref.name', 'big-group', 'krateo.audit.request_id', 'bench-del-1', 'krateo.audit.record_phase', 'intent',
            'krateo.audit.affected_user.name', if(number = 0, '', concat('person-', toString(number))), 'krateo.audit.affected_user.uid', if(number = 0, '', concat('uid-', toString(number))),
            'krateo.audit.membership.group', if(number = 0, '', '/org/big-group'))
 FROM numbers(10001);
-INSERT INTO krateo_audit VALUES ('github.com/krateo-platformops/identity-lifecycle/audit', now64(3) - toIntervalHour(2) + toIntervalSecond(30), '',
+INSERT INTO krateo_audit (ScopeName, Timestamp, TraceId, LogAttributes) VALUES ('github.com/krateo-platformops/identity-lifecycle/audit', now64(3) - toIntervalHour(2) + toIntervalSecond(30), '',
   map('user.name', 'admin', 'k8s.namespace.name', '', 'krateo.action', 'group.delete', 'krateo.audit.object_ref.kind', 'Group', 'krateo.audit.object_ref.name', 'big-group',
       'krateo.audit.request_id', 'bench-del-1', 'krateo.audit.record_phase', 'result', 'krateo.audit.outcome', 'success'));
+OPTIMIZE TABLE krateo_audit FINAL;
 SELECT count() AS records, uniqExact(LogAttributes['krateo.audit.request_id']) - 1 AS change_ids FROM krateo_audit;
 SQL
 

@@ -363,7 +363,7 @@ def to_sqlite(sql):
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
     s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY)',
                lambda m: f'({NOW_MS} - {int(m.group(1)) * (H if m.group(2) == "HOUR" else 24 * H)})', s)
-    s = s.replace('toString(rowNumberInAllBlocks())', 'CAST(rowid AS TEXT)')
+    s = s.replace('_part_index', '0').replace('_part_offset', 'rowid')
     # `ORDER BY x LIMIT 1 BY <key>`: the first row per key in that order. sqlite has no LIMIT BY, so it is a GROUP BY on the key (a bare column of a
     # group is one of its rows; the stand-in's repeated deliveries are identical, so which one does not matter).
     def limit_by(m):
@@ -557,17 +557,18 @@ OUTCOME = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started',
 SCOPES = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
+PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit'"  # the scopes that write intent/result pairs (audit.scopes.paired)
 RID = "LogAttributes['krateo.audit.request_id']"
 PHASE = "LogAttributes['krateo.audit.record_phase']"
 AFFECTED_KEY = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # WHICH RECORDS COUNT (portal#1058), written out here independently of the chart: not an intent, or an intent without an id, or an intent whose id has no
 # result anywhere (a bounded lookup that no chip filter reaches) and that is the group.* one of its id (or whose id has no group.* intent).
-COUNTED = (f"({PHASE} != 'intent' OR {RID} = '' OR ({RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE {PHASE} = 'result' AND {RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) "
-           f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE {PHASE} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
+COUNTED = (f"({RID} = '' OR {PHASE} != 'intent' OR ({RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'result' AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}) "
+           f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}))))")
 POP = SCOPES + ' AND ' + COUNTED
 DEDUPE_KEY = f"concat({RID}, '|', {PHASE}, '|', LogAttributes['krateo.action'], '|', {AFFECTED_KEY})"
-DK = f"if({RID} != '', {DEDUPE_KEY}, concat('~', toString(rowNumberInAllBlocks())))"
-N = f"(count() - countIf({RID} != '') + uniqExactIf({DEDUPE_KEY}, {RID} != ''))"
+DK = f"if({RID} != '', {DEDUPE_KEY}, ''), if({RID} != '', 0, _part_index), if({RID} != '', 0, _part_offset)"
+N = f"(countIf({RID} = '') + uniqExactIf(if({RID} != '', {DEDUPE_KEY}, ''), {RID} != ''))"
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 def oref(attr, legacy):
     """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
@@ -598,7 +599,7 @@ ROWS_SQL = ("SELECT *, count() OVER () AS matched FROM (SELECT toUnixTimestamp64
             "LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, "
             "LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
-            + RID + " AS rid, " + PHASE + " AS phase, " + AFFECTED_KEY + " AS affected_key, "
+            + RID + " AS rid, " + PHASE + " AS phase, "
             + KEPT + " AS kept FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
             "ORDER BY Timestamp DESC LIMIT 1 BY " + DK + ") ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON")
@@ -610,7 +611,7 @@ SUMMARY_SQL = ("SELECT " + N + " AS total, countIf(" + DRY + ") AS previews, cou
 
 def facet_branch(i, dim, key, window, access):
     return (('' if i == 0 else ' UNION ALL ') + f"SELECT * FROM (SELECT '{dim}' AS dim, {key} AS val, "
-            f"{N} AS n FROM krateo_audit WHERE {POP} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access} "
+            f"{N} AS n FROM krateo_audit WHERE {POP.replace('{window}', window)} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access} "
             "GROUP BY val ORDER BY n DESC, val LIMIT 12)")
 
 
@@ -941,7 +942,8 @@ def check_identity_lifecycle_scope(c):
     expect(p, '?q=update does not find an identity row (its Action reads deactivate.user)',
            [r for r in o['rows'] if r['scope'] == IDENT], [])
     # The kept subquery admits the same scopes, so an identity record's own trace can be linked.
-    expect(p, 'the kept subquery names all three scopes', sql_of(records(c, {}, ADMIN, ch)[0][0][1]).count(IDENT), 2)
+    # the population, the kept subquery and the two pairing lookups (audit.scopes.paired) name the identity scope
+    expect(p, 'the kept subquery names all three scopes', sql_of(records(c, {}, ADMIN, ch)[0][0][1]).count(IDENT), 4)
     return p
 
 # access-review's records, as its source writes them (internal/controllers/campaign/audit.go, audit library schema

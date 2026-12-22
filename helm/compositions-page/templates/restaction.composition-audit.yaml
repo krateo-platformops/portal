@@ -27,7 +27,7 @@
        ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON
      The namespace and the name are checked as Kubernetes names before they go into SQL, so neither
      can close the string. */}}
-{{- $pop := include "audit.sql.population" . -}}
+{{- $pop := include "audit.sql.population" (dict "c" . "iv" "30%20DAY") -}}
 {{- $dk := include "audit.sql.dedupeKey" . -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}

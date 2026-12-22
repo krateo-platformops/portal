@@ -23,7 +23,7 @@
      Each branch is wrapped in a subquery so its ORDER BY and LIMIT bind to it alone. */}}
 {{- $window := include "audit.window" . -}}
 {{- $filters := include "audit.sql.filters" . -}}
-{{- $pop := include "audit.sql.population" . -}}
+{{- $pop := include "audit.sql.population" (dict "c" . "iv" "$iv") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}

@@ -1187,9 +1187,8 @@ _RID = "LogAttributes['krateo.audit.request_id']"
 _PH = "LogAttributes['krateo.audit.record_phase']"
 _AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # Which records count (portal#1058), written out here independently of the chart's define.
-POP = POP + (f" AND ({_PH} != 'intent' OR {_RID} = '' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) "
-             f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
-_DK = f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), concat('~', toString(rowNumberInAllBlocks())))"
+POP = POP + (f" AND ({_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY))))")
+_DK = f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), ''), if({_RID} != '', 0, _part_index), if({_RID} != '', 0, _part_offset)"
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
           "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "

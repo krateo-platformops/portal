@@ -156,6 +156,12 @@ github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
 'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}', '{{ include "audit.scope.pam" . }}'
 {{- end }}
 
+{{/* THE SCOPES THAT WRITE INTENT/RESULT PAIRS (a shared `krateo.audit.request_id`): identity-lifecycle only. The pairing lookups read these and nothing else. A scope joins this
+     list only when its writer pairs its records; it must also be in audit.scopes. */}}
+{{- define "audit.scopes.paired" -}}
+'{{ include "audit.scope.identity" . }}'
+{{- end }}
+
 {{/* THE LIBRARY'S SCOPES THIS PAGE DELIBERATELY DOES NOT READ, each with its reason. Nothing renders this define: the check in
      scripts/test-audit-page.py reads it, and fails when a scope of the audit library's `populations` (vendored in
      scripts/fixtures/audit-populations.v0.22.0.yaml) is in neither audit.scopes nor here, so a new library scope is decided, never missed.
@@ -170,28 +176,32 @@ github.com/krateo-platformops/oasgen-provider/audit | no writer on demo yet (zer
 {{- end }}
 
 {{/* WHICH RECORDS COUNT, once for every reader (portal#1058). A record counts unless it is an `intent`; an intent counts only as "started, no result
-     recorded", and only for an id no `result` carries ANYWHERE (not "in this window, with these filters": the lookup is bounded by time alone, the
-     longest window the pages offer, so a filter can never make a finished change look unrecorded). An intent without an id is malformed and is shown.
+     recorded", and only for an id no `result` carries since the window began (a result is always written after its intent, so an intent inside the window has its
+     result inside it too; the lookup is bounded by that time alone, never by a chip, a namespace or a user, so a filter can never make a finished change
+     look unrecorded). `@IV@` is where the reader's own window is spliced in (audit.sql.population). An intent without an id is malformed and is shown.
      Of the intents of one unsettled id only the `group.*` one counts, so a deletion is ONE row (a person's intent is a line under it, in the detail);
      an id with no `group.*` intent (a lone join or leave) counts its own. Pairing is by id, never by time. The subqueries read only records that carry
      an id, which almost none do. */}}
 {{- define "audit.sql.counted" -}}
-({{ include "audit.attr.phase" . }} != 'intent' OR {{ include "audit.attr.requestId" . }} = '' OR ({{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE {{ include "audit.attr.phase" . }} = 'result' AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL 30 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE {{ include "audit.attr.phase" . }} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL 30 DAY))))
+({{ include "audit.attr.requestId" . }} = '' OR {{ include "audit.attr.phase" . }} != 'intent' OR ({{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes.paired" . }}) AND {{ include "audit.attr.phase" . }} = 'result' AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL @IV@) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes.paired" . }}) AND {{ include "audit.attr.phase" . }} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL @IV@))))
 {{- end }}
 
 {{/* A REPEATED DELIVERY is the same id AND phase AND action AND affected person, and only that counts once (the same id and phase alone is not a
-     repetition: a deletion has many intents). `audit.sql.dedupeKey` is that key for a record with an id, and a key no other row shares for one without
-     (today's records are never merged). `audit.sql.n` counts rows once each in an aggregate. */}}
+     repetition: a deletion has many intents). `audit.sql.dedupeKey` is a list of three keys for `LIMIT 1 BY`: that text for a record with an id (0, 0 after it), and for one without the row's own part and offset (so a record
+     without an id is never merged with another, and costs one integer pair, not a text). `audit.sql.n` counts rows once each in an aggregate. */}}
 {{- define "audit.sql.dedupeKey" -}}
-if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), concat('~', toString(rowNumberInAllBlocks())))
+if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), ''), if({{ include "audit.attr.requestId" . }} != '', 0, _part_index), if({{ include "audit.attr.requestId" . }} != '', 0, _part_offset)
 {{- end }}
 {{- define "audit.sql.n" -}}
-(count() - countIf({{ include "audit.attr.requestId" . }} != '') + uniqExactIf(concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), {{ include "audit.attr.requestId" . }} != ''))
+(countIf({{ include "audit.attr.requestId" . }} = '') + uniqExactIf(if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), ''), {{ include "audit.attr.requestId" . }} != ''))
 {{- end }}
 
-{{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
+{{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. Called with (dict "c" . "iv" X): X is the jq variable `$iv` of a reader
+     that has its window in one (the pairing lookups then read the same window as the rows), or the literal, already encoded interval of a reader with a fixed one. */}}
 {{- define "audit.sql.population" -}}
-{{- include "audit.enc" (printf "ScopeName IN (%s) AND %s AND Timestamp > now() - INTERVAL " (include "audit.scopes" .) (include "audit.sql.counted" .)) -}}
+{{- $sp := ternary "\" + $iv + \"" .iv (eq .iv "$iv") -}}
+{{- $txt := printf "ScopeName IN (%s) AND %s AND Timestamp > now() - INTERVAL " (include "audit.scopes" .c) (include "audit.sql.counted" .c) -}}
+{{- range $i, $part := splitList "@IV@" $txt -}}{{- if $i -}}{{- $sp -}}{{- end -}}{{- include "audit.enc" $part -}}{{- end -}}
 {{- end }}
 
 {{/* A preview (dry run): the key the shared audit library writes from v0.4.0, or the krateo.action

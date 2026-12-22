@@ -4,7 +4,7 @@
 Used by bench-audit-pairing.sh to time the audit pairing (portal#1058) against what it replaced: run it once on the NEW tree
 and once on a checkout of the commit before the change (the old tree has no `audit-record` detail stages, which are skipped there).
 It renders the chart with helm and resolves each RESTAction the way test-audit-page.py does, then keeps the ClickHouse requests:
-  list.sql      the rows of /audit (30 days, administrator: no namespace predicate)
+  list.sql      the rows of /audit (the window of $RANGE, default 24h like the page; administrator: no namespace predicate)
   summary.sql   the figures
   trend.sql     the activity bars
   breakdown.sql the outcome / user / namespace breakdown
@@ -39,10 +39,10 @@ class Empty:
         return {'meta': [], 'data': [], 'rows': 0}
 
 
-reqs, _, _ = tap.records_all(c, {'range': '30d'}, tap.ADMIN, ch=Empty())
+reqs, _, _ = tap.records_all(c, {'range': os.environ.get('RANGE', '24h')}, tap.ADMIN, ch=Empty())
 for stage, fname in (('rows', 'list.sql'), ('summary', 'summary.sql'), ('trend', 'trend.sql'), ('breakdown', 'breakdown.sql')):
     write(fname, tap.sql_of(reqs[stage]))
-freqs, _ = tap.facets(c, {'range': '30d'}, tap.ADMIN, Empty())
+freqs, _ = tap.facets(c, {'range': os.environ.get('RANGE', '24h')}, tap.ADMIN, Empty())
 write('facets.sql', tap.sql_of(freqs[0][1]))
 try:
     responses, _ = tap.served(Empty())
