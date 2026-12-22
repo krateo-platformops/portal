@@ -1,0 +1,100 @@
+{{/* Reply to a request — POSTs one ZendeskRequestReply (zendesk-kog 0.5.0), AS THE CALLER, into the request's namespace. Its spec names the request by the
+     Zendesk number (request_id = ZendeskRequest status.id) and the organisation's ZendeskRequestReplyConfiguration (configurationRef, the same name as the
+     request's configuration).
+
+     WHO WRITES IT: the provider's controller posts the comment with the organisation's ONE end-user token (the Secret that configuration names),
+     not with the portal user's identity, so Zendesk records the organisation's support account as the author. The caller's RBAC decides only who
+     may ask for it. The notice above the field says so, and the comment cannot be edited or withdrawn from here (create-only, fire-once).
+
+     FIRE-ONCE: spec.reference is a correlation token, unique per reply (^[A-Za-z0-9._-]{1,64}$); the controller appends it to the comment and finds
+     the comment again by it, so a reply is never sent twice, and reusing a reference means "already sent". Both it and the object's name are fixed when
+     the widget resolves: `<request>-reply-<unix ms>` and `rp-<zendesk number>-<unix ms>`, with NO part of the person in either: the reference is sent to Zendesk (appended to the comment), which must not learn who. A collision needs two replies to the same request in the same millisecond; the loser gets AlreadyExists (409) and keeps what was typed, and the message says another reply took the moment (the engine adds that what was typed is kept). As with request-new, snowplow's /call needs a
+     name on a namespaced POST, so generateName is not available; the Zendesk number is a number, so its override is the expression `${ 4821 }` (a payloadToOverride value is a string; the frontend evaluates it at submit); NAME AND REFERENCE GO THROUGH payloadToOverride (leaf paths) so the served create
+     ref's blank metadata does not blank them.
+
+     The thread refreshes on the conversation's resync (minutes), so a just-sent reply can take a few minutes to show up in the thread. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-reply
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    notice: Your reply is posted to Zendesk through your organisation’s connection, so Zendesk records it as written by your organisation’s support account, not by you by name. It can’t be edited or withdrawn from here, and it can take a few minutes to show in the thread.
+    noticeKey: app.service-desk.request-reply.notice
+    stringSchema: '{"type":"object","required":["body"],"properties":{"body":{"type":"string","title":"Your reply","titleKey":"app.service-desk.request-reply.body-label","minLength":1}}}'
+    textareas:
+      - name: body
+        rows: 12
+        fill: true
+    buttonConfig:
+      primary:
+        label: Send reply
+        labelKey: app.service-desk.request-reply.send
+        icon: fa-paper-plane
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: create-reply
+          headers:
+            - 'Content-Type: application/json'
+          successMessage: Reply sent to Zendesk. It can take a few minutes to show in the thread.
+          successMessageKey: app.service-desk.request-reply.done
+          errorMessage: The reply could not be sent. Nothing was posted to Zendesk, and what you typed is still in the form.
+          errorMessageKey: app.service-desk.request-reply.error-failed
+          errorMessageCases:
+            - status: "409"
+              key: app.service-desk.request-reply.conflict
+              fallback: Another reply was sent at the same moment.
+            - status: "403"
+              key: app.service-desk.request-reply.error-forbidden
+              fallback: You don’t have permission to reply to this request. Nothing was sent, and what you typed is still in the form.
+          {{/* The one write confirmation every POST opens, in the person's words: what is said once here is not repeated from the drawer's notice, and the technical facts (verb, resource, the YAML) sit under its collapsed "What will be sent". */}}
+          confirmation:
+            title: Send this reply to Zendesk?
+            titleKey: app.service-desk.request-reply.confirm-title
+            message: It can’t be edited or withdrawn from here.
+            messageKey: app.service-desk.request-reply.confirm-message
+            okLabel: Send reply
+            okLabelKey: app.service-desk.request-reply.send
+          loading:
+            display: true
+          payload:
+            apiVersion: {{ include "servicedesk.zendeskThreadAPIVersion" . }}
+            kind: ZendeskRequestReply
+            metadata: {}
+          payloadToOverride:
+            - name: spec.body
+              value: '${ .json.body // "" }'
+  widgetDataTemplate:
+    - forPath: actions.rest[0].payloadToOverride
+      expression: >-
+        ${ (.replyForm // {}) as $f | (now * 1000 | floor | tostring) as $t
+        | (($f.requestId // 0) | tostring) as $id
+        | [ { name: "metadata.name", value: (($f.name // "") + "-reply-" + $t) },
+            { name: "metadata.namespace", value: ($f.namespace // "") },
+            { name: "spec.configurationRef.name", value: ($f.configName // "") },
+            { name: "spec.configurationRef.namespace", value: ($f.configNamespace // "") },
+            { name: "spec.request_id", value: ("${ " + (($f.requestId // 0) | tostring) + " }") },
+            { name: "spec.reference", value: ("rp-" + $id + "-" + $t) },
+            { name: "spec.body", value: "${ .json.body // \"\" }" } ] }
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    {{/* The POST collection, in the request's namespace (snowplow's `allowed` is a create check there). */}}
+    - iterator: '${ [ (.replyForm // empty) ] }'
+      template:
+        id: create-reply
+        apiVersion: {{ include "servicedesk.zendeskThreadAPIVersion" . }}
+        resource: zendeskrequestreplies
+        namespace: ${ .namespace }
+        verb: POST

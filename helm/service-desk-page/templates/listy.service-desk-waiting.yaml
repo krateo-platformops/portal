@@ -23,6 +23,8 @@ spec:
         value: orange
       primaryText: '{name}'
       subPrimaryText: '{why}'
+      subPrimaryTextKeyField: whyKey
+      subPrimaryTextParamsField: whyParams
       navigateTo: '{href}'
       ellipsis: true
     dataSource: []

@@ -73,14 +73,18 @@
 def str: if type == "string" then . else "" end;
 def obj: if type == "object" then . else {} end;
 def zdStatuses: [
-  { key: "new", label: "New", color: "slate" },
-  { key: "open", label: "Open", color: "slate" },
-  { key: "pending", label: "Pending", color: "orange" },
-  { key: "hold", label: "On-hold", color: "orange" },
-  { key: "solved", label: "Solved", color: "faint" },
-  { key: "closed", label: "Closed", color: "faint" } ];
+  { key: "new", label: "New", color: "slate", labelKey: "app.service-desk.status-new.label" },
+  { key: "open", label: "Open", color: "slate", labelKey: "app.service-desk.status-open.label" },
+  { key: "pending", label: "Pending", color: "orange", labelKey: "app.service-desk.status-pending.label" },
+  { key: "hold", label: "On-hold", color: "orange", labelKey: "app.service-desk.status-hold.label" },
+  { key: "solved", label: "Solved", color: "faint", labelKey: "app.service-desk.status-solved.label" },
+  { key: "closed", label: "Closed", color: "faint", labelKey: "app.service-desk.status-closed.label" } ];
 def priorityLabel: str as $p | ({ low: "Low", normal: "Normal", high: "High", urgent: "Urgent" }[$p] // (if $p == "" then "—" else $p end));
 def kindLabel: str as $k | ({ Bug: "Bug", FeatureRequest: "Feature request" }[$k] // (if $k == "" then "—" else $k end));
+# THE CATALOG NAMES THESE WORDS (app.service-desk.status-*.label, priority-*.label, kind-*.label), so the page reads in the viewer's language.
+# A value Zendesk sends outside the known ones has no key and is shown as Zendesk says it.
+def priorityKey: str as $p | ({ low: "app.service-desk.priority-low.label", normal: "app.service-desk.priority-normal.label", high: "app.service-desk.priority-high.label", urgent: "app.service-desk.priority-urgent.label" }[$p] // "");
+def kindKey: str as $k | ({ Bug: "app.service-desk.kind-bug.label", FeatureRequest: "app.service-desk.kind-feature-request.label" }[$k] // "");
 def labelslug: str | ascii_downcase | gsub("[^a-z0-9._-]"; "-") | .[0:63] | sub("^[^a-z0-9]+"; "") | sub("[^a-z0-9]+$"; "");
 def condition($t): [ (((.status | obj).conditions // []) | if type == "array" then .[] else empty end) | select(type == "object" and .type == $t) ] | .[0] // null;
 def requestView:
@@ -115,16 +119,16 @@ def requestView:
   # unreachable with a number (then it is the LAST KNOWN status).
   | (($state == "filed" or $state == "unreachable") and $id != "") as $inZendesk
   | (if $inZendesk then
-       (if $known != null then { label: $known.label, color: $known.color }
-        elif $zd != "" then { label: $zd, color: "gray" }
-        else { label: "Filed", color: "slate" } end)
-     elif $state == "filed" then { label: "Filed", color: "slate" }
-     elif $state == "unreachable" then { label: "Not filed", color: "gray" }
-     elif $state == "filing" then { label: "Filing…", color: "orange" }
-     elif $state == "refused" then { label: "Refused by Zendesk", color: "red" }
-     elif $state == "stalled" then { label: "Needs attention", color: "red" }
-     elif $state == "held" then { label: "Held", color: "orange" }
-     else { label: (if $rr != "" then $rr elif $rs != "" then ("Ready=" + $rs) else "Unknown" end), color: "gray" } end) as $pill
+       (if $known != null then { label: $known.label, color: $known.color, labelKey: $known.labelKey }
+        elif $zd != "" then { label: $zd, color: "gray", labelKey: "" }
+        else { label: "Filed", color: "slate", labelKey: "app.service-desk.status-filed.label" } end)
+     elif $state == "filed" then { label: "Filed", color: "slate", labelKey: "app.service-desk.status-filed.label" }
+     elif $state == "unreachable" then { label: "Not filed", color: "gray", labelKey: "app.service-desk.status-not-filed.label" }
+     elif $state == "filing" then { label: "Filing…", color: "orange", labelKey: "app.service-desk.status-filing.label" }
+     elif $state == "refused" then { label: "Refused by Zendesk", color: "red", labelKey: "app.service-desk.status-refused.label" }
+     elif $state == "stalled" then { label: "Needs attention", color: "red", labelKey: "app.service-desk.status-attention.label" }
+     elif $state == "held" then { label: "Held", color: "orange", labelKey: "app.service-desk.status-held.label" }
+     else { label: (if $rr != "" then $rr elif $rs != "" then ("Ready=" + $rs) else "Unknown" end), color: "gray", labelKey: "" } end) as $pill
   | {
       name: ($md.name | str),
       namespace: ($md.namespace | str),
@@ -135,10 +139,15 @@ def requestView:
       kind: ($sp.kind | str),
       priorityText: ((($st.priority | str) as $zp | if $zp != "" then $zp else ($sp.priority | str) end) | priorityLabel),
       kindText: ($sp.kind | kindLabel),
+      priorityKey: ((($st.priority | str) as $zp | if $zp != "" then $zp else ($sp.priority | str) end) | priorityKey),
+      kindKey: ($sp.kind | kindKey),
       id: $id,
       zendeskStatus: (if $inZendesk then $zd else "" end),
       state: $state,
       label: $pill.label,
+      labelKey: $pill.labelKey,
+      # The Zendesk status code when it is one of the six the catalog words ("" otherwise): the timeline's select reads it.
+      statusCode: (if $inZendesk and $known != null then $known.key else "" end),
       color: $pill.color,
       lastKnown: ($state == "unreachable" and $id != ""),
       # The organisation is the configuration the request was filed through, named by its

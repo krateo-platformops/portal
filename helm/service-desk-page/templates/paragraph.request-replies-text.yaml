@@ -13,14 +13,14 @@ spec:
     name: zendesk-request
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: Replies cannot be read or sent from here yet. Agents answer in Zendesk.
-    textKey: app.service-desk.request.replies-cannot
+    text: Replies aren’t available on this installation. Agents answer in Zendesk.
+    textKey: app.service-desk.replies-unavailable.text
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
       expression: >-
         ${ { "ready": "app.service-desk.replies-none.text", "start": "app.service-desk.replies-start.text", "noreply": "app.service-desk.replies-noreply.text", "loading": "app.service-desk.replies-loading.text",
-             "unfiled": "app.service-desk.replies-unfiled.text", "denied": "app.service-desk.replies-denied.text",
-             "unserved": "app.service-desk.request.replies-cannot" }[.replies.state // ""] // "app.service-desk.request.replies-cannot" }
+             "unfiled": "app.service-desk.replies-unfiled.text", "denied": "app.service-desk.replies-denied.text", "failed": "app.service-desk.replies-failed.text",
+             "unserved": "app.service-desk.replies-unavailable.text" }[.replies.state // ""] // "app.service-desk.replies-unavailable.text" }
   resourcesRefs:
     items: []

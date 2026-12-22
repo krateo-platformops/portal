@@ -1,4 +1,4 @@
-{{/* The replies, newest first: who (You or Support), when (the browser writes the time), what was said. */}}
+{{/* The thread, oldest first, as Zendesk states it: the author's role (the provider derives requester / other / unknown from the opening comment) and Zendesk user id, when (the browser writes the time), what was said. Never the signed-in portal user. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,7 +16,7 @@ spec:
       rowVariant: default
       primaryText: '{who}'
       primaryTextKeyField: whoKey
-      secondaryText: '{ago:{created}}'
+      secondaryText: 'Zendesk #{authorId} · {ago:{created}}'
       subPrimaryText: '{body}'
     dataSource: []
   widgetDataTemplate:
