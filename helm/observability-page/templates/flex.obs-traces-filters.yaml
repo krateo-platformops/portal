@@ -13,11 +13,15 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: obs-trace-facets
+    namespace: {{ $.Values.namespace }}
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
     allowedResources:
     - flexes
     - listies
+    - buttons
     gap: middle
     align: center
     wrap: true
@@ -25,6 +29,10 @@ spec:
     - resourceRefId: obs-traces-service-group
     - resourceRefId: obs-traces-user-group
     - resourceRefId: obs-traces-hidden-note
+  widgetDataTemplate:
+    {{/* "Clear all" only while a Service, User or Status filter is set: with none there is nothing to clear and no empty button. */}}
+    - forPath: items
+      expression: '${ [ { resourceRefId: "obs-traces-service-group" }, { resourceRefId: "obs-traces-user-group" }, { resourceRefId: "obs-traces-hidden-note" } ] + (if ((.traceService // "") | tostring) != "" or ((.traceUser // "") | tostring) != "" or ((.traceStatus // "") | tostring) != "" then [ { resourceRefId: "obs-traces-clear-all" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: obs-traces-service-group
@@ -44,4 +52,10 @@ spec:
       name: obs-traces-hidden-note
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: obs-traces-clear-all
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-traces-clear-all
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

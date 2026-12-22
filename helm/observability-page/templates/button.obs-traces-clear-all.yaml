@@ -1,0 +1,34 @@
+{{/* "Clear all" of the Traces filter bar: drops the Service, User and Status filters in one step and keeps the rest (range, search, view, ...). It is drawn only */}}
+{{/* while one of the three is set (flex.obs-traces-filters). The word is the catalog's shared one (app.shared.filters.clear-all), the same the other lists use. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-traces-clear-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: obs-trace-facets
+    namespace: {{ $.Values.namespace }}
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    label: Clear all
+    labelKey: app.shared.filters.clear-all
+    type: link
+    size: small
+    clickActionId: clear-all
+    actions:
+      navigate:
+        - id: clear-all
+          type: navigate
+          path: /observability?tab=Traces
+  widgetDataTemplate:
+    {{/* The same route the chips write (obs.traces.route in _traces.tpl) with the three filters left out. */}}
+    - forPath: actions.navigate
+      expression: >
+        ${ . as $x | [ { id: "clear-all", type: "navigate",
+             path: ("/observability?" + ([ { k: "range", v: (($x.range // "24h") | tostring) } ] + ([ "projects", "serviceName", "limit", "latencyBy", "status", "componentStatus", "q", "view" ] | map({ k: ., v: (($x[.] // "") | tostring) }))
+                    | map(select(.v != "") | .k + "=" + (.v | @uri)) | join("&")) + "&tab=Traces") } ] }
+  resourcesRefs:
+    items: []

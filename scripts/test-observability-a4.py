@@ -1068,6 +1068,19 @@ def check_row_menu_access(c):
     return f
 
 
+def check_traces_clear_all(c):
+    """The Traces filter bar draws "Clear all" only while a Service, User or Status filter is set, and its route keeps the range and the search and drops the three filters."""
+    f = []
+    base = ['obs-traces-service-group', 'obs-traces-user-group', 'obs-traces-hidden-note']
+    expect(f, 'no filter: no Clear all', items(c, 'Flex', 'obs-traces-filters', {}, {'range': '24h'}), base)
+    for k, v in (('traceService', 'snowplow'), ('traceUser', 'alex'), ('traceStatus', 'Error')):
+        expect(f, f'{k} set: Clear all is the last item', items(c, 'Flex', 'obs-traces-filters', {}, {'range': '24h', k: v}), base + ['obs-traces-clear-all'])
+    b = wd(c, 'Button', 'obs-traces-clear-all', {}, {'range': '7d', 'q': 'a b', 'traceService': 'snowplow', 'traceUser': 'alex', 'traceStatus': 'Error', 'tab': 'Traces'})
+    expect(f, 'Clear all keeps the range and the search, drops the three filters', b['actions']['navigate'][0]['path'], '/observability?range=7d&q=a%20b&tab=Traces')
+    expect(f, 'Clear all says the catalog\'s shared word', b.get('labelKey'), 'app.shared.filters.clear-all')
+    return f
+
+
 def check_unchanged_tabs(c, on):
     """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py, and its maintenance notes under the window chip: test-obs-slo.py)."""
     f = []
@@ -1526,6 +1539,7 @@ def main():
         ('A failed read draws no filter chips and no view switch', lambda: check_failed_read_draws_no_filters(c, on)),
         ('Failed or missing reads on the SLOs tab, the component page and the trace page say so, with a way forward', lambda: check_surface_states(c, docs)),
         ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
+        ('The Traces filter bar: Clear all only while a filter is set, keeping range and search', lambda: check_traces_clear_all(c)),
         ('The SLO trend charts: only those with data, one line for the rest', lambda: check_slo_trends(c, on)),
         ('The Traces tiles keep their keys', lambda: check_traces_keys(c, on)),
         ('The SLO sentences name their catalog keys and params', lambda: check_slo_keys(c, on)),
