@@ -186,6 +186,7 @@
         - 'Accept: application/json'
       continueOnError: true
       errorKey: sbxPodError
+{{ include "blueprint-onboarding.prereqStages" . }}
 {{- end }}
 {{/* THE INPUTS A CHART LEAVES TO THE PERSON WHO INSTALLS IT. A chart whose values.schema.json requires a value it gives no default for (a repository name, a tenant) is correct: that value is typed at create time. The
      Validate step looks at what the chart is for (it is fetchable, it renders, its schema is valid), so it renders with a type-correct stand-in for each such input and SAYS so (`validation.placeholders`).
@@ -290,6 +291,10 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
 {{- end }}
 {{- define "blueprint-onboarding.onboardStateFilter" }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
+    {{- include "blueprint-onboarding.prereqDefs" . | nindent 4 }}
     {{- include "blueprint-onboarding.placeholderDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
@@ -716,6 +721,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              detailKey: (if $oci and $vok then "" elif $badPort then "app.blueprint-onboarding.start.port-443" else "app.blueprint-onboarding.start.not-oci" end) } ]
        | sort_by(.name)) as $startRows
     | (((.startInstalledError | errCause) != "") or ((.startRecordsError | errCause) != "")) as $startUnread
+    | prereqOf as $prereq
     | { state: $state,
         start: { show: ($state == "form" and ((.url // "") | tostring) == "" and ((.name // "") | tostring) == ""),
                  unread: $startUnread,
@@ -759,6 +765,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                       approved: { by: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then who("approved") else "" end), at: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then when("approved") else "" end) } }),
         approval: $approval,
         sandbox: $sandbox,
+        prereq: $prereq,
         contract: $contract,
         registered: (if $state == "registered" then { by: (($rec.data["registered.by"] // "") | str), at: (($rec.data["registered.at"] // "") | str) } else null end) }
 {{- end }}

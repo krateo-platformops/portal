@@ -86,6 +86,8 @@ ALLOWED = {
     ('controller-configure-formdef', 'crd'): 'Controller Builder is an admin page; the RestDefinition CRD by name',
     ('marketplace-detail', 'crds'): 'Marketplace entry page is an admin page (readerGroups: admins); the prerequisite check reads each CRD a chart declares in krateo.io/requires-crd BY NAME, as the caller, and a CRD it cannot read reads as not found here',
     ('blueprint-install-formdef', 'crds'): 'Marketplace install is an admin page; the prerequisite check reads each CRD a chart declares in krateo.io/requires-crd BY NAME, as the caller; one it cannot read reads as not found here',
+    ('blueprint-onboard-state', 'crds'): 'Onboarding is an admin page; the requirement check reads each CRD a chart declares in krateo.io/requires-crd BY NAME, as the caller; an approver who may not read CRDs sees "could not be checked" and the approval is unchanged (test-onboard-prereq, the 403 cases)',
+    ('blueprint-onboard-render', 'crds'): 'Same read as blueprint-onboard-state (the render variant adds only the three render-service POSTs); a CRD the caller cannot read says "could not be checked", never "not found here" (test-onboard-prereq)',
     ('blueprint-install-formdef', 'crd'): 'Marketplace install is an admin page; the CompositionDefinition CRD by name',
     ('blueprint-palette', 'crds'): 'Blueprint Builder is an admin page; the palette is a LIST of every non-krateo '
                                    'CRD, which has no namespaced equivalent — there is no CR that enumerates '

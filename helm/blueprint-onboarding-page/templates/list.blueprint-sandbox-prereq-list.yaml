@@ -1,0 +1,35 @@
+{{/* Step 3 · Sandbox test, the prerequisites the chart declares (krateo.io/requires-*), checked as the caller before Run: see _onboard-prereq.tpl. One row per requirement, as the install form draws it. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-prereq-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: true
+    bordered: true
+    size: small
+    hideWhenEmpty: true
+    itemTemplate:
+      primaryText: '{name}'
+      subPrimaryTextMono: true
+      secondaryText: '{stateText}'
+      secondaryTextAsTag: true
+      secondaryTextKeyField: stateKey
+      secondaryTextParamsField: stateParams
+      color:
+        value: '{tone}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.prereq.rows // [])[] | . + { stateKey: ({ "met": "app.marketplace.install.prereq-state-met", "notmet": "app.marketplace.install.prereq-state-notmet", "notfound": "app.marketplace.install.prereq-state-notfound", "unreadable": "app.marketplace.install.prereq-state-unreadable", "unchecked": "app.marketplace.install.prereq-state-unchecked", "notunderstood": "app.marketplace.install.prereq-state-notunderstood", "didyoumean": "app.marketplace.install.prereq-state-didyoumean", "crdfound": "app.marketplace.install.prereq-state-found" }[.state] // "app.marketplace.install.prereq-state-declared"), stateParams: { found: .found }, stateText: ({ "met": "Met", "notmet": "Not met", "notfound": "Not found here", "unreadable": "Could not be read", "unchecked": "Can not be checked with your access", "notunderstood": "Not understood", "didyoumean": "Not understood, did you mean {found}?", "crdfound": "Found" }[.state] // "Not checked from here") } ] }'
+  resourcesRefs:
+    items: []

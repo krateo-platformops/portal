@@ -37,8 +37,14 @@ def entry(name, annotations=None):
             **({'annotations': annotations} if annotations is not None else {})}
 
 
+def merged():
+    """The answers of a platform that serves no composition kind yet: its discovery is readable, so Install is free and these
+    tests read the summary. Kinds already taken, and a discovery that cannot be read, are test-marketplace-registries' cases."""
+    return {**copy.deepcopy(tbi.MERGED), 'servedGroups': {'groups': []}, 'servedKinds': []}
+
+
 def formdef(chart, name, blueprints, crds=None):
-    resp = copy.deepcopy(tbi.MERGED)
+    resp = merged()
     resp['catalog'] = tbi.snapshot_catalog(blueprints)
     if crds is not None:
         resp['crds'] = crds
@@ -66,7 +72,7 @@ def check_the_summary_says_what_installing_does(chart):
 
 def check_a_controller_is_registered_not_installed(chart):
     f = []
-    resp = copy.deepcopy(tbi.MERGED)
+    resp = merged()
     resp['builderCds']['items'] = resp['builderCds']['items'] + [
         tbi.local_resource('publish-petstore', 'controller', 'compositiondefinition.yaml', '/',
                            tbi.registration_file('petstore', 'oci://ghcr.io/krateo-blueprints/charts/petstore', '0.1.0'))]
@@ -92,7 +98,7 @@ def prereq_notice(out):
 
 
 def formdef_c(chart, name, blueprints, components=None, crds=None, failed=False):
-    resp = copy.deepcopy(tbi.MERGED)
+    resp = merged()
     resp['catalog'] = tbi.snapshot_catalog(blueprints)
     if crds is not None: resp['crds'] = crds
     resp['components'] = 'ERROR' if failed else ([{'items': components}] if components is not None else None)
@@ -193,7 +199,7 @@ def check_a_refusal_is_one_plain_sentence(chart):
 
 def check_the_cluster_notices_follow_the_intro(chart):
     f = []
-    resp = copy.deepcopy(tbi.MERGED)
+    resp = merged()
     resp['catalog'] = tbi.snapshot_catalog({'bp': [entry('bp', {})]})
     resp['targets'] = {'items': [{'metadata': {'name': 'edge', 'namespace': tbi.NS}, 'status': {}}]}
     out = tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': 'bp'})

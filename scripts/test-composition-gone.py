@@ -114,8 +114,11 @@ def main():
             'creationTimestamp': '2026-11-01T10:00:00Z'}, 'status': {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}]}}
     crds = [{'plural': 'ks', 'version': 'v1', 'kind': 'K', 'group': 'composition.krateo.io', 'cdName': 'bp', 'cdNamespace': 'krateo-system'}]
 
-    def resolve(found=(), errors=None, name='demo-1125', namespace='tenant-bob', kinds=None):
+    def resolve(found=(), errors=None, name='demo-1125', namespace='tenant-bob', kinds=None, may='yes'):
+        # may: what the `mayGet` access stage answered for the one kind: yes, no, or None (no answer)
         data = {'crds': crds if kinds is None else kinds, 'found': list(found), **(errors or {})}
+        if may is not None:
+            data['mayGet'] = [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': 'ks', 'namespace': 'tenant-bob', 'allowed': may == 'yes'}]
         if name is not None:
             data['name'] = name
         if namespace is not None:
@@ -124,22 +127,28 @@ def main():
 
     cases = {
         'deleted': resolve(),
-        'unreadable: the found read was refused': resolve(errors={'foundError': [FORBIDDEN]}),
-        'unreadable: the definitions read failed': resolve(errors={'crdsError': ['boom']}),
-        'unreadable: no kind was searched (empty crds)': resolve(kinds=[]),
+        'unreadable: the found read was refused': resolve(errors={'foundError': [FORBIDDEN]}, may='no'),
+        'not known: a read failed although the access says yes': resolve(errors={'foundError': [FORBIDDEN]}),
+        'not known: the definitions read failed': resolve(errors={'crdsError': ['boom']}),
+        'not known: no kind was searched (empty crds)': resolve(kinds=[], may=None),
+        'a caller with no rights and an empty list is NOT gone': resolve(may='no'),
+        'not known: no answer from the access stage': resolve(may=None),
         'present': resolve([live]),
         'present although another kind failed': resolve([live], errors={'foundError': [FORBIDDEN]}),
         'no name or namespace asked for (the Phase-1 walk)': resolve(name=None, namespace=None),
         'a name but no namespace': resolve(namespace=None),
         'empty error lists are not errors': resolve(errors={'crdsError': [], 'foundError': []}),
     }
-    want = {'deleted': (True, False), 'unreadable: the found read was refused': (False, True),
-            'unreadable: the definitions read failed': (False, True), 'unreadable: no kind was searched (empty crds)': (False, True), 'present': (False, False),
-            'present although another kind failed': (False, False),
-            'no name or namespace asked for (the Phase-1 walk)': (False, False), 'a name but no namespace': (False, False),
-            'empty error lists are not errors': (True, False)}
+    want = {'deleted': (True, False, False), 'unreadable: the found read was refused': (False, True, False),
+            'not known: a read failed although the access says yes': (False, False, True),
+            'not known: the definitions read failed': (False, False, True), 'not known: no kind was searched (empty crds)': (False, False, True),
+            'a caller with no rights and an empty list is NOT gone': (False, True, False), 'not known: no answer from the access stage': (False, False, True),
+            'present': (False, False, False),
+            'present although another kind failed': (False, False, False),
+            'no name or namespace asked for (the Phase-1 walk)': (False, False, False), 'a name but no namespace': (False, False, False),
+            'empty error lists are not errors': (True, False, False)}
     for label, out in cases.items():
-        check(f'RA flags, {label}', (out.get('gone'), out.get('unreadable')), want[label])
+        check(f'RA flags, {label}', (out.get('gone'), out.get('unreadable'), out.get('notKnown')), want[label])
 
     # The errors are kept, as lists, on the two reads.
     check('crds keeps its errors', steps['crds'].get('errorKey'), 'crdsError')
@@ -154,8 +163,8 @@ def main():
         check(f'{label}: one grey tag', plain(jq(template(header, 'tags'), out)), [{'label': tag, 'color': 'gray'}])
         check(f'{label}: no actions', jq(template(header, 'items'), out), [])
     check('present: title', jq(template(header, 'title'), present), 'demo-1125')
-    check('no subtitle: kind and age are in the Metadata card', ('subtitle' in header['spec']['widgetData'],
-          [t['forPath'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'subtitle']), (False, []))
+    check('no computed subtitle text: the line is the catalog key, the literal beside it empty', (header['spec']['widgetData'].get('subtitle'),
+          [t['forPath'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'subtitle']), ('', []))
     meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-details'), 'items'), present)
     check('present: the Details card carries Kind and Created (moment)',
           [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'moment')])
@@ -179,10 +188,13 @@ def main():
           ['composition-detail-page-header', 'composition-detail-body'])
     check('every item the page can mount is declared', all(i in declared for o in (deleted, present) for i in items(o)), True)
 
-    # The sentence.
-    sentence = template(named(docs, 'Paragraph', 'composition-detail-gone'), 'text')
-    check('deleted sentence', jq(sentence, deleted), 'This composition no longer exists.')
-    check('refused sentence', jq(sentence, refused), 'You can’t read this composition with your access.')
+    # The sentence: one static English literal, the catalog key computed (a chart may not compute the literal beside a key).
+    para = named(docs, 'Paragraph', 'composition-detail-gone')
+    sentence = template(para, 'textKey')
+    check('the sentence is one static literal, with no computed text', (para['spec']['widgetData'].get('text'), template(para, 'text')),
+          ('This composition doesn’t exist, or you can’t read it with your access.', None))
+    check('deleted sentence key', jq(sentence, deleted), 'app.compositions.detail.gone')
+    check('refused sentence key', jq(sentence, refused), 'app.compositions.detail.refused')
     card = named(docs, 'Card', 'card-composition-detail-gone')
     check('the card holds the sentence only: the breadcrumb is the one way back (rule P1)',
           [i['resourceRefId'] for i in card['spec']['widgetData']['items']], ['paragraph-composition-detail-gone'])

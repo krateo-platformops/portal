@@ -1,0 +1,21 @@
+{{/* Step 3 · Sandbox test: a chart with no entry of its name and version in the Marketplace catalog cannot have its prerequisites read, and the page says so instead of drawing nothing (nothing would read as none needed). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-prereq-nocheck
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: "The prerequisites of this chart can’t be checked here: it has no entry in the Marketplace catalog for this version."
+    titleKey: app.blueprint-onboarding.sandbox.prereq-nocheck
+  resourcesRefs:
+    items: []

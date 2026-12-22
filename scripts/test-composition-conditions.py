@@ -103,8 +103,9 @@ def main():
 
     tmpl = by[('Listy', 'list-composition-detail-conditions')]['spec']['widgetData']['itemTemplate']
     got = jq(rows_prog, {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available', 'message': 'ok', 'lastTransitionTime': '2026-12-03T10:00:00Z'}, {'type': 'Synced', 'status': 'True'}]})
-    check('compact check list: "Type · reason" on the left, the browser-written date on the right, the message beneath', (tmpl['primaryText'], tmpl['secondaryText'], 'secondaryTextAsTag' in tmpl, [(r['title'], r['since'], r['desc']) for r in got]),
+    check('compact check list: "Type · reason" on the left, the browser-written date on the right, the message beneath', (tmpl['primaryText'], tmpl['secondaryText'], 'secondaryTextAsTag' in tmpl, [(r['title'], r['since'], r['description']) for r in got]),
           ('{title}', '{since}', False, [('Ready · Available', '{date:2026-12-03T10:00:00Z}', 'ok'), ('Synced', '', '')]))
+    check('the message line reads the item\'s `description`, a field the frontend translates (a key beside `desc` is ignored)', tmpl['subPrimaryText'], '{description}')
     check('colour follows tone', color['value'], '{tone}')
     check('tone palette', color['map'], {'healthy': 'green', 'failed': 'red', 'converging': 'orange', 'paused': 'gray'})
     for label, conds, want in ROWS:

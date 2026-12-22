@@ -154,6 +154,9 @@ jobs:
       # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
       - name: registries catalog read
         run: python3 scripts/test-registries-catalog.py
+      # The registries an admin adds in Settings reach the Marketplace grid, Details and Install, with controls.
+      - name: marketplace registries wired
+        run: python3 scripts/test-marketplace-registries.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -423,6 +426,12 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ref-namespace.py
+
+      - name: The catalog ConfigMap's name is the same preset in every chart that reads it
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-catalog-configmap-name.py
 
       - name: A group a page chart presets in readerGroups is granted the shell by default too
         run: |
@@ -958,6 +967,7 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-onboard.py
           python3 scripts/test-blueprint-onboard-start.py
+          python3 scripts/test-onboard-prereq.py
 
   # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
   # declares none), the button is enabled only when the guard's checks hold (the first unmet one is said, in the guard's order), the approver groups
@@ -1450,6 +1460,9 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-values.py
           python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-detail-notes.py
+          python3 scripts/test-detail-presence.py
+          python3 scripts/test-composition-created-by.py
           python3 scripts/test-composition-graph.py
           python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).
@@ -1681,6 +1694,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
           python3 scripts/test-blueprint-detail-header.py
+          python3 scripts/test-blueprint-cd-display.py
 
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for

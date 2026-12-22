@@ -172,6 +172,10 @@ def check_stats_and_empty():
     expect(f, 'the scope chips name theirs',
            [(c['label'], c['labelKey']) for c in w('Listy', 'compositions-scope-chips', out, {})['dataSource']],
            [('My workloads', 'app.compositions.scope.chip-workloads'), ('Platform', 'app.compositions.scope.chip-platform'), ('Everything', 'app.compositions.scope.chip-all')])
+    grid = w('Listy', 'compositions-cards', out)['grid']
+    expect(f, 'the cards: one column below lg, two side by side at lg and xl (a card is a short block; one per row left the middle of the card empty)', (grid.get('column'), grid.get('lg'), grid.get('xl')), (1, 2, 2))
+    one = w('Listy', 'compositions-cards', resolve({'status': 'all'}, WORK[:1]))['grid']
+    expect(f, 'a lone card keeps the whole width (a two-column grid would leave the right half empty)', (one.get('lg'), one.get('xl')), (1, 1))
     cmap = w('Listy', 'compositions-cards', out)['itemTemplate']['color']['map']
     look = lambda o: [(t['title'], t['color'], t['highlight']) for t in o['stats']]
     expect(f, 'above 0, each Needs-attention figure wears its state\'s card colour, highlighted; Ready neutral', look(out),
