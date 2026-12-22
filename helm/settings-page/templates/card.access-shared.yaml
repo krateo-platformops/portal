@@ -1,3 +1,4 @@
+{{- if .Values.compositionSharing }}
 {{/* Access persona: "Shared compositions" — the compositions shared with this person one by one, under the same
      unified Card language as the other sections of the page. */}}
 kind: Card
@@ -24,3 +25,4 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: tables
       verb: GET
+{{- end }}

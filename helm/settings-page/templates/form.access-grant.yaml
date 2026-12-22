@@ -41,38 +41,10 @@ spec:
     layout: vertical
     submitActionId: submit
     stringSchema: |-
-      {"type":"object","required":["subjectKind","subjectName","namespace","preset"],"properties":{"subjectKind":{"type":"string","title":"Subject kind","titleKey":"app.settings.access-grant-fields.subject-kind-title","description":"Grant to a single user or to a group (group membership is evaluated by the cluster, not resolved here)","descriptionKey":"app.settings.access-grant-fields.subject-kind-description","enum":["User","Group"],"default":"User"},"subjectName":{"type":"string","title":"Subject name","titleKey":"app.settings.access-grant-fields.subject-name-title","description":"The username or group the grant applies to","descriptionKey":"app.settings.access-grant-fields.subject-name-description"},"appliesTo":{"type":"string","title":"Applies to","titleKey":"app.settings.access-grant-fields.applies-to-title","description":"The whole namespace, or only the compositions you pick.","descriptionKey":"app.settings.access-grant-fields.applies-to-description","enum":["namespace","some"],"oneOf":[{"const":"namespace","title":"Everything in this namespace","titleKey":"app.settings.access-grant-fields.applies-to-namespace"},{"const":"some","title":"Only these compositions","titleKey":"app.settings.access-grant-fields.applies-to-some"}],"default":"namespace"},"namespace":{"type":"string","title":"Namespace","titleKey":"app.settings.access-grant-fields.namespace-title","description":"The namespace the grant is scoped to. A grant covers one namespace at a time.","descriptionKey":"app.settings.access-grant-fields.namespace-description"},"preset":{"type":"string","title":"Capability preset","titleKey":"app.settings.access-grant-fields.preset-title","enum":["viewer","operator","editor","custom"],"oneOf":[{"const":"viewer","title":"viewer","titleKey":"app.settings.access-grant-fields.preset-viewer-title","description":"Read compositions and blueprints in this namespace. Nothing can be changed.","descriptionKey":"app.settings.access-grant-fields.preset-viewer-description"},{"const":"operator","title":"operator","titleKey":"app.settings.access-grant-fields.preset-operator-title","description":"Everything viewer can do, and create and update compositions. Nothing can be deleted.","descriptionKey":"app.settings.access-grant-fields.preset-operator-description"},{"const":"editor","title":"editor","titleKey":"app.settings.access-grant-fields.preset-editor-title","description":"Every action on compositions and blueprints in this namespace, deleting included.","descriptionKey":"app.settings.access-grant-fields.preset-editor-description"},{"const":"custom","title":"custom","titleKey":"app.settings.access-grant-fields.preset-custom-title","description":"Choose the API groups, resources and verbs yourself.","descriptionKey":"app.settings.access-grant-fields.preset-custom-description"}],"default":"viewer"},"compositions":{"type":"array","title":"Compositions","titleKey":"app.settings.access-grant-fields.compositions-title","description":"Shared one by one: nothing else in the namespace becomes visible.","descriptionKey":"app.settings.access-grant-fields.compositions-description","minItems":1,"items":{"type":"string"}},"rights":{"type":"string","title":"What they can do","titleKey":"app.settings.access-grant-fields.rights-title","enum":["open","change"],"oneOf":[{"const":"open","title":"Open","titleKey":"app.settings.access-grant-fields.rights-open"},{"const":"change","title":"Open and change","titleKey":"app.settings.access-grant-fields.rights-change"}],"default":"change"},"apiGroups":{"type":"array","title":"API groups","titleKey":"app.settings.access-grant-fields.api-groups-title","description":"For example composition.krateo.io; an empty string means the core group","descriptionKey":"app.settings.access-grant-fields.api-groups-description","items":{"type":"string"}},"resources":{"type":"array","title":"Resources","titleKey":"app.settings.access-grant-fields.resources-title","description":"Resource plurals, for example compositiondefinitions","descriptionKey":"app.settings.access-grant-fields.resources-description","items":{"type":"string"}},"verbs":{"type":"array","title":"Verbs","titleKey":"app.settings.access-grant-fields.verbs-title","items":{"type":"string","enum":["get","list","watch","create","update","patch","delete"]}}}}
+      {"type":"object","required":["subjectKind","subjectName","namespace","preset"],"properties":{"subjectKind":{"type":"string","title":"Subject kind","titleKey":"app.settings.access-grant-fields.subject-kind-title","description":"Grant to a single user or to a group (group membership is evaluated by the cluster, not resolved here)","descriptionKey":"app.settings.access-grant-fields.subject-kind-description","enum":["User","Group"],"default":"User"},"subjectName":{"type":"string","title":"Subject name","titleKey":"app.settings.access-grant-fields.subject-name-title","description":"The username or group the grant applies to","descriptionKey":"app.settings.access-grant-fields.subject-name-description"},"namespace":{"type":"string","title":"Namespace","titleKey":"app.settings.access-grant-fields.namespace-title","description":"The namespace the grant is scoped to. A grant covers one namespace at a time.","descriptionKey":"app.settings.access-grant-fields.namespace-description"},"preset":{"type":"string","title":"Capability preset","titleKey":"app.settings.access-grant-fields.preset-title","enum":["viewer","operator","editor","custom"],"oneOf":[{"const":"viewer","title":"viewer","titleKey":"app.settings.access-grant-fields.preset-viewer-title","description":"Read compositions and blueprints in this namespace. Nothing can be changed.","descriptionKey":"app.settings.access-grant-fields.preset-viewer-description"},{"const":"operator","title":"operator","titleKey":"app.settings.access-grant-fields.preset-operator-title","description":"Everything viewer can do, and create and update compositions. Nothing can be deleted.","descriptionKey":"app.settings.access-grant-fields.preset-operator-description"},{"const":"editor","title":"editor","titleKey":"app.settings.access-grant-fields.preset-editor-title","description":"Every action on compositions and blueprints in this namespace, deleting included.","descriptionKey":"app.settings.access-grant-fields.preset-editor-description"},{"const":"custom","title":"custom","titleKey":"app.settings.access-grant-fields.preset-custom-title","description":"Choose the API groups, resources and verbs yourself.","descriptionKey":"app.settings.access-grant-fields.preset-custom-description"}],"default":"viewer"},"apiGroups":{"type":"array","title":"API groups","titleKey":"app.settings.access-grant-fields.api-groups-title","description":"For example composition.krateo.io; an empty string means the core group","descriptionKey":"app.settings.access-grant-fields.api-groups-description","items":{"type":"string"}},"resources":{"type":"array","title":"Resources","titleKey":"app.settings.access-grant-fields.resources-title","description":"Resource plurals, for example compositiondefinitions","descriptionKey":"app.settings.access-grant-fields.resources-description","items":{"type":"string"}},"verbs":{"type":"array","title":"Verbs","titleKey":"app.settings.access-grant-fields.verbs-title","items":{"type":"string","enum":["get","list","watch","create","update","patch","delete"]}}}}
     {{/* API groups, Resources and Verbs matter only for the custom preset: they are rendered (and submitted) only while preset == custom,
          with the note "Shown because Capability preset is custom" (frontend >= 1.8.191). The payload jq below ignores them for every other preset. */}}
     displayingDependencies:
-      - name: namespace
-        dependsOn:
-          name: appliesTo
-          conditionType: value
-          value:
-            type: string
-            stringValue: namespace
-      - name: preset
-        dependsOn:
-          name: appliesTo
-          conditionType: value
-          value:
-            type: string
-            stringValue: namespace
-      - name: compositions
-        dependsOn:
-          name: appliesTo
-          conditionType: value
-          value:
-            type: string
-            stringValue: some
-      - name: rights
-        dependsOn:
-          name: appliesTo
-          conditionType: value
-          value:
-            type: string
-            stringValue: some
       - name: apiGroups
         dependsOn:
           name: preset
@@ -94,18 +66,6 @@ spec:
           value:
             type: string
             stringValue: custom
-    {{/* The picker's options: the compositions the signed-in person may list (access-share-options), never a
-         free text field. closed: only a listed composition can be picked; fallback: manual keeps the form
-         usable, as typed values, when the list could not be read. */}}
-    autocomplete:
-      - name: compositions
-        resourceRefId: share-options
-        closed: true
-        fallback: manual
-    fieldHelp:
-      - name: compositions
-        text: "Several people need the same compositions? Share with a group instead: one grant covers them all and is read once, however many people are in it."
-        textKey: app.settings.access-share.group-first
     buttonConfig:
       primary:
         label: Grant access
@@ -128,7 +88,6 @@ spec:
             {{/* Role FIRST (dependency order; stop-on-first-error means a Role */}}
             {{/* failure dispatches no binding). */}}
             - resourceRefId: create-role
-              when: '${ .json.appliesTo != "some" }'
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -142,7 +101,6 @@ spec:
                 - name: rules
                   value: '${ if .json.preset == "viewer" then [{"apiGroups":["composition.krateo.io","core.krateo.io"],"resources":["*"],"verbs":["get","list","watch"]}] elif .json.preset == "operator" then [{"apiGroups":["composition.krateo.io"],"resources":["*"],"verbs":["get","list","watch","create","update","patch"]},{"apiGroups":["core.krateo.io"],"resources":["*"],"verbs":["get","list","watch"]},{"apiGroups":["audit.krateo.io"],"resources":["auditrecords"],"verbs":["get","list"]}] elif .json.preset == "editor" then [{"apiGroups":["composition.krateo.io","core.krateo.io"],"resources":["*"],"verbs":["*"]},{"apiGroups":["audit.krateo.io"],"resources":["auditrecords"],"verbs":["get","list"]}] else [{"apiGroups":(.json.apiGroups // []),"resources":(.json.resources // []),"verbs":(.json.verbs // [])}] end }'
             - resourceRefId: create-rolebinding
-              when: '${ .json.appliesTo != "some" }'
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding
@@ -157,78 +115,13 @@ spec:
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":("krateo-access-" + (.json.subjectName | slug) + "-" + .json.namespace)} }'
                 - name: subjects
                   value: '${ [{"apiGroup":"rbac.authorization.k8s.io","kind":.json.subjectKind,"name":.json.subjectName}] }'
-            {{/* ONE PAIR PER SHARED COMPOSITION, in the composition's own namespace (RBAC grants a name inside a
-                 namespace). The picker's value is `<apiVersion>|<Kind>|<plural>|<namespace>|<name>|<uid>`; each op
-                 fans out over the picked values, the element replacing the array. The pair is named from the
-                 composition and the person, so a repeated share writes the same two objects: `okStatuses: ["409"]`
-                 takes "already there" as done, and a Role left without its binding by a half-written set is
-                 completed. Rights are get (Open) or get+patch (Open and change): never list, create or delete, and
-                 never update (the platform's admin roles hold patch, not update, so a Role asking for update could
-                 not be created by them). The ownerReference ties both objects to the composition: when it is
-                 deleted, the garbage collector removes them, so a composition re-created under the same name does
-                 not inherit the access. blockOwnerDeletion is left out on purpose: setting it needs update on the
-                 composition's finalizers, which a namespace administrator does not hold. */}}
-            - resourceRefId: create-role
-              fanOutPath: compositions
-              okStatuses: ['409']
-              when: '${ .json.appliesTo == "some" }'
-              errorMessage: "Sharing did not finish. Part of it may be written: share again with the same choices and it completes."
-              errorMessageKey: app.settings.access-share.error
-              payload:
-                apiVersion: rbac.authorization.k8s.io/v1
-                kind: Role
-              payloadToOverride:
-                - name: metadata.name
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + (.json.subjectName | slug)) as $n | $n }'
-                - name: metadata.namespace
-                  value: '${ (.json.compositions | split("|"))[3] }'
-                - name: metadata.labels
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); {"krateo.io/shared-composition":"true","krateo.io/subject":(.json.subjectName | slug)} }'
-                - name: metadata.ownerReferences
-                  value: '${ (.json.compositions | split("|")) as $p | [{"apiVersion":$p[0],"kind":$p[1],"name":$p[4],"uid":$p[5]}] }'
-                - name: rules
-                  value: '${ (.json.compositions | split("|")) as $p | [{"apiGroups":["composition.krateo.io"],"resources":[$p[2]],"resourceNames":[$p[4]],"verbs":(if .json.rights == "open" then ["get"] else ["get","patch"] end)}] }'
-            - resourceRefId: create-rolebinding
-              fanOutPath: compositions
-              okStatuses: ['409']
-              when: '${ .json.appliesTo == "some" }'
-              errorMessage: "Sharing did not finish. Part of it may be written: share again with the same choices and it completes."
-              errorMessageKey: app.settings.access-share.error
-              payload:
-                apiVersion: rbac.authorization.k8s.io/v1
-                kind: RoleBinding
-              payloadToOverride:
-                - name: metadata.name
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + (.json.subjectName | slug)) as $n | $n }'
-                - name: metadata.namespace
-                  value: '${ (.json.compositions | split("|"))[3] }'
-                - name: metadata.labels
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); {"krateo.io/shared-composition":"true","krateo.io/subject":(.json.subjectName | slug)} }'
-                - name: metadata.ownerReferences
-                  value: '${ (.json.compositions | split("|")) as $p | [{"apiVersion":$p[0],"kind":$p[1],"name":$p[4],"uid":$p[5]}] }'
-                - name: roleRef
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + (.json.subjectName | slug)) as $n | {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":$n} }'
-                - name: subjects
-                  value: '${ [{"apiGroup":"rbac.authorization.k8s.io","kind":.json.subjectKind,"name":.json.subjectName}] }'
   {{/* Prefill from the route: subject = the persona whose page this is, namespace = */}}
   {{/* the active ?ns scope — both echoed server-side by access-grants. */}}
   widgetDataTemplate:
     - forPath: initialValues
-      expression: '${ { subjectKind: "User", subjectName: (.username // ""), namespace: (.ns // {{ .Release.Namespace | quote }}), appliesTo: "namespace", rights: "change", compositions: [] } }'
-    {{/* Greyed with its reason when the signed-in person may not create roles in the active namespace (the SelfSubjectAccessReview
-         stage of access-grants); the apiserver still decides on submit. */}}
-    - forPath: disabled
-      expression: '${ .deniedCreateRole // false }'
-    - forPath: notices
-      expression: '${ if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end }'
+      expression: '${ { subjectKind: "User", subjectName: (.username // ""), namespace: (.ns // {{ .Release.Namespace | quote }}) } }'
   resourcesRefs:
     items:
-      - id: share-options
-        apiVersion: templates.krateo.io/v1
-        name: access-share-options
-        namespace: {{ $.Values.namespace }}
-        resource: restactions
-        verb: GET
       {{/* POST collections — namespaced targets; the frontend injects name+namespace */}}
       {{/* into each op's /call path from that op's built payload metadata */}}
       {{/* (updateNameNamespace), so the refs stay name-free like every create form. */}}

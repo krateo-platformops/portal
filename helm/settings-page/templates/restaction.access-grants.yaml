@@ -51,81 +51,6 @@ spec:
           | { name: (.metadata.name // ""),
               namespace: (.metadata.namespace // ""),
               rules: (.rules // []) } ]
-    {{/* SHARED COMPOSITIONS (one Role + RoleBinding per composition, label krateo.io/shared-composition). Read through
-         snowplow's userAccessFilter, not as the caller directly: a namespace administrator who may list role bindings
-         only in their own namespace still sees the pairs there, and a cluster administrator sees every one. */}}
-    - name: sharedBindings
-      path: /apis/rbac.authorization.k8s.io/v1/rolebindings?labelSelector=krateo.io%2Fshared-composition%3Dtrue
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      userAccessFilter:
-        verb: list
-        group: rbac.authorization.k8s.io
-        resource: rolebindings
-        namespaceFrom: .metadata.namespace
-      continueOnError: true
-      errorKey: sharedBindingsError
-      filter: >
-        [ .sharedBindings.items[]?
-          | { bindingName: (.metadata.name // ""),
-              namespace: (.metadata.namespace // ""),
-              subject: (((.metadata.labels // {})["krateo.io/subject"]) // ""),
-              subjectKind: (((.subjects // [])[0].kind) // "User"),
-              subjectName: (((.subjects // [])[0].name) // ""),
-              roleName: (.roleRef.name // ""),
-              created: (.metadata.creationTimestamp // "") } ]
-    - name: sharedRoles
-      path: /apis/rbac.authorization.k8s.io/v1/roles?labelSelector=krateo.io%2Fshared-composition%3Dtrue
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      userAccessFilter:
-        verb: list
-        group: rbac.authorization.k8s.io
-        resource: roles
-        namespaceFrom: .metadata.namespace
-      continueOnError: true
-      errorKey: sharedRolesError
-      filter: >
-        [ .sharedRoles.items[]?
-          | { name: (.metadata.name // ""),
-              namespace: (.metadata.namespace // ""),
-              kind: (((.metadata.ownerReferences // [])[0].kind) // ""),
-              composition: (((.metadata.ownerReferences // [])[0].name) // (((.rules // [])[0].resourceNames // [])[0] // "")),
-              verbs: ([ (.rules // [])[] | (.verbs // [])[] ] | unique) } ]
-    {{/* May the caller create roles in the active namespace (the form is greyed with its reason when not) */}}
-    - name: mayCreateRole
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: mayCreateRoleError
-      payload: >
-        ${ { apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview",
-             spec: { resourceAttributes: { group: "rbac.authorization.k8s.io", resource: "roles", verb: "create",
-                     namespace: (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) } } } }
-      filter: >
-        {allowed: (.mayCreateRole.status.allowed == true), evaluated: ((.mayCreateRole.status // null) != null)}
-    {{/* May the caller delete role bindings, in each namespace a shared pair lives in (a row's "Stop sharing" is greyed
-         with its reason when not). One review per namespace; the review echoes the namespace it was asked about. */}}
-    - name: mayRevoke
-      dependsOn:
-        name: sharedBindings
-        iterator: '[ (.sharedBindings // [])[] | {ns: .namespace} ] | unique'
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: mayRevokeError
-      payload: >
-        ${ { apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview",
-             spec: { resourceAttributes: { group: "rbac.authorization.k8s.io", resource: "rolebindings", verb: "delete", namespace: .ns } } } }
-      filter: '{ns: (.spec.resourceAttributes.namespace // ""), denied: ((.status // null) != null and (.status.allowed != true))}'
   {{/* Join each binding to its Role's rules and summarize the rules server-side */}}
   {{/* ("verb/verb on resource,resource (group)" per rule). The ACTIVE-namespace */}}
   {{/* pair (.current) feeds the revoke button's DELETE refs. */}}
@@ -146,20 +71,7 @@ spec:
               else "role missing or empty" end)
           }
       ] | sort_by(.namespace)) as $grants
-    | (((.mayCreateRole // {}).evaluated // false) and (((.mayCreateRole // {}).allowed // false) | not)) as $deniedCreateRole
-    | ([ ((.mayRevoke // []) | if type == "array" then . else [.] end)[] | objects | select(.denied == true) | .ns ]) as $deniedNs
-    | ([ (.sharedRoles // [])[] ]) as $sroles
-    | ([ (.sharedBindings // [])[]
-        | select(.subject == $subject)
-        | . as $b
-        | (([ $sroles[] | select(.namespace == $b.namespace and .name == $b.roleName) ] | first) // {}) as $r
-        | $b + { kind: ($r.kind // ""), composition: ($r.composition // ""), role: $b.roleName,
-                 rights: (if (($r.verbs // []) | index("patch")) != null then "change" else "open" end),
-                 cannotRevoke: ($deniedNs | index($b.namespace) != null) } ]
-       | sort_by(.namespace, .composition)) as $shared
     | {
-      deniedCreateRole: $deniedCreateRole,
-      shared: $shared,
       username: (.username // ""),
       ns: $ns,
       grants: $grants,

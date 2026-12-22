@@ -74,3 +74,9 @@ marketplace:
     # type: string
     # @schema
     url: https://krateo-blueprints.github.io/charts/blueprints
+
+# @schema
+# description: Lets a person with the right share ONE composition with one person or one group (Grant access: "Share a composition"; Access page: "Shared compositions"). Off by default: it adds a form, a list and the reads behind them to the Access page. Sharing writes a Role and a RoleBinding named for the composition, in its namespace, and needs the signed-in person to hold the rights it grants and to create roles and role bindings there.
+# type: boolean
+# @schema
+compositionSharing: false

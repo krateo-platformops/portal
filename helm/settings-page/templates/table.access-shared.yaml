@@ -1,9 +1,10 @@
-{{/* Access persona: the compositions shared with this person ONE BY ONE (Applies to: Only these compositions). One
-     row per shared pair (access-grants RA, `.shared`: the RoleBindings labelled krateo.io/shared-composition,
-     filtered to this persona, joined to their Role). "Stop sharing" is the row action: it deletes the RoleBinding
-     and then the Role, named by the row, as ONE gated set; an object that is already gone (404) counts as done,
-     so a half-written pair can be removed too. Greyed with its reason when the signed-in person may not delete
-     role bindings in that row's namespace. */}}
+{{- if .Values.compositionSharing }}
+{{/* Access persona: the compositions shared with this person ONE BY ONE, one row per shared Role (access-share RA,
+     `.shared`). state `shared`: the Role and its RoleBinding exist; row action "Stop sharing" deletes the RoleBinding and
+     then the Role, named by the row, as one gated set. state `unfinished`: the Role is there and the binding is not (a share
+     that stopped half way); row actions "Finish sharing" (writes the missing binding) and "Remove" (deletes the Role). So a set
+     never has to tolerate an object that is already there or already gone: each row says what is missing and offers exactly the
+     writes that fit. Greyed with its reason when the signed-in person may not do it in that row's namespace. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,8 +12,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
-    krateo.io/admin-write-exempt: "delete-shared-binding,delete-shared-role"
-    krateo.io/admin-write-exempt-reason: "a named Role or RoleBinding is deleted by the name in the row; the admins-write role already grants delete on roles and rolebindings"
+    krateo.io/admin-write-exempt: "delete-shared-binding,delete-shared-role,create-shared-binding"
+    krateo.io/admin-write-exempt-reason: "a Role or RoleBinding is written or deleted by the name in the row; the admins-write role already grants create and delete on roles and rolebindings"
 spec:
   keyExtras: [username, ns]
   widgetData:
@@ -27,20 +28,43 @@ spec:
     - valueKey: namespace
       title: Namespace
       titleKey: app.settings.grants-columns.namespace
+    - valueKey: subject
+      title: Shared with
+      titleKey: app.settings.shared-columns.subject
     - valueKey: rights
       title: Access
       titleKey: app.settings.shared-columns.rights
+    - valueKey: state
+      title: State
+      titleKey: app.settings.shared-columns.state
     - valueKey: created
       title: Granted
       titleKey: app.settings.grants-columns.granted
     rowActions:
       - actionId: stop-sharing
         label: Stop sharing
-        labelKey: app.settings.access-shared.revoke
+        labelKey: app.settings.access-shared.stop
         icon: fa-user-slash
-        disabledWhenKey: cannotRevoke
-        disabledReason: You need permission to delete roles and role bindings in this namespace. Ask an admin for access.
-        disabledReasonKey: app.settings.access-shared.cannot-revoke
+        visibleWhenKey: isShared
+        disabledWhenKey: cannotRemove
+        disabledReason: "You need permission to delete roles and role bindings in this namespace. Ask an admin for access."
+        disabledReasonKey: app.settings.access-shared.cannot-remove
+      - actionId: finish-sharing
+        label: Finish sharing
+        labelKey: app.settings.access-shared.finish
+        icon: fa-check
+        visibleWhenKey: isUnfinished
+        disabledWhenKey: cannotFinish
+        disabledReason: "A role binding with this name already points elsewhere and cannot be repointed, so remove this share instead. Or you may not create role bindings here."
+        disabledReasonKey: app.settings.access-shared.cannot-finish
+      - actionId: remove-share
+        label: Remove
+        labelKey: app.settings.access-shared.remove
+        icon: fa-trash
+        visibleWhenKey: isUnfinished
+        disabledWhenKey: cannotRemove
+        disabledReason: "You need permission to delete roles and role bindings in this namespace. Ask an admin for access."
+        disabledReasonKey: app.settings.access-shared.cannot-remove
     dataSource: []
     actions:
       rest:
@@ -51,54 +75,117 @@ spec:
             - 'Accept: application/json'
           confirmation:
             title: Stop sharing {composition} with {subject}?
-            titleKey: app.settings.access-shared.confirm-title
+            titleKey: app.settings.access-shared.stop-title
             titleParams:
               composition: ${composition}
               subject: ${subject}
             message: "{subject} can no longer open it. They keep what they have through a group or another grant."
-            messageKey: app.settings.access-shared.confirm-message
+            messageKey: app.settings.access-shared.stop-message
             messageParams:
               subject: ${subject}
             okLabel: Stop sharing
-            okLabelKey: app.settings.access-shared.confirm-ok
-          {{/* The binding first, then the Role: an interrupted set leaves a Role nobody is bound to, never a
-               binding without its Role. 404 = already gone = done. */}}
+            okLabelKey: app.settings.access-shared.stop
+          {{/* The binding first, then the Role: an interrupted set leaves a Role nobody is bound to, never a binding without its Role. */}}
           ops:
             - resourceRefId: delete-shared-binding
-              okStatuses: ['404']
               payloadToOverride:
                 - name: metadata.name
-                  value: '${ .json.binding }'
+                  value: '${ .json.name }'
                 - name: metadata.namespace
                   value: '${ .json.namespace }'
             - resourceRefId: delete-shared-role
-              okStatuses: ['404']
               payloadToOverride:
                 - name: metadata.name
-                  value: '${ .json.role }'
+                  value: '${ .json.name }'
                 - name: metadata.namespace
                   value: '${ .json.namespace }'
           successMessage: Sharing stopped
-          successMessageKey: app.settings.access-shared.success
-          errorMessage: Stopping did not finish. It may have been changed outside the portal; the list refreshes on its own.
-          errorMessageKey: app.settings.access-shared.error
+          successMessageKey: app.settings.access-shared.stop-success
+          errorMessage: "Stopping did not finish. It may have been changed a moment ago: please look again."
+          errorMessageKey: app.settings.access-shared.stop-error
+          loading:
+            display: true
+        - id: finish-sharing
+          type: rest
+          resourceRefId: create-shared-binding
+          headers:
+            - 'Content-Type: application/json'
+          payload:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+          payloadToOverride:
+            - name: metadata.name
+              value: '${ .json.name }'
+            - name: metadata.namespace
+              value: '${ .json.namespace }'
+            - name: metadata.labels
+              value: '${ {"krateo.io/shared-composition":"true","krateo.io/subject":.json.slug} }'
+            - name: metadata.annotations
+              value: '${ {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName,"krateo.io/subject-names":.json.subjectNames} }'
+            - name: metadata.ownerReferences
+              value: '${ [{"apiVersion":.json.ownerApiVersion,"kind":.json.kind,"name":.json.composition,"uid":.json.ownerUid}] }'
+            - name: roleRef
+              value: '${ {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":.json.name} }'
+            - name: subjects
+              value: '${ .json.subjectKind as $k | [(.json.subjectNames | split(","))[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$k,"name":.}] }'
+          successMessage: Sharing finished
+          successMessageKey: app.settings.access-shared.finish-success
+          errorMessage: "Finishing did not work. It may have been changed a moment ago: please look again."
+          errorMessageKey: app.settings.access-shared.finish-error
+          loading:
+            display: true
+        - id: remove-share
+          type: rest
+          resourceRefId: delete-shared-role
+          headers:
+            - 'Accept: application/json'
+          confirmation:
+            title: Remove the unfinished share of {composition}?
+            titleKey: app.settings.access-shared.remove-title
+            titleParams:
+              composition: ${composition}
+            message: "It was never finished, so nobody has access through it. This removes what was written."
+            messageKey: app.settings.access-shared.remove-message
+            okLabel: Remove
+            okLabelKey: app.settings.access-shared.remove
+          payloadToOverride:
+            - name: metadata.name
+              value: '${ .json.name }'
+            - name: metadata.namespace
+              value: '${ .json.namespace }'
+          successMessage: Removed
+          successMessageKey: app.settings.access-shared.remove-success
+          errorMessage: "Removing did not work. It may have been changed a moment ago: please look again."
+          errorMessageKey: app.settings.access-shared.remove-error
           loading:
             display: true
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
-      ${ [ (.shared // [])[] | [
+      ${ (.deniedCreateRole // false) as $deniedCreate
+        | [ (.shared // [])[] | [
           ({valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:(.composition // "")} + (if (.kind // "") != "" then {secondaryText: .kind, secondaryVariant: "tag", secondaryColor: "gray"} else {} end)),
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
-          (if .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Open and change",stringValueKey:"app.settings.access-grant-fields.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Open",stringValueKey:"app.settings.access-grant-fields.rights-open"} end),
+          (if .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
+          (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not finished",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"},
-          {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:((.subjectKind // "User") + " " + (.subjectName // ""))},
-          {valueKey:"binding",kind:"jsonSchemaType",type:"string",stringValue:(.bindingName // "")},
-          {valueKey:"role",kind:"jsonSchemaType",type:"string",stringValue:(.role // "")},
-          {valueKey:"cannotRevoke",kind:"jsonSchemaType",type:"string",stringValue:(if (.cannotRevoke // false) then "true" else "false" end)}
+          {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
+          {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
+          {valueKey:"subjectNames",kind:"jsonSchemaType",type:"string",stringValue:(.subjectNames // "")},
+          {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")},
+          {valueKey:"slug",kind:"jsonSchemaType",type:"string",stringValue:(.subject // "")},
+          {valueKey:"subjectKind",kind:"jsonSchemaType",type:"string",stringValue:(.subjectKind // "User")},
+          {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
+          {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")},
+          {valueKey:"ownerApiVersion",kind:"jsonSchemaType",type:"string",stringValue:(.ownerApiVersion // "")},
+          {valueKey:"ownerUid",kind:"jsonSchemaType",type:"string",stringValue:(.ownerUid // "")},
+          {valueKey:"isShared",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "true" else "false" end)},
+          {valueKey:"isUnfinished",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "false" else "true" end)},
+          {valueKey:"cannotRemove",kind:"jsonSchemaType",type:"string",stringValue:(if (.cannotRemove // false) then "true" else "false" end)},
+          {valueKey:"cannotFinish",kind:"jsonSchemaType",type:"string",stringValue:(if $deniedCreate or (.bindingElsewhere // false) then "true" else "false" end)}
         ] ] }
   apiRef:
-    name: access-grants
+    name: access-share
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
@@ -114,3 +201,8 @@ spec:
         name: select-a-shared-pair
         namespace: {{ $.Release.Namespace }}
         verb: DELETE
+      - id: create-shared-binding
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: rolebindings
+        verb: POST
+{{- end }}
