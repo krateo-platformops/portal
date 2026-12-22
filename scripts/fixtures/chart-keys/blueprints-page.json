@@ -441,9 +441,6 @@
     "Button/blueprints-ask-agentiko": {
       "label": "app.blueprints.header.ask-agentiko"
     },
-    "Button/blueprints-empty-ask": {
-      "label": "app.blueprints.header.ask-agentiko"
-    },
     "Button/blueprints-empty-builder": {
       "label": "app.blueprints.empty.open-builder"
     },
