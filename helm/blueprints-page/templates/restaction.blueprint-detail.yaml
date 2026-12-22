@@ -297,7 +297,17 @@ spec:
     # enforced, an idle opted-in controller). They never count as a problem on the page's checklist; they stay
     # in the collapsed group with their True or False word, so nothing is hidden.
     def condInformational: (.type | IN("AuthnMappingApplied", "SchemaFullyEnforced", "AuthnDelegation", "ApiRefRBACComplete")) or (.type == "ControllerActive" and (.reason // "") == "ScaledToZero");
-    def condIsProblem: ((.status | tostring) != "True") and (condInformational | not);
+    # HOW A CONDITION IS SHOWN: core-provider's `display` for it (cdDisplay, generated: none, info, warning, error), read by "Condition/Status/Reason". A condition whose row has no
+    # display (the field is missing, or the reason is one this portal does not list) is read as before the field existed: a True or an informational one is none, any other is error.
+    # Ready is not in cdDisplay: it is read through its verdict, so it is always the second case. No condition is named here.
+    def condLevel: (cdDisplay[.type + "/" + (.status | tostring) + "/" + (.reason // "")]) as $d | if $d != null then $d elif ((.status | tostring) == "True") or condInformational then "none" else "error" end;
+    def condIsProblem: condLevel | IN("warning", "error");
+    def condIsHint: condLevel == "info";
+    # One row of the checklist: the platform's own message (or the reason) followed by the generated next step for that reason, in the tone and with the icon of its weight.
+    def condRow($tone): ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) as $act
+      | { type: .type, status: (.status | tostring), tone: $tone,
+          desc: ((if (.message // "") != "" then .message else (.reason // "") end) as $m | $m + (if $act != "" then (if ($m | test("[.!?]$")) then " " else ". " end) + $act else "" end)),
+          icon: ({ failed: "fa-xmark", converging: "fa-clock", unknown: "fa-question", warning: "fa-triangle-exclamation", info: "fa-circle-info" }[$tone]) };
     # The catalog as the Marketplace reads it: the ConfigMap catalog with the live index merged in.
     withLive
     | (.name // "") as $n
@@ -451,13 +461,9 @@ spec:
          unobserved: "The platform has not assessed it since the last change.",
          paused: "Nothing changes on this blueprint until it is resumed.",
          unknown: "Check that it still exists and that you may read it." }[$vstate]) as $vmeaning
-    | ([ $cl[] | select(condIsProblem) | . as $c
-         | ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) as $act
-         | { type: .type,
-             status: (.status | tostring),
-             desc: ((if (.message // "") != "" then .message else (.reason // "") end) as $m | $m + (if $act != "" then (if ($m | test("[.!?]$")) then " " else ". " end) + $act else "" end)),
-             tone: (if (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) } | . + { icon: ({ failed: "fa-xmark", converging: "fa-clock", unknown: "fa-question" }[.tone]) } ]) as $attention
-    | ([ $cl[] | select(condIsProblem | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
+    | ([ $cl[] | select(condIsProblem) | condRow(if condLevel == "warning" then "warning" elif (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) ]) as $attention
+    | ([ $cl[] | select(condIsHint) | condRow("info") ]) as $hints
+    | ([ $cl[] | select((condIsProblem or condIsHint) | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
     {{/* "1 of 1 pods ready on <cluster>": from the controller Deployment read above (status.readyReplicas of spec.replicas), for the cluster the definition's target names. */}}
     | ((.ctrlDeploy // null) | if type == "object" and .kind == "Deployment" then . else null end) as $cdep
     | (($d.spec.deploy.targetRef.name // "") as $tn | if $tn == "" then hubLabel else $tn end) as $ctrlCluster
@@ -652,10 +658,10 @@ spec:
                           summaryIcon: (if ($attention | length) == 0 then "fa-check" elif all($attention[]; .tone == "failed") then "fa-xmark" else "fa-clock" end),
                           summaryType: (if ($attention | length) == 0 then "success" elif all($attention[]; .tone == "failed") then "danger" else "warning" end),
                           summaryParams: (if ($attention | length) == 0 then { healthy: ($restConds | length), total: $nConds } else { count: ($attention | length), healthy: ($restConds | length) } end),
-                          total: $nConds, attention: $attention, rest: $restConds,
-                          attentionCount: ($attention | length), restCount: ($restConds | length),
-                          foldKey: (if ($attention | length) > 0 then "app.blueprints.detail.conditions-fold-rest" else "app.blueprints.detail.conditions-fold-all" end),
-                          fold: (if ($attention | length) > 0 then ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " other condition" else " other conditions" end)) else ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " condition" else " conditions" end)) end) },
+                          total: $nConds, attention: $attention, hints: $hints, shown: ($attention + $hints), rest: $restConds,
+                          attentionCount: ($attention | length), hintCount: ($hints | length), restCount: ($restConds | length),
+                          foldKey: (if (($attention | length) + ($hints | length)) > 0 then "app.blueprints.detail.conditions-fold-rest" else "app.blueprints.detail.conditions-fold-all" end),
+                          fold: (if (($attention | length) + ($hints | length)) > 0 then ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " other condition" else " other conditions" end)) else ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " condition" else " conditions" end)) end) },
         # The Inputs table (BPD-2), the About rows and the evidence rows computed above.
         # The versions the generated CRD stores and serves (status.managed.versionInfo, core-provider): the one stored, and the others still served.
         servedVersions: ((((($d.status.apiVersion // "") | split("/"))[1]) // "") as $curV

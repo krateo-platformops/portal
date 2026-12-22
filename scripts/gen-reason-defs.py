@@ -189,7 +189,7 @@ READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
 UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
 UNKNOWN_SPAN = re.compile(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];')
-CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\};')
+CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\}; def cdDisplay: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
 copied_helpers = importlib.util.module_from_spec(_spec)
@@ -346,6 +346,22 @@ def cd_ready_verdict(doc):
             raise ValueError(f'Ready/{e["reason"]} carries two verdicts ({out[e["reason"]]}, {e["verdict"]}) for two '
                              'statuses: cdReadyVerdict is keyed by reason alone and cannot express it')
         out[e['reason']] = e['verdict']
+    return out
+
+
+DISPLAYS = ('none', 'info', 'warning', 'error')
+
+
+def cd_display(doc):
+    """cdDisplay, in the table's order: {"Condition/Status/Reason": display} for every row of a condition other than Ready that carries a `display`
+    (core-provider's field: none, info, warning, error). A row without one is left out, so the page reads it as it did before the field existed."""
+    out = {}
+    for e in doc['reasons']:
+        if e['condition'] == 'Ready' or 'display' not in e:
+            continue
+        if e['display'] not in DISPLAYS:
+            raise ValueError(f'{e["condition"]}/{e["status"]}/{e["reason"]}: display {e["display"]!r} is none of {DISPLAYS}')
+        out[f'{e["condition"]}/{e["status"]}/{e["reason"]}'] = e['display']
     return out
 
 
@@ -553,7 +569,7 @@ def render(root, tables):
                                 UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
                                 UNKNOWN_SPAN, unknown_defs(tables[COMPOSITION]), READY_TPL),
         CD_TPL: replace_span(read(os.path.join(root, CD_TPL)), CD_SPAN,
-                             f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))};', CD_TPL),
+                             f'def cdReadyVerdict: {jq(cd_ready_verdict(tables[CD]))}; def cdDisplay: {jq(cd_display(tables[CD]))};', CD_TPL),
         ACTIONS_TPL: actions_tpl(tables),
     }
     out = {}
@@ -617,7 +633,8 @@ def controls(root, tables):
              ('a hand-edited readyUnknownFailed', READY_TPL, 'def readyUnknownFailed: [', 'def readyUnknownFailed: ["HandEdited", '),
              ('a hand-edited readyUnknownHealthy', READY_TPL, 'def readyUnknownHealthy: [', 'def readyUnknownHealthy: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
-             ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", ')]
+             ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", '),
+             ('a hand-edited cdDisplay', CD_TPL, 'def cdDisplay: {', 'def cdDisplay: {"HandEdited/False/X": "error"')]
     copy = next(iter(copies_of(root, READY_TPL)), None)
     if copy:
         edits.append(('a copy edited and its source not', os.path.relpath(copy, root), 'def readyFalseConverging: {',

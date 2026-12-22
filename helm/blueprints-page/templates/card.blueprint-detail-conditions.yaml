@@ -26,7 +26,7 @@ spec:
       - resourceRefId: collapse-blueprint-detail-conditions-rest
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.conditionsView.summaryKey // "") != "" then [ { resourceRefId: "listy-blueprint-detail-conditions-summary" } ] else [] end) + (if (.conditionsView.attentionCount // 0) > 0 then [ { resourceRefId: "listy-blueprint-detail-conditions-attention" } ] else [] end) + (if (.conditionsView.restCount // 0) > 0 then [ { resourceRefId: "collapse-blueprint-detail-conditions-rest" } ] else [] end) }'
+      expression: '${ (if (.conditionsView.summaryKey // "") != "" then [ { resourceRefId: "listy-blueprint-detail-conditions-summary" } ] else [] end) + (if ((.conditionsView.attentionCount // 0) + (.conditionsView.hintCount // 0)) > 0 then [ { resourceRefId: "listy-blueprint-detail-conditions-attention" } ] else [] end) + (if (.conditionsView.restCount // 0) > 0 then [ { resourceRefId: "collapse-blueprint-detail-conditions-rest" } ] else [] end) }'
   resourcesRefs:
     items:
       - id: listy-blueprint-detail-conditions-summary
