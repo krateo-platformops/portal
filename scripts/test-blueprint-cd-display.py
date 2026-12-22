@@ -68,6 +68,10 @@ def run_checks(chart):
         data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': V.cd(conds), 'catalog': {'entries': {'shop': [{'version': '1.3.0'}]}}, 'comps': {'items': []}}
         return V.jq(ra, data)
 
+    def first(rows):
+        # a control that drops the map shows no row: say so as a failed check, never an IndexError
+        return rows[0] if rows else {}
+
     def tile(out, title):
         return next(f for f in out['facts'] if f['title'] == title)
 
@@ -77,12 +81,12 @@ def run_checks(chart):
     w = run(base + [c('KindFromOneChart', 'False', 'DifferentChart', 'shop and shop-b both produce Shop')])
     cv = w['conditionsView']
     check('DifferentChart: one counted row, a warning with the exclamation mark', [(a['type'], a['tone'], a['icon']) for a in cv['attention']], [('KindFromOneChart', 'warning', 'fa-triangle-exclamation')])
-    check('DifferentChart: the platform message is in the row', 'shop and shop-b both produce Shop' in cv['attention'][0]['desc'], True)
+    check('DifferentChart: the platform message is in the row', 'shop and shop-b both produce Shop' in first(cv['attention']).get('desc', ''), True)
     # the generated next step comes with the action table at core-provider's pin; KindFromOneChart is not in it until the pin moves, so a row that is shows it
     t = run(base + [c('ChartImagesRecorded', 'False', 'TooManyImages', 'm')])
-    check('a warning carries the generated next step', ('The chart renders more distinct images' in t['conditionsView']['attention'][0]['desc'], t['conditionsView']['attention'][0]['tone']), (True, 'warning'))
+    check('a warning carries the generated next step', ('The chart renders more distinct images' in first(t['conditionsView']['attention']).get('desc', ''), first(t['conditionsView']['attention']).get('tone')), (True, 'warning'))
     i = run(base + [c('AuthnMappingApplied', 'False', 'AuthnNotInstalled', 'm')])
-    check('a hint carries the generated next step too', ('installs authn' in i['conditionsView']['shown'][0]['desc'], i['conditionsView']['shown'][0]['tone'], i['conditionsView']['attentionCount']), (True, 'info', 0))
+    check('a hint carries the generated next step too', ('installs authn' in first(i['conditionsView']['shown']).get('desc', ''), first(i['conditionsView']['shown']).get('tone'), i['conditionsView']['attentionCount']), (True, 'info', 0))
     check('DifferentChart: "needs attention", orange, not "failing"', (tile(w, 'Conditions')['textKey'], tile(w, 'Conditions')['color'], cv['summaryKey'], cv['summaryType']),
           ('app.blueprints.detail.fact-conditions-attention', 'orange', 'app.blueprints.detail.conditions-summary-attention', 'warning'))
     # SourcesDiffer: a neutral hint, not counted
