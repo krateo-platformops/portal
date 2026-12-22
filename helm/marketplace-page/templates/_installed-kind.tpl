@@ -16,8 +16,9 @@
 {{- define "portal.marketplaceInstalledKind" -}}
 def installedKinds:
   withLive
-  | ((.name // "") | tostring) as $n
-  | (if $n == "" then [] else (((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ]) end) as $vers
+  | ((.name // "") | tostring) as $id
+  | ($id | split("~")[0]) as $n
+  | (if $n == "" then [] else (((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ]) end) as $vers
   | (if $n == "" then null else installedOf($n; $vers; (.compdefs // [])) end) as $inst
   | [ $inst | objects | { apiVersion: (.apiVersion // ""), resource: (.resource // "") }
       | select(.apiVersion != "" and .resource != "" and (.apiVersion | test("^[^/]+/[^/]+$")))

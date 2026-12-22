@@ -1,0 +1,31 @@
+{{/* WHERE THE CHARTS COME FROM, one quiet line under the count: "From N registries" once an admin has added a registry
+     (Settings > Marketplace) that was read, and a line of its own for a registry that could not be read, or for the index that
+     could not be read at all: a registry is never left out silently, and N counts only what was read. Nothing is drawn with the
+     built-in catalog alone. The lines are chosen server-side by restaction.blueprints-catalog (registriesLines); each carries its
+     catalog key and the English beside it. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-registries
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, community, q, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: default
+      primaryText: '{text}'
+      primaryTextKeyField: key
+      primaryTextParamsField: params
+      primaryTextStrong: false
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .registriesLines // [] }'
+  resourcesRefs:
+    items: []

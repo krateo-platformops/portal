@@ -170,6 +170,10 @@
       "app.settings.user-created.title-unread",
       "app.settings.user-created.unread"
     ],
+    "RESTAction/settings-users": [
+      "app.settings.users.delete-blocked-denied",
+      "app.settings.users.delete-blocked-unread"
+    ],
     "Table/access-preview dataSource": [
       "app.settings.preview.allowed",
       "app.settings.preview.no-access",
@@ -694,11 +698,11 @@
       "actions.rest[1].confirmation.title": "app.settings.users.enable-confirm-title",
       "actions.rest[1].errorMessage": "app.settings.users.disable-error",
       "actions.rest[1].successMessage": "app.settings.users.enable-success",
-      "actions.rest[2].confirmation.alert.message": "app.settings.users.delete-confirm-grants",
+      "actions.rest[2].confirmation.alert.message": "app.settings.users.delete-confirm-with-grants",
       "actions.rest[2].confirmation.message": "app.settings.users.delete-confirm-message",
       "actions.rest[2].confirmation.okLabel": "app.settings.users.delete",
       "actions.rest[2].confirmation.title": "app.settings.users.delete-confirm-title",
-      "actions.rest[2].errorMessage": "app.settings.users.delete-error",
+      "actions.rest[2].errorMessage": "app.settings.users.delete-error-grants",
       "actions.rest[2].successMessage": "app.settings.users.delete-success",
       "columns[0].title": "app.settings.users-columns.user",
       "columns[1].title": "app.settings.users-columns.groups",

@@ -51,9 +51,9 @@ spec:
       {{/* Whole-tile click → the blueprint's marketplace DETAIL page (same destination as the */}}
       {{/* footer Details button) — mirrors blueprints-grid's whole-card navigateTo; the footer */}}
       {{/* buttons (Details/Install) keep their own actions on top. */}}
-      navigateTo: '/marketplace/{name}'
+      navigateTo: '/marketplace/{id}'
       icon: '{icon}'
-      primaryText: '{name}'
+      primaryText: '{title}'
       {{/* ONE ICON SIZE (UX audit MKT-5, approved mockup 2026-11-25): the version badge is on the */}}
       {{/* second title line (subPrimaryText), as blueprints-grid has it, so every card has two title */}}
       {{/* lines and the frontend draws every icon tile at 48 px (ListView tileSpansTitles); a card */}}
@@ -118,6 +118,12 @@ spec:
           icon: fa-download
           type: primary
           visibleWhenKey: installVisible
+          {{/* Another registry's chart of this name already creates the same kind: the tile stays, Install is off and says why. */}}
+          disabledWhenKey: installBlocked
+          disabledReason: Another blueprint of this name already creates this kind.
+          disabledReasonKey: app.marketplace.grid.install-kind-taken
+          disabledReasonKeyField: installBlockedKey
+          disabledReasonParamsField: installBlockedParams
         - actionId: open
           label: Open
           labelKey: app.marketplace.grid.action-open
@@ -135,6 +141,6 @@ spec:
           path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { id, name, title, registry, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, installBlocked, installBlockedKey, installBlockedParams, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

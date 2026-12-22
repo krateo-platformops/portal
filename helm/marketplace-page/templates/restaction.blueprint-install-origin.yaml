@@ -39,6 +39,8 @@ spec:
     {{/* The live blueprints index (marketplace.liveIndex), for the header only: the version the */}}
     {{/* formdef pre-fills from it (withLive, _catalog.tpl) is the one the header names. */}}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
+    {{- include "portal.registriesSteps" $ | nindent 4 }}
     {{- include "portal.builderRegistrationStep" $ | nindent 4 }}
     {{/* The builder's change requests. builder-publish (>= 1.8.21) opens one per claim and labels */}}
     {{/* it krateo.io/publish: <claim name>; the provider writes html_url, state and — from the */}}
@@ -62,8 +64,9 @@ spec:
   filter: |
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "portal.builderPrEnding" . | nindent 4 }}
-    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
-    (.name // "") as $bp
+    {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    (.name // "") as $id
+    | ($id | split("~")[0]) as $bp
     | builderChart($bp) as $b
     | (($b.url // "") != "") as $fromBuilder
     # A builder publish of this name exists, but the name is a helm-index chart's, so the form
@@ -87,7 +90,7 @@ spec:
     # version the form installs. Read from the bare catalog, it named the snapshot's version
     # beside a form that installs the live one (the demo cluster: "v0.2.0" over chart.version 0.3.37).
     # builderChart above keeps the unmerged input, as in the formdef.
-    | (((withLive | indexEntry($bp)) // {}) | if type == "object" then . else {} end) as $latest
+    | (((withLive | indexEntry($id)) // {}) | if type == "object" then . else {} end) as $latest
     | { noun: $noun,
         title: ($verb + " " + (if $bp != "" then $bp else $noun end)),
         titleKey: (if $noun == "controller" then "app.marketplace.install.title-register" else "app.marketplace.install.title-install" end),

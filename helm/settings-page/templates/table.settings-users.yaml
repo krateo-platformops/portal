@@ -89,6 +89,9 @@ spec:
         disabledWhenKey: cannotDelete
         disabledReason: You need permission to delete users to do this. Ask an admin for access.
         disabledReasonKey: app.settings.users.cannot-delete
+        {{/* A row whose access grants cannot be taken with the person (they could not be read, or the caller may not delete them) is
+             drawn disabled with its own reason, never deleted without them in silence: `deleteBlocked` holds the message key. */}}
+        disabledReasonKeyField: deleteBlocked
     columns:
     {{/* Column widths (portal UX review, Settings: "the nested users table's header is truncated").
          Measured on the demo cluster at 1512px: nothing was clipped, but under fitContent the User column took
@@ -215,10 +218,10 @@ spec:
           errorMessageKey: app.settings.users.disable-error
           loading:
             display: true
-        {{/* Delete removes the account: the User CR, then the password Secret it points at. The
-             access grants the person holds are RoleBindings in other namespaces and are NOT removed
-             here; the confirmation says how many remain and where to take them away. The row's
-             user and secret name replace the sentinel names through payloadToOverride. */}}
+        {{/* Delete removes the person's access grants (each RoleBinding they are the only subject of, with its managed
+             Role), then the account: the User CR, then the password Secret it points at. The confirmation lists the
+             grants that go and the ones that stay, and why. The row's user and secret name replace the sentinel names
+             through payloadToOverride. */}}
         - id: delete-user
           type: rest
           resourceRefId: delete-user
@@ -235,16 +238,33 @@ spec:
               user: ${user}
             alert:
               type: warning
-              message: "{user} holds {grants} access grants. They are not removed: open Manage access and revoke them, or they apply again if the account is re-created."
-              messageKey: app.settings.users.delete-confirm-grants
+              message: "Access grants deleted with {user}: {removed}. Kept, because other subjects are in them: {kept}. Rights {user} holds through a group or another grant are not changed here."
+              messageKey: app.settings.users.delete-confirm-with-grants
               messageParams:
                 user: ${user}
-                grants: ${grants}
+                removed: ${grantsRemoved}
+                kept: ${grantsKept}
             okLabel: Delete user
             okLabelKey: app.settings.users.delete
             typeToConfirm:
               value: ${user}
+          {{/* Grants first, then the account: if the set stops halfway the person has fewer rights than before, never more.
+               Each binding goes only when the person is its only subject; its managed Role goes after it (see restaction.settings-users). */}}
           ops:
+            - resourceRefId: delete-grant-binding
+              fanOutPath: deleteBindings
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ .json.deleteBindings | split("/")[1] }'
+                - name: metadata.namespace
+                  value: '${ .json.deleteBindings | split("/")[0] }'
+            - resourceRefId: delete-grant-role
+              fanOutPath: deleteRoles
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ .json.deleteRoles | split("/")[1] }'
+                - name: metadata.namespace
+                  value: '${ .json.deleteRoles | split("/")[0] }'
             - resourceRefId: delete-user
               payloadToOverride:
                 - name: metadata.name
@@ -259,8 +279,8 @@ spec:
                   value: {{ $.Release.Namespace | quote }}
           successMessage: User deleted
           successMessageKey: app.settings.users.delete-success
-          errorMessage: The user could not be deleted. It may already be gone; the list refreshes on its own.
-          errorMessageKey: app.settings.users.delete-error
+          errorMessage: "The user was not deleted. A grant or the account could not be removed (you may not remove it, or it changed). What ran before it stays done, nothing after it ran, and the list refreshes on its own."
+          errorMessageKey: app.settings.users.delete-error-grants
           loading:
             display: true
   widgetDataTemplate:
@@ -288,6 +308,11 @@ spec:
           {valueKey:"canDisable",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) and ((.disabled // false) | not) then "true" else "false" end)},
           {valueKey:"hasAccount",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) then "true" else "false" end)},
           {valueKey:"cannotPatch",kind:"jsonSchemaType",type:"string",stringValue:(if $deniedPatch then "true" else "false" end)},
+          {valueKey:"deleteBindings",kind:"jsonSchemaType",type:"array",arrayValue:(.deleteBindings // [])},
+          {valueKey:"deleteRoles",kind:"jsonSchemaType",type:"array",arrayValue:(.deleteRoles // [])},
+          {valueKey:"grantsRemoved",kind:"jsonSchemaType",type:"string",stringValue:(.grantsRemoved // "—")},
+          {valueKey:"grantsKept",kind:"jsonSchemaType",type:"string",stringValue:(.grantsKept // "—")},
+          {valueKey:"deleteBlocked",kind:"jsonSchemaType",type:"string",stringValue:(.deleteBlocked // "")},
           {valueKey:"cannotDelete",kind:"jsonSchemaType",type:"string",stringValue:(if $deniedDelete then "true" else "false" end)},
           {valueKey:"cannotReset",kind:"jsonSchemaType",type:"string",stringValue:(if $deniedReset then "true" else "false" end)}
         ] ] }
@@ -308,6 +333,19 @@ spec:
         name: select-a-user
         namespace: {{ $.Release.Namespace }}
         verb: PATCH
+      {{/* The access grants a deletion takes with the person: names and namespaces are placeholders the ops replace per grant. */}}
+      - id: delete-grant-binding
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: rolebindings
+        name: select-a-grant
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE
+      - id: delete-grant-role
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: roles
+        name: select-a-grant
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE
       - id: delete-user-secret
         apiVersion: v1
         resource: secrets

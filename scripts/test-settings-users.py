@@ -66,6 +66,7 @@ def grant(subject, ns, kind='User'):
             'subjects': [{'apiGroup': 'rbac.authorization.k8s.io', 'kind': kind, 'name': subject}]}
 
 
+DELETION_KEYS = ('deleteBindings', 'deleteRoles', 'grantsRemoved', 'grantsKept', 'deleteBlocked')
 USERS = {'items': [user('cyberjoker', ['devs']), user('admin', ['admins']), user('s6-harness')]}
 GRANTS = {'items': [grant('cyberjoker', 'team-a'), grant('cyberjoker', 'team-b'),
                     grant('Jane.Doe@example.com', 'team-a'), grant('platform-ops', 'team-a', kind='Group')]}
@@ -79,6 +80,7 @@ def table(out, label):
 def check_who_is_listed():
     f = []
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
+    out['personas'] = [{k: v for k, v in p.items() if k not in DELETION_KEYS} for p in out['personas']]
     expect(f, 'personas', out['personas'], [
         {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 1, 'source': 'Grant'},
         {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'},
@@ -205,11 +207,12 @@ def check_user_row_actions():
     delete = [a for a in wd['actions']['rest'] if a['id'] == 'delete-user'][0]
     conf = delete.get('confirmation') or {}
     expect(f, 'delete types the name', (conf.get('typeToConfirm') or {}).get('value'), '${user}')
-    if '${grants}' not in str(conf.get('alert', {}).get('messageParams')):
-        f.append('the delete confirmation does not name how many grants the person holds')
+    if not all(k in str(conf.get('alert', {}).get('messageParams')) for k in ('${grantsRemoved}', '${grantsKept}')):
+        f.append('the delete confirmation does not list the grants that go and the ones that stay')
     refs = {r['id']: (r['resource'], r['verb']) for r in CHART.get('Table', RA)['spec']['resourcesRefs']['items']}
     expect(f, 'delete writes', [(o['resourceRefId'], refs[o['resourceRefId']]) for o in delete['ops']],
-           [('delete-user', ('users', 'DELETE')), ('delete-user-secret', ('secrets', 'DELETE'))])
+           [('delete-grant-binding', ('rolebindings', 'DELETE')), ('delete-grant-role', ('roles', 'DELETE')),
+            ('delete-user', ('users', 'DELETE')), ('delete-user-secret', ('secrets', 'DELETE'))])
     for path in ('group', 'password'):
         page = CHART.get('Flex', f'page-settings-user-{path}')
         expect(f, f'{path} page route', page['metadata']['annotations']['krateo.io/nav-path'], f'/settings/users/{{username}}/{path}')
@@ -244,6 +247,83 @@ def check_disable_and_gates():
         expect(f, f'{label}: cannotPatch, cannotDelete, cannotReset', (cells['cannotPatch'], cells['cannotDelete'], cells['cannotReset']), want)
     cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
     expect(f, 'a disabled account offers Enable, not Disable', (cells['isDisabled'], cells['canDisable'], cells['signin']), ('true', 'false', 'Sign-in disabled'))
+    return f
+
+
+def role_names(*pairs):
+    return {'items': [{'metadata': {'name': f'krateo-access-{n}-{ns}', 'namespace': ns, 'labels': {'krateo.io/managed-by': 'portal-access'}}} for n, ns in pairs]}
+
+
+def persona(out, name):
+    return [p for p in out['personas'] if p['username'] == name][0]
+
+
+def check_delete_takes_the_grants():
+    """deleting a person takes their access grants with them, grants FIRST and the account last, so a set that
+    stops halfway leaves the person with fewer rights, never more. A RoleBinding goes only when the person is its ONLY subject
+    (another person or a group, even one of the same name, keeps it); the managed Role of a removed binding goes with it unless
+    another binding uses it; the confirmation lists what goes and what stays, five names and then "+N"; grants that could not
+    be read, or that the caller may not delete, switch the action off with the reason instead of deleting the user alone."""
+    f = []
+    allow = {'status': {'allowed': True}}
+    deny = {'status': {'allowed': False}}
+    roles = role_names(('cyberjoker', 'team-a'), ('cyberjoker', 'team-b'), ('cyberjoker', 'team-c'), ('cyberjoker', 'team-d'), ('shared', 'team-a'))
+    def run(grants, extra=None, role_items=roles):
+        base = {'basicUsers': USERS, 'grantBindings': {'items': grants}, 'grantRoles': role_items, 'mayDeleteBinding': allow, 'mayDeleteRole': allow}
+        return tbi.resolve(CHART, RA, dict(base, **(extra or {})), {})
+    # 1. two own bindings, each with its own Role
+    p = persona(run([grant('cyberjoker', 'team-a'), grant('cyberjoker', 'team-b')]), 'cyberjoker')
+    expect(f, 'own bindings and their Roles go', (p['deleteBindings'], p['deleteRoles']),
+           (['team-a/krateo-access-cyberjoker-team-a', 'team-b/krateo-access-cyberjoker-team-b'], ['team-a/krateo-access-cyberjoker-team-a', 'team-b/krateo-access-cyberjoker-team-b']))
+    expect(f, 'nothing kept, nothing blocked', (p['grantsKept'], p['deleteBlocked']), ('—', ''))
+    # 2. a binding with a second subject stays, and says who else is in it, and its Role stays
+    shared = grant('cyberjoker', 'team-c'); shared['subjects'].append({'kind': 'User', 'name': 'bob', 'apiGroup': 'rbac.authorization.k8s.io'})
+    p = persona(run([grant('cyberjoker', 'team-a'), shared]), 'cyberjoker')
+    expect(f, 'a binding another person is in is kept, with its Role', (p['deleteBindings'], p['deleteRoles'], p['grantsKept']),
+           (['team-a/krateo-access-cyberjoker-team-a'], ['team-a/krateo-access-cyberjoker-team-a'], 'krateo-access-cyberjoker-team-c · User bob'))
+    # 3. a Group of the same name is not the person: its binding is neither theirs to delete nor counted; one holding both stays
+    group_only = grant('cyberjoker', 'team-d', kind='Group')
+    both = grant('cyberjoker', 'team-c'); both['subjects'].append({'kind': 'Group', 'name': 'cyberjoker', 'apiGroup': 'rbac.authorization.k8s.io'})
+    p = persona(run([group_only, both]), 'cyberjoker')
+    expect(f, 'a group of the same name: its own binding is not deleted, one that holds both stays', (p['deleteBindings'], p['deleteRoles'], p['grantsKept']),
+           ([], [], 'krateo-access-cyberjoker-team-c · Group cyberjoker'))
+    # 4. a Role another binding uses is not deleted; a Role the Access page did not create is not deleted
+    other = grant('shared', 'team-a'); other['roleRef']['name'] = 'krateo-access-cyberjoker-team-a'
+    p = persona(run([grant('cyberjoker', 'team-a'), other]), 'cyberjoker')
+    expect(f, 'a Role another binding uses stays', (p['deleteBindings'], p['deleteRoles']), (['team-a/krateo-access-cyberjoker-team-a'], []))
+    p = persona(run([grant('cyberjoker', 'team-a')], role_items=role_names()), 'cyberjoker')
+    expect(f, 'a Role the Access page did not create is not deleted', (p['deleteBindings'], p['deleteRoles']), (['team-a/krateo-access-cyberjoker-team-a'], []))
+    # 5. a long list is cut: five names, then +N
+    many = [grant('cyberjoker', f'ns{i}') for i in range(7)]
+    p = persona(run(many, role_items=role_names()), 'cyberjoker')
+    expect(f, 'the confirmation lists five and then "+N"', p['grantsRemoved'], ', '.join(f'krateo-access-cyberjoker-ns{i}' for i in range(5)) + ' +2')
+    expect(f, 'all seven are still deleted', len(p['deleteBindings']), 7)
+    # 6. grants unread (bindings or Roles): the action is off with its reason, never the account alone
+    for label, extra in (('bindings unread', {'grantBindings': 'ERROR'}), ('Roles unread', {'grantRoles': 'ERROR'})):
+        out = run([grant('cyberjoker', 'team-a')], extra)
+        expect(f, f'{label}: every account row is blocked with the reason', sorted({p['deleteBlocked'] for p in out['personas']}), ['app.settings.users.delete-blocked-unread'])
+    # 7. the caller may not delete grants: blocked where there are grants to delete, not where there are none; a probe that could not run blocks nothing
+    out = run([grant('cyberjoker', 'team-a')], {'mayDeleteBinding': deny})
+    expect(f, 'a refused access review blocks the row that has grants', (persona(out, 'cyberjoker')['deleteBlocked'], persona(out, 'admin')['deleteBlocked']), ('app.settings.users.delete-blocked-denied', ''))
+    out = run([grant('cyberjoker', 'team-a')], {'mayDeleteRole': deny})
+    expect(f, 'the Role review counts too', persona(out, 'cyberjoker')['deleteBlocked'], 'app.settings.users.delete-blocked-denied')
+    out = run([grant('cyberjoker', 'team-a')], {'mayDeleteBinding': 'ERROR', 'mayDeleteRole': 'ERROR'})
+    expect(f, 'an access review that could not be evaluated blocks nothing', persona(out, 'cyberjoker')['deleteBlocked'], '')
+    # 8. the table: array cells, the reason key field, the order of the writes, and the paths
+    out = run([grant('cyberjoker', 'team-a'), shared])
+    row = {c['valueKey']: c for c in table_cells(out)[[r['stringValue'] for r in [[c for c in row if c['valueKey'] == 'user'][0] for row in table_cells(out)]].index('cyberjoker')]}
+    expect(f, 'the row carries the lists as array cells', (row['deleteBindings']['arrayValue'], row['deleteBindings']['type']), (['team-a/krateo-access-cyberjoker-team-a'], 'array'))
+    wd = CHART.get('Table', RA)['spec']['widgetData']
+    delete = [a for a in wd['actions']['rest'] if a['id'] == 'delete-user'][0]
+    expect(f, 'grants first, then the account, then its password', [o['resourceRefId'] for o in delete['ops']], ['delete-grant-binding', 'delete-grant-role', 'delete-user', 'delete-user-secret'])
+    expect(f, 'the first two fan out over the row\'s lists', [o.get('fanOutPath') for o in delete['ops']], ['deleteBindings', 'deleteRoles', None, None])
+    for op, key in zip(delete['ops'][:2], ('deleteBindings', 'deleteRoles')):
+        vals = {o['name']: o['value'] for o in op['payloadToOverride']}
+        for field, idx in (('metadata.name', '1'), ('metadata.namespace', '0')):
+            got = tbi.jq(vals[field][2:-1], {'json': {key: 'team-a/krateo-access-x-team-a'}})
+            expect(f, f'{key}: {field} is read from "<namespace>/<name>"', got, 'team-a/krateo-access-x-team-a'.split('/')[int(idx)])
+    delete_row = [a for a in wd['rowActions'] if a['actionId'] == 'delete-user'][0]
+    expect(f, 'the reason comes from the row', delete_row.get('disabledReasonKeyField'), 'deleteBlocked')
     return f
 
 
@@ -652,7 +732,7 @@ def check_columns_have_floors_not_fixed_widths():
 
 CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_result_page_after_add_user,
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_delete_takes_the_grants, check_result_page_after_add_user,
           check_last_signin,
           check_unread_lists_are_said, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 

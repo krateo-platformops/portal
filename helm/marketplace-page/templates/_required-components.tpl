@@ -15,7 +15,7 @@
     notfound     no Deployment the caller may read carries the component's name
     unreadable   the list failed or was refused, and nothing was found
     unparsed     the range is not one this reads (operators: >= > <= < = != , comma-separated)
-  A requirement named like `<x>-crd` is a CRD pack's version, not a component, and is left as declared. Any other `requires-<x>` is a
+  `requires-namespace` and `requires-provider` name OBJECTS and are read by _required-kinds.tpl, never here. A requirement named like `<x>-crd` is a CRD pack's version, not a component, and is left as declared. Any other `requires-<x>` is a
   component: an unknown name simply reads "not found here" (the vocabulary is the publishing rules', never this file's).
 
   requiredComponents      the iterator: [{component}] for each valid requirement of the newest entry (needs withLive).
@@ -23,6 +23,7 @@
   Defs only, no single quote and no `#`.
 */}}
 {{- define "portal.marketplaceComponentDefs" -}}
+{{- include "portal.marketplaceReqKeyDefs" . }}
 def csv: tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0) | (. + [0, 0, 0])[0:3];
 def cOne($v): (([ capture("^(?<op>>=|<=|!=|==|=|>|<)?\\s*(?<r>v?[0-9][0-9A-Za-z.+-]*)$") ] | first) // null) as $c
   | if $c == null then null
@@ -36,11 +37,12 @@ def helmVersion: (.metadata.labels // {}) as $l
   | if $fromChart != "" then $fromChart else (($l["app.kubernetes.io/version"] // "") | tostring) end;
 def requiredComponents:
   withLive
-  | ((.name // "") | tostring) as $n
-  | (if $n == "" then [] else (((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ]) end) as $vers
+  | ((.name // "") | tostring) as $id
+  | ($id | split("~")[0]) as $n
+  | (if $n == "" then [] else (((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ]) end) as $vers
   | ($vers | sort_by(.version // "" | withLiveVer) | reverse | .[0] // {}) as $latest
   | [ (($latest.annotations // {}) | to_entries[]
-       | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and ((.key | endswith("-crd")) | not))
+       | select(componentKey(.key) and ((.key | endswith("-crd")) | not))
        | (.key | sub("^krateo.io/requires-"; "")) | select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) | { component: . }) ];
 def componentRows($reqs; $deps; $failed):
   [ $reqs[] | . as $r
@@ -54,4 +56,12 @@ def componentRows($reqs; $deps; $failed):
        elif ($found | length) == 0 then "notfound"
        else "notmet" end) as $state
     | $r + { state: $state, found: $found } ];
+{{- end -}}
+
+{{/* Which krateo.io/requires-* keys name a COMPONENT (a chart): every one that is a valid chart name, is not a reason, and is neither a reserved word
+     (crd, namespace, provider, target) nor its plural (a near miss, shown as "not understood", see _required-kinds.tpl). Defs only, no single quote and no `#`. */}}
+{{- define "portal.marketplaceReqKeyDefs" -}}
+def reservedWords: ["crd", "namespace", "provider", "target"];
+def componentKey($k): ($k | test("^krateo\\.io/requires-[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (($k | test("-reason$")) | not)
+  and (($k | sub("^krateo\\.io/requires-"; "")) as $x | ([ reservedWords[] | select($x == . or $x == . + "s") ] | length) == 0);
 {{- end -}}

@@ -74,8 +74,22 @@ spec:
       filter: >
         [ .grantBindings.items[]?
           | { subject: (((.metadata.labels // {})["krateo.io/subject"]) // ""),
+              name: (.metadata.name // ""),
               namespace: (.metadata.namespace // ""),
+              roleKind: (.roleRef.kind // ""),
+              roleName: (.roleRef.name // ""),
+              subjects: [ (.subjects // [])[] | { kind: (.kind // ""), name: (.name // "") } ],
               users: [ (.subjects // [])[] | select((.kind // "") == "User") | (.name // "") | select(. != "") ] } ]
+    {{/* The Roles the Access page created (the same label), so that deleting a person also removes the Role a grant of theirs
+         owns and the Access page can grant the same name again: a grant is a Role and a RoleBinding of one name (form.access-grant). */}}
+    - name: grantRoles
+      path: /apis/rbac.authorization.k8s.io/v1/roles?labelSelector=krateo.io%2Fmanaged-by%3Dportal-access
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: grantRolesError
+      filter: '[ .grantRoles.items[]? | ((.metadata.namespace // "") + "/" + (.metadata.name // "")) ]'
     {{/* THE CALLER'S OWN ACCESS to the writes the row menu makes, asked of the authorizer as the caller (a
          SelfSubjectAccessReview), so a control the caller cannot use is drawn disabled WITH its reason
          instead of failing after the click. A control is disabled only on an explicit NO (evaluated and
@@ -104,6 +118,29 @@ spec:
       payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"basic.authn.krateo.io","resource":"users","verb":"delete","namespace":"{{ .Release.Namespace }}"}}}'
       filter: >
         {allowed: (.mayDeleteUser.status.allowed == true), evaluated: ((.mayDeleteUser.status // null) != null)}
+    {{/* The same question for the access grants a deletion removes with the person (cluster-wide, as the grants are in many namespaces). */}}
+    - name: mayDeleteBinding
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayDeleteBindingError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"rbac.authorization.k8s.io","resource":"rolebindings","verb":"delete"}}}'
+      filter: >
+        {allowed: (.mayDeleteBinding.status.allowed == true), evaluated: ((.mayDeleteBinding.status // null) != null)}
+    - name: mayDeleteRole
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayDeleteRoleError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"rbac.authorization.k8s.io","resource":"roles","verb":"delete"}}}'
+      filter: >
+        {allowed: (.mayDeleteRole.status.allowed == true), evaluated: ((.mayDeleteRole.status // null) != null)}
     - name: maySetPassword
       path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
       verb: POST
@@ -142,7 +179,26 @@ spec:
     | ([ ((.lastSignin // {}).rows // [])[] | select(.user != "") ] | group_by(.user) | map({key: .[0].user, value: (map(.ms) | max)}) | from_entries) as $signins
     | ([ ((.lastSignin // {}).rows // [])[] | select(.user != "") ] | group_by(.user) | map({key: .[0].user, value: (max_by(.ms) | .action)}) | from_entries) as $actions
     | [ $grants[] | (.users // [])[] ] as $grantNames
-    | (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); {
+    | ((if (.grantRoles // []) | type == "array" then .grantRoles else [] end) // []) as $managedRoles
+    | (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); (denied(.mayDeleteBinding // {}) or denied(.mayDeleteRole // {}))) as $deniedGrants
+    | (((.grantBindingsError // null) != null) or ((.grantRolesError // null) != null)) as $grantsUnread
+    {{/* THE GRANTS A DELETION TAKES WITH THE PERSON, decided from the objects' own subjects, never from a label or a name: a RoleBinding goes only when this User is its ONLY subject (a group of the same name, or another person, in it keeps it), and the managed Role a removed binding owned goes with it when no other binding uses it, so the same grant can be made again. `deleteBindings` and `deleteRoles` are "<namespace>/<name>" lists the delete action fans out over; `grantsRemoved` and `grantsKept` are the lines the confirmation shows (five names, then "+N"; "—" for none), and a kept binding names who else is in it. */}}
+    | def listText($xs; $sep): ($xs | length) as $n | if $n == 0 then "—" else (($xs[0:5] | join($sep)) + (if $n > 5 then " +" + (($n - 5) | tostring) else "" end)) end;
+    def deletion($u):
+      ([ $grants[] | select(any((.subjects // [])[]; .kind == "User" and .name == $u)) ]) as $mine
+      | ($mine | map(select((.subjects | length) == 1))) as $sole
+      | ($mine | map(select((.subjects | length) != 1))) as $kept
+      | ([ $sole[] | . as $b
+           | select($b.roleKind == "Role" and (($managedRoles | index($b.namespace + "/" + $b.roleName)) != null))
+           | select(all($grants[]; . as $g | ($g.namespace != $b.namespace) or ($g.roleName != $b.roleName) or any($sole[]; .name == $g.name and .namespace == $g.namespace)))
+           | ($b.namespace + "/" + $b.roleName) ] | unique) as $roles
+      | { deleteBindings: [ $sole[] | .namespace + "/" + .name ],
+          deleteRoles: $roles,
+          grantsRemoved: listText([ $sole[] | .name ]; ", "),
+          grantsKept: listText([ $kept[] | (.name + " · " + ([ .subjects[] | select((.kind == "User" and .name == $u) | not) | .kind + " " + .name ] | join(", "))) ]; "; "),
+          deleteBlocked: (if $grantsUnread then "app.settings.users.delete-blocked-unread"
+                          elif ($deniedGrants and (($sole | length) > 0)) then "app.settings.users.delete-blocked-denied" else "" end) };
+    (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); {
       deniedPatchUser: denied(.mayPatchUser // {}),
       deniedDeleteUser: denied(.mayDeleteUser // {}),
       deniedSetPassword: denied(.maySetPassword // {})
@@ -169,6 +225,6 @@ spec:
                   grants: ([ $grants[] | select(.subject == ($u | slug)) ] | length),
                   source: ([ (if any($crNames[]; . == $u) then "User CR" else empty end),
                              (if any($grantNames[]; . == $u) then "Grant" else empty end) ]
-                           | join(" · ")) })
+                           | join(" · ")) } + deletion($u))
       )
     }

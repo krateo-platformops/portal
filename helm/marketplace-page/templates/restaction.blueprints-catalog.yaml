@@ -36,6 +36,8 @@ spec:
   api:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
+    {{- include "portal.registriesSteps" $ | nindent 4 }}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
     {{/* THE ONBOARDING EVIDENCE for Approved here, read as the caller (see _approved.tpl); a caller who may not read it sees Community. */}}
     - name: records
@@ -54,6 +56,26 @@ spec:
       continueOnError: true
       errorKey: rolloutError
       filter: '(.rollout.data // {})'
+    {{/* WHAT THE PLATFORM SERVES (kindVerdict, _installed.tpl): the API's own discovery of the composition group, readable by every signed-in person. */}}
+    {{/* /apis says whether the group is served and its versions; each version's document names the kinds. A platform with no composition yet serves no group: that is "nothing served", not an unread answer. */}}
+    - name: servedGroups
+      path: /apis
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servedGroupsError
+      filter: '{read: ((.servedGroups.groups // null) != null), versions: [ (.servedGroups.groups // [])[] | select(.name == "composition.krateo.io") | .versions[]?.version | select(test("^[a-z0-9][-a-z0-9]*$")) ]}'
+    - name: servedKinds
+      dependsOn:
+        name: servedGroups
+        iterator: '[ (.servedGroups.versions // [])[] | { version: . } ]'
+      path: ${ "/apis/composition.krateo.io/" + .version }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servedKindsError
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
@@ -69,12 +91,12 @@ spec:
       {{/* the helm-repo BASE URL; OCI/tgz installs leave `repo` empty (url = full oci/tgz path). The */}}
       {{/* marketplace catalog only lists helm-repo blueprints, so the honest installed-match is against */}}
       {{/* helm-repo CDs (non-empty .repo). `ns`+`name` ride along for the installed-detail link. */}}
-      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, version: (.spec.chart.version // ""), repo: (.spec.chart.repo // ""), url: (.spec.chart.url // "")}]'
+      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, version: (.spec.chart.version // ""), repo: (.spec.chart.repo // ""), url: (.spec.chart.url // ""), chart: ((.spec.chart.repo // "") as $r | if $r != "" then $r elif ((.spec.chart.url // "") | startswith("oci://")) then ((.spec.chart.url | sub("@[^/]*$"; "") | sub("/+$"; "") | split("/") | last) | sub(":[^:/]*$"; "")) else "" end), kind: (.status.kind // "")}]'
   {{/* Literal block (|) NOT folded (>): the jq carries inline `#` comments, and a folded */}}
   {{/* scalar would join a comment line onto the following code line (commenting the code out). */}}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
-    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.marketplaceCategoryDefs" . | nindent 4 }}
     {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
@@ -101,6 +123,8 @@ spec:
     # withLive first: the live index's newly published blueprints join the catalog (_catalog.tpl).
     withLive
     | (.compdefs // []) as $cds
+    | (((.compdefsError // null) != null)) as $cdsFailed
+    | servedDisc(.servedGroups; .servedKinds) as $disc
     | (.records // []) as $recs
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     # ?category= is one "what you need" value an outcome chart carries (krateo.io/category), any case.
@@ -117,9 +141,12 @@ spec:
     # sort is offered (would be fabricated). Unknown ?sort= values fall back to name.
     | (((.sort) // "name") | if . == "recent" then "recent" else "name" end) as $sort
     | (
-        [ (((.catalog // {}).entries) // {}) | to_entries[] | (.value[0] + {source: "blueprint", versions: .value}) ]
-        + [ (((.operators // {}).entries) // {}) | to_entries[] | (.value[0] + {source: "operator", versions: .value}) ]
+        [ (((.catalog // {}).entries) // {}) | to_entries[] | (.value[0] + {id: .key, source: "blueprint", versions: .value}) ]
+        + [ (((.operators // {}).entries) // {}) | to_entries[] | (.value[0] + {id: .key, source: "operator", versions: .value}) ]
       ) as $raw
+    # The same chart name in two registries is two tiles (portal.registriesDefs: `<chart>~<registry>`): each is labelled with its
+    # registry, and its route carries the id, so Details and Install open THAT registry's entry, never the other one's.
+    | ([ $raw[] | .name ] | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $nameCount
     | ( [ $raw[]
           # helm-repo base URL for THIS card (its own tarball URL with the filename stripped; for a
           # card withLive added, the channel's base it carries as repoBase): the install form's repo.
@@ -127,8 +154,15 @@ spec:
           # The CompositionDefinition this chart is installed as, or null (installedOf, _installed.tpl),
           # over every version's base, so an install from an older version's base counts.
           | installedOf(.name; .versions; $cds) as $match
+          | (if $match != null then { state: "ok", holder: null } else kindVerdict(.name; .versions; $cds; $disc) end) as $v0
+          | (if $v0.state == "inuse" and $cdsFailed then { state: "unchecked", holder: null } else $v0 end) as $verdict
+          | $verdict.holder as $clash
+          | ((($clash.kind // "") | if . == "" then null else . end) // .name) as $clashKind
           | {
+              id: .id,
               name: .name,
+              registry: (.registry // ""),
+              title: (if (.registry // "") != "" and ($nameCount[.name] // 0) > 1 then .name + " · " + .registry else .name end),
               description: (.description // ""),
               keywords: (.keywords // []),
               tags: (.keywords // []),
@@ -169,6 +203,10 @@ spec:
               needKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment", "identity": "app.marketplace.grid.need-identity" }[((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase] // ""),
               certKey: (if ((.certified // "") | tostring) == "true" then "app.marketplace.grid.cert-krateo" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "app.marketplace.grid.cert-approved" else "app.marketplace.grid.cert-community" end),
               installVisible: (if $match == null then "true" else "false" end),
+              # The same kind is already created by another source (kindHolder, _installed.tpl): the tile stays (R5), its Install is off with the reason.
+              installBlocked: (if $verdict.state != "ok" then "true" else "false" end),
+              installBlockedKey: ({ taken: "app.marketplace.grid.install-kind-taken", inuse: "app.marketplace.grid.install-kind-in-use", unchecked: "app.marketplace.grid.install-kind-unchecked", ok: "" }[$verdict.state]),
+              installBlockedParams: (if $verdict.state != "ok" then { kind: $clashKind } else {} end),
               openVisible: (if $match != null then "true" else "false" end),
               certLabel: (if ((.certified // "") | tostring) == "true" then "Krateo certified" elif ($match != null and approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" else "Community" end),
               # at-a-glance "already installed" glyph on the tile (reuses the Listy status channel);
@@ -184,7 +222,7 @@ spec:
               actionLabel: (if $match != null then "Open" else "Install" end),
               actionIcon: (if $match != null then "fa-arrow-up-right-from-square" else "fa-download" end),
               actionPath: (if $match != null then ("blueprints/" + ($match.ns // "") + "/" + ($match.name // ""))
-                           else ("marketplace/" + .name + "/install") end)
+                           else ("marketplace/" + .id + "/install") end)
             }
         ] ) as $cards
     # The facets a card passes, one boolean each, so a facet's counts can leave out its own
@@ -217,6 +255,16 @@ spec:
     | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" else empty end),
          (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errCause) + ")" else empty end) ]) as $indexErrors
     | (if (.compdefsError | failed) then (.compdefsError | errCause) else "" end) as $installError
+    # WHERE THE CHARTS COME FROM (portal.registriesDefs): "From N registries" is the built-in catalog plus the enabled registries that
+    # were read (ok), said only above one; a registry that could not be read, or the index that could not be read at all, is said
+    # in a line of its own and never left out silently. The count never includes what was not read.
+    | ([ (.registries // [])[] | select(.enabled) ]) as $regEnabled
+    | ([ $regEnabled[] | select(.ok) ]) as $regRead
+    | ([ $regEnabled[] | select(.ok | not) | .name ]) as $regFailed
+    | ((1 + ($regRead | length))) as $fromCount
+    | ([ (if $fromCount > 1 then { key: "app.marketplace.grid.from-registries", text: ("From " + ($fromCount | tostring) + " registries"), params: { count: $fromCount } } else empty end),
+         (if (.registriesUnreadable // false) then { key: "app.marketplace.grid.registries-unreadable", text: "The registries added in Settings could not be read, so only the built-in catalog is shown.", params: {} }
+          elif ($regFailed | length) > 0 then { key: "app.marketplace.grid.registries-failed", text: ((if ($regFailed | length) == 1 then "A registry" else (($regFailed | length | tostring) + " registries") end) + " added in Settings could not be read: " + ($regFailed | join(", ")) + "."), params: { count: ($regFailed | length), names: ($regFailed | join(", ")) } } else empty end) ]) as $registriesLines
     | ([ $shown[] | select(.installed) ]) as $inst
     | (if ($cards | length) == 0 and ($indexErrors | length) > 0 then
          "The Marketplace catalog could not be read: " + ($indexErrors | join("; ")) + ". Explain what that means and what to check."
@@ -243,6 +291,7 @@ spec:
         outcomeTotal: ($outcomes | length),
         otherEntries: $otherEntries,
         communityHidden: $communityHidden,
+        registriesLines: $registriesLines,
         countKey: $countLine.key,
         countParams: $countLine.params,
         countLabel: "blueprints",

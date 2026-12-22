@@ -144,6 +144,9 @@ jobs:
       # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
       - name: registries catalog read
         run: python3 scripts/test-registries-catalog.py
+      # The registries an admin adds in Settings reach the Marketplace grid, Details and Install, with controls.
+      - name: marketplace registries wired
+        run: python3 scripts/test-marketplace-registries.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on

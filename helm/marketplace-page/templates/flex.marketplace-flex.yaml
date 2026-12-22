@@ -30,6 +30,7 @@ spec:
       - resourceRefId: marketplace-page-header
       - resourceRefId: marketplace-filters-row
       - resourceRefId: marketplace-count
+      - resourceRefId: marketplace-registries
       - resourceRefId: marketplace-active-search
       - resourceRefId: marketplace-grid
   resourcesRefs:
@@ -52,6 +53,12 @@ spec:
         name: marketplace-count
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
+        verb: GET
+      - id: marketplace-registries
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-registries
+        namespace: {{ $.Values.namespace }}
+        resource: listies
         verb: GET
       - id: marketplace-active-search
         apiVersion: widgets.templates.krateo.io/v1beta1

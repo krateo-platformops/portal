@@ -138,6 +138,100 @@ def checks(chart):
     cr = detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': '1 apps/Deployment\n2 core/ConfigMap\n'})
     expect('creates rows', (cr['createsKnown'], cr['createsRows']), (True, [{'name': 'apps/Deployment', 'count': '1'}, {'name': 'core/ConfigMap', 'count': '2'}]))
     expect('absent creates is unknown, never none', (new['createsKnown'], new['createsRows']), (False, []))
+    # NAMESPACES and PROVIDER KINDS (requires-namespace, requires-provider): checked as the caller, never a Secret
+    def kinds(ann, **reads):
+        resp = {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0', ann)]}), 'compdefs': {'items': []}}
+        resp.update(reads)
+        r = tbi.resolve(chart, 'marketplace-detail', resp, {'name': 'bp'})
+        return r, [(p['name'], p['state']) for p in r['prerequisites']]
+    ns = lambda n: {'kind': 'Namespace', 'metadata': {'name': n}}
+    sar = lambda n, ok: {'verb': 'get', 'group': '', 'resource': 'namespaces', 'namespace': '', 'name': n, 'allowed': ok}
+    expect('namespaces: met, and not found only when the caller may get it', kinds({'krateo.io/requires-namespace': 'a, b'}, reqNamespaces=[ns('a')], reqNamespaceAccess=[sar('a', True), sar('b', True)])[1], [('Namespace a', 'met'), ('Namespace b', 'notfound')])
+    expect('namespaces: an unreadable one is NOT called missing', kinds({'krateo.io/requires-namespace': 'a, b'}, reqNamespaces=[ns('a')], reqNamespaceAccess=[sar('a', False), sar('b', False)])[1], [('Namespace a', 'met'), ('Namespace b', 'unchecked')])
+    expect('namespaces: the review is per name', kinds({'krateo.io/requires-namespace': 'a, b'}, reqNamespaces=[], reqNamespaceAccess=[sar('a', True), sar('b', False)])[1], [('Namespace a', 'notfound'), ('Namespace b', 'unchecked')])
+    expect('namespaces: nothing answered, no review: cannot be checked', kinds({'krateo.io/requires-namespace': 'a'}, reqNamespaces='ERROR', reqNamespaceAccess='ERROR')[1], [('Namespace a', 'unchecked')])
+    expect('namespaces: a review of another name does not count', kinds({'krateo.io/requires-namespace': 'a'}, reqNamespaces=[], reqNamespaceAccess=[sar('zzz', True)])[1], [('Namespace a', 'unchecked')])
+    expect('namespaces are not components', [p for p in kinds({'krateo.io/requires-namespace': 'a', 'krateo.io/requires-namespace-reason': 'why'}, reqNamespaces=[ns('a')])[1] if p[0] == 'namespace'], [])
+    expect('a name that is not a namespace is SHOWN as not understood, never dropped', kinds({'krateo.io/requires-namespace': 'Bad_Name, ../x, ok'}, reqNamespaces=[ns('ok')])[1], [('Namespace ok', 'met'), ('Namespace Bad_Name', 'notunderstood'), ('Namespace ../x', 'notunderstood')])
+    grp = {'kind': 'APIGroup', 'name': 'prov.example.io', 'preferredVersion': {'groupVersion': 'prov.example.io/v1', 'version': 'v1'}}
+    res = {'kind': 'APIResourceList', 'groupVersion': 'prov.example.io/v1', 'resources': [{'name': 'widgets', 'kind': 'Widget'}, {'name': 'widgets/status', 'kind': 'Widget'}]}
+    def lst(*conds, cont=''):
+        items = [{'kind': 'Widget', 'metadata': {'name': f'w{i}'}, 'status': {'conditions': [{'type': 'Ready', 'status': c}]}} for i, c in enumerate(conds)]
+        return {'apiVersion': 'prov.example.io/v1', 'kind': 'WidgetList', 'metadata': ({'continue': cont} if cont else {}), 'items': items}
+    P = {'krateo.io/requires-provider': 'widgets.prov.example.io'}
+    def prov(**reads): return kinds(P, **reads)[1]
+    expect('provider: a Ready object is met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False', 'True')]), [('Provider widgets.prov.example.io', 'met')])
+    expect('provider: objects but none Ready is not met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False')]), [('Provider widgets.prov.example.io', 'notmet')])
+    expect('provider: an empty list is not met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst()]), [('Provider widgets.prov.example.io', 'notmet')])
+    expect('provider: a list refused to the caller CANNOT BE CHECKED, never missing', prov(providerGroups=[grp], providerKinds=[res], providers='ERROR'), [('Provider widgets.prov.example.io', 'unchecked')])
+    expect('provider: no Ready in a first page with more to come cannot be checked', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False', cont='t')]), [('Provider widgets.prov.example.io', 'unchecked')])
+    expect('provider: a Ready one in a first page with more to come is met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('True', cont='t')]), [('Provider widgets.prov.example.io', 'met')])
+    expect('provider: a group nobody serves is not found', prov(providerGroups='ERROR', providerKinds='ERROR', providers='ERROR'), [('Provider widgets.prov.example.io', 'notfound')])
+    expect('provider: a kind the version does not serve is not found', prov(providerGroups=[grp], providerKinds=[dict(res, resources=[{'name': 'gadgets', 'kind': 'Gadget'}])], providers='ERROR'), [('Provider widgets.prov.example.io', 'notfound')])
+    expect('provider: a list of another kind is not this one', prov(providerGroups=[grp], providerKinds=[res], providers=[dict(lst('True'), kind='GadgetList')]), [('Provider widgets.prov.example.io', 'unchecked')])
+    r = kinds(P, providerGroups=[grp], providerKinds=[res], providers='ERROR')[0]
+    expect('provider unchecked: its own row key and summary', ([p['labelKey'] for p in r['prerequisites']], r['prerequisitesKey'], r['prerequisitesParams']['unchecked']), (['app.marketplace.detail.row-unchecked'], 'app.marketplace.detail.prereq-summary-unchecked', 1))
+    r = kinds(P, providerGroups=[grp], providerKinds=[res], providers=[lst('True')])[0]
+    expect('provider met: the ordinary summary, no extra param', (r['prerequisitesKey'], 'unchecked' in r['prerequisitesParams'], r['prerequisitesParams']['ok']), ('app.marketplace.detail.prereq-summary', False, 1))
+    expect('an unknown requires- word stays a harmless component row', [(p['name'], p['state']) for p in detail(chart, ['1.3.0'], [], ann={'krateo.io/requires-flux': '>= 1'})['prerequisites']], [('flux', 'notfound')])
+    expect('provider names that are not plural.group are SHOWN as not understood', kinds({'krateo.io/requires-provider': 'nogroup, Bad.Name, ../x.y'})[1], [('Provider nogroup', 'notunderstood'), ('Provider Bad.Name', 'notunderstood'), ('Provider ../x.y', 'notunderstood')])
+    # the steps: one read each, as the caller, ordered after each other; no Secret anywhere
+    steps = {x['name']: x for x in ra['spec']['api']} if False else {x['name']: x for x in chart.get('RESTAction', 'marketplace-detail')['spec']['api']}
+    expect('provider reads chain', [(n, steps[n]['dependsOn']['name']) for n in ('reqNamespaces', 'reqNamespaceAccess', 'providerGroups', 'providerKinds', 'providers')], [('reqNamespaces', 'reqNamespaceAccess'), ('reqNamespaceAccess', 'compdefs'), ('providerGroups', 'compdefs'), ('providerKinds', 'providerGroups'), ('providers', 'providerKinds')])
+    expect('provider reads paths', [steps[n]['path'] for n in ('reqNamespaces', 'providerGroups', 'providerKinds', 'providers')],
+           ['${ .path }', '${ "/apis/" + .group }', '${ "/apis/" + .group + "/" + .version }', '${ "/apis/" + .group + "/" + .version + "/" + .plural + "?limit=500" }'])
+    acc = steps['reqNamespaceAccess']
+    expect('the namespace question is an access stage (RBAC, no call), per name, with nothing dialled', (acc['access'], [k for k in ('path', 'verb', 'payload', 'endpointRef', 'userAccessFilter') if k in acc]),
+           ({'verb': 'get', 'group': '', 'resource': 'namespaces', 'name': '${ .ns }'}, []))
+    import re as _re
+    chart_yaml = open(os.path.join(REPO, 'helm', 'marketplace-page', 'Chart.yaml')).read()
+    expect('the chart floor admits the access stage (snowplow 1.12.92)', (bool(_re.search(r'requires-snowplow: ">= 1\.12\.92"', chart_yaml)), bool(_re.search(r'requires-snowplow-crd: ">= 1\.12\.92"', chart_yaml))), (True, True))
+    expect('no step reads a Secret', [n for n, x in steps.items() if 'secrets' in str(x.get('path', ''))], [])
+    full = {'name': 'bp', 'catalog': {'entries': {'bp': [entry('1.3.0', dict(P, **{'krateo.io/requires-namespace': 'a,b'}))]}}, 'providerGroups': [grp], 'providerKinds': [res], 'reqNamespaceAccess': [sar('a', True), sar('b', False)]}
+    expect('iterators: the namespace access reviews', tbi.jq(steps['reqNamespaceAccess']['dependsOn']['iterator'], full), [{'ns': 'a'}, {'ns': 'b'}])
+    expect('iterators: namespaces are read from the reviews, guarded', tbi.jq(steps['reqNamespaces']['dependsOn']['iterator'], full), [{'path': '/api/v1/namespaces/a'}, {'path': '/api/v1/namespaces/b'}])
+    expect('iterators: group', tbi.jq(steps['providerGroups']['dependsOn']['iterator'], full), [{'group': 'prov.example.io'}])
+    expect('iterators: version comes from the group answer', tbi.jq(steps['providerKinds']['dependsOn']['iterator'], full), [{'group': 'prov.example.io', 'version': 'v1'}])
+    expect('iterators: the list is named from the kinds answer', tbi.jq(steps['providers']['dependsOn']['iterator'], full), [{'group': 'prov.example.io', 'version': 'v1', 'plural': 'widgets'}])
+    expect('iterators: no kinds answer, no list', tbi.jq(steps['providers']['dependsOn']['iterator'], dict(full, providerKinds=[])), [])
+    # the same prerequisites on the install form, one row each, in the form's own states
+    # NOT UNDERSTOOD (charts PUBLISHING.md rule 21): shown with the author's word, counted as could-not-be-checked, never as met
+    r, rows = kinds({'krateo.io/requires-namespace': 'Bad_Name'})
+    expect('invalid name: its own row key and the word as written', ([p['labelKey'] for p in r['prerequisites']], [p['name'] for p in r['prerequisites']]), (['app.marketplace.detail.row-notunderstood'], ['Namespace Bad_Name']))
+    expect('invalid name: the summary says not understood, with the count, never "met"', (r['prerequisitesKey'], r['prerequisitesParams']['notunderstood'], r['prerequisitesParams']['ok']), ('app.marketplace.detail.prereq-summary-notunderstood', 1, 0))
+    expect('CONTROL: only valid names: no not-understood row, no extra param', ('notunderstood' in kinds({'krateo.io/requires-namespace': 'a'}, reqNamespaces=[ns('a')])[0]['prerequisitesParams']), False)
+    expect('an invalid CRD name is shown, not looked up as missing', kinds({'krateo.io/requires-crd': 'nodot, widgets.prov.example.io'})[1], [('CRD nodot', 'notunderstood'), ('CRD widgets.prov.example.io', 'missing')])
+    NU = lambda a: [(p['name'], p['state'], p['labelKey'], (p.get('labelParams') or {}).get('hint')) for p in kinds(a)[0]['prerequisites']]
+    for k, hint in (('requires-crds', 'requires-crd'), ('requires-namespaces', 'requires-namespace'), ('requires-providers', 'requires-provider'), ('requires-CRD', 'requires-crd'), ('requires_crd', 'requires-crd'), ('requires_Provider', 'requires-provider')):
+        expect(f'near miss {k}: not understood, did you mean {hint}', NU({'krateo.io/' + k: 'x.y.z'}), [(k, 'didyoumean', 'app.marketplace.detail.row-didyoumean', hint)])
+    expect('near miss is never read as a component named like it', [p for p in kinds({'krateo.io/requires-crds': '>= 1.0.0'})[0]['prerequisites'] if p['state'] in ('notfound', 'declared', 'unreadable')], [])
+    expect('requires-target is reserved and has no checker: not understood, no hint', NU({'krateo.io/requires-target': 'x'}), [('requires-target', 'notunderstood', 'app.marketplace.detail.row-notunderstood', '')])
+    expect('an invalid chart name is shown, not dropped or read as a component', NU({'krateo.io/requires-Foo': '>= 1'}), [('requires-Foo', 'notunderstood', 'app.marketplace.detail.row-notunderstood', '')])
+    expect('CONTROL: the three valid forms and a plain chart name are none of that', [x for x in NU({'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-namespace': 'a', 'krateo.io/requires-provider': 'w.p.io', 'krateo.io/requires-oasgen-provider-crd': '>= 1.0.0', 'krateo.io/requires-foo': '>= 1.0.0'}) if x[1] in ('notunderstood', 'didyoumean')], [])
+    expect('a reason key is not a requirement', [x for x in NU({'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-crd-reason': 'why'}) if x[1] in ('notunderstood', 'didyoumean')], [])
+    # REASONS: crd, namespace and provider reasons are shown like a component's
+    rr = kinds({'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-crd-reason': 'because crd', 'krateo.io/requires-namespace': 'n', 'krateo.io/requires-namespace-reason': 'because ns',
+                'krateo.io/requires-provider': 'w.p.io', 'krateo.io/requires-provider-reason': 'because prov'})[0]
+    expect('reasons of crd, namespace and provider rows', {p['name']: p['why'] for p in rr['prerequisites']}, {'CRD a.b': 'because crd', 'Namespace n': 'because ns', 'Provider w.p.io': 'because prov'})
+    expect('CONTROL: no reason declared: empty, not another row\'s', {p['why'] for p in kinds({'krateo.io/requires-crd': 'a.b', 'krateo.io/requires-namespace': 'n', 'krateo.io/requires-namespace-reason': 'only ns'})[0]['prerequisites'] if p['name'] != 'Namespace n'}, {''})
+    def formdef(ann, **reads):
+        resp = dict(tbi.responses(tbi.prs('closed')), catalog=tbi.snapshot_catalog({'bp': [entry('1.3.0', ann)]}), operators=tbi.snapshot_catalog({}))
+        resp.pop('catalogLive', None)
+        resp.update(reads)
+        return tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': 'bp'})
+    fd = formdef(dict(P, **{'krateo.io/requires-namespace': 'a'}), reqNamespaces=[ns('a')], providerGroups=[grp], providerKinds=[res], providers='ERROR')
+    expect('install form: rows and the worst state', ([(r['name'], r['state']) for r in (fd.get('prereq') or {}).get('rows', [])], (fd.get('prereq') or {}).get('state')), ([('Namespace a', 'met'), ('Provider widgets.prov.example.io', 'unchecked')], 'unchecked'))
+    fd = formdef(dict(P, **{'krateo.io/requires-namespace': 'a'}), reqNamespaces=[ns('a')], providerGroups=[grp], providerKinds=[res], providers=[lst('True')])
+    expect('install form: all met', (fd['prereq']['state'], fd['prereq']['count']), ('allmet', 0))
+    fd = formdef(dict(P, **{'krateo.io/requires-namespace': 'a'}), reqNamespaces='ERROR', reqNamespaceAccess=[sar('a', True)], providerGroups=[grp], providerKinds=[res], providers='ERROR')
+    expect('install form: not found outranks cannot be checked', (fd['prereq']['state'], fd['prereq']['count']), ('notfound', 1))
+    fd = formdef({'krateo.io/requires-namespace': 'Bad_Name', 'krateo.io/requires-crds': 'x.y'})
+    expect('install form: not understood rows, never met, the alert says so', ([(r['name'], r['state']) for r in fd['prereq']['rows']], fd['prereq']['state'], fd['prereq']['count'], fd['prereq']['retry']),
+           ([('requires-crds', 'didyoumean'), ('Namespace Bad_Name', 'notunderstood')], 'notunderstood', 2, False))
+    expect('install form: the near miss row carries the word it likely meant', [r['found'] for r in fd['prereq']['rows'] if r['state'] == 'didyoumean'], ['requires-crd'])
+    expect('CONTROL: install form, valid declarations: no not-understood state', fd_state := formdef({'krateo.io/requires-namespace': 'a'}, reqNamespaces=[ns('a')])['prereq']['state'], 'allmet')
+    fsteps = {x['name']: x for x in chart.get('RESTAction', 'blueprint-install-formdef')['spec']['api']}
+    expect('install form reads the same four steps', [n for n in ('reqNamespaces', 'providerGroups', 'providerKinds', 'providers') if n in fsteps], ['reqNamespaces', 'providerGroups', 'providerKinds', 'providers'])
     # the step reads nothing when not installed
     ra = chart.get('RESTAction', 'marketplace-detail')
     it = [s for s in ra['spec']['api'] if s['name'] == 'comps'][0]['dependsOn']['iterator']

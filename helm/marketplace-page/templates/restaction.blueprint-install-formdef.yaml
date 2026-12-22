@@ -42,13 +42,51 @@ spec:
     {{/* The live blueprints index (marketplace.liveIndex): the pre-fill for a card the marketplace */}}
     {{/* grid shows from it (withLive, _catalog.tpl), which neither index above carries yet. */}}
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
+    {{- include "portal.registriesSteps" $ | nindent 4 }}
     {{/* COMPONENT RANGES (krateo.io/requires-<component>), checked AS THE CALLER against the Deployments a Helm install leaves (label */}}
     {{/* app.kubernetes.io/name=<component>, version from helm.sh/chart): _required-components.tpl, the entry page's read. */}}
+    {{/* THE DEFINITIONS THAT EXIST, as the caller, projected as the grid projects them (repo and url for chart identity, */}}
+    {{/* _installed.tpl): the form names the definition after the chart, so a definition of that name installed from ANOTHER */}}
+    {{/* place (the same chart in two registries) switches the button off with the reason instead of failing on submit. */}}
+    {{/* WHAT THE PLATFORM SERVES (kindVerdict, _installed.tpl): the API's own discovery of the composition group, readable by every signed-in person. */}}
+    {{/* /apis says whether the group is served and its versions; each version's document names the kinds. A platform with no composition yet serves no group: that is "nothing served", not an unread answer. */}}
+    - name: servedGroups
+      path: /apis
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servedGroupsError
+      filter: '{read: ((.servedGroups.groups // null) != null), versions: [ (.servedGroups.groups // [])[] | select(.name == "composition.krateo.io") | .versions[]?.version | select(test("^[a-z0-9][-a-z0-9]*$")) ]}'
+    - name: servedKinds
+      dependsOn:
+        name: servedGroups
+        iterator: '[ (.servedGroups.versions // [])[] | { version: . } ]'
+      path: ${ "/apis/composition.krateo.io/" + .version }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servedKindsError
+    - name: compdefs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compdefsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, repo: (.spec.chart.repo // ""), url: (.spec.chart.url // ""), chart: ((.spec.chart.repo // "") as $r | if $r != "" then $r elif ((.spec.chart.url // "") | startswith("oci://")) then ((.spec.chart.url | sub("@[^/]*$"; "") | sub("/+$"; "") | split("/") | last) | sub(":[^:/]*$"; "")) else "" end), kind: (.status.kind // "")}]'
     - name: components
       dependsOn:
         name: namespaces
         iterator: >-
-          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "marketplace.catalogDefs" . | nindent 10 }}
           {{- include "portal.marketplaceComponentDefs" . | nindent 10 }}
           requiredComponents
       path: ${ "/apis/apps/v1/deployments?labelSelector=app.kubernetes.io%2Fname%3D" + .component }
@@ -62,13 +100,16 @@ spec:
         group: apps
         resource: deployments
         namespaceFrom: .metadata.namespace
+    {{/* PREREQUISITE CHECK: the namespaces and provider kinds the chart declares (krateo.io/requires-namespace, requires-provider), */}}
+    {{/* read as the caller by _required-kinds.tpl, the same reads as the entry page's. */}}
+    {{- include "portal.marketplaceRequiredKindsSteps" (dict "ctx" $ "dependsOn" "namespaces") | nindent 4 }}
     {{/* PREREQUISITE CHECK: the CRDs the chart declares in krateo.io/requires-crd (see _required-crds.tpl), one GET each AS THE */}}
     {{/* CALLER, present only when Established; the same read as the entry page's. No name or no declaration, no call. */}}
     - name: crds
       dependsOn:
         name: namespaces
         iterator: >-
-          {{- include "portal.catalogLiveDefs" . | nindent 10 }}
+          {{- include "marketplace.catalogDefs" . | nindent 10 }}
           {{- include "portal.marketplaceRequiredCrds" . | nindent 10 }}
           requiredCrds
       path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crd }
@@ -125,8 +166,10 @@ spec:
     # cdField / indexEntry / builderChart — portal.builderRegistrationDefs (_builder.tpl), shared
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
-    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogDefs" . | nindent 4 }}
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
+    {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # Drop statusDataTemplate — it's a blueprint-author field (status projection), not something
     # the installer sets; remove it from the fetched CRD schema so it doesn't render in the form.
@@ -135,7 +178,8 @@ spec:
     # don't block submit when left empty. chart.url is pre-filled so it still rides through; only
     # the synthetic top-level `name` stays required (set below).
     | ($spec0 | .properties = ((.properties // {}) | walk(if (type == "object" and has("required")) then del(.required) else . end))) as $spec
-    | (.name // "") as $bp
+    | (.name // "") as $id
+    | ($id | split("~")[0]) as $bp
     | .namespaces as $namespaces
     # The clusters this install may deploy on: those registered in the namespace the form installs into
     # by default, that can take a deployment. A cluster in another namespace is not offered (its
@@ -165,8 +209,50 @@ spec:
     # fallback. Reading the bare catalog first would show the live version and install the catalog's.
     # A live-index version's tarball sits in a GitHub release, not beside index.yaml, so its repo URL
     # is the channel's base it carries as repoBase, not the stripped tarball URL.
-    | (withLive | indexEntry($bp)) as $entry
+    | (withLive | indexEntry($id)) as $entry
     | ($entry.version // "") as $ver
+    # THE KIND THIS INSTALL WOULD CREATE IS ALREADY CREATED BY ANOTHER SOURCE. core-provider names the kind after the chart (Kind =
+    # Pascalize(chart name), the fixed group composition.krateo.io), so the same chart from two registries is ONE cluster-wide kind
+    # whatever the definition is called and in whichever namespace it is: the second would mix its versions and schema into the first's
+    # CRD, and the platform does not refuse it (it elects the oldest definition as the Kind's owner and the rest follow). So the
+    # button is off when ANY definition the caller can list, in ANY namespace, generates this kind from another source (chart identity,
+    # url + repo, _installed.tpl). What the person types in the name field changes nothing, so the flag is static. This entry's OWN
+    # source already installed is not a clash. Definitions in namespaces the caller may not list are not seen: that is said, and the
+    # button stays on, because a read can only show what it may read.
+    | ((.compdefs // []) | if type == "array" then . else [] end) as $cdsHere
+    | (((.compdefsError // null) != null)) as $cdsFailed
+    | (withLive | ((.catalog // {}).entries // {}) + ((.operators // {}).entries // {})) as $allEntries
+    | servedDisc(.servedGroups; .servedKinds) as $disc
+    | (if $entry == null then { state: "ok", holder: null } else kindVerdict($bp; ($allEntries[$id] // []); $cdsHere; $disc) end) as $v0
+    # Without the visible definitions, "no install of this source explains the kind" cannot be said: nothing is proven then.
+    | (if $v0.state == "inuse" and $cdsFailed then { state: "unchecked", holder: null } else $v0 end) as $verdict
+    | $verdict.holder as $taken
+    | (if $taken == null then "" else (([ $allEntries | to_entries[] | select((.key | split("~")[0]) == $bp) | select(installedOf($bp; .value; [$taken]) != null) | .key ] | first) // "") end) as $heldFrom
+    # Equal digests prove the same blueprint; different or absent digests prove nothing (a repackaged chart has a new one, an https repo has none).
+    | (($allEntries[$id] // [])[0].digest // "") as $myDigest
+    | (if $heldFrom == "" then "" else ((($allEntries[$heldFrom] // [])[0].digest // "")) end) as $heldDigest
+    | ($myDigest != "" and $myDigest == $heldDigest) as $sameDigest
+    | (if $taken == null then null
+       else (($taken.kind // "") | if . == "" then $bp else . end) as $k
+         | (if (($taken.ns // "") != "{{ $.Release.Namespace }}") then "true" else "false" end) as $other
+         | (if ($heldFrom | contains("~")) then { sourceKey: "from", registry: ($heldFrom | split("~")[1]), text: ("the blueprint from " + ($heldFrom | split("~")[1])) }
+            elif $heldFrom != "" then { sourceKey: "builtin", registry: "", text: "the blueprint from the built-in catalog" }
+            else { sourceKey: "other", registry: "", text: "a blueprint from another source" } end) as $src
+         | if $sameDigest and $src.sourceKey != "other"
+           then { type: "warning",
+                  title: ("This is the same blueprint as the one already installed from " + (if $src.registry != "" then $src.registry else "the built-in catalog" end) + "."),
+                  titleKey: (if $src.registry != "" then "app.marketplace.install.same-blueprint-from" else "app.marketplace.install.same-blueprint-builtin" end),
+                  titleParams: ({ kind: $k } + (if $src.registry != "" then { registry: $src.registry } else {} end)) }
+           else { type: "warning",
+             title: ("This would create the same kind, " + $k + ", as " + $src.text + ". A platform can have only one of them." + (if $other == "true" then " It is installed in " + ($taken.ns // "") + "." else "" end)),
+             titleKey: ({ from: "app.marketplace.install.kind-taken-from", builtin: "app.marketplace.install.kind-taken-builtin", other: "app.marketplace.install.kind-taken-other" }[$src.sourceKey]),
+             titleParams: ({ kind: $k, other: $other, namespace: ($taken.ns // "") } + (if $src.registry != "" then { registry: $src.registry } else {} end)) } end end) as $takenNotice
+    | (if $verdict.state == "inuse"
+       then { type: "warning", title: ("The kind " + $bp + " is already in use on this platform. The blueprint may be installed already, where you can't see it. Ask an administrator."),
+              titleKey: "app.marketplace.install.kind-in-use", titleParams: { kind: $bp } }
+       elif $verdict.state == "unchecked" and $entry != null
+       then { type: "warning", title: "Whether the kind this blueprint creates already exists could not be checked, so it cannot be installed from here. A platform can have only one blueprint per kind.", titleKey: "app.marketplace.install.kind-check-unreadable" }
+       else null end) as $unreadNotice
     | ($entry.urls[0]? // "") as $rawUrl
     | ($entry.repoBase // ($rawUrl | sub("/[^/]+$"; ""))) as $repoUrl
     # The builder publish, when this chart came from one: builder-publish names the claim
@@ -200,7 +286,7 @@ spec:
     # no index entry (a builder publish) has no declaration to read, so it says nothing about them.
     | ($entry.annotations // {}) as $ann
     | ([ $ann | to_entries[]
-         | select((.key | startswith("krateo.io/requires-")) and ((.key | endswith("-reason")) | not) and (.key != "krateo.io/requires-crd"))
+         | select(componentKey(.key))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring) } ]
        | sort_by(.name)) as $reqs0
     | ((.components // []) | if type == "array" then . else [.] end | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
@@ -211,10 +297,12 @@ spec:
     # `<count> <group>/<Kind>`, stamped at publish and never authored. ABSENT is UNKNOWN, never zero: with no
     # annotation the notice above keeps saying it is known once installed.
     | ([ ((($ann["krateo.io/creates"] // "") | tostring | split("\n"))[] | select(test("^[0-9]+ [^ ]+$")) | capture("^(?<n>[0-9]+) (?<kind>[^ ]+)$") | { n: (.n | tonumber), kind: .kind }) ]) as $creates
-    | ([ ((($entry.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",") | .[] | gsub("^\\s+|\\s+$"; "") | select(. != "")) ]) as $crdNames
+    | crdNames as $crdNames
     | ([ ((.crds // []) | if type == "array" then . else [.] end | flatten | .[] | objects
           | select(any(.status.conditions[]?; .type == "Established" and .status == "True")) | .metadata.name) ]) as $crdsFound
     | ([ $crdNames[] | . as $c | (($crdsFound | index($c)) != null) as $ok | { name: ("CRD " + $c), range: (if $ok then "found and Established" else "not found here" end), why: "" } ]) as $crdRows
+    | ([ ((.reqNamespaces // []) | if type == "array" then . else [.] end | flatten | .[] | objects | .metadata.name // empty) ]) as $nsFound
+    | (kindRows(csvOf("krateo.io/requires-namespace") | map(select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))); $nsFound; docs(.reqNamespaceAccess); provSpecs; docs(.providerGroups); docs(.providerKinds); docs(.providers))) as $kindRows
     | ([ (if $noun == "controller"
           then { type: "info", title: "Registering deploys this controller here. What it creates is known once it is registered.", titleKey: "app.marketplace.install.summary-controller" }
           else { type: "info", title: "Installing registers this blueprint here. It creates no cloud resource; what it will create is known once it is installed.", titleKey: "app.marketplace.install.summary-blueprint" } end) ]
@@ -228,20 +316,25 @@ spec:
     # requirement: what it needs, then its state as a catalog message with the version found as a parameter). Nothing is said when the chart declares none, or when no index entry
     # was read (no declaration, so "none" would be a claim). A read that failed says so in one sentence and no number.
     | ([ $reqs[] | { name: .name, need: .range, state: .state, found: (.found | join(", ")) } ]
-       + [ $crdRows[] | { name: .name, need: "", state: (if .range == "not found here" then "notfound" else "crdfound" end), found: "" } ]) as $prereqRows
+       + [ $crdRows[] | { name: .name, need: "", state: (if .range == "not found here" then "notfound" else "crdfound" end), found: "" } ]
+       + [ $kindRows[] | { name: .name, need: "", state: .state, found: .found } ]) as $prereqRows
     | ([ $prereqRows[] | select(.state == "notmet") ] | length) as $pNotmet
     | ([ $prereqRows[] | select(.state == "notfound") ] | length) as $pNotfound
     | ([ $prereqRows[] | select(.state == "unreadable") ] | length) as $pUnread
+    | ([ $prereqRows[] | select(.state == "unchecked") ] | length) as $pUnchecked
+    | ([ $prereqRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) as $pNotUnderstood
     | ([ $prereqRows[] | select(.state == "declared" or .state == "unparsed") ] | length) as $pDeclared
     | (if $bUrl != "" or $entry == null or ($prereqRows | length) == 0 then null
        else (if $pNotmet > 0 then { state: "notmet", count: $pNotmet, tone: "warning" }
              elif $pNotfound > 0 then { state: "notfound", count: $pNotfound, tone: "warning" }
+             elif $pNotUnderstood > 0 then { state: "notunderstood", count: $pNotUnderstood, tone: "info" }
+             elif $pUnchecked > 0 then { state: "unchecked", count: $pUnchecked, tone: "info" }
              elif $pUnread > 0 then { state: "unreadable", count: $pUnread, tone: "info" }
              elif $pDeclared > 0 then { state: "declared", count: $pDeclared, tone: "info" }
              else { state: "allmet", count: 0, tone: "success" } end)
-            + { retry: ($pUnread > 0 or $pNotmet > 0 or $pNotfound > 0),
+            + { retry: ($pUnread > 0 or $pUnchecked > 0 or $pNotmet > 0 or $pNotfound > 0),
                 rows: [ $prereqRows[] | { name: (if .need == "" then .name else .name + " " + .need end), state: .state, found: .found,
-                                          tone: ({ met: "green", crdfound: "green", notmet: "orange", notfound: "orange" }[.state] // "gray") } ] } end) as $prereq
+                                          tone: ({ met: "green", crdfound: "green", notmet: "orange", notfound: "orange", unchecked: "gray", notunderstood: "gray", didyoumean: "gray" }[.state] // "gray") } ] } end) as $prereq
     | ($spec.properties.upgradePolicy != null) as $hasPolicy
     | (($spec.properties.controller.properties.resyncInterval? // null) != null) as $hasResync
     | (($spec.properties.deploy.properties.targetRef.properties.name? // null) != null and ($allTargets | length) > 0) as $hasTargetField
@@ -314,9 +407,10 @@ spec:
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
         prereq: $prereq,
+        submitDisabled: ($verdict.state != "ok"),
         # What the closed choice of the upgrade policy shows for its values (the posted value stays the raw one).
         optionLabels: (if $hasPolicy then [ { name: "upgradePolicy", options: [ { value: "Automatic", label: "Automatic", labelKey: "app.marketplace.install.policy-automatic" }, { value: "Manual", label: "Manual", labelKey: "app.marketplace.install.policy-manual" }, { value: "Paused", label: "Paused", labelKey: "app.marketplace.install.policy-paused" } ] } ] else [] end),
-        notices: ($intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end)),
+        notices: ((if $takenNotice == null then [] else [ $takenNotice ] end) + (if $unreadNotice == null then [] else [ $unreadNotice ] end) + $intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",

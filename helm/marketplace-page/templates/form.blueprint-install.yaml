@@ -113,6 +113,9 @@ spec:
       expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" else "app.marketplace.install.blueprint-installed" end }'
     - forPath: initialValues
       expression: '${ .initialValues }'
+    {{/* The name the form proposes is held by a definition installed from another place: the button is off (and the notice says from where). */}}
+    - forPath: submitDisabled
+      expression: '${ .submitDisabled // false }'
     {{/* The clusters left out, with why, and the namespace note: a warning notice (needs the Form's */}}
     {{/* notices[].type, frontend 1.8.125). The hub is chosen by the default "This platform (hub)" and */}}
     {{/* is dropped from the POSTed spec by the two `spec` expressions below (it is no targetRef). */}}
