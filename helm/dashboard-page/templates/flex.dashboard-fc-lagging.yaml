@@ -1,0 +1,31 @@
+{{/* The slot of the replicas line on the creating card: holds the line only while a workload is short, and nothing (no empty row) otherwise. Read from
+     restaction.dashboard-first-composition-health, which exists for this and is requested only while the card says "being created". */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-lagging-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-first-composition-health
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    vertical: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.lagging // null) != null then [ { resourceRefId: "dashboard-fc-lagging" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-lagging
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-lagging
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

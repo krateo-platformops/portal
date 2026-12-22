@@ -301,39 +301,49 @@ check('the refused values are drawn only when the controller named some', (refus
 rp = resolved('Paragraph', 'dashboard-fc-refused', {'first': FAILED_FIRST([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}, {'field': '', 'message': 'Additional property global is not allowed'}])})
 check('each refused value is the controller\'s own words, the root one without a field', (rp['textKey'], rp['textParams']),
       ('app.dashboard.first-composition.refused', {'count': 2, 'list': 'replicas: Must be greater than or equal to 1; Additional property global is not allowed'}))
-# THE RESOURCES OF THE FOCUS COMPOSITION (the lagging line): ONE composition, read by name as the caller, through the compositions page's own shared steps.
-steps = {st['name']: st for st in named('RESTAction', 'dashboard-guide')['spec']['api']}
+# THE HEALTH OF THE COMPOSITION THAT IS ON ITS WAY (the lagging line): its own RESTAction, so dashboard-guide, which everybody reads on every visit, stays small.
+steps = {st['name']: st for st in named('RESTAction', 'dashboard-first-composition-health')['spec']['api']}
+guide_ra = named('RESTAction', 'dashboard-guide')
+check('the replicas read is not part of dashboard-guide (which every visit reads): no per-object step, and its filter stays small',
+      ([n for n in ('focusKinds', 'found', 'apiresources', 'resources') if any(st['name'] == n for st in guide_ra['spec']['api'])], len(guide_ra['spec']['filter']) < 100000), ([], True))
 KINDS = [{'plural': 'webapps', 'version': 'v1', 'kind': 'WebApp'}, {'plural': 'databases', 'version': 'v1', 'kind': 'Database'}]
 iterate = lambda **d: jq(steps['found']['dependsOn']['iterator'], d)  # noqa: E731
-newest = [compx('old', READY, '2026-12-01T10:00:00Z'), {**compx('db', CREATING, '2026-12-14T10:00:00Z', kind='Database'), 'av': 'composition.krateo.io/v1'}]
+newest = [compx('old', CREATING, '2026-12-01T10:00:00Z'), {**compx('db', CREATING, '2026-12-14T10:00:00Z', kind='Database'), 'av': 'composition.krateo.io/v1'}]
 check('found runs after focusKinds and reads the ONE newest composition, by name, at its plural',
       (steps['found']['dependsOn']['name'], iterate(allCompositions=newest, focusKinds=KINDS), steps['found']['path'].startswith('${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/')),
       ('focusKinds', [{'plural': 'databases', 'version': 'v1', 'name': 'db', 'namespace': 'alex'}], True))
 check('no composition, or no readable kind for it: nothing is called (found yields no element)',
       (iterate(allCompositions=[], focusKinds=KINDS), iterate(allCompositions=newest, focusKinds=[]), iterate(allCompositions=newest, focusKinds=[KINDS[0]])), ([], [], []))
+readyOne = [compx('old', READY, '2026-12-01T10:00:00Z'), *newest[1:]]
+check('a returning person (one of their compositions is Ready) or a newest that is Ready: the pick ends the read, no object is fetched',
+      (iterate(allCompositions=readyOne, focusKinds=KINDS), iterate(allCompositions=[compx('only', READY, '2026-12-14T10:00:00Z')], focusKinds=KINDS)), ([], []))
 FOUND = [{'_cn': 'db', '_cns': 'alex', '_capi': 'composition.krateo.io/v1', '_ckind': 'Database', '_meta': True},
          {'_cn': 'db', '_cns': 'alex', '_capi': 'composition.krateo.io/v1', '_ckind': 'Database', '_getpath': '/apis/apps/v1/namespaces/alex/statefulsets/db', '_gvpath': '/apis/apps/v1/statefulsets'}]
-check('resources fetches the ONE focus composition\'s managed objects (the iterators bind its name and namespace without losing the dict); none for another composition',
+check('resources fetches the ONE focus composition\'s managed objects (the iterators bind its name and namespace without losing the dict); none for another composition or for a returning person',
       (jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': newest, 'found': FOUND}),
-       jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': [compx('other', CREATING, '2026-12-15T10:00:00Z')], 'found': FOUND})),
-      ([{'g': 'apps', 'v': 'v1', 'ns': 'alex', 'pl': 'statefulsets', 'nm': 'db'}], []))
+       jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': [compx('other', CREATING, '2026-12-15T10:00:00Z')], 'found': FOUND}),
+       # a returning person: `found` yielded nothing (above), so there is nothing to iterate
+       jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': readyOne, 'found': []})),
+      ([{'g': 'apps', 'v': 'v1', 'ns': 'alex', 'pl': 'statefulsets', 'nm': 'db'}], [], []))
 check('the later steps (apiresources, resources) iterate found, and every step continues on error',
       (steps['apiresources']['dependsOn']['name'], steps['resources']['dependsOn']['name'], all(steps[n].get('continueOnError') for n in ('focusKinds', 'found', 'resources'))), ('found', 'found', True))
 lag = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
-lg = lambda **f: resolved('Paragraph', 'dashboard-fc-lagging', {'first': {**FIRST, 'ro': {**FIRST['ro'], 'lagging': lag}, **f}})  # noqa: E731
-check('the lagging line: its key and the workload as arguments (never a guess: only when a workload is short)', (lg()['textKey'], lg()['textParams']),
+lg = lambda **f: resolved('Paragraph', 'dashboard-fc-lagging', {'lagging': lag, **f})  # noqa: E731
+check('the lagging line: its key and the workload as arguments (never a guess)', (lg()['textKey'], lg()['textParams']),
       ('app.dashboard.fc.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
-check('the card places it while creating, after the stages, only with a lagging workload',
-      ([i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}, 'lagging': lag}}})['items']],
-       [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}, 'lagging': None}}})['items']]),
-      (['dashboard-fc-stages', 'dashboard-fc-lagging', 'dashboard-fc-foot'], ['dashboard-fc-stages', 'dashboard-fc-foot']))
+slot = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-fc-lagging-slot', d)['items']]  # noqa: E731
+check('the slot holds the line only when a workload is short, and nothing (no empty row) otherwise', (slot(lagging=lag), slot(lagging=None), slot()), (['dashboard-fc-lagging'], [], []))
+check('the card mounts the slot while creating, after the stages, and only then',
+      ([i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}}}})['items']],
+       [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro']}}})['items']]),
+      (['dashboard-fc-stages', 'dashboard-fc-lagging-slot', 'dashboard-fc-foot'], []))
 check('the card is drawn for the default guide only, never for an admin, over a failed read, or with nothing to show',
       (fc_gate(source='default', first=FIRST), fc_gate(source='acmp', first=FIRST), fc_gate(source='default', first=FIRST, isAdmin=True), fc_gate(source='default', first=FIRST, compositionsFailed=True), fc_gate(source='default', first=None)),
       (['dashboard-fc-card'], [], [], [], []))
 fc = lambda card, **ro: resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro.get('ro', {})}, 'failure': ro.get('failure', {})}})  # noqa: E731
 ids_of = lambda c: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in c['items']]  # noqa: E731
 check('creating: the stages across and the foot (no bar: the stages say the same, no separate meta paragraph: the title says it)',
-      (ids_of(fc('creating')), ids_of(fc('creating', ro={'resources': {'ready': 1, 'total': 3}}))), (['stages', 'foot'], ['stages', 'foot']))
+      (ids_of(fc('creating')), ids_of(fc('creating', ro={'resources': {'ready': 1, 'total': 3}}))), (['stages', 'lagging-slot', 'foot'], ['stages', 'lagging-slot', 'foot']))
 check('failed: the sentence when the table has one, the fallback when it has none; the platform\'s words when there are some; the foot',
       (ids_of(fc('failed', failure={'sentence': 'Fix it.', 'message': 'm', 'retries': {'count': 1, 'line': 'l'}})), ids_of(fc('failed', failure={'sentence': '', 'message': '', 'lastError': ''}))),
       (['failure', 'said-title', 'said', 'foot'], ['failure-fallback', 'foot']))

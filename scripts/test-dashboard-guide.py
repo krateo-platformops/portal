@@ -69,7 +69,14 @@ def render():
 
 
 def jq(program, data):
-    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    # The program goes in a file (-f), as the other tests do: a long filter on the command line hits the system's argument limit.
+    with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
+        fh.write(program)
+        path = fh.name
+    try:
+        p = subprocess.run([JQ, '-c', '-f', path], input=json.dumps(data), capture_output=True, text=True)
+    finally:
+        os.unlink(path)
     if p.returncode != 0:
         raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
     return [json.loads(line) for line in p.stdout.splitlines() if line.strip()]
