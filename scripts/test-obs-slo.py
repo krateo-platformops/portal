@@ -45,8 +45,8 @@ gates = traces.gates
 tbi = traces.tbi
 
 RA = 'obs-slo'
-STAGES = {'avail': '1-availability', 'apiLat': '2-api-latency', 'uiLat': '3-ui-latency', 'fetch': '4-widget-fetch', 'burn': '5-burn',
-          'avail30': '30d-1-availability-budget', 'burn1h': '5-burn'}
+STAGES = {'avail': 'maintenance-4-availability', 'apiLat': '2-api-latency', 'uiLat': '3-ui-latency', 'fetch': '4-widget-fetch', 'burn': 'maintenance-5-burn',
+          'avail30': 'maintenance-6-availability-budget-30d', 'burn1h': 'maintenance-5-burn'}
 FIXED = {'avail30': 2592000, 'burn1h': 3600}         # the SLO's own window and the burn line's, whatever the range
 SECONDS = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800}
 
@@ -197,6 +197,100 @@ def check_30d(c):
     return p
 
 
+def check_maintenance(c):
+    """Maintenance-aware statements: the columns after the original's, read when present, in whole minutes rounded up."""
+    p = []
+    note = lambda out, k: (out['maintenance'][k] or {}).get('text')
+    withcol = lambda src, **cols: ch([dict(r, **cols) for r in src['data']])
+    full = fx('30d-1-two-classes')
+    full['data'] = [dict(r, days_with_data=30) for r in full['data']]
+    # Today's statements have no such columns: no notes, no minutes anywhere.
+    _, out = resolve(c, {'range': '7d'})
+    expect(p, 'no columns (range): no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
+    expect(p, 'no columns (range): minutes absent', any('maintenanceMinutes' in a or 'burnMaintenanceMinutes' in a for a in out['availability']), False)
+    _, out = resolve(c, {}, dict(WEEK, avail30=full))
+    expect(p, 'no columns (30d): no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
+    expect(p, 'no columns (30d): minutes absent', any('maintenanceMinutes' in a or 'maintenanceNotAppliedMinutes' in a for a in out['availability']), False)
+    # The range's figures: the avail statement's column, whole minutes rounded up.
+    for secs, want in [(0, None), (1, 1), (59, 1), (60, 1), (61, 2), (3600, 60)]:
+        _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=withcol(WEEK['avail'], maintenance_seconds=secs, window_seconds=604801)))
+        expect(p, f'range, {secs} s', (note(out, 'avail'), out['availability'][0].get('maintenanceMinutes')),
+               (None if want is None else f'Maintenance excluded: {want} min in this window', want if want is not None else 0))
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=withcol(WEEK['avail'], maintenance_seconds='61')))
+    expect(p, 'range: a 64-bit count arrives quoted', out['maintenance']['avail']['textParams'], {'minutes': 2})
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=withcol(WEEK['avail'], maintenance_seconds=61), burn=withcol(WEEK['burn'], maintenance_seconds=120)))
+    expect(p, 'range: the burn window has its own note', (out['maintenance']['burn']['textKey'], out['maintenance']['burn']['textParams']),
+           ('app.observability.slo-maintenance.burn', {'minutes': 2}))
+    expect(p, 'range: the key and the parameter', (out['maintenance']['avail']['textKey'], out['maintenance']['avail']['textParams']),
+           ('app.observability.slo-maintenance.excluded', {'minutes': 2}))
+    # The 30-day figure and what is not applied to it yet.
+    for secs, pending, want, want_pending in [(0, 0, None, None), (1, 0, 'Maintenance excluded: 1 min in this window', None),
+                                              (3600, 0, 'Maintenance excluded: 60 min in this window', None),
+                                              (3600, 90, 'Maintenance excluded: 60 min in this window', '2 min of maintenance not yet applied to the 30-day figure'),
+                                              (0, 1, None, '1 min of maintenance not yet applied to the 30-day figure')]:
+        _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=secs, maintenance_not_applied_seconds=pending, window_seconds=2592000)))
+        expect(p, f'30d, {secs} s excluded, {pending} s not applied', (out['mode'], note(out, 'avail'), note(out, 'notApplied')), ('30d', want, want_pending))
+    _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=61, maintenance_not_applied_seconds=90), burn1h=withcol(WEEK['burn1h'], maintenance_seconds=3000)))
+    expect(p, '30d: the keys and parameters', [(out['maintenance'][k]['textKey'], out['maintenance'][k]['textParams']) for k in ('avail', 'notApplied', 'burn')],
+           [('app.observability.slo-maintenance.excluded', {'minutes': 2}), ('app.observability.slo-maintenance.not-applied', {'minutes': 2}),
+            ('app.observability.slo-maintenance.burn', {'minutes': 50})])
+    expect(p, '30d: per-figure minutes', [(a.get('maintenanceMinutes'), a.get('maintenanceNotAppliedMinutes')) for a in out['availability']], [(2, 2), (2, 2)])
+    # A column that is NULL reads as 0. No rows is "no samples", as before.
+    _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=None, maintenance_not_applied_seconds=None)))
+    expect(p, 'NULL columns: no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
+    _, out = resolve(c, {}, dict(WEEK, avail30=ch([]), burn1h=ch([])))
+    expect(p, 'empty rows: today\'s no-samples path', (out['mode'], [x['value'] for x in out['availability']], out['maintenance']), ('30d', ['—', '—'], {'avail': None, 'notApplied': None, 'burn': None}))
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=ch([]), burn=ch([])))
+    expect(p, 'empty rows (range): no samples', ([x['value'] for x in out['availability']], out['maintenance']['avail']), (['—', '—'], None))
+    # A twin keeps the row of a class whose every point fell in maintenance: calls 0, availability / burn NULL. It is "no samples"
+    # (the same "—" and wording as no row), never 0 % or 100 %, and the maintenance still shows.
+    allm = lambda extra=None: ch([dict({'sli_service': k, 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 604801}, **(extra or {}))
+                                  for k in ('snowplow', 'krateo-frontend')])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=allm(), burn=ch([{'sli_service': k, 'calls': 0, 'sli_errors': 0, 'burn_rate': None, 'window_seconds': 604801, 'maintenance_seconds': 604801}
+                                                                          for k in ('snowplow', 'krateo-frontend')])))
+    a = {x['key']: x for x in out['availability']}
+    expect(p, 'range, all in maintenance: no samples', [(a[k]['value'], a[k]['below'], a[k]['detail']) for k in a],
+           [('—', False, 'No calls outside maintenance in this window.'), ('—', False, 'No interactions outside maintenance in this window.')])
+    expect(p, 'range, all in maintenance: the key', {x['detailKey'] for x in a.values()}, {'app.observability.slo-maintenance.no-calls-range'})
+    expect(p, 'range, all in maintenance: no burn in the line', any('burn' in x['detail'] for x in a.values()), False)
+    expect(p, 'range, all in maintenance: the health tile reads no samples', (out['health']['value'], out['health']['detail']), ('—', 'no samples in this window'))
+    expect(p, 'range, all in maintenance: the maintenance still shows', note(out, 'avail'), 'Maintenance excluded: 10081 min in this window')
+    full_m = ch([{'sli_service': k, 'calls': 0, 'sli_errors': 0, 'availability': None, 'error_budget_calls': None, 'budget_remaining': None,
+                  'first_day': '2026-11-01', 'last_day': '2026-11-30', 'days_with_data': 30, 'window_seconds': 2592001,
+                  'maintenance_seconds': 2592001, 'maintenance_not_applied_seconds': 0} for k in ('snowplow', 'krateo-frontend')])
+    _, out = resolve(c, {}, dict(WEEK, avail30=full_m, burn1h=ch([])))
+    a = {x['key']: x for x in out['availability']}
+    expect(p, '30d, all in maintenance: no samples, no bar, no budget', [(a[k]['value'], a[k]['below'], a[k]['showBar'], a[k]['budget'], a[k]['detail']) for k in a],
+           [('—', False, False, '', 'No calls outside maintenance in the last 30 days.'), ('—', False, False, '', 'No interactions outside maintenance in the last 30 days.')])
+    expect(p, '30d, all in maintenance: the key', {x['detailKey'] for x in a.values()}, {'app.observability.slo-maintenance.no-calls-30d'})
+    expect(p, '30d, all in maintenance: the health tile reads no samples', (out['health']['value'], out['health']['detail']), ('—', 'no samples in this window'))
+    expect(p, '30d, all in maintenance: the maintenance still shows, nothing pending', (note(out, 'avail'), note(out, 'notApplied')), ('Maintenance excluded: 43201 min in this window', None))
+    # Calls 0 with NO maintenance, or no row at all, keep today's wording and keys (nothing was excluded).
+    zero = ch([{'sli_service': k, 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 0} for k in ('snowplow', 'krateo-frontend')])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=zero))
+    expect(p, 'range, calls 0, no maintenance: the plain wording', [(x['detail'], x['detailKey']) for x in out['availability']],
+           [('No calls in this window.', 'app.observability.slo-detail.none-range'), ('No interactions in this window.', 'app.observability.slo-detail.none-range')])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=ch([])))
+    expect(p, 'range, no row: the plain wording', {x['detailKey'] for x in out['availability']}, {'app.observability.slo-detail.none-range'})
+    _, out = resolve(c, {}, dict(WEEK, avail30=ch([dict(r, maintenance_seconds=0, maintenance_not_applied_seconds=0) for r in full_m['data']])))
+    expect(p, '30d, calls 0, no maintenance: the plain wording', [(x['detail'], x['detailKey']) for x in out['availability']],
+           [('No calls in the last 30 days.', 'app.observability.slo-detail.none-30d'), ('No interactions in the last 30 days.', 'app.observability.slo-detail.none-30d')])
+    _, out = resolve(c, {}, dict(WEEK, avail30=ch([])))
+    expect(p, '30d, no row: the plain wording', {x['detailKey'] for x in out['availability']}, {'app.observability.slo-detail.none-30d'})
+    # Calls 0 with maintenance in only the OTHER window does not count: the range statement says what the range's own maintenance was.
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=zero, burn=ch([{'sli_service': 'snowplow', 'calls': 0, 'burn_rate': None, 'maintenance_seconds': 600}])))
+    expect(p, 'range: the burn window\'s maintenance does not word the availability line', {x['detailKey'] for x in out['availability']}, {'app.observability.slo-detail.none-range'})
+    # One class all in maintenance, the other with calls: only the first reads as no samples.
+    mixed = ch([{'sli_service': 'snowplow', 'calls': 0, 'sli_errors': 0, 'availability': None, 'window_seconds': 604801, 'maintenance_seconds': 600},
+                {'sli_service': 'krateo-frontend', 'calls': 1000, 'sli_errors': 0, 'availability': 1, 'window_seconds': 604801, 'maintenance_seconds': 600}])
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, avail=mixed))
+    expect(p, 'one class all in maintenance: its value only', [x['value'] for x in out['availability']], ['—', '100 %'])
+    # The flex lists a note only when it has one.
+    _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=61, maintenance_not_applied_seconds=0)))
+    expect(p, 'only the avail note is queued', (out['maintenance']['avail'] is not None, out['maintenance']['notApplied'], out['maintenance']['burn']), (True, None, None))
+    return p
+
+
 def check_widgets(c):
     p = []
     _, week = resolve(c, {'range': '7d'})
@@ -236,7 +330,7 @@ def check_widgets(c):
 
 def check_authored(c):
     for kind, name in [('Col', 'obs-tab-slos'), ('Paragraph', 'obs-slo-desc'), ('Card', 'obs-slo-avail-card'), ('Row', 'obs-slo-avail-row'),
-                       ('Card', 'obs-slo-avail-api'), ('Card', 'obs-slo-avail-ui'), ('Alert', 'obs-slo-layout-changed'), ('Tabs', 'obs-main')]:
+                       ('Card', 'obs-slo-avail-api'), ('Card', 'obs-slo-avail-ui'), ('Flex', 'obs-slo-maintenance'), ('Paragraph', 'obs-slo-maintenance-avail'), ('Paragraph', 'obs-slo-maintenance-not-applied'), ('Paragraph', 'obs-slo-maintenance-burn'), ('Alert', 'obs-slo-layout-changed'), ('Tabs', 'obs-main')]:
         tbi.RESOLVED.append((f'authored {kind} {name}', c.get(kind, name)))
     return []
 
@@ -277,6 +371,7 @@ def main():
         ('a one-layout window gives a percentile', lambda: check_one_layout(c)),
         ('the SQL file\'s rules: overflow, straddle, le, no samples, unreadable', lambda: check_rules(c)),
         ('board 3: 30 days and the error budget, or the range while the rollup table is missing', lambda: check_30d(c)),
+        ('maintenance-aware statements: whole minutes rounded up, one note per window, nothing without it', lambda: check_maintenance(c)),
         ('the widgets: explanation or table, exception-only colour, the tab', lambda: check_widgets(c)),
     ]
     if crds_dir:

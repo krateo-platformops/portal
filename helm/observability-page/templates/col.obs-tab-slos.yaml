@@ -26,6 +26,7 @@ spec:
     - resourceRefId: obs-slo-hyperdx-link
 {{- end }}
     - resourceRefId: obs-slo-window
+    - resourceRefId: obs-slo-maintenance
     - resourceRefId: obs-slo-avail-card
     - resourceRefId: obs-slo-latency-card
     - resourceRefId: obs-slo-trend-head
@@ -58,6 +59,12 @@ spec:
       name: obs-slo-window
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: obs-slo-maintenance
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-maintenance
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: obs-slo-avail-card
       apiVersion: widgets.templates.krateo.io/v1beta1

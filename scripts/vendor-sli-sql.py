@@ -62,6 +62,9 @@ NAMES = [
     '30d-2-api-latency',
     '30d-3-ui-latency',
 ]
+# Named so that the cut keeps its positions, but NOT vendored: the tab runs the maintenance-aware twins of these three
+# (MAINTENANCE 4, 5, 6 below), so a copy of the original would be a file nothing reads.
+NOT_VENDORED = {'1-availability', '5-burn', '30d-1-availability-budget'}
 # The tiles of the dashboard, by id, in file order: the nine series and the three diagnostics.
 SERIES = [
     'page-load-p95',
@@ -77,6 +80,16 @@ SERIES = [
     'rum-spans-dropped-name',
     'abandoned-share',
 ]
+# THE MAINTENANCE-AWARE TWINS, below `-- ##### MAINTENANCE-AWARE STATEMENTS`: each sits under a `-- === MAINTENANCE <n>: ...` line.
+# Only the twins of the statements this tab runs are vendored (4: SLI 1, 5: the burn rate, 6: 30d-1), by number, to files/slo/<name>.sql.
+# 1 to 3 are other readers' (API availability, page-ready p95, error rate) and are not read here.
+MAINT_MARKER = '-- ##### MAINTENANCE-AWARE STATEMENTS'
+MAINT = {
+    '4': 'maintenance-4-availability',
+    '5': 'maintenance-5-burn',
+    '6': 'maintenance-6-availability-budget-30d',
+}
+MAINT_HEAD = re.compile(r'^-- === MAINTENANCE (\d+):')
 TILE = re.compile(r'^-- === (SERIES|DIAGNOSTIC) tile=(\S+) ===\s*$')
 
 
@@ -157,7 +170,8 @@ def cut_series(text):
     if at is None:
         raise SystemExit(f'no `{MARKER}` line: this source has no series statements (pin 5fab5b02b51e or later)')
     out, buf, tile = {}, [], None
-    for line in lines[at + 1:]:
+    end = next((i for i, l in enumerate(lines) if l.strip().startswith(MAINT_MARKER)), len(lines))
+    for line in lines[at + 1:end]:
         m = TILE.match(line)
         if m:
             if buf:
@@ -182,10 +196,58 @@ def cut_series(text):
     return out
 
 
+def cut_maintenance(text):
+    """{MAINTENANCE number: statement} for every statement under a `-- === MAINTENANCE <n>:` heading, below the
+    MAINTENANCE-AWARE STATEMENTS line, cut as an SLI is. A statement above any heading, a second statement under
+    one heading, or a heading without a statement is refused."""
+    lines = text.splitlines()
+    at = next((i for i, l in enumerate(lines) if l.strip().startswith(MAINT_MARKER)), None)
+    if at is None:
+        raise SystemExit(f'no `{MAINT_MARKER}` line: this source has no maintenance-aware statements (observability 3.1.186 or later)')
+    out, buf, num = {}, [], None
+    # The twins end where the next `-- #####` banner starts (the maintenance-aware dashboard series follow it).
+    end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith('-- #####')), len(lines))
+    for line in lines[at + 1:end]:
+        m = MAINT_HEAD.match(line)
+        if m:
+            if buf:
+                raise SystemExit(f'MAINTENANCE {num}: the statement is not closed by `;` before the next heading')
+            num = m.group(1)
+            if num in out:
+                raise SystemExit(f'MAINTENANCE {num} appears twice')
+            out[num] = None
+            continue
+        if not buf and (not line.strip() or line.lstrip().startswith('--')):
+            continue
+        if num is None:
+            raise SystemExit('a statement below the MAINTENANCE-AWARE STATEMENTS line and above any heading')
+        buf.append(line)
+        if line.rstrip().endswith(';'):
+            buf[-1] = buf[-1].rstrip()[:-1].rstrip()
+            if out.get(num) is not None:
+                raise SystemExit(f'MAINTENANCE {num} has more than one statement')
+            out[num] = '\n'.join(buf) + '\n'
+            buf = []
+    if buf:
+        raise SystemExit('the file ends inside a statement (no closing `;`)')
+    empty = sorted(k for k, v in out.items() if v is None)
+    if empty:
+        raise SystemExit(f'MAINTENANCE {", ".join(empty)} has a heading and no statement')
+    missing = sorted(set(MAINT) - set(out))
+    if missing:
+        raise SystemExit(f'the source has no MAINTENANCE {", ".join(missing)} statement; this tab reads {", ".join(sorted(MAINT))}')
+    return out
+
+
 def tiles_changed(old, new):
     """Which statements and tiles differ between two sources, by name (for the daily run's message)."""
     before = dict(zip(NAMES, cut(old))); after = dict(zip(NAMES, cut(new)))
     before.update(cut_series(old)); after.update(cut_series(new))
+    for src, into in ((old, before), (new, after)):
+        try:
+            into.update({MAINT[k]: v for k, v in cut_maintenance(src).items() if k in MAINT})
+        except SystemExit:
+            pass   # a pin older than the twins has none
     return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
 
 
@@ -230,6 +292,10 @@ def main(argv):
             problems.append(f'the tag {have["tag"]} points at {PATH} blob {at_tag[:12]}, the pin says {have["blob"][:12]}: the tag moved')
     for name, stmt in zip(NAMES, statements):
         path = os.path.join(DIR, name + '.sql')
+        if name in NOT_VENDORED:
+            if '--check' in argv and os.path.exists(path):
+                problems.append(f'{name}.sql is vendored, and nothing reads it: the tab runs its maintenance-aware twin')
+            continue
         if '--check' in argv:
             have = open(path, encoding='utf-8').read() if os.path.exists(path) else None
             if have != stmt:
@@ -251,13 +317,23 @@ def main(argv):
             os.makedirs(SERIES_DIR, exist_ok=True)
             with open(path, 'w', encoding='utf-8') as fh:
                 fh.write(series[name])
+    twins = cut_maintenance(fetch_cached)
+    for num, name in MAINT.items():
+        path = os.path.join(DIR, name + '.sql')
+        if '--check' in argv:
+            have = open(path, encoding='utf-8').read() if os.path.exists(path) else None
+            if have != twins[num]:
+                problems.append(f'{name}.sql differs from {PATH}@{sha[:12]} (MAINTENANCE {num}): run scripts/vendor-sli-sql.py')
+        else:
+            with open(path, 'w', encoding='utf-8') as fh:
+                fh.write(twins[num])
     if '--check' in argv and os.path.isdir(SERIES_DIR):
         for extra in sorted(set(os.listdir(SERIES_DIR)) - {n + '.sql' for n in SERIES}):
             problems.append(f'series/{extra} is not a tile this tab names')
     for p in problems:
         print(f'[FAIL] {p}')
     if not problems:
-        print(f'[PASS] {len(NAMES)} statements and {len(SERIES)} series {"match" if "--check" in argv else "written from"} {PATH}@{sha[:12]}')
+        print(f'[PASS] {len(NAMES) - len(NOT_VENDORED)} statements, {len(MAINT)} maintenance twins and {len(SERIES)} series {"match" if "--check" in argv else "written from"} {PATH}@{sha[:12]}')
     return len(problems)
 
 

@@ -6,6 +6,9 @@
     "Paragraph/obs-slo-avail-api-detail text",
     "Paragraph/obs-slo-avail-ui-budget text",
     "Paragraph/obs-slo-avail-ui-detail text",
+    "Paragraph/obs-slo-maintenance-avail text",
+    "Paragraph/obs-slo-maintenance-burn text",
+    "Paragraph/obs-slo-maintenance-not-applied text",
     "Paragraph/obs-slo-note text",
     "Paragraph/obs-slo-window text"
   ],
@@ -164,6 +167,11 @@
           "app.observability.slo-detail.none-range",
           "app.observability.slo-line.30d",
           "app.observability.slo-line.range",
+          "app.observability.slo-maintenance.burn",
+          "app.observability.slo-maintenance.excluded",
+          "app.observability.slo-maintenance.no-calls-30d",
+          "app.observability.slo-maintenance.no-calls-range",
+          "app.observability.slo-maintenance.not-applied",
           "app.observability.slo-note.30d",
           "app.observability.slo-note.30d-partial",
           "app.observability.slo-note.range",
@@ -552,6 +560,15 @@
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
         },
+        "Paragraph/obs-slo-maintenance-avail": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-burn": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-not-applied": {
+          "text": []
+        },
         "Paragraph/obs-slo-trend-none": {
           "text": [
             "app.observability.slo-trend.none",
@@ -901,6 +918,11 @@
           "app.observability.slo-detail.none-range",
           "app.observability.slo-line.30d",
           "app.observability.slo-line.range",
+          "app.observability.slo-maintenance.burn",
+          "app.observability.slo-maintenance.excluded",
+          "app.observability.slo-maintenance.no-calls-30d",
+          "app.observability.slo-maintenance.no-calls-range",
+          "app.observability.slo-maintenance.not-applied",
           "app.observability.slo-note.30d",
           "app.observability.slo-note.30d-partial",
           "app.observability.slo-note.range",
@@ -1432,6 +1454,15 @@
         },
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
+        },
+        "Paragraph/obs-slo-maintenance-avail": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-burn": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-not-applied": {
+          "text": []
         },
         "Paragraph/obs-slo-trend-none": {
           "text": [
