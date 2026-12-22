@@ -124,6 +124,7 @@
       "actions.service[0].successMessage": "app.groups.group-delete.success",
       "disabledReason": [
         "app.groups.group-action.disabled-read-only",
+        "app.groups.group-delete.disabled-no-count",
         "app.groups.group-delete.disabled-protected",
         "app.groups.group-delete.disabled-settings"
       ],
@@ -287,10 +288,13 @@
       "rowActions[0].label": "app.groups.group-people.remove"
     },
     "Table/groups-table": {
+      "actions.openDrawer[0].title": "app.groups.group-access.drawer-title",
       "columns[0].title": "app.groups.table.column-group",
       "columns[1].title": "app.groups.table.column-people",
       "columns[2].title": "app.groups.table.column-bindings",
-      "columns[3].title": "app.groups.table.column-note"
+      "columns[3].title": "app.groups.table.column-note",
+      "rowActions[0].disabledReason": "app.groups.group-action.disabled-read-only",
+      "rowActions[0].label": "app.groups.group-access.open"
     }
   },
   "keyPrefix": "app.groups."

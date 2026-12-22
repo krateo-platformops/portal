@@ -37,12 +37,39 @@ spec:
     - valueKey: note
       title: Note
       titleKey: app.groups.table.column-note
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: give-access
+      label: Give access
+      labelKey: app.groups.group-access.open
+      icon: fa-plus
+      type: default
+      visibleWhenKey: noBinding
+      disabledWhenKey: readOnly
+      disabledReason: Changing groups needs a platform administrator.
+      disabledReasonKey: app.groups.group-action.disabled-read-only
     dataSource: []
+    actions:
+      openDrawer:
+      - id: give-access
+        type: openDrawer
+        resourceRefId: give-access-form
+        title: Give access to this group
+        titleKey: app.groups.group-access.drawer-title
+        size: large
+        extras:
+          id: id
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:((("\u00a0\u00a0\u00a0" * (.depth // 0)) + (.name // "")))}, (if (.people // "") != "" and (.peopleMore // false) then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:("more than " + .people),stringValueKey:"app.groups.table.people-more",stringValueParams:{count:(.people | tonumber? // 0)}} elif (.people // "") != "" then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:.people} else {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"bindings",kind:"jsonSchemaType",type:"string",stringValue:((.bindings // 0) | tostring)}, (if (.note // "") == "protected" then {valueKey:"note",kind:"tag",stringValue:"Protected",stringValueKey:"app.groups.note.protected",color:"gray"} elif (.note // "") == "settings" then {valueKey:"note",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"note",kind:"jsonSchemaType",type:"string",stringValue:"",color:"faint"} end), {valueKey:"id",kind:"jsonSchemaType",type:"string",stringValue:(.id // "")} ] ] }'
+    expression: '${ (.readOnly // false) as $ro | [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:((("\u00a0\u00a0\u00a0" * (.depth // 0)) + (.name // "")))}, (if (.people // "") != "" and (.peopleMore // false) then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:("more than " + .people),stringValueKey:"app.groups.table.people-more",stringValueParams:{count:(.people | tonumber? // 0)}} elif (.people // "") != "" then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:.people} else {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"bindings",kind:"jsonSchemaType",type:"string",stringValue:((.bindings // 0) | tostring)}, (if (.note // "") == "protected" then {valueKey:"note",kind:"tag",stringValue:"Protected",stringValueKey:"app.groups.note.protected",color:"gray"} elif (.note // "") == "settings" then {valueKey:"note",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"note",kind:"jsonSchemaType",type:"string",stringValue:"",color:"faint"} end), {valueKey:"id",kind:"jsonSchemaType",type:"string",stringValue:(.id // "")}, {valueKey:"noBinding",kind:"jsonSchemaType",type:"string",stringValue:(if ((.bindings // 0) == 0) then "true" else "false" end)}, {valueKey:"readOnly",kind:"jsonSchemaType",type:"string",stringValue:(if ($ro) then "true" else "false" end)} ] ] }'
   apiRef:
     name: groups-list
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
-    items: []
+    items:
+    - id: give-access-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-give-access
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

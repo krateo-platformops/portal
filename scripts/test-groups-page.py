@@ -552,7 +552,12 @@ def check_delete_sends_the_confirmed_number(chart):
     nopeople = full_group()
     del nopeople['people']
     out4, _ = detail(chart, group=nopeople)
-    expect(f, 'a count the service could not make is never sent as a number it did not give', svc(chart, 'Button', 'group-delete', out4, label='group-delete-nocount')[1][0]['query'], {'people': '0'})
+    wnc = wd(chart, 'Button', 'group-delete', out4, ID, 'group-delete-nocount')
+    expect(f, 'no count from the service: nobody can confirm how many lose access, so Delete is off with its own reason', (wnc['disabled'], wnc['disabledReasonKey']), (True, 'app.groups.group-delete.disabled-no-count'))
+    expect(f, 'control: a count of exactly 0 can be deleted', wd(chart, 'Button', 'group-delete', out3, ID, 'group-delete-zero-on')['disabled'], False)
+    nopc = full_group(protected=True)
+    del nopc['people']
+    expect(f, 'control: the protected reason still comes first when there is no count', wd(chart, 'Button', 'group-delete', detail(chart, group=nopc)[0], ID, 'group-delete-nocount-protected')['disabledReasonKey'], 'app.groups.group-delete.disabled-protected')
     return f
 
 
@@ -692,6 +697,24 @@ def check_a_refused_delete_is_explained_from_fresh_data(chart):
     return f
 
 
+def check_give_access_per_row(chart):
+    f = []
+    g0 = group('g-new', '/projects/new', people=2, bindings=0)
+    g1 = group('g-used', '/projects/used', people=2, bindings=3)
+    out = listed(chart, items=[g0, g1])
+    w = wd(chart, 'Table', 'groups-table', out, {}, 'groups-table-give-access')
+    cells = [{c['valueKey']: c['stringValue'] for c in r} for r in w['dataSource']]
+    expect(f, 'the row action is drawn only on rows with no binding', [(c['id'], c['noBinding']) for c in cells], [('g-new', 'true'), ('g-used', 'false')])
+    ra = w['rowActions'][0]
+    expect(f, 'it is a row action that opens the give-access form for that row', (ra['actionId'], ra['visibleWhenKey'], w['actions']['openDrawer'][0]['resourceRefId'], w['actions']['openDrawer'][0]['extras']), ('give-access', 'noBinding', 'give-access-form', {'id': 'id'}))
+    expect(f, 'the form it opens is the one the group page opens', [i['name'] for i in tbi.resolved_widget(chart, 'Table', 'groups-table', out, {}, 'groups-table-ga2')['spec']['resourcesRefs']['items']], ['group-give-access'])
+    expect(f, 'for someone who can change groups it is on', {c['readOnly'] for c in cells}, {'false'})
+    ro = listed(chart, items=[g0], change=False)
+    wr = wd(chart, 'Table', 'groups-table', ro, {}, 'groups-table-give-access-ro')
+    expect(f, 'read-only: drawn, off, with its reason', ({[c for c in r if c['valueKey'] == 'readOnly'][0]['stringValue'] for r in wr['dataSource']}, wr['rowActions'][0]['disabledWhenKey'], wr['rowActions'][0]['disabledReasonKey']), ({'true'}, 'readOnly', 'app.groups.group-action.disabled-read-only'))
+    return f
+
+
 def check_presets_are_one_definition_with_settings_page(chart):
     f = []
     settings = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'settings-page')))
@@ -779,7 +802,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
 
 

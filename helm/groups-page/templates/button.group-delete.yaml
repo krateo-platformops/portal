@@ -67,14 +67,15 @@ spec:
             {{- include "groups.errorCases" . | nindent 12 }}
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ (.group.canDelete // false) | not }'
+      expression: '${ ((.group.canDelete // false) and (.group.countKnown // false)) | not }'
     - forPath: disabledReasonKey
       expression: >-
         ${ if (.group.note // "") == "protected" then "app.groups.group-delete.disabled-protected"
            elif (.group.note // "") == "settings" then "app.groups.group-delete.disabled-settings"
+           elif ((.group.canDelete // false) and ((.group.countKnown // false) | not)) then "app.groups.group-delete.disabled-no-count"
            else "app.groups.group-action.disabled-read-only" end }
     - forPath: actions.service[0].query
-      expression: '${ { people: (if ((.group.people // "") | tostring) == "" then "0" else (.group.people | tostring) end) } }'
+      expression: '${ { people: ((.group.people // "") | tostring) } }'
     - forPath: actions.service[0].confirmation
       expression: '${ .deleteConfirmation }'
   resourcesRefs:

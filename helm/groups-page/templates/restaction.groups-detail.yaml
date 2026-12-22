@@ -161,6 +161,7 @@ spec:
           accessName: accessName($g),
           canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
           canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
+          countKnown: (($g | has("people")) and (($g.people | type) == "number")),
           canDelete: (($g.can.change // false) and ($allows | index("delete")) != null),
           canCreateInside: (($g.can.change // false) and ($allows | index("createInside")) != null)
         },
