@@ -233,6 +233,8 @@ for chart, ra in LIFT_FROM.items():
         check(f'{chart}: csvJoin escapes comma and backslash, csvSplit gives the list back', jq(program), ['a\\,b,c\\\\,d', ['a,b', 'c\\', 'd']])
         program = defs + ' fx_without([["kind", "a\\\\,b,c,d"]]; "kind"; "c") | .[0][1]'
         check(f'{chart}: removing one value keeps another that holds a comma', jq(program), 'a\\,b,d')
+        program = defs + ' fx_without([["kind", "a\\\\,b,c"]]; "kind"; "a,b") | .[0][1]'
+        check(f'{chart}: removing a value that holds a comma removes that value and no other', jq(program), 'c')
         program = defs + ' ("a\\\\" | csvSplit)'
         check(f'{chart}: a lone backslash at the end is a backslash', jq(program), ['a\\'])
         program = defs + ' ("alpha,beta,,gamma" | csvSplit)'
@@ -248,8 +250,17 @@ for chart, ra in LIFT_FROM.items():
         check(f'{chart}: a percent-encoded value is written unchanged', jq(program), 'team%2Ca,b')
         program = defs + ' ("team%2Ca,b" | csvSplit)'
         check(f'{chart}: a percent-encoded value is read unchanged', jq(program), ['team%2Ca', 'b'])
-        program = defs + ' ([ ("a,b" | split(",")) ] | .[0])'
-        check(f'{chart}: CONTROL, the old split at commas breaks the value in two (the check above is sensitive)', jq(program), ['a', 'b'])
+        # CONTROL: the two definitions as they were before csvSplit (verbatim), run on the same input, must get it WRONG. Without this the checks above would
+        # only show that the new defs work, not that the old ones were broken by a comma.
+        old = ('def fx_sel($k):\n  ((.[$k] // "") | tostring | split(",") | map(select(. != "")) | unique);\n'
+               'def fx_set($params; $k; $v):\n'
+               '  if any($params[]; .[0] == $k) then [ $params[] | if .[0] == $k then [$k, $v] else . end ]\n  else $params + [[$k, $v]] end;\n'
+               'def fx_without($params; $k; $v):\n'
+               '  fx_set($params; $k; ([ $params[] | select(.[0] == $k) | .[1] | split(",")[] | select(. != "" and . != $v) ] | join(",")));\n')
+        program = old + ' ({kind: "a\\\\,b,c"} | fx_sel("kind"))'
+        check(f'{chart}: CONTROL, the old fx_sel cuts a value with a comma in two', jq(program) != ['a,b', 'c'], True)
+        program = old + ' fx_without([["kind", "a\\\\,b,c"]]; "kind"; "a,b") | .[0][1]'
+        check(f'{chart}: CONTROL, the old fx_without cannot remove a value that holds a comma', jq(program) != 'c', True)
 
     run(f'{chart}: semantics', semantics)
 
