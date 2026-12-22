@@ -627,6 +627,16 @@ def check_change_request_claim(chart):
                                                      'file': 'deploy/p-cccc000000000003.yaml'})
     expect(f, 'two writes: the claim, then the decision', [o['resourceRefId'] for o in act['ops']],
            ['create-builder-publish', 'decide-pr-open'])
+    conf = act.get('confirmation') or {}
+    expect(f, 'the submit names the repository it goes to, filled from the form at submit',
+           (conf.get('title'), conf.get('titleKey'), conf.get('titleParams'), conf.get('okLabelKey')),
+           ('Open the change request in ${repository}?', 'app.reviews.open-pr.confirm-title', {'repo': '${repository}'}, 'app.reviews.open-pr.label'))
+    expect(f, 'a verified target carries no warning', 'alert' in conf, False)
+    out_u = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
+    out_u['targetAlertState'] = 'unverified'
+    conf_u = resolve_widgets(chart, 'review-proposal', out_u, ex, 'claim unverified')['review-open-pr-form']['actions']['rest'][0].get('confirmation') or {}
+    expect(f, 'an unverified target says so in the confirmation',
+           (conf_u.get('alert') or {}).get('messageKey'), 'app.reviews.open-pr.confirm-unverified')
     values = {'repository': 'krateo-platformops/observability', 'file': 'alerts/sar.yaml'}
     body = apply_overrides(act['ops'][0]['payload'], act['ops'][0].get('payloadToOverride'), values)
     decision = apply_overrides(act['ops'][1]['payload'], act['ops'][1].get('payloadToOverride'), values)

@@ -69,6 +69,21 @@ spec:
   widgetDataTemplate:
     - forPath: initialValues
       expression: '${ { repository: (.repository // ""), file: (.file // "") } }'
+    {{/* The confirmation names the repository the request goes to, and when the proposal's target did not resolve it says so:
+         a private repository and a missing one look the same to the check, so the person looks before sending. The placeholder
+         for the repository is the form's own value, filled by the Form when the person submits (so a corrected repository is the one
+         named); it is built as "$" + "{repository}" so this expression never reads it as its own. */}}
+    - forPath: actions.rest[0].confirmation
+      expression: >-
+        ${ ("$" + "{repository}") as $r
+           | { title: ("Open the change request in " + $r + "?"), titleKey: "app.reviews.open-pr.confirm-title", titleParams: { repo: $r },
+               message: ("A branch and a pull request are requested in " + $r + ". The proposal is recorded as having a change request as soon as this is sent."),
+               messageKey: "app.reviews.open-pr.confirm-message", messageParams: { repo: $r },
+               okLabel: "Open change request", okLabelKey: "app.reviews.open-pr.label" }
+             + (if .targetAlertState == "unverified"
+                then { alert: { type: "warning", message: ($r + " could not be verified: it may be private, or it may not exist. Check it before you continue."),
+                                messageKey: "app.reviews.open-pr.confirm-unverified", messageParams: { repo: $r } } }
+                else {} end) }
     - forPath: actions.rest[0].ops[1].payload
       expression: '${ { spec: { decision: { phase: "PrOpen", claim: (.claimName // "") } } } }'
     {{/* The fixed half of the claim, from the proposal. */}}
