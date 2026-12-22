@@ -529,6 +529,14 @@ def check_unknown_and_new_reasons():
             out, al, _ = page(invitation('ada', 'Failed', reason, account=account))
             first = 'The account that was started is disabled.' if account else 'No account was created.'
             expect(f, f'{reason} {"with" if account else "without"} an account: {first[:-1]}, and the button {label}', (al['description'].startswith(first), out['fixLabel'], out['fix']), (True, label, 'replace'))
+    # a group taken off the allowed list AFTER the mail went out: Failed, the account disabled, the person's link worthless
+    late = invitation('ada', 'Failed', 'GroupNotAllowed', account=True)
+    late['status']['mailSentAt'] = '2026-12-22T09:00:12Z'
+    out, al, hd = page(late)
+    expect(f, 'GroupNotAllowed after the mail went out: the account is disabled, Change the groups, no Send again, and no steps for the person (their link is worthless)',
+           (al['description'].startswith('The account that was started is disabled.'), out['fixLabel'], out['fix'], [x['resourceRefId'] for x in al['actions'] if 'resend' in x['resourceRefId']], out['showSteps'], al['type']),
+           (True, 'Change the groups', 'replace', [], False, 'error'))
+    expect(f, 'GroupNotAllowed after the mail went out: the header does not say the mail is waiting for a first sign-in', 'sign' in (hd.get('subtitle') or '').lower(), False)
     # a reason that needs the person is not offered in phase Creating (the controller tries again by itself): it is a general alert
     out, al, _ = page(invitation('ada', 'Creating', 'UsernameTaken', message='x'))
     expect(f, 'UsernameTaken in Creating is not a replacement', (out['fix'], al['actions'], al['titleKey']), ('none', [], K + 'unknown-title'))
