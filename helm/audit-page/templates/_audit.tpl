@@ -130,14 +130,28 @@ github.com/krateo-platformops/authn/audit
      population and by the `kept` subquery. The table also holds the agent gateway's access log
      (ScopeName `request`) and test rows; neither is an audit record and neither may appear, which
      is why this is a list of names and never "everything but". A scope joins it only when its
-     writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle, access-review, authn). */}}
+     writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle, access-review; authn's only in part, below). */}}
 {{- define "audit.scopes" -}}
-'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}'
+'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}'
+{{- end }}
+
+{{/* authn's scope is NOT in the list above: it holds more than the people's sign-ins. Only these of its krateo.action values are in the
+     population: the sign-ins of people (`authn.login.oidc`, `.basic`, `.ldap`, `.oauth`) and the step-up (`authn.stepup.oidc`). Left out on
+     purpose, because they would bury the people: `authn.login.serviceaccount` (services sign in often and would read as "Sign-in"),
+     `authn.delegate` and `authn.delegate.credential`, `authn.username.check`, `token.exchange` and `grant.exchange`. One definition, used
+     by the population and by `kept`. */}}
+{{- define "audit.authn.actions" -}}
+'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'
+{{- end }}
+
+{{/* The rows of the audit population as a SQL condition: a scope of audit.scopes, or authn's records of audit.authn.actions. */}}
+{{- define "audit.scopes.where" -}}
+(ScopeName IN ({{ include "audit.scopes" . }}) OR (ScopeName = '{{ include "audit.scope.authn" . }}' AND LogAttributes['krateo.action'] IN ({{ include "audit.authn.actions" . }})))
 {{- end }}
 
 {{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
 {{- define "audit.sql.population" -}}
-{{- include "audit.enc" (printf "ScopeName IN (%s) AND Timestamp > now() - INTERVAL " (include "audit.scopes" .)) -}}
+{{- include "audit.enc" (printf "%s AND Timestamp > now() - INTERVAL " (include "audit.scopes.where" .)) -}}
 {{- end }}
 
 {{/* A preview (dry run): the key the shared audit library writes from v0.4.0, or the krateo.action
@@ -150,7 +164,7 @@ github.com/krateo-platformops/authn/audit
      inner set is the audit trail's own trace ids for those 7 days, so the lookup is bounded by the
      trail, not by every trace. TraceId is a LogRecord field, not an attribute. */}}
 {{- define "audit.sql.kept" -}}
-(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes" . }}) AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))
+(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE {{ include "audit.scopes.where" . }} AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))
 {{- end }}
 
 {{/* A record this page cannot fully read: no user.name, no namespace, no target (a resource, a

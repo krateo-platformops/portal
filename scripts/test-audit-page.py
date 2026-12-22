@@ -494,9 +494,11 @@ def sql_of(path):
 
 
 # The SQL this page sends, written out independently of the chart's defines.
-POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
+POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') OR "
+       "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
+       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc')))")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 def oref(attr, legacy):
     """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
@@ -897,21 +899,35 @@ AR_ROWS = [
 AUTHN = 'github.com/krateo-platformops/authn/audit'
 
 
-def authn_rec(ago_ms, action, outcome, user='j.doe', ns='krateo-system', denial='', code=0):
-    extra = {'krateo.audit.outcome': outcome, 'k8s.resource.name': f'{user}-clientconfig' if ns else ''}
+def authn_rec(ago_ms, action, outcome, user='alice', ns='krateo-system', denial='', code=0, name=None):
+    """As authn 0.79.0 writes it: the object is the credential Secret (`<user>-clientconfig`, `-stepup` for a step-up), the
+    method PUT on a write, no status on a refusal, `outcome` and `krateo.audit.outcome` both."""
+    name = name if name is not None else (f'{user}-clientconfig' + ('-stepup' if action == 'authn.stepup.oidc' else '') if ns else '')
+    extra = {'krateo.audit.outcome': outcome, 'krateo.audit.object_ref.name': name, 'krateo.audit.object_ref.resource': 'secrets' if ns else '',
+             'krateo.audit.object_ref.kind': 'Secret' if ns else '', 'krateo.request.uri': '/oidc/login?name=keycloak', 'session.id': 's-1'}
     if denial:
         extra['krateo.audit.denial_reason'] = denial
-    return rec(ago_ms, ns, user, 'POST' if outcome == 'success' else '', 'secrets' if ns else '', f'{user}-clientconfig' if ns else '', outcome, code,
+    extra = {k: v for k, v in extra.items() if v != ''}
+    return rec(ago_ms, ns, user, 'PUT' if outcome in ('success', 'failure') else '', 'secrets' if ns else '', name, outcome, code,
                kind='Secret' if ns else '', action=action, scope=AUTHN, extra=extra)
 
 
+# The people's records, and the services' and other records the page must keep out (planted controls).
 AUTHN_ROWS = [
-    authn_rec(30 * 60 * 1000, 'authn.login.oidc', 'success', code=201),
-    authn_rec(29 * 60 * 1000, 'authn.login.basic', 'denied', user='k.lee', denial='name_reserved'),
+    authn_rec(30 * 60 * 1000, 'authn.login.oidc', 'success', code=200),
+    authn_rec(29 * 60 * 1000, 'authn.login.basic', 'denied', user='kim', denial='group_not_allowed'),
     authn_rec(28 * 60 * 1000, 'authn.stepup.oidc', 'success', code=200),
     authn_rec(27 * 60 * 1000, 'authn.stepup.oidc', 'denied', denial='stale_authentication'),
-    authn_rec(26 * 60 * 1000, 'authn.delegate', 'success', code=201),
+    authn_rec(26 * 60 * 1000, 'authn.login.ldap', 'failure', user='lee', code=500),
     authn_rec(25 * 60 * 1000, 'authn.login.ldap', 'denied', user='', ns='', denial='name_missing'),
+]
+AUTHN_KEPT_OUT = [
+    authn_rec(24 * 60 * 1000, 'authn.login.serviceaccount', 'success', user='system:serviceaccount:team-a:ci', code=200),
+    authn_rec(23 * 60 * 1000, 'authn.delegate', 'success', code=200),
+    authn_rec(22 * 60 * 1000, 'authn.delegate.credential', 'success', code=200),
+    authn_rec(21 * 60 * 1000, 'authn.username.check', 'success', code=200),
+    authn_rec(20 * 60 * 1000, 'token.exchange', 'success', code=200),
+    authn_rec(19 * 60 * 1000, 'grant.exchange', 'success', code=200),
 ]
 
 
@@ -921,10 +937,12 @@ def check_authn_scope(c):
     (no namespace) is expected, not unread; and only a cluster-wide reader sees any of it: the Secret is in the platform's
     namespace, so a tenant gets no sign-in record."""
     p = []
-    ch = FakeClickHouse(rows=AUDIT + AUTHN_ROWS)
+    ch = FakeClickHouse(rows=AUDIT + AUTHN_ROWS + AUTHN_KEPT_OUT)
     _, out, _ = records(c, {}, ADMIN, ch)
     got = [r for r in out['rows'] if r['scope'] == AUTHN]
-    expect(p, 'admin sees the six authn records', len(got), 6)
+    expect(p, 'a service sign-in, a delegation, a username check and the exchanges are not on the page',
+           sorted(r['action'] for r in got if r['action'] not in ('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.stepup.oidc')), [])
+    expect(p, 'admin sees the six records of people', len(got), 6)
     # name_missing is a request with no username: it names no Secret (no namespace, which authn may omit) and has no user.name either,
     # which the page counts as a record it cannot fully read, as it does on any scope but rest-dynamic-controller's.
     expect(p, 'five conform; the one with no username does not', sorted(r['conforming'] for r in got), [False] + [True] * 5)
@@ -934,11 +952,11 @@ def check_authn_scope(c):
     seen = [(cells(r)['rawAction']['stringValue'], cells(r)['action']['stringValue']) for r in rows if cells(r)['rawAction']['stringValue'].startswith('authn.')]
     expect(p, 'Action: Sign-in and Step-up, the delegation as written',
            sorted(seen), sorted([('authn.login.oidc', 'Sign-in'), ('authn.login.basic', 'Sign-in'), ('authn.login.ldap', 'Sign-in'),
-                                 ('authn.stepup.oidc', 'Step-up'), ('authn.stepup.oidc', 'Step-up'), ('authn.delegate', 'authn.delegate')]))
-    expect(p, 'a refused sign-in is a denied outcome', sorted({r['outcome'] for r in got}), ['denied', 'success'])
+                                 ('authn.stepup.oidc', 'Step-up'), ('authn.stepup.oidc', 'Step-up'), ('authn.login.ldap', 'Sign-in')]))
+    expect(p, 'success, a refusal and a failure each read as their own outcome', sorted({r['outcome'] for r in got}), ['denied', 'failure', 'success'])
     # The search finds the word on screen and the raw name.
-    sch = FakeClickHouse(rows=AUDIT + AUTHN_ROWS)
-    for q, n in (('authn.login.oidc', 1), ('authn.login', 3), ('sign-in', 3), ('SIGN-IN', 3), ('step-up', 2), ('authn.stepup', 2), ('authn.delegate', 1)):
+    sch = FakeClickHouse(rows=AUDIT + AUTHN_ROWS + AUTHN_KEPT_OUT)
+    for q, n in (('authn.login.oidc', 1), ('authn.login', 4), ('sign-in', 4), ('SIGN-IN', 4), ('step-up', 2), ('authn.stepup', 2), ('authn.delegate', 0), ('serviceaccount', 0)):
         _, o, _ = records_all(c, {'q': q}, ADMIN, sch)
         expect(p, f'?q={q}: authn rows by what they show or what was written', sum(r['scope'] == AUTHN for r in o['rows']), n)
     # The drawer names the word and the raw action; an ordinary row shows no raw name.
@@ -960,14 +978,14 @@ def check_authn_scope(c):
     # Who sees it: the Secret is in the platform's namespace, so a tenant gets no sign-in record, whatever namespaces they read.
     team_b_only = Caller('b.only', [('list', 'audit.krateo.io', 'auditrecords', 'team-b')])
     for who in (TEAM_A, TEAM_AB, team_b_only):
-        _, o, _ = records(c, {}, who, FakeClickHouse(rows=AUDIT + AUTHN_ROWS))
+        _, o, _ = records(c, {}, who, FakeClickHouse(rows=AUDIT + AUTHN_ROWS + AUTHN_KEPT_OUT))
         expect(p, f'{who.name}: no sign-in record', [r for r in o['rows'] if r['scope'] == AUTHN], [])
-        _, o, _ = records_all(c, {'q': 'sign-in'}, who, FakeClickHouse(rows=AUDIT + AUTHN_ROWS))
+        _, o, _ = records_all(c, {'q': 'sign-in'}, who, FakeClickHouse(rows=AUDIT + AUTHN_ROWS + AUTHN_KEPT_OUT))
         expect(p, f'{who.name}: and none by search', [r for r in o['rows'] if r['scope'] == AUTHN], [])
     # CONTROL: the chart before this change leaves every authn record out, which is what the fixture would show if it were broken.
     old = os.environ.get('AUDIT_OLD_CHART')
     if old:
-        _, o, _ = records(render(chart=old), {}, ADMIN, FakeClickHouse(rows=AUDIT + AUTHN_ROWS))
+        _, o, _ = records(render(chart=old), {}, ADMIN, FakeClickHouse(rows=AUDIT + AUTHN_ROWS + AUTHN_KEPT_OUT))
         expect(p, 'control: the old chart shows no authn record', [r for r in o['rows'] if r['scope'] == AUTHN], [])
     return p
 
