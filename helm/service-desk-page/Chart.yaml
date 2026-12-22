@@ -32,7 +32,9 @@ annotations:
   # It answers from RBAC ONLY: it can say no where the cluster would say yes (an authorizer other than RBAC, a rule written `*/subresource`), never the other way.
   # The `access` field of a RESTAction stage is in the snowplow-crd component from the version that goes with snowplow 1.12.92 (the pin `snowplow-crd`, chart snowplow-crds,
   # versioned in lockstep with snowplow). Applied before that CRD, the field is silently PRUNED and the stage never gets an answer: the Reply button stays drawn for everyone.
-  krateo.io/requires-zendesk-kog: ">= 0.5.0"
+  # The kinds are the same in 0.5.0. 0.5.1 is the first release that declares which oasgen-provider it needs (the version its end-to-end
+  # suite ran all four kinds on), so an install, and this repo's server dry run, can tell. Nothing else changes for this page.
+  krateo.io/requires-zendesk-kog: ">= 0.5.1"
   krateo.io/requires-zendesk-kog-reason: "the request page reads a request's thread from ZendeskRequestConversation, its times from ZendeskRequestHistory, and writes a reply as a ZendeskRequestReply, linked to the request by spec.request_id (the Zendesk number, ZendeskRequest status.id): three zendesk.ogen.krateo.io/v1alpha1 kinds that zendesk-kog first serves in 0.5.0 (each is off until its restDefinitions entry is enabled); below it none exists, the thread cannot be read and the page can only say replies aren't available"
   krateo.io/requires-snowplow: ">= 1.12.92"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
