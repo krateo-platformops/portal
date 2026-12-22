@@ -531,6 +531,7 @@ metadata:
     "krateo.io/nav-label-key": "app.access-requests.header.title"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
+    "krateo.io/scope-ignored": "true"
     
     "krateo.io/nav-badge-ref": "krateo-access-requests/access-requests-badge"
     "krateo.io/filter-keys": "pq,status"
