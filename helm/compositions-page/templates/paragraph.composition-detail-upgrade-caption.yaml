@@ -1,0 +1,22 @@
+{{/* Under the approval (canvas CompositionDetailReady): what the button writes and where the latest version comes from. Shown with the button only: a Manual policy not yet approved, on a definition that is ready. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-caption
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Sets krateo.io/upgrade-to-version: {target} on the blueprint. The latest version comes from the blueprint page.
+    textKey: app.compositions.upgrade.caption
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
+  resourcesRefs:
+    items: []
