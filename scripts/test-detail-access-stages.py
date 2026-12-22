@@ -29,7 +29,7 @@ OLD_REF = os.environ.get('OLD_REF', 'origin/main')
 NS = 'krateo-system'
 # chart, RESTAction, the stages, the group/resource each asks, the projection of the permission flags
 PAGES = [
-    ('portal-agents', 'agent-detail', {'mayPatch': 'patch', 'mayDelete': 'delete', 'mayCreate': 'create'}, 'kagent.dev', 'agents', '.can'),
+    ('portal-agents', 'agent-detail', {'mayPatch': 'patch', 'mayDelete': 'delete', 'mayCreate': 'create'}, 'kagent.dev', 'agents', '(.can | del(.declarative))'),
     ('clusters-page', 'cluster-detail', {'mayPatch': 'patch', 'mayDelete': 'delete'}, 'core.krateo.io', 'kubernetestargets', '.may'),
 ]
 fails = []
