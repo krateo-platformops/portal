@@ -21,12 +21,18 @@ spec:
     - resourceRefId: obs-components-by-state-card
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if ((.byState // []) | length) > 0 then [ { resourceRefId: "obs-components-by-state-card" } ] else [] end) + (if ((.readiness // []) | length) > 0 then [ { resourceRefId: "obs-components-readiness-card" } ] else [] end) }'
+    expression: '${ (if ((.byState // []) | length) > 0 then [ { resourceRefId: "obs-components-by-state-card" } ] else [] end) + (if ((.readiness // []) | length) > 0 then [ { resourceRefId: "obs-components-readiness-card" } ] else [] end) + (if (.pinsRead == true and ([ (.rows // [])[] | select((.tier // "") != "" or (.feature // "") != "") ] | length) > 0) then [ { resourceRefId: "obs-components-pins-card" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: obs-components-by-state-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-components-by-state-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-components-pins-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-components-pins-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
