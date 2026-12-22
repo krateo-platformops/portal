@@ -694,9 +694,9 @@ def check_components(c):
     withpins = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': DEPS, 'cd': {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}, 'installer': claim})[2]
     expect(f, 'the table carries no pin cell', {x['valueKey'] for r in wd(c, 'Table', 'obs-components', withpins)['dataSource'] for x in r} & {'tier', 'feature', 'tuned'}, set())
     pins = wd(c, 'Listy', 'obs-components-pins', withpins)['dataSource']
-    expect(f, 'the pins card lists the declared version first, then tier and feature from the pin, and says Custom values only where the Installer holds some; a component with no pin is not in it',
-           {p['name']: (p['pin'], p['custom'], p['customKey']) for p in pins},
-           {'snowplow': ('1.12.74 · core · portal', '', ''), 'frontend': ('1.8.0 · core · portal', 'Custom values', 'app.observability.columns.custom-values'), 'core-provider': ('0.43.2 · core · platform', '', '')})
+    expect(f, 'the pins card lists the name with its declared version, then tier and feature from the pin, and says Custom values only where the Installer holds some; a component with no pin is not in it',
+           {p['name']: (p['title'], p['pin'], p['custom'], p['customKey']) for p in pins},
+           {'snowplow': ('snowplow · 1.12.74', 'core · portal', '', ''), 'frontend': ('frontend · 1.8.0', 'core · portal', 'Custom values', 'app.observability.columns.custom-values'), 'core-provider': ('core-provider · 0.43.2', 'core · platform', '', '')})
     nopin_side = items(c, 'Flex', 'obs-components-side', comps(c, {}))
     expect(f, 'no pins read: no pins card', 'obs-components-pins-card' in nopin_side, False)
     # "Declared by the Installer": the drift sentence says how many Deployments run another version than declared, only when the pins were read.
@@ -964,8 +964,8 @@ def check_version_verdicts(c, on):
     claim = {'spec': {'components': [{'name': 'a', 'version': '2.0.0', 'tier': 'core', 'feature': 'portal'}, {'name': 'b', 'tier': 'extra', 'feature': 'observability'}]}}
     cd = {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}
     o2 = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': {'items': [dep('a', 1, 1), dep('b', 1, 1)]}, 'cd': cd, 'installer': claim})[2]
-    expect(f, 'the pins card: the declared version first; none declared, only the rest', {p['name']: p['pin'] for p in wd(c, 'Listy', 'obs-components-pins', o2)['dataSource']},
-           {'a': '2.0.0 · core · portal', 'b': 'extra · observability'})
+    expect(f, 'the pins card: the name with its declared version; none declared, the name alone', {p['name']: (p['title'], p['pin']) for p in wd(c, 'Listy', 'obs-components-pins', o2)['dataSource']},
+           {'a': ('a · 2.0.0', 'core · portal'), 'b': ('b', 'extra · observability')})
     return f
 
 
