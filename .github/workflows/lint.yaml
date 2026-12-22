@@ -2108,6 +2108,8 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
+          # A person without rights is told they may not read an alert or incident, not that it is gone; a missing answer says neither.
+          python3 scripts/test-alert-incident-presence.py
           # The alert page links to the composition it is about, by the incident page's rule, only for a caller who may read it.
           python3 scripts/test-alert-composition-link.py
           python3 scripts/test-alerts-empty-state.py

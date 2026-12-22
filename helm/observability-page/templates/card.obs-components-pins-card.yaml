@@ -1,0 +1,30 @@
+{{/* "Pinned by the Installer": each component's tier, the feature that installs it and whether it has custom values, a card of its own
+     (it was three columns of the components table). Drawn only when the pins were read and some component carries one. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-components-pins-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    title: Declared versions
+    titleKey: app.observability.pins.label
+    tooltip: "What each component’s pin carries besides the version: its tier, the feature that installs it, and whether it has custom values. Versions change by release: edit the installer chart’s component pins and upgrade."
+    tooltipKey: app.observability.pins.what
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    items:
+    - resourceRefId: obs-components-pins
+  resourcesRefs:
+    items:
+    - id: obs-components-pins
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-components-pins
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

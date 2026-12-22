@@ -113,6 +113,22 @@ spec:
       # leading "v". A component with no pin, or an image with no tag, has no verdict ("unknown", never "in sync"): the
       # Drift pill says "Drift" only when both are known and differ, which is a migration that stalled or a rollout under way.
       def bare: (. // "") | tostring | sub("^v"; "");
+      # Two versions compared as versions, part by part (1.10.0 is newer than 1.9.0, which a text comparison gets wrong). A tag that is not a
+      # version (latest, a digest, a branch name) has no order: vcmp answers null, and the row is "unknown", never "older". Build metadata (+x)
+      # is ignored; a pre-release (1.8.0-rc.1) is older than its release, and its dot-separated parts compare as in semver 2.0 (numbers as numbers,
+      # a number before a word, a shorter list before a longer one that starts the same).
+      def vparse: bare | sub("\\+.*$"; "") | (index("-") as $i | if $i == null then [., ""] else [.[0:$i], .[$i+1:]] end) as $p
+        | if ($p[0] | test("^[0-9]+(\\.[0-9]+){0,2}$")) then { core: ($p[0] | split(".") | map(tonumber) | . + [0, 0, 0] | .[0:3]), pre: ($p[1] | if . == "" then [] else split(".") end) } else null end;
+      def preid: if test("^[0-9]+$") then [0, tonumber, ""] else [1, 0, .] end;
+      def vcmp($a; $b): ($a | vparse) as $x | ($b | vparse) as $y
+        | if $x == null or $y == null then null
+          elif $x.core != $y.core then (if $x.core < $y.core then -1 else 1 end)
+          elif $x.pre == $y.pre then 0
+          elif ($x.pre | length) == 0 then 1
+          elif ($y.pre | length) == 0 then -1
+          else (([ $x.pre, $y.pre ] | transpose | map(select(.[0] != null and .[1] != null)) | map(select(.[0] != .[1])) | .[0]) as $d
+                | if $d != null then (if ($d[0] | preid) < ($d[1] | preid) then -1 else 1 end)
+                  elif ($x.pre | length) < ($y.pre | length) then -1 else 1 end) end;
       ((.installer // {} | if type == "object" then . else {} end) | (.spec.components // []) | if type == "array" then . else [] end
        | map(select(type == "object") | { key: ((.name // "") | tostring), value: ((.version // "") | bare) }) | from_entries) as $pins
       | ((.installer // {} | if type == "object" then . else {} end) | (.spec.components // []) | if type == "array" then . else [] end
@@ -125,12 +141,13 @@ spec:
       | ([ $sorted[] | .name as $n | (.image | if contains(":") and (contains("@") | not) then (split(":") | last | bare) else "" end) as $run
            | ($pins[$n] // "") as $decl
            | { name: $n, ready: ((.ready | tostring) + "/" + (.want | tostring)), declared: $decl, running: $run,
-               drift: (if $decl == "" or $run == "" then "unknown" elif $decl == $run then "sync" else "drift" end),
+               drift: (if $decl == "" or $run == "" then "unknown" elif $decl == $run then "sync" else (vcmp($run; $decl) as $c | if $c == null then "unknown" elif $c == 0 then "sync" elif $c < 0 then "older" else "newer" end) end),
                tier: (($pinMeta[$n] // {}).tier // ""), feature: (($pinMeta[$n] // {}).feature // ""),
                tuned: (if ($pinMeta | has($n)) | not then "" elif ($pinValues | has($n)) then "yes" else "no" end),
                route: ("/observability/components/" + $n),
                patch: (if ($mayPatch | index($n)) != null then "allowed" elif ($deniedPatch | index($n)) != null then "denied" else "unknown" end) } ]) as $rows
-      | ($rows | map(select(.drift == "drift")) | length) as $driftN
+      | ($rows | map(select(.drift == "older")) | length) as $driftN
+      | ($rows | map(select(.drift == "newer")) | length) as $newerN
       | ((($all | map(select(.state == "notready")) | sort_by(.name) | .[0].name) // "") as $firstBad
          | { title: "Components ready", titleKey: "app.observability.health.components-title" }
            + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true,
@@ -145,6 +162,7 @@ spec:
         health: $health,
         rows: $rows,
         driftCount: $driftN,
+        newerCount: $newerN,
         pinsRead: $pinsRead,
         failed: $failed,
         readError: $err,
@@ -173,9 +191,9 @@ spec:
                      stateLabel, image: (if .image == "" then "—" else .image end),
                      footer: ((.ready | tostring) + "/" + (.want | tostring) + " ready"), footerKey: "app.observability.components-card.replicas", footerParams: { ready: .ready, want: .want },
                      foot: ((.ready | tostring) + "/" + (.want | tostring) + " ready"),
-                     description: (if .why != "" then .why elif $r.drift == "drift" then "Declared " + $r.declared + ", running " + $r.running + ": a rollout is stalled or under way." elif .state == "ready" then "Every wanted replica is ready." elif .state == "scaled" then "No replica is wanted." else "Waiting for replicas." end),
-                     descriptionKey: (if .why != "" then null elif $r.drift == "drift" then "app.observability.components-card.drift" elif .state == "ready" then "app.observability.components-card.ready" elif .state == "scaled" then "app.observability.components-card.scaled" else "app.observability.components-card.waiting" end),
-                     descriptionParams: (if $r.drift == "drift" and .why == "" then { declared: $r.declared, running: $r.running } else null end) } ],
+                     description: (if .why != "" then .why elif $r.drift == "older" then "Declared " + $r.declared + ", running " + $r.running + ": a rollout is stalled or under way." elif .state == "ready" then "Every wanted replica is ready." elif .state == "scaled" then "No replica is wanted." else "Waiting for replicas." end),
+                     descriptionKey: (if .why != "" then null elif $r.drift == "older" then "app.observability.components-card.drift" elif .state == "ready" then "app.observability.components-card.ready" elif .state == "scaled" then "app.observability.components-card.scaled" else "app.observability.components-card.waiting" end),
+                     descriptionParams: (if $r.drift == "older" and .why == "" then { declared: $r.declared, running: $r.running } else null end) } ],
         byState: (if $failed then [] else [ { state: "Not ready", count: $tot.notready }, { state: "Ready", count: $tot.ready }, { state: "Scaled to zero", count: $tot.scaled } ] | map(select(.count > 0)) end),
         readiness: (if $failed then [] else [ $base[] | select(.want > 0) ] | sort_by(-(.want - .ready), -.want, .name) | .[0:8]
                     | map({ name, count: ((.ready | tostring) + "/" + (.want | tostring)), percent: ([.ready * 100 / .want | floor, 100] | min),

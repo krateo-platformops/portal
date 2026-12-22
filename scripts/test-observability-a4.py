@@ -203,6 +203,8 @@ def check_page(c, on):
     rng = c.get('Segmented', 'obs-range')['spec']
     expect(f, 'the range is a Segmented on ?range=', (rng['widgetData']['queryParam'], rng['widgetData']['defaultValue']), ('range', '24h'))
     expect(f, 'the range offers 1h, 6h, 24h, 7d', [o['value'] for o in rng['widgetData']['options']], ['1h', '6h', '24h', '7d'])
+    expect(f, 'the range is disabled, with its reason, on Components alone: nothing there is read over a window',
+           (rng['widgetData']['disabledOnTabs'], rng['widgetData']['disabledOnTabsReasonKey']), (['components'], 'app.observability.range.not-components'))
     expect(f, 'the range is keyed on the search, the view, the state and the scope',
            [k in rng['keyExtras'] for k in ('q', 'view', 'status', 'projects')], [True] * 4)
     return f
@@ -681,21 +683,25 @@ def check_components(c):
     nm = wd(c, 'Paragraph', 'obs-components-empty', comps(c, {'q': 'zzz'}))
     expect(f, 'nothing matches: the same line as a catalog key with its search', (nm['textKey'], nm['textParams']['q']), ('app.observability.components-empty.no-match', 'zzz'))
     expect(f, 'the side', items(c, 'Flex', 'obs-components-side', out), ['obs-components-by-state-card', 'obs-components-readiness-card'])
-    # One table: the pins' tier, feature and custom values are columns of the runtime table, not a second table; the sentence about changing
-    # versions is the card title's tooltip; a pins read that failed is said once.
+    # One table of the runtime (Declared, Running, Drift); the pins' tier, feature and custom values are a card of their own, not columns (ruling R13);
+    # the sentence about changing versions is the card title's tooltip; a pins read that failed is said once.
     ot = c.get('Table', 'obs-components')['spec']['widgetData']
-    expect(f, 'one table: runtime and pin columns', [x['valueKey'] for x in ot['columns']], ['name', 'ready', 'declared', 'running', 'drift', 'tier', 'feature', 'tuned'])
+    expect(f, 'one table: the runtime columns, no pin columns', [x['valueKey'] for x in ot['columns']], ['name', 'ready', 'declared', 'running', 'drift'])
     expect(f, 'no second pins table', [n for n in ('platform-pins', 'obs-sec-pins-label', 'obs-sec-pins-desc') if any(d['metadata']['name'] == n for d in c.docs)], [])
     expect(f, 'the card title explains how versions change', c.get('Card', 'obs-components-list-card')['spec']['widgetData']['tooltipKey'], 'app.observability.pins.how-to-change')
     claim = {'spec': {'components': [{'name': 'snowplow', 'version': '1.12.74', 'tier': 'core', 'feature': 'portal'}, {'name': 'frontend', 'version': '1.8.0', 'tier': 'core', 'feature': 'portal'},
                                      {'name': 'core-provider', 'version': '0.43.2', 'tier': 'core', 'feature': 'platform'}], 'componentValues': {'frontend': {'a': 1}}}}
     withpins = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': DEPS, 'cd': {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}, 'installer': claim})[2]
-    cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in wd(c, 'Table', 'obs-components', withpins)['dataSource']}
-    expect(f, 'tier, feature and custom values from the pin; a dash without one', {n: (v['tier']['stringValue'], v['feature']['stringValue'], v['tuned']['stringValue']) for n, v in cells.items()},
-           {'snowplow': ('core', 'portal', 'no'), 'frontend': ('core', 'portal', 'yes'), 'core-provider': ('core', 'platform', 'no'), 'old-thing': ('—', '—', '—')})
+    expect(f, 'the table carries no pin cell', {x['valueKey'] for r in wd(c, 'Table', 'obs-components', withpins)['dataSource'] for x in r} & {'tier', 'feature', 'tuned'}, set())
+    pins = wd(c, 'Listy', 'obs-components-pins', withpins)['dataSource']
+    expect(f, 'the pins card lists the name with its declared version, then tier and feature from the pin, and says Custom values only where the Installer holds some; a component with no pin is not in it',
+           {p['name']: (p['title'], p['pin'], p['custom'], p['customKey']) for p in pins},
+           {'snowplow': ('snowplow · 1.12.74', 'core · portal', '', ''), 'frontend': ('frontend · 1.8.0', 'core · portal', 'Custom values', 'app.observability.columns.custom-values'), 'core-provider': ('core-provider · 0.43.2', 'core · platform', '', '')})
+    nopin_side = items(c, 'Flex', 'obs-components-side', comps(c, {}))
+    expect(f, 'no pins read: no pins card', 'obs-components-pins-card' in nopin_side, False)
     # "Declared by the Installer": the drift sentence says how many Deployments run another version than declared, only when the pins were read.
-    expect(f, 'pins read: the side also holds "Declared by the Installer"', items(c, 'Flex', 'obs-components-side', withpins),
-           ['obs-components-by-state-card', 'obs-components-readiness-card', 'obs-components-declared-card'])
+    expect(f, 'pins read: the side also holds "Declared by the Installer" and the pins card', items(c, 'Flex', 'obs-components-side', withpins),
+           ['obs-components-by-state-card', 'obs-components-readiness-card', 'obs-components-declared-card', 'obs-components-pins-card'])
     dp = wd(c, 'Paragraph', 'obs-components-drift', withpins)
     expect(f, 'the drift sentence: the count of the Drift column, as one catalog message with its numbers',
            (dp['textKey'], dp['textParams']), ('app.observability.declared.drift', {'drift': withpins['driftCount'], 'total': withpins['total']}))
@@ -705,6 +711,7 @@ def check_components(c):
            [('open-component', True), ('restart-component', False)])
     nopins = comps(c, {})  # no Installer claim read
     expect(f, 'pins not read: said once, and the columns dash', (nopins['pinsRead'], [x['tier'] for x in nopins['rows']]), (False, [''] * len(nopins['rows'])))
+    expect(f, 'the unread sentence names what it leaves out, by its own key', wd(c, 'Paragraph', 'obs-pins-unread', nopins)['textKey'], 'app.observability.pins.unread-card')
     card = wd(c, 'Card', 'obs-components-list-card', dict(nopins, view='table'))
     expect(f, 'the unread note is one widget under the table', [x['resourceRefId'] for x in card['items'] if 'unread' in x['resourceRefId']], ['obs-pins-unread'])
     # Degraded and Drift are two slices of one family: two tones, so they can be told apart; the legend lists only what has a slice.
@@ -911,6 +918,57 @@ def check_view_switches(c):
     return f
 
 
+def check_version_verdicts(c, on):
+    """Declared against running, compared AS VERSIONS: older, newer, in sync or unknown (a tag that is not a version has no order, so it is never
+    "older"). Only the older ones are counted in "N of M run an older version than declared" and only they get the stalled-rollout sentence; a newer
+    one is a Drift tag with the plain readiness sentence, and with only newer ones the Declared card says the neutral how-to-change sentence."""
+    f = []
+
+    def run(pairs):
+        names = [f'c{i}' for i in range(len(pairs))]
+        claim = {'spec': {'components': [{'name': n, 'version': d, 'tier': 'core', 'feature': 'portal'} for n, (d, _) in zip(names, pairs)]}}
+        deps = {'items': [dep(n, 1, 1, f'ghcr.io/x/{n}:{r}' if not r.startswith('sha256:') else f'ghcr.io/x/{n}@{r}') for n, (_, r) in zip(names, pairs)]}
+        cd = {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}
+        out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'cd': cd, 'installer': claim})[2]
+        return out, {r['name']: r['drift'] for r in out['rows']}
+    cases = [('0.22.0', '0.22.3', 'newer'), ('0.22.3', '0.22.0', 'older'), ('1.8.0', '1.8.0', 'sync'), ('v1.8.0', '1.8.0', 'sync'),
+             ('1.9.0', '1.10.0', 'newer'), ('1.10.0', '1.9.0', 'older'),       # the trap of comparing as text: "1.10.0" < "1.9.0" there
+             ('1.8.0', '1.8.0-rc.1', 'older'), ('1.8.0-rc.1', '1.8.0', 'newer'), ('1.8.0-rc.2', '1.8.0-rc.10', 'newer'), ('1.8.0-alpha', '1.8.0-1', 'older'), ('1.8.0-1', '1.8.0-alpha', 'newer'),   # a number sorts before a word
+             ('1.8.0', '1.8.0+build5', 'sync'), ('1.8', '1.8.0', 'sync'),
+             ('1.8.0', 'latest', 'unknown'), ('latest', '1.8.0', 'unknown'), ('1.8.0', 'sha256:abc', 'unknown'), ('1.8.0', 'main', 'unknown'), ('latest', 'latest', 'sync')]
+    out, got = run([(d, r) for d, r, _ in cases])
+    for i, (d, r, want) in enumerate(cases):
+        expect(f, f'declared {d!r}, running {r!r}', out['rows'][[x['name'] for x in out['rows']].index(f'c{i}')]['drift'], want if not r.startswith('sha256:') else 'unknown')
+    # the counts and the sentences
+    older_n = sum(1 for _, _, w in cases if w == 'older')
+    expect(f, 'the drift count is the older ones only', (out['driftCount'], out['newerCount']), (older_n, sum(1 for _, _, w in cases if w == 'newer')))
+    o = wd(c, 'Paragraph', 'obs-components-drift', out)
+    expect(f, 'with older ones: the drift sentence with their number', (o['textKey'], o['textParams']['drift']), ('app.observability.declared.drift', older_n))
+    only_newer, _ = run([('1.8.0', '1.8.1'), ('0.1.0', '0.1.0')])
+    o = wd(c, 'Paragraph', 'obs-components-drift', only_newer)
+    expect(f, 'only newer ones: neither "older" nor "every component runs the declared version", the neutral sentence', o['textKey'], 'app.observability.pins.how-to-change')
+    same, _ = run([('1.8.0', '1.8.0')])
+    expect(f, 'all equal: every component runs the declared version', wd(c, 'Paragraph', 'obs-components-drift', same)['textKey'], 'app.observability.declared.in-sync')
+    unk, _ = run([('1.8.0', 'latest')])
+    expect(f, 'unknown is not older: no drift sentence', (unk['driftCount'], wd(c, 'Paragraph', 'obs-components-drift', unk)['textKey']), (0, 'app.observability.declared.in-sync'))
+    # the cards: the stalled-rollout sentence only for older
+    two, _ = run([('0.22.0', '0.22.3'), ('0.22.3', '0.22.0')])
+    cards = {x['name']: x for x in two['cards']}
+    expect(f, 'older: the rollout sentence; newer: the readiness one', (cards['c1']['descriptionKey'], cards['c0']['descriptionKey']),
+           ('app.observability.components-card.drift', 'app.observability.components-card.ready'))
+    # the Drift column: older and newer are both the orange Drift tag
+    tbl = wd(c, 'Table', 'obs-components', two)
+    cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
+    expect(f, 'older and newer: the orange Drift tag', (cells['c0']['drift']['color'], cells['c1']['drift']['color'], cells['c0']['drift']['stringValue']), ('orange', 'orange', 'Drift'))
+    # a row with no declared version shows only the rest, one with it shows it first
+    claim = {'spec': {'components': [{'name': 'a', 'version': '2.0.0', 'tier': 'core', 'feature': 'portal'}, {'name': 'b', 'tier': 'extra', 'feature': 'observability'}]}}
+    cd = {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}
+    o2 = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': {'items': [dep('a', 1, 1), dep('b', 1, 1)]}, 'cd': cd, 'installer': claim})[2]
+    expect(f, 'the pins card: the name with its declared version; none declared, the name alone', {p['name']: (p['title'], p['pin']) for p in wd(c, 'Listy', 'obs-components-pins', o2)['dataSource']},
+           {'a': ('a · 2.0.0', 'core · portal'), 'b': ('b', 'extra · observability')})
+    return f
+
+
 def check_health_strip_and_drift(c, on):
     """The health strip's four tiles read `health` from the RESTActions the page already calls, and the Components list shows
     Declared vs Running with a Drift verdict (pin matched by name; no pin or no tag is unknown, never in sync)."""
@@ -923,9 +981,9 @@ def check_health_strip_and_drift(c, on):
     # the claim is found through its CompositionDefinition (the served version changes with every installer release): `cd` names it, `installer` is read there
     cd = {'status': {'apiVersion': 'composition.krateo.io/v1-2-3', 'resource': 'installers'}}
     out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': deps, 'cd': cd, 'installer': pins})[2]
-    expect(f, 'drift verdicts: in sync (v stripped), drift, no tag (digest), no pin',
+    expect(f, 'drift verdicts: in sync (v stripped), running newer than declared, no tag (digest), no pin',
            {r['name']: (r['declared'], r['running'], r['drift']) for r in out['rows']},
-           {'frontend': ('1.8.0', '1.8.1', 'drift'), 'snowplow': ('1.12.74', '1.12.74', 'sync'),
+           {'frontend': ('1.8.0', '1.8.1', 'newer'), 'snowplow': ('1.12.74', '1.12.74', 'sync'),
             'core-provider': ('0.43.2', '', 'unknown'), 'chart-inspector': ('', '0.6.0', 'unknown')})
     h = out['health']
     expect(f, 'components tile: ready of the running, red when one is not', (h['value'], h['detail'], h['color'], h['highlight'], h['route']),
@@ -933,7 +991,7 @@ def check_health_strip_and_drift(c, on):
     tbl = wd(c, 'Table', 'obs-components', out)
     expect(f, 'the table has Declared, Running and Drift columns', [col['valueKey'] for col in tbl['columns']][:5], ['name', 'ready', 'declared', 'running', 'drift'])
     cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in tbl['dataSource']}
-    expect(f, 'a drift is an orange tag, in sync a green one, unknown a dash',
+    expect(f, 'a newer or older version is an orange Drift tag, in sync a green one, unknown a dash',
            (cells['frontend']['drift']['color'], cells['snowplow']['drift']['color'], cells['chart-inspector']['drift']['stringValue']), ('orange', 'green', '—'))
     expect(f, 'the link: the first row action is Open, navigating to the component', (tbl['rowActions'][0]['actionId'], tbl['actions']['navigate'][0]['path']),
            ('open-component', '/observability/components/${name}'))
@@ -1055,14 +1113,30 @@ def check_row_menu_access(c):
         _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=allowed)})
         expect(f, f'detail: canPatch is the review ({allowed})', d['canPatch'], allowed)
         expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
-               (['component-detail-scale'] if allowed else []) + ['component-detail-restart'])
+               ['component-detail-scale' if allowed else 'component-detail-scale-denied', 'component-detail-restart'])
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
         expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
+        if not allowed:
+            sd = wd(c, 'Button', 'component-detail-scale-denied', d, {'name': 'snowplow'})
+            expect(f, 'detail: Scale without access is drawn disabled, with Restart\'s reason and the Scale word', (sd.get('disabled'), sd.get('disabledReason'), sd.get('labelKey')), (True, b.get('disabledReason'), 'app.observability.component.scale'))
+    return f
+
+
+def check_traces_clear_all(c):
+    """The Traces filter bar draws "Clear all" only while a Service, User or Status filter is set, and its route keeps the range and the search and drops the three filters."""
+    f = []
+    base = ['obs-traces-service-group', 'obs-traces-user-group', 'obs-traces-hidden-note']
+    expect(f, 'no filter: no Clear all', items(c, 'Flex', 'obs-traces-filters', {}, {'range': '24h'}), base)
+    for k, v in (('traceService', 'snowplow'), ('traceUser', 'alex'), ('traceStatus', 'Error')):
+        expect(f, f'{k} set: Clear all is the last item', items(c, 'Flex', 'obs-traces-filters', {}, {'range': '24h', k: v}), base + ['obs-traces-clear-all'])
+    b = wd(c, 'Button', 'obs-traces-clear-all', {}, {'range': '7d', 'q': 'a b', 'traceService': 'snowplow', 'traceUser': 'alex', 'traceStatus': 'Error', 'tab': 'Traces'})
+    expect(f, 'Clear all keeps the range and the search, drops the three filters', b['actions']['navigate'][0]['path'], '/observability?range=7d&q=a%20b&tab=Traces')
+    expect(f, 'Clear all says the catalog\'s shared word', b.get('labelKey'), 'app.shared.filters.clear-all')
     return f
 
 
 def check_unchanged_tabs(c, on):
-    """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py). With no console URL it also holds the line that says so (test-obs-slo.py)."""
+    """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py, and its maintenance notes under the window chip: test-obs-slo.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
            ['obs-slos-state', 'obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
@@ -1515,10 +1589,12 @@ def main():
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
         ('Summary | Full list is the Segmented on each tab', lambda: check_view_switches(c)),
         ('Health strip: four tiles from the page\'s own reads; Declared vs Running with Drift; the Open link', lambda: check_health_strip_and_drift(c, on)),
+        ('Declared against running as versions: older, newer, equal, pre-release, latest, digest, 1.10.0 against 1.9.0', lambda: check_version_verdicts(c, on)),
         ('A failed tab: one Alert across the card, no figures row, no side; refused = no Retry', lambda: check_failed_tab_shape(c, on)),
         ('A failed read draws no filter chips and no view switch', lambda: check_failed_read_draws_no_filters(c, on)),
         ('Failed or missing reads on the SLOs tab, the component page and the trace page say so, with a way forward', lambda: check_surface_states(c, docs)),
         ('Row menu: Restart and Scale disabled with a reason without patch access; scale-to-zero asks for the name', lambda: check_row_menu_access(c)),
+        ('The Traces filter bar: Clear all only while a filter is set, keeping range and search', lambda: check_traces_clear_all(c)),
         ('The SLO trend charts: only those with data, one line for the rest', lambda: check_slo_trends(c, on)),
         ('The Traces tiles keep their keys', lambda: check_traces_keys(c, on)),
         ('The SLO sentences name their catalog keys and params', lambda: check_slo_keys(c, on)),

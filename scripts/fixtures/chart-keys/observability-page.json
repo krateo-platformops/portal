@@ -6,6 +6,9 @@
     "Paragraph/obs-slo-avail-api-detail text",
     "Paragraph/obs-slo-avail-ui-budget text",
     "Paragraph/obs-slo-avail-ui-detail text",
+    "Paragraph/obs-slo-maintenance-avail text",
+    "Paragraph/obs-slo-maintenance-burn text",
+    "Paragraph/obs-slo-maintenance-not-applied text",
     "Paragraph/obs-slo-note text",
     "Paragraph/obs-slo-window text"
   ],
@@ -32,6 +35,9 @@
         ],
         "Collapse/obs-slo-diagnostics items": [
           "app.observability.slo-diag.title"
+        ],
+        "Listy/obs-components-pins dataSource": [
+          "app.observability.columns.custom-values"
         ],
         "Listy/obs-error-log-list dataSource": [
           "app.observability.tel-card.last-seen",
@@ -164,6 +170,11 @@
           "app.observability.slo-detail.none-range",
           "app.observability.slo-line.30d",
           "app.observability.slo-line.range",
+          "app.observability.slo-maintenance.burn",
+          "app.observability.slo-maintenance.excluded",
+          "app.observability.slo-maintenance.no-calls-30d",
+          "app.observability.slo-maintenance.no-calls-range",
+          "app.observability.slo-maintenance.not-applied",
           "app.observability.slo-note.30d",
           "app.observability.slo-note.30d-partial",
           "app.observability.slo-note.range",
@@ -190,9 +201,7 @@
         ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
-          "app.observability.drift.sync",
-          "app.observability.pins.custom-no",
-          "app.observability.pins.custom-yes"
+          "app.observability.drift.sync"
         ]
       },
       "fields": {
@@ -238,6 +247,10 @@
         "Button/component-detail-restart": {
           "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
+        },
+        "Button/component-detail-scale-denied": {
+          "disabledReason": "app.observability.components.no-patch",
+          "label": "app.observability.component.scale"
         },
         "Button/obs-state-clear-search-components": {
           "label": "app.observability.state.clear-search"
@@ -287,6 +300,9 @@
         "Button/obs-state-retry-traces": {
           "label": "app.observability.state.retry"
         },
+        "Button/obs-traces-clear-all": {
+          "label": "app.shared.filters.clear-all"
+        },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.review-health"
         },
@@ -326,6 +342,10 @@
         "Card/obs-components-list-card": {
           "title": "app.observability.components.title",
           "tooltip": "app.observability.pins.how-to-change"
+        },
+        "Card/obs-components-pins-card": {
+          "title": "app.observability.pins.label",
+          "tooltip": "app.observability.pins.what"
         },
         "Card/obs-components-readiness-card": {
           "title": "app.observability.components.readiness"
@@ -493,7 +513,8 @@
         "Paragraph/obs-components-drift": {
           "text": [
             "app.observability.declared.drift",
-            "app.observability.declared.in-sync"
+            "app.observability.declared.in-sync",
+            "app.observability.pins.how-to-change"
           ]
         },
         "Paragraph/obs-components-empty": {
@@ -511,7 +532,7 @@
           "text": "app.observability.limit.label"
         },
         "Paragraph/obs-pins-unread": {
-          "text": "app.observability.pins.unread"
+          "text": "app.observability.pins.unread-card"
         },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
@@ -560,6 +581,15 @@
         },
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
+        },
+        "Paragraph/obs-slo-maintenance-avail": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-burn": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-not-applied": {
+          "text": []
         },
         "Paragraph/obs-slo-no-console": {
           "text": "app.observability.slo.no-console"
@@ -654,7 +684,8 @@
           "options[1].label": "app.observability.view.full-list"
         },
         "Segmented/obs-range": {
-          "ariaLabel": "app.observability.range.label"
+          "ariaLabel": "app.observability.range.label",
+          "disabledOnTabsReason": "app.observability.range.not-components"
         },
         "Segmented/obs-recon-view": {
           "ariaLabel": "app.observability.view.aria",
@@ -694,9 +725,6 @@
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
-          "columns[5].title": "app.observability.columns.tier",
-          "columns[6].title": "app.observability.columns.feature",
-          "columns[7].title": "app.observability.columns.custom-values",
           "rowActions[0].label": "app.observability.components.open",
           "rowActions[1].label": "app.observability.component.restart",
           "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",
@@ -771,6 +799,9 @@
         ],
         "Collapse/obs-slo-diagnostics items": [
           "app.observability.slo-diag.title"
+        ],
+        "Listy/obs-components-pins dataSource": [
+          "app.observability.columns.custom-values"
         ],
         "Listy/obs-error-log-list dataSource": [
           "app.observability.tel-card.last-seen",
@@ -913,6 +944,11 @@
           "app.observability.slo-detail.none-range",
           "app.observability.slo-line.30d",
           "app.observability.slo-line.range",
+          "app.observability.slo-maintenance.burn",
+          "app.observability.slo-maintenance.excluded",
+          "app.observability.slo-maintenance.no-calls-30d",
+          "app.observability.slo-maintenance.no-calls-range",
+          "app.observability.slo-maintenance.not-applied",
           "app.observability.slo-note.30d",
           "app.observability.slo-note.30d-partial",
           "app.observability.slo-note.range",
@@ -939,9 +975,7 @@
         ],
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
-          "app.observability.drift.sync",
-          "app.observability.pins.custom-no",
-          "app.observability.pins.custom-yes"
+          "app.observability.drift.sync"
         ]
       },
       "fields": {
@@ -987,6 +1021,10 @@
         "Button/component-detail-restart": {
           "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
+        },
+        "Button/component-detail-scale-denied": {
+          "disabledReason": "app.observability.components.no-patch",
+          "label": "app.observability.component.scale"
         },
         "Button/obs-console-link": {
           "label": "app.observability.console.label"
@@ -1042,6 +1080,9 @@
         "Button/obs-state-retry-traces": {
           "label": "app.observability.state.retry"
         },
+        "Button/obs-traces-clear-all": {
+          "label": "app.shared.filters.clear-all"
+        },
         "Button/observability-ask-agentiko": {
           "label": "app.observability.ask-agentiko.review-health"
         },
@@ -1084,6 +1125,10 @@
         "Card/obs-components-list-card": {
           "title": "app.observability.components.title",
           "tooltip": "app.observability.pins.how-to-change"
+        },
+        "Card/obs-components-pins-card": {
+          "title": "app.observability.pins.label",
+          "tooltip": "app.observability.pins.what"
         },
         "Card/obs-components-readiness-card": {
           "title": "app.observability.components.readiness"
@@ -1386,7 +1431,8 @@
         "Paragraph/obs-components-drift": {
           "text": [
             "app.observability.declared.drift",
-            "app.observability.declared.in-sync"
+            "app.observability.declared.in-sync",
+            "app.observability.pins.how-to-change"
           ]
         },
         "Paragraph/obs-components-empty": {
@@ -1404,7 +1450,7 @@
           "text": "app.observability.limit.label"
         },
         "Paragraph/obs-pins-unread": {
-          "text": "app.observability.pins.unread"
+          "text": "app.observability.pins.unread-card"
         },
         "Paragraph/obs-range-label": {
           "text": "app.observability.range.label"
@@ -1453,6 +1499,15 @@
         },
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
+        },
+        "Paragraph/obs-slo-maintenance-avail": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-burn": {
+          "text": []
+        },
+        "Paragraph/obs-slo-maintenance-not-applied": {
+          "text": []
         },
         "Paragraph/obs-slo-trend-none": {
           "text": [
@@ -1561,7 +1616,8 @@
           "options[1].label": "app.observability.view.full-list"
         },
         "Segmented/obs-range": {
-          "ariaLabel": "app.observability.range.label"
+          "ariaLabel": "app.observability.range.label",
+          "disabledOnTabsReason": "app.observability.range.not-components"
         },
         "Segmented/obs-recon-view": {
           "ariaLabel": "app.observability.view.aria",
@@ -1634,9 +1690,6 @@
           "columns[2].title": "app.observability.columns.declared",
           "columns[3].title": "app.observability.columns.running",
           "columns[4].title": "app.observability.columns.drift",
-          "columns[5].title": "app.observability.columns.tier",
-          "columns[6].title": "app.observability.columns.feature",
-          "columns[7].title": "app.observability.columns.custom-values",
           "rowActions[0].label": "app.observability.components.open",
           "rowActions[1].label": "app.observability.component.restart",
           "rowActions[2].disabledReason": "app.observability.components.no-patch-denied",

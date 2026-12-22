@@ -1,0 +1,25 @@
+{{/* The maintenance excluded from the figures on show (obs-slo's `maintenance.avail`), a secondary line shown only when the minutes are above 0 (the flex below lists it only then). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-slo-maintenance-avail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    text: ''
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .maintenance.avail.text // "" }'
+  - forPath: textKey
+    expression: '${ .maintenance.avail.textKey }'
+  - forPath: textParams
+    expression: '${ .maintenance.avail.textParams }'
+  apiRef:
+    name: obs-slo
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items: []
