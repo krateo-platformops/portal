@@ -1,0 +1,25 @@
+{{/* The Scale control for a caller who may not patch this Deployment: the same word as the Scale form's button, drawn disabled with its reason, so the */}}
+{{/* action is never hidden from somebody who may not use it (it is said why instead). The Scale form itself (form.component-detail-scale) is drawn only */}}
+{{/* where the access review as the caller allows it (flex.component-detail-actions). The reason is Restart's own: the same access review decides both. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: component-detail-scale-denied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Scale
+    labelKey: app.observability.component.scale
+    disabled: true
+    disabledReason: You can't change this Deployment, or your access to it could not be confirmed.
+    disabledReasonKey: app.observability.components.no-patch
+    type: default
+    size: middle
+  resourcesRefs:
+    items: []

@@ -1045,9 +1045,12 @@ def check_row_menu_access(c):
         _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=allowed)})
         expect(f, f'detail: canPatch is the review ({allowed})', d['canPatch'], allowed)
         expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
-               (['component-detail-scale'] if allowed else []) + ['component-detail-restart'])
+               ['component-detail-scale' if allowed else 'component-detail-scale-denied', 'component-detail-restart'])
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
         expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
+        if not allowed:
+            sd = wd(c, 'Button', 'component-detail-scale-denied', d, {'name': 'snowplow'})
+            expect(f, 'detail: Scale without access is drawn disabled, with Restart\'s reason and the Scale word', (sd.get('disabled'), sd.get('disabledReason'), sd.get('labelKey')), (True, b.get('disabledReason'), 'app.observability.component.scale'))
     return f
 
 
