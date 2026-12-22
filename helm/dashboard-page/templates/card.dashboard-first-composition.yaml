@@ -41,7 +41,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-lagging-slot
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: flexes
       verb: GET
     - id: dashboard-fc-stages
       apiVersion: widgets.templates.krateo.io/v1beta1

@@ -1673,6 +1673,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-since.py
 
+      # Every widget the dashboard's widgets ref is asked for by the plural of its own kind (a Flex asked for as `paragraphs` never loads).
+      - name: Dashboard refs ask for the plural of their target's kind
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-refs-plural.py
+
       # DASH-4: Pin to dashboard on a composition's page: the state read as the person (ready, not enabled, unreadable, unknown kind, full), the
       # label and reasons by catalog key, and the write: add or remove exactly this composition in the person's own layout, keeping the rest.
       - name: Composition Pin to dashboard, over the chart's own jq
