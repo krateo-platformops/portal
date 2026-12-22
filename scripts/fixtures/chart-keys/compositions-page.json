@@ -915,6 +915,11 @@
         "app.compositions.status.verdict-unjudged"
       ]
     },
+    "Paragraph/composition-detail-upgrade-caption": {
+      "text": [
+        "app.compositions.upgrade.caption"
+      ]
+    },
     "Paragraph/composition-detail-upgrade-denied": {
       "text": "app.compositions.upgrade.denied"
     },
@@ -927,6 +932,11 @@
     "Paragraph/composition-detail-values-differ": {
       "text": [
         "app.compositions.values.differ"
+      ]
+    },
+    "Paragraph/composition-detail-values-source": {
+      "text": [
+        "app.compositions.values.source"
       ]
     },
     "Paragraph/composition-pin-summary": {

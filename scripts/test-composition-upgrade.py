@@ -70,7 +70,7 @@ def main():
     cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
     CAPTION = 'composition-detail-upgrade-caption'
     ALERT = 'composition-detail-upgrade-alert'
-    check('card: the alert leads; Manual with nothing pending adds nothing under it (the approval is inside the alert)', cids(up()), [ALERT])
+    check('card: the alert leads; Manual with the approval ready adds only the caption under it (the approval is inside the alert)', cids(up()), [ALERT, CAPTION])
     acts = program(docs, 'Alert', ALERT, 'actions')
     aids = lambda data: [i['resourceRefId'] for i in run(acts, data)]  # noqa: E731
     check('alert buttons: Review the update beside the primary approval when the blueprint may be opened, the approval alone when not',
