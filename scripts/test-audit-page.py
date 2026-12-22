@@ -362,6 +362,32 @@ def to_sqlite(sql):
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
     s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY)',
                lambda m: f'({NOW_MS} - {int(m.group(1)) * (H if m.group(2) == "HOUR" else 24 * H)})', s)
+    s = s.replace('toString(rowNumberInAllBlocks())', 'CAST(rowid AS TEXT)')
+    # `ORDER BY x LIMIT 1 BY <key>`: the first row per key in that order. sqlite has no LIMIT BY, so it is a GROUP BY on the key (a bare column of a
+    # group is one of its rows; the stand-in's repeated deliveries are identical, so which one does not matter).
+    def limit_by(m):
+        end, i = None, m.end()
+        depth = 0
+        while i < len(s):
+            c = s[i]
+            if c == "'":
+                i = s.index("'", i + 1)
+            elif c == '(':
+                depth += 1
+            elif c == ')':
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and s.startswith(' LIMIT ', i):
+                break
+            i += 1
+        return m, i
+    while True:
+        m = re.search(r'(ORDER BY [^()]*?) LIMIT 1 BY ', s)
+        if not m:
+            break
+        _, stop = limit_by(m)
+        s = s[:m.start()] + 'GROUP BY ' + s[m.end():stop] + ' ' + m.group(1) + s[stop:]
     s = s.replace('count() OVER ()', 'count(*) OVER ()').replace('count()', 'count(*)')
     while 'countIf(' in s:
         i = s.index('countIf(')
@@ -407,6 +433,20 @@ class FakeClickHouse:
         self.db.create_function('attr', 2, lambda js, k: json.loads(js).get(k, ''))
         self.db.create_function('positionCaseInsensitiveUTF8', 2, position_ci)
         self.db.create_function('endsWith', 2, lambda a, b: int((a or '').endswith(b)))
+        self.db.create_function('startsWith', 2, lambda a, b: int((a or '').startswith(b)))
+        self.db.create_function('concat', -1, lambda *a: ''.join('' if x is None else str(x) for x in a))
+
+        class UniqExactIf:
+            def __init__(self):
+                self.seen = set()
+
+            def step(self, value, cond):
+                if cond:
+                    self.seen.add(value)
+
+            def finalize(self):
+                return len(self.seen)
+        self.db.create_aggregate('uniqExactIf', 2, UniqExactIf)
         self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT)')
         self.db.execute('CREATE TABLE otel_traces (TraceId TEXT, Timestamp INTEGER)')
         for r in rows:
@@ -497,9 +537,20 @@ def sql_of(path):
 
 OUTCOME = "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome'])"
 # The SQL this page sends, written out independently of the chart's defines.
-POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
+SCOPES = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
+RID = "LogAttributes['krateo.audit.request_id']"
+PHASE = "LogAttributes['krateo.audit.record_phase']"
+AFFECTED_KEY = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
+# WHICH RECORDS COUNT (portal#1058), written out here independently of the chart: not an intent, or an intent without an id, or an intent whose id has no
+# result anywhere (a bounded lookup that no chip filter reaches) and that is the group.* one of its id (or whose id has no group.* intent).
+COUNTED = (f"({PHASE} != 'intent' OR {RID} = '' OR ({RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE {PHASE} = 'result' AND {RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) "
+           f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE {PHASE} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
+POP = SCOPES + ' AND ' + COUNTED
+DEDUPE_KEY = f"concat({RID}, '|', {PHASE}, '|', LogAttributes['krateo.action'], '|', {AFFECTED_KEY})"
+DK = f"if({RID} != '', {DEDUPE_KEY}, concat('~', toString(rowNumberInAllBlocks())))"
+N = f"(count() - countIf({RID} != '') + uniqExactIf({DEDUPE_KEY}, {RID} != ''))"
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 def oref(attr, legacy):
     """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
@@ -511,14 +562,14 @@ OBJ_RESOURCE, OBJ_KIND, OBJ_GROUP, OBJ_NAME = oref('resource', 'resource'), oref
 
 
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
-        "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + POP +
+        "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + SCOPES +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
           "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
           "LogAttributes['server.address'] = '') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied'))")
-ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
+ROWS_SQL = ("SELECT *, count() OVER () AS matched FROM (SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
             + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
             + OBJ_GROUP + " AS grp, " + OBJ_NAME + " AS name, "
@@ -530,10 +581,11 @@ ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sco
             "LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, "
             "LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
-            + KEPT + " AS kept, count() OVER () AS matched FROM krateo_audit WHERE " + POP +
+            + RID + " AS rid, " + PHASE + " AS phase, " + AFFECTED_KEY + " AS affected_key, "
+            + KEPT + " AS kept FROM krateo_audit WHERE " + POP +
             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} "
-            "ORDER BY Timestamp DESC LIMIT 200 FORMAT JSON")
-SUMMARY_SQL = ("SELECT count() AS total, countIf(" + DRY + ") AS previews, countIf(NOT " + DRY + " AND " + UNREAD +
+            "ORDER BY Timestamp DESC LIMIT 1 BY " + DK + ") ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON")
+SUMMARY_SQL = ("SELECT " + N + " AS total, countIf(" + DRY + ") AS previews, countIf(NOT " + DRY + " AND " + UNREAD +
                ") AS unread, countIf(NOT " + DRY + " AND " + KEPT + ") AS linked, countIf(NOT " + DRY +
                " AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " +
                POP + " AND Timestamp > now() - INTERVAL {window}{access}{cond} FORMAT JSON")
@@ -541,7 +593,7 @@ SUMMARY_SQL = ("SELECT count() AS total, countIf(" + DRY + ") AS previews, count
 
 def facet_branch(i, dim, key, window, access):
     return (('' if i == 0 else ' UNION ALL ') + f"SELECT * FROM (SELECT '{dim}' AS dim, {key} AS val, "
-            f"count() AS n FROM krateo_audit WHERE {POP} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access} "
+            f"{N} AS n FROM krateo_audit WHERE {POP} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access} "
             "GROUP BY val ORDER BY n DESC, val LIMIT 12)")
 
 
@@ -563,7 +615,7 @@ SEARCHED = ["LogAttributes['user.name']",
             "LogAttributes['k8s.namespace.name']", OUTCOME, "LogAttributes['server.address']"]
 SEARCH = ' AND (' + ' OR '.join(f'positionCaseInsensitiveUTF8({f}, {{q:String}}) > 0' for f in SEARCHED) + ')'
 TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC')) AS b, " + OUTCOME + " AS outcome, "
-             "count() AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " + POP +
+             + N + " AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " + POP +
              " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} GROUP BY b, outcome ORDER BY b FORMAT JSON")
 
 
@@ -1260,7 +1312,7 @@ def check_notes_are_keyed(c):
 
     def summary_plus_one(path):
         body = real(path)
-        if 'count() AS total' in sql_of(path):
+        if 'AS total' in sql_of(path) and 'AS previews' in sql_of(path):
             body['data'][0]['total'] = str(int(body['data'][0]['total']) + 1)
         return body
     responses['summary'] = summary_plus_one
@@ -1529,7 +1581,7 @@ def check_row_count_check(c):
 
     def summary_plus_one(path):
         body = real(path)
-        if 'count() AS total' in sql_of(path):
+        if 'AS total' in sql_of(path) and 'AS previews' in sql_of(path):
             body['data'][0]['total'] = str(int(body['data'][0]['total']) + 1)
         return body
     responses['summary'] = summary_plus_one
@@ -2540,7 +2592,7 @@ def check_recent_by_resource(c):
     reqs, out, _ = recent_by_resource(c, two)
     sql = sql_of(reqs[0][1])
     expect(p, 'two plurals: one IN list', "AND LogAttributes['k8s.resource.resource'] IN ('rolebindings', 'clusterroles') AND NOT" in sql, True)
-    expect(p, 'two plurals: the limit is the one asked', sql.split(' ORDER BY Timestamp DESC ')[1], 'LIMIT 3 FORMAT JSON')
+    expect(p, 'two plurals: the limit is the one asked', ' '.join(sql.rsplit(' ', 4)[-4:]), 'LIMIT 3 FORMAT JSON')
     expect(p, 'two plurals: only those resources, newest first, three rows',
            [(r['resource'], r['name']) for r in out['rows']], [('rolebindings', 'dev-access'), ('rolebindings', 'b-access'), ('clusterroles', 'audit-reader')])
     expect(p, 'two plurals: total counts every match in the week, not the limit (2 rolebindings + 26 clusterroles; failed, preview and old left out)', out['total'], 28)
@@ -2570,7 +2622,7 @@ def check_recent_by_resource(c):
                         ({'limit': '21'}, 20), ({'limit': '1000'}, 20), ({'limit': '999999999'}, 5), ({'limit': 'abc'}, 5), ({'limit': '1.5'}, 5),
                         ({'limit': "5; DROP TABLE x"}, 5), ({'limit': ''}, 5), ({'limit': 12}, 12)]:
         reqs, out, _ = recent_by_resource(c, dict(given, resources='clusterroles'))
-        expect(p, f'limit={given.get("limit")!r}', (sql_of(reqs[0][1]).split(' ORDER BY Timestamp DESC ')[1], len(out['rows']), out['limit']), (f'LIMIT {want} FORMAT JSON', want, want))
+        expect(p, f'limit={given.get("limit")!r}', (' '.join(sql_of(reqs[0][1]).rsplit(' ', 4)[-4:]), len(out['rows']), out['limit']), (f'LIMIT {want} FORMAT JSON', want, want))
     # Not shared: no namespace's audit trail is granted, so no call and the scope says so.
     for who in (NOBODY, COMPOSITIONS_ONLY):
         reqs, out, ch = recent_by_resource(c, two, who)

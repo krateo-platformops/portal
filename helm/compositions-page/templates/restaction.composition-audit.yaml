@@ -28,6 +28,7 @@
      The namespace and the name are checked as Kubernetes names before they go into SQL, so neither
      can close the string. */}}
 {{- $pop := include "audit.sql.population" . -}}
+{{- $dk := include "audit.sql.dedupeKey" . -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
 {{- $iterator := printf "%s def okName: test(\"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$\"); [ ({n: ((.name // \"\") | tostring), ns: ((.namespace // \"\") | tostring)} + (%s)) | select((.n | okName) and (.ns | okNs)) | select(.all or (.ns as $ns | any(.acc[]; . == $ns))) ]" (include "audit.valid" .) (include "audit.access" .) -}}
@@ -48,7 +49,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ "/?query={{ include "audit.enc" $select }}{{ $pop }}30%20DAY{{ include "audit.enc" (printf " AND NOT %s AND LogAttributes['k8s.namespace.name'] = '" $dry) }}" + .ns + "{{ include "audit.enc" "' AND LogAttributes['k8s.resource.name'] = '" }}" + .n + "{{ include "audit.enc" "' ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON" }}" }'
+      path: '${ "/?query={{ include "audit.enc" $select }}{{ $pop }}30%20DAY{{ include "audit.enc" (printf " AND NOT %s AND LogAttributes['k8s.namespace.name'] = '" $dry) }}" + .ns + "{{ include "audit.enc" "' AND LogAttributes['k8s.resource.name'] = '" }}" + .n + "{{ include "audit.enc" (printf "' ORDER BY Timestamp DESC LIMIT 1 BY %s LIMIT 8 FORMAT JSON" $dk) }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'

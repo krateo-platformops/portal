@@ -14,6 +14,16 @@
      so a pam-hop record has only the new key. Each is the canonical key when it holds something, else the legacy one. */}}
 {{- define "audit.attr.outcome" -}}if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome']){{- end -}}
 {{- define "audit.attr.name" -}}if(LogAttributes['krateo.audit.object_ref.name'] != '', LogAttributes['krateo.audit.object_ref.name'], LogAttributes['k8s.resource.name']){{- end -}}
+{{/* ONE CHANGE, TWO RECORDS (audit library with paired records; portal#1058). A change of a group of the identity provider is written as an `intent`
+     (before the change, no outcome) and a `result` (after it) sharing one id, and one id can carry many records: deleting a group writes the deletion's
+     intent (`group.delete`), one intent per person who loses it (`membership.leave`) and ONE result for the deletion. A record of a pair carries the id in
+     `krateo.audit.request_id` and is absent on every other record; `krateo.audit.record_phase` is also written by break-glass records (request, open, close)
+     so its VALUE decides: only `intent` is left out of the rows. THE NAME OF THE ID ATTRIBUTE IS THIS ONE LINE: change it here and every reader follows. */}}
+{{- define "audit.attr.requestId" -}}LogAttributes['krateo.audit.request_id']{{- end -}}
+{{- define "audit.attr.phase" -}}LogAttributes['krateo.audit.record_phase']{{- end -}}
+{{/* The affected person: the provider's own unchanging id, else the name (a record with no id still tells one person from another). On every
+     membership.* record, empty on group.*. */}}
+{{- define "audit.attr.affectedKey" -}}if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name']){{- end -}}
 
 {{/* Helpers shared by the /audit page (AUDIT-9, installer#415). Each jq define is ONE line, so it
      can be included inside a single-quoted `${ … }` expression; none of them uses a single quote. */}}
@@ -157,9 +167,29 @@ github.com/krateo-platformops/core-provider/audit | no writer on demo yet (zero 
 github.com/krateo-platformops/oasgen-provider/audit | no writer on demo yet (zero rows ever); read once its first release is measured
 {{- end }}
 
+{{/* WHICH RECORDS COUNT, once for every reader (portal#1058). A record counts unless it is an `intent`; an intent counts only as "started, no result
+     recorded", and only for an id no `result` carries ANYWHERE (not "in this window, with these filters": the lookup is bounded by time alone, the
+     longest window the pages offer, so a filter can never make a finished change look unrecorded). An intent without an id is malformed and is shown.
+     Of the intents of one unsettled id only the `group.*` one counts, so a deletion is ONE row (a person's intent is a line under it, in the detail);
+     an id with no `group.*` intent (a lone join or leave) counts its own. Pairing is by id, never by time. The subqueries read only records that carry
+     an id, which almost none do. */}}
+{{- define "audit.sql.counted" -}}
+({{ include "audit.attr.phase" . }} != 'intent' OR {{ include "audit.attr.requestId" . }} = '' OR ({{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE {{ include "audit.attr.phase" . }} = 'result' AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL 30 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE {{ include "audit.attr.phase" . }} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL 30 DAY))))
+{{- end }}
+
+{{/* A REPEATED DELIVERY is the same id AND phase AND action AND affected person, and only that counts once (the same id and phase alone is not a
+     repetition: a deletion has many intents). `audit.sql.dedupeKey` is that key for a record with an id, and a key no other row shares for one without
+     (today's records are never merged). `audit.sql.n` counts rows once each in an aggregate. */}}
+{{- define "audit.sql.dedupeKey" -}}
+if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), concat('~', toString(rowNumberInAllBlocks())))
+{{- end }}
+{{- define "audit.sql.n" -}}
+(count() - countIf({{ include "audit.attr.requestId" . }} != '') + uniqExactIf(concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), {{ include "audit.attr.requestId" . }} != ''))
+{{- end }}
+
 {{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
 {{- define "audit.sql.population" -}}
-{{- include "audit.enc" (printf "ScopeName IN (%s) AND Timestamp > now() - INTERVAL " (include "audit.scopes" .)) -}}
+{{- include "audit.enc" (printf "ScopeName IN (%s) AND %s AND Timestamp > now() - INTERVAL " (include "audit.scopes" .) (include "audit.sql.counted" .)) -}}
 {{- end }}
 
 {{/* A preview (dry run): the key the shared audit library writes from v0.4.0, or the krateo.action
