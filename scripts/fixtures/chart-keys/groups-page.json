@@ -1,5 +1,9 @@
 {
   "emitted": {
+    "Alert/group-delete-blocked detailsItems": [
+      "app.groups.group-blocked.binding",
+      "app.groups.group-blocked.inside"
+    ],
     "Descriptions/group-details items": [
       "app.groups.group-details.bindings",
       "app.groups.group-details.description",
@@ -16,6 +20,9 @@
       "app.groups.group-rules.first-sign-in"
     ],
     "RESTAction/groups-detail": [
+      "app.groups.effect-group.hours",
+      "app.groups.effect-group.minutes",
+      "app.groups.effect-group.unknown",
       "app.groups.effect.hours",
       "app.groups.effect.minutes",
       "app.groups.effect.unknown",
@@ -68,6 +75,14 @@
         "app.groups.group-banner-read-only.title",
         "app.groups.group-banner-settings.title"
       ]
+    },
+    "Alert/group-delete-blocked": {
+      "description": [
+        "app.groups.group-blocked.body",
+        "app.groups.group-blocked.body-rule"
+      ],
+      "detailsLabel": "app.groups.group-blocked.details",
+      "title": "app.groups.group-blocked.title"
     },
     "Alert/group-people-more": {
       "description": [

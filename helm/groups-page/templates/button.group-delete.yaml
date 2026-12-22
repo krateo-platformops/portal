@@ -15,7 +15,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id, n]
+  keyExtras: [id, n, refused]
   identityContext:
     - username
   apiRef:
@@ -50,6 +50,10 @@ spec:
           errorMessage: The group could not be deleted.
           errorMessageKey: app.groups.group-delete.error
           onSuccessNavigateTo: /groups
+          # A refusal that the page can explain better than a notice: the page rereads with this and shows what still uses the group (in_use) or the new
+          # number of people to confirm (people_changed). The moment makes a second identical refusal a new value, so it rereads again.
+          onErrorSetExtras:
+            refused: '${ ((.response.message // "") | split(":")[0]) + "@" + (now | tostring) }'
           loading:
             display: true
           causeLinks:

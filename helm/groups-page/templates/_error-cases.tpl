@@ -3,24 +3,18 @@
   refusal and the sentences never differ between actions. The service's code is the start of the Status message ("in_use: ..."); `reason` is shared
   between several codes (Conflict for in_use, already_exists and people_changed), so the case is chosen on the code, never on the reason. The service's
   own text is never shown: the sentences are the catalog's. The second factor is not here: the portal's verification window opens by itself, and a
-  failed or cancelled one says so itself. Retry-After and the causes of a refusal are shown by the action.
+  failed or cancelled one says so itself. Retry-After is shown by the action. What a refused delete leaves standing (in_use) and the new number of people (people_changed) are NOT said here: the delete button sets a page extra, the page rereads, and the page says them from fresh data, so each of these two is one short sentence.
   Included with `nindent` under an action's `errorMessageCases:`.
 */}}
 {{- define "groups.errorCases" -}}
 - status: "409"
-  when: '${ ((.response.message // "") | startswith("in_use:")) and (((.response.details.causes // []) | map(select(.reason == "Rule")) | length) > 0) }'
-  key: app.groups.refusal.in-use-rule
-  fallback: This group can’t be deleted yet. Something still uses it, and a rule that names it would stay behind unnoticed. If someone later made a group with the same name, the rule would fill it with people at their next sign-in. Nothing was changed.
-- status: "409"
   when: '${ (.response.message // "") | startswith("in_use:") }'
   key: app.groups.refusal.in-use
-  fallback: This group can’t be deleted yet. Something still uses it. Nothing was changed.
+  fallback: This group can’t be deleted yet. What still uses it is listed on the page.
 - status: "409"
   when: '${ (.response.message // "") | startswith("people_changed:") }'
   key: app.groups.refusal.people-changed
-  params:
-    count: '${ (.response.details.causes[0].message // "") }'
-  fallback: This group now has a different number of people than the one you confirmed. Nothing was deleted. Check the people, then delete again.
+  fallback: The group’s people changed. Nothing was deleted. Check the new number, then delete again.
 - status: "409"
   key: app.groups.refusal.already-exists
   fallback: A group with this name already exists here. Choose another name, or open the existing group.

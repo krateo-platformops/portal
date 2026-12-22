@@ -533,7 +533,7 @@ def check_delete_sends_the_confirmed_number(chart):
     a = acts[0]
     expect(f, 'DELETE on the group by its id, to the groups service', (a['service'], a['method'], a['path']), ('groups', 'DELETE', '/${id}'))
     expect(f, 'people = the number the person saw', (a['query'], a['confirmation']['messageParams']), ({'people': '14'}, {'count': 14}))
-    expect(f, 'the confirmation says the effect, built from the service number', a['confirmation']['alert']['messageKey'], 'app.groups.effect.hours')
+    expect(f, 'the confirmation says the effect, built from the service number', a['confirmation']['alert']['messageKey'], 'app.groups.effect-group.hours')
     expect(f, 'where it leads', a['onSuccessNavigateTo'], '/groups')
     expect(f, 'bindings that stand in the way link to the resources page, cluster-wide through "cluster"',
            [(c['reason'], c.get('split'), c.get('parts'), c['path']) for c in a['causeLinks']],
@@ -644,7 +644,7 @@ def check_every_refusal_has_its_sentence(chart):
             if 'when' in c and not tbi.jq(c['when'][2:-1], {'response': {'message': message, 'details': {'causes': list(causes)}}}):
                 continue
             return c['key']
-    T = [(409, 'in_use: x', [{'reason': 'RoleBinding'}], 'app.groups.refusal.in-use'), (409, 'in_use: x', [{'reason': 'Rule'}, {'reason': 'Group'}], 'app.groups.refusal.in-use-rule'),
+    T = [(409, 'in_use: x', [{'reason': 'RoleBinding'}], 'app.groups.refusal.in-use'), (409, 'in_use: x', [{'reason': 'Rule'}, {'reason': 'Group'}], 'app.groups.refusal.in-use'),
          (409, 'people_changed: x', [{'field': 'people', 'message': '9'}], 'app.groups.refusal.people-changed'), (409, 'already_exists: x', [], 'app.groups.refusal.already-exists'),
          (403, 'protected_group: x', [], 'app.groups.refusal.protected'), (403, 'from_installation_settings: x', [], 'app.groups.refusal.from-settings'),
          (403, 'wrong_origin: x', [], 'app.groups.refusal.wrong-origin'), (403, 'not_an_administrator: x', [], 'app.groups.refusal.not-admin'),
@@ -654,12 +654,41 @@ def check_every_refusal_has_its_sentence(chart):
          (503, 'provider_unavailable: x', [], 'app.groups.refusal.unavailable')]
     for status, msg, causes, key in T:
         expect(f, f'{status} {msg.split(":")[0]} says its sentence', pick(status, msg, causes), key)
-    expect(f, 'the people_changed sentence is given the new number from the first cause', [c['params'] for c in cases if c['key'] == 'app.groups.refusal.people-changed'], [{'count': '${ (.response.details.causes[0].message // "") }'}])
     expect(f, 'control: a code the page has no sentence for matches nothing (the action then says a plain one)', pick(418, 'teapot: x'), None)
-    # the sentence for a blocking rule says the right reason (it is not that sign-in breaks for others), and names no product
-    texts = ' '.join(c['fallback'] for c in cases).lower()
-    expect(f, 'the rule sentence says it stays behind and would fill a later group of the same name', 'would stay behind unnoticed' in texts and 'same name' in texts, True)
-    expect(f, 'it does not say a rule breaks sign-in', 'break' in texts, False)
+    # the two refusals the page explains from fresh data are one short sentence each: no list, no number, no second copy of what the page shows
+    short = {c['key']: c['fallback'] for c in cases if c['key'] in ('app.groups.refusal.in-use', 'app.groups.refusal.people-changed')}
+    expect(f, 'in_use and people_changed are one short sentence each', sorted(len(v.split('. ')) <= 3 for v in short.values()), [True, True])
+    expect(f, 'neither says what blocks or how many (the page does)', [k for k, v in short.items() if 'RoleBinding' in v or 'rule' in v.lower()], [])
+    return f
+
+
+def check_a_refused_delete_is_explained_from_fresh_data(chart):
+    f = []
+    a = chart.get('Button', 'group-delete')['spec']['widgetData']['actions']['service'][0]
+    expect(f, 'the delete sets a page extra when it is refused, with the moment so a repeat rereads', a['onErrorSetExtras'], {'refused': '${ ((.response.message // "") | split(":")[0]) + "@" + (now | tostring) }'})
+    base = full_group()
+    for given, want in [('in_use@2026-12-22T10:00:00Z', 'in_use'), ('people_changed@1', 'people_changed'), ('anything@1', ''), ('', '')]:
+        out = resolve(chart, 'groups-detail', {'group': base, 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600)}, {'id': 'g-orders', 'refused': given})[0]
+        expect(f, f'refused "{given}" is read as "{want}"', out['refused'], want)
+    out, _ = detail(chart, group=base)
+    flex_in_use = resolve(chart, 'groups-detail', {'group': base, 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600)}, {'id': 'g-orders', 'refused': 'in_use@1'})[0]
+    shown = ids(wd(chart, 'Flex', 'page-group', flex_in_use, {'id': 'g-orders', 'refused': 'in_use@1'}, 'page-group-blocked')['items'])
+    expect(f, 'after an in_use refusal the page shows what still uses the group', 'group-delete-blocked' in shown, True)
+    expect(f, 'control: not before', 'group-delete-blocked' in ids(wd(chart, 'Flex', 'page-group', out, ID, 'page-group-plain')['items']), False)
+    expect(f, 'control: after people_changed it is not the in-use banner', 'group-delete-blocked' in ids(wd(chart, 'Flex', 'page-group', resolve(chart, 'groups-detail', {'group': base, 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600)}, {'id': 'g-orders', 'refused': 'people_changed@1'})[0], {'id': 'g-orders', 'refused': 'people_changed@1'}, 'page-group-pc')['items']), False)
+    w = wd(chart, 'Alert', 'group-delete-blocked', flex_in_use, {'id': 'g-orders', 'refused': 'in_use@1'}, 'group-delete-blocked')
+    expect(f, 'the list: bindings with their links, then the groups inside; the rules as lines', ([(i['text'], i['href']) for i in w['detailsItems']], len(w['rowItems'])),
+           ([('RoleBinding orders-readers', '/resources/orders/rbac.authorization.k8s.io/v1/rolebindings/orders-readers'), ('ClusterRoleBinding orders-viewers', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/orders-viewers'), ('Group /projects/orders-team/ops', '/groups/g-ops')], 2))
+    expect(f, 'with a rule listed the body is the one that says why it matters (the catalog holds its words)', w['descriptionKey'], 'app.groups.group-blocked.body-rule')
+    expect(f, 'control: with no rule it is the plain body', wd(chart, 'Alert', 'group-delete-blocked', resolve(chart, 'groups-detail', {'group': dict(base, rules=[]), 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600)}, {'id': 'g-orders', 'refused': 'in_use@1'})[0], {'id': 'g-orders', 'refused': 'in_use@1'}, 'group-delete-blocked-norule')['descriptionKey'], 'app.groups.group-blocked.body')
+    gone = full_group()
+    gone['boundTo'] = []
+    gone['rules'] = []
+    o2 = resolve(chart, 'groups-detail', {'group': gone, 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), items=[], effectiveWithinSeconds=3600)}, {'id': 'g-orders', 'refused': 'in_use@1'})[0]
+    expect(f, 'what has gone meanwhile is not shown: nothing left, no banner', 'group-delete-blocked' in ids(wd(chart, 'Flex', 'page-group', o2, {'id': 'g-orders', 'refused': 'in_use@1'}, 'page-group-gone')['items']), False)
+    # deleting a group reaches EVERY person: its own effect line
+    c = svc(chart, 'Button', 'group-delete', out)[1][0]['confirmation']['alert']
+    expect(f, 'deleting says each person, and that they keep the access until then', (c['messageKey'], 'each person' in c['message'], 'keep this access' in c['message']), ('app.groups.effect-group.hours', True, True))
     return f
 
 
@@ -750,7 +779,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
 
 

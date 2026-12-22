@@ -85,6 +85,10 @@ spec:
       | if $e.u == "hours" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " hour" else " hours" end) + " at the latest."), key: "app.groups.effect.hours", params: { count: $e.n } }
         elif $e.u == "minutes" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " minute" else " minutes" end) + " at the latest."), key: "app.groups.effect.minutes", params: { count: $e.n } }
         else { text: "Takes effect the next time this person signs in.", key: "app.groups.effect.unknown", params: {} } end;
+    # The same, for a change that reaches EVERY person of a group at once (deleting it): they keep the access until then.
+    def effectGroup($sec): effect($sec) | (if .key == "app.groups.effect.hours" then {text: ((.text | sub("this person"; "each person")) + " Until then they keep this access."), key: "app.groups.effect-group.hours", params: .params}
+        elif .key == "app.groups.effect.minutes" then {text: ((.text | sub("this person"; "each person")) + " Until then they keep this access."), key: "app.groups.effect-group.minutes", params: .params}
+        else {text: "Takes effect the next time each person signs in. Until then they keep this access.", key: "app.groups.effect-group.unknown", params: {}} end);
     def codes: [ . | if type == "array" then .[] else . end | objects | (.code // empty) | tonumber? ];
     def says($w): [ . | if type == "array" then .[] else . end | objects | (.message // "") | tostring | select(startswith($w + ":")) ] | length > 0;
     def one(k): (.[k] // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end;
@@ -186,8 +190,11 @@ spec:
             alert: { type: "info", message: "For people whose sign-in already has this group, it counts at once. People added to the group later get it when they sign in again.", messageKey: "app.groups.group-access.confirm-when" }
           }
         },
+        # What the last refused delete said, set by the page after the refusal ("in_use@<moment>"): only these two are kept, so nothing else a caller
+        # sends comes back out. The page rereads with it, so what it lists and the number it asks to confirm are fresh.
+        refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" then . else "" end),
         effectAlert: { type: "info", message: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .text), messageKey: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .key), messageParams: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .params) },
-        deleteConfirmation: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
+        deleteConfirmation: (effectGroup(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
           | (($g.people // 0) | tonumber? // 0) as $n
           | ($g.peopleMore // $p.peopleMore // false) as $capped
           | {
