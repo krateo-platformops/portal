@@ -98,6 +98,26 @@ def check(docs, buttons=None):
     return out
 
 
+def row_action_findings(doc):
+    """A list or card with several row actions (`rowActions` of an itemTemplate) draws one filled action at most; an agentiko one is outlined
+    (a row action is outlined unless it says `type: primary`; one that has a `visibleWhenKey` is shown by a row's state, as one of several steps, and is not counted)."""
+    found = []
+
+    def walk(v, path):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if k == 'rowActions' and isinstance(x, list):
+                    filled = [a.get('actionId') for a in x if isinstance(a, dict) and a.get('type') == 'primary' and not a.get('visibleWhenKey')]
+                    if len(filled) > 1:
+                        found.append(f'{doc["kind"]}/{doc["metadata"]["name"]}: {len(filled)} filled row actions side by side ({", ".join(map(str, filled))})')
+                walk(x, path + [k])
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, path)
+    walk((doc.get('spec') or {}).get('widgetData') or {}, [])
+    return found
+
+
 def button(name, **data):
     return {'kind': 'Button', 'metadata': {'name': name}, 'spec': {'widgetData': data}}
 
@@ -128,6 +148,8 @@ dyn['spec']['widgetDataTemplate'] = [{'forPath': 'type', 'expression': '${ if .x
 expect('control: a dynamic Ask that can be primary beside a primary passes', check(ctl(button('a'), dyn)), [])
 bad = copy.deepcopy(dyn)
 bad['spec']['widgetDataTemplate'] = [{'forPath': 'type', 'expression': '${ "default" }'}]
+expect('control: two filled row actions in one list are caught', len(row_action_findings({'kind': 'Listy', 'metadata': {'name': 'l'}, 'spec': {'widgetData': {'itemTemplate': {'rowActions': [{'actionId': 'a', 'type': 'primary'}, {'actionId': 'b', 'type': 'primary'}]}}}})), 1)
+expect('control: one filled and one outlined row action pass', row_action_findings({'kind': 'Listy', 'metadata': {'name': 'l'}, 'spec': {'widgetData': {'itemTemplate': {'rowActions': [{'actionId': 'a', 'type': 'primary'}, {'actionId': 'b', 'type': 'default'}]}}}}), [])
 expect('control: a dynamic Ask that can never be primary is caught', len(check(ctl(button('a'), bad))), 1)
 
 # every chart, as CI renders it
@@ -139,7 +161,7 @@ for chart in sorted(os.listdir(os.path.join(REPO, 'helm'))):
 every = {d['metadata']['name']: d for docs in rendered.values() for d in docs if d.get('kind') == 'Button'}
 total = len(every)
 for chart, docs in rendered.items():
-    for f in check(docs, every):
+    for f in [x for d in docs for x in row_action_findings(d)] + check(docs, every):
         fails += 1
         print(f'[FAIL] {chart}: {f}')
 mutated = copy.deepcopy(every)

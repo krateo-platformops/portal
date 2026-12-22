@@ -22,7 +22,7 @@ spec:
     label: Ask Agentiko to explain this trace
     labelKey: app.observability.ask-agentiko.explain-trace
     intent: agentiko
-    {{/* Beside the page's main action, which is always drawn (disabled with its reason, never removed), it is the outlined one: one filled button per header (P6). */}}
+    {{/* One widget, two places: alone in the page header (the normal state) it is the filled one; under the error state, beside Retry (the filled one there), it is the outlined one (P6). */}}
     type: default
     size: middle
     clickActionId: ask
@@ -32,6 +32,8 @@ spec:
           type: navigate
           path: /observability?tab=Traces
   widgetDataTemplate:
+    - forPath: type
+      expression: '${ if (.state // "") == "" then "primary" else "default" end }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/observability?tab=Traces" end) } ] } }'
   resourcesRefs:
