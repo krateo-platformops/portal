@@ -297,9 +297,17 @@ def check_detail_reads_and_shape(chart):
     expect(f, 'a person with no display name shows the username', [[c for c in r if c['valueKey'] == 'person'][0]['stringValue'] for r in w['dataSource']], ['Ana R.', 'bo', 'Cy'])
     side = wd(chart, 'Flex', 'group-side', out, {'id': 'g-orders'}, 'group-side')
     expect(f, 'side cards', ids(side['items']), ['group-details-card', 'group-rules-card', 'group-bound-card', 'group-inside-card'])
+    bound = wd(chart, 'Card', 'group-bound-card', out, {'id': 'g-orders'}, 'group-bound-card')
+    expect(f, 'what uses it, then Give access', ids(bound['items']), ['group-bound', 'group-give-access'])
+    rows = wd(chart, 'Listy', 'group-bound', out, {'id': 'g-orders'}, 'group-bound')['dataSource']
+    expect(f, 'each binding links to the resources page; a cluster-scoped one through "cluster"', [(r['primary'], r['href']) for r in rows],
+           [('orders-readers', '/resources/orders/rbac.authorization.k8s.io/v1/rolebindings/orders-readers'), ('orders-viewers', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/orders-viewers')])
+    expect(f, 'the kind and the place are one keyed sentence each, not glued words', [r['secondaryKey'] for r in rows], ['app.groups.group-bound.in-namespace', 'app.groups.group-bound.cluster-wide'])
     # control: a group with nothing to say draws only the details
     bare, _ = detail(chart, group=group('g-x', '/x', people=1) | {'can': {'change': True}, 'rules': [], 'boundTo': []}, all=listing([]))
-    expect(f, 'control: empty sections are not drawn', ids(wd(chart, 'Flex', 'group-side', bare, {'id': 'g-x'}, 'group-side-bare')['items']), ['group-details-card'])
+    expect(f, 'control: empty sections are not drawn, except what uses the group (it says "no access yet" and offers Give access)', ids(wd(chart, 'Flex', 'group-side', bare, {'id': 'g-x'}, 'group-side-bare')['items']), ['group-details-card', 'group-bound-card'])
+    bb = wd(chart, 'Card', 'group-bound-card', bare, {'id': 'g-x'}, 'group-bound-card-none')
+    expect(f, 'a group nothing names says so and offers Give access', ids(bb['items']), ['group-bound-none', 'group-give-access'])
     return f
 
 
@@ -456,6 +464,73 @@ def check_more_people_asks_for_a_bigger_page(chart):
     return f
 
 
+def check_give_access_is_for_this_group_only(chart):
+    f = []
+    import json as _json
+    for label, g in [('plain', full_group()), ('protected', full_group(protected=True)), ('settings', full_group(installation=True)), ('read-only', full_group(change=False))]:
+        out, _ = detail(chart, group=g)
+        bound = wd(chart, 'Card', 'group-bound-card', out, {'id': 'g-orders'}, 'group-bound-card-' + label)
+        expect(f, f'{label}: Give access is drawn (giving rights is not a change to the group)', 'group-give-access' in ids(bound['items']), True)
+    out, _ = detail(chart, group=full_group())
+    form = tbi.resolved_widget(chart, 'Form', 'group-give-access', out, {'id': 'g-orders'}, 'group-give-access')['spec']['widgetData']
+    schema = _json.loads(form['stringSchema'])
+    expect(f, 'the form asks only the namespace and the preset: no subject field to edit', sorted(schema['properties']), ['namespace', 'preset'])
+    expect(f, 'presets', schema['properties']['preset']['enum'], ['viewer', 'operator', 'editor'])
+    ops = form['actions']['rest'][0]['ops']
+    name = out['group']['accessName']
+    expect(f, 'names are DNS-safe, at most 63', bool(re.fullmatch(r'krateo-access-[a-z0-9]([a-z0-9-]*[a-z0-9])?', name)) and len(name) <= 63, True)
+    expect(f, 'the Role and the RoleBinding share the name', (ops[0]['payload']['metadata']['name'], ops[1]['payload']['metadata']['name'], ops[1]['payload']['roleRef']['name']), (name, name, name))
+    expect(f, 'the subject is the group, by its exact real name', ops[1]['payload']['subjects'], [{'apiGroup': 'rbac.authorization.k8s.io', 'kind': 'Group', 'name': '/projects/orders-team'}])
+    expect(f, 'both objects carry valid labels', [ops[i]['payload']['metadata']['labels'] for i in (0, 1)], [{'krateo.io/managed-by': 'portal-access', 'krateo.io/subject-kind': 'Group'}] * 2)
+    expect(f, 'only the namespace and the rules come from the form', [[o['name'] for o in op['payloadToOverride']] for op in ops], [['metadata.namespace', 'rules'][:2], ['metadata.namespace']])
+    # names: no collision between names that differ only in punctuation, no leading hyphen
+    a, _ = detail(chart, gid='ida111111', group=dict(full_group(), id='ida111111', name='/a/b'))
+    b, _ = detail(chart, gid='idb222222', group=dict(full_group(), id='idb222222', name='/a-b'))
+    expect(f, 'two groups differing only in punctuation get different names', a['group']['accessName'] != b['group']['accessName'], True)
+    expect(f, 'no leading slash survives into the name', a['group']['accessName'], 'krateo-access-a-b-ida11111')
+    long = detail(chart, gid='idc333333', group=dict(full_group(), id='idc333333', name='/' + '/'.join(['segment-' + str(i) for i in range(12)])))[0]['group']['accessName']
+    expect(f, 'a long name is cut to a valid one', bool(re.fullmatch(r'krateo-access-[a-z0-9-]+', long)) and len(long) <= 63 and not long.endswith('-'), True)
+    conf = form['actions']['rest'][0]['confirmation']
+    expect(f, 'the confirmation names the group and says when it counts', (conf['titleParams'], conf['alert']['messageKey']), ({'name': '/projects/orders-team'}, 'app.groups.group-access.confirm-when'))
+    # the refusals: which right is missing
+    cases = form['actions']['rest'][0]['errorMessageCases']
+    def pick(status, message):
+        for c in cases:
+            if c.get('status') not in (None, str(status)):
+                continue
+            if 'when' in c and not tbi.jq(c['when'][2:-1], {'response': {'message': message}}):
+                continue
+            return c['key']
+    rb = 'rolebindings.rbac.authorization.k8s.io is forbidden: User \"u\" cannot create resource \"rolebindings\" in API group \"rbac.authorization.k8s.io\" in the namespace \"orders\"'
+    ro = 'roles.rbac.authorization.k8s.io is forbidden: User \"u\" cannot create resource \"roles\" in API group \"rbac.authorization.k8s.io\" in the namespace \"orders\"'
+    expect(f, '403 on role bindings says so', pick(403, rb), 'app.groups.group-access.denied-rolebindings')
+    expect(f, '403 on roles says so', pick(403, ro), 'app.groups.group-access.denied-roles')
+    expect(f, '403 otherwise is general', pick(403, 'forbidden'), 'app.groups.group-access.denied')
+    expect(f, '404 is a namespace that does not exist', pick(404, ''), 'app.groups.group-access.no-namespace')
+    expect(f, '409 is a repeat', pick(409, ''), 'app.groups.group-access.exists')
+    return f
+
+
+def check_presets_are_one_definition_with_settings_page(chart):
+    f = []
+    settings = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'settings-page')))
+    def rules(ch, kind, name):
+        form = ch.get(kind, name)['spec']['widgetData']['actions']['rest'][0]['ops'][0]['payloadToOverride']
+        return [o['value'] for o in form if o['name'] == 'rules'][0]
+    ours = rules(chart, 'Form', 'group-give-access')
+    theirs = rules(settings, 'Form', 'access-grant')
+    expect(f, 'the same preset expression in both forms', ours, theirs)
+    for preset, verbs in [('viewer', ['get', 'list', 'watch']), ('editor', ['*'])]:
+        r = tbi.jq(ours[2:-1], {'json': {'preset': preset}})
+        expect(f, f'{preset} resolves to its rules', r[0]['verbs'], verbs)
+    # settings-page without a group preselected still prefills a User, as before
+    init = [e for e in settings.get('Form', 'access-grant')['spec']['widgetDataTemplate'] if e['forPath'] == 'initialValues'][0]['expression']
+    expect(f, 'the person form still prefills subjectKind User', 'subjectKind: "User"' in init, True)
+    # control: a drifted copy would differ
+    expect(f, 'control: a changed expression is not equal', ours.replace('"get"', '"gett"') == theirs, False)
+    return f
+
+
 # ---------------------------------------------------------------------------------------------
 # The chart
 
@@ -468,7 +543,7 @@ def check_reads_are_as_the_caller_and_only_the_service(chart):
             expect(f, f'{name}/{step["name"]} is under the service prefix', step['path'].lstrip('${ "').startswith('/identity/v1/groups'), True)
             expect(f, f'{name}/{step["name"]} is a read', step.get('verb'), 'GET')
             expect(f, f'{name}/{step["name"]} has no userAccessFilter (the service decides)', 'userAccessFilter' in step, False)
-    text = repr([d for d in chart.docs if d.get('kind') == 'RESTAction'])
+    text = repr([[st.get('path', '') for st in d['spec']['api']] for d in chart.docs if d.get('kind') == 'RESTAction'])   # what each stage DIALS (a link text in a filter is not a read)
     for bad in ('rolebindings', 'secrets', '/api/v1', 'rbac.authorization'):
         expect(f, f'no read of {bad}', bad in text.lower(), False)
     # control: the check does see a read of a role binding when one is there
@@ -523,7 +598,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
 
 

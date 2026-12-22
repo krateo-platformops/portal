@@ -7,6 +7,10 @@
       "app.groups.group-details.people",
       "app.groups.table.people-more"
     ],
+    "Listy/group-bound dataSource": [
+      "app.groups.group-bound.cluster-wide",
+      "app.groups.group-bound.in-namespace"
+    ],
     "Listy/group-rules dataSource": [
       "app.groups.group-rules.every-sign-in",
       "app.groups.group-rules.first-sign-in"
@@ -15,6 +19,10 @@
       "app.groups.effect.hours",
       "app.groups.effect.minutes",
       "app.groups.effect.unknown",
+      "app.groups.group-access.confirm-message",
+      "app.groups.group-access.confirm-title",
+      "app.groups.group-access.confirm-when",
+      "app.groups.group-access.submit",
       "app.groups.group-rules.everyone",
       "app.groups.group-rules.exact-one",
       "app.groups.group-rules.exact-two",
@@ -79,6 +87,10 @@
       ],
       "label": "app.groups.group-delete.label"
     },
+    "Button/group-give-access": {
+      "actions.openDrawer[0].title": "app.groups.group-access.drawer-title",
+      "label": "app.groups.group-access.open"
+    },
     "Button/group-people-show-more": {
       "label": "app.groups.group-people.show-more"
     },
@@ -105,9 +117,26 @@
     "Card/group-rules-card": {
       "title": "app.groups.group-rules.title"
     },
+    "Form/group-give-access": {
+      "actions.rest[0].errorMessage": "app.groups.group-access.error",
+      "actions.rest[0].successMessage": "app.groups.group-access.success",
+      "buttonConfig.primary.label": "app.groups.group-access.submit",
+      "stringSchema.properties.namespace.description": "app.groups.group-access.namespace-description",
+      "stringSchema.properties.namespace.title": "app.groups.group-access.namespace-title",
+      "stringSchema.properties.preset.oneOf[0].description": "app.groups.group-access.preset-viewer-description",
+      "stringSchema.properties.preset.oneOf[0].title": "app.groups.group-access.preset-viewer-title",
+      "stringSchema.properties.preset.oneOf[1].description": "app.groups.group-access.preset-operator-description",
+      "stringSchema.properties.preset.oneOf[1].title": "app.groups.group-access.preset-operator-title",
+      "stringSchema.properties.preset.oneOf[2].description": "app.groups.group-access.preset-editor-description",
+      "stringSchema.properties.preset.oneOf[2].title": "app.groups.group-access.preset-editor-title",
+      "stringSchema.properties.preset.title": "app.groups.group-access.preset-title"
+    },
     "PageHeader/groups-header": {
       "subtitle": "app.groups.header.subtitle",
       "title": "app.groups.header.title"
+    },
+    "Paragraph/group-bound-none": {
+      "text": "app.groups.group-bound.none"
     },
     "Paragraph/group-effect": {
       "text": [

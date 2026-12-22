@@ -1,0 +1,16 @@
+{{/* A group nothing names gives no access yet, and says so: the sentence a person needs before "Give access". */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-bound-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  widgetData:
+    text: No role binding names this group, so it gives no access yet.
+    textKey: app.groups.group-bound.none
+    type: secondary
+  resourcesRefs:
+    items: []

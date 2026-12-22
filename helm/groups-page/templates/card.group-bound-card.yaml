@@ -1,4 +1,4 @@
-{{/* What names this group, as the service lists it: role bindings first. The same list the service gives when a delete is refused as in use. Drawn only when something does. */}}
+{{/* What names this group, as the service lists it: role bindings first. The same list the service gives when a delete is refused as in use. ALWAYS drawn: a group nothing names says so, and that is where "Give access" lives. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,8 +20,13 @@ spec:
     variant: outlined
     allowedResources:
     - listies
+    - paragraphs
+    - buttons
     items:
     - resourceRefId: group-bound
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.boundTo // []) | length) > 0 then [ { resourceRefId: "group-bound" } ] else [ { resourceRefId: "group-bound-none" } ] end) + [ { resourceRefId: "group-give-access" } ] }'
   resourcesRefs:
     items:
     - id: group-bound
@@ -29,4 +34,16 @@ spec:
       name: group-bound
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: group-bound-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound-none
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: group-give-access
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-give-access
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

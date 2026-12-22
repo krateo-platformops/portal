@@ -1,0 +1,124 @@
+{{/* The "Give access" form of a group: ONE gated submit that creates the Role AND its RoleBinding, as ONE ordered set (Role first, stop on the
+     first error), the same shape and the same presets as settings-page's access-grant form (access.presetRules is one definition in both
+     charts, copied byte-identical: scripts/test-copied-helpers.py).
+
+     THE SUBJECT IS THE GROUP OF THIS PAGE AND CANNOT BE CHANGED. The RoleBinding's subject (kind Group, the group's exact real name), the
+     names and the labels are written into the ops' `payload` when the page is built (widgetDataTemplate), from the group the page just read.
+     The form asks only for what is the person's to choose: the namespace and the preset. There is no subject field to edit, so the grant can't be
+     pointed at another group by mistake. Both objects are named krateo-access-<slug of the name>-<8 of the group's id>: the same group gets one grant per
+     namespace (a repeat is a 409, as in access-grant: change it by removing and giving again), and two groups whose names differ only in
+     punctuation never share a name.
+
+     NO PREVIEW. The capability preview of the access page checks what a USER of that name can do, which for a group would be a check on a
+     person who does not exist. Instead the form says in words what each preset allows and where, and the confirmation says when it counts.
+
+     WHEN IT COUNTS. A RoleBinding is read by the apiserver at each request, so for a person whose sign-in ALREADY carries this group the access
+     is there at once. For a person just added to the group it comes when they sign in again (the groups are written into the sign-in).
+     This is why the confirmation does not say "within an hour": that is the other change, to who is in the group.
+
+     NEEDS: create on roles and on rolebindings in the chosen namespace, as the caller. A 403 says which one is missing. If the RoleBinding
+     is the one refused, the Role was already created, and the message says so. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-give-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    stringSchema: |-
+      {"type":"object","required":["namespace","preset"],"properties":{"namespace":{"type":"string","title":"Namespace","titleKey":"app.groups.group-access.namespace-title","description":"The namespace the access is given in. A grant covers one namespace at a time.","descriptionKey":"app.groups.group-access.namespace-description"},"preset":{"type":"string","title":"What the group may do","titleKey":"app.groups.group-access.preset-title","enum":["viewer","operator","editor"],"default":"viewer","oneOf":[{"const":"viewer","title":"viewer","titleKey":"app.groups.group-access.preset-viewer-title","description":"Read compositions and blueprints in this namespace. Nothing can be changed.","descriptionKey":"app.groups.group-access.preset-viewer-description"},{"const":"operator","title":"operator","titleKey":"app.groups.group-access.preset-operator-title","description":"Everything viewer can do, and create and update compositions. Nothing can be deleted.","descriptionKey":"app.groups.group-access.preset-operator-description"},{"const":"editor","title":"editor","titleKey":"app.groups.group-access.preset-editor-title","description":"Every action on compositions and blueprints in this namespace, deleting included.","descriptionKey":"app.groups.group-access.preset-editor-description"}]}}}
+    buttonConfig:
+      primary:
+        label: Give access
+        labelKey: app.groups.group-access.submit
+        icon: fa-user-shield
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: create-role
+          headers:
+            - 'Content-Type: application/json'
+          successMessage: Access given.
+          successMessageKey: app.groups.group-access.success
+          errorMessage: The access could not be given.
+          errorMessageKey: app.groups.group-access.error
+          errorMessageCases:
+            - status: "403"
+              when: '${ (.response.message // "") | test("\"rolebindings\"") }'
+              key: app.groups.group-access.denied-rolebindings
+              fallback: You may not create role bindings in that namespace. The role was created but is not bound to the group yet.
+            - status: "403"
+              when: '${ (.response.message // "") | test("\"roles\"") }'
+              key: app.groups.group-access.denied-roles
+              fallback: You may not create roles in that namespace. Nothing was changed.
+            - status: "403"
+              key: app.groups.group-access.denied
+              fallback: You are not allowed to give access in that namespace. Nothing was changed.
+            - status: "404"
+              key: app.groups.group-access.no-namespace
+              fallback: That namespace does not exist. Nothing was changed.
+            - status: "409"
+              key: app.groups.group-access.exists
+              fallback: This group already has access given this way in that namespace. Remove it first to give a different one.
+          loading:
+            display: true
+          ops:
+            - resourceRefId: create-role
+              payload:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: Role
+                metadata:
+                  name: ""
+                  labels: {}
+              payloadToOverride:
+                - name: metadata.namespace
+                  value: '${ .json.namespace }'
+                - name: rules
+                  value: '${ {{ include "access.presetRules" . }} }'
+            - resourceRefId: create-rolebinding
+              payload:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: RoleBinding
+                metadata:
+                  name: ""
+                  labels: {}
+                roleRef:
+                  apiGroup: rbac.authorization.k8s.io
+                  kind: Role
+                  name: ""
+                subjects: []
+              payloadToOverride:
+                - name: metadata.namespace
+                  value: '${ .json.namespace }'
+  widgetDataTemplate:
+    - forPath: actions.rest[0].ops[0].payload.metadata
+      expression: '${ { name: .group.accessName, labels: { "krateo.io/managed-by": "portal-access", "krateo.io/subject-kind": "Group" } } }'
+    - forPath: actions.rest[0].ops[1].payload.metadata
+      expression: '${ { name: .group.accessName, labels: { "krateo.io/managed-by": "portal-access", "krateo.io/subject-kind": "Group" } } }'
+    - forPath: actions.rest[0].ops[1].payload.roleRef
+      expression: '${ { apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: .group.accessName } }'
+    - forPath: actions.rest[0].ops[1].payload.subjects
+      expression: '${ [ { apiGroup: "rbac.authorization.k8s.io", kind: "Group", name: .group.name } ] }'
+    - forPath: actions.rest[0].confirmation
+      expression: '${ .giveAccess.confirmation }'
+  resourcesRefs:
+    items:
+      - id: create-role
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: roles
+        verb: POST
+      - id: create-rolebinding
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: rolebindings
+        verb: POST

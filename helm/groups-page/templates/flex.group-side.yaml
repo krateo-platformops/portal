@@ -27,7 +27,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "group-details-card" } ]
         + (if ((.rules // []) | length) > 0 then [ { resourceRefId: "group-rules-card" } ] else [] end)
-        + (if ((.boundTo // []) | length) > 0 then [ { resourceRefId: "group-bound-card" } ] else [] end)
+        + [ { resourceRefId: "group-bound-card" } ]
         + (if ((.inside // []) | length) > 0 then [ { resourceRefId: "group-inside-card" } ] else [] end) }
   resourcesRefs:
     items:

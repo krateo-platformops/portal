@@ -20,10 +20,11 @@ spec:
       iconVariant: dot
       primaryText: '{primary}'
       subPrimaryText: '{secondary}'
+      navigateTo: '{href}'
       ellipsis: true
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.boundTo // [])[] | { primary: .name, secondary: ((.kind) + (if .namespace != "" then " in " + .namespace else "" end)) } ] }'
+    expression: '${ [ (.boundTo // [])[] | { primary: .name, secondary: ((.kind) + (if .namespace != "" then " in " + .namespace else " · whole cluster" end)), secondaryKey: (if .namespace != "" then "app.groups.group-bound.in-namespace" else "app.groups.group-bound.cluster-wide" end), secondaryParams: { kind: .kind, namespace: .namespace }, href: .href } ] }'
   resourcesRefs:
     items: []

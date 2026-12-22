@@ -1,0 +1,42 @@
+{{/* "Give access": opens the drawer with the form that creates a Role and a RoleBinding naming THIS group, in a namespace the person picks.
+
+     ALWAYS DRAWN, protected groups and groups the installation sets included: giving rights to a group is not a change to the group. The
+     person's own rights decide whether it works, and the form says which one is missing when the apiserver refuses (a Role, a RoleBinding).
+     It is disabled only while the group itself could not be read (the page then shows a sentence instead and this button is not drawn). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-give-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Give access
+    labelKey: app.groups.group-access.open
+    icon: fa-plus
+    type: default
+    size: middle
+    clickActionId: open-give-access
+    actions:
+      openDrawer:
+        - id: open-give-access
+          type: openDrawer
+          resourceRefId: give-access-form
+          title: Give access to this group
+          titleKey: app.groups.group-access.drawer-title
+          size: large
+  resourcesRefs:
+    items:
+      - id: give-access-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: group-give-access
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

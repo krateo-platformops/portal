@@ -90,6 +90,15 @@ spec:
     def one(k): (.[k] // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end;
     # A rule is ONE sentence per shape and per number of conditions, each its own catalog key, so a language that joins differently (Italian "e")
     # reads well: no sentence is glued from parts here. ALL conditions must be true. Three or more are listed in one parameter.
+    # The name a "Give access" grant takes for THIS group: a DNS-safe slug of the real name (at most 40 characters, no leading or trailing hyphen) and the
+    # first 8 letters and digits of the group's own id, so two groups whose names differ only in punctuation never collide. Empty when there is no id.
+    def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] | gsub("-+$"; "");
+    def accessName($g): (($g.id // "") | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:8]) as $i
+      | if $i == "" then "" else ("krateo-access-" + (($g.name // "") | slug) + "-" + $i) end;
+    def bindingHref:
+      if .kind == "RoleBinding" and (.namespace // "") != "" then "/resources/" + .namespace + "/rbac.authorization.k8s.io/v1/rolebindings/" + .name
+      elif .kind == "ClusterRoleBinding" then "/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/" + .name
+      else "" end;
     def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
     def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
     def ruleLine:
@@ -145,6 +154,7 @@ spec:
           bindings: ($g.bindings // 0),
           note: (if ($g.protected // false) then "protected" elif ($g.fromInstallation // false) then "settings" else "" end),
           allows: $allows,
+          accessName: accessName($g),
           canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
           canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
           canDelete: (($g.can.change // false) and ($allows | index("delete")) != null)
@@ -156,6 +166,19 @@ spec:
           ruleDecides: ((.atNextSignIn // "stays") == "ruleDecides"),
           removable: (if has("removable") then .removable else true end)
         } ],
+        giveAccess: {
+          confirmation: {
+            title: ("Give access to " + ($g.name // "") + "?"),
+            titleKey: "app.groups.group-access.confirm-title",
+            titleParams: { name: ($g.name // "") },
+            message: ("This creates a role and a role binding that give the group " + ($g.name // "") + " the access of the chosen preset in the chosen namespace."),
+            messageKey: "app.groups.group-access.confirm-message",
+            messageParams: { name: ($g.name // "") },
+            okLabel: "Give access",
+            okLabelKey: "app.groups.group-access.submit",
+            alert: { type: "info", message: "For people whose sign-in already has this group, it counts at once. People added to the group later get it when they sign in again.", messageKey: "app.groups.group-access.confirm-when" }
+          }
+        },
         peopleShown: (($p.items // []) | length),
         peopleCut: ((($p.next // "") | tostring) != ""),
         peopleMore: ((($g.peopleMore // $p.peopleMore // false))),
@@ -163,7 +186,7 @@ spec:
         peopleNext: (if ((($p.next // "") | tostring) != "") then ((($p.items // []) | length) | if . >= 500 then 0 else ([. * 2, 500] | min) end) else 0 end),
         effect: effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end),
         rules: [ ($g.rules // [])[]? | ruleLine + { decides: (.decides // false) } ],
-        boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } ]
+        boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: bindingHref } ]
                  | sort_by(if .kind == "RoleBinding" then 0 elif .kind == "ClusterRoleBinding" then 1 else 2 end),
         inside: [ ($all.items // [])[]? | select((.parentId // "") == ($g.id // "x")) | { id: (.id // ""), name: (.name // "") } ]
       }
