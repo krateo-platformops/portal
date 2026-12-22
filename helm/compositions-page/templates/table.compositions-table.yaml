@@ -108,6 +108,10 @@ spec:
         labelKey: app.compositions.menu.open-blueprint
         icon: fa-layer-group
         visibleWhenKey: hasBlueprint
+      - actionId: pin
+        label: Pin to dashboard
+        labelKey: app.compositions.menu.pin
+        icon: fa-thumbtack
     actions:
       rest:
         - id: pause
@@ -187,6 +191,18 @@ spec:
           type: navigate
           {{/* The placeholders are filled from the row; a path that starts with ${ would be jq over the widget instead. */}}
           path: /blueprints/${blueprintNs}/${blueprintName}
+      openModal:
+        - id: pin
+          type: openModal
+          resourceRefId: pin-panel
+          title: Pin to dashboard
+          titleKey: app.compositions.menu.pin
+          size: default
+          extras:
+            name: name
+            namespace: ns
+            kind: kind
+            apiVersion: apiVersion
     dataSource: []
     {{/* Live-refresh: watch the composition kinds this table lists. Computed from the */}}
     {{/* data (the distinct apiVersion/kind in .list) — NOT a hardcoded kind list — so it */}}
@@ -249,4 +265,10 @@ spec:
     name: compositions-list
     namespace: {{ .Release.Namespace }}
   resourcesRefs:
-    items: []
+    items:
+      - id: pin-panel
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-pin-panel
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

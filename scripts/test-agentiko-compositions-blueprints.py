@@ -374,7 +374,9 @@ dbtn = named(bpage, 'Button', 'blueprint-detail-ask-agentiko')
 button_check('blueprint detail button', dbtn, d, 'askHref', '/blueprints')
 check('blueprint detail button: not found -> the list', jq(expr_of(dbtn, 'actions'), missing)['navigate'][0]['path'], '/blueprints')
 acts = items_of(named(bpage, 'Flex', 'blueprint-detail-actions'))
-check('blueprint detail actions: Ask immediately left of Create', acts[acts.index('blueprint-detail-create') - 1], 'blueprint-detail-ask-agentiko')
+# The canvas (Detail pages, BlueprintDetail) draws Ask Agentiko, Update to <latest>, Create composition: the update may sit between, nothing else.
+check('blueprint detail actions: Ask left of Create, only the version update between', [a for a in acts[acts.index('blueprint-detail-ask-agentiko'):acts.index('blueprint-detail-create')] if a != 'blueprint-detail-update-header'], ['blueprint-detail-ask-agentiko'])
+check('blueprint detail actions: Ask comes first', acts.index('blueprint-detail-ask-agentiko'), 0)
 
 # Running compositions (visual audit BP-1, STATE-1): each row prints the state the Compositions list
 # prints for the same object, from the same conditions, and its colour is that state's. A paused
@@ -474,7 +476,7 @@ check('marketplace: installed list refused -> not "0 installed"', ('0 shown here
 mbtn = named(mpage, 'Button', 'marketplace-ask-agentiko')
 button_check('marketplace button', mbtn, out, 'askHref', '/marketplace')
 check('marketplace button: keyExtras = the header\'s', mbtn['spec']['keyExtras'], named(mpage, 'PageHeader', 'marketplace-page-header')['spec']['keyExtras'])
-check('marketplace header: the button alone', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko'])
+check('marketplace header: Ask Agentiko and Open Blueprint Builder', items_of(named(mpage, 'PageHeader', 'marketplace-page-header')), ['marketplace-ask-agentiko', 'marketplace-open-builder'])
 
 d = jq(detail_prog, {'name': 'redis', 'catalog': INDEX, 'compdefs': [{'name': 'redis', 'ns': 'team-alpha', 'version': '1.1.0', 'repo': 'redis', 'url': BASE}]})
 href, prompt = ask(d['askHref'])
@@ -653,7 +655,7 @@ def filters_checks():
     check('filters: certification on every card', {c['name']: c['certLabel'] for c in out['cards']},
           {'aws-vm': 'Krateo certified', 'azure-vm': 'Community', 'gcp-vm': 'Krateo certified', 'gke': 'Krateo certified', 'pg': 'Community'})
     check('filters: what you need chips, counted under the other filters', chips(out, 'categoryFacets'),
-          [('Any', None, True), ('Virtual machine', 3, False), ('Database', 1, False), ('Kubernetes cluster', 1, False)])
+          [('All', 5, True), ('Virtual machine', 3, False), ('Database', 1, False), ('Kubernetes cluster', 1, False)])
     check('filters: the toggle is on', [(c['label'], c['active'], qs_of(c['route'])) for c in out['communityToggle']], [('Include community', True, ('/marketplace', []))])
     out = fx(community='1', category='virtual-machine')
     # CERTIFICATION: certified is a field of the catalog entry; an annotation does not certify; Approved here needs the onboarding evidence at the entry's digest.

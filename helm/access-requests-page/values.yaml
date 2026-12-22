@@ -14,3 +14,9 @@ agentClients:
   # type: boolean
   # @schema
   enabled: false
+
+# @schema
+# description: The full address of the public request-access page, shown with a copy button when nothing is waiting ("People ask for access at ..."). Empty or absent shows the page's path on this portal, /request-access. No schema default: the default lives here.
+# type: string
+# @schema
+publicRequestAddress: ""

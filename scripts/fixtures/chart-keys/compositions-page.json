@@ -36,6 +36,23 @@
       "app.compositions.detail.state-seeding",
       "app.compositions.topology.where-state"
     ],
+    "Descriptions/descriptions-composition-detail-built-from items": [
+      "app.compositions.built-from.blueprint",
+      "app.compositions.built-from.certification",
+      "app.compositions.built-from.certified",
+      "app.compositions.built-from.cluster",
+      "app.compositions.built-from.last-mirrored",
+      "app.compositions.built-from.marketplace",
+      "app.compositions.built-from.version"
+    ],
+    "Descriptions/descriptions-composition-detail-details items": [
+      "app.compositions.details.chart",
+      "app.compositions.details.created",
+      "app.compositions.details.first-ready",
+      "app.compositions.details.kind",
+      "app.compositions.details.managed-by",
+      "app.compositions.details.uid"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -63,6 +80,29 @@
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
+    ],
+    "Paragraph/composition-detail-status-verdict textParams": [
+      "app.compositions.status.verdict-attention",
+      "app.compositions.status.verdict-converged",
+      "app.compositions.status.verdict-missing",
+      "app.compositions.status.verdict-moving",
+      "app.compositions.status.verdict-moving-rest",
+      "app.compositions.status.verdict-none",
+      "app.compositions.status.verdict-ready",
+      "app.compositions.status.verdict-unjudged"
+    ],
+    "RESTAction/composition-audit": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
     ],
     "RESTAction/composition-detail": [
       "app.compositions.failure.retried",
@@ -531,12 +571,14 @@
       "app.compositions.values.changed",
       "app.compositions.values.empty",
       "app.compositions.values.none",
+      "app.compositions.values.required",
       "app.compositions.values.type",
-      "app.compositions.values.type-list",
-      "app.compositions.values.type-list-required",
-      "app.compositions.values.type-required"
+      "app.compositions.values.type-list"
     ]
   },
+  "emittedPrefixes": [
+    "app.audit."
+  ],
   "fields": {
     "Alert/composition-detail-access-alert": {
       "title": [
@@ -558,6 +600,17 @@
         "app.compositions.detail.remote-title",
         "app.compositions.detail.remote-title-unnamed"
       ]
+    },
+    "Alert/composition-detail-upgrade-alert": {
+      "description": [
+        "app.compositions.upgrade.approved",
+        "app.compositions.upgrade.approved-progress",
+        "app.compositions.upgrade.automatic",
+        "app.compositions.upgrade.manual",
+        "app.compositions.upgrade.manual-counted",
+        "app.compositions.upgrade.paused"
+      ],
+      "title": "app.compositions.upgrade.title"
     },
     "Alert/compositions-cluster-down": {
       "description": [],
@@ -582,6 +635,14 @@
     "Button/composition-detail-edit": {
       "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
       "label": "app.compositions.detail.edit-values"
+    },
+    "Button/composition-detail-history-link": {
+      "actions.openDrawer[0].title": "app.compositions.activity.title",
+      "label": "app.compositions.events.history-link"
+    },
+    "Button/composition-detail-manifest-link": {
+      "actions.openDrawer[0].title": "app.compositions.manifest.title",
+      "label": "app.compositions.details.manifest-link"
     },
     "Button/composition-detail-pause": {
       "actions.rest[0].confirmation.message": "app.compositions.detail.pause-confirm-message",
@@ -609,16 +670,15 @@
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.relations.retry"
     },
-    "Button/composition-detail-sync": {
-      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
-      "label": "app.compositions.detail.refresh"
-    },
     "Button/composition-detail-upgrade-button": {
       "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
       "label": "app.compositions.upgrade.button"
     },
     "Button/composition-detail-upgrade-open-blueprint": {
       "label": "app.compositions.upgrade.open-blueprint"
+    },
+    "Button/composition-detail-upgrade-review": {
+      "label": "app.compositions.upgrade.review"
     },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
@@ -644,8 +704,14 @@
     "Card/card-composition-detail-audit": {
       "title": "app.compositions.audit.title"
     },
+    "Card/card-composition-detail-built-from": {
+      "title": "app.compositions.built-from.title"
+    },
+    "Card/card-composition-detail-details": {
+      "title": "app.compositions.details.title"
+    },
     "Card/card-composition-detail-events": {
-      "title": "app.compositions.events.title"
+      "title": "app.compositions.events.recent-title"
     },
     "Card/card-composition-detail-health": {
       "collapseLabel": "app.compositions.conditions.collapse",
@@ -656,16 +722,12 @@
       "expandLabel": "app.compositions.manifest.expand",
       "title": "app.compositions.manifest.title"
     },
-    "Card/card-composition-detail-metadata": {
-      "title": "app.compositions.metadata.title"
-    },
     "Card/card-composition-detail-reconcile": {
       "extra": "app.compositions.reconcile.activity-extra",
       "title": "app.compositions.reconcile.activity-title"
     },
     "Card/card-composition-detail-relations": {
-      "title": "app.compositions.relations.title",
-      "tooltip": "app.compositions.relations.tooltip"
+      "title": "app.compositions.relations.title"
     },
     "Card/card-composition-detail-resources-graph": {
       "title": "app.compositions.resources-graph.title"
@@ -677,9 +739,6 @@
     },
     "Card/card-composition-detail-status": {
       "title": "app.compositions.status.title"
-    },
-    "Card/card-composition-detail-upgrade": {
-      "title": "app.compositions.upgrade.title"
     },
     "Card/composition-detail-access": {
       "title": "app.compositions.access.title"
@@ -719,6 +778,7 @@
       ]
     },
     "Listy/compositions-cards": {
+      "actions.openModal[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
@@ -732,7 +792,11 @@
       "itemTemplate.rowActions[0].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[1].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[2].label": "app.compositions.menu.resume",
-      "itemTemplate.rowActions[3].label": "app.compositions.menu.open-blueprint"
+      "itemTemplate.rowActions[3].label": "app.compositions.menu.open-blueprint",
+      "itemTemplate.rowActions[4].label": "app.compositions.menu.pin"
+    },
+    "Listy/compositions-picker-list": {
+      "itemTemplate.linkText": "app.compositions.picker.use"
     },
     "Listy/list-composition-detail-problems": {
       "footer": [
@@ -775,6 +839,11 @@
         "app.compositions.failure.retried"
       ]
     },
+    "Paragraph/composition-detail-relations-count": {
+      "text": [
+        "app.compositions.relations.count"
+      ]
+    },
     "Paragraph/composition-detail-relations-empty": {
       "text": [
         "app.compositions.relations.empty-counted",
@@ -783,6 +852,9 @@
         "app.compositions.relations.read-denied",
         "app.compositions.relations.read-failed"
       ]
+    },
+    "Paragraph/composition-detail-relations-note": {
+      "text": "app.compositions.relations.not-created-note"
     },
     "Paragraph/composition-detail-resources-graph-note": {
       "text": [
@@ -801,6 +873,11 @@
         "app.compositions.rollout.converging-pending",
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since"
+      ]
+    },
+    "Paragraph/composition-detail-rollout-lagging": {
+      "text": [
+        "app.compositions.rollout.lagging"
       ]
     },
     "Paragraph/composition-detail-rollout-time": {
@@ -824,18 +901,20 @@
         "app.compositions.status.no-signal"
       ]
     },
+    "Paragraph/composition-detail-status-verdict": {
+      "text": [
+        "app.compositions.status.verdict-attention",
+        "app.compositions.status.verdict-converged",
+        "app.compositions.status.verdict-missing",
+        "app.compositions.status.verdict-moving",
+        "app.compositions.status.verdict-moving-rest",
+        "app.compositions.status.verdict-none",
+        "app.compositions.status.verdict-ready",
+        "app.compositions.status.verdict-unjudged"
+      ]
+    },
     "Paragraph/composition-detail-upgrade-denied": {
       "text": "app.compositions.upgrade.denied"
-    },
-    "Paragraph/composition-detail-upgrade-text": {
-      "text": [
-        "app.compositions.upgrade.approved",
-        "app.compositions.upgrade.approved-progress",
-        "app.compositions.upgrade.automatic",
-        "app.compositions.upgrade.manual",
-        "app.compositions.upgrade.manual-counted",
-        "app.compositions.upgrade.paused"
-      ]
     },
     "Paragraph/composition-detail-upgrade-waiting": {
       "text": [
@@ -846,6 +925,12 @@
     "Paragraph/composition-detail-values-differ": {
       "text": [
         "app.compositions.values.differ"
+      ]
+    },
+    "Paragraph/composition-pin-summary": {
+      "text": [
+        "app.compositions.detail.pin-confirm-message",
+        "app.compositions.detail.unpin-confirm-message"
       ]
     },
     "Paragraph/compositions-cluster-label": {
@@ -912,6 +997,7 @@
       "title": "app.compositions.reconcile.p95"
     },
     "Table/compositions-table": {
+      "actions.openModal[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.menu.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.menu.pause-confirm-title",
@@ -932,7 +1018,8 @@
       "rowActions[0].label": "app.compositions.menu.pause",
       "rowActions[1].label": "app.compositions.menu.pause",
       "rowActions[2].label": "app.compositions.menu.resume",
-      "rowActions[3].label": "app.compositions.menu.open-blueprint"
+      "rowActions[3].label": "app.compositions.menu.open-blueprint",
+      "rowActions[4].label": "app.compositions.menu.pin"
     },
     "Table/table-composition-detail-relations": {
       "columns[0].title": "app.compositions.table.column-kind",
@@ -943,14 +1030,7 @@
       "columns[0].title": "app.compositions.values.column-value",
       "columns[1].title": "app.compositions.values.column-type",
       "columns[2].title": "app.compositions.values.column-current",
-      "columns[3].title": "app.compositions.values.column-default",
-      "columns[4].title": "app.compositions.values.column-changed"
-    },
-    "Tabs/composition-detail-tabs": {
-      "items[0].label": "app.compositions.tabs.resources",
-      "items[1].label": "app.compositions.tabs.values",
-      "items[2].label": "app.compositions.tabs.activity",
-      "items[3].label": "app.compositions.tabs.conditions-metadata"
+      "columns[3].title": "app.compositions.values.column-default"
     },
     "Tag/composition-detail-access-plan": {
       "label": "app.compositions.access-plan.active"

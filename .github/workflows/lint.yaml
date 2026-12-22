@@ -63,8 +63,12 @@ jobs:
             if grep -q '^dependencies:' "${dir}/Chart.yaml"; then
               helm dependency build "${dir}" >/dev/null 2>&1 || helm dependency update "${dir}" >/dev/null 2>&1 || true
             fi
-            helm lint "${dir}" || fail=1
-            helm template smoke "${dir}" >/dev/null || fail=1
+            # A chart whose per-install fields have no default on purpose keeps example values in
+            # ci/*-values.yaml (never packaged: .helmignore). Render with them when present, as the release gate does.
+            vals=()
+            for f in "${dir}"/ci/*-values.yaml; do if [ -f "$f" ]; then vals+=(-f "$f"); fi; done
+            helm lint "${dir}" ${vals[@]+"${vals[@]}"} || fail=1
+            helm template smoke "${dir}" ${vals[@]+"${vals[@]}"} >/dev/null || fail=1
             echo "::endgroup::"
           done
           exit $fail
@@ -165,6 +169,8 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-values-schema.py
+          # No mapping of a Chart.yaml or values.yaml names a key twice (YAML keeps the last, silently: a floor must not win by position).
+          python3 scripts/lint-yaml-duplicate-keys.py
 
   # Helm stores one release record as base64(gzip(json)) in a Secret, and k8s rejects a Secret whose
   # decoded data passes MaxSecretSize — a compiled-in 1 MiB constant. The portal crossed it on
@@ -260,12 +266,15 @@ jobs:
   # nothing else. `resourceNames` cannot narrow a `list`, so there is no smaller version to fall
   # back on — which is why the fix was to change the question, not to shrink the grant.
   # adminGroupReadAccess: the platform owner decided 2026-12-14 (reversing 2026-12-11) that admins read everything the cluster
-  # serves EXCEPT credentials (core Secrets and the credential groups in the values deny-list). RBAC has no deny rule, so a
-  # Kyverno ClusterPolicy computes the role's rules from API discovery. scripts/test-admins-read.py checks the render (the role
-  # is seeded without rules, the policy writes only get/list/watch, its discovery queries drop secrets, subresources and every
-  # denied group over a fixture, it fires on CRD and APIService events, Kyverno's grant is scoped to that one role, the binding
-  # targets only the group `admins`) and then proves its own checks fail on 36 mutations. The WRITE role stays
-  # least-privilege and generated (scripts/test-admins-write.py).
+  # serves EXCEPT credentials (core Secrets and the credential groups in the values deny-list), and 2026-12-20 that the role is
+  # AGGREGATED (the Kyverno policy that rebuilt one ClusterRole on every CRD event starved Kyverno's background queue). RBAC has no
+  # deny rule, so the role is the union of small ones: a static core role, plus one ClusterRole per APIService that a Kyverno
+  # GeneratingPolicy creates (CREATE only), and the aggregationRule's selector leaves out the denied groups' hashed labels.
+  # scripts/test-admins-read.py checks the render (aggregated role without rules, the deny selector, the static role, the
+  # policy's trigger/synchronize/template, Kyverno's grants, the binding to the group `admins` only), simulates the cluster over the
+  # render (a denied group, also one with a name longer than a label value, and secrets are never readable; a new group is; a removed
+  # APIService's role is gone) and then proves its own checks fail on 47 mutations. The WRITE role stays least-privilege and
+  # generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
     steps:
@@ -282,7 +291,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: The admins read role is computed read-only and never reaches credentials; the write role covers every admin write and grants nothing else
+      - name: The admins read role is aggregated read-only and never reaches credentials; the write role covers every admin write and grants nothing else
         run: |
           set -euo pipefail
           python3 -c "import yaml, jmespath" 2>/dev/null || pip3 install --user pyyaml jmespath
@@ -413,6 +422,16 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-dangling-refs.py
+
+      # snowplow never stores or pushes a RESTAction that declares a non-GET stage, so a widget that reads one is never
+      # refreshed in place. A permission is asked with an `access` stage (snowplow 1.12.92), which has no POST; this lint
+      # fails a non-GET stage in a RESTAction a widget reads (unless listed, with its readers and a reason, in
+      # scripts/fixtures/ra-write-readers.json) and an access stage that still carries a verb, path, payload or endpointRef.
+      - name: No widget reads a RESTAction that declares a write
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-ra-write-readers.py
 
       # A ref that resolves can still name something the apiserver refuses: alerts-page 1.8.119
       # shipped a Select named `alerts-hasIncidents` (uppercase), referenced consistently, so every
@@ -586,6 +605,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-builder-publish-orphan.py
+
+      # A claim is a request to commit to a real repository: no example value may stand in for what it must supply, and the
+      # examples CI renders with (ci/ci-values.yaml) must not ship in the package. Runs its own controls.
+      - name: builder-publish has no per-claim defaults and packages without ci/
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-builder-publish-claim-required.py
 
   # The Builder CRs (files/builders/*.builder.yaml, rendered by templates/builders.yaml) are byte-identical copies of the frontend's fixtures
   # (krateo-platformops/frontend ui/src/builders/fixtures). This compares them with the frontend
@@ -1554,6 +1581,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
+          python3 scripts/test-blueprint-detail-header.py
 
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
@@ -1636,6 +1664,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
+
+      # The dashboard's "Since your previous sign-in" line, read-only: the person's login-times ConfigMap (get-only, stamped by authn), what arrived and cleared after
+      # previousLogin counted from the records' own timestamps, and what each state draws, every sentence by catalog key.
+      - name: Dashboard since your previous sign-in, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-dashboard-since.py
 
       # DASH-4: Pin to dashboard on a composition's page: the state read as the person (ready, not enabled, unreadable, unknown kind, full), the
       # label and reasons by catalog key, and the write: add or remove exactly this composition in the person's own layout, keeping the rest.
@@ -1729,6 +1765,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agent-actions.py
+
+      # The Agents page by job (AGT-3): fixed columns, tabs, the tool server drawer.
+      - name: Agents page tabs and tool server drawer, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-tabs.py
 
 
   # snowplow resolves every widget with NO request extras on its Phase-1 walk, and a step path that
@@ -2267,6 +2310,40 @@ jobs:
       - name: The chart installs with the rights of a fresh installation
         run: bash scripts/test-registry-install-rights.sh
 
+  # Every object every chart renders is admitted by a real apiserver (kubectl apply --dry-run=server on a throwaway kind
+  # cluster) against the CRDs the chart declares it needs (krateo.io/requires-*-crd, installed at exactly the floor). portal 1.8.307
+  # shipped a Button with `actions: null`: the apiserver prunes the null, the CRD requires the field, the chart could never install.
+  # lint-pinned-crds checks widget KEYS only; this is the apiserver itself. kind, kubectl and docker are on the runner image.
+  server-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+
+      - name: The dry-run names its kind cluster per run
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-server-dry-run-cluster-name.py
+
+      - name: The apiserver admits every rendered object
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-server-dry-run.py
+
   lint-result:
     if: always()
     needs:
@@ -2316,6 +2393,7 @@ jobs:
       - public-pages
       - access-requests-page
       - registry-install-rights
+      - server-dry-run
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

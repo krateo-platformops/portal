@@ -48,11 +48,15 @@ def main():
 
     row = docs[('Flex', 'composition-detail-actions')]['spec']['widgetData']['items']
     check('row order', [i['resourceRefId'] for i in row],
-          ['composition-detail-diagnose', 'composition-detail-edit', 'composition-detail-more'])
+          ['composition-detail-diagnose', 'composition-detail-more'])
+    _t = next(t['expression'] for t in docs[('Flex', 'composition-detail-actions')]['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    _got = json.loads(subprocess.run([JQ, '-c', _t], input=json.dumps({'rollout': {'address': {'open': False}}}), capture_output=True, text=True, check=True).stdout)
+    check('the templated row (what is drawn) names no Refresh either', [i['resourceRefId'] for i in _got], ['composition-detail-diagnose', 'composition-detail-more'])
+    check('no Refresh button: the page is pushed live, a re-read has no job', ('Button', 'composition-detail-sync') in docs, False)
     more = docs[('Dropdown', 'composition-detail-more')]
     menu = more['spec']['widgetData']
     check('menu items', [i['resourceRefId'] for i in menu['items']],
-          ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
+          ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
     check('menu name', menu['ariaLabel'], 'More actions')
     expr = next(t['expression'] for t in more['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
     for label, cluster, want in [
@@ -62,35 +66,29 @@ def main():
     ]:
         got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': dict(cluster, openable=True), 'blueprintOpenable': True}), capture_output=True, text=True, check=True).stdout)
         check(f'menu, {label}', [i['resourceRefId'] for i in got],
-              ['composition-detail-blueprint'] + want + ['composition-detail-pin', 'composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
+              ['composition-detail-blueprint'] + want + ['composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
     # DET-1: a caller who cannot open the blueprint or the cluster page gets no entry for it (their name is plain text in the Metadata card).
     got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': {'name': 'prod-eu', 'hub': False, 'openable': False}, 'blueprintOpenable': False}), capture_output=True, text=True, check=True).stdout)
-    check('menu, nothing the caller can open', [i['resourceRefId'] for i in got], ['composition-detail-pin', 'composition-detail-sync', 'composition-detail-pause', 'composition-detail-delete'])
+    check('menu, nothing the caller can open', [i['resourceRefId'] for i in got], ['composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
     declared = {r['id'] for r in more['spec']['resourcesRefs']['items']}
-    check('every menu item is declared', declared >= {'composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-sync',
+    check('every menu item is declared', declared >= {'composition-detail-blueprint', 'composition-detail-cluster',
                                                        'composition-detail-pause', 'composition-detail-delete'}, True)
 
     buttons = {name: docs[('Button', name)]['spec']['widgetData'] for name in
-               ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-sync', 'composition-detail-edit']}
-    check('one primary, and it is Edit values', [(n, b['label']) for n, b in buttons.items() if b.get('type') == 'primary'],
+               ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-edit']}
+    check('one primary, and it is Edit values (on the Values card)', [(n, b['label']) for n, b in buttons.items() if b.get('type') == 'primary'],
           [('composition-detail-edit', 'Edit values')])
     check('View blueprint is a secondary button', (buttons['composition-detail-blueprint']['label'], buttons['composition-detail-blueprint']['type']), ('View blueprint', 'default'))
     cluster = docs[('Button', 'composition-detail-cluster')]['spec']['widgetData']
     check('View cluster is a secondary button', (cluster['label'], cluster['type']), ('View cluster', 'default'))
-    refresh = buttons['composition-detail-sync']
-    check('the re-read button says Refresh', (refresh['label'], refresh['icon']), ('Refresh', 'fa-arrows-rotate'))
-    action = next(a for a in refresh['actions']['rest'] if a['id'] == refresh['clickActionId'])
-    ref = next(r for r in docs[('Button', 'composition-detail-sync')]['spec']['resourcesRefsTemplate']
-               if r['template']['id'] == action['resourceRefId'])['template']
-    check('Refresh only re-reads the composition', (ref['verb'], action['successMessage']), ('GET', 'Composition refreshed'))
 
     check('the blueprint label is static', [t['forPath'] for t in docs[('Button', 'composition-detail-blueprint')]['spec']['widgetDataTemplate']], ['actions'])
 
-    tmpl = docs[('Descriptions', 'descriptions-composition-detail-metadata')]['spec']['widgetDataTemplate']
+    tmpl = docs[('Descriptions', 'descriptions-composition-detail-built-from')]['spec']['widgetDataTemplate']
     expr = next(t['expression'] for t in tmpl if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
-    data = {'detail': {'metadata': {'uid': 'u', 'labels': {'krateo.io/composition-installed-version': 'v0-3-706'}}, 'status': {'helmChartVersion': '1.8.83'}}}
+    data = {'detail': {'metadata': {'uid': 'u', 'labels': {'krateo.io/composition-installed-version': 'v0-3-706'}}, 'status': {'helmChartVersion': '1.8.83'}}, 'builtFrom': {'installed': '1.8.83'}}
     got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
-    check('the metadata tab says the same version', [i['value'] for i in got if i['label'] == 'Installed version'], ['1.8.83'])
+    check('the Built from card says the installed version', [i['value'] for i in got if i['label'] == 'Version'], ['1.8.83'])
 
     # Pause asks first (it stops reconciling); Resume does not. The words are the rest action's own
     # `confirmation`, and the composition is named in the Alert's item.

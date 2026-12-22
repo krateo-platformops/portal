@@ -1,0 +1,17 @@
+{{/* card.blueprint-detail-info: said when there is nothing to update to, instead of an Update action that is simply absent: the installed version is the
+     newest the catalog lists. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-update-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: "No update action: this is the newest version the registry lists."
+    textKey: app.blueprints.update.none
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -5,7 +5,7 @@
 {{/* be resolved, blueprintHref falls back to the /blueprints index (never a 404). */}}
 {{/* A secondary button in the header's "⋯" menu since 2026-12-04 (it was a link in the row, */}}
 {{/* labelled with the blueprint's name and version): the blueprint's name and the installed */}}
-{{/* version are in the Metadata card. */}}
+{{/* version are in the Built from card. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

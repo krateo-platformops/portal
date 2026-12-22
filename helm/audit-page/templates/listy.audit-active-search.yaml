@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   widgetData:
     hideWhenEmpty: true
     itemTemplate:

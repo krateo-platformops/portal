@@ -43,37 +43,22 @@ spec:
     title: Agent control plane
     titleKey: app.agents.header.title
     subtitle: Every agent you can read on this cluster, with the model it uses, the tools it may call and who it hands work to.
+    subtitleKey: app.agents.header.subtitle
     allowedResources:
     - buttons
-    {{/* Right-aligned by the widget: policy first, then "Ask Agentiko →", then agent — `agents-new` */}}
-    {{/* is the page's primary, and P6 allows exactly one. The Agentiko button does not count */}}
-    {{/* against it and sits immediately left of it, as on every other header. */}}
+    {{/* Right-aligned by the widget: "Ask Agentiko →", then `agents-new`, the page's primary (P6 allows exactly one; the */}}
+    {{/* Agentiko button does not count against it). "Add policy" lives on the Policies tab, beside the warning that a policy */}}
+    {{/* made there is standalone (flex.agents-policies-toolbar). */}}
     items:
-    - resourceRefId: agents-policy-new-header
     - resourceRefId: agents-ask-agentiko
     - resourceRefId: agents-new
-  widgetDataTemplate:
-    {{/* Was paragraph.agents-subtitle's `forPath: text`. */}}
-    - forPath: subtitle
-      expression: '${ .subtitle }'
-    {{/* ONE pill, for the one thing no row can say: that a read failed (the table below is then */}}
-    {{/* incomplete). It names its object ("Some reads failed", not "ReadFailed"). Agents the gateway has */}}
-    {{/* not registered are NOT a header pill any more: the Gateway gaps tile counts them and each */}}
-    {{/* row names its own — the same exception five times above the fold was the audit's finding. */}}
-    {{/* Emits [] when the page is healthy, so the healthy state carries no marker at all. */}}
-    - forPath: tags
-      expression: '${ [ ( if ((.failedCount // 0) > 0) then {label:"Some reads failed", color:"red"} else empty end ) ] }'
+  {{/* No widgetDataTemplate: the title, the subtitle and the buttons are static. A failed read is its own Alert (alert.agents-read-failed), no longer a pill
+       or the subtitle's first sentence. */}}
   resourcesRefs:
     items:
     - id: agents-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-ask-agentiko
-      namespace: {{ $.Values.namespace }}
-      resource: buttons
-      verb: GET
-    - id: agents-policy-new-header
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: agents-policy-new-header
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

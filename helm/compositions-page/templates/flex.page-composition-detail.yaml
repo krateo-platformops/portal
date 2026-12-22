@@ -1,8 +1,7 @@
-{{/* Convention page root for /compositions/{namespace}/{name}. Matches the */}}
-{{/* enterprise-detail mockup: a pagehead (title + status Tag + subtitle) over a */}}
-{{/* 2-column grid (Row, 1.7fr:1fr ≈ size 15/9): left = Specification/Events/Manifest, */}}
-{{/* right = Health/Relations/Metadata. Every field is shaped server-side by the */}}
-{{/* composition-detail RA. Deferred: object-level live-refresh. */}}
+{{/* Convention page root for /compositions/{namespace}/{name}: ONE scrolling page, as the approved canvas draws it. The header (title, state pill, actions), then a
+     body of two columns (row.composition-detail-body.yaml): on the left the Status card, the Values and the Resources; on the right what it is built from, its
+     conditions, its recent events and its details. (Four tabs under the Status card were chosen before the canvas, and no later ruling keeps them.) Every field is
+     shaped server-side by the composition-detail RA. Deferred: object-level live-refresh. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,30 +24,14 @@ spec:
 {{- end }}
       - pageheaders
       - rows
-      - listies
       - cards
-      - tabs
     items:
       - resourceRefId: composition-detail-page-header
 {{- if include "announcements.on" . }}
       - resourceRefId: composition-detail-announcements
 {{- end }}
-      {{/* COMPOSITION DETAIL REDESIGN, step 1 (approved): the Status card leads, right under the
-           header, and holds this composition's incidents, so they no longer sit apart above it. */}}
-      - resourceRefId: composition-detail-status-row
-      {{/* (was) #6: Incidents strip — troubleshooting reports that analyzed THIS composition. Sits */}}
-      {{/* directly under the pagehead so an active incident is visible up front. EXCEPTION-ONLY: */}}
-      {{/* the Listy hideWhenEmpty renders nothing for a healthy composition (no incidents), and */}}
-      {{/* the vertical Flex gap collapses around the absent child — the calm default shows no strip. */}}
-      {{/* The composition's topology and where it is in it (mockup 14), first thing under the */}}
-      {{/* header because it answers "what is this made of, and what is it waiting for". Only for a */}}
-      {{/* composition whose chart renders an architecture ConfigMap: for every other one the Row's */}}
-      {{/* items resolve to [] and it renders nothing, so this page looks exactly as it did before. */}}
-      {{/* Step 3 (approved): everything below the Status card sits in four tabs. */}}
-      - resourceRefId: composition-detail-tabs
-  {{/* The Access card mounts only for a composition that publishes status.url or status.plan, so */}}
-  {{/* every other composition neither shows it nor fetches it. The list otherwise matches the */}}
-  {{/* static items above, which are what renders if the RESTAction can't be read. */}}
+      - resourceRefId: composition-detail-body
+  {{/* The list matches the static items above, which are what renders if the RESTAction can't be read; a gone or unreadable composition gets its card instead of the body. */}}
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -61,10 +44,7 @@ spec:
              [ { resourceRefId: "composition-detail-page-header" } ]
              {{ if include "announcements.on" . }}+ [ { resourceRefId: "composition-detail-announcements" } ]{{ end }}
              + (if (.placement.show // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
-             + [ { resourceRefId: "composition-detail-status-row" } ]
-             + (if (.upgrade.behind // false) then [ { resourceRefId: "composition-detail-upgrade" } ] else [] end)
-             + (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end)
-             + [ { resourceRefId: "composition-detail-tabs" } ]
+             + [ { resourceRefId: "composition-detail-body" } ]
            end }
   resourcesRefs:
     items:
@@ -80,18 +60,6 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET
-      - id: composition-detail-upgrade
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-composition-detail-upgrade
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
-      - id: composition-detail-access
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-access
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
 {{- if include "announcements.on" . }}
       - id: composition-detail-announcements
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -106,15 +74,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
-      - id: composition-detail-status-row
+      - id: composition-detail-body
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-status-row
+        name: composition-detail-body
         namespace: {{ $.Values.namespace }}
         resource: rows
-        verb: GET
-      - id: composition-detail-tabs
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-tabs
-        namespace: {{ $.Values.namespace }}
-        resource: tabs
         verb: GET

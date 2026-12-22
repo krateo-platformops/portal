@@ -12,9 +12,10 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    {{/* Facts to read, two to a row (one in a narrow container): the form variant, the one detail-page look; every value is `valueStyle: text` (the body font). */}}
+    {{/* The one detail-page look (audit #90): the form variant, one column, the label on its value's row as the canvas draws these lists (labelLayout: inline). */}}
     variant: form
-    column: 2
+    column: 1
+    labelLayout: inline
     bordered: false
     items: []
   widgetDataTemplate:

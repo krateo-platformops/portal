@@ -13,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, projects, scope, status, cluster, q, view, pick, sort, order]
   identityContext: [username]
   apiRef:
     name: composition-pin
@@ -26,7 +26,7 @@ spec:
     tooltip: ""
     disabled: true
     clickActionId: pin
-    actions:
+    actions: {}
   widgetDataTemplate:
   - forPath: labelKey
     expression: '${ if (.pinned // false) then "app.compositions.detail.unpin" else "app.compositions.detail.pin" end }'

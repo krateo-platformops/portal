@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The composition detail upgrade signal's widgets (DET-2), over the chart's OWN jq.
 
-The page mounts the upgrade card only when composition-detail says `upgrade.behind`. The card's text is chosen by the definition's upgrade
+The Built from card (right column of the page) mounts the upgrade card only when composition-detail says `upgrade.behind`. The card's text is chosen by the definition's upgrade
 policy (and whether an upgrade is already asked for); the action, a merge-patch of krateo.io/upgrade-to-version to the latest version, is
 there only under a Manual policy with the approval not yet given. A control re-runs the page expression with the flag forced on and requires the
 card to appear, so the not-behind cases are known to look at the flag.
@@ -59,26 +59,30 @@ def main():
         if got != want:
             bad += 1
             print(f'FAIL {what}: got {got!r}, want {want!r}')
-    page = program(docs, 'Flex', 'page-composition-detail', 'items')
+    page = program(docs, 'Card', 'card-composition-detail-built-from', 'items')
     base = {'placement': {'show': False}, 'access': {'visible': False}}
     up = lambda **k: dict(base, upgrade=dict({'installed': '1.3.0', 'target': '1.4.0', 'served': 'v1-4-0', 'definition': 'ready', 'resourceVersion': '91', 'policy': 'Manual', 'approved': False, 'mayApprove': True, 'moves': 3, 'behind': True, 'cd': {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'bp', 'namespace': 'ns'}}, **k))  # noqa: E731
     ids = lambda data: [i['resourceRefId'] for i in run(page, data)]  # noqa: E731
-    check('page: behind, the card follows the status row', ids(up()), ['composition-detail-page-header', 'composition-detail-status-row', 'composition-detail-upgrade', 'composition-detail-tabs'])
+    check('page: behind, the card leads the Built from card', ids(up()), ['composition-detail-upgrade', 'descriptions-composition-detail-built-from'])
     check('page: not behind, no card', 'composition-detail-upgrade' in ids(up(behind=False)), False)
     check('page: no upgrade object (catalog unread), no card', 'composition-detail-upgrade' in ids(base), False)
     card_items = program(docs, 'Card', 'card-composition-detail-upgrade', 'items')
     cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
-    check('card: Manual with nothing pending carries the action', cids(up()), ['composition-detail-upgrade-text', 'composition-detail-upgrade-button'])
-    check('card: Automatic says so and has no action', cids(up(policy='Automatic')), ['composition-detail-upgrade-text'])
-    check('card: Paused says so and has no action', cids(up(policy='Paused')), ['composition-detail-upgrade-text'])
-    check('card: already approved, no second action', cids(up(approved=True)), ['composition-detail-upgrade-text'])
-    check('card: no policy known (an older core-provider is Automatic) has no action', cids(up(policy='')), ['composition-detail-upgrade-text'])
-    check('card title carries the version it serves', run(program(docs, 'Card', 'card-composition-detail-upgrade', 'titleParams'), up()), {'target': '1.4.0'})
-    key = lambda data: run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textKey'), data)  # noqa: E731
+    ALERT = 'composition-detail-upgrade-alert'
+    check('card: the alert leads; Manual with nothing pending adds nothing under it (the approval is inside the alert)', cids(up()), [ALERT])
+    acts = program(docs, 'Alert', ALERT, 'actions')
+    aids = lambda data: [i['resourceRefId'] for i in run(acts, data)]  # noqa: E731
+    check('alert buttons: Review the update beside the primary approval when the blueprint may be opened, the approval alone when not',
+          (aids(dict(up(), blueprintOpenable=True)), aids(dict(up(), blueprintOpenable=False))),
+          (['composition-detail-upgrade-review', 'composition-detail-upgrade-button'], ['composition-detail-upgrade-button']))
+    check('alert: no buttons for Automatic, Paused, approved, no policy, or a definition that is not ready', [aids(up(policy='Automatic')), aids(up(policy='Paused')), aids(up(approved=True)), aids(up(policy='')), aids(up(definition='problem'))], [[]] * 5)
+    check('review button goes to the blueprint, and is secondary', (run(program(docs, 'Button', 'composition-detail-upgrade-review', 'actions'), {'blueprintHref': '/blueprints/web'})['navigate'][0]['path'], next(d for d in docs if d['metadata']['name'] == 'composition-detail-upgrade-review')['spec']['widgetData']['type']), ('/blueprints/web', 'default'))
+    check('the alert is a warning with its own title and the version it serves', (next(d for d in docs if d['metadata']['name'] == ALERT)['spec']['widgetData']['type'], run(program(docs, 'Alert', ALERT, 'titleParams'), up())), ('warning', {'target': '1.4.0'}))
+    key = lambda data: run(program(docs, 'Alert', ALERT, 'descriptionKey'), data)  # noqa: E731
     check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='Paused')), key(up(approved=True))],
           ['app.compositions.upgrade.manual-counted', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.paused', 'app.compositions.upgrade.approved'])
     check('text: a Manual approval with nothing counted (a failed or empty read) says no number', (key(up(moves=0)), key(dict(base, upgrade={'policy': 'Manual', 'behind': True}))), ('app.compositions.upgrade.manual',) * 2)
-    check('text params carry the count', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up()), {'installed': '1.3.0', 'target': '1.4.0', 'count': 3, 'done': 0, 'total': 0})
+    check('text params carry the count', run(program(docs, 'Alert', ALERT, 'descriptionParams'), up()), {'installed': '1.3.0', 'target': '1.4.0', 'count': 3, 'done': 0, 'total': 0})
     # ONE PRIMARY PER PAGE: while the approval waits for a caller who can give it, the header's buttons are outlined; otherwise nothing changes.
     def btype(name, data, rollout_open=False):
         return run(program(docs, 'Button', name, 'type'), dict(data, rollout={'address': {'open': rollout_open}}))
@@ -102,8 +106,8 @@ def main():
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
     # THE GUARDS: the approval moves every composition of the blueprint.
-    check('card: a caller who may not patch the definition sees the reason above a disabled button', cids(up(mayApprove=False)), ['composition-detail-upgrade-text', 'composition-detail-upgrade-denied', 'composition-detail-upgrade-button'])
-    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), (['composition-detail-upgrade-text', 'composition-detail-upgrade-button'],) * 2)
+    check('card: a caller who may not patch the definition sees the reason under the alert (its approval button is disabled)', cids(up(mayApprove=False)), [ALERT, 'composition-detail-upgrade-denied'])
+    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), ([ALERT],) * 2)
     dis = lambda data: run(program(docs, 'Button', 'composition-detail-upgrade-button', 'disabled'), data)  # noqa: E731
     check('button: disabled only on an explicit no from the access review', (dis(up(mayApprove=False)), dis(up(mayApprove=True)), dis(up(mayApprove=None))), (True, False, False))
     conf = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]['confirmation']
@@ -111,17 +115,17 @@ def main():
           (conf['typeToConfirm'], conf['titleParams'], conf['messageParams']), ({'value': 'bp'}, {'blueprint': 'bp', 'target': '1.4.0'}, {'blueprint': 'bp', 'target': '1.4.0', 'count': 3}))
     check('confirmation: the words are catalog keys', (conf['titleKey'], conf['messageKey'], conf['okLabelKey']),
           ('app.compositions.upgrade.confirm-title', 'app.compositions.upgrade.confirm-message', 'app.compositions.upgrade.confirm-ok'))
-    for st, want in (('preparing', ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting']), ('problem', ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting']), ('unknown', ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting'])):
+    for st, want in (('preparing', [ALERT, 'composition-detail-upgrade-waiting']), ('problem', [ALERT, 'composition-detail-upgrade-waiting']), ('unknown', [ALERT, 'composition-detail-upgrade-waiting'])):
         check(f'card: the definition is {st}: no Approve button, one sentence instead', cids(up(definition=st)), want)
     wk = lambda st: run(program(docs, 'Paragraph', 'composition-detail-upgrade-waiting', 'textKey'), up(definition=st))  # noqa: E731
     check('waiting: preparing and problem are two different sentences', (wk('preparing'), wk('problem')), ('app.compositions.upgrade.preparing', 'app.compositions.upgrade.problem'))
     check('header: while the definition is not ready no approval is waiting, so Edit values keeps its primary', btype(names[0], up(definition='preparing')), 'primary')
     check('card: a blueprint with a problem offers Open blueprint (default), others do not',
           (cids(dict(up(definition='problem'), blueprintOpenable=True)), cids(dict(up(definition='problem'), blueprintOpenable=False)), cids(dict(up(definition='preparing'), blueprintOpenable=True))),
-          (['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting', 'composition-detail-upgrade-open-blueprint'], ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting'], ['composition-detail-upgrade-text', 'composition-detail-upgrade-waiting']))
+          ([ALERT, 'composition-detail-upgrade-waiting', 'composition-detail-upgrade-open-blueprint'], [ALERT, 'composition-detail-upgrade-waiting'], [ALERT, 'composition-detail-upgrade-waiting']))
     check('open blueprint: a default button, never primary', run(program(docs, 'Button', 'composition-detail-upgrade-open-blueprint', 'actions'), {'blueprintHref': '/blueprints/ns/bp'})['navigate'][0]['path'], '/blueprints/ns/bp')
     check('text: after the approval the count of compositions on the new version is said, never "upgraded"', (key(up(approved=True, total=4, onNew=3)), key(up(approved=True))), ('app.compositions.upgrade.approved-progress', 'app.compositions.upgrade.approved'))
-    check('text: the progress params', run(program(docs, 'Paragraph', 'composition-detail-upgrade-text', 'textParams'), up(approved=True, total=4, onNew=3))['done'], 3)
+    check('text: the progress params', run(program(docs, 'Alert', ALERT, 'descriptionParams'), up(approved=True, total=4, onNew=3))['done'], 3)
     forced = ids(dict(up(behind=False), upgrade={'behind': True}))
     check('control: with the flag forced on the card does appear', 'composition-detail-upgrade' in forced, True)
     row_expr = program(docs, 'Row', 'composition-detail-architecture-row', 'items')

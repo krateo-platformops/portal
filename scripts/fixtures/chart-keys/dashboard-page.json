@@ -23,6 +23,12 @@
       "app.dashboard.returning.change-named",
       "app.dashboard.returning.change-who"
     ],
+    "Listy/dashboard-since-list dataSource": [
+      "app.dashboard.since.incidents-cleared",
+      "app.dashboard.since.incidents-new",
+      "app.dashboard.since.proposals-decided",
+      "app.dashboard.since.proposals-new"
+    ],
     "Listy/dashboard-strip dataSource": [
       "app.dashboard.strip.detail-incident-alerts",
       "app.dashboard.strip.detail-not-checked",
@@ -279,6 +285,7 @@
       "app.shared.steps.who-you"
     ],
     "RESTAction/dashboard-inbox": [
+      "app.dashboard.filters.chip-source",
       "app.dashboard.health.detail-critical",
       "app.dashboard.health.detail-ok",
       "app.dashboard.health.detail-unknown",
@@ -341,6 +348,8 @@
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending",
       "app.shared.composition-state.unknown",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -363,6 +372,19 @@
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending",
       "app.shared.composition-state.unknown"
+    ],
+    "RESTAction/dashboard-recent-changes": [
+      "app.audit.action.create",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-success",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
@@ -611,7 +633,8 @@
   },
   "emittedPrefixes": [
     "app.compositions.",
-    "app.shared."
+    "app.shared.",
+    "app.audit."
   ],
   "fields": {
     "Button/dashboard-ask-agentiko": {
@@ -847,6 +870,15 @@
     },
     "Paragraph/dashboard-scope-managed": {
       "text": "app.dashboard.first-visit.scope-managed"
+    },
+    "Paragraph/dashboard-since-note": {
+      "text": [
+        "app.dashboard.since.refused",
+        "app.dashboard.since.unreadable"
+      ]
+    },
+    "Paragraph/dashboard-since-title": {
+      "text": "app.dashboard.since.title"
     },
     "PieChart/dashboard-needs-by-source": {
       "legendLabels[0].label": "app.dashboard.needs.section",

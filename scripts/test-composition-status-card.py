@@ -73,11 +73,11 @@ EMPTY = {'total': 0, 'healthyCount': 0, 'resources': []}
 # converging", "2 converging", both "Pending", under an amber gauge.
 PAUSED_MISSING = {'total': 2, 'healthyCount': 0, 'failedCount': 0, 'driftCount': 0, 'pendingCount': 0, 'convergingCount': 0,
                   'notFoundCount': 2, 'unreadCount': 0, 'converged': False, 'convergencePercent': 0,
-                  'composition': {'state': 'paused', 'stateLabel': 'Paused', 'pausedSince': '4 Nov 10:10 UTC', 'readyReason': 'ReconcilePaused'},
+                  'composition': {'state': 'paused', 'stateLabel': 'Paused', 'pausedSince': '4 Nov 10:10 UTC', 'pausedAt': '2026-11-04T10:10:00Z', 'readyReason': 'ReconcilePaused'},
                   'resources': [res('ConfigMap', 'acme-feedback-oas', 'notFound', 'NotFound', '/resources/krateo-system/core/v1/configmaps/acme-feedback-oas'),
                                 res('RestDefinition', 'acme-feedback-form', 'notFound', 'NotFound')]}
-PAUSED_OK = dict(HEALTHY, composition={'state': 'paused', 'pausedSince': '', 'readyReason': 'ReconcilePaused'})
-PAUSED_PENDING = dict(CONVERGING, unreadCount=0, composition={'state': 'paused', 'pausedSince': '4 Nov 10:10 UTC'})
+PAUSED_OK = dict(HEALTHY, composition={'state': 'paused', 'pausedSince': '', 'pausedAt': '', 'readyReason': 'ReconcilePaused'})
+PAUSED_PENDING = dict(CONVERGING, unreadCount=0, composition={'state': 'paused', 'pausedSince': '4 Nov 10:10 UTC', 'pausedAt': '2026-11-04T10:10:00Z'})
 # Visual audit CMP-7: nothing can assess it (Ready=Unknown, ZeroEvidence); its one child has no readiness.
 UNKNOWN = {'total': 1, 'healthyCount': 0, 'failedCount': 0, 'driftCount': 0, 'pendingCount': 0, 'convergingCount': 0, 'noReadinessCount': 1,
            'unreadCount': 0, 'converged': False, 'convergencePercent': 0,
@@ -91,7 +91,8 @@ MISSING = dict(PAUSED_MISSING, composition={'state': 'failed'})
 
 def main():
     docs = render()
-    verdict = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'text')
+    vkey = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'textKey')
+    vparams = program(docs, 'Paragraph', 'composition-detail-status-verdict', 'textParams')
     problems = program(docs, 'Listy', 'list-composition-detail-problems', 'dataSource')
     rail = program(docs, 'Listy', 'list-composition-detail-rail', 'dataSource')
     rail_map = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'list-composition-detail-rail')['spec']['widgetData']['itemTemplate']['bar']['color']['map']
@@ -103,18 +104,32 @@ def main():
             bad += 1
             print(f'FAIL {what}: got {got!r}, want {want!r}')
 
-    check('verdict healthy', run(verdict, HEALTHY), 'All 3 resources match the desired state')
-    check('verdict broken', run(verdict, BROKEN), '2 of 9 resources need attention')
-    check('verdict converging', run(verdict, CONVERGING), '2 of 4 resources ready, the rest still converging')
-    check('verdict empty', run(verdict, EMPTY), 'This composition manages no resources it can read yet')
+    K = 'app.compositions.status.verdict-'
+
+    def verdict(data, *names):
+        """The sentence is the catalog's: the key, and the figures it needs as parameters (the plurals and the wording are in the message)."""
+        params = run(vparams, data)
+        return run(vkey, data), {n: params[n] for n in names}
+
+    check('verdict healthy', verdict(HEALTHY, 'total', 'lead'), (K + 'converged', {'total': 3, 'lead': 'none'}))
+    check('verdict broken', verdict(BROKEN, 'bad', 'total'), (K + 'attention', {'bad': 2, 'total': 9}))
+    check('verdict converging', verdict(CONVERGING, 'healthy', 'total'), (K + 'moving-rest', {'healthy': 2, 'total': 4}))
+    check('verdict empty', verdict(EMPTY, 'lead'), (K + 'none', {'lead': 'none'}))
     check('problems healthy (none)', run(problems, HEALTHY), [])
 
-    check('verdict paused, its children missing (CMP-2)', run(verdict, PAUSED_MISSING), 'Paused since 4 Nov 10:10 UTC; 2 of 2 resources are missing')
-    check('verdict paused, all there', run(verdict, PAUSED_OK), 'Paused; all 3 resources match the desired state')
-    check('verdict paused, some unread: nothing is "still converging"', run(verdict, PAUSED_PENDING), 'Paused since 4 Nov 10:10 UTC; 2 of 4 resources ready')
-    check('verdict missing, not paused', run(verdict, MISSING), '2 of 2 resources are missing')
-    check('verdict unknown health (CMP-7)', run(verdict, UNKNOWN), 'Health Unknown (ZeroEvidence); 0 of 1 resources healthy; 1 has no readiness to check')
-    check('verdict: no readiness is neither healthy nor converging (CMP-6)', run(verdict, UNJUDGED), '5 of 59 resources healthy; 54 have no readiness to check')
+    SINCE = '{moment:2026-11-04T10:10:00Z}'
+    check('verdict paused, its children missing (CMP-2): the lead is a parameter, the date a {moment:} token the browser writes',
+          verdict(PAUSED_MISSING, 'missing', 'total', 'lead', 'hasSince', 'since'), (K + 'missing', {'missing': 2, 'total': 2, 'lead': 'paused', 'hasSince': 'yes', 'since': SINCE}))
+    check('verdict paused, all there: "all" after the lead, "All" without one is the message\'s', verdict(PAUSED_OK, 'total', 'lead', 'hasSince'), (K + 'converged', {'total': 3, 'lead': 'paused', 'hasSince': 'no'}))
+    check('verdict paused, some unread: nothing is "still converging"', verdict(PAUSED_PENDING, 'healthy', 'total', 'lead', 'since'), (K + 'ready', {'healthy': 2, 'total': 4, 'lead': 'paused', 'since': SINCE}))
+    check('verdict missing, not paused', verdict(MISSING, 'missing', 'total', 'lead'), (K + 'missing', {'missing': 2, 'total': 2, 'lead': 'none'}))
+    # The Ready reason code (ZeroEvidence) is not in the sentence: a code never reaches the person, and the card's next-step line says why.
+    check('verdict unknown health (CMP-7): the lead names no reason code', (verdict(UNKNOWN, 'healthy', 'total', 'unjudged', 'lead'), 'reason' in run(vparams, UNKNOWN), 'hasReason' in run(vparams, UNKNOWN)),
+          ((K + 'unjudged', {'healthy': 0, 'total': 1, 'unjudged': 1, 'lead': 'unknown'}), False, False))
+    check('verdict: no readiness is neither healthy nor converging (CMP-6)', verdict(UNJUDGED, 'healthy', 'total', 'unjudged'), (K + 'unjudged', {'healthy': 5, 'total': 59, 'unjudged': 54}))
+    check('verdict: some still converging and some with no readiness', verdict(dict(CONVERGING, noReadinessCount=1), 'healthy', 'total', 'moving', 'unjudged'),
+          (K + 'moving', {'healthy': 2, 'total': 4, 'moving': 2, 'unjudged': 1}))
+    check('verdict empty, paused: the lead and the sentence', verdict(dict(EMPTY, composition={'state': 'paused', 'pausedAt': '2026-11-04T10:10:00Z'}), 'lead', 'hasSince'), (K + 'none', {'lead': 'paused', 'hasSince': 'yes'}))
     check('problems: missing first, each with a reason', [(p['name'], p['stateLabel'], p['why']) for p in run(problems, PAUSED_MISSING)],
           [('acme-feedback-oas', 'NotFound', 'Not in the cluster'), ('acme-feedback-form', 'NotFound', 'Not in the cluster')])
     # Audit #75: a failed composition's detail page says why, in the Ready condition's own words (the list card already did).
@@ -157,9 +172,9 @@ def main():
     relations = program(docs, 'Table', 'table-composition-detail-relations', 'dataSource')
     rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
     cell = lambda r, k: next(c for c in r if c['valueKey'] == k)
-    check('a healthy relation has an empty status cell; a failed one keeps its tag (audit #73)',
+    check('every relation says its state: a healthy one and a failed one a plain status word (canvas; replaces the empty cell of audit #73 and the tag)',
           [(cell(r, 'kind')['stringValue'], cell(r, 'state')['kind'], cell(r, 'state')['stringValue']) for r in rows],
-          [('Job', 'tag', 'Failed'), ('Deployment', 'jsonSchemaType', '')])  # the failed one is listed first
+          [('Job', 'jsonSchemaType', 'Failed'), ('Deployment', 'jsonSchemaType', 'Healthy')])  # the failed one is listed first
     # status.failedFields (core-provider >= 2.13.174): one warning line, only while it names a field.
     ff = program(docs, 'Paragraph', 'composition-detail-failed-fields', 'textParams')
     ff_doc = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'composition-detail-failed-fields')['spec']['widgetData']
@@ -231,9 +246,11 @@ def main():
     # `percent` and nothing else: no second count, no description (the resources that are not ready are the list under the steps).
     T = '2026-12-03T10:12:00Z'
     got = run(steps, {'rollout': {'stages': [dict(s, at=T) for s in STAGES], 'resources': {'ready': 12, 'total': 14}, 'lagging': LAG}})
-    check('steps: three steps, titles only, no percent yet (the Steps field is not in a released frontend-crd; the list under the steps says what is not ready) and no count text',
-          ([(i['title'], i['status']) for i in got], 'percent' in got[2], [('time' in g or 'description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got]),
-          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], False, [False] * 3))
+    check('steps: three steps, each with the time its stage was reached (the canvas), no percent yet (the Steps field is not in a released frontend-crd; the list under the steps says what is not ready) and no count text',
+          ([(i['title'], i['status']) for i in got], 'percent' in got[2], [('description' in g or 'descriptionKey' in g or 'titleParams' in g) for g in got], [g.get('time') for g in got]),
+          ([('Accepted', 'finish'), ('Installed', 'finish'), ('Ready', 'process')], False, [False] * 3, [{'value': T, 'format': 'moment'}] * 3))
+    got = run(steps, {'rollout': {'stages': [dict(s, at='') for s in STAGES], 'resources': None}})
+    check('steps: a stage with no recorded time has no time (never a guess)', ['time' in g for g in got], [False] * 3)
     got = run(steps, {'rollout': {'stages': STAGES, 'resources': None}})
     check('steps: counts not known: Ready has no share, never 0 of M', ('percent' in got[2], got[2]['title']), (False, 'Ready'))
     INSTALLING = [dict(STAGES[0]), dict(STAGES[1], state='current'), dict(STAGES[2], state='pending'), dict(STAGES[3], state='pending')]
@@ -251,8 +268,16 @@ def main():
     edit = lambda data: run(program(docs, 'Button', 'composition-detail-edit', 'type'), data)  # noqa: E731
     check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
-    check('the head: the calm headline alone (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})]),
-          (['composition-detail-rollout-line'], ['composition-detail-rollout-line']))
+    check('the head: the calm headline, then the first workload short of its replicas when there is one (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})],
+          [i['resourceRefId'] for i in run(flex, {'rollout': dict(roll['rollout'], lagging=None)})]), (['composition-detail-rollout-line', 'composition-detail-rollout-lagging'], ['composition-detail-rollout-line'], ['composition-detail-rollout-line']))
+    rel = program(docs, 'Card', 'card-composition-detail-relations', 'items')
+    rel_ids = lambda phase: [i['resourceRefId'] for i in run(rel, {'resources': [{'name': 'a'}], 'rollout': {'phase': phase}})]  # noqa: E731
+    check('resources: the count line leads the list, and the "not created yet are not listed" note follows it only while installing or failed',
+          (rel_ids('ready'), rel_ids('failed'), rel_ids('installing')),
+          (['composition-detail-relations-count', 'table-composition-detail-relations'], ['composition-detail-relations-count', 'table-composition-detail-relations', 'composition-detail-relations-note'],
+           ['composition-detail-relations-count', 'table-composition-detail-relations', 'composition-detail-relations-note']))
+    lag = program(docs, 'Paragraph', 'composition-detail-rollout-lagging', 'textParams')
+    check('the replicas line says what the dashboard says: kind/name, ready of desired', run(lag, roll), {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2})
     stages = program(docs, 'Flex', 'composition-detail-rollout-stages', 'items')
     check('the stages: drawn with a rollout; with none, or when the composition could not be read, nothing (no empty frame)',
           ([i['resourceRefId'] for i in run(stages, roll)], run(stages, {'rollout': None}), run(stages, {'rollout': None, 'readFailed': 'failed'}), run(stages, dict(roll, readFailed='denied'))),
@@ -272,7 +297,7 @@ def main():
           ['app.compositions.status.evidence-all', 'app.compositions.status.evidence-all', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence'])
     check('evidence: the count rides as total, for the one-resource form', ev('textParams', allhealthy(1, 1))['total'], 1)
     check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
-    # A READY COMPOSITION IS ONE LINE: the header pill already says Ready, so the card has the resource count and nothing else (no headline, no stages).
+    # A READY COMPOSITION: the headline ("Ready", running since the date), then the resource count once, no stages.
     line = program(docs, 'Flex', 'composition-detail-rollout-line', 'items')
     def expand(d, items):
         # the line is the sentence (the headline, or for a simply Ready composition the evidence line) and its time; expand it so the cases read the sentence
@@ -298,6 +323,7 @@ def main():
     t0 = {'rollout': {'phase': 'installing', 'stages': stg(installing='2026-12-16T06:08:29Z')}}
     check('time: a 0-second age is still the whole-phrase token (the sentence cannot say "just now ago")', (tk(t0), tp(t0)['when']), ('app.compositions.rollout.time-started', '{ago:2026-12-16T06:08:29Z}'))
     mounted = lambda d: [i['resourceRefId'] for i in run(line, d)]  # noqa: E731
+    check('line: a Ready composition says since when ONCE (the headline carries the date and the age), no second time beside it', mounted(dict(d_rdy, total=3, rollout={'phase': 'ready', 'stages': [], 'resources': {'ready': 3, 'total': 3}})), ['composition-detail-rollout-headline'])
     check('line: the time is mounted when recorded and absent when not (never a blank or a made-up time)', ('composition-detail-rollout-time' in mounted(d_conv), 'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'converging', 'stages': stg(installed='')}}),
           'composition-detail-rollout-time' in mounted({'rollout': {'phase': 'failed', 'stages': stg(installed=TT)}})), (True, False, False))
     # THE COUNT ONCE: in the converging state (12 of 14) the card says the count in exactly one place: the headline. The steps carry the share as `percent` (a bar), the evidence
@@ -307,8 +333,8 @@ def main():
     check('converging 12 of 14: the head is the headline alone (no evidence line, no second count)', said, ['composition-detail-rollout-headline'])
     st = run(steps, conv)
     check('converging 12 of 14: no step writes a count (the third carries the share as a bar)', [('titleParams' in i) or ('12' in i['title']) or ('14' in i['title']) for i in st], [False] * 3)
-    check('the head, ready with a resource that has no signal: the evidence line and the note, no headline', heads(ready10), ['status-evidence', 'status-no-signal'])
-    check('the head, ready and all healthy: the count line alone', heads({'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}), ['status-evidence'])
+    check('the head, ready with a resource that has no signal: the headline, the evidence line and the note', heads(ready10), ['rollout-headline', 'status-evidence', 'status-no-signal'])
+    check('the head, ready and all healthy: the headline over the count line', heads({'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}), ['rollout-headline', 'status-evidence'])
     check('control: ready but the resources were not counted keeps the headline (the card must say something)', heads({'rollout': {'phase': 'ready', 'resources': None}}), ['rollout-headline'])
     check('control: converging keeps the headline and drops the evidence line (the count is said once, in the headline)', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-no-signal'])
     check('a failed last change (Ready but Synced failing): the header pill says it, so the card starts with what it adds (the evidence line), not a second "failed" line',
@@ -317,7 +343,7 @@ def main():
     slot = program(docs, 'Flex', 'composition-detail-status-slot', 'items')
     sl = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in expand(d, run(slot, d))]  # noqa: E731
     fine = {'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}
-    check('slot: Ready, counted, all healthy, none unjudged: the evidence line and the incidents strip, no card', sl(fine), ['status-evidence', 'composition-incidents'])
+    check('slot: Ready, counted, all healthy, none unjudged: the headline, the evidence line and the incidents strip, no card', sl(fine), ['rollout-headline', 'status-evidence', 'composition-incidents'])
     check('control: a resource that is not healthy brings the card back', sl(dict(fine, healthyCount=2)), ['card-composition-detail-status'])
     check('control: a resource nothing can judge brings the card back (the page must not claim health it did not read)', sl(dict(fine, noReadinessCount=1)), ['card-composition-detail-status'])
     check('control: converging, failed, installing: the card', [sl(dict(fine, rollout={'phase': p, 'resources': {'ready': 3, 'total': 3}})) for p in ('converging', 'failed', 'installing')], [['card-composition-detail-status']] * 3)

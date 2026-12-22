@@ -48,6 +48,7 @@ import re
 import shutil
 import subprocess
 import sys
+import _chart_values
 import tempfile
 
 import yaml
@@ -149,7 +150,7 @@ def render(chart_dir, extra):
         meta = os.path.join(staged, 'Chart.yaml')
         text = open(meta, encoding='utf-8').read()
         open(meta, 'w', encoding='utf-8').write(text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
-        cmd = ['helm', 'template', 'lint', staged, '--namespace', NS]
+        cmd = ['helm', 'template', 'lint', staged, '--namespace', NS] + _chart_values.ci_values_args(staged)
         for kv in extra:
             cmd += ['--set', kv]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)

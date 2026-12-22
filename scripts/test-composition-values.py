@@ -119,13 +119,22 @@ def main():
     elif 'global.compositionId' not in {r['key'] for r in run(control, SCHEMA)['rows']}:
         bad.append('control')
         print('FAIL control: with no keys removed, the controller keys still did not appear')
-    # The tab does not repeat the header's Edit values, and every column of the values table has a title (an untitled sortable column has no name).
+    # Edit values sits in the Values card's header (the canvas), and every column of the values table has a title (an untitled sortable column has no name).
     card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
-    check('the Values card carries no Edit values button of its own', ('extraRefId' in card['spec']['widgetData'], [r['id'] for r in card['spec']['resourcesRefs']['items']]),
-          (False, ['composition-detail-values-differ', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
+    check('the Values card carries Edit values in its header', (card['spec']['widgetData'].get('extraRefId'), [r['id'] for r in card['spec']['resourcesRefs']['items']]),
+          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-differ', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
     table = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
-          [(k, True, True) for k in ('value', 'type', 'current', 'default', 'changed')])
+          [(k, True, True) for k in ('value', 'type', 'current', 'default')])
+    check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
+    _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
+    _row = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
+    _rows2 = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)
+    _ty = [next(c for c in r if c['valueKey'] == 'type') for r in _rows2]
+    check('required is a red word after the type, by catalog key; the type itself no longer says it', ([(c['stringValue'], c.get('secondaryText'), c.get('secondaryTextKey'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _ty]),
+          [('string', 'required', 'app.compositions.values.required', 'inline', 'red'), ('string', None, None, None, None)])
+    check('the name carries its key under it; a changed value carries the tag beside it; no Changed cell', ([(c['valueKey'], c.get('secondaryText'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _row if c.get('secondaryText')], [c['valueKey'] for c in _row]),
+          ([('value', 'db.tier', None, None), ('current', 'changed', 'tag', 'orange')], ['value', 'type', 'current', 'default']))
     print(f'composition values: {len(bad)} failure(s)')
     return 1 if bad else 0
 

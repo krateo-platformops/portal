@@ -118,7 +118,14 @@ def main():
 
     # --- the checklist ---
     check('healthy: the False informational condition is not a problem', (out['conditionsView']['attentionCount'], out['conditionsView']['restCount']), (0, 4))
-    check('healthy: tile reads 4 of 4 healthy', (tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ({'healthy': 4, 'total': 4}, 'green'))
+    check('healthy: tile reads 4 of 4 healthy', (tile(out, 'Conditions')['textKey'], tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'green'))
+    check('healthy, three conditions not all reported: the plain sentence', tile(out, 'Conditions')['detailKey'], 'app.blueprints.detail.fact-conditions-ok')
+    three = run(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')])
+    check('healthy: schema, controller and values schema, as reported', (tile(three, 'Conditions')['detail'], tile(three, 'Conditions')['detailParams']),
+          ('Schema not enforced, controller active, values schema authored.', {'schema': 'no', 'controller': 'yes', 'authored': 'yes'}))
+    two = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages'), c('ReplicasAvailable', 'False', 'Unavailable')])
+    check('failing conditions: "2 failing" and how many are healthy', (tile(two, 'Conditions')['text'], tile(two, 'Conditions')['textKey'], tile(two, 'Conditions')['detailKey'], tile(two, 'Conditions')['detailParams']),
+          ('2 failing', 'app.blueprints.detail.fact-conditions-failing', 'app.blueprints.detail.fact-conditions-rest', {'healthy': 4, 'total': 6}))
     cv = down['conditionsView']
     check('controller down: the failing conditions lead, each with a message', [(a['type'], a['tone']) for a in cv['attention']], [('Ready', 'failed'), ('ControllerActive', 'failed')])
     check('the platform message and the generated next step are both there', 'the controller has 0 of 1 replicas' in cv['attention'][1]['desc'], True)
@@ -128,8 +135,21 @@ def main():
 
     # --- compositions ---
     mixed = run(HEALTHY, [comp('a', 'True'), comp('b', 'True'), comp('c', 'False', reason='Unavailable')])
-    check('compositions tile counts and colours the worst', (tile(mixed, 'Compositions')['text'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
-          ('3', {'ready': 2, 'other': 1}, 'red'))
+    check('compositions tile counts, says how many are ready and colours the worst', (tile(mixed, 'Compositions')['text'], tile(mixed, 'Compositions')['textParams'], tile(mixed, 'Compositions')['detailParams'], tile(mixed, 'Compositions')['color']),
+          ('3 · 2 Ready', {'count': 3, 'ready': 2}, {'converging': 0, 'failing': 1}, 'red'))
+    conv_comps = run(HEALTHY, [comp(f'r{i}', 'True') for i in range(6)] + [comp('c', 'False', reason='Creating')])
+    check('7 compositions, 6 Ready, 1 converging: "None failing" follows', (tile(conv_comps, 'Compositions')['text'], tile(conv_comps, 'Compositions')['detail'], tile(conv_comps, 'Compositions')['color']),
+          ('7 · 6 Ready', '1 is pending. None failing.', 'orange'))
+    check('no composition Ready: "none Ready"', tile(run(HEALTHY, [comp('x', 'False', reason='Unavailable')]), 'Compositions')['text'], '1 · none Ready')
+    vc = comp('v', 'True'); vc['status']['helmChartVersion'] = '1.3.0'
+    lst = docs[('Listy', 'blueprint-detail-compositions')]['spec']['widgetData']['itemTemplate']
+    check('a composition row is one line: namespace inline beside the name, the chart version at the end; the version is empty when unknown',
+          (sorted((c['namespace'], c['version']) for c in run(HEALTHY, [vc, comp('w', 'True')])['compositions']), lst.get('subPrimaryText'), lst.get('subPrimaryPlacement'), lst.get('trailingText')),
+          ([('shop', ''), ('shop', '1.3.0')], '{namespace}', 'inline', '{version}'))
+    rows = {c['readyColor']: (c['stateText'], c['stateKey']) for c in conv_comps['compositions']}
+    leg = {x['labelParams']['state']: x['label'].split(' ', 1)[1] for x in jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'segments'), conv_comps)}
+    check('one word for one state: the legend names a state as its rows do, and the row key is the shared state key',
+          ({s: w for s, (w, _) in rows.items()}, {s: k for s, (_, k) in rows.items()}), (leg, {'healthy': 'app.shared.composition-state.healthy', 'pending': 'app.shared.composition-state.pending'}))
     check('roll-up: 2 of 3 Ready, red, shown', (mixed['rollup']['show'], mixed['rollup']['percent'], mixed['rollup']['color']), (True, 66, 'red'))
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
@@ -141,7 +161,11 @@ def main():
 
     # --- version ---
     upd = run(HEALTHY, versions=('1.3.0', '1.4.0'))
-    check('the version is in the Versions card, not a Status tile', ([f['title'] for f in upd['facts']], [f['title'] for f in out['facts']]), (['Conditions', 'Controller', 'Compositions'], ['Conditions', 'Controller', 'Compositions']))
+    check('the version is the fourth fact', [f['title'] for f in upd['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
+    check('newer version: says so', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailKey'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['color']),
+          ('1.3.0', 'app.blueprints.detail.fact-version-update-link', {'latest': '1.4.0', 'changes': '{changes}'}, 'orange'))
+    check('newest version: up to date', tile(out, 'Version')['detailKey'], 'app.blueprints.detail.fact-version-current')
+    check('no catalog entry: the version alone', (tile(run(HEALTHY, versions=()), 'Version')['text'], 'detailKey' in tile(run(HEALTHY, versions=()), 'Version')), ('1.3.0', False))
 
     # --- the widgets that read it ---
     create = docs[('Button', 'blueprint-detail-create')]
@@ -152,14 +176,33 @@ def main():
     mounted = [i['resourceRefId'] for i in jq(expr(page, 'items'), out)]
     check('the verdict card sits between the header and the grid', mounted, ['blueprint-detail-page-header', 'card-blueprint-detail-verdict', 'blueprint-detail-grid'])
     conds_card = docs[('Card', 'card-blueprint-detail-conditions')]
-    check('conditions card: only the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['collapse-blueprint-detail-conditions-rest'])
+    check('conditions card: the headline and the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['listy-blueprint-detail-conditions-summary', 'collapse-blueprint-detail-conditions-rest'])
+    summ = docs[('Listy', 'blueprint-detail-conditions-summary')]
+    row1 = lambda o: jq(expr(summ, 'dataSource'), o)[0]
+    check('conditions headline: a check before "4 of 4 healthy", green', (row1(out)['titleKey'], row1(out)['titleParams'], row1(out)['icon'], row1(out)['tone']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'fa-check', 'success'))
+    sick2 = run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')])
+    check('conditions headline: a cross and the failing and healthy counts, red; a converging one is a warning', (row1(sick2)['titleKey'], row1(sick2)['titleParams'], row1(sick2)['icon'], row1(sick2)['tone'], row1(conv)['tone']),
+          ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 4}, 'fa-xmark', 'danger', 'warning'))
+    check('the conditions that need attention carry a cross, a clock or a question mark', (sick2['conditionsView']['attention'][0]['icon'], conv['conditionsView']['attention'][0]['icon']), ('fa-xmark', 'fa-clock'))
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
-          ['listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
+          ['listy-blueprint-detail-conditions-summary', 'listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
-    check('compositions card: the list only, no bar (the tile and the rows say it)', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
-          ['blueprint-detail-compositions'])
-    check('the roll-up bar is gone', ('Progress', 'blueprint-detail-compositions-rollup') in docs, False)
+    check('compositions card: the roll-up bar leads the list', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
+          ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
+    check('compositions card: its count sits on the card', (jq(expr(comps_card, 'extraKey'), mixed), jq(expr(comps_card, 'extraParams'), mixed), jq(expr(comps_card, 'extraKey'), run(HEALTHY))),
+          ('app.blueprints.detail.fact-compositions-count', {'count': 3}, ''))
+    seg = lambda o: [(x['label'], x['color'], round(x['percent']), x['labelKey'], x['labelParams']) for x in jq(expr(docs[('Progress', 'blueprint-detail-compositions-rollup')], 'segments'), o)]
+    check('the roll-up bar is one bar in parts with a legend, one entry per state present, named as the row names it', (seg(mixed), seg(conv_comps)), ([('2 Ready', 'green', 67, 'app.blueprints.detail.rollup-state', {'count': 2, 'state': 'healthy'}), ('1 Not ready', 'red', 33, 'app.blueprints.detail.rollup-state', {'count': 1, 'state': 'failed'})],
+           [('6 Ready', 'green', 86, 'app.blueprints.detail.rollup-state', {'count': 6, 'state': 'healthy'}), ('1 Pending', 'orange', 14, 'app.blueprints.detail.rollup-state', {'count': 1, 'state': 'pending'})]))
     check('compositions card: no bar and no empty list for none, it says nothing runs yet', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), run(HEALTHY))], ['blueprint-detail-compositions-none'])
+    fld = docs[('Listy', 'blueprint-detail-facts')]
+    fl = fld['spec']
+    link = fl['widgetData']['itemTemplate']['subPrimaryTextLinks']
+    act = jq(expr(fld, 'actions'), {'namespace': 'krateo-system', 'name': 'shop', 'latestVersion': '1.4.0'})
+    check('"See what changes" is a caption link that runs the impact preview (this page with ?to=<latest>), its text a catalog key',
+          (link, act['navigate'], fl['widgetData']['actions']['navigate'][0]['id']),
+          ([{'token': 'changes', 'label': 'See what changes', 'labelKey': 'app.blueprints.detail.fact-version-see-changes', 'actionId': 'preview'}],
+           [{'id': 'preview', 'type': 'navigate', 'path': '/blueprints/krateo-system/shop?to=1.4.0'}], 'preview'))
     check('the Metadata card (internal labels, uid) is gone', ('Card', 'card-blueprint-detail-metadata') in docs, False)
 
 
@@ -180,11 +223,43 @@ def main():
     reason = expr(create, 'disabledReasonKey')
     check('Create explains itself: controller or failed', (jq(reason, down), jq(reason, run([c('Ready', 'False', 'ChartUnreadable')]))),
           ('app.blueprints.detail.create-blocked-controller', 'app.blueprints.detail.create-blocked-failed'))
+    # --- what core-provider really writes for a controller that is rolling out or has been lost (ControllerActive stays True: replicas are declared) ---
+    creating = run([c('Ready', 'False', 'Creating', 'rolling out'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')])
+    lost = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')])
+    check('Ready False/Creating: not healthy, so Create is disabled with the "still setting up" reason (the CRD may not be Established yet)',
+          (creating['verdict']['state'], creating['verdict']['createBlocked'], jq(reason, creating)), ('installing', True, 'app.blueprints.detail.create-blocked-installing'))
+    dep = lambda n: {'kind': 'Deployment', 'spec': {'replicas': 1}, 'status': {'readyReplicas': n}}
+    up = run(HEALTHY, ctrlDeploy=dep(1))
+    check('a running controller says how many pods are ready, on which cluster (the tile is never bare)', (tile(up, 'Controller')['text'], tile(up, 'Controller')['detail'], tile(up, 'Controller')['detailKey'], tile(up, 'Controller')['detailParams']),
+          ('Running', '1 of 1 pods ready on This platform (hub).', 'app.blueprints.detail.fact-controller-pods', {'ready': 1, 'desired': 1, 'cluster': 'This platform (hub)'}))
+    lost_pods = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')], ctrlDeploy=dep(0))
+    check('a lost controller shows the pods too, not the condition message', (tile(lost_pods, 'Controller')['text'], tile(lost_pods, 'Controller')['detail']), ('Not running', '0 of 1 pods ready on This platform (hub).'))
+    check('a controller that is rolling out is "Starting", not "Running"', (tile(creating, 'Controller')['text'], tile(creating, 'Controller')['color']), ('Starting', 'orange'))
+    check('a controller lost for good (ControllerNotRunning) is "Not running" in red, though ControllerActive is True; the verdict, the tile and Create agree',
+          (tile(lost, 'Controller')['text'], tile(lost, 'Controller')['color'], tile(lost, 'Controller').get('detail'), lost['verdict']['type'], lost['verdict']['createBlocked'], lost['verdict']['controllerDown']),
+          ('Not running', 'red', None, 'danger', True, True))  # the full message is the Conditions card's, not repeated in the tile
+    # --- a failed definition keeps what a failing blueprint most needs: the Status facts, the Conditions card, and a disabled Create that says why ---
+    page_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'page-blueprint-detail')], 'items'), o)]
+    right_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-right')], 'items'), o)]
+    check('failed definition: the red notice, then the Status card; no failed-line paragraph', [r for r in page_items(lost) if r in ('alert-blueprint-detail-definition-failed', 'card-blueprint-detail-verdict', 'blueprint-detail-failed-line')],
+          ['alert-blueprint-detail-definition-failed', 'card-blueprint-detail-verdict'])
+    check('failed definition: all four facts, the Conditions one first ("1 failing")', [f['title'] for f in lost['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
+    lost_about = dict(lost, about={'show': True, 'rows': []})
+    check('failed definition: the Conditions card leads the right column, About ends it (no evidence card to balance the left)', (right_items(lost_about)[0], right_items(lost_about)[-1], 'card-blueprint-detail-about' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), lost_about)]), ('card-blueprint-detail-conditions', 'card-blueprint-detail-about', False))
+    check('failed definition: Create is drawn, disabled, and says the controller is not running', (lost['verdict']['createBlocked'], jq(reason, lost)), (True, 'app.blueprints.detail.create-blocked-controller'))
+    check('the Status card under the notice holds the facts only (the notice already says the sentence)', [i['resourceRefId'] for i in jq(expr(docs[('Card', 'card-blueprint-detail-verdict')], 'items'), lost)], ['listy-blueprint-detail-facts'])
     check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)
 
     # the verdict row shows its sentence and meaning through the keys the RESTAction emits beside the literals
-    vit = docs[('Listy', 'blueprint-detail-verdict')]['spec']['widgetData']['itemTemplate']
-    check('the verdict row reads its sentence and meaning from the key fields', (vit.get('primaryTextKeyField'), vit.get('subPrimaryTextKeyField')), ('titleKey', 'descriptionKey'))
+    vt = docs[('Paragraph', 'blueprint-detail-verdict-title')]
+    vm = docs[('Paragraph', 'blueprint-detail-verdict-meaning')]
+    check('the verdict is the first line, coloured by its state, and reads its key from the data', (jq(expr(vt, 'textKey'), down), jq(expr(vt, 'type'), down), jq(expr(vt, 'type'), out), jq(expr(vt, 'type'), conv), jq(expr(vm, 'textKey'), down)),
+          ('app.blueprints.detail.verdict-blocked', 'danger', 'success', 'warning', 'app.blueprints.detail.verdict-meaning-blocked'))
+    vcard = docs[('Card', 'card-blueprint-detail-verdict')]
+    check('the Status card has no eyebrow title; a healthy one has no meaning line; a failed definition keeps the facts only',
+          ('title' in vcard['spec']['widgetData'], [i['resourceRefId'] for i in jq(expr(vcard, 'items'), out)], [i['resourceRefId'] for i in jq(expr(vcard, 'items'), run([c('Ready', 'True', 'Available'), c('ControllerActive', 'False', 'ControllerNotRunning', 'x')]))], [i['resourceRefId'] for i in jq(expr(vcard, 'items'), {'definitionAlert': {'title': 'x'}, 'verdict': down['verdict']})]),
+          (False, ['paragraph-blueprint-detail-verdict-title', 'listy-blueprint-detail-facts'], ['paragraph-blueprint-detail-verdict-title', 'paragraph-blueprint-detail-verdict-meaning', 'listy-blueprint-detail-facts'], ['listy-blueprint-detail-facts']))
+    check('the facts tiles do not navigate (a clickable tile keeps antd\'s frame)', 'navigateTo' in docs[('Listy', 'blueprint-detail-facts')]['spec']['widgetData']['itemTemplate'], False)
     out = run([c('Ready', 'True', 'Available')])
     check('the verdict carries its keys beside the literals', (out['verdict']['titleKey'], out['verdict']['descriptionKey']), ('app.blueprints.detail.verdict-ready', ''))  # a healthy blueprint says one sentence: the meaning line added nothing
 

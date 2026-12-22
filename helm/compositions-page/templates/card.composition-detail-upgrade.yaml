@@ -16,27 +16,24 @@ spec:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Update available
-    titleKey: app.compositions.upgrade.title
-    titleVariant: eyebrow
-    variant: outlined
+    {{/* Inside the Built from card (canvas CompositionDetailReady), so no border of its own. */}}
+    variant: borderless
     allowedResources:
+      - alerts
       - paragraphs
       - buttons
     items:
-      - resourceRefId: composition-detail-upgrade-text
+      - resourceRefId: composition-detail-upgrade-alert
   widgetDataTemplate:
-    - forPath: titleParams
-      expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-upgrade-text" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) else (if .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) + [ { resourceRefId: "composition-detail-upgrade-button" } ] end) else [] end) }'
+      expression: '${ [ { resourceRefId: "composition-detail-upgrade-alert" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) elif .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) else [] end) }'
   resourcesRefs:
     items:
-      - id: composition-detail-upgrade-text
+      - id: composition-detail-upgrade-alert
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-upgrade-text
+        name: composition-detail-upgrade-alert
         namespace: {{ $.Values.namespace }}
-        resource: paragraphs
+        resource: alerts
         verb: GET
       - id: composition-detail-upgrade-open-blueprint
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -55,10 +52,4 @@ spec:
         name: composition-detail-upgrade-denied
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
-        verb: GET
-      - id: composition-detail-upgrade-button
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-upgrade-button
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
         verb: GET

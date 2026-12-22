@@ -8,17 +8,25 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     allowedResources:
+    - inputs
     - cards
     vertical: true
     gap: middle
     items:
+    - resourceRefId: access-requests-people-search
     - resourceRefId: access-requests-waiting-card
     - resourceRefId: access-requests-decided-card
   resourcesRefs:
     items:
+    - id: access-requests-people-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-people-search
+      namespace: {{ $.Values.namespace }}
+      resource: inputs
+      verb: GET
     - id: access-requests-waiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-waiting-card

@@ -208,7 +208,7 @@ spec:
         | if $t == null then { cluster: "", ownerKnown: ((.cd // "") != "" and (.cdNs // "") != ""), clusterHub: false, clusterConn: "", clusterDown: false }
           elif $t == "" then { cluster: "This platform", ownerKnown: true, clusterHub: true, clusterConn: "", clusterDown: false }
           else (($tgConn[(.cdNs // "") + "/" + $t] // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $c
-            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down"), clusterHref: ("/clusters/" + (.cdNs // "") + "/" + $t) } end;
+            | { cluster: $t, ownerKnown: true, clusterHub: false, clusterConn: $c, clusterDown: ($c == "Down") } end;
       def placeNoted: . as $r | placementNote($r.placement; $r.cluster) as $n
         | $r as $r2
         | (if $n.known and $n.tone != "" then ({ problem: "red", info: "gray" }[$n.tone]) elif $r2.clusterConn == "Healthy" then "green" elif $r2.clusterConn == "Down" then "red" else "gray" end) as $tone
@@ -239,10 +239,16 @@ spec:
         else (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ](?<t>[0-9]{2}:[0-9]{2})") // null) as $m
           | if $m == null then "" else $m.d + " " + $m.t + " UTC" end end;
       def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
+      {{/* THE CONDITION A CARD SPEAKS FOR (the first Ready, Synced or Workload that is not True, or a paused one), and what to say about it: the controller's own message
+           when it wrote one (verbatim), else the next-step sentence the shared reason table holds for that reason (compositionReasonAction, with its catalog key), else the
+           raw condition for a reason the table does not hold. */}}
+      def whyCond: ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {});
+      def whyAction: (whyCond | if ((.message // "") | tostring) == "" and (.reason // "") != "" then compositionReasonAction else null end) // {};
       def why: if .railState == "unknown" then (.rail.reason // "")
-        else ((.conditions // []) | map(select(.type == "Ready" or .type == "Synced" or .type == "Workload") | select(.status != "True" or (.reason // "") == "ReconcilePaused" or (.reason // "") == "ReconcileGracefullyPaused")) | .[0] // {}) as $k
+        else whyCond as $k
           | (($k.message // "") | tostring) as $msg
-          | if $msg != "" then $msg elif (($k.reason // "") | IN("ReconcilePaused", "ReconcileGracefullyPaused")) then "Paused by an administrator" elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
+          | if $msg != "" then $msg elif (whyAction.action // "") != "" then whyAction.action elif (($k.reason // "") | IN("ReconcilePaused", "ReconcileGracefullyPaused")) then "Paused by an administrator" elif ($k.reason // "") != "" then $k.type + "=" + ($k.status // "") + " · " + $k.reason else "" end end;
+      def whyKey: if .railState == "unknown" then "" elif (whyAction.actionKey // "") != "" then whyAction.actionKey elif .railState == "paused" and (why == "Paused by an administrator") then "app.compositions.stats.detail-paused" else "" end;
     ($scoped | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } })) as $scopedF
     | ($scopedF | fx_apply($flt)) as $base
@@ -257,7 +263,7 @@ spec:
            (if $sortKey == "status" then sort_by(((.railState as $r | ($order | index($r)) // 9)), .name) else sort_by(.ts // "", .name) end)
            | (if $sortDir == "desc" then reverse else . end)
          else . end) as $filtered
-    | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
+    | [ fx_facet($scopedF; $flt; "kind"; "Kind"; {}; "app.compositions.filters.chip-kind"), fx_facet($scopedF; $flt; "cluster"; "Cluster"; {}) ] as $facets
     | ($order | map({ key: ., value: (. as $s | $base | map(select(.railState == $s)) | length) }) | from_entries
        + { attention: ($base | map(select(.railState | compositionNeedsAttention)) | length), all: ($base | length) }) as $stateCounts
     | ([ $facets[] | select((.active | length) > 0) | .label + ": " + ([ .values[] | select(.active) | .label ] | join(", ")) ] | join("; ")) as $facetDesc
@@ -290,8 +296,8 @@ spec:
     | ([ $filtered[] | . + { order: (.railState as $r | ($order | index($r)) // 9) } ] | sort_by(.order, .kind, .name)) as $sorted
     | 48 as $cardCap
     | ([ $facets[] | select(.key != "cluster") | . as $fc | $fc.values[] | select(.active)
-         | { label: ($fc.label + ": " + .label), href: fx_href("/compositions"; fx_without($p; $fc.key; .value)), removable: true } ]
-       + (if $q != "" then [ { label: ("Search: " + ((.q // "") | tostring | cap(40))), href: fx_href("/compositions"; fx_set($p; "q"; "")), removable: true } ] else [] end)) as $narrow
+         | { label: ($fc.label + ": " + .label), labelKey: ($fc.chipKey // "app.shared.filters.chip"), labelParams: {facet: $fc.label, value: .label, raw: .value}, href: fx_href("/compositions"; fx_without($p; $fc.key; .value)), removable: true } ]
+       + (if $q != "" then [ { label: ("Search: " + ((.q // "") | tostring | cap(40))), labelKey: "app.shared.filters.search", labelParams: {q: ((.q // "") | tostring | cap(40))}, href: fx_href("/compositions"; fx_set($p; "q"; "")), removable: true } ] else [] end)) as $narrow
     {{/* THE CLUSTER CHIP GROUP (mockup frame 10): All, This platform first, then each cluster by name.
          A chip toggles its cluster in ?cluster= (several may be on); All clears it. The group shows
          where the facet does: two or more clusters among the scope's compositions, or one is picked.
@@ -363,7 +369,7 @@ spec:
         clusterChips: (if $cf.show then $clusterChips else [] end),
         clusterNotice: $clusterNotice,
         view: (if $tableView then "table" else "" end),
-        chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
+        chips: (if ($narrow | length) == 0 then [] else $narrow + [ { label: "Clear all", labelKey: "app.shared.filters.clear-all", href: fx_href("/compositions"; [ $p[] | select(.[0] == "projects" or .[0] == "scope" or .[0] == "status" or .[0] == "view") ]) } ] end),
         stats: ([ { title: "Not ready", titleKey: $stateKeys.failed, v: $stateCounts.failed, detail: ("of " + ($stateCounts.all | tostring)), detailKey: "app.compositions.stats.detail-of", detailParams: { total: $stateCounts.all }, tone: "failed" },
                   { title: "Degraded", titleKey: $stateKeys.degraded, v: $stateCounts.degraded, detail: "workload or chart unhealthy", detailKey: "app.compositions.stats.detail-degraded", tone: "degraded" },
                   { title: "Drift", titleKey: $stateKeys.drift, v: $stateCounts.drift, detail: "Not in sync with its chart", detailKey: "app.compositions.stats.detail-drift", tone: "drift" },
@@ -380,12 +386,12 @@ spec:
         matched: ($filtered | length),
         more: (if ($filtered | length) > $cardCap then (($filtered | length) - $cardCap) else 0 end),
         rows: [ $sorted[0:$cardCap][] | (stateAt | utcstamp) as $at | stateAt as $atRaw | {
-                  name, ns, kind, cluster, clusterConn, placeState, placeText, clusterHref: (.clusterHref // ""),
+                  name, ns, kind, cluster, clusterConn, placeState, placeText,
                   stateLabel: ($stateNames[.railState] // .railState),
                   stateLabelKey: ($rowStateKeys[.railState] // ""),
                   tone: .railState,
                   description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
-                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey elif .railState == "paused" and (why == "Paused by an administrator") then "app.compositions.stats.detail-paused" else "" end),
+                  descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey elif .placeShow and .statusUntrusted then "" else whyKey end),
                   descriptionParams: (.rail.reasonParams // {}),
                   foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
                          + (if (.railState | IN("healthy", "pending")) then " · created " + (.ts | utcstamp)

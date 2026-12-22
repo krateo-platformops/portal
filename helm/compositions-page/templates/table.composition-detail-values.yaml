@@ -1,5 +1,5 @@
-{{/* The Values tab's typed list (composition detail redesign A1): one row per setting of the blueprint's values schema, with its type,
-     the composition's current value, the blueprint's default and a "changed" tag where they differ. From composition-values. */}}
+{{/* The Values card's typed list (composition detail redesign A1): one row per setting of the blueprint's values schema, with its type,
+     the composition's current value (with a "changed" tag beside it where it differs) and the blueprint's default; the name carries its key under it. No column sorts (canvas). From composition-values. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -21,23 +21,24 @@ spec:
     size: small
     columns:
       - valueKey: value
+        sortable: false
         title: Value
         titleKey: app.compositions.values.column-value
       - valueKey: type
+        sortable: false
         title: Type
         titleKey: app.compositions.values.column-type
       - valueKey: current
+        sortable: false
         title: Current
         titleKey: app.compositions.values.column-current
       - valueKey: default
+        sortable: false
         title: Blueprint default
         titleKey: app.compositions.values.column-default
-      - valueKey: changed
-        title: Changed
-        titleKey: app.compositions.values.column-changed
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .rows[] | [ {valueKey:"value",kind:"jsonSchemaType",type:"string",stringValue:.title}, ({valueKey:"type",kind:"jsonSchemaType",type:"string"} + (if .kind == "list" then {stringValue:("list of " + .items),stringValueKey:(if .required then "app.compositions.values.type-list-required" else "app.compositions.values.type-list" end),stringValueParams:{type:.items}} else {stringValue:(.kind + (if .required then ", required" else "" end)),stringValueKey:(if .required then "app.compositions.values.type-required" else "app.compositions.values.type" end),stringValueParams:{type:.kind}} end)), ({valueKey:"current",kind:"jsonSchemaType",type:"string"} + (if .empty then {stringValue:"empty",stringValueKey:"app.compositions.values.empty"} else {stringValue:.current} end)), ({valueKey:"default",kind:"jsonSchemaType",type:"string"} + (if (.hasDefault | not) then {stringValue:"none",stringValueKey:"app.compositions.values.none"} elif .default == "" then {stringValue:"empty",stringValueKey:"app.compositions.values.empty"} else {stringValue:.default} end)), (if .changed then {valueKey:"changed",kind:"tag",stringValue:"changed",stringValueKey:"app.compositions.values.changed",color:"orange"} else {valueKey:"changed",kind:"jsonSchemaType",type:"string",stringValue:""} end) ] ] }'
+      expression: '${ [ .rows[] | [ {valueKey:"value",kind:"jsonSchemaType",type:"string",stringValue:.title,secondaryText:.key}, ({valueKey:"type",kind:"jsonSchemaType",type:"string"} + (if .kind == "list" then {stringValue:("list of " + .items),stringValueKey:"app.compositions.values.type-list",stringValueParams:{type:.items}} else {stringValue:.kind,stringValueKey:"app.compositions.values.type",stringValueParams:{type:.kind}} end) + (if .required then {secondaryText:"required",secondaryTextKey:"app.compositions.values.required",secondaryVariant:"inline",secondaryColor:"red"} else {} end)), ({valueKey:"current",kind:"jsonSchemaType",type:"string"} + (if .empty then {stringValue:"empty",stringValueKey:"app.compositions.values.empty"} else {stringValue:.current} end) + (if .changed then {secondaryText:"changed",secondaryTextKey:"app.compositions.values.changed",secondaryVariant:"tag",secondaryColor:"orange"} else {} end)), ({valueKey:"default",kind:"jsonSchemaType",type:"string"} + (if (.hasDefault | not) then {stringValue:"none",stringValueKey:"app.compositions.values.none"} elif .default == "" then {stringValue:"empty",stringValueKey:"app.compositions.values.empty"} else {stringValue:.default} end)) ] ] }'
   resourcesRefs:
     items: []
