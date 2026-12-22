@@ -276,9 +276,8 @@ spec:
     # stateObservedAt and not now), and while the alert is paused (its state is frozen).
     | ({ ALERT: "Firing", PENDING: "Pending", OK: "OK" }[$state]) as $stateWord
     | (if $haid == "" or $paused or $stateWord == null then "" else (($st.stateSince // "") | isoz) end) as $since
-    # WHEN IT WAS LAST CHECKED: status.stateObservedAt, the provider's last read of HyperDX (moved by every read, unlike stateSince).
-    # Left out like the state's time: no HyperDX alert, paused (frozen), absent or unparseable; nothing stands in for it.
-    | (if $haid == "" or $paused then "" else (($st.stateObservedAt // "") | isoz) end) as $observed
+    # No "last checked": the provider writes no time per check. status.stateObservedAt moves only when the state
+    # changes, so read as the last check it made an alert that has been healthy for long look neglected.
     | {
         displayName: $dn,
         where: (if ($creator | not) then "" elif $where == "" then "all logs" else $where end),
@@ -333,7 +332,6 @@ spec:
                   (if $firesWhen != "" then ({ label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } + (.alert // {} | firesWhenKeyed)) else empty end),
                   (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } else empty end),
                   (if $iw != null then ({ label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } + ($interval | everyKeyed)) else empty end),
-                  (if $observed != "" then { label: "Last checked", labelKey: "app.alerts.detail.fact-last-checked", value: $observed, format: "ago" } else empty end),
                   (if $since != "" then ({ ALERT: { label: "Firing since", labelKey: "app.alerts.detail.fact-firing-since" },
                                            PENDING: { label: "Pending since", labelKey: "app.alerts.detail.fact-pending-since" },
                                            OK: { label: "OK since", labelKey: "app.alerts.detail.fact-ok-since" } }[$state] + { value: $since, format: "ago" }) else empty end),
