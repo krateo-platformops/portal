@@ -5,6 +5,9 @@ A ref whose `resource` is the wrong plural (a Flex asked for as `paragraphs`) ne
 chart cannot tell: the target exists, under another name. This reads the rendered chart, finds the widget each
 `resourcesRefs` item names in this chart, and compares its `resource` with the plural of that widget's kind (the widget CRDs' naming, with the irregular ones listed). Refs to objects another chart owns are not
 judged here (lint-dangling-refs follows those)."""
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import os
 import shutil
 import subprocess
