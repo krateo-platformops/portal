@@ -597,13 +597,18 @@ def check_a_row_holds_its_content_not_columns():
     expect(f, 'Sidebar (2 fields) and Menu (4) fill the row from lg: 8 and 16 of 24', [(i['resourceRefId'], i['size'], i.get('lg')) for i in sm],
            [('settings-theme-section-sidebar', 24, 8), ('settings-theme-section-menu', 24, 16)])
     LG = {'colours': 4, 'sidebar': 12}
+    COLOUR_LG = {'settings-theme-colour-primary': 4, 'settings-theme-colour-card': 6, 'settings-theme-colour-page': 6, 'settings-theme-colour-border': 4, 'settings-theme-colour-text': 4}
     for d in rows_:
         if d['metadata']['name'].startswith('settings-theme-section-'):
             for it in d['spec']['widgetData']['items']:
                 if it['md'] not in (12, 24) or it['size'] != 24:
                     f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
-                if not d['metadata']['name'].startswith('settings-theme-section-appearance') and it.get('lg') != (12 if it['md'] == 24 else LG.get(d['metadata']['name'][len('settings-theme-section-'):-len('-fields')], 6)):
-                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not five up (colours), two up (sidebar, wide) or four up (menu) from lg')
+                sec = d['metadata']['name'][len('settings-theme-section-'):-len('-fields')]
+                want = 12 if it['md'] == 24 else LG.get(sec, 6)
+                if sec == 'colours':
+                    want = COLOUR_LG[it['resourceRefId']]
+                if sec != 'appearance' and it.get('lg') != want:
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not {want} of 24 from lg (colours 4/6/6/4/4, sidebar two up, menu four up)')
     # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
     for d in rows_:
         for it in d['spec']['widgetData']['items']:

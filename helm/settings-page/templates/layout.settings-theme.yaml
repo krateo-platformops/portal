@@ -258,7 +258,7 @@ spec:
       - radios
     items:
 {{- range $f := $s.fields }}
-      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }}{{ if ne $s.id "appearance" }}, lg: {{ if $f.wide }}12{{ else }}{{ get (dict "colours" 4 "sidebar" 12) $s.id | default 6 }}{{ end }}{{ end }} }
+      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }}{{ if ne $s.id "appearance" }}, lg: {{ if $f.wide }}12{{ else }}{{ $f.lg | default (get (dict "colours" 4 "sidebar" 12) $s.id | default 6) }}{{ end }}{{ end }} }
 {{- end }}
   resourcesRefs:
     items:
