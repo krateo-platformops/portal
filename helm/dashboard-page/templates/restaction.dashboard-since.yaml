@@ -25,15 +25,30 @@ spec:
     verb: GET
     continueOnError: true
     errorKey: loginError
-  - name: incidents
-    dependsOn:
-      name: ""
-      iterator: '[ select((.username // "") != "") | true ]'
-    path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/incidents
+  {{/* The Incidents page is the caller's, or incidents are not counted at all (the inbox's gate, restaction.dashboard-inbox.yaml): a caller with no grant would otherwise be served [] by the narrowed list below and read as "0 new". */}}
+  - name: gateIncidents
+    path: {{ include "dashboard.inboxPage" (dict "Values" $.Values "key" "incidents") }}
     verb: GET
     headers:
       - 'Accept: application/json'
-    filter: '[.incidents.items[]? | {at: (.spec.triggeredAt // .metadata.creationTimestamp // ""), cleared: (if ((.status.state // "") | IN("Resolved", "Closed")) then (.status.resolution.at // "") else "" end)}]'
+    filter: 'if ((.gateIncidents // {}) | (.metadata.name // "")) != "" then [true] else [] end'
+    continueOnError: true
+    errorKey: gateIncidentsError
+  {{/* Every namespace the caller may read, as the inbox reads them (the cluster-wide list narrowed to the caller's grants); ?projects= narrows them to the tenants chosen, in the filter below. */}}
+  - name: incidents
+    dependsOn:
+      name: gateIncidents
+      iterator: '[ select((.username // "") != "") | true ] as $named | if ($named | length) > 0 then (.gateIncidents // []) else [] end'
+    path: /apis/observability.krateo.io/v1alpha1/incidents
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: observability.krateo.io
+      resource: incidents
+      namespaceFrom: .metadata.namespace
+    filter: '[.incidents.items[]? | {ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), at: (.spec.triggeredAt // .metadata.creationTimestamp // ""), cleared: (if ((.status.state // "") | IN("Resolved", "Closed")) then (.status.resolution.at // "") else "" end)}]'
     continueOnError: true
     errorKey: incidentsError
   - name: proposals
@@ -64,7 +79,9 @@ spec:
        else "unreadable" end) as $state
     | ((($cm.data // {}).previousLogin // "") | if epoch != null then . else "" end) as $prev
     | ($prev | epoch) as $t
-    | (.incidents // null) as $inc
+    | (((.projects // "") | tostring) | split(",") | map(select(. != ""))) as $projSel
+    | (.incidents // null) as $incAll
+    | (if ($incAll | type) == "array" then [ $incAll[] | select(($projSel | length) == 0 or (.ns as $n | any($projSel[]; . == $n))) ] else null end) as $inc
     | (.proposals // null) as $prop
     | { state: $state,
         previousLogin: $prev,
