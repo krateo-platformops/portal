@@ -13,10 +13,17 @@ spec:
     name: platform-reviews
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* One sentence for the two caps (the 24 the page draws, 8 to a page), said once, with the numbers. The filter of platform-reviews emits the English
+         (the fallback for a catalog without the key), the key and its parameters; they are read from the data. */}}
     text: ""
+    textKey: ""
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ "24 of " + ((.matched // 0) | tostring) + " shown here. Full list has all " + ((.matched // 0) | tostring) + "." }'
+    expression: '${ .moreText // "" }'
+  - forPath: textKey
+    expression: '${ .moreTextKey // "" }'
+  - forPath: textParams
+    expression: '${ .moreTextParams // {} }'
   resourcesRefs:
     items: []

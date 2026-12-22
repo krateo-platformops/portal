@@ -1,0 +1,35 @@
+{{/* The Theme card's footer: the note about the two ways back, and "Reset to the default theme" beside it. A Flex that WRAPS, so on a phone the button drops under the */}}
+{{/* sentence (the footer alone lays its children in one row, and the sentence ran off the left edge at 390 px). Shown with the Reset button, once there is a saved Theme. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-reset-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    wrap: true
+    justify: flex-end
+    align: center
+    gap: middle
+    allowedResources:
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: settings-theme-reset-note
+      - resourceRefId: settings-theme-reset
+  resourcesRefs:
+    items:
+      - id: settings-theme-reset-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-theme-reset-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: settings-theme-reset
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-theme-reset
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

@@ -1,0 +1,16 @@
+{{/* Above "Reset to the default theme": the two ways back are not the same. Discard changes (on the form) drops what has been typed and not yet saved; Reset (below)
+     returns the SAVED theme to the default, for everyone. Shown with the Reset button, once there is a saved Theme. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-reset-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Reset returns the saved theme to the default for everyone. To drop only what you have typed on this form, use Discard changes.
+    textKey: app.settings.theme-reset.note
+    type: secondary
+  resourcesRefs:
+    items: []
