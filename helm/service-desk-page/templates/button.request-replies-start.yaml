@@ -1,6 +1,6 @@
-{{/* Show replies: creates this request's ZendeskRequestComments, as the person. The provider then fills it from Zendesk and
-     the card shows the replies. Drawn only in the "start" state (the request has a Zendesk number, the kind is served,
-     and the object does not exist yet). The write passes the portal's confirm gate. */}}
+{{/* Show replies: creates this request's ZendeskRequestConversation (zendesk-kog 0.5.0), as the person. The provider then fills its
+     status from Zendesk and the card shows the thread. Drawn only in the "start" state (the request has a Zendesk number, the kind is served,
+     and no conversation names this request's Zendesk number yet). The write passes the portal's confirm gate. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,7 +24,7 @@ spec:
       rest:
         - id: show-replies
           type: rest
-          resourceRefId: create-comments
+          resourceRefId: create-conversation
           headers:
             - 'Content-Type: application/json'
           loading:
@@ -33,8 +33,8 @@ spec:
     - forPath: actions
       expression: >-
         ${ (.replyCreate // {}) as $c
-        | { rest: [ { id: "show-replies", type: "rest", resourceRefId: "create-comments", headers: ["Content-Type: application/json"],
-                      payload: { apiVersion: "{{ include "servicedesk.zendeskCommentsAPIVersion" . }}", kind: "ZendeskRequestComments",
+        | { rest: [ { id: "show-replies", type: "rest", resourceRefId: "create-conversation", headers: ["Content-Type: application/json"],
+                      payload: { apiVersion: "{{ include "servicedesk.zendeskThreadAPIVersion" . }}", kind: "ZendeskRequestConversation",
                                  metadata: { name: ($c.name // ""), namespace: ($c.namespace // "") },
                                  spec: { configurationRef: { name: ($c.configName // ""), namespace: ($c.configNamespace // "") }, request_id: ($c.requestId // 0) } },
                       successMessage: "Opening the replies from Zendesk. They appear here in a moment.", successMessageKey: "app.service-desk.replies-start.done",
@@ -45,9 +45,9 @@ spec:
   resourcesRefsTemplate:
     - iterator: '${ [ (.replyCreate // empty) ] }'
       template:
-        id: create-comments
-        apiVersion: {{ include "servicedesk.zendeskCommentsAPIVersion" . }}
-        resource: zendeskrequestcomments
+        id: create-conversation
+        apiVersion: {{ include "servicedesk.zendeskThreadAPIVersion" . }}
+        resource: zendeskrequestconversations
         name: ${ .name }
         namespace: ${ .namespace }
         verb: POST

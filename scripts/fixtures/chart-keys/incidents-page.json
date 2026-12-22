@@ -416,6 +416,6 @@
   },
   "keyPrefix": "app.incidents.",
   "sharedPrefixes": [
-    "app.alerts."
+    "app.service-desk."
   ]
 }
