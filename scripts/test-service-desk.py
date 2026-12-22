@@ -363,7 +363,7 @@ def check_chips(chart):
 def check_dashboard(chart):
     """The /incidents layout: the range, the five figures, the cards or the table, the charts."""
     f = []
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = tbi.one_clock('SERVICE_DESK_NOW')
     ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
     items = [
         zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1), priority='urgent'),
@@ -472,7 +472,7 @@ def check_dashboard(chart):
 def check_full_list_shows_all(chart):
     """Full list is every request unless a state was picked; Summary keeps Active as its default."""
     f = []
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = tbi.one_clock('SERVICE_DESK_NOW')
     ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
     items = [zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1)),
              zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', created=ago(24 * 9), updated=ago(5)),
@@ -505,7 +505,7 @@ def check_full_list_shows_all(chart):
 
 def check_solved_in_range(chart):
     f = []
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = tbi.one_clock('SERVICE_DESK_NOW')
     ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
     items = [
         zr('zr-s-new', conditions=FILED, zid=1, zstatus='solved', updated=ago(5)),

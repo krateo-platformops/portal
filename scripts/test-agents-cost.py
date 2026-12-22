@@ -44,7 +44,7 @@ _spec.loader.exec_module(tbi)
 NS = 'krateo-system'
 HOUR = 3600
 # A bucket well inside the default 24h window, on the hourly bucket the filter draws.
-T = (int(time.time()) // HOUR - 2) * HOUR
+T = (int(tbi.one_clock('AGENTS_COST_NOW').timestamp()) // HOUR - 2) * HOUR
 
 CATALOG = {'providers': {'gcp.gemini': {'models': {
     'gemini-4-hydrogen': {'rates': {'input': '1.5', 'output': '7.5', 'cacheRead': '0.075'}},

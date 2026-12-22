@@ -75,6 +75,8 @@ def _load(name, file):
 
 traces = _load('traces', 'test-observability-traces.py')
 gates, tbi = traces.gates, traces.tbi
+tbi.one_clock('OBSERVABILITY_A4_NOW')
+gates.tbi.CLOCK = tbi.CLOCK       # the resolver model loads its own copy of the helper: one clock for it too
 
 KX = ['projects', 'range', 'tab', 'serviceName', 'limit', 'traceService', 'traceUser', 'traceStatus', 'latencyBy',
       'status', 'componentStatus', 'q', 'view']
@@ -1149,7 +1151,7 @@ def check_resource_usage(c):
         if want not in sql:
             f.append(f'range={rng}: the window does not start on a bucket boundary (missing {want!r})')
         size = {'2 MINUTE': 120, '15 MINUTE': 900, '1 HOUR': 3600, '6 HOUR': 21600}[bk]
-        cur = int(time.time()) // size * size
+        cur = int(tbi.one_clock('OBSERVABILITY_A4_NOW').timestamp()) // size * size
         if out.get('current') not in (cur, cur + size):
             f.append(f'range={rng}: current {out.get("current")!r}, want the bucket holding now ({cur})')
     card = c.get('Card', 'obs-resource-trend-card')['spec']['widgetData']
@@ -1295,7 +1297,7 @@ def check_reconcile_slots(on):
                 f.append(f'range={rng}: {label} (missing {want!r} in {sql!r})')
         if 'SpanName' in sql.split(' WHERE ')[-1]:
             f.append(f'range={rng}: the WHERE keeps only reconcile spans, so an empty slot reads as a zero')
-        now = int(time.time())
+        now = int(tbi.one_clock('OBSERVABILITY_A4_NOW').timestamp())
         w = out.get('window') or {}
         cur = now // 600 * 600
         if w.get('current') not in (cur, cur + 600):
@@ -1354,7 +1356,7 @@ def check_sp_current_slot(on):
         ra = on.get('RESTAction', on.get('LineChart', chart)['spec']['apiRef']['name'])
         for rng, bk in SP_BUCKET.items():
             _, _, out = gates.resolve(ra, {'range': rng}, {st['name']: ch([]) for st in ra['spec']['api']})
-            cur = int(time.time()) // bk * bk
+            cur = int(tbi.one_clock('OBSERVABILITY_A4_NOW').timestamp()) // bk * bk
             if out.get('current') not in (cur, cur + bk):
                 f.append(f'{chart} range={rng}: current {out.get("current")!r}, want the bucket holding now ({cur})')
                 continue
