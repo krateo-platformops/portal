@@ -254,6 +254,8 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
     check(f'{label}: stateLabel', rows[0]['stateLabel'], want_label)
     # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
     check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else ('app.compositions.resources.state-healthy' if want_label == 'Healthy' else None))
+    # A row with no health signal carries its CODE apart, so the table can say "No health signal" and keep the code for the tooltip.
+    check(f'{label}: noSignalCode is the code of a no-signal row, and only that', rows[0].get('noSignalCode'), want_label if (want_state == 'noReadiness' and want_label in ('NoReadyCondition', 'ZeroEvidence', 'GrantNotSettled', 'AssumedUpToDate')) else '')
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -517,6 +519,14 @@ def _cols(*states):
 check('Relations: the Status column is always drawn, so every row says its state', (_cols('healthy', 'healthy'), _cols()), (['kind', 'name', 'state'], ['kind', 'name', 'state']))
 check('control: one resource with something to say brings the Status column back', (_cols('healthy', 'failed'), _cols('unread'), _cols('converging', 'healthy')), (['kind', 'name', 'state'],) * 3)
 check('every column titled by a catalog key', all(c.get('titleKey', '').startswith('app.compositions.') for c in jq(_COL_PROG, {'resources': [{'state': 'failed'}]})), True)
+def _statecell(row):
+    return [c for c in jq(_REL_PROG, {'resources': [dict({'kind': 'K', 'name': 'n', 'navHref': ''}, **row)]})[0] if c['valueKey'] == 'state'][0]
+_nsc = _statecell({'state': 'noReadiness', 'stateLabel': 'NoReadyCondition', 'noSignalCode': 'NoReadyCondition'})
+check('Relations: a row with no health signal says so in words, by catalog key, the code in the tooltip', (_nsc.get('stringValue'), _nsc.get('stringValueKey'), _nsc.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', 'NoReadyCondition'))
+_phase = _statecell({'state': 'noReadiness', 'stateLabel': 'Failed', 'noSignalCode': ''})
+check('control: a child\'s own status.phase stays as the object says it, no tooltip', (_phase.get('stringValue'), _phase.get('stringValueKey'), _phase.get('tooltip')), ('Failed', None, None))
+_zero = _statecell({'state': 'noReadiness', 'stateLabel': 'ZeroEvidence', 'noSignalCode': 'ZeroEvidence'})
+check('Relations: a recorded reason with no health signal reads the same, its code in the tooltip', (_zero.get('stringValue'), _zero.get('tooltip')), ('No health signal', 'ZeroEvidence'))
 import re as _re
 _tone_src = _re.search(r'\{([^{}]*)\} as \$tone', _REL_EXPR).group(1)
 colour_map = dict(_re.findall(r'(\w+): "(\w+)"', _tone_src))
