@@ -12,7 +12,8 @@ THE RULE, over EVERY chart (not only those with a lint-chart-keys fixture), rend
 each has `<x>` in the translatable list. A RESTAction's filter is NOT checked: its objects are internal data (a template turns a
 `lineKey` field into the widget's `textKey`), not widget fields, so a `<x>Key` there names nothing the frontend reads. A `valueKey`, `bodyKey`, `parentKey` and the like hold no "app." key and are left alone.
 The list is vendored in scripts/_translatable_fields.py (COPIED FROM the frontend); `--catalog DIR` checks it against
-DIR/translatableFields.generated.ts so it cannot drift.
+DIR/translatableFields.generated.ts: a name only HERE fails (the frontend would ignore a key beside it), a name only THERE is a note (a chart
+that puts a key beside it is refused by the rule above until the name is copied, so nothing can go wrong silently).
 
 Usage: lint-key-stems.py [--catalog DIR]. Exit code = findings (capped at 125). Runs a control first: `captionKey` is refused in all three
 places, a translatable `titleKey` is not, and a non-key `valueKey` is not.
@@ -134,19 +135,36 @@ def control():
     return problems
 
 
-def sync_findings(dir_):
+def compare(theirs):
+    """(findings, notes) for the frontend's names against the vendored ones."""
+    gone, new = sorted(TRANSLATABLE - theirs), sorted(theirs - TRANSLATABLE)
+    return (
+        [f"sync: the frontend no longer translates {gone}: a key beside these is ignored; update scripts/_translatable_fields.py"] if gone else [],
+        [f"sync: the frontend also translates {new}; add them to scripts/_translatable_fields.py before a chart uses them"] if new else [])
+
+
+def sync_control():
+    known = set(TRANSLATABLE)
+    dropped = sorted(known)[0]
+    cases = (('the same names', known, 0, 0), ('a name only the frontend has', known | {'zzNew'}, 0, 1),
+             ('a name the frontend dropped', known - {dropped}, 1, 0))
+    return [f'control: {name}: expected {f} finding(s) and {n} note(s), got {compare(theirs)}'
+            for name, theirs, f, n in cases if tuple(map(len, compare(theirs))) != (f, n)]
+
+
+def sync(dir_):
     p = os.path.join(dir_, 'translatableFields.generated.ts')
     if not os.path.exists(p):
-        return [f'sync: {p} not found, so the vendored list was not compared']
+        return [f'sync: {p} not found, so the vendored list was not compared'], []
     src = open(p, encoding='utf-8').read().split('TRANSLATABLE_FIELD_NAMES', 1)[1]
     theirs = set(re.findall(r"'([A-Za-z0-9]+)'", src.split('];')[0]))
-    if theirs != TRANSLATABLE:
-        return [f"sync: scripts/_translatable_fields.py differs from the frontend's list: only here {sorted(TRANSLATABLE - theirs)}, only there {sorted(theirs - TRANSLATABLE)}"]
-    return []
+    if not theirs:
+        return [f'sync: no names could be read from {p}, so the vendored list was not compared'], []
+    return compare(theirs)
 
 
 def main():
-    problems = control()
+    problems = control() + sync_control()
     if problems:
         for p in problems:
             print(f'[FAIL] {p}')
@@ -154,7 +172,10 @@ def main():
     print('[PASS] control: a key beside a non-translatable field is refused as a static field, a forPath, in a template expression and in a Form stringSchema; translatable keys, a valueKey and a RESTAction filter\'s data pass')
     found = []
     if '--catalog' in sys.argv:
-        found += sync_findings(sys.argv[sys.argv.index('--catalog') + 1])
+        findings, notes = sync(sys.argv[sys.argv.index('--catalog') + 1])
+        found += findings
+        for note in notes:
+            print(f'[NOTE] {note}')
     if not dangling.CHARTS:
         print('lint-key-stems: FAILED: discovered ZERO charts.')
         return 1

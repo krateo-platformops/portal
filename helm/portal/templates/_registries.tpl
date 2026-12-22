@@ -65,3 +65,38 @@
 {{- define "registries.podSpec" -}}
 ({{ . }}.kind == "Pod" ? {{ . }}.spec : ({{ . }}.kind == "Job" ? {{ . }}.spec.template.spec : {{ . }}.spec.jobTemplate.spec.template.spec))
 {{- end -}}
+
+{{/*
+  registries.apiServerEgress — how the fetcher's NetworkPolicy lets it reach the API server, as {cidrs, ports}.
+
+  An ipBlock never selects the node itself. Where the network treats the API server's address as the node (a managed cluster that runs a
+  proxy to it on every node), an address rule, 0.0.0.0/0 included, never matches and the fetcher cannot write its results. `port` opens the
+  API server's ports with no `to`, which does match. Such a rule reaches EVERY address on those ports, the metadata addresses this policy
+  blocks included, so a port below 1024 (80, 443) is refused. The two forms are never mixed: a half-set choice fails the render.
+*/}}
+{{- define "registries.apiServerEgress" -}}
+{{- $r := include "registries.values" . | fromYaml -}}
+{{- $mode := $r.apiServerEgress | default "address" -}}
+{{- $cidrs := $r.apiServerCidrs | default list -}}
+{{- $ports := $r.apiServerPorts | default list -}}
+{{- if not (has $mode (list "address" "port")) -}}
+{{- fail (printf "marketplace.registries.apiServerEgress is %q: use address or port." $mode) -}}
+{{- end -}}
+{{- if and (eq $mode "address") $ports -}}
+{{- fail "marketplace.registries.apiServerPorts is set, but apiServerEgress is address, so the ports would be ignored. Set apiServerEgress to port, or leave apiServerPorts empty." -}}
+{{- end -}}
+{{- if and (eq $mode "port") (not $ports) -}}
+{{- fail "marketplace.registries.apiServerEgress is port, but apiServerPorts is empty. Name the API server's port, for example [6443]." -}}
+{{- end -}}
+{{- if and (eq $mode "port") $cidrs -}}
+{{- fail "marketplace.registries.apiServerEgress is port, but apiServerCidrs is set too. Leave apiServerCidrs empty: on such a cluster no address rule reaches the API server." -}}
+{{- end -}}
+{{- range $ports -}}
+{{- $p := . | int -}}
+{{- if or (lt $p 1024) (gt $p 65535) -}}
+{{- fail (printf "marketplace.registries.apiServerPorts holds %v: a port-only rule opens the port to every address, cloud metadata included, so only ports from 1024 to 65535 are allowed." .) -}}
+{{- end -}}
+{{- end -}}
+{{- dict "cidrs" $cidrs "ports" $ports | toYaml -}}
+{{- end -}}
+

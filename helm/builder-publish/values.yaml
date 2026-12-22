@@ -1,16 +1,11 @@
-# PER-PUBLISH — supplied by the BuilderPublish claim (see values.schema.json). The values below are
-# EXAMPLES (schema-valid so `helm lint`/smoke-render pass); every real claim overrides them.
-name: example
-builder: controller   # page | blueprint | controller | review  (krateo.io/builder discriminator; review = a nightly-review proposal)
-branch: builder/example
+# PER-PUBLISH — supplied by the BuilderPublish claim (see values.schema.json), and deliberately NOT
+# defaulted here: name, builder, branch, target.namespace, target.repo and files (or filesBundle).
+# A claim is a request to commit files to a real git repository, so a claim that leaves one out must
+# be refused, not rendered against an example. values.schema.json requires name, builder, branch,
+# target, target.namespace and target.repo; the templates refuse a claim carrying no files. Example
+# values for `helm lint` / `helm template` live in ci/ci-values.yaml, which is not packaged.
 target:
-  namespace: example  # org / group[/subgroup] / workspace
-  repo: example        # repository / project
-  base: main           # base branch the builder branch is cut from
-files:                 # [{ path, content }] — each becomes one LocalResource
-  - path: README.md
-    content: |
-      # placeholder — overridden by the BuilderPublish claim
+  base: main           # base branch the builder branch is cut from (a real default)
 
 # OPTIONAL SOURCE REPOSITORY — when `url` is set the destination is SEEDED from it (a git-provider
 # Repo, fromRepo -> toRepo) before the held files are committed. Use it to scaffold a brand-new

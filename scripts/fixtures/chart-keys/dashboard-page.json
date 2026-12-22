@@ -285,6 +285,7 @@
       "app.shared.steps.who-you"
     ],
     "RESTAction/dashboard-inbox": [
+      "app.dashboard.filters.chip-source",
       "app.dashboard.health.detail-critical",
       "app.dashboard.health.detail-ok",
       "app.dashboard.health.detail-unknown",
@@ -347,6 +348,8 @@
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending",
       "app.shared.composition-state.unknown",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",

@@ -81,6 +81,16 @@
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.ready"
     ],
+    "Paragraph/composition-detail-status-verdict textParams": [
+      "app.compositions.status.verdict-attention",
+      "app.compositions.status.verdict-converged",
+      "app.compositions.status.verdict-missing",
+      "app.compositions.status.verdict-moving",
+      "app.compositions.status.verdict-moving-rest",
+      "app.compositions.status.verdict-none",
+      "app.compositions.status.verdict-ready",
+      "app.compositions.status.verdict-unjudged"
+    ],
     "RESTAction/composition-audit": [
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
@@ -906,6 +916,18 @@
     "Paragraph/composition-detail-status-no-signal": {
       "text": [
         "app.compositions.status.no-signal"
+      ]
+    },
+    "Paragraph/composition-detail-status-verdict": {
+      "text": [
+        "app.compositions.status.verdict-attention",
+        "app.compositions.status.verdict-converged",
+        "app.compositions.status.verdict-missing",
+        "app.compositions.status.verdict-moving",
+        "app.compositions.status.verdict-moving-rest",
+        "app.compositions.status.verdict-none",
+        "app.compositions.status.verdict-ready",
+        "app.compositions.status.verdict-unjudged"
       ]
     },
     "Paragraph/composition-detail-upgrade-denied": {
