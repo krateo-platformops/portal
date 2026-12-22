@@ -261,7 +261,7 @@ check('detail, an old version in the link: the composition, not gone', detail({'
 
 
 def detail_av(extra, items):
-    out = jq(det['filter'], {'crds': CRDS2, 'found': items, 'name': 'redi', 'namespace': 'ns', **extra})
+    out = jq(det['filter'], {'crds': CRDS2, 'found': items, 'name': 'redi', 'namespace': 'ns', 'mayGet': [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': 'x', 'namespace': 'ns', 'allowed': True}], **extra})
     return out['detail'].get('apiVersion'), out['gone']
 
 
