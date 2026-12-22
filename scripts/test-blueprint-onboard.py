@@ -50,14 +50,14 @@ def check(label, got, want):
         failures.append(f'{label}: {got!r} != {want!r}')
 
 
-def render():
+def render(helm_args=()):
     with tempfile.TemporaryDirectory() as tmp:
         dst = os.path.join(tmp, 'c')
         shutil.copytree(os.path.join(REPO, 'helm', 'blueprint-onboarding-page'), dst)
         meta = os.path.join(dst, 'Chart.yaml')
         text = open(meta).read().replace('CHART_VERSION', '0.0.1')
         open(meta, 'w').write(text)
-        done = subprocess.run(['helm', 'template', 'rel', dst], capture_output=True, text=True)
+        done = subprocess.run(['helm', 'template', 'rel', dst, *helm_args], capture_output=True, text=True)
         if done.returncode != 0:
             raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(done.stdout) if d}
@@ -307,7 +307,23 @@ def every_widget_resolves(docs):
     return broken
 
 
+def check_header_subtitles_follow_the_tenancy_word():
+    """The header's two subtitles (the plain one and the one that names the blueprint and its version) both follow tenancy.word:
+    the key and the English literal beside it, with the -organization twin of each. Two branches changed this line, so it is pinned."""
+    for word, suffix, noun in (('tenant', '', 'tenants'), ('organization', '-organization', 'organizations')):
+        header = render(['--set', f'tenancy.word={word}'])[('PageHeader', 'blueprint-onboard-header')]
+        data = header['spec']['widgetData']
+        check(f'{word}: the plain subtitle key', data.get('subtitleKey'), f'app.blueprint-onboarding.header.subtitle{suffix}')
+        check(f'{word}: the plain subtitle says {noun}', noun in str(data.get('subtitle')), True)
+        for label, state, key in (('no name', {'name': '', 'version': '', 'state': 'form'}, f'app.blueprint-onboarding.header.subtitle{suffix}'),
+                                  ('a name but still the form', {'name': 'bp', 'version': '1.4.0', 'state': 'form'}, f'app.blueprint-onboarding.header.subtitle{suffix}'),
+                                  ('a name and a version', {'name': 'bp', 'version': '1.4.0', 'state': 'validate'}, f'app.blueprint-onboarding.header.subtitle-named{suffix}')):
+            check(f'{word}, {label}: the subtitle key', tpl(header, state, 'subtitleKey'), key)
+        check(f'{word}: the name and version are passed as parameters', tpl(header, {'name': 'bp', 'version': '1.4.0', 'state': 'validate'}, 'subtitleParams'), {'name': 'bp', 'version': '1.4.0'})
+
+
 def main():
+    check_header_subtitles_follow_the_tenancy_word()
     # --- every widget, also before a chart is named
     check('every widget resolves in every state', every_widget_resolves(DOCS), [])
     # --- the name, and the states
