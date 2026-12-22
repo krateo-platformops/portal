@@ -9,8 +9,9 @@
      says so and offers the raise. A read that failed says that, never "No Zendesk request yet". A
      cluster that does not serve the kind (a 404) gets no card.
 
-     "Raise a Zendesk request" is always there, for a reader who disagrees with the verdict or wants
-     one anyway: the same pre-filled raise form the proposal opens. Who may raise one is the
+     "Raise a Zendesk request" is there for a reader who disagrees with the verdict or wants one
+     anyway, except while the proposal row is shown (that row is then the one entry): the same
+     pre-filled raise form the proposal opens. Who may raise one is the
      organisation's own RBAC on zendeskrequests, not this page. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -43,6 +44,10 @@ spec:
         + (if ((.sections // {}).ticketRows // false) then [ { resourceRefId: "incident-tickets-list" } ] else [] end) }
     - forPath: headerLeft
       expression: '${ .ticketsNote // "" }'
+    {{/* ONE raise entry: while Agentiko's proposal row is shown it is the page's way to the service desk (it holds the primary button), so the header's own
+         "Raise a service desk request" is not drawn beside it; with no proposal the header button is the way. */}}
+    - forPath: extraRefId
+      expression: '${ if ((.sections // {}).proposal // false) then "" else "incident-raise-ticket" end }'
   resourcesRefs:
     items:
     - id: incident-ticket-proposal

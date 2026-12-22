@@ -308,6 +308,7 @@ def check_proposal_conditions(chart):
     # above the analysis, and the page's root holds no second Zendesk widget.
     expect(f, 'shown: not at the page root', 'incident-ticket-proposal' in root, False)
     expect(f, 'shown: the first thing in the requests card', ids(w['incident-tickets-card']['items']), ['incident-ticket-proposal'])
+    expect(f, 'shown: the header\'s own raise button is not drawn beside it (one entry)', w['incident-tickets-card']['extraRefId'], '')
     expect(f, 'shown: the sentence and the two answers', ids(w['incident-ticket-proposal']['items']),
            ['incident-ticket-proposal-text', 'incident-ticket-proposal-actions'])
     expect(f, 'shown: the sentence is the customer entry', (w['incident-ticket-proposal-text']['markdownKey'], 'Zendesk' in w['incident-ticket-proposal-text']['markdown']),
