@@ -15,10 +15,17 @@
     "status": "Failure",
     "code": 403,
     "reason": "Forbidden",
-    "message": "from_installation_settings: this membership is declared by the installation's settings: remove it there",
+    "message": "from_installation_settings: this membership of /tenants is declared by KeycloakUserGroupMembership krateo-system/frank-tenants: change it there",
     "details": {
       "name": "/tenants",
-      "kind": "groups"
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakUserGroupMembership",
+          "field": "krateo-system/frank-tenants",
+          "message": "declares this membership of /tenants"
+        }
+      ]
     }
   }
 }

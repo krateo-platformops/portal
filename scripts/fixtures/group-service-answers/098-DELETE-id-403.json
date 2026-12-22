@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=1",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "from_installation_settings: /child:owner.one:member is declared by KeycloakGroup tenant-a/child-owner-one-member and KeycloakGroup tenant-b/second-declaration: change it there",
+    "details": {
+      "name": "/child:owner.one:member",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakGroup",
+          "field": "tenant-a/child-owner-one-member",
+          "message": "declares /child:owner.one:member"
+        },
+        {
+          "reason": "KeycloakGroup",
+          "field": "tenant-b/second-declaration",
+          "message": "declares /child:owner.one:member"
+        }
+      ]
+    }
+  }
+}

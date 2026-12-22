@@ -15,10 +15,17 @@
     "status": "Failure",
     "code": 403,
     "reason": "Forbidden",
-    "message": "from_installation_settings: this membership is declared by the installation's settings: remove it there",
+    "message": "from_installation_settings: this membership of /requested is declared by GroupMembership krateo-system/frank-requested-helm: change it there",
     "details": {
       "name": "/requested",
-      "kind": "groups"
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "GroupMembership",
+          "field": "krateo-system/frank-requested-helm",
+          "message": "declares this membership of /requested"
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups?after=***",
+    "origin": "none"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 400,
+    "reason": "BadRequest",
+    "message": "bad_request: after is not a cursor this service gave",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

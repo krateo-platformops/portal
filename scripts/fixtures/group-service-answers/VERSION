@@ -1,0 +1,4 @@
+Recorded answers of the groups service (identity-lifecycle group management), one file per call, with the request, the status, the headers and the body.
+Source commit: 3dfc7ea7da6436fa925318d9b2af7b1d3fb47e72 (the service's branch for its pull request), the Go code of 503c1f2.
+Contract version: 1.10. Run: end-to-end on a throwaway machine, 218 passed, 0 failed, 2026-12-22T07:51Z.
+index.txt lists what each file is. The test finds a file by what it is, never by its number.

@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "the portal"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "2116af6c-07c7-463f-ba1e-28469c4138a8",
+    "name": "/unknown-outcome",
+    "parentId": "",
+    "description": "one",
+    "peopleMore": false,
+    "bindings": 0,
+    "protected": false,
+    "fromInstallation": false,
+    "allows": [
+      "people",
+      "describe",
+      "delete",
+      "createInside"
+    ]
+  }
+}

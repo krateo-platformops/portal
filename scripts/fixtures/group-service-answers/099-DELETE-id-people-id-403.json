@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}/people/{id}",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "from_installation_settings: this membership of /child:owner.one:member is declared by GroupMembership tenant-a/owner-one-member: change it there",
+    "details": {
+      "name": "/child:owner.one:member",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "GroupMembership",
+          "field": "tenant-a/owner-one-member",
+          "message": "declares this membership of /child:owner.one:member"
+        }
+      ]
+    }
+  }
+}

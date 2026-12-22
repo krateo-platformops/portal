@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}/people",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "items": [
+      {
+        "id": "e3708088-8eff-46b9-8ad2-55681f69a707",
+        "username": "frank",
+        "displayName": "frank E2E",
+        "atNextSignIn": "stays",
+        "removable": true
+      }
+    ],
+    "next": "",
+    "peopleMore": false,
+    "total": 1
+  }
+}

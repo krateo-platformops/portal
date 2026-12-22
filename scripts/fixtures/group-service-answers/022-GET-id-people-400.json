@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}/people?limit=501",
+    "origin": "none"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 400,
+    "reason": "BadRequest",
+    "message": "bad_request: limit is a number from 1 to 500",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

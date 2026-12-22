@@ -15,10 +15,17 @@
     "status": "Failure",
     "code": 403,
     "reason": "Forbidden",
-    "message": "from_installation_settings: /mine is declared by the installation's settings: remove it there",
+    "message": "from_installation_settings: /mine is declared by KeycloakGroup krateo-system/mine: change it there",
     "details": {
       "name": "/mine",
-      "kind": "groups"
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakGroup",
+          "field": "krateo-system/mine",
+          "message": "declares /mine"
+        }
+      ]
     }
   }
 }

@@ -15,10 +15,17 @@
     "status": "Failure",
     "code": 403,
     "reason": "Forbidden",
-    "message": "from_installation_settings: /tenants/legacy is declared by the installation's settings: remove it there",
+    "message": "from_installation_settings: /tenants/legacy is declared by KeycloakSubGroup krateo-system/legacy: change it there",
     "details": {
       "name": "/tenants/legacy",
-      "kind": "groups"
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakSubGroup",
+          "field": "krateo-system/legacy",
+          "message": "declares /tenants/legacy"
+        }
+      ]
     }
   }
 }

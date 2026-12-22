@@ -15,10 +15,17 @@
     "status": "Failure",
     "code": 403,
     "reason": "Forbidden",
-    "message": "from_installation_settings: /tenants is declared by the installation's settings: change the description there",
+    "message": "from_installation_settings: /tenants is declared by KeycloakGroup krateo-system/tenants: change it there",
     "details": {
       "name": "/tenants",
-      "kind": "groups"
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakGroup",
+          "field": "krateo-system/tenants",
+          "message": "declares /tenants"
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "the portal"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 400,
+    "reason": "BadRequest",
+    "message": "bad_request: the body is {\"description\": \"...\"}",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

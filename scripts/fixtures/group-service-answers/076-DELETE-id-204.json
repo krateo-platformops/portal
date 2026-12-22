@@ -1,0 +1,10 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=2",
+    "origin": "the portal"
+  },
+  "status": 204,
+  "headers": {},
+  "body": null
+}

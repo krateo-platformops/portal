@@ -6,8 +6,7 @@
   },
   "status": 503,
   "headers": {
-    "content-type": "application/json; charset=utf-8",
-    "retry-after": "5"
+    "content-type": "application/json; charset=utf-8"
   },
   "body": {
     "kind": "Status",
@@ -16,7 +15,7 @@
     "status": "Failure",
     "code": 503,
     "reason": "ServiceUnavailable",
-    "message": "provider_unavailable: the identity provider did not answer clearly: the change may or may not have been made; read the group again before trying",
+    "message": "outcome_unknown: the identity provider did not answer clearly: the change may or may not have been made; read the group again before trying",
     "details": {
       "name": "/unknown-outcome",
       "kind": "groups",
