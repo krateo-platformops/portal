@@ -933,7 +933,7 @@ def check_version_verdicts(c, on):
         return out, {r['name']: r['drift'] for r in out['rows']}
     cases = [('0.22.0', '0.22.3', 'newer'), ('0.22.3', '0.22.0', 'older'), ('1.8.0', '1.8.0', 'sync'), ('v1.8.0', '1.8.0', 'sync'),
              ('1.9.0', '1.10.0', 'newer'), ('1.10.0', '1.9.0', 'older'),       # the trap of comparing as text: "1.10.0" < "1.9.0" there
-             ('1.8.0', '1.8.0-rc.1', 'older'), ('1.8.0-rc.1', '1.8.0', 'newer'), ('1.8.0-rc.2', '1.8.0-rc.10', 'newer'), ('1.8.0-alpha', '1.8.0-1', 'newer'),
+             ('1.8.0', '1.8.0-rc.1', 'older'), ('1.8.0-rc.1', '1.8.0', 'newer'), ('1.8.0-rc.2', '1.8.0-rc.10', 'newer'), ('1.8.0-alpha', '1.8.0-1', 'older'), ('1.8.0-1', '1.8.0-alpha', 'newer'),   # a number sorts before a word
              ('1.8.0', '1.8.0+build5', 'sync'), ('1.8', '1.8.0', 'sync'),
              ('1.8.0', 'latest', 'unknown'), ('latest', '1.8.0', 'unknown'), ('1.8.0', 'sha256:abc', 'unknown'), ('1.8.0', 'main', 'unknown'), ('latest', 'latest', 'sync')]
     out, got = run([(d, r) for d, r, _ in cases])
