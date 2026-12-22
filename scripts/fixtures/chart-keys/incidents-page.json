@@ -350,7 +350,9 @@
       ]
     },
     "PageHeader/incidents-page-header": {
-      "subtitle": "app.incidents.header.line",
+      "subtitle": [
+        "app.incidents.header.line"
+      ],
       "title": "app.incidents.header.title"
     },
     "Paragraph/incident-alert-oksince": {
