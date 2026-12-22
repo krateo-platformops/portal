@@ -6,7 +6,7 @@
 {{/* reach that core-provider-agent / authn-agent held, expressed as a form. */}}
 {{/* */}}
 {{/* GROUPS IS THE DANGEROUS FIELD, and the reason this is an enum rather than free text. */}}
-{{/* Verified on krateo-057: ClusterRoleBinding/cluster-admin-binding-krateo-system binds */}}
+{{/* Verified on a live cluster: ClusterRoleBinding/cluster-admin-binding-krateo-system binds */}}
 {{/* Group/admins — as its ONLY subject — to ClusterRole/cluster-admin. So an account built by */}}
 {{/* copying the shape of the existing `admin` User (which carries groups: ["admins"]) silently */}}
 {{/* becomes a full cluster administrator. A free-text field would make that a typo away; the */}}
@@ -21,6 +21,9 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  apiRef:
+    name: settings-admins-binding
+    namespace: {{ $.Values.namespace }}
   widgetData:
     layout: vertical
     {{/* NO review page: it printed every value, the password included, in clear. The group a */}}
@@ -28,6 +31,14 @@ spec:
     {{/* passes the blast-radius confirm, which lists both bodies (the frontend masks a */}}
     {{/* password-format field there) — and the Group field's options name their effect. */}}
     submitActionId: submit
+    {{/* Choosing the admins group submits through `submit-admin`: the same two writes, behind a second */}}
+    {{/* confirmation that states what the group means. Every other choice keeps `submit`. The key is the */}}
+    {{/* enum value exactly as the Group field lists it. */}}
+    submitActionSelector:
+      field: group
+      default: submit
+      map:
+        admins: submit-admin
     buttonConfig:
       primary:
         label: Create user
@@ -36,9 +47,26 @@ spec:
         label: Cancel
         labelKey: app.settings.user-create.cancel
         navigateTo: /settings
+    optionLabels:
+      - name: group
+        options:
+          - value: none
+            label: None
+            labelKey: app.settings.user-fields.group-option-none
+            description: Can sign in to the portal. No permissions on the cluster.
+            descriptionKey: app.settings.user-fields.group-option-none-description
+          - value: devs
+            label: Developer (devs)
+            labelKey: app.settings.user-fields.group-option-devs
+            description: Can create compositions where the devs group is allowed to.
+            descriptionKey: app.settings.user-fields.group-option-devs-description
+          - value: admins
+            label: Administrator (admins)
+            labelKey: app.settings.user-fields.group-option-admins
+            description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.
     schema:
       type: object
-      required: [username, displayName, password]
+      required: [username, displayName, password, group]
       properties:
         username:
           type: string
@@ -78,23 +106,17 @@ spec:
           title: Group
           titleKey: app.settings.user-fields.group-title
           {{/* Each option states its actual effect, traced to a live ClusterRoleBinding. */}}
-          description: "Least privilege by default. Neither named option is read-only: 'devs' can CREATE compositions in demo-system, and 'admins' grants FULL CLUSTER ADMINISTRATOR rights (Group/admins is bound to ClusterRole/cluster-admin). Pick 'admins' only for someone who should administer the whole cluster."
+          description: "Groups decide what this person can do."
           descriptionKey: app.settings.user-fields.group-description
-          {{/* Each option states its REAL effect, traced to a live binding — a review found the
-               'devs' label understated it. Group/devs is bound to
-               Role/devs-create-get-list-any-composition-in-demo-namespace, whose rule is
-               apiGroups [composition.krateo.io] resources [*] verbs [create, get, list]: devs can
-               CREATE compositions, not merely read. Verified on krateo-057 with
-               `kubectl auth can-i create <plural>.composition.krateo.io --as-group=devs
-               -n demo-system` => yes. Probing `compositions.composition.krateo.io` returns NO and
-               is misleading — compositions are per-blueprint plurals, not one kind; that is how
-               the understatement survived the first check.
-               The leading token before the space is what gets submitted (see spec.groups below),
-               so every label must still begin with the bare group name. */}}
+          {{/* The enum holds the bare group names. 'devs' and 'admins' are not read-only choices: admins is bound to
+               ClusterRole cluster-admin, and what devs may do is whatever the install binds that group to (the
+               help text says so without naming a namespace).
+               The enum holds the bare group names: that is what is submitted (see spec.groups below) and what
+               submitActionSelector matches. The words the person reads come from optionLabels. */}}
           enum:
-            - "none — portal access only, no cluster permissions"
-            - "devs — can CREATE compositions in demo-system; reads namespaces, CRDs and widgets"
-            - "admins — FULL cluster administrator (ClusterRole/cluster-admin)"
+            - none
+            - devs
+            - admins
     actions:
       rest:
         - id: submit
@@ -106,9 +128,10 @@ spec:
           successMessageKey: app.settings.user-create.success
           errorMessage: "Create failed — a 409 means that username is already taken; pick another"
           errorMessageKey: app.settings.user-create.error
+          onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
           loading:
             display: true
-          ops:
+          ops: &createOps
             {{/* Secret FIRST. The User's passwordRef must resolve to something, and
                  stop-on-first-error means a failed Secret dispatches no User — better a
                  stranded Secret than a User that can never authenticate. */}}
@@ -146,10 +169,53 @@ spec:
                      `kubectl auth can-i` = no. Only the leading token of the enum label is
                      sent, so the explanatory text never reaches the CR. */}}
                 - name: spec.groups
-                  value: '${ ((.json.group // "none") | split(" ")[0]) as $g | if $g == "none" or $g == "" then null else [$g] end }'
+                  value: '${ (.json.group // "none") as $g | if $g == "none" or $g == "" then null else {{ include "settings.groupsFor" $ }} end }'
+        - id: submit-admin
+          type: rest
+          resourceRefId: create-secret
+          headers:
+            - 'Content-Type: application/json'
+          successMessage: User created — they can sign in with the username and password you set
+          successMessageKey: app.settings.user-create.success
+          errorMessage: "Create failed — a 409 means that username is already taken; pick another"
+          errorMessageKey: app.settings.user-create.error
+          onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
+          loading:
+            display: true
+          confirmation:
+            title: Make this person a cluster administrator?
+            message: The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.
+            alert:
+              type: warning
+              message: You can take the access back later by removing the group from the user.
+              messageKey: app.settings.user-create.admin-confirm-alert
+            okLabel: Create administrator
+            okLabelKey: app.settings.user-create.admin-confirm-ok
+          ops: *createOps
   widgetDataTemplate:
     - forPath: initialValues
-      expression: '${ { group: "none — portal access only, no cluster permissions" } }'
+      expression: '${ { group: "none" } }'
+    {{/* What the admins group means is read from the cluster (settings-admins-binding), not claimed: three states, bound to */}}
+    {{/* cluster-admin / not bound / could not be read. The literal beside each key is the English the catalog lacks. */}}
+    - forPath: actions.rest[1].confirmation.title
+      expression: >
+        ${ ({ bound: "Make this person a cluster administrator?" }[.state]) // "Make this person an administrator?" }
+    - forPath: actions.rest[1].confirmation.titleKey
+      expression: '${ .titleKey }'
+    - forPath: actions.rest[1].confirmation.message
+      expression: >
+        ${ ({ bound: "The admins group is bound to cluster-admin. This person will be able to read and change everything in the cluster, including Secrets and other people’s access. Give it only to someone who should administer the whole cluster.",
+              notBound: "On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group." }[.state])
+           // "The admins group gives administrator access. We couldn’t check how far it reaches on this installation, so check before you give it." }
+    - forPath: actions.rest[1].confirmation.messageKey
+      expression: '${ .dialogKey }'
+    - forPath: optionLabels[0].options[2].description
+      expression: >
+        ${ ({ bound: "Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.",
+              notBound: "Not full administrator on this platform: only the rights the platform gives this group." }[.state])
+           // "Administrator access. How far it reaches could not be checked on this installation." }
+    - forPath: optionLabels[0].options[2].descriptionKey
+      expression: '${ .cardKey }'
   resourcesRefs:
     items:
       - id: create-secret

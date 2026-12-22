@@ -1,7 +1,9 @@
 {{/* The header's actions, right-aligned by the PageHeader: Ask Agentiko, Edit credentials, and a "⋯" menu
      with Retire. Edit credentials and the menu are mounted only for a caller the authorizer lets write
      (cluster-detail `may`; hide, not disable; kept when the authorizer could not say, because the
-     apiserver still refuses a write the caller may not make). A cluster that was not found has neither.
+     apiserver still refuses a write the caller may not make). A cluster that was not found has neither. While the diagnosis alert
+     offers Edit credentials (the credential is the cause), the header does not: the person reads the cause in the alert, and the
+     button is there.
      As blueprints-page's blueprint-detail-actions. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -20,6 +22,8 @@ spec:
       - buttons
       - dropdowns
     vertical: false
+    {{/* Wraps on a narrow screen: a row that cannot wrap runs off the left edge at 390px and cuts its first button. */}}
+    wrap: true
     gap: small
     items:
       - resourceRefId: cluster-detail-ask-agentiko
@@ -27,7 +31,7 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "cluster-detail-ask-agentiko" } ]
-        + (if ((.found // false) and (.may.edit != false)) then [ { resourceRefId: "cluster-detail-edit" } ] else [] end)
+        + (if ((.found // false) and (.may.edit != false) and ((.diagnosis.actions.edit // false) | not)) then [ { resourceRefId: "cluster-detail-edit" } ] else [] end)
         + (if ((.found // false) and (.may.retire != false)) then [ { resourceRefId: "cluster-detail-more" } ] else [] end) }
   resourcesRefs:
     items:

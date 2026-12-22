@@ -4,8 +4,9 @@
      view: the prompt is about the incidents in the state on screen, not every incident.
 
      Same object as service-desk-page's button.request-ask-agentiko — read the comment there. The
-     label and `intent: agentiko` are fixed (A4); `type` and `icon` are ignored, so they are not
-     set. The header has no primary, so it sits on its own.
+     label and `intent: agentiko` are fixed (A4); `type: default` draws it outlined with the
+     Agentiko mark (frontend >= 1.8.215), the page's calm entry point: the header has no other
+     button, and a filled one would be the loudest thing on a page about problems.
 
      The href is built server-side (incidents-list `.askHref`, @uri-encoded) from the counts, the
      open incidents' titles and root causes, and the alerts firing with no incident, all of which
@@ -29,6 +30,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.incidents.header.ask-agentiko
     intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:

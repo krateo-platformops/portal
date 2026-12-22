@@ -25,6 +25,8 @@ spec:
     itemLayout: horizontal
     split: false
     itemTemplate:
+      {{/* One line per composition, as the canvas draws it: the state dot, the name (a link to the composition) with its namespace beside it, then the chart version and the
+           state word in its colour at the end. */}}
       navigateTo: '{navHref}'
       iconVariant: dot
       color:
@@ -40,9 +42,10 @@ spec:
         default: gray
       primaryText: '{name}'
       subPrimaryText: '{namespace}'
-      subPrimaryTextMono: true
-      secondaryText: '{readyLabel}'
-      secondaryTextAsTag: true
+      subPrimaryPlacement: inline
+      trailingText: '{version}'
+      secondaryText: '{stateText}'
+      secondaryTextKeyField: stateKey
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .compositions // [] }'

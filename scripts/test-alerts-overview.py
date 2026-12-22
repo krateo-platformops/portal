@@ -47,7 +47,7 @@ _spec = importlib.util.spec_from_file_location('counts', os.path.join(HERE, 'cha
 counts = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(counts)
 
-NOW = datetime.datetime.now(datetime.timezone.utc)
+NOW = tbi.one_clock('ALERTS_OVERVIEW_NOW')   # ONE clock for the fixtures, the expectations and the filter's jq `now` (tbi.one_clock; the variable pins it)
 KX = ['projects', 'status', 'range', 'view', 'q']
 
 
@@ -58,7 +58,7 @@ def ago(hours):
 ABSENT = object()
 
 
-def alert(name, state='OK', typ='Logs', ok_hours=None, synced=True, opens=None, since=ABSENT, observed=None):
+def alert(name, state='OK', typ='Logs', ok_hours=None, synced=True, opens=None, since=ABSENT, observed=None, suppressed=None):
     st = {'state': state, 'type': typ}
     if since is not ABSENT:
         st['stateSince'] = since
@@ -69,7 +69,9 @@ def alert(name, state='OK', typ='Logs', ok_hours=None, synced=True, opens=None, 
     if ok_hours is not None:
         st['okSince'] = ago(ok_hours)
     if opens:
-        st['conditions'] = [{'type': 'OpensIncidents', 'status': opens[0], 'reason': opens[1]}]
+        st['conditions'] = [{'type': 'OpensIncidents', 'status': opens[0], 'reason': opens[1], **({'message': opens[2]} if len(opens) > 2 else {})}]
+    if suppressed:
+        st['lastSuppressed'] = suppressed
     return {'metadata': {'name': name}, 'spec': {'displayName': name.replace('-', ' ').title(), 'description': 'watches ' + name,
                                                  'threshold': 1, 'thresholdType': 'above', 'interval': '5m'}, 'status': st}
 
@@ -134,8 +136,18 @@ def check_figures():
     f = []
     out = resolve({})
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
-           [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert behind it', 'not-evaluated'),
-            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', '', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+           [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
+            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+    # A failed read leaves the list card holding one sentence: the card's heading would repeat the page's title, so it is empty; otherwise it is "Alerts".
+    failed = tbi.resolve(CH, 'obs-alerts', {'alerts': 'ERROR', 'incidents': 'ERROR'}, {})
+    card = lambda o: tbi.resolved_widget(CH, 'Card', 'alerts-list-card', o, {}, 'card')['spec']['widgetData']
+    expect(f, 'the list card: no heading when the read failed, "Alerts" otherwise',
+           ((card(failed).get('title'), card(failed).get('titleKey')), (card(out).get('title'), card(out).get('titleKey'))),
+           (('', ''), ('Alerts', 'app.alerts.cards.list')))
+    # One unresolved incident per alert: the figure and its second line would say the same number twice, so there is no second line.
+    one = resolve({}, incidents=[incident('r1', 'reconcile-errors', 'Open'), incident('c1', 'cert-expiry', 'Open')])
+    tile = next(x for x in one['stats'] if x['title'] == 'With unresolved incidents')
+    expect(f, 'as many incidents as alerts: no second line', (tile['value'], tile['caption'], tile['detail'], tile.get('detailKey')), ('2', '', '', None))
     # The colour and the border are the data's (portal.tileDefs): the Listy reads `color` with no
     # map and `highlight`, so only a figure above 0 that counts something wrong stands out.
     tpl = w('Listy', 'alerts-stats', out)['itemTemplate']
@@ -152,7 +164,8 @@ def check_figures():
     expect(f, 'the same tile at 3: red and highlighted', look(three)[0], ('Firing', 'red', True))
     out = resolve({}, incidents='ERROR')
     expect(f, 'incidents unread: that figure is a dash, said, orange and highlighted', out['stats'][4],
-           {'title': 'With unresolved incidents', 'value': '', 'caption': 'the incidents could not be read', 'tone': 'unread', 'route': '',
+           {'title': 'With unresolved incidents', 'titleKey': 'app.alerts.stats.title-open-incidents', 'value': '', 'caption': 'the incidents could not be read',
+            'detail': 'the incidents could not be read', 'detailKey': 'app.alerts.stats.detail-incidents-unread', 'tone': 'unread', 'route': '',
             'color': 'orange', 'highlight': True})
     expect(f, 'incidents unread: no trend, no top list', (out['incidentTrend'], out['topIncidents']), ([], []))
     ra = CH.get('RESTAction', 'obs-alerts')
@@ -161,7 +174,7 @@ def check_figures():
            {('', 'could not be read', 'orange', True)})
     para = w('Paragraph', 'alerts-empty', failed)
     expect(f, 'alerts unread: said, as a warning', (para['text'], para['type']),
-           ('The alerts could not be read (the read timed out), so nothing on this page counts them.', 'warning'))
+           ('The alerts can’t be read right now.', 'warning'))
     return f
 
 
@@ -196,7 +209,9 @@ def check_charts():
            [{'signal': 'Logs', 'count': 2}, {'signal': 'Metric', 'count': 1}, {'signal': 'Unknown', 'count': 1}])
     cmap = CH.get('PieChart', 'alerts-by-signal')['spec']['widgetData']['colorMap']
     expect(f, 'by signal: every slice has a colour', [x['signal'] for x in sig if x['signal'] not in cmap], [])
-    expect(f, 'the range on the chart cards', w('Card', 'alerts-incident-trend-card', out)['extra'], 'in the last 7 days')
+    # the words are the catalog's (rangeKey, ALR-2); the literal beside is the neutral English fallback
+    expect(f, 'the range on the chart cards', (w('Card', 'alerts-incident-trend-card', out)['extraKey'], w('Card', 'alerts-top-incidents-card', out)['extraKey']),
+           ('app.alerts.cards.range-7d', 'app.alerts.cards.range-7d'))
     return f
 
 
@@ -212,7 +227,7 @@ def check_search():
     expect(f, 'the incident charts are not searched', (out['incidentTrend'], out['topIncidents']),
            (resolve({'status': 'all'})['incidentTrend'], resolve({'status': 'all'})['topIncidents']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2],
-           ['/alerts?q=PROBE', '/alerts?status=not-evaluated&q=PROBE'])
+           ['/alerts?status=all&q=PROBE', '/alerts?q=PROBE'])
     ex = {'status': 'ok', 'q': 'cert'}
     path = w('Button', 'alerts-ask-agentiko', resolve(ex), ex)['actions']['navigate'][0]['path']
     params = parse_qs(path.partition('?')[2])
@@ -226,16 +241,26 @@ def check_search():
 def check_layout():
     f = []
     out = resolve({})
-    expect(f, 'the page', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-main'])
+    expect(f, 'the page: the alerts directly under the figures, the charts below them', items('Flex', 'page-alerts', out), ['alerts-page-header', 'alerts-toolbar', 'alerts-active-search', 'alerts-stats', 'alerts-list-card', 'alerts-charts'])
+    expect(f, 'the header: Ask, drafts, New alert', items('PageHeader', 'alerts-page-header', out), ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
+    # A failed read: the header and the one card that says so; no figures, no time range, no charts, no New alert.
+    unread = tbi.jq(CH.get('RESTAction', 'obs-alerts')['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
+    expect(f, 'alerts unread: the page is the header and the alerts card', items('Flex', 'page-alerts', unread), ['alerts-page-header', 'alerts-list-card'])
+    expect(f, 'alerts unread: the header offers Ask Agentiko only', items('PageHeader', 'alerts-page-header', unread), ['alerts-ask-agentiko'])
+    expect(f, 'alerts unread: the card holds the sentence, no chips, no view switch',
+           (items('Card', 'alerts-list-card', unread), w('Card', 'alerts-list-card', unread)['extraRefId']), (['alerts-empty'], ''))
+    # No alert at all (not a filter that finds none): the header and the one card, with no figures, range, search, charts, chips, view switch or New alert.
+    none = resolve({}, [], incidents=[])
+    expect(f, 'no alert at all: the page is the header and the one card', items('Flex', 'page-alerts', none), ['alerts-page-header', 'alerts-list-card'])
+    expect(f, 'no alert at all: the header holds no button (the card has both)', items('PageHeader', 'alerts-page-header', none), [])
+    expect(f, 'no alert at all: the card has no chips and no view switch', (items('Card', 'alerts-list-card', none), w('Card', 'alerts-list-card', none)['extraRefId']),
+           (['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services'], ''))
     bar = w('Row', 'alerts-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('alerts-range-group', 18, 24), ('alerts-search-wrap', 6, 24)])
     expect(f, 'the search wrap holds the search', items('Flex', 'alerts-search-wrap', out), ['alerts-search'])
     search = w('Input', 'alerts-search', out)
     expect(f, 'the search writes ?q= on Enter, at the standard size', (search['queryParam'], search['allowClear'], search['size']), ('q', True, 'middle'))
-    row = w('Row', 'alerts-main', out)
-    expect(f, 'two thirds and one third', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
-           [('alerts-list-card', 16, 24), ('alerts-side', 8, 24)])
     card = w('Card', 'alerts-list-card', out)
     expect(f, 'the alerts card: chips then cards; Summary | Full list top right', ([i['resourceRefId'] for i in card['items']], card['extraRefId']),
            (['alerts-status-chips', 'alerts-cards'], 'alerts-view'))
@@ -249,9 +274,9 @@ def check_layout():
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'obs-alerts no longer builds view or range routes', ('viewChips' in out, 'rangeChips' in out), (False, False))
-    expect(f, 'the charts, "Most incidents" while there are any', items('Flex', 'alerts-side', out),
+    expect(f, 'the charts, "Most incidents" while there are any', items('Row', 'alerts-charts', out),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card', 'alerts-top-incidents-card'])
-    expect(f, 'no incident in the range: no "Most incidents"', items('Flex', 'alerts-side', resolve({}, incidents=[])),
+    expect(f, 'no incident in the range: no "Most incidents"', items('Row', 'alerts-charts', resolve({}, incidents=[])),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card'])
     quiet = resolve({}, [a for a in ALERTS if a['status']['state'] == 'OK' and a['status'].get('hyperdxAlertId')], incidents=[])
     expect(f, 'nothing firing: the line in place of the cards', (items('Card', 'alerts-list-card', quiet), w('Paragraph', 'alerts-empty', quiet)['text']),
@@ -277,26 +302,29 @@ def check_cards():
     out = resolve({'status': 'all'})
     cards = w('Listy', 'alerts-cards', out, {'status': 'all'})
     tpl = cards['itemTemplate']
+    # antd takes the value of the widest matching breakpoint even when it is unset, so every breakpoint is named: two columns from lg, one below.
+    expect(f, 'the cards: two columns from lg, one below, every breakpoint named', {k: cards['grid'].get(k) for k in ('xs', 'sm', 'md', 'lg', 'xl', 'xxl')},
+           {'xs': 1, 'sm': 1, 'md': 1, 'lg': 2, 'xl': 2, 'xxl': 2})
     expect(f, 'a card per alert, opening it', (tpl['rowVariant'], tpl['navigateTo'], tpl['secondaryText']),
-           ('card', '/alerts/{routeNs}/{routeName}', '{stateLabel}'))
+           ('card', '/alerts/{routeNs}/{routeName}', '{tag}'))
     by = {c['routeName']: c for c in cards['dataSource']}
     expect(f, 'triage order', [c['routeName'] for c in cards['dataSource']][:3], ['reconcile-errors', 'orphan', 'fresh'])
-    expect(f, 'labels and tones', [(by[n]['stateLabel'], by[n]['tone']) for n in ('reconcile-errors', 'orphan', 'fresh', 'probe')],
+    expect(f, 'labels and tones', [(by[n]['tag'], by[n]['tone']) for n in ('reconcile-errors', 'orphan', 'fresh', 'probe')],
            [('Firing', 'alert'), ('Not evaluated', 'not-evaluated'), ('Pending', 'pending'), ('OK', 'ok')])
     expect(f, 'a red triangle with the count of unresolved incidents', [(by[n]['incidentIcon'], by[n]['incidentTip']) for n in ('probe', 'oom', 'quiet-logs')],
            [('fa-triangle-exclamation', '5 unresolved incidents'), ('fa-triangle-exclamation', '1 unresolved incident'), ('', '')])
     paused = alert('p', 'ALERT')
     paused['metadata']['annotations'] = {'krateo.io/paused': 'true'}
     c = w('Listy', 'alerts-cards', resolve({}, [paused], incidents=[]))['dataSource'][0]
-    expect(f, 'paused: said, in gray', (c['stateLabel'], c['tone']), ('Firing · paused', 'paused'))
+    expect(f, 'paused: said, in gray', (c['tag'], c['tone']), ('Firing · paused', 'paused'))
     obs = '2026-11-14T08:22:39.886675+00:00'
-    for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since 2026-11-13 21:05 UTC'),
-                               ('Z', '2026-11-13T21:05:07Z', 'Firing since 2026-11-13 21:05 UTC'),
-                               ('another offset, shown in UTC', '2026-11-13T23:05:07+02:00', 'Firing since 2026-11-13 21:05 UTC'),
+    for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
+                               ('Z', '2026-11-13T21:05:07Z', 'Firing since {moment:2026-11-13T21:05:00Z}'),
+                               ('another offset, shown in UTC', '2026-11-13T23:05:07+02:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
                                ('empty', '', 'since: unknown'),
                                ('absent', ABSENT, 'since: unknown')):
         foot = card_foot([alert('a', 'ALERT', since=since, observed=obs)])
-        expect(f, f'stateSince {label}', foot, want + ' · every 5m')
+        expect(f, f'stateSince {label}', foot, want + '')
         expect(f, f'stateSince {label}: never the last observation', '08:22' in foot, False)
     row = resolve({}, [alert('a', 'ALERT', since='2026-11-13T21:05:07Z')], incidents=[])['rows'][0]
     expect(f, 'the RA keeps the raw value and its UTC form', (row['stateSince'], row['stateSinceUtc']), ('2026-11-13T21:05:07Z', '2026-11-13 21:05 UTC'))
@@ -305,9 +333,9 @@ def check_cards():
 
 def check_header_and_asks():
     f = []
-    hdr = w('PageHeader', 'alerts-page-header', {})
-    expect(f, 'header: no subtitle; Ask and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
-           (False, ['alerts-ask-agentiko', 'alerts-new']))
+    hdr = w('PageHeader', 'alerts-page-header', resolve({}))
+    expect(f, 'header: no subtitle; Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
+           (False, ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new']))
     ex = {'projects': 'team-a', 'status': 'ok', 'range': '30d', 'view': 'table'}
     out = resolve(ex)
     path = w('Button', 'alerts-ask-agentiko', out, ex)['actions']['navigate'][0]['path']
@@ -385,7 +413,7 @@ def check_tile_routes():
     para = w('Paragraph', 'alerts-empty', unread, ex)
     expect(f, 'open-incidents, incidents unread: said as a warning, no chip, no route',
            (unread['rows'], para['text'], para['type'], [c['label'] for c in unread['chips']][-1], unread['stats'][4]['route']),
-           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'All', ''))
+           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'OK', ''))
     ra = CH.get('RESTAction', 'obs-alerts')
     failed = tbi.jq(ra['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
     expect(f, 'alerts unread: no figure is clickable', [s['route'] for s in failed['stats']], [''] * 5)
@@ -394,7 +422,77 @@ def check_tile_routes():
     return f
 
 
-CHECKS = [check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
+
+def check_maintenance_and_unknown_reasons():
+    f = []
+    # The CURRENT window is status.suppressedBy (alert-provider 0.2.99); the condition's message is never parsed, lastSuppressed is history.
+    MSG = 'suppressed for maintenance: from-the-message'
+    MW = ('False', 'MaintenanceWindow', MSG)
+    rows = lambda *al: {r['routeName']: r for r in resolve({'status': 'all'}, alerts=list(al), incidents=[])['rows']}
+    def sup(name, by, msg=MSG):
+        a = alert(name, 'ALERT', opens=('False', 'MaintenanceWindow', msg))
+        if by is not None:
+            a['status']['suppressedBy'] = by
+        return a
+    past = alert('past-only', 'ALERT', opens=MW, suppressed={'window': 'a-past-one', 'at': '2026-12-18T01:00:00Z'})
+    r = rows(sup('in-window', {'window': 'nightly-scale-down'}),
+             sup('with-until', {'window': 'nightly-scale-down', 'until': '2026-12-19T03:00:00Z'}),
+             sup('no-field', None),
+             sup('says-else', None, 'the provider says something else'),
+             past,
+             alert('after', 'OK', opens=('True', 'Available'), suppressed={'window': 'nightly-scale-down', 'at': '2026-12-18T01:00:00Z'}),
+             alert('odd', 'ALERT', opens=('False', 'SomethingNew', 'because the provider says so')),
+             alert('odd-bare', 'ALERT', opens=('False', 'SomethingNew')),
+             alert('metric', 'ALERT', typ='Metric', opens=('False', 'AggregatedValue')),
+             alert('held', 'ALERT', opens=('False', 'Paused')))
+    expect(f, 'a window still open: "No · maintenance: <window>" from suppressedBy.window, no until', (r['in-window']['incidents'], r['in-window']['incidentsKey'], r['in-window']['incidentsParams']),
+           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '', 'message': MSG}))
+    expect(f, 'a window with until: the until key and the instant as a moment token', (r['with-until']['incidentsKey'], r['with-until']['incidentsParams']),
+           ('app.alerts.incidents.no-until', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '{moment:2026-12-19T03:00:00Z}', 'message': MSG}))
+    expect(f, 'MaintenanceWindow with no suppressedBy invents no window: a bare No', (r['no-field']['incidents'], r['no-field']['incidentsParams']['why'], r['no-field']['incidentsParams']['window']), ('No', 'none', ''))
+    expect(f, 'a message that says something else is not parsed either', (r['says-else']['incidents'], r['says-else']['incidentsParams']['window']), ('No', ''))
+    expect(f, 'lastSuppressed is history: it never names the current window', (r['past-only']['incidents'], r['past-only']['incidentsParams']['window']), ('No', ''))
+    expect(f, 'after the window the condition is True again: Yes (the old suppression adds no word)', (r['after']['incidents'], r['after']['incidentsKey']), ('Yes', 'app.alerts.incidents.yes'))
+    expect(f, 'a reason the chart does not know shows the condition\'s own message, never a bare "No"', (r['odd']['incidents'], r['odd']['incidentsParams']['why'], r['odd']['incidentsParams']['message']),
+           ('No · because the provider says so', 'message', 'because the provider says so'))
+    expect(f, 'an unknown reason with no message is a bare No (nothing to say)', (r['odd-bare']['incidents'], r['odd-bare']['incidentsParams']['why']), ('No', 'none'))
+    expect(f, 'the known reasons keep their words', (r['metric']['incidents'], r['held']['incidents']), ('No · metric', 'No · paused'))
+    return f
+
+
+def check_maintenance_on_the_alert_page():
+    f = []
+    def page(by, msg='suppressed for maintenance: from-the-message', last=None):
+        a = alert('w', 'ALERT', opens=('False', 'MaintenanceWindow', msg), suppressed=last)
+        if by is not None:
+            a['status']['suppressedBy'] = by
+        return tbi.resolve(CH, 'alert-detail', {'alert': a, 'incidents': {'items': []}}, {'name': 'w', 'namespace': 'krateo-system'})
+    def fact(out):
+        def walk(n):
+            if isinstance(n, dict):
+                if n.get('labelKey') == 'app.alerts.detail.fact-opens-incidents':
+                    yield n
+                for v in n.values():
+                    yield from walk(v)
+            elif isinstance(n, list):
+                for v in n:
+                    yield from walk(v)
+        return next(walk(out), {})
+    o = fact(page({'window': 'nightly-scale-down'}))
+    expect(f, 'the alert page names the open window from suppressedBy, with its key and params', (o.get('value'), o.get('valueKey'), o.get('valueParams')),
+           ('No · maintenance: nightly-scale-down', 'app.alerts.incidents.no', {'why': 'maintenance', 'window': 'nightly-scale-down', 'until': '', 'message': 'suppressed for maintenance: from-the-message'}))
+    o = fact(page({'window': 'nightly-scale-down', 'until': '2026-12-19T03:00:00Z'}, last={'window': 'a-past-one', 'at': '2026-12-18T01:00:00Z'}))
+    expect(f, 'with until: the until key and a moment token; lastSuppressed does not name the current window', (o.get('valueKey'), o.get('valueParams', {}).get('until'), o.get('valueParams', {}).get('window')),
+           ('app.alerts.incidents.no-until', '{moment:2026-12-19T03:00:00Z}', 'nightly-scale-down'))
+    o = fact(page(None))
+    expect(f, 'no suppressedBy: no window is invented from the message', (o.get('value'), o.get('valueParams', {}).get('why')), ('No', 'none'))
+    o = fact(page(None, msg='the provider says something else'))
+    expect(f, 'a message that says something else is not parsed', o.get('value'), 'No')
+    odd = repr(tbi.resolve(CH, 'alert-detail', {'alert': alert('o', 'ALERT', opens=('False', 'SomethingNew', 'because the provider says so')), 'incidents': {'items': []}}, {'name': 'o', 'namespace': 'krateo-system'}))
+    expect(f, 'an unknown reason is the condition\'s message there too', 'No · because the provider says so' in odd, True)
+    return f
+
+CHECKS = [check_maintenance_on_the_alert_page, check_maintenance_and_unknown_reasons, check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
 
 
 def main():

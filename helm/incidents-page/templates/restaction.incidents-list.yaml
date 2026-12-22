@@ -137,7 +137,7 @@ spec:
             name: (.metadata.name // ""),
             # A namespaced list omits .metadata.namespace per item; these incidents are in the namespace just listed.
             namespace: "{{ $.Release.Namespace }}",
-            title: (if $dn != "" then $dn elif $alert != "" then $alert elif $rc != "" then $rc else (.metadata.name // "") end),
+            title: (if $dn != "" then $dn elif $alert != "" then $alert elif $rc != "" then ($rc | sub("\\.\\s*$"; "")) else (.metadata.name // "") end),
             # An incident no model analyses is not a failed analysis: its alert is analysed by a person
             # (label observability.krateo.io/analysis=human; alert-provider still writes its reason into
             # status.error), or no analysis agent is installed.
@@ -149,6 +149,12 @@ spec:
                     else "—" end),
             state: $state,
             stateKey: ($state | ascii_downcase),
+            stateText: $state,
+            # The card's state pill: only where the list mixes states (All). Under one state's filter every card would say the same thing, and the chip above already does.
+            cardState: (if $sel == "all" then $state else "" end),
+            # The state word for ONE incident (singular: Open, not the chips' plural Aperti), by catalog key (null for a state the page has no word for: the table then shows the state as sent).
+            stateTextKey: ({ analyzing: "app.incidents.state-word.analyzing", open: "app.incidents.state-word.open", verifying: "app.incidents.state-word.verifying", resolved: "app.incidents.state-word.resolved", closed: "app.incidents.state-word.closed" }[$state | ascii_downcase] // null),
+            cardStateKey: (if $sel == "all" then (({ analyzing: "app.incidents.state-word.analyzing", open: "app.incidents.state-word.open", verifying: "app.incidents.state-word.verifying", resolved: "app.incidents.state-word.resolved", closed: "app.incidents.state-word.closed" }[$state | ascii_downcase]) // "") else "" end),
             age: (.metadata.creationTimestamp // .spec.triggeredAt // ""),
             triggeredAt: $at,
             # "24th": this incident's place among its alert's incidents, the number its own page gives
@@ -156,6 +162,17 @@ spec:
             # this alert", "" with no place, so the footer never reads " ·  from this alert".
             ordinal: (if $place == null then "" else ($place | nth) end),
             fromAlert: (if $place == null then "" else " · " + ($place | nth) + " from this alert" end),
+            # The footer as a catalog message (the viewer's language): "Opened {when}" or, with a place, "Opened {when} · {n} from this alert"
+            # (the ordinal is the message's own selectordinal). `when` is a Listy time token the browser writes ("5 minutes ago", in the viewer's zone).
+            # Named openedLine…, not footer…: the frontend reads any <translatable field>Key/Params in a widget's data (footer is one) as the key of that field, and would take these away from the row.
+            openedLineKey: (if $place == null then "app.incidents.cards.opened-ago" else "app.incidents.cards.opened-number" end),
+            openedLineParams: { when: ("{ago:" + $at + "}"), n: ($place // 0) },
+            # Severity (status.severity: Critical, High, Medium or Low, written by alert-provider >= 0.2.94 at open). An incident
+            # without it (every incident opened before that, and any from an Alert that carries none) is "Not set", said as such:
+            # it is never read as Low. severityKey names the catalog entry of the word shown.
+            severityKey: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "app.incidents.severity.critical", high: "app.incidents.severity.high", medium: "app.incidents.severity.medium", low: "app.incidents.severity.low" }[$sv] // "app.incidents.severity.unset"),
+            severity: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "Critical", high: "High", medium: "Medium", low: "Low" }[$sv] // "Not set"),
+            severityColor: (((.status.severity // "") | tostring | ascii_downcase) as $sv | { critical: "red", high: "orange", medium: "blue", low: "gray" }[$sv] // "faint"),
             sevColor: ({ Open: "red", Verifying: "orange", Resolved: "green" }[$state] // "gray"),
             # The card tile's mark, one per state (audit INC-7): a Resolved card shows a check, never
             # the warning triangle of an Open one. A state this map does not know gets the circle.
@@ -205,7 +222,7 @@ spec:
     | ([ $rows[] | select(.stateKey == "open") | .triggeredAt | epoch | select(. != null and . >= $now - 86400) ] | length) as $openedToday
     | ([ $rows[] | select(.noVerdict) ] | length) as $noVerdict
     # A state tile routes as its state's chip does (href, every other param kept); the metric does not.
-    | [ { title: "Open", titleKey: $stateKeys.open, value: $counts.open, detail: (if $openedToday > 0 then ($openedToday | tostring) + " opened in the last 24 hours" else "" end), tone: "open", route: href("open"; $range; $tableView) },
+    | [ { title: "Open", titleKey: $stateKeys.open, value: $counts.open, detail: (if $openedToday > 0 then ($openedToday | tostring) + " opened in the last 24 hours" else "" end), detailKey: (if $openedToday > 0 then "app.incidents.stats.detail-opened-n" else null end), detailParams: { count: $openedToday }, tone: "open", route: href("open"; $range; $tableView) },
         { title: "Analyzing", titleKey: $stateKeys.analyzing, value: $counts.analyzing, detail: (if $counts.analyzing > 0 then "root-cause analysis running" else "" end), detailKey: (if $counts.analyzing > 0 then "app.incidents.stats.detail-analyzing" else null end), tone: "analyzing", route: href("analyzing"; $range; $tableView) },
         { title: "Verifying", titleKey: $stateKeys.verifying, value: $counts.verifying, detail: (if $counts.verifying == 0 then "" elif $noVerdict == 0 then "fix applied, checks running" elif $noVerdict == $counts.verifying then "fix applied, checks gave no verdict" else (($counts.verifying - $noVerdict) | tostring) + " with checks running, " + ($noVerdict | tostring) + " with no verdict" end), detailKey: (if $counts.verifying == 0 then null elif $noVerdict == 0 then "app.incidents.stats.detail-verifying" elif $noVerdict == $counts.verifying then "app.incidents.stats.detail-verifying-no-verdict" else null end), tone: "verifying", route: href("verifying"; $range; $tableView) },
         { title: "Resolved", titleKey: $stateKeys.resolved, value: ($resolvedIn | length), detail: ("in " + $rangeText), detailKey: $rangeKeys.resolved, tone: "resolved", route: href("resolved"; $range; $tableView) },
@@ -214,7 +231,8 @@ spec:
       | map(if $failed then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.incidents.stats.detail-unread", tone: "unread", route: "" } else (. + { value: (.value | tostring) } | if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Open, Analyzing and Verifying (an incident not
     # resolved yet) in their colour and highlighted above 0 only; Resolved and Time to resolve neutral.
-      | map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) as $stats
+      # A tile with nothing to say is not drawn: Open always (the page's question), the others only above 0, Time to resolve only with a median; a failed read keeps all five, each saying so.
+      | (map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) | map(select($failed or .title == "Open" or ((.value | tostring) != "0" and (.value | tostring) != "—" and (.value | tostring) != "")))) as $stats
     # THE TREND: opened (by triggeredAt) and resolved (by resolution.at) per bucket, the newest
     # bucket the current hour or day, so the chart ends now.
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
@@ -241,16 +259,29 @@ spec:
          # never: the condition says this Alert opens no incidents (a metric or a value), so this
          # list is the only place it is seen; otherwise its incident is not opened yet.
          | ($c.status == "False") as $never
+         # The window of a MaintenanceWindow suppression: status.suppressedBy (alert-provider 0.2.99), present only while suppressed; never read from the condition's message. `until` is absent while the window is open.
+         | (.status.suppressedBy.window // "") as $mw
+         | (.status.suppressedBy.until // "") as $mwUntil
          | ({ name: (.spec.displayName // .metadata.name // ""),
              state: (.status.state // "ALERT"),
              never: $never,
              label: "Investigate →",
              labelKey: "app.incidents.awaiting.action-investigate",
+             alertRoute: ("/alerts/" + (.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")),
+             # Since when it has been firing (status.stateSince), a time token the browser writes in the viewer's zone; absent when the Alert carries none.
+             sinceText: (if (.status.stateSince // "") != "" then "Firing since {moment:" + .status.stateSince + "}" else "" end),
+             sinceTextKey: (if (.status.stateSince // "") != "" then "app.incidents.awaiting.firing-since" else "" end),
+             detailParams: { window: $mw, until: (if $mwUntil != "" then "{moment:" + $mwUntil + "}" else "" end) },
+             sinceTextParams: { when: (if (.status.stateSince // "") != "" then "{moment:" + .status.stateSince + "}" else "" end) },
              detail: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "Metric · opens no incidents" else "Value · opens no incidents" end)
+                                   elif $c.reason == "MaintenanceWindow" and $mw != "" then "Suppressed for maintenance: " + $mw + (if $mwUntil != "" then ", until {moment:" + $mwUntil + "}" else "" end)
+                                   elif ($c.message // "") != "" and (["Paused", "OutsideHomeNamespace", "MaintenanceWindow"] | index($c.reason // "") | not) then $c.message
                                    else "Opens no incidents" end)
                    elif $c.status == "True" then "Incident not opened yet"
                    else "" end),
              detailKey: (if $never then (if $c.reason == "AggregatedValue" then (if .status.type == "Metric" then "app.incidents.awaiting.detail-metric-no-incidents" else "app.incidents.awaiting.detail-value-no-incidents" end)
+                                   elif $c.reason == "MaintenanceWindow" and $mw != "" then (if $mwUntil != "" then "app.incidents.awaiting.detail-maintenance-until" else "app.incidents.awaiting.detail-maintenance" end)
+                                   elif ($c.message // "") != "" and (["Paused", "OutsideHomeNamespace", "MaintenanceWindow"] | index($c.reason // "") | not) then null
                                    else "app.incidents.awaiting.detail-no-incidents" end)
                    elif $c.status == "True" then "app.incidents.awaiting.detail-not-opened"
                    else null end),
@@ -317,6 +348,9 @@ spec:
        + (if $q != "" and ($rows | length) > 0 then " These are only the incidents matching the search \"" + ($qRaw | cap(80)) + "\"." else "" end)) as $prompt
     | {
         rows: $shown,
+        hasSeverity: ([ $shown[] | select((.severityKey // "app.incidents.severity.unset") != "app.incidents.severity.unset") ] | length > 0),
+        hasCategory: ([ $shown[] | select((.category // "") != "") ] | length > 0),
+        hasTarget: ([ $shown[] | select((.target // "") != "") ] | length > 0),
         matched: ($shown | length),
         total: ($rows | length),
         status: $sel,
@@ -325,10 +359,14 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: ([ ($states[] | { key: ., label: $stateNames[.], labelKey: $stateKeys[.] }), { key: "all", label: "All", labelKey: $stateKeys.all } ]
-                | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
+        chips: ([ { key: "all", label: "All", labelKey: $stateKeys.all }, ($states[] | { key: ., label: $stateNames[.], labelKey: $stateKeys[.] }) ]
+                | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })
+                # A state with no incident has no chip (it only lists nothing); the picked one stays so the filter is visible, and All always, first as on the other pages.
+                | map(select(.count > 0 or .active or .label == "All"))),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,
+        # Whether the weekly chart has a line to draw: two weeks with a median. With fewer it is left out of the page (the tile says the median) rather than drawn as an empty plot.
+        hasTtrWeeks: (($ttrWeekly | length) > 1),
         trendUnit: $b.unit,
         ttrWeekly: $ttrWeekly,
         ttrUnit: $ttrU.unit,

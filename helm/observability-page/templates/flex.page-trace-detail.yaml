@@ -18,6 +18,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): the route param. */}}
   keyExtras: [traceId]
+  apiRef:
+    name: obs-trace-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: true
     {{/* P9: the one section step shared by every nav-declared page root. */}}
@@ -25,11 +28,41 @@ spec:
     allowedResources:
       - pageheaders
       - rows
+      - results
+      - flexes
     items:
       - resourceRefId: trace-detail-page-header
       - resourceRefId: trace-detail-grid
+  widgetDataTemplate:
+    {{/* A trace that could not be read, is not a trace id, or has no span in the store is said, with the way forward. */}}
+    - forPath: items
+      expression: '${ if (.state // "") == "" then [ { resourceRefId: "trace-detail-page-header" }, { resourceRefId: "trace-detail-grid" } ] else [ { resourceRefId: ({ "missing": "obs-trace-missing", "invalid": "obs-trace-invalid" }[.state] // "obs-trace-unavailable") }, { resourceRefId: "obs-state-actions-trace" } ] end }'
   resourcesRefs:
     items:
+      - id: obs-trace-missing
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-trace-missing
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
+      - id: obs-trace-invalid
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-trace-invalid
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
+      - id: obs-trace-unavailable
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-trace-unavailable
+        namespace: {{ $.Values.namespace }}
+        resource: results
+        verb: GET
+      - id: obs-state-actions-trace
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-state-actions-trace
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
       - id: trace-detail-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: trace-detail-page-header

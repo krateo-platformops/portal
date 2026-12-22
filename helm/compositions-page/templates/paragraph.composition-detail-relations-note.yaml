@@ -1,0 +1,18 @@
+{{/* Under the resource list while the install runs or has failed (canvas CompositionDetailFailed): the list is what exists, so a resource the blueprint has not
+     created yet is not in it. Said once, as the canvas says it; a list of what WOULD be created is a data source that does not exist (the platform learns of a
+     resource once it exists). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-relations-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: Resources the blueprint has not created yet are not listed, because the platform only learns about a resource once it exists.
+    textKey: app.compositions.relations.not-created-note
+    type: secondary
+  resourcesRefs:
+    items: []

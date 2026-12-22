@@ -1,0 +1,46 @@
+{{/* card.blueprint-detail-verdict: the four facts, as statistic tiles (the same row variant as /compositions' counts):
+     conditions, controller, compositions, version. Each tile's words are catalog keys with their numbers as params,
+     computed in blueprint-detail (facts). A tile does not navigate: a clickable tile keeps antd's hover frame and shadow, which the other tiles lack. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-facts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: statistic
+      tileVariant: borderless
+      tileTitleVariant: eyebrow
+      tileDividers: true
+      tileSize: compact
+      primaryText: '{title}'
+      secondaryText: '{text}'
+      subPrimaryText: '{detail}'
+      {{/* "See what changes" is a link inside the version tile's caption that runs the impact preview (the Versions card's Preview the impact): this page with ?to=<latest>. */}}
+      subPrimaryTextLinks:
+        - token: changes
+          label: See what changes
+          labelKey: app.blueprints.detail.fact-version-see-changes
+          actionId: preview
+      color:
+        value: '{color}'
+    dataSource: []
+    actions:
+      navigate:
+        - id: preview
+          type: navigate
+          path: /blueprints
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .facts // [] }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "preview", type: "navigate", path: ("/blueprints/" + (.namespace // "") + "/" + (.name // "") + "?to=" + ((.latestVersion // "") | @uri)) } ] } }'
+  resourcesRefs:
+    items: []

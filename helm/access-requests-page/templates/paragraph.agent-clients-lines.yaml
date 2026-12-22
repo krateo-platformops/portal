@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: agent-client-requests
     namespace: {{ $.Values.namespace }}
@@ -29,7 +29,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: agent-client-requests
     namespace: {{ $.Values.namespace }}
@@ -50,7 +50,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [q]
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: agent-client-requests
     namespace: {{ $.Values.namespace }}

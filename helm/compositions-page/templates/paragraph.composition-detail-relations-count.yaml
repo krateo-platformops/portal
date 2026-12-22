@@ -1,0 +1,25 @@
+{{/* One line over the resource list (canvas CompositionDetailReady / Failed): how many resources the composition has, how many of them report their health and
+     are healthy, how many have no health signal (counted as present, not as healthy), how many failed. The counts are composition-resources' own, the ones the
+     Status card reads, so the two cannot disagree. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-relations-count
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ "app.compositions.relations.count" }'
+    - forPath: textParams
+      expression: '${ ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | (.total // 0) as $t | { total: $t, evaluated: ($t - $nosig), healthy: (.healthyCount // 0), nosignal: $nosig, failed: ((.failedCount // 0) + (.terminalCount // 0) + (.notFoundCount // 0)) } }'
+  resourcesRefs:
+    items: []

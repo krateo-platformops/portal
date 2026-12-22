@@ -20,7 +20,8 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [namespace, name]
+  {{/* Also on /clusters (the card's Edit credentials opens it there): that page's filter params reach every widget on it (F6). */}}
+  keyExtras: [namespace, name, health, q, view]
   apiRef:
     name: cluster-detail
     namespace: {{ $.Values.namespace }}

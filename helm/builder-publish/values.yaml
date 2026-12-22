@@ -1,16 +1,11 @@
-# PER-PUBLISH — supplied by the BuilderPublish claim (see values.schema.json). The values below are
-# EXAMPLES (schema-valid so `helm lint`/smoke-render pass); every real claim overrides them.
-name: example
-builder: controller   # page | blueprint | controller | review  (krateo.io/builder discriminator; review = a nightly-review proposal)
-branch: builder/example
+# PER-PUBLISH — supplied by the BuilderPublish claim (see values.schema.json), and deliberately NOT
+# defaulted here: name, builder, branch, target.namespace, target.repo and files (or filesBundle).
+# A claim is a request to commit files to a real git repository, so a claim that leaves one out must
+# be refused, not rendered against an example. values.schema.json requires name, builder, branch,
+# target, target.namespace and target.repo; the templates refuse a claim carrying no files. Example
+# values for `helm lint` / `helm template` live in ci/ci-values.yaml, which is not packaged.
 target:
-  namespace: example  # org / group[/subgroup] / workspace
-  repo: example        # repository / project
-  base: main           # base branch the builder branch is cut from
-files:                 # [{ path, content }] — each becomes one LocalResource
-  - path: README.md
-    content: |
-      # placeholder — overridden by the BuilderPublish claim
+  base: main           # base branch the builder branch is cut from (a real default)
 
 # OPTIONAL SOURCE REPOSITORY — when `url` is set the destination is SEEDED from it (a git-provider
 # Repo, fromRepo -> toRepo) before the held files are committed. Use it to scaffold a brand-new
@@ -44,7 +39,7 @@ repository:
   # chart rendered its own copy per publish, deleting a claim removed the configuration that the
   # Repository's OWN delete handler resolves — "delete failed: repositoryconfigurations.github.krateo.io
   # \"...\" not found" — so the finalizer never cleared and the Repository was stranded. Four on
-  # krateo-057 have been stuck that way since 2026-09-10 (core-provider#108).
+  # The demo cluster have been stuck that way since 2026-09-10 (core-provider#108).
   #
   # Provision it once, alongside github-provider-kog. Leave namespace empty for the release namespace.
   configurationRef:
@@ -122,7 +117,7 @@ credentials:
   # (templates/username-secret.yaml, now deleted), which put it inside each publish's own Helm
   # release. Deleting a claim then destroyed the Secret that claim's own children still needed IN
   # ORDER TO FINISH DELETING — a LocalResource must connect before it can finalize, connecting
-  # needs this username, and the finalizer never cleared. Four publishes on krateo-057 were
+  # needs this username, and the finalizer never cleared. Four publishes on the demo cluster were
   # stranded that way for six days, reconcile-erroring the whole time (core-provider#108).
   #
   # So it is install-level now, in the SAME Secret as the token: whoever provisions

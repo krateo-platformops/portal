@@ -1,0 +1,25 @@
+{{/* The count line under the filters (MKT-1): how many outcome blueprints are shown, how many community ones the toggle */}}
+{{/* hides and where the other catalog entries went; or WHY nothing is shown (no chart declares krateo.io/kind: outcome yet, */}}
+{{/* every outcome is a community one, or the filters match none). Chosen server-side by restaction.blueprints-catalog. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-count
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, community, q, sort]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .countKey // "app.marketplace.grid.count" }'
+    - forPath: textParams
+      expression: '${ .countParams // {} }'
+  resourcesRefs:
+    items: []

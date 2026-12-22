@@ -1,0 +1,21 @@
+{{/* Why the picker has nothing to offer, in one sentence by the reason createable-blueprints names: the list could not be read (never "none"),
+     there are no blueprints, none the caller may create in a namespace they can reach, or the blueprints' kinds are not generated yet. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-picker-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.readFailed // false) then "app.compositions.picker.read-failed" elif (.noMatch // false) then "app.compositions.picker.no-match" elif (.noNamespace // false) then "app.compositions.picker.no-namespace" elif ((.pending // 0) > 0) then "app.compositions.picker.pending" else "app.compositions.picker.none" end }'
+  resourcesRefs:
+    items: []

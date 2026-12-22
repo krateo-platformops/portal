@@ -13,7 +13,7 @@
      DRAWN ONLY WHEN THERE IS SOMETHING TO SAY (page-composition-detail adds it from `placement.show`). A
      Placed composition draws none, however old its last mirror: there is no stale verdict, because one computed
      in a RESTAction freezes in snowplow's cache. How long ago it was mirrored is the browser's, a Descriptions
-     item in the Metadata card and the header subtitle, from lastMirroredAt. The widget keeps its name, which
+     item in the Built from card (Last mirrored) and the header subtitle, from lastMirroredAt. The widget keeps its name, which
      the page
      and its tests refer to. */}}
 kind: Alert

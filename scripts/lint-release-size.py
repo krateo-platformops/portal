@@ -76,7 +76,7 @@ INSTALL_VALUES = {
 # record because the install supplies values this script cannot see (CDC injects composition
 # identity, and the Installer carries its own overrides), so some documents render differently
 # here than on the cluster. Rather than keep guessing at those values, the gap is MEASURED and
-# applied — 931,780 modelled against 958,700 live for portal.v37 on krateo-057, 2026-09-14.
+# applied — 931,780 modelled against 958,700 live for portal.v37 on the demo cluster, 2026-09-14.
 #
 # Re-derive it whenever the install's values change, or whenever the live number is to hand:
 #   live / modelled, where live is the wc -c of the decoded record (see the command above).

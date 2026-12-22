@@ -37,9 +37,9 @@ spec:
     subtitle: ""
     tags: []
     allowedResources:
-    - buttons
+    - flexes
     items:
-    - resourceRefId: agent-detail-ask-agentiko
+    - resourceRefId: agent-detail-actions
   widgetDataTemplate:
     {{/* Was paragraph.agent-detail-title's `forPath: text` (level 1 — PageHeader sets the rank). */}}
     - forPath: title
@@ -51,12 +51,12 @@ spec:
     - forPath: tags
       expression: >-
         ${ (if ((.orchestratorLabel // "") != "") then [ { label: .orchestratorLabel, color: "violet" } ] else [] end)
-        + (if ((.statusLabel // "") != "") then [ ({ label: .statusLabel, color: (if ((.statusColor // "") == "") then "orange" else .statusColor end) } + (if ((.journey // {}).awaiting // false) and .statusLabel == "Awaiting registration" then { labelKey: "app.agents.journey.awaiting" } else {} end)) ] else [] end) }
+        + (if ((.statusLabel // "") != "") then [ ({ label: .statusLabel, color: (if ((.statusColor // "") == "") then "orange" else .statusColor end) } + (if ((.statusKey // "") != "") then { labelKey: .statusKey } else {} end)) ] else [] end) }
   resourcesRefs:
     items:
-    - id: agent-detail-ask-agentiko
+    - id: agent-detail-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: agent-detail-ask-agentiko
+      name: agent-detail-actions
       namespace: {{ $.Values.namespace }}
-      resource: buttons
+      resource: flexes
       verb: GET

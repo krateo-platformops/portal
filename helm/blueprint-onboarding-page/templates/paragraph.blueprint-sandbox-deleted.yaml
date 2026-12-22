@@ -1,0 +1,16 @@
+{{/* The one line that stays when a test passed: what happened to the sandbox namespace. A pass has no banner (the Result row says Passed); `sandbox.passedNote` of blueprint-onboard-state. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-deleted
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    text: The sandbox namespace was deleted when the result was written.
+    textKey: app.blueprint-onboarding.sandbox.namespace-deleted
+    type: secondary
+  resourcesRefs:
+    items: []

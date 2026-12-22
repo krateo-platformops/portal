@@ -10,7 +10,10 @@
      namespace, granted where that namespace is made. krateo-selfservice-blueprint 0.2.63 grants a
      tenant get/list/watch on zendeskrequests in its own namespace; the raise form also needs `list`
      on zendeskrequestconfigurations and `create` on zendeskrequests there, and without them the
-     form says so (no configuration) or the submit says so (403). Granting any of it here would mean
+     form says so (no configuration) or the submit says so (403).
+     Opening a request's replies ("Show replies") needs `get` and `create` on zendeskrequestcomments in that same
+     namespace; the page asks the apiserver, as the caller, whether it may create them and draws the button only
+     when it may (or when that could not be asked). Granting any of it here would mean
      deciding, in a page chart, which organisation's requests a group may read — a decision this
      chart has no business making.
 
@@ -27,7 +30,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $g }}-read-service-desk-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-service-desk-pages
   namespace: {{ $.Values.namespace }}
 rules:
 - apiGroups:
@@ -48,12 +51,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $g }}-read-service-desk-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-service-desk-pages
   namespace: {{ $.Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ $g }}-read-service-desk-pages
+  name: {{ include "portal.groupObjectName" $g }}-read-service-desk-pages
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group

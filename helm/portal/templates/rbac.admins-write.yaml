@@ -42,12 +42,6 @@ rules:
     verbs:
     - create
   - apiGroups:
-    - batch
-    resources:
-    - jobs
-    verbs:
-    - create
-  - apiGroups:
     - composition.krateo.io
     resources:
     - '*'
@@ -70,6 +64,22 @@ rules:
     - agents
     verbs:
     - create
+    - patch
+    - delete
+  - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - registryprobes
+    verbs:
+    - create
+  - apiGroups:
+    - marketplace.krateo.io
+    resources:
+    - marketplaceregistries
+    verbs:
+    - create
+    - patch
+    - delete
   - apiGroups:
     - observability.krateo.io
     resources:
@@ -129,6 +139,7 @@ rules:
   - apiGroups:
     - zendesk.ogen.krateo.io
     resources:
+    - zendeskrequestcomments
     - zendeskrequests
     verbs:
     - create
@@ -139,9 +150,11 @@ kind: ClusterRoleBinding
 metadata:
   name: {{ .Release.Name }}-admins-write
 subjects:
+{{- range $.Values.groups.admins }}
 - kind: Group
-  name: admins
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 roleRef:
   kind: ClusterRole
   name: {{ .Release.Name }}-admins-write
@@ -154,6 +167,12 @@ metadata:
   namespace: krateo-system
 # BEGIN GENERATED NAMESPACE RULES (scripts/derive-admin-writes.py --write)
 rules:
+  - apiGroups:
+    - ''
+    resources:
+    - secrets
+    verbs:
+    - create
   - apiGroups:
     - ''
     resources:
@@ -177,9 +196,11 @@ metadata:
   name: {{ .Release.Name }}-admins-write
   namespace: krateo-system
 subjects:
+{{- range $.Values.groups.admins }}
 - kind: Group
-  name: admins
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 roleRef:
   kind: Role
   name: {{ .Release.Name }}-admins-write
@@ -215,9 +236,11 @@ metadata:
   name: {{ .Release.Name }}-admins-write-blueprint-records
   namespace: {{ .Values.onboarding.recordsNamespace }}
 subjects:
+{{- range $.Values.groups.admins }}
 - kind: Group
-  name: admins
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 roleRef:
   kind: Role
   name: {{ .Release.Name }}-admins-write-blueprint-records

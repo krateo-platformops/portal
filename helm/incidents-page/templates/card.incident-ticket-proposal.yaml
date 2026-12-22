@@ -1,28 +1,15 @@
-{{/* AGENTIKO'S PROPOSAL TO RAISE A ZENDESK REQUEST — exception-only, at the top of the incident page, under
-     its header (the approved mockup's frames A and E).
+{{/* AGENTIKO'S PROPOSAL TO RAISE A SERVICE DESK REQUEST, folded into the requests card (INC-2): one entry
+     to the service desk, not a callout above the analysis beside a second button. Exception-only, as before:
+     incident-tickets shows it (`sections.proposal`) when the analysis says whose fix it is (status.rootCause.owner
+     is `customer` or `krateo`), the incident is still Open or Verifying, the request list came back holding
+     none for it, and nobody dismissed it. Agentiko wrote the verdict once; it writes nothing else. Nothing is
+     filed until a person reviews the pre-filled service-desk form and presses "Raise request".
 
-     COMPUTED, NOT STORED. incident-detail shows it (`sections.proposal`) when the analysis says
-     whose fix it is (status.rootCause.owner is `customer` or `krateo`), the incident is still Open
-     or Verifying, the request list came back holding no ZendeskRequest for this incident, and
-     nobody has dismissed it. Agentiko wrote the verdict, once, in status.rootCause; it writes
-     nothing else. Nothing is filed until a person reviews the pre-filled service-desk form and
-     presses "Raise request"; that form files the ZendeskRequest, with the same organisation choice,
-     name and labels as any other.
-
-     BOTH OWNERS GO TO THE ORGANISATION'S ZENDESK FOR NOW. Sending a Krateo-owned incident to Krateo
-     support waits for the Krateo-hosted support relay, so for `krateo` the callout states the verdict
-     and offers the same request the customer case does.
-
-     MARKED AS AGENTIKO'S by the wand on a blue tile, top right, where the page's other cards carry
-     their own tile (audit INC-5, approved mockup 2026-11-25). The title already names Agentiko, so
-     the card sets no `extra` tag: the frontend Card floats `icon` into the same corner as `extra`,
-     and a card that sets both draws one over the other. It is not an "Ask Agentiko" entry point — it
-     opens no conversation — so it is neither labelled nor styled as one; the header keeps the page's
-     one "Ask Agentiko →".
-
-     A CARD AND NOT AN ALERT, because it holds two buttons: the Alert widget has no slot for actions.
-     The blue tile is the one new colour, where the mockup tints the whole box. */}}
-kind: Card
+     A row of one sentence and its two answers ("Review and raise", Dismiss) at the top of the card. The
+     sentence names the verdict and where the request goes; the vendor behind the service desk is a detail of
+     the request, not the label. It is not an "Ask Agentiko" entry point (it opens no conversation), so the
+     header keeps the page's one. */}}
+kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: incident-ticket-proposal
@@ -32,32 +19,53 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
-  apiRef:
-    name: incident-tickets
-    namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Agentiko suggests raising a Zendesk request for this incident
-    variant: outlined
-    icon:
-      name: fa-wand-magic-sparkles
-      color: blue
+    vertical: false
+    gap: middle
+    align: center
+    wrap: true
     allowedResources:
+    - markdowns
     - flexes
     items:
+    - resourceRefId: incident-ticket-proposal-text
     - resourceRefId: incident-ticket-proposal-actions
-  widgetDataTemplate:
-    - forPath: title
-      expression: '${ .proposalTitle // "Agentiko suggests raising a Zendesk request for this incident" }'
-    - forPath: headerLeft
-      expression: '${ .proposalText // "" }'
   resourcesRefs:
     items:
+    - id: incident-ticket-proposal-text
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-ticket-proposal-text
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
     - id: incident-ticket-proposal-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-ticket-proposal-actions
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
+---
+{{/* The sentence: Agentiko's verdict on whose fix it is, and where the request goes. The wording is one
+     catalog entry per owner (a computed key, so the literal below is its fallback and is not computed). */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-ticket-proposal-text
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-tickets
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    markdown: "**Agentiko suggests raising a request** · The fix is yours to make. It goes to your organisation's service desk."
+  widgetDataTemplate:
+    - forPath: markdownKey
+      expression: '${ { customer: "app.incidents.tickets.proposal-customer", krateo: "app.incidents.tickets.proposal-krateo" }[.owner // ""] // "" }'
+  resourcesRefs:
+    items: []
 ---
 {{/* The proposal's two answers. "Review and raise" is the callout's own primary; Dismiss backs out. */}}
 kind: Flex

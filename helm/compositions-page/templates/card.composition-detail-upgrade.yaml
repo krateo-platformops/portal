@@ -1,0 +1,55 @@
+{{/* THE UPGRADE SIGNAL (composition detail redesign A1): the blueprint now serves a newer chart version than this composition was installed from.
+     Drawn by page-composition-detail only when composition-detail says `upgrade.behind` (status.helmChartVersion is older, by version number,
+     than the definition's spec.chart.version). core-provider decides the rest by the definition's upgradePolicy: Automatic migrates by itself, Paused
+     never does, and Manual waits for the DEFINITION to be annotated krateo.io/upgrade-to-version with the new version, which moves EVERY composition
+     of the blueprint. So the card carries the approval only under Manual and while it is not yet given, and says that it is for all of them. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-upgrade
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* Inside the Built from card (canvas CompositionDetailReady), so no border of its own. */}}
+    variant: borderless
+    allowedResources:
+      - alerts
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: composition-detail-upgrade-alert
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-upgrade-alert" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) elif .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) else [] end) }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-upgrade-alert
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-alert
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: composition-detail-upgrade-open-blueprint
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-open-blueprint
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-upgrade-waiting
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-waiting
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-upgrade-denied
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-denied
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

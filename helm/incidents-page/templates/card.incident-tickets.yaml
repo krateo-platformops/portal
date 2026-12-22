@@ -1,5 +1,6 @@
-{{/* "Zendesk requests for this incident" — the requests raised for it through the service desk, and
-     "Raise a Zendesk request". (The objects keep their `incident-tickets…` names: renaming a widget
+{{/* "Service desk requests" — the requests raised for this incident through the service desk, Agentiko's
+     proposal to raise one (a row at the top, INC-2: the page's one entry to the service desk), and
+     "Raise a service desk request". The vendor is a detail of each request (its Zendesk #), not the label. (The objects keep their `incident-tickets…` names: renaming a widget
      buys nothing a reader sees, and every reference to it would move with it.)
 
      The rows are the ZendeskRequests carrying `krateo.io/incident-uid: <this incident's uid>`, listed
@@ -25,22 +26,31 @@ spec:
     name: incident-tickets
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Zendesk requests for this incident
-    titleKey: app.incidents.tickets.title
+    title: Service desk requests
+    titleKey: app.incidents.tickets.requests-title
     titleVariant: eyebrow
     variant: outlined
     allowedResources:
     - listies
     - buttons
+    - flexes
     extraRefId: incident-raise-ticket
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.sections // {}).ticketRows // false) then [ { resourceRefId: "incident-tickets-list" } ] else [] end }'
+      expression: >-
+        ${ (if ((.sections // {}).proposal // false) then [ { resourceRefId: "incident-ticket-proposal" } ] else [] end)
+        + (if ((.sections // {}).ticketRows // false) then [ { resourceRefId: "incident-tickets-list" } ] else [] end) }
     - forPath: headerLeft
       expression: '${ .ticketsNote // "" }'
   resourcesRefs:
     items:
+    - id: incident-ticket-proposal
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-ticket-proposal
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: incident-tickets-list
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-tickets-list
@@ -102,7 +112,7 @@ spec:
     items: []
 ---
 {{/* "Raise a Zendesk request" — the card header's action: the service desk's raise form, pre-filled
-     from this incident (`raiseHref`). A default button: the proposal, when there is one, holds the
+     from this incident (`raiseHref`). A default button: the proposal row, when there is one, holds the
      primary. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -118,8 +128,8 @@ spec:
     name: incident-tickets
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Raise a Zendesk request
-    labelKey: app.incidents.tickets.raise
+    label: Raise a service desk request
+    labelKey: app.incidents.tickets.raise-request
     icon: fa-plus
     type: default
     size: small

@@ -16,7 +16,7 @@ spec:
   widgetData:
     title: Raise a request
     titleKey: app.service-desk.header.raise
-    subtitle: Your request goes to Zendesk, and the support team answers it there.
-    subtitleKey: app.service-desk.new.subtitle
+    subtitle: Three steps. It is saved here, filed with Zendesk, and the support team answers it there. You will find it in the queue with its Zendesk number and status.
+    subtitleKey: app.service-desk.new.steps
   resourcesRefs:
     items: []

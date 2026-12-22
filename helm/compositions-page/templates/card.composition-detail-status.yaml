@@ -17,42 +17,28 @@ spec:
     titleKey: app.compositions.status.title
     titleVariant: eyebrow
     variant: outlined
-    extra: ''
-    extraVariant: badge
-    extraStatus: processing
     allowedResources:
     - flexes
     - paragraphs
+    - markdowns
     - listies
     {{/* COMPOSITION DETAIL REDESIGN, step 1 (approved): the one place that answers "is it OK, and if
          not, what": the verdict, the desired-vs-actual bar, only the resources that need attention,
          and this composition's incidents. The counts moved to the Resources and Reconcile panels beside it (card.composition-detail-summaries.yaml) (decision: incidents INSIDE the Status card, not
-         above it). The Synced badge (extra) is unchanged. */}}
+         above it). There is no badge here: the one state is the pill beside the name and the sentence under the title, and Synced is a condition, read under Conditions & metadata. */}}
     items:
     - resourceRefId: composition-detail-status-verdict
     - resourceRefId: list-composition-detail-rail
     - resourceRefId: list-composition-detail-problems
     - resourceRefId: composition-incidents
-  {{/* Badge = the composition's REAL `Synced` condition (not a derived Converged/Reconciling label): */}}
-  {{/* Synced=True → "Synced" (success), False → "NotSynced" (error), absent → "Unknown" — K8s-native */}}
-  {{/* single PascalCase tokens (kubectl NotReady precedent), never spaced (the badge renderer's mono */}}
-  {{/* style may still uppercase visually — that styling lives in the frontend, not this CR). When the */}}
-  {{/* engine's workload projection says the workload is down (workloadHealthy == false) the badge */}}
-  {{/* keeps the sync FACT but appends "· Unhealthy" (verbatim K8s probe-failure reason) and goes */}}
-  {{/* error — "Synced" alone over a CrashLoopBackOff workload reads as all-clear, which is false. */}}
-  {{/* (The per-resource bars below still come from composition-resources via the rail List's own apiRef.) */}}
   widgetDataTemplate:
   {{/* The install's retries and last error sit under the verdict, only while there is something to say */}}
   {{/* (_install-recovery.tpl); otherwise the list is the one above. */}}
   {{/* A composition on a remote cluster keeps its children there, and this platform reads them as the caller: every figure
        derived from that read (N of M missing, % match, the rail, the counts, the problems) would be a statement about
-       resources that are not where it looks. So none of them is drawn: the Resources tab says where they are. */}}
+       resources that are not where it looks. So none of them is drawn: the Resources section says where they are. */}}
   - forPath: items
-    expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} {{ include "portal.failedFieldsDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | (.rollout.phase // "") as $ph | ((["submitted", "accepted", "installing", "converging", "failed", "ready"] | any(. == $ph)) and ($remote | not)) as $rollout | [ (if $rollout then "composition-detail-rollout" else empty end), (if $remote or $rollout then empty else "composition-detail-status-verdict" end), (if ($ph == "failed" and (.failure.sentence // "") != "") then "composition-detail-failure" else empty end), (if (($d | readyFailureLine) != "" and (([ "submitted", "accepted", "installing", "converging" ] | any(. == $ph)) | not)) then "composition-detail-ready-failure" else empty end), (if ($d | failedFields | length) > 0 then "composition-detail-failed-fields" else empty end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error" else empty end), (if $remote then empty else ((if $rollout then empty else "list-composition-detail-rail" end), "list-composition-detail-problems") end), "composition-incidents" ] | map({resourceRefId: .}) }'
-  - forPath: extra
-    expression: '${ (.detail.status.conditions // []) as $c | ($c | map(select(.type == "Synced")) | .[0]) as $s | (($s.reason // "") == "ReconcilePaused" or ($s.reason // "") == "ReconcileGracefullyPaused") as $paused | (if $s == null then "Unknown" elif $paused then "Paused" elif $s.status == "True" then "Synced" else "NotSynced" end) as $base | if .workloadHealthy == false then ($base + " · Unhealthy") elif $base == "Synced" then "" else $base end }'
-  - forPath: extraStatus
-    expression: '${ (.detail.status.conditions // []) as $c | ($c | map(select(.type == "Synced")) | .[0]) as $s | if .workloadHealthy == false then "error" elif $s == null or ($s.reason // "") == "ReconcilePaused" or ($s.reason // "") == "ReconcileGracefullyPaused" then "default" elif $s.status == "True" then "success" else "error" end }'
+    expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} {{ include "portal.failedFieldsDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | (.rollout.phase // "") as $ph | ((["submitted", "accepted", "installing", "converging", "failed", "ready"] | any(. == $ph)) and ($remote | not)) as $rollout | [ (if $rollout then "composition-detail-rollout" else empty end), (if $rollout and ($ph == "failed" or ((.rollout.stages // []) | any(.state != "done"))) then "composition-detail-rollout-stages" else empty end), (if $remote or $rollout then empty else "composition-detail-status-verdict" end), (if (($d | readyFailureLine) != "" and (([ "submitted", "accepted", "installing", "converging" ] | any(. == $ph)) | not)) then (if ($d | installErrorLine) == "" then "composition-detail-install-error-label" else empty end), "composition-detail-ready-failure" else empty end), (if ($d | failedFields | length) > 0 then "composition-detail-failed-fields" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error-label", "composition-detail-install-error" else empty end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if (($ph == "failed" or (.failure.condition.type // "") == "Synced") and (.failure.sentence // "") != "") then "composition-detail-failure-label", "composition-detail-failure" else empty end), (if $ph == "failed" then "composition-detail-creates" else empty end), (if $remote then empty else ((if $rollout then empty else "list-composition-detail-rail" end), "list-composition-detail-problems") end), "composition-incidents" ] | map({resourceRefId: .}) }'
   apiRef: { name: composition-detail, namespace: {{ $.Values.namespace }} }
   resourcesRefs:
     items:
@@ -61,6 +47,30 @@ spec:
       name: composition-detail-rollout
       namespace: {{ $.Values.namespace }}
       resource: flexes
+      verb: GET
+    - id: composition-detail-rollout-stages
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-rollout-stages
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: composition-detail-failure-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-failure-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-creates
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-creates
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-install-error-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-install-error-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: composition-detail-failure
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -78,7 +88,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: composition-detail-ready-failure
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: markdowns
       verb: GET
     - id: composition-detail-failed-fields
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -96,7 +106,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: composition-detail-install-error
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: markdowns
       verb: GET
     - id: list-composition-detail-rail
       apiVersion: widgets.templates.krateo.io/v1beta1

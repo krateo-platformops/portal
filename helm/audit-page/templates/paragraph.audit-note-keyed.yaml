@@ -1,0 +1,26 @@
+{{/* The one sentence under the records when they were read (audit-note is the same line for every
+     other state): how many records the window holds, whether the filters narrowed it, the range,
+     and the caveat when the page cannot vouch for every record. A catalog message with the facts as
+     parameters, so it reads in the viewer's language. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-note-keyed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Records in this range.
+    textKey: app.audit.note.summary
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ .noteParams // {} }'
+  resourcesRefs:
+    items: []

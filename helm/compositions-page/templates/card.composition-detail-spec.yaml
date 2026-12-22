@@ -1,4 +1,7 @@
-{{/* "Specification" card → the composition's spec, as a Descriptions list. */}}
+{{/* The composition's VALUES (composition detail redesign A1). With the blueprint's values schema readable: the typed list (one row per
+     setting: type, current, blueprint default, changed) with "5 of 9 differ from the default" over it. (Edit values is in this card's header.)
+     Without it (no schema, or the caller cannot read it): the composition's spec as the plain label/value list it always was, so the
+     card is never empty for a composition that has values. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,9 +12,12 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-values
+    namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Specification
-    titleKey: app.compositions.spec.title
+    title: Values
+    titleKey: app.compositions.values.title
     titleVariant: eyebrow
     {{/* Values can hold whole files (a chart, an OpenAPI document): the first ones show, the rest one click away (frontend Card collapsedHeight) */}}
     collapsedHeight: 360
@@ -20,10 +26,38 @@ spec:
     collapseLabel: Show fewer values
     collapseLabelKey: app.compositions.spec.collapse
     variant: outlined
+    {{/* Edit values sits beside the heading it edits (canvas CompositionDetailReady), not in the page header. */}}
+    extraRefId: composition-detail-edit
+    allowedResources:
+      - paragraphs
+      - tables
+      - descriptions
+      - buttons
     items:
       - resourceRefId: descriptions-composition-detail-spec
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" }, { resourceRefId: "table-composition-detail-values" } ] else [ { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
   resourcesRefs:
     items:
+      - id: composition-detail-edit
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-edit
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-values-differ
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-values-differ
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: table-composition-detail-values
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: table-composition-detail-values
+        namespace: {{ $.Values.namespace }}
+        resource: tables
+        verb: GET
       - id: descriptions-composition-detail-spec
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: descriptions-composition-detail-spec

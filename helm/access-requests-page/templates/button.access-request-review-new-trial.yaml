@@ -16,7 +16,7 @@ metadata:
     "krateo.io/admin-write-exempt": "decide-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
-  keyExtras: [reviewName{{ if include "accessrequests.agentClients" $ }}, q{{ end }}]
+  keyExtras: [reviewName, {{ include "accessrequests.keyExtras" $ }}]
   apiRef:
     name: access-request-review
     namespace: {{ $.Values.namespace }}

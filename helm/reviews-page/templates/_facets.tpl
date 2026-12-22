@@ -32,9 +32,11 @@ extras into `[[key, value], …]` in the order the page lists them, and every hr
   fx_filters($keys)              {<key>: [values]} for each facet key.
   fx_pass($filters; $except)     a row (with `.f`) passes every active filter but $except's.
   fx_apply($filters)             the rows of an array that pass every active filter.
-  fx_facet($base; $filters; $k; $label; $names)
-                                 {key, label, distinct, show, active, values: [{value, label, count,
-                                 active}]}; $names maps a value to its display label.
+  fx_facet($base; $filters; $k; $label; $names[; $chipKey])
+                                 {key, label, chipKey, distinct, show, active, values: [{value, label,
+                                 count, active}]}; $names maps a value to its display label; $chipKey is
+                                 the catalog key of the facet's chip message (params facet, value, raw),
+                                 or null for the shared "{facet}: {value}".
   fx_params($keys)               the extras as ordered pairs, "" for an absent key.
   fx_set($params; $k; $v)        the pairs with <k> set to $v, appended when absent ("" drops it
                                  from an href).
@@ -43,7 +45,9 @@ extras into `[[key, value], …]` in the order the page lists them, and every hr
   fx_chips($path; $params; $facets)
                                  one removable chip per active value (its href is the URL without
                                  that value), then "Clear all", which keeps only `projects`; [] when
-                                 no filter is active.
+                                 no filter is active. Each chip carries labelKey and labelParams beside
+                                 its English label: the facet's chipKey, else app.shared.filters.chip;
+                                 "Clear all" is app.shared.filters.clear-all.
   fx_seeall($path; $params; $k; $v)
                                  the table view filtered to one group.
 */}}
@@ -62,7 +66,7 @@ def fx_pass($filters; $except):
         or (.value as $want | any(($f[.key] | fx_list)[]; . as $v | any($want[]; . == $v))));
 def fx_apply($filters):
   map(select(fx_pass($filters; null)));
-def fx_facet($base; $filters; $k; $label; $names):
+def fx_facet($base; $filters; $k; $label; $names; $chipKey):
   ($filters[$k] // []) as $active
   | ([ $base[] | (.f // {})[$k] | fx_list[] ] | unique) as $all
   | ([ $base[] | select(fx_pass($filters; $k)) | (.f // {})[$k] | fx_list[] ]
@@ -70,11 +74,12 @@ def fx_facet($base; $filters; $k; $label; $names):
   | def fx_count($v): ([ $counted[] | select(.value == $v) | .count ] | .[0]) // 0;
     ([ $all[] | {value: ., count: fx_count(.)} ] | sort_by(-.count, .value) | .[0:12]) as $top
   | ($top + [ $active[] | . as $v | select(any($top[]; .value == $v) | not) | {value: $v, count: fx_count($v)} ]) as $values
-  | { key: $k, label: $label, distinct: ($all | length), active: $active,
+  | { key: $k, label: $label, chipKey: $chipKey, distinct: ($all | length), active: $active,
       show: ((($all | length) >= 2) or (($active | length) > 0)),
       values: [ $values[] | . as $e
                 | $e + { label: (($names[$e.value] // $e.value) | tostring),
                          active: any($active[]; . == $e.value) } ] };
+def fx_facet($base; $filters; $k; $label; $names): fx_facet($base; $filters; $k; $label; $names; null);
 def fx_params($keys):
   . as $in | [ $keys[] | [., (($in[.] // "") | tostring)] ];
 def fx_set($params; $k; $v):
@@ -87,8 +92,9 @@ def fx_href($path; $params):
   | if $q == "" then $path else $path + "?" + $q end;
 def fx_chips($path; $params; $facets):
   [ $facets[] as $fc | $fc.values[] | select(.active)
-    | {label: ($fc.label + ": " + .label), href: fx_href($path; fx_without($params; $fc.key; .value)), removable: true} ]
-  | if length == 0 then [] else . + [ {label: "Clear all", href: fx_href($path; [ $params[] | select(.[0] == "projects") ])} ] end;
+    | {label: ($fc.label + ": " + .label), labelKey: ($fc.chipKey // "app.shared.filters.chip"), labelParams: {facet: $fc.label, value: .label, raw: .value},
+       href: fx_href($path; fx_without($params; $fc.key; .value)), removable: true} ]
+  | if length == 0 then [] else . + [ {label: "Clear all", labelKey: "app.shared.filters.clear-all", href: fx_href($path; [ $params[] | select(.[0] == "projects") ])} ] end;
 def fx_seeall($path; $params; $k; $v):
   fx_href($path; fx_set(fx_set($params; $k; $v); "view"; "table"));
 {{- end -}}

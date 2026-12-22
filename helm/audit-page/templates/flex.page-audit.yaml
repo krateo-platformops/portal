@@ -32,12 +32,12 @@ metadata:
     "krateo.io/nav-icon": "fa-clipboard-list"
     "krateo.io/nav-group": "Observability"
     "krateo.io/nav-group-key": "app.portal.nav-group.observability"
-    "krateo.io/nav-order": "15"
-    "krateo.io/filter-keys": "projects,range,auditNamespace,auditUser,auditOutcome,q,view"
+    "krateo.io/nav-order": "16"
+    "krateo.io/filter-keys": "projects,range,auditNamespace,auditUser,auditOutcome,auditKind,auditName,q,view"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   widgetData:
     allowedResources:
     - pageheaders
@@ -54,6 +54,7 @@ spec:
     - resourceRefId: audit-active-search
     - resourceRefId: audit-stats
     - resourceRefId: audit-main
+    - resourceRefId: audit-side
   resourcesRefs:
     items:
     - id: audit-page-header
@@ -89,6 +90,12 @@ spec:
     - id: audit-main
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: audit-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-side
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET

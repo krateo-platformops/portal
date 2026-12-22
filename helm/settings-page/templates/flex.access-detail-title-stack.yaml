@@ -14,13 +14,21 @@ spec:
   keyExtras: [username]
   widgetData:
     allowedResources:
+    - markdowns
     - paragraphs
     vertical: true
     items:
+    - resourceRefId: access-back
     - resourceRefId: access-detail-title
     - resourceRefId: access-checked-as
   resourcesRefs:
     items:
+    - id: access-back
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-back
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
     - id: access-detail-title
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-detail-title

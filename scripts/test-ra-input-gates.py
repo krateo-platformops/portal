@@ -6,7 +6,7 @@ WHAT IT GUARDS. snowplow resolves every widget with NO request extras on its Pha
 (internal/handlers/dispatchers/phase1_walk.go, "extras=nil at prewarm"). A step whose path is
 built from the route params used to dial a half-built path then — `…/builderpublishes/review-`,
 `/apis/none.krateo.io/v1/none`, `/api/v1/namespaces//configmaps/-architecture` were measured on
-krateo-057 — and continueOnError hid every 404. Each of those steps is now GATED: a
+The demo cluster — and continueOnError hid every 404. Each of those steps is now GATED: a
 `dependsOn.iterator` that yields nothing when the input is absent, which snowplow turns into zero
 requests (resolvers/restactions/api/setup.go:43-62, resolve.go:467-472). See lint-ra-paths.py for
 the idiom; that lint checks every RESTAction statically. This checks the gated ones by resolving
@@ -154,6 +154,11 @@ def resolve(ra, extras, responses, caller=ADMIN):
             items = [d]
         calls = []
         for item in items:
+            if 'access' in step:
+                # An `access` stage (snowplow 1.12.92) dials nothing: the caller's own RBAC is asked once per iterator element, the
+                # attributes being the stage's `access` block rendered over the element. No path, and the block stands for the payload.
+                calls.append(('', {k: (tbi.jq(query(v), item) if isinstance(v, str) and query(v) is not None else v) for k, v in step['access'].items()}))
+                continue
             try:
                 path = spath.render(step.get('path'), item)
             except spath.Refused:
@@ -163,7 +168,7 @@ def resolve(ra, extras, responses, caller=ADMIN):
                 payload = tbi.jq(query(payload), item)      # an object, or the JSON text of one (tojson)
                 payload = json.loads(payload) if isinstance(payload, str) else payload
             calls.append((path, payload))
-        if it and (step.get('verb') or 'GET') == 'GET':
+        if it and 'access' not in step and (step.get('verb') or 'GET') == 'GET':
             calls = [(p, None) for p in collapsed(step, [p for p, _ in calls], caller)]
         for path, payload in calls:
             requests.append((name, path, payload))
@@ -223,18 +228,18 @@ EMPTY = {'items': []}
 # RESTAction -> {gated: its gated steps, free: responses of its input-free steps,
 #                cases: [(label, extras, responses of the gated steps, the gated requests expected)]}
 # A request is (step, path) or (step, path, payload).
-SAR_PATH = '/apis/authorization.k8s.io/v1/selfsubjectaccessreviews'
 
 
-def sar(allowed):
-    """A SelfSubjectAccessReview response."""
-    return {'apiVersion': 'authorization.k8s.io/v1', 'kind': 'SelfSubjectAccessReview', 'status': {'allowed': allowed}}
+def answer(allowed, verb, ns, name=None):
+    """What an `access` stage returns: a list with one {verb, group, resource, namespace, name, allowed} per iterator element."""
+    entry = {'verb': verb, 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': ns, 'allowed': allowed}
+    return [dict(entry, name=name) if name else entry]
 
 
-def sar_body(verb, ns, name):
-    return {'apiVersion': 'authorization.k8s.io/v1', 'kind': 'SelfSubjectAccessReview',
-            'spec': {'resourceAttributes': {'group': 'core.krateo.io', 'resource': 'compositiondefinitions',
-                                            'verb': verb, 'namespace': ns, 'name': name}}}
+def access_req(verb, ns, name=None):
+    """The request an `access` stage stands for: no path, the attributes it asks about."""
+    a = {'verb': verb, 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': ns}
+    return a if name is None else dict(a, name=name)
 
 
 def blueprint_controls(ra, extras, out, caller=ADMIN):
@@ -282,35 +287,35 @@ GATES = {
     },
     'blueprint-detail': {
         'gated': ['compdef', 'comps', 'mayDelete', 'mayPatch'],
-        'free': {'catalog': tbi.catalog_configmap(), 'mayCreate': sar(True)},
+        'free': {'catalog': tbi.catalog_configmap(), 'mayCreate': answer(True, 'create', NS)},
         'check': blueprint_controls,
         'cases': [
             ('named', {'namespace': NS, 'name': 'keystone'},
-             {'compdef': CD, 'comps': EMPTY, 'mayDelete': sar(True), 'mayPatch': sar(True)}, [
+             {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(True, 'delete', NS, 'keystone'), 'mayPatch': answer(True, 'patch', NS, 'keystone')}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
-                ('mayDelete', SAR_PATH, sar_body('delete', NS, 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', NS, 'keystone'))]),
+                ('mayDelete', '', access_req('delete', NS, 'keystone')),
+                ('mayPatch', '', access_req('patch', NS, 'keystone'))]),
             # The tenant on demo (acmp, 2026-11-16): may read the blueprint, may not change it.
             ('tenant: may not uninstall, update or deploy to fleet', {'namespace': 'krateo-bp-x', 'name': 'keystone'},
-             {'compdef': CD, 'comps': EMPTY, 'mayDelete': sar(False), 'mayPatch': sar(False), 'mayCreate': sar(False)}, [
+             {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(False, 'delete', 'krateo-bp-x', 'keystone'), 'mayPatch': answer(False, 'patch', 'krateo-bp-x', 'keystone'), 'mayCreate': answer(False, 'create', NS)}, [
                 ('compdef', '/apis/core.krateo.io/v1alpha1/namespaces/krateo-bp-x/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
-                ('mayDelete', SAR_PATH, sar_body('delete', 'krateo-bp-x', 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', 'krateo-bp-x', 'keystone'))]),
+                ('mayDelete', '', access_req('delete', 'krateo-bp-x', 'keystone')),
+                ('mayPatch', '', access_req('patch', 'krateo-bp-x', 'keystone'))]),
             # A probe that fails is not a no: the controls stay, and the apiserver still decides.
             ('the probes failed: every control stays', {'namespace': NS, 'name': 'keystone'},
              {'compdef': CD, 'comps': EMPTY, 'mayCreate': None}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
-                ('mayDelete', SAR_PATH, sar_body('delete', NS, 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', NS, 'keystone'))]),
+                ('mayDelete', '', access_req('delete', NS, 'keystone')),
+                ('mayPatch', '', access_req('patch', NS, 'keystone'))]),
             ('unreconciled CD: no instances to list, and no /apis/none.krateo.io/v1/none',
              {'namespace': NS, 'name': 'keystone'},
-             {'compdef': CD_UNRECONCILED, 'mayDelete': sar(True), 'mayPatch': sar(True)}, [
+             {'compdef': CD_UNRECONCILED, 'mayDelete': answer(True, 'delete', NS, 'keystone'), 'mayPatch': answer(True, 'patch', NS, 'keystone')}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
-                ('mayDelete', SAR_PATH, sar_body('delete', NS, 'keystone')),
-                ('mayPatch', SAR_PATH, sar_body('patch', NS, 'keystone'))])],
+                ('mayDelete', '', access_req('delete', NS, 'keystone')),
+                ('mayPatch', '', access_req('patch', NS, 'keystone'))])],
     },
     'blueprint-formdef': {
         'gated': ['compdef', 'jsonschema', 'crd'],
@@ -474,7 +479,7 @@ GATES['dashboard-inbox'] = {
 
 # composition-detail and the three RESTActions shaped like it find the composition by listing every
 # composition kind. The fixture is what snowplow serves on a running portal: more than one kind, the
-# composition's own NOT first (on krateo-057 it is one of 46), a composition of the same name in
+# composition's own NOT first (on the demo cluster it is one of 46), a composition of the same name in
 # another namespace, and every list readable cluster-wide by an admin and per namespace by a tenant.
 # 1.8.56 listed each kind per namespace; the collapse turned that into one list of the first kind,
 # and the page found nothing while the requests this test checked were all generated.
@@ -796,7 +801,7 @@ def check_nav_discovery(charts):
         f.append(f'sidebar-nav, no namespace is readable: {out}')
 
     # THE PREVIEW SANDBOX IS NOT A PAGE SOURCE. 1.8.75 listed it and admins got ten scratch pages in
-    # the sidebar on krateo-057 — Demo Day, Pod sizing, Probe and SEVEN entries labelled `Event
+    # the sidebar on the demo cluster — Demo Day, Pod sizing, Probe and SEVEN entries labelled `Event
     # sites`, every one a `page-…-<hash>` preview CR in krateo-preview. Only admins saw them,
     # because only admins may list flexes there: discovery worked as designed and the design was
     # wrong. The fixture is shaped like what was actually there, duplicate label included, because
@@ -826,7 +831,7 @@ def check_nav_discovery(charts):
     # NO PREVIEW DRAFT IS A PAGE ROOT, WHEREVER IT IS LISTED FROM. The case above holds only for a
     # caller snowplow fans out for. An admin gets ONE cluster-scope list (the collapse), and that
     # list carries the sandbox's flexes, so the namespace exclusion never runs for them: a stale
-    # draft root, page-demoday-b2da9489 in krateo-preview, was in every admin's sidebar on krateo-057
+    # draft root, page-demoday-b2da9489 in krateo-preview, was in every admin's sidebar on the demo cluster
     # with that exclusion live. The fixture is that root, labelled as the builder preview labels
     # every CR it writes; a second draft sits in team-a, a namespace nothing excludes, so the case
     # fails for a fix keyed on a namespace name. A root whose purpose label says anything else is
@@ -952,7 +957,6 @@ def check_alert_about_card(charts):
     no_agent = lambda message, status='True': {'type': 'AnalysisUnavailable', 'status': status,
                                                'reason': 'NoAnalysisAgent', 'message': message}
     person = '**Analyzed by a person.** This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here.'
-    watches = '**Watches:** all logs'
     # name: (spec, status, incidents, the Details notice, the run warning, the analysis warning)
     cases = {
         'healthy: the description alone': ({'description': desc}, {**synced, 'state': 'OK'}, [], None, None, None),
@@ -970,9 +974,9 @@ def check_alert_about_card(charts):
         'value alert firing, no incident': ({'description': desc, 'value': 'v', 'aggregation': 'sum'},
                                             {**synced, 'state': 'ALERT'}, [], None, None, None),
         'analysis failed': ({'description': desc}, {**synced, 'state': 'ALERT'}, [incident('Open', error='boom')], None, None,
-                            ('The latest analysis failed', 'Open its incident in the Incidents tab to see the error.')),
+                            ('The latest analysis failed', None)),
         'analysis produced nothing': ({'description': desc}, {**synced, 'state': 'ALERT'}, [incident('Open')], None, None,
-                                      ('The latest analysis produced no result', 'Open its incident in the Incidents tab.')),
+                                      ('The latest analysis produced no result', None)),
         'analysis still running': ({'description': desc}, {**synced, 'state': 'ALERT'}, [incident('Analyzing')], None, None, None),
         # No model analyses it (incidents-page's incident-detail rules and words): not a failure.
         'analyzed by a person, alert-provider\'s reason in status.error': (
@@ -989,11 +993,11 @@ def check_alert_about_card(charts):
             '**No analysis on this platform.** No analysis agent is installed here: a person looks into this incident.', None, None),
         'no analysis agent, read on Open and Verifying only': (
             {'description': desc}, {**synced, 'state': 'OK'}, [incident('Resolved', error='boom', conditions=[no_agent('m')])], None, None,
-            ('The latest analysis failed', 'Open its incident in the Incidents tab to see the error.')),
+            ('The latest analysis failed', None)),
         'AnalysisUnavailable False: an ordinary failure': (
             {'description': desc}, {**synced, 'state': 'ALERT'},
             [incident('Open', error='boom', conditions=[no_agent('m', status='False')])], None, None,
-            ('The latest analysis failed', 'Open its incident in the Incidents tab to see the error.')),
+            ('The latest analysis failed', None)),
     }
     problems = []
 
@@ -1005,7 +1009,8 @@ def check_alert_about_card(charts):
         _, _, out = resolve(ra, {'name': 'a1', 'namespace': 'team-a'},
                             {'alert': alert, 'incidents': {'items': incidents}, 'reports': EMPTY})
         metric = (spec.get('metricRef') or {}).get('name')
-        want = '\n\n'.join(x for x in (spec.get('description'), notice, f'**Watches:** the metric `{metric}`' if metric else watches) if x)
+        # What it watches is a fact of the card (test-alerts-filter), not a line of the description.
+        want = '\n\n'.join(x for x in (spec.get('description'), notice) if x)
         if out.get('detailsMd') != want:
             problems.append(f'{name}: detailsMd is {out.get("detailsMd")!r}, wants {want!r}')
         got = (warning(out.get('runWarning')), warning(out.get('analysisWarning')))
@@ -1017,7 +1022,7 @@ def check_alert_about_card(charts):
     alert = {'metadata': {'name': 'a1', 'annotations': {'krateo.io/paused': 'true'}},
              'spec': {'description': desc}, 'status': {**synced, 'state': 'ALERT'}}
     _, _, out = resolve(ra, {'name': 'a1', 'namespace': 'team-a'}, {'alert': alert, 'incidents': EMPTY, 'reports': EMPTY})
-    if out.get('runWarning') is not None or out.get('detailsMd') != desc + '\n\n' + watches:
+    if out.get('runWarning') is not None or out.get('detailsMd') != desc:
         problems.append(f'paused and firing: {out.get("runWarning")!r} / {out.get("detailsMd")!r}, wants no warning and the description')
     return problems
 

@@ -16,14 +16,16 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
-    title: Events
-    titleKey: app.compositions.events.title
+    title: Recent events
+    titleKey: app.compositions.events.recent-title
     titleVariant: eyebrow
     variant: outlined
     {{/* Honest default: no badge. Flipped on server-side only when the feed has entries. */}}
     live: false
     items:
       - resourceRefId: list-composition-detail-events
+    footer:
+      - resourceRefId: composition-detail-history-link
   widgetDataTemplate:
     - forPath: live
       expression: '${ ((.list // []) | length) > 0 }'
@@ -32,6 +34,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
+      - id: composition-detail-history-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-history-link
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: list-composition-detail-events
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-composition-detail-events

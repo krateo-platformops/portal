@@ -1,0 +1,25 @@
+{{/* card.blueprint-detail-verdict: what the verdict means, one quiet line under it; none for a healthy blueprint.
+     Its key is the one blueprint-detail's verdict emits (a catalog key beside the English literal). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-verdict-meaning
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    textKey: ""
+    size: small
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .verdict.descriptionKey // "" }'
+    - forPath: type
+      expression: '${ "secondary" }'
+  resourcesRefs:
+    items: []

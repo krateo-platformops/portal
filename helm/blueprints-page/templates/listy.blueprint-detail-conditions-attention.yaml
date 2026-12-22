@@ -1,0 +1,36 @@
+{{/* card.blueprint-detail-conditions: the conditions that need attention, failing first: the condition, its True/False/Unknown
+     word, and the platform's own message followed by the generated next step for that reason (blueprint-detail's
+     conditionsView.attention). Coloured by what the condition MEANS: a converging Ready is orange, never red. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-conditions-attention
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      iconVariant: inline
+      icon: '{icon}'
+      primaryText: '{type}'
+      secondaryText: '{status}'
+      secondaryTextAsTag: true
+      subPrimaryText: '{desc}'
+      color:
+        value: '{tone}'
+        map:
+          healthy: green
+          failed: red
+          converging: orange
+        default: gray
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .conditionsView.attention // [] }'
+  resourcesRefs:
+    items: []

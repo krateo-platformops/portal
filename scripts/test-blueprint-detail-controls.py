@@ -77,12 +77,15 @@ def template(expr):
 
 
 def probe(ra, name, item):
-    """(verb, group, resource, namespace, name) a probe asks about, its payload rendered for `item`."""
+    """(verb, group, resource, namespace, name) an `access` stage asks about, rendered for `item`. A stage with a POST left on it is not one."""
     step = next(s for s in ra['spec']['api'] if s['name'] == name)
-    payload = step['payload']
-    body = jq(template(payload) + ' | fromjson', item) if payload.startswith('${') else json.loads(payload)
-    a = body['spec']['resourceAttributes']
-    return (a['verb'], a['group'], a['resource'], a.get('namespace'), a.get('name'))
+    if set(step) & {'verb', 'path', 'payload'}:
+        raise AssertionError(f'{name} keeps a verb, path or payload beside access: {sorted(step)}')
+    a = step['access']
+
+    def val(v):
+        return jq(template(v), item) if isinstance(v, str) and v.startswith('${') else v
+    return (a['verb'], a['group'], a['resource'], val(a.get('namespace')), val(a.get('name')))
 
 
 def confirmation_failures(docs, ra):
@@ -120,7 +123,7 @@ def confirmation_failures(docs, ra):
                             'items': [{'label': 'acme-feedback-controller · krateo-system', 'href': '/compositions/krateo-system/acme-feedback-controller', 'tag': 'Paused'}]}))
     two = page(comps={'items': [comp('a'), comp('bb', ready='False')]}).get('confirmation') or {}
     check('two: plural, newest first, each its state', ((two.get('alert') or {}).get('message'), [(i['label'], i['tag']) for i in (two.get('alert') or {}).get('items', [])]),
-          ('2 compositions were created from it.', [('bb · krateo-system', 'NotReady'), ('a · krateo-system', 'Ready')]))
+          ('2 compositions were created from it.', [('bb · krateo-system', 'Not ready'), ('a · krateo-system', 'Ready')]))
     check('none: no Alert', page(comps={'items': []}).get('confirmation'), head)
     check('not listed: says so, never "none"', page(compsError=[{'message': 'forbidden'}]).get('confirmation'),
           dict(head, alert={'type': 'warning', 'message': 'The compositions created from it could not be listed.'}))
@@ -145,7 +148,7 @@ def main():
 
     # 1. Each probe asks about its control's own request.
     delete = get(docs, 'Button', 'blueprint-detail-delete')['spec']['resourcesRefsTemplate'][0]['template']
-    update = get(docs, 'Form', 'blueprint-update')['spec']['resourcesRefsTemplate'][0]['template']
+    update = get(docs, 'Button', 'blueprint-detail-update-latest')['spec']['resourcesRefsTemplate'][0]['template']
     fleet = get(docs, 'Form', 'fleet-rollout')['spec']['resourcesRefs']['items'][0]
     gvr = {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'keystone',
            'namespace': 'krateo-bp-x'}       # blueprint-detail's `gvr`, for the page `item` names
@@ -160,15 +163,22 @@ def main():
     for label, stage, ref in [('Uninstall', 'mayDelete', delete), ('Update version', 'mayPatch', update),
                               ('Deploy to fleet', 'mayCreate', fleet)]:
         want, got = control(ref), probe(ra, stage, item)
+        if stage == 'mayCreate':
+            got = got[:4] + (None,)       # `name` is dropped by snowplow for create
         if got != want:
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
 
     # 2. The Flexes mount exactly what `may` allows; no `may` keeps every control.
-    # The row (2026-12-04): only Ask Agentiko and Create, then "⋯"; it follows nothing. The menu follows `may`.
+    # The row (2026-12-04): Ask Agentiko and Create, then "⋯". Onboarding is not in it (it is under the certification evidence); Create stays while the definition failed (drawn disabled, with its reason); it follows nothing else. The menu follows `may`.
     row_spec = get(docs, 'Flex', 'blueprint-detail-actions')['spec']
-    row = [i['resourceRefId'] for i in row_spec['widgetData']['items']]
-    if row != ['blueprint-detail-ask-agentiko', 'blueprint-detail-create', 'blueprint-detail-more'] or row_spec.get('widgetDataTemplate'):
-        f.append(f'actions row: {row}, template {row_spec.get("widgetDataTemplate")} — only Ask Agentiko, Create and the menu, always')
+    row_t = template(row_spec['widgetDataTemplate'][0]['expression'])
+    ask, onb, cre, more = 'blueprint-detail-ask-agentiko', 'blueprint-detail-onboard', 'blueprint-detail-create', 'blueprint-detail-more'
+    for data, want in (({'onboard': {'show': False}}, [ask, cre, more]), ({'onboard': {'show': True}}, [ask, cre, more]), ({}, [ask, cre, more]),
+                       ({'definitionAlert': {'title': 'x'}}, [ask, cre, more]),
+                       ({'onboard': {'show': True}, 'definitionAlert': {'title': 'x'}}, [ask, cre, more])):
+        got = [i['resourceRefId'] for i in jq(row_t, data)]
+        if got != want:
+            f.append(f'actions row for {data}: {got} != {want}')
     more = [d for d in docs if d.get('kind') == 'Dropdown' and d['metadata']['name'] == 'blueprint-detail-more']
     if not more:
         f.append('no Dropdown blueprint-detail-more: Uninstall is not under "⋯"')
@@ -189,15 +199,15 @@ def main():
             if got_m != want_m:
                 f.append(f'menu, may={out["may"]}: {got_m} != {want_m}')
         got_r = [i['resourceRefId'] for i in jq(right, out)]
-        # "What it creates" leads the column for EVERY reader (UX review round 3); the update flow follows `may`.
-        want_r = ['card-blueprint-detail-contents'] + (['card-blueprint-detail-update', 'card-blueprint-impact-picker'] if update_ok else [])
+        # BPD-1: the right column is the conditions and the Versions card for EVERY reader; the update flow follows `may`.
+        want_r = ['card-blueprint-detail-info'] + [] + ['card-blueprint-detail-conditions']
         if got_r != want_r:
             f.append(f'right column, may={out["may"]}: {got_r} != {want_r}')
     for label, out in [('no may', dict(base)), ('may with nulls', dict(base, may={'fleet': None, 'uninstall': None, 'update': None}))]:
         if menu is not None and [i['resourceRefId'] for i in jq(menu, out)] != ['blueprint-detail-marketplace', 'blueprint-detail-fleet', 'blueprint-detail-delete']:
             f.append(f'menu, {label}: {jq(menu, out)} — every control must stay')
-        if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-contents', 'card-blueprint-detail-update', 'card-blueprint-impact-picker']:
-            f.append(f'right column, {label}: {jq(right, out)} — the contents card, then the update flow, must stay')
+        if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-info', 'card-blueprint-detail-conditions']:
+            f.append(f'right column, {label}: {jq(right, out)} — the conditions, Versions, then the update flow, must stay')
 
     f.extend(confirmation_failures(docs, ra))
     subtitle = get(docs, 'PageHeader', 'blueprints-page-header')['spec']['widgetData']['subtitle']
