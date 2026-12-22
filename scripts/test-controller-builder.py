@@ -471,9 +471,9 @@ def check_mirrors_the_blueprint_builder():
     # which the widget draws filled with the Agentiko gradient and mark (so no type/icon), never a
     # link — and it still lands in the same composer.
     ask = buttons['controller-builder-ask']
-    expect(f, 'Ask Agentiko is the filled entry point into the same composer',
+    expect(f, 'Ask Agentiko is the outlined entry point into the same composer (the filled one is Compose)',
            (ask.get('intent'), ask['label'], ask.get('type'), ask.get('icon'), ask['actions']['navigate'][0]['path'].split('?')[0]),
-           ('agentiko', 'Ask Agentiko →', None, None, '/controller-builder/compose'))
+           ('agentiko', 'Ask Agentiko →', 'default', None, '/controller-builder/compose'))
     for kind in ('Form',):
         stale = [d['metadata']['name'] for d in CHART.docs if d.get('kind') == kind and d['metadata']['name'].startswith('kog-')]
         expect(f, 'the two page Forms are gone', stale, [])

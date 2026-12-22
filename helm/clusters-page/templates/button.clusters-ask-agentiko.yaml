@@ -27,6 +27,7 @@ spec:
     label: Ask Agentiko →
     labelKey: app.clusters.action.ask-agentiko
     intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:
@@ -35,6 +36,9 @@ spec:
           type: navigate
           path: /clusters
   widgetDataTemplate:
+    {{/* Beside Register cluster, which is drawn unless the caller may not register or no registry exists (the header leaves it out then), it is the outlined one (P6); alone it is the filled one. */}}
+    - forPath: type
+      expression: '${ if (.mayRegister == false) or ((.registry // 0) == 0) then "primary" else "default" end }'
     {{/* Server-built self-page href with the ?ask seed. Falls back to /clusters — never a 404 — if
          askHref is empty. */}}
     - forPath: actions
