@@ -10,8 +10,8 @@ metadata:
     "krateo.io/nav-group": "Administration"
     "krateo.io/nav-group-key": "app.portal.nav-group.administration"
     "krateo.io/nav-icon": "fa-user-check"
-    "krateo.io/nav-label": "Access requests"
-    "krateo.io/nav-label-key": "app.access-requests.header.title"
+    "krateo.io/nav-label": "Account requests"
+    "krateo.io/nav-label-key": "app.access-requests.header.title-account"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
     {{/* The sidebar entry's count: a REFERENCE to the RESTAction that returns {count} of what waits (restaction.access-requests-badge), as <namespace>/<name>. The

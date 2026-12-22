@@ -74,7 +74,7 @@
           "type": "object"
         },
         "service": {
-          "description": "What the requester is asking access to, as it reads inside the consent sentence: \"... my request for access to <service>\". Empty (the default) says \"this platform\", translated in the visitor's language. Used only while `processingConsent` is not set.",
+          "description": "What the requester is asking an account on, as it reads inside the consent sentence: \"... my request for an account on <service>\". Empty (the default) says \"this platform\", translated in the visitor's language. Used only while `processingConsent` is not set.",
           "title": "service",
           "type": "string"
         }

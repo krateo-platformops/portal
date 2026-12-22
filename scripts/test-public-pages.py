@@ -334,7 +334,7 @@ def whens(entries):
 SUBMIT_LIMIT = {
     'status': 'warning',
     'title': 'This link has used up its tries',
-    'subtitle': 'You tried 3 usernames that were already taken. You can request access again tomorrow, once this link has expired.',
+    'subtitle': 'You tried 3 usernames that were already taken. You can request an account again tomorrow, once this link has expired.',
     'extra': [{'kind': 'link', 'text': 'Already have an account?', 'label': 'Sign in', 'href': '/login'}],
 }
 CHECK_LIMIT = "You’ve used up this link’s availability checks. You can still submit; if the name is taken we’ll tell you."
@@ -531,7 +531,7 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
         if word in blob:
             f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
     # No name set: the catalog's own entry for the generic wording, no parameter (a parameter would carry English into Italian).
-    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-default-title', None):
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-account-fields.consent-processing-default-title', None):
         f.append(f'default processing consent is not the unnamed entry with no params: {proc}')
     if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
         f.append(f'the English literal beside the key is not the generic sentence: {proc["title"]!r}')
@@ -544,7 +544,7 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
             (('requestAccess.service=the Acme cloud',), 'consent-processing-service-title', {'service': 'the Acme cloud'}, 'consent-newsletter-default-title', None)):
         o = schema(render(*sets))
         got = (o['consentProcessing'].get('titleKey'), o['consentProcessing'].get('titleParams'), o['consentNewsletter'].get('titleKey'), o['consentNewsletter'].get('titleParams'))
-        want = ('app.public.request-access-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
+        want = ('app.public.request-account-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
         if got != want:
             f.append(f'{sets}: keys and params {got}, want {want}')
         for name in (('Acme Ltd',) if 'operator' in sets[0] else ()) + (('the Acme cloud',) if any('service' in x for x in sets) else ()):

@@ -1,6 +1,6 @@
 apiVersion: v2
 name: public-pages
-description: The Krateo Composable Portal's public pages (request access), served to visitors who are not signed in, in their own namespace
+description: The Krateo Composable Portal's public pages (request an account), served to visitors who are not signed in, in their own namespace
 type: application
 version: CHART_VERSION
 appVersion: CHART_VERSION

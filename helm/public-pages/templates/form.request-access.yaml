@@ -1,4 +1,4 @@
-{{/* SCREEN 1's form: the request for access.
+{{/* SCREEN 1's form: the request for an account.
 
      PORTED FROM frontend ui/src/widgets/Form/checkPostFixtures.ts (REQUEST_FORM), the widgetData
      the frontend wrote and tested for this page (#719), with every intake answer mapped. Plus the
@@ -49,14 +49,14 @@
      English into another language. A name set (an operator, a service) is a parameter of the entry that has a slot for it. */}}
 {{- $operatorNamed := ne (toString $copy.operator) "" }}
 {{- $serviceNamed := ne (toString $copy.service) "" }}
-{{- $processingKey := "app.public.request-access-fields.consent-processing-default-title" }}
+{{- $processingKey := "app.public.request-account-fields.consent-processing-default-title" }}
 {{- $processingParams := dict }}
-{{- if and $operatorNamed $serviceNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-title" }}{{ $processingParams = dict "operator" $copy.operator "service" $copy.service }}
-{{- else if $operatorNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-operator-title" }}{{ $processingParams = dict "operator" $copy.operator }}
-{{- else if $serviceNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-service-title" }}{{ $processingParams = dict "service" $copy.service }}
+{{- if and $operatorNamed $serviceNamed }}{{ $processingKey = "app.public.request-account-fields.consent-processing-title" }}{{ $processingParams = dict "operator" $copy.operator "service" $copy.service }}
+{{- else if $operatorNamed }}{{ $processingKey = "app.public.request-account-fields.consent-processing-operator-title" }}{{ $processingParams = dict "operator" $copy.operator }}
+{{- else if $serviceNamed }}{{ $processingKey = "app.public.request-account-fields.consent-processing-service-title" }}{{ $processingParams = dict "service" $copy.service }}
 {{- end }}
 {{- if $processingGeneric }}
-{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." (default "the operator of this platform" $copy.operator) (default "this platform" $copy.service) }}
+{{- $processing = printf "I agree that %s processes the details in this form to review my request for an account on %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." (default "the operator of this platform" $copy.operator) (default "this platform" $copy.service) }}
 {{- end }}
 {{- $newsletterLocales := $copy.newsletterConsentI18n | default dict }}
 {{- $newsletter := or (index $newsletterLocales "en") $copy.newsletterConsent "" }}
@@ -78,8 +78,8 @@ spec:
   widgetData:
     {{/* The page heading lives in the Form, so it goes when the "Check your inbox" Result
          replaces the form (mockup 1.4). */}}
-    title: "Request access"
-    titleKey: app.public.request-access.title
+    title: "Request an account"
+    titleKey: app.public.request-account.title
     layout: vertical
     {{/* One line saying what happens next, under the action bar as the design places it (SH-P1; frontend footerNotice). */}}
     footerNotice: "What happens next: you confirm your email, then an administrator reviews your request."
@@ -91,8 +91,8 @@ spec:
     requiredMark: optional
     buttonConfig:
       primary:
-        label: "Request access"
-        labelKey: app.public.request-access.button
+        label: "Request an account"
+        labelKey: app.public.request-account.button
         block: true
         size: large
       {{/* No Reset: the mockup's card has one full-width action. */}}

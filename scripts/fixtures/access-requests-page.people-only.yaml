@@ -527,8 +527,8 @@ metadata:
     "krateo.io/nav-group": "Administration"
     "krateo.io/nav-group-key": "app.portal.nav-group.administration"
     "krateo.io/nav-icon": "fa-user-check"
-    "krateo.io/nav-label": "Access requests"
-    "krateo.io/nav-label-key": "app.access-requests.header.title"
+    "krateo.io/nav-label": "Account requests"
+    "krateo.io/nav-label-key": "app.access-requests.header.title-account"
     "krateo.io/nav-order": "33"
     "krateo.io/nav-path": "/access-requests"
     
@@ -679,8 +679,8 @@ metadata:
 spec:
   keyExtras: [pq, status]
   widgetData:
-    title: Access requests
-    titleKey: app.access-requests.header.title
+    title: Account requests
+    titleKey: app.access-requests.header.title-account
     subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
     subtitleKey: app.access-requests.header.subtitle
     allowedResources:
@@ -887,8 +887,8 @@ metadata:
 spec:
   keyExtras: [pq, status]
   widgetData:
-    text: "Nothing is waiting for a decision. People ask for access at this address:"
-    textKey: app.access-requests.empty.next-step
+    text: "Nothing is waiting for a decision. People ask for an account at this address:"
+    textKey: app.access-requests.empty.next-step-account
     type: secondary
   resourcesRefs:
     items: []
@@ -1096,7 +1096,7 @@ spec:
     | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
     | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decidedAll
     | ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and inConflict)))) as $decided
-    | ("Access requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
+    | ("Account requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
     | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
         filtered: ($pq != "" or $status != "all"),
         searching: ($pq != ""),
@@ -1249,8 +1249,8 @@ spec:
           titleKey: app.access-requests.reopen.title
           titleParams:
             name: ${display}
-          message: This deletes the rejected request, so the person can ask for access again with the same email address. They are not notified.
-          messageKey: app.access-requests.reopen.message
+          message: This deletes the rejected request, so the person can ask for an account again with the same email address. They are not notified.
+          messageKey: app.access-requests.reopen.message-account
           messageParams:
             name: ${display}
             email: ${email}

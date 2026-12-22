@@ -104,7 +104,7 @@
         },
         "PageHeader/access-requests-page-header": {
           "subtitle": "app.access-requests.header.subtitle",
-          "title": "app.access-requests.header.title"
+          "title": "app.access-requests.header.title-account"
         },
         "Paragraph/access-request-review-gone": {
           "text": "app.access-requests.review.gone"
@@ -125,7 +125,7 @@
           "text": "app.access-requests.people.none-matching"
         },
         "Paragraph/access-requests-none-waiting": {
-          "text": "app.access-requests.empty.next-step"
+          "text": "app.access-requests.empty.next-step-account"
         },
         "Segmented/access-requests-decided-filter": {
           "ariaLabel": "app.access-requests.decided.filter-aria",
@@ -135,7 +135,7 @@
           "options[3].label": "app.access-requests.decided.filter-attention"
         },
         "Table/access-requests-decided": {
-          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
+          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message-account",
           "actions.rest[0].confirmation.okLabel": "app.access-requests.reopen.action",
           "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
           "actions.rest[0].successMessage": "app.access-requests.reopen.done",
@@ -285,7 +285,7 @@
         },
         "PageHeader/access-requests-page-header": {
           "subtitle": "app.access-requests.header.subtitle",
-          "title": "app.access-requests.header.title"
+          "title": "app.access-requests.header.title-account"
         },
         "Paragraph/access-request-review-gone": {
           "text": "app.access-requests.review.gone"
@@ -306,7 +306,7 @@
           "text": "app.access-requests.people.none-matching"
         },
         "Paragraph/access-requests-none-waiting": {
-          "text": "app.access-requests.empty.next-step"
+          "text": "app.access-requests.empty.next-step-account"
         },
         "Segmented/access-requests-decided-filter": {
           "ariaLabel": "app.access-requests.decided.filter-aria",
@@ -316,7 +316,7 @@
           "options[3].label": "app.access-requests.decided.filter-attention"
         },
         "Table/access-requests-decided": {
-          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
+          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message-account",
           "actions.rest[0].confirmation.okLabel": "app.access-requests.reopen.action",
           "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
           "actions.rest[0].successMessage": "app.access-requests.reopen.done",

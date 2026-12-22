@@ -184,7 +184,7 @@ def check_decided_newest_first_and_no_actions():
            ([{'id': 'reopen-access-request', 'resource': 'accessrequests', 'name': 'select-a-request', 'namespace': NS, 'verb': 'DELETE'}], 'reopen-access-request',
             [('metadata.name', '${ .json.requestName }'), ('metadata.namespace', NS)]))
     c = rest['confirmation']
-    expect(f, 'its confirmation names the person and says they can ask again', (c['titleParams'], c['messageParams'], 'can ask for access again' in c['message']),
+    expect(f, 'its confirmation names the person and says they can ask again', (c['titleParams'], c['messageParams'], 'can ask for an account again' in c['message']),
            ({'name': '${display}'}, {'name': '${display}', 'email': '${email}'}, True))
     expect(f, 'Reopen is not a decision: no decided-by or annotation in what is sent', [m for m in ('access.krateo.io', 'decided-by', 'annotations') if m in json.dumps({k: v for k, v in rest.items() if k != 'errorMessage'})], [])
     expect(f, 'the decided columns', [c['valueKey'] for c in wd['columns']],
@@ -241,7 +241,7 @@ def check_search_and_status_filter():
     expect(f, 'the chips count the decided requests the SEARCH leaves, whatever the status', (c, out(status='rejected')['statusCounts']), ({'all': 3, 'approved': 2, 'rejected': 1, 'attention': 1},) * 2)
     from urllib.parse import unquote
     expect(f, 'the seed names no search and no person', [m for m in ('Dana', 'northwind') if m in unquote(out(pq='northwind')['askHref'])], [])
-    expect(f, 'the seed counts all of them', unquote(out(pq='northwind')['askHref']).startswith('/access-requests?ask=Access requests: 2 waiting for a decision, 3 decided.'), True)
+    expect(f, 'the seed counts all of them', unquote(out(pq='northwind')['askHref']).startswith('/access-requests?ask=Account requests: 2 waiting for a decision, 3 decided.'), True)
     # the widgets
     seg = tbi.resolved_widget(CHART, 'Segmented', 'access-requests-decided-filter', out(), {}, 'decided filter')['spec']['widgetData']
     expect(f, 'the filter: one param, All the default, four options with their counts', (seg['queryParam'], seg['defaultValue'], [(o_['value'], o_['labelParams']['count']) for o_ in seg['options']]),
@@ -344,7 +344,7 @@ def check_empty_and_denied():
     expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['titleParams']['count'], card.get('extra')),
            (['access-requests-none-waiting', 'access-requests-request-address'], 0, None))
     expect(f, 'empty: the next step, then the address with a copy button', [i['resourceRefId'] for i in card['items']], ['access-requests-none-waiting', 'access-requests-request-address'])
-    expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision. People ask for access at this address:')
+    expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision. People ask for an account at this address:')
     addr = CHART.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']
     expect(f, 'the address is copyable, and is the portal path when no address is configured', (addr['copyable'], addr['text']), (True, '/request-access'))
     named = tbi.Chart(tbi.render(CHART_DIR, ('publicRequestAddress=https://portal.example.com/request-access',)))
@@ -651,7 +651,7 @@ def check_words_are_the_mockups():
     wd = CHART.get('Table', 'access-requests-waiting')['spec']['widgetData']
     expect(f, 'success messages', (button_action('approve')['successMessage'], button_action('reject')['successMessage']), ('Request approved', 'Request rejected'))
     expect(f, 'page header', {k: CHART.get('PageHeader', 'access-requests-page-header')['spec']['widgetData'][k] for k in ('title', 'subtitle')},
-           {'title': 'Access requests',
+           {'title': 'Account requests',
             'subtitle': 'Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.'})
     w, d = (CHART.get('Card', n)['spec']['widgetData'] for n in ('access-requests-waiting-card', 'access-requests-decided-card'))
     expect(f, 'card titles and hints', [(c['title'], c['headerLeft']) for c in (w, d)],
@@ -664,7 +664,7 @@ def check_words_are_the_mockups():
     ann = root['metadata']['annotations']
     expect(f, 'the sidebar entry, in Administration',
            {k: ann[k] for k in ('krateo.io/nav-group', 'krateo.io/nav-label', 'krateo.io/nav-path')},
-           {'krateo.io/nav-group': 'Administration', 'krateo.io/nav-label': 'Access requests', 'krateo.io/nav-path': '/access-requests'})
+           {'krateo.io/nav-group': 'Administration', 'krateo.io/nav-label': 'Account requests', 'krateo.io/nav-path': '/access-requests'})
     expect(f, 'the page order: header, search, Waiting, Decided', [i['resourceRefId'] for i in root['spec']['widgetData']['items']],
            ['access-requests-page-header', 'access-requests-people-search', 'access-requests-waiting-card', 'access-requests-decided-card'])
     return f
@@ -843,7 +843,7 @@ def check_ask_agentiko():
     expect(f, 'the link seeds this page with the two counts', href.startswith('/access-requests?ask='), True)
     from urllib.parse import unquote
     seed = unquote(href.split('ask=', 1)[1])
-    expect(f, 'the seed', seed, 'Access requests: 3 waiting for a decision, 7 decided. Which should I look at first, and what does each status mean?')
+    expect(f, 'the seed', seed, 'Account requests: 3 waiting for a decision, 7 decided. Which should I look at first, and what does each status mean?')
     expect(f, 'the seed names no requester', [m for m in ('jdoe', 'example.com', 'Jordan') if m in seed], [])
     expect(f, 'label and intent', (btn['label'], btn['intent']), ('Ask Agentiko →', 'agentiko'))
     hdr = CHART.get('PageHeader', 'access-requests-page-header')['spec']['widgetData']['items']
