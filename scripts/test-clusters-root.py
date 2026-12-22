@@ -721,7 +721,7 @@ def check_header_and_asks_are_unchanged(chart):
            ['clusters-ask-agentiko', 'register-cluster'])
     reg = chart.get('Button', 'register-cluster')['spec']['widgetData']
     ask = chart.get('Button', 'clusters-ask-agentiko')['spec']['widgetData']
-    expect(f, 'Register is primary and Ask is not', (reg['type'], ask.get('type')), ('primary', None))
+    expect(f, 'Register is primary and Ask is outlined (it turns primary only when Register is left out: see the test of the type template)', (reg['type'], ask.get('type')), ('primary', 'default'))
     return f
 
 

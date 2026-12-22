@@ -18,6 +18,7 @@ spec:
     label: Ask Agentiko to diagnose
     labelKey: app.clusters.diagnosis.ask-agentiko
     intent: agentiko
+    type: default
     size: middle
     clickActionId: ask
     actions:
@@ -26,6 +27,9 @@ spec:
           type: navigate
           path: /clusters
   widgetDataTemplate:
+    {{/* Beside Edit credentials, the alert's filled button, drawn only when the diagnosis offers it, it is the outlined one (P6); without it, it is the filled one. */}}
+    - forPath: type
+      expression: '${ if (.diagnosis.actions.edit // false) then "default" else "primary" end }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/clusters" end) } ] } }'
   resourcesRefs:
