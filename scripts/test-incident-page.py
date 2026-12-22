@@ -393,6 +393,10 @@ def check_how_to_fix(chart):
                   'verifying', alert_obj=alert(), chart=chart)
     expect(f, 'Verifying: the precondition\'s last "still holds" (from while Open) is no error; verify is the running check',
            [s['status'] for s in out['fixStepsForWidget']][:3], ['finish', 'finish', 'process'])
+    # No precondition script: nothing to check, so that step is not "now"; only Review & apply is.
+    out, _ = page(incident(howToFix=dict(fix, precondition=''), lastChecks={}), 'no precondition', alert_obj=alert(), chart=chart)
+    expect(f, 'Open, no precondition script: the apply step is the only one at hand',
+           [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait'])
     # A step with no script says so.
     out, w = page(incident(howToFix=dict(fix, verify='')), 'no verify', alert_obj=alert(), chart=chart)
     expect(f, 'no script: said', w['incident-rem-step-md-2']['markdown'], '**Last run:** never\n\n_No verify script._')

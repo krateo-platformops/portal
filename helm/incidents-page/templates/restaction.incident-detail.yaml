@@ -366,6 +366,8 @@ spec:
     # worked went wrong. (Verify's exit 1 stays an error: the fix was applied and the problem holds.)
     | (if $flagged then "wait"
        elif (($lastPre.exit // null) | IN(0, 1)) then "finish"
+       # No precondition script: there is nothing to check, so the step is not "now"; the apply step is.
+       elif $state == "Open" and ($fix.precondition // "") == "" then "finish"
        elif $state == "Open" then "process" else "wait" end) as $preStatus
     | (if $canApply or $canApplyAction or ($state == "Open" and $appliedPending) then "process" elif $lastApply != null then "finish" else "wait" end) as $applyStatus
     | (if $state == "Verifying" then "process"
