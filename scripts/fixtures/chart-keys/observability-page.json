@@ -239,6 +239,10 @@
           "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },
+        "Button/component-detail-scale-denied": {
+          "disabledReason": "app.observability.components.no-patch",
+          "label": "app.observability.component.scale"
+        },
         "Button/obs-state-clear-search-components": {
           "label": "app.observability.state.clear-search"
         },
@@ -975,6 +979,10 @@
         "Button/component-detail-restart": {
           "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
+        },
+        "Button/component-detail-scale-denied": {
+          "disabledReason": "app.observability.components.no-patch",
+          "label": "app.observability.component.scale"
         },
         "Button/obs-console-link": {
           "label": "app.observability.console.label"
