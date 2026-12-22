@@ -1,7 +1,7 @@
 {{/* The composition this alert is about, as a link to its page (/compositions/{ns}/{name}?apiVersion=…&kind=…). Same rule and same
      computation as the incident page's (portal.compositionLinkDefs); alert-detail gives `compRoute` "" when the alert lacks the labels or
      the caller may not read the composition, and flex.alert-detail-actions then leaves this out: no link rather than a broken one. The
-     label is app.incidents.detail.composition-link ("{kind} {name}"), in the catalog from frontend 1.8.231, the floor of this chart. */}}
+     label is the composition's kind and name: data, the same in every language, so it has no catalog key. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,7 +16,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Composition
-    labelKey: app.incidents.detail.composition-link
     type: link
     size: middle
     icon: fa-cubes
@@ -27,8 +26,8 @@ spec:
           type: navigate
           path: /compositions
   widgetDataTemplate:
-    - forPath: labelParams
-      expression: '${ .compParams // { kind: "", name: "" } }'
+    - forPath: label
+      expression: '${ (.compParams // {}) as $p | ([ $p.kind, $p.name ] | map(select((. // "") != "")) | join(" ")) as $t | if $t != "" then $t else "Composition" end }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "open-composition", type: "navigate", path: (if (.compRoute // "") != "" then .compRoute else "/compositions" end) } ] } }'
   resourcesRefs:

@@ -126,7 +126,7 @@ def checks(docs):
         if want:
             path = tmpl(docs, 'Button', 'alert-detail-composition-link', 'actions', out)['navigate'][0]['path']
             check(f'[{label}] the button opens that route', path, want)
-            check(f'[{label}] its text params', tmpl(docs, 'Button', 'alert-detail-composition-link', 'labelParams', out), {'kind': 'WebApp', 'name': 'web-app'})
+            check(f'[{label}] its text', tmpl(docs, 'Button', 'alert-detail-composition-link', 'label', out), 'WebApp web-app')
 
     # No labels, no call: both stages' iterators are empty for an alert without them (and without a same-namespace composition).
     for stage in ('compgroup', 'compaccess'):
@@ -144,7 +144,7 @@ def checks(docs):
     check('the list row opens the alert page', get(docs, 'Table', 'obs-alerts')['spec']['widgetData'].get('rowNavigateTo'), '/alerts/{routeNs}/{routeName}')
     check('the list card opens the alert page', get(docs, 'Listy', 'alerts-cards')['spec']['widgetData']['itemTemplate'].get('navigateTo'), '/alerts/{routeNs}/{routeName}')
     # The text is a key already in frontend 1.8.231.
-    check('the label key', get(docs, 'Button', 'alert-detail-composition-link')['spec']['widgetData']['labelKey'], 'app.incidents.detail.composition-link')
+    check('the text is data, not a catalog key', 'labelKey' in get(docs, 'Button', 'alert-detail-composition-link')['spec']['widgetData'], False)
     return f
 
 
