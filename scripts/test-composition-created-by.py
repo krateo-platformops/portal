@@ -82,6 +82,14 @@ def main():
     expect('CONTROL: no stamp, no row', (row({}), row({'krateo.io/created-by': ''}), row(None)), ([], [], []))
     expect('CONTROL: another annotation is not read', row({'krateo.io/created-by-x': 'someone'}), [])
 
+    # THE HEADER LINE: the same stamp under the name, in the catalog's words
+    hdr = [d for d in render() if d['kind'] == 'PageHeader' and d['metadata']['name'] == 'composition-detail-page-header'][0]
+    htp = lambda path: next(t['expression'] for t in hdr['spec']['widgetDataTemplate'] if t['forPath'] == path).strip()[2:-1]
+    line = lambda ann, **kw: (jq(htp('subtitle'), dict({'detail': {'metadata': {'annotations': ann}}}, **kw)), jq(htp('subtitleKey'), dict({'detail': {'metadata': {'annotations': ann}}}, **kw)), jq(htp('subtitleParams'), {'detail': {'metadata': {'annotations': ann}}}))
+    expect('header, a person: Created by and the username', line({'krateo.io/created-by': 'alex.rivera'}), ('Created by alex.rivera', 'app.compositions.header.created-by', {'kind': 'person', 'name': 'alex.rivera'}))
+    expect('header, a service account: a controller with its name', line({'krateo.io/created-by': 'system:serviceaccount:krateo-system:flux-applier'}), ('Created by controller flux-applier', 'app.compositions.header.created-by', {'kind': 'controller', 'name': 'flux-applier'}))
+    expect('CONTROL: no stamp, an empty one, a missing composition: no line and no key', [line(a, **k)[:2] for a, k in (({}, {}), ({'krateo.io/created-by': ''}, {}), ({'krateo.io/created-by': 'alex.rivera'}, {'gone': True}), ({'krateo.io/created-by': 'alex.rivera'}, {'unreadable': True}))], [('', '')] * 4)
+
     # THE POLICY RUN
     cli = os.environ.get('KYVERNO') or shutil.which('kyverno')
     if not cli:

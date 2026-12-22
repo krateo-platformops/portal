@@ -66,6 +66,9 @@
       "app.compositions.status.why-missing",
       "app.compositions.status.why-pending"
     ],
+    "PageHeader/composition-detail-page-header subtitle": [
+      "app.compositions.header.created-by"
+    ],
     "PageHeader/composition-detail-page-header tags": [
       "app.compositions.pill.created-by",
       "app.compositions.pill.creating",
