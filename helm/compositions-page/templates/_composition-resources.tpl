@@ -398,7 +398,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
               elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownHealthy | any(. == $rr)) then {s: "healthy", l: $rr}
               elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownConverging | any(. == $rr)) then {s: "converging", l: $rr}
               elif $rr == "NotObserved" or $rr == "ObserveFailed" then
-                (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve"} end)
+                (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr, code: true} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve", code: true} end)
               {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
                    generated into readyUnevaluated (portal.readyReasonDefs): nothing could be assessed, so the row
                    reads the reason verbatim and counts as no evidence. After the arm above, which keeps ObserveFailed's own
@@ -490,11 +490,12 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
                pill rule is a single PascalCase K8s-native token, taken from the object where
                possible. */}}
           stateLabel: $v.l,
-          {{/* The label of a row with no health signal is a CODE (NoReadyCondition, or the reason core-provider records: ZeroEvidence,
-               GrantNotSettled, AssumedUpToDate), not a word for a person: the table says "No health signal", as the card above it
-               does, and keeps the code for the tooltip. A child's own status.phase ("Failed" on a MongoDBCommunity) is a word the object
+          {{/* The label of a row with no health signal is a CODE (NoReadyCondition, or the reason the controllers record: ZeroEvidence,
+               GrantNotSettled, AssumedUpToDate, NotObserved, ObserveFailed, ReadyNotSetAfterObserve), not a word for a person: the table says
+               "No health signal", as the card above it does, and keeps the code for the tooltip. Ready=Unknown stays "Unknown": it is
+               Kubernetes' own word. A child's own status.phase ("Failed" on a MongoDBCommunity) is a word the object
                carries and stays. */}}
-          noSignalCode: (if ($v.s == "noReadiness" and ($v.code // false)) then $v.l else "" end),
+          noSignalCode: (if ($v.code // false) then $v.l else "" end),
           label: $v.l,
           {{/* A requires-action row's own words: the condition's message verbatim, and what to do. "" otherwise. */}}
           detail: ($v.d // ""),

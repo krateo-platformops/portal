@@ -255,7 +255,7 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
     # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
     check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else ('app.compositions.resources.state-healthy' if want_label == 'Healthy' else None))
     # A row with no health signal carries its CODE apart, so the table can say "No health signal" and keep the code for the tooltip.
-    check(f'{label}: noSignalCode is the code of a no-signal row, and only that', rows[0].get('noSignalCode'), want_label if (want_state == 'noReadiness' and want_label in ('NoReadyCondition', 'ZeroEvidence', 'GrantNotSettled', 'AssumedUpToDate')) else '')
+    check(f'{label}: noSignalCode is the code of a no-signal row, and only that', rows[0].get('noSignalCode'), want_label if ((want_state == 'noReadiness' and want_label in ('NoReadyCondition', 'ZeroEvidence', 'GrantNotSettled', 'AssumedUpToDate')) or want_state in ('notObserved', 'readyNotSet')) else '')
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -523,6 +523,11 @@ def _statecell(row):
     return [c for c in jq(_REL_PROG, {'resources': [dict({'kind': 'K', 'name': 'n', 'navHref': ''}, **row)]})[0] if c['valueKey'] == 'state'][0]
 _nsc = _statecell({'state': 'noReadiness', 'stateLabel': 'NoReadyCondition', 'noSignalCode': 'NoReadyCondition'})
 check('Relations: a row with no health signal says so in words, by catalog key, the code in the tooltip', (_nsc.get('stringValue'), _nsc.get('stringValueKey'), _nsc.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', 'NoReadyCondition'))
+for _st, _code in (('notObserved', 'NotObserved'), ('notObserved', 'ObserveFailed'), ('readyNotSet', 'ReadyNotSetAfterObserve')):
+    _c = _statecell({'state': _st, 'stateLabel': _code, 'noSignalCode': _code})
+    check(f'Relations: {_st} ({_code}) says the same words as the other no-signal rows, the code in the tooltip', (_c.get('stringValue'), _c.get('stringValueKey'), _c.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', _code))
+_unk = _statecell({'state': 'unknown', 'stateLabel': 'Unknown', 'noSignalCode': ''})
+check('control: Ready=Unknown stays the Kubernetes word', (_unk.get('stringValue'), _unk.get('tooltip')), ('Unknown', None))
 _phase = _statecell({'state': 'noReadiness', 'stateLabel': 'Failed', 'noSignalCode': ''})
 check('control: a child\'s own status.phase stays as the object says it, no tooltip', (_phase.get('stringValue'), _phase.get('stringValueKey'), _phase.get('tooltip')), ('Failed', None, None))
 _zero = _statecell({'state': 'noReadiness', 'stateLabel': 'ZeroEvidence', 'noSignalCode': 'ZeroEvidence'})
