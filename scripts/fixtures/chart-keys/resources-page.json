@@ -22,6 +22,9 @@
       "disabledReason": "app.resources.ask-agentiko.nothing-read",
       "label": "app.resources.ask-agentiko.label"
     },
+    "Button/resource-detail-back": {
+      "label": "app.resources.state.back"
+    },
     "Button/resource-detail-clear-create-pending": {
       "actions.rest[0].confirmation.message": "app.resources.create-pending.confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.resources.create-pending.confirm-ok",

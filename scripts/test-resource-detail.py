@@ -268,15 +268,20 @@ def owner_checks(docs, program, failures):
         check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-ask-agentiko-off'])
         check(f'header: {st} -> the namespace link in the subtitle is the way out', jq(sexpr('subtitleKey'), {'state': st, 'namespaceHref': '/compositions?namespace=x'}), 'app.resources.header.subtitle')
         check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
+    back = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-back'][0]
+    bexpr = back['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+    check('back: Back to Compositions, a plain button (the owning composition stays the one primary), into the route\'s namespace or the list',
+          (back['spec']['widgetData']['labelKey'], back['spec']['widgetData']['type'], jq(bexpr, {'namespaceHref': '/compositions?namespace=x'})['navigate'][0]['path'], jq(bexpr, {})['navigate'][0]['path']),
+          ('app.resources.state.back', 'default', '/compositions?namespace=x', '/compositions'))
     off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
     check('the off button is disabled and says why', (off['disabled'], bool(off['disabledReasonKey']) and 'tooltip' not in off, off['clickActionId']), (True, True, 'none'))
     page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
     pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
     for st in ('notfound', 'forbidden', 'notread'):
-        check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}'])
-    check('page: not read, with an owning composition, offers it', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-owning-composition'])
-    check('page: not read, no owning composition, says nothing more', pids({'state': 'notread', 'owningComposition': None}), ['resource-detail-page-header', 'resource-detail-state-notread'])
+        check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}', 'resource-detail-back'])
+    check('page: not read, with an owning composition, offers it', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-owning-composition', 'resource-detail-back'])
+    check('page: not read, no owning composition, says nothing more', pids({'state': 'notread', 'owningComposition': None}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-back'])
     check('page: read, with owners, conditions, stuck create', pids({'state': 'found', 'createPending': True, 'conditionsCount': 2, 'owners': [{}]}),
           ['resource-detail-page-header', 'resource-detail-create-pending-block', 'card-resource-detail-conditions', 'card-resource-detail-owners', 'card-resource-detail-manifest'])
     check('page: read, no owner, no card', pids({'state': 'found'}), ['resource-detail-page-header', 'card-resource-detail-manifest'])
