@@ -1487,6 +1487,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-shell-docs-licence.py
 
+      # The blueprint palette's two list questions (may the caller list CRDs and CompositionDefinitions) are access stages: a refusal is
+      # told from "nothing installed". Runs the chart's own jq over each answer, with controls.
+      - name: Blueprint palette tells a refusal from nothing installed, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-palette-access.py
+
       # A dotted forPath whose parent object is absent from the static widgetData is overwritten by the value
       # (snowplow SetNestedValue), so the field is lost: every parent must be declared (`valueStyle: {}`).
       - name: forPath parents exist
