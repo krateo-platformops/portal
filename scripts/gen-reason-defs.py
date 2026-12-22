@@ -114,8 +114,9 @@ import urllib.request
 # (connectionStatus Down), with the plain action text; the other rows are unchanged against 2.13.178. 2.13.183 is the planned release: re-pin to
 # that tag once it exists and regenerate (only sinceVersion should change).
 # Then moved to 83964c781bfc94161b7b8ba82318fd5ad18594bf, core-provider's final commit for 2.13.183 (the tag follows 12-23): sinceVersion is 2.13.183 there; the
-# generated .tpl files do not carry it and are byte-identical to those at 38cdfd01. Re-pin to the tag when it exists.
-CORE_PROVIDER_REF = '83964c781bfc94161b7b8ba82318fd5ad18594bf'
+# generated .tpl files do not carry it and are byte-identical to those at 38cdfd01.
+# Then moved to the release tag 2.13.183 (24736cb4): only go.mod and go.sum differ from that commit, the reasons are unchanged.
+CORE_PROVIDER_REF = '2.13.183'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
