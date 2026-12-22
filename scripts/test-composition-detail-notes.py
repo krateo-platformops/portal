@@ -117,8 +117,8 @@ def main():
     check('said once: the message is left out beneath when the headline carries it, the action sentence stays', ('composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', MSG), 'composition-detail-failure' in below('failed', 'app.compositions.rollout.failed-install', MSG)), (False, True))
     check('CONTROL: a long or multi-line message is not in the headline, so it stays beneath in full', ['composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', m) for m in ('a\nb', 'x' * 200)], [True, True])
     # 4. Which one? and the legend
-    ROWS = [{'kind': 'Secret', 'name': 'conn', 'state': 'noReadiness', 'stateLabel': 'L'}, {'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'stateLabel': 'Healthy'},
-            {'kind': 'Job', 'name': 'j', 'state': 'unknown', 'stateLabel': 'Unknown'}, {'kind': 'Pod', 'name': 'p', 'state': 'failed', 'stateLabel': 'NotReady'}]
+    ROWS = [{'kind': 'Secret', 'name': 'conn', 'state': 'noReadiness', 'unjudged': True, 'stateLabel': 'L'}, {'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'unjudged': False, 'stateLabel': 'Healthy'},
+            {'kind': 'Job', 'name': 'j', 'state': 'unknown', 'unjudged': True, 'stateLabel': 'Unknown'}, {'kind': 'Pod', 'name': 'p', 'state': 'failed', 'unjudged': False, 'stateLabel': 'NotReady'}]
 
     def names(show):
         out = jq(rows_prog, {'resources': ROWS, 'show': show})
@@ -148,6 +148,15 @@ def main():
     check('the legend carries the same numbers as the list', jq(tpl(legend, 'textParams'), {'total': 10, 'noSignal': {'count': 1}}), {'noSignal': 1, 'evaluated': 9})
     rel = tpl(doc('Card', 'card-composition-detail-relations'), 'items')
     check('a way back to all resources is there only while the list is narrowed', ['composition-detail-relations-show-all' in [i['resourceRefId'] for i in jq(rel, {'resources': [1], 'show': sh})] for sh in ('no-signal', '')], [True, False])
+    SHOWRE = r'(?<![\w.-])\.show(?![\w-])'
+    # 5. ?show= is read by the list, its count line and the card that decides whether the way back shows, and by nothing else: the shared query is free of it
+    reads = sorted(d['metadata']['name'] for d in docs if d['kind'] != 'RESTAction' and re.search(SHOWRE, json.dumps(d.get('spec', {}))))
+    declares = sorted(d['metadata']['name'] for d in docs if d['kind'] != 'RESTAction' and 'show' in ((d.get('spec') or {}).get('keyExtras') or []))
+    want = ['card-composition-detail-relations', 'composition-detail-relations-count', 'table-composition-detail-relations']
+    check('only the list, its count line and their card read ?show=', reads, want)
+    check('CONTROL: each declares the extra it reads, and no other widget does', declares, want)
+    check('the query itself does not read ?show=', any(re.search(SHOWRE, json.dumps(d.get('spec', {}))) for d in docs if d['kind'] == 'RESTAction'), False)
+    check('the headline keeps a non-empty English literal beside its keys, and does not compute one', (bool(head['spec']['widgetData']['text'].strip()), any(t['forPath'] == 'text' for t in head['spec']['widgetDataTemplate'])), (True, False))
     print(f'composition detail notes: {len(bad)} failure(s)')
     return 1 if bad else 0
 

@@ -14,7 +14,8 @@ spec:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    {{/* The English beside the keys: a frontend that does not know a key shows this literal (it stays a literal, the keys carry the sentence and the reason), so it is never empty. */}}
+    text: "Reading the rollout status."
     type: secondary
   widgetDataTemplate:
     {{/* A composition that is simply Ready says since when: "Ready. Running since 3 Dec 2026, 11 days." The date and the age are time tokens, written by the
