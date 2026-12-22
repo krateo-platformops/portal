@@ -148,7 +148,7 @@ spec:
     | ((.kinds // []) | flatten) as $k
     | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
     | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
-    | ([ ((.mayRemove // []) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $deniedNs
+    | ([ (.mayRemove // []) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $deniedNs
     | (try ((.groupsCm.groups // "") | fromjson) catch null) as $map
     | {
       username: (.username // ""),
