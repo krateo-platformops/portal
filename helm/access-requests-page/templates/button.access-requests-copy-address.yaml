@@ -1,0 +1,26 @@
+{{/* "Copy address" under the request address of an empty Waiting card (the canvas draws a button, not only a copy icon): the address on the
+     clipboard (the copy action), the same one paragraph.access-requests-request-address shows. Nothing is sent to the server. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-copy-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  widgetData:
+    label: Copy address
+    labelKey: app.access-requests.request-address.copy
+    type: default
+    size: middle
+    clickActionId: copy-address
+    actions:
+      copy:
+        - id: copy-address
+          type: copy
+          text: {{ (dig "publicRequestAddress" "" $.Values.AsMap) | default "/request-access" | quote }}
+          successMessage: Address copied.
+          successMessageKey: app.access-requests.request-address.copied
+  resourcesRefs:
+    items: []

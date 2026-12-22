@@ -208,6 +208,32 @@ spec:
   resourcesRefs:
     items: []
 ---
+# Source: access-requests-page/templates/button.access-requests-copy-address.yaml
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-copy-address
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  widgetData:
+    label: Copy address
+    labelKey: app.access-requests.request-address.copy
+    type: default
+    size: middle
+    clickActionId: copy-address
+    actions:
+      copy:
+        - id: copy-address
+          type: copy
+          text: "/request-access"
+          successMessage: Address copied.
+          successMessageKey: app.access-requests.request-address.copied
+  resourcesRefs:
+    items: []
+---
 # Source: access-requests-page/templates/card.access-request-review.yaml
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -388,13 +414,14 @@ spec:
     allowedResources:
     - tables
     - paragraphs
+    - buttons
     items:
     - resourceRefId: access-requests-waiting
   widgetDataTemplate:
   - forPath: titleParams
     expression: '${ { count: (.waitingCount // 0) } }'
   - forPath: items
-    expression: '${ if (.waitingCount // 0) == 0 then (if (.searching // false) then [ { resourceRefId: "access-requests-none-matching" } ] else [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" } ] end) else [ { resourceRefId: "access-requests-waiting" } ] end }'
+    expression: '${ if (.waitingCount // 0) == 0 then (if (.searching // false) then [ { resourceRefId: "access-requests-none-matching" } ] else [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" }, { resourceRefId: "access-requests-copy-address" } ] end) else [ { resourceRefId: "access-requests-waiting" } ] end }'
   resourcesRefs:
     items:
     - id: access-requests-waiting
@@ -414,6 +441,12 @@ spec:
       name: access-requests-request-address
       namespace: krateo-access-requests
       resource: paragraphs
+      verb: GET
+    - id: access-requests-copy-address
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-copy-address
+      namespace: krateo-access-requests
+      resource: buttons
       verb: GET
     - id: access-requests-none-matching
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -906,7 +939,6 @@ spec:
   widgetData:
     text: "/request-access"
     code: true
-    copyable: true
   resourcesRefs:
     items: []
 ---
