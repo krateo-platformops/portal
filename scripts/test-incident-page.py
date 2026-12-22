@@ -399,7 +399,11 @@ def check_how_to_fix(chart):
            [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait'])
     # A step with no script says so.
     out, w = page(incident(howToFix=dict(fix, verify='')), 'no verify', alert_obj=alert(), chart=chart)
-    expect(f, 'no script: said', w['incident-rem-step-md-2']['markdown'], '**Last run:** never\n\n_No verify script._')
+    expect(f, 'no script: said, and no "Last run" above it (there is nothing that ran)', w['incident-rem-step-md-2']['markdown'], '_No verify script._')
+    expect(f, 'no script: the localized body says no last run either', w['incident-rem-step-md-2']['markdownParams']['last'], 'none')
+    out, w = page(incident(howToFix=dict(fix, precondition=''), lastChecks={}), 'no precondition text', alert_obj=alert(), chart=chart)
+    expect(f, 'no precondition script: said, with no "Last run"', w['incident-rem-step-md-0']['markdown'], '_No precondition script._')
+    expect(f, 'CONTROL: a step with a script keeps its Last run', ('**Last run:**' in w['incident-rem-step-md-1']['markdown'], w['incident-rem-step-md-1']['markdownParams']['last']), (True, 'notapplied'))
     return f
 
 

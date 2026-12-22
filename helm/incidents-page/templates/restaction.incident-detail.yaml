@@ -403,7 +403,7 @@ spec:
              i: $i,
              eyebrow: (if $s.key == "rollback" then "optional" else ("step " + (($i + 1) | tostring)) end),
              md: (([ (if $s.lead != "" then $s.lead else empty end),
-                     (if $s.key == "rollback" then empty else ("**Last run:** " + ($s.last // (if $s.key == "apply" then "not applied yet" else "never" end))) end) ]
+                     (if $s.key == "rollback" or ($script == "" and $s.key != "apply") then empty else ("**Last run:** " + ($s.last // (if $s.key == "apply" then "not applied yet" else "never" end))) end) ]
                    | join("\n\n"))
                + (if $printed != "" and $s.key != "apply" then ("\n\nIt printed:\n\n" + ($printed | fence) + "text\n" + $printed + "\n" + ($printed | fence)) else "" end)
                + $s.note
@@ -415,7 +415,7 @@ spec:
              eyebrowKey: (if $s.key == "rollback" then "app.incidents.fix-step.eyebrow-optional" else "app.incidents.fix-step.eyebrow-step" end),
              eyebrowParams: { n: ($i + 1) },
              mdParams: (
-               (if $s.key == "rollback" then { last: "none" }
+               (if $s.key == "rollback" or ($script == "" and $s.key != "apply") then { last: "none" }
                 elif $s.key == "apply" and $appliedPending then { last: "pending" }
                 elif $s.key == "apply" and $runActive != null then { last: "running", who: ($runActive.spec.requestedBy.username // "you"), when: ($runActive._when | mom) }
                 elif $s.key == "apply" and $runMissed != null then
