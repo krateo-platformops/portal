@@ -55,9 +55,9 @@ extras into `[[key, value], …]` in the order the page lists them, and every hr
 def fx_list:
   (if type == "array" then . elif . == null then [] else [.] end)
   | map(tostring) | map(select(. != ""));
-# A list of values in one query parameter: a bare comma separates values; inside a value a backslash before a comma is that comma, and two
-# backslashes are one (the web UI writes it so). A value with neither character is the same string as before, so a list without them splits
-# exactly as it always did.
+{{- /* A list of values in one query parameter: a bare comma separates values; inside a value a backslash before a comma is that comma, and two
+backslashes are one (the web UI writes it so). A value with neither character is the same string as before, so a list without them splits
+exactly as it always did. (Not a jq comment: the filter is a folded YAML scalar, where a # would swallow the rest of the line.) */ -}}
 def csvSplit:
   [ (. // "") | tostring | scan("(?:[^,\\\\]|\\\\[\\s\\S]?)+") | gsub("\\\\(?<c>[\\s\\S])"; .c) ];
 def csvJoin:
