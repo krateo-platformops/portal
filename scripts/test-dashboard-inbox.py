@@ -1200,7 +1200,7 @@ SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope
 
 
 # Only writes that happened, and not Agentiko's own AuditRecord of a write (live check, 2026-11-14).
-OUTCOME = "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome'])"      # audit-page's audit.attr.outcome: pam writes only the new key
+OUTCOME = "if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome']))"      # audit-page's audit.attr.outcome: pam writes only the new key
 SUCCESS = f" AND {OUTCOME} = 'success'"
 NOT_AUDIT = (" AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io'"
              " AND LogAttributes['k8s.resource.resource'] = 'auditrecords')")

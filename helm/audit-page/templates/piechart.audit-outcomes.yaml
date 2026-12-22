@@ -23,6 +23,8 @@ spec:
       Success: green
       Failure: red
       Denied: orange
+      Not known: violet
+      Started: blue
       Other: gray
     innerRadius: 60
     legendLabels:
@@ -35,6 +37,12 @@ spec:
     - value: Denied
       label: Denied
       labelKey: app.audit.outcome.denied
+    - value: Not known
+      label: Not known
+      labelKey: app.audit.outcome.unknown
+    - value: Started
+      label: Started, no result recorded
+      labelKey: app.audit.outcome.started
     - value: Other
       label: Other
       labelKey: app.audit.outcome.other

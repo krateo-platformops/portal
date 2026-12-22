@@ -9,7 +9,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
   apiRef:
     name: audit-record
     namespace: {{ $.Values.namespace }}
@@ -20,10 +20,11 @@ spec:
     - paragraphs
     - buttons
     - flexes
+    - tables
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" } ] + (if .reason.key != "" then [ { resourceRefId: "audit-record-reason" } ] else [] end) + (if .trace == "open" then [ { resourceRefId: "audit-record-actions" } ] else [ (if .trace == "restricted" then { resourceRefId: "audit-record-trace-restricted" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" } ] end) end }'
+    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" } ] + (if (.peopleCount // 0) > 0 then [ { resourceRefId: "audit-record-people" } ] else [] end) + (if .reason.key != "" then [ { resourceRefId: "audit-record-reason" } ] else [] end) + (if .trace == "open" then [ { resourceRefId: "audit-record-actions" } ] else [ (if .trace == "restricted" then { resourceRefId: "audit-record-trace-restricted" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" } ] end) end }'
   resourcesRefs:
     items:
     - id: audit-record-gone
@@ -37,6 +38,12 @@ spec:
       name: audit-record-facts
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: audit-record-people
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-people
+      namespace: {{ $.Values.namespace }}
+      resource: tables
       verb: GET
     - id: audit-record-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -78,7 +85,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
   widgetData:
     allowedResources:
       - buttons

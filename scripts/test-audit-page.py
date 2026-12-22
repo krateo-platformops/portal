@@ -84,7 +84,7 @@ SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
 REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
-              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recSubresource', 'recIncomplete', 'recTraceKept', 'recTraceId']
+              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recSubresource', 'recIncomplete', 'recRid', 'recPhase', 'recTraceKept', 'recTraceId']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page'):
@@ -357,7 +357,8 @@ def to_sqlite(sql):
     s = re.sub(r"toUnixTimestamp\(toStartOfInterval\(Timestamp, INTERVAL (\d+) (MINUTE|HOUR|DAY), 'UTC'\)\)",
                lambda m: f'((Timestamp / 1000) / {int(m.group(1)) * BUCKET_UNIT[m.group(2)]} * {int(m.group(1)) * BUCKET_UNIT[m.group(2)]})', s)
     s = s.replace('toUnixTimestamp(now())', f'({NOW_MS} / 1000)')
-    s = s.replace('{q:String}', ':q')
+    s = re.sub(r'\{(\w+):String\}', r':\1', s)
+    s = s.replace('toUnixTimestamp64Milli(', '(')
     s = re.sub(r"\bif\(", 'iif(', s)
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
     s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY)',
@@ -447,6 +448,21 @@ class FakeClickHouse:
             def finalize(self):
                 return len(self.seen)
         self.db.create_aggregate('uniqExactIf', 2, UniqExactIf)
+
+        class ExtremeIf:
+            pick = min
+
+            def __init__(self):
+                self.v = None
+
+            def step(self, value, cond):
+                if cond and (self.v is None or self.pick(value, self.v) == value):
+                    self.v = value
+
+            def finalize(self):
+                return self.v or 0
+        self.db.create_aggregate('minIf', 2, type('MinIf', (ExtremeIf,), {'pick': staticmethod(min)}))
+        self.db.create_aggregate('maxIf', 2, type('MaxIf', (ExtremeIf,), {'pick': staticmethod(max)}))
         self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT)')
         self.db.execute('CREATE TABLE otel_traces (TraceId TEXT, Timestamp INTEGER)')
         for r in rows:
@@ -461,8 +477,8 @@ class FakeClickHouse:
         self.queries.append(sql)
         self.params.append(params)
         bound = {k: ch_param(v) for k, v in params.items()}
-        if ('{q:String}' in sql) != ('q' in bound):
-            raise AssertionError(f'{{q:String}} and param_q must come together: {path}')
+        if set(re.findall(r'\{(\w+):String\}', sql)) != set(bound):
+            raise AssertionError(f'{{x:String}} and param_x must come together: {path}')
         cur = self.db.execute(to_sqlite(sql), bound)
         cols = [c[0] for c in cur.description]
         data = []
@@ -535,7 +551,8 @@ def sql_of(path):
     return split_request(path)[0]
 
 
-OUTCOME = "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome'])"
+OUTCOME = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', "
+           "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome']))")
 # The SQL this page sends, written out independently of the chart's defines.
 SCOPES = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
@@ -568,7 +585,7 @@ UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
           "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
-          "LogAttributes['server.address'] = '') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied'))")
+          "LogAttributes['server.address'] = '') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied', 'unknown', 'started'))")
 ROWS_SQL = ("SELECT *, count() OVER () AS matched FROM (SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
             + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
@@ -2068,18 +2085,20 @@ def check_figures(c):
            (stats['itemTemplate']['rowVariant'], stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')),
            ('statistic', {'value': '{color}'}, '{highlight}'))
     # Colour marks the exceptions (decided 2026-11-26): a success is gray, only Failure and Denied are coloured.
-    expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange'})
+    expect(p, '... which is the outcome tag\'s', cmap['map'], {'success': 'gray', 'failure': 'red', 'denied': 'orange', 'unknown': 'purple', 'started': 'blue'})
     expect(p, 'above 0, Failure and Denied wear their card colour, highlighted; Records, Success and Untraced neutral',
            looks(out), [('', False), ('', False), (cmap['map']['failure'], True), (cmap['map']['denied'], True), ('', False)])
     # A chart is read by telling its series apart (audit finding 55): Success is green in the donut and the bars (the tag and
     # the figures leave it uncoloured), Failure and Denied keep the tag's colours, and Other is a gray of its own.
-    charts = dict(cmap['map'], success='green')
+    charts = {'success': 'green', 'failure': 'red', 'denied': 'orange'}
     expect(p, 'the donut and the activity bars use the same colours',
-           ({k.lower(): v for k, v in wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].items() if k != 'Other'},
+           ({k.lower(): v for k, v in wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].items() if k in ('Success', 'Failure', 'Denied')},
             {k.lower(): v for k, v in wd(c, 'BarChart', 'audit-activity', out)['colorMap'].items()},
             wd(c, 'PieChart', 'audit-outcomes', out)['colorMap']['Other']),
            (charts, charts, 'gray'))
-    expect(p, 'no two slices share a colour', len(set(wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].values())), 4)
+    expect(p, 'Not known and Started have a colour of their own in the donut (violet, blue)',
+           {k: wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'][k] for k in ('Not known', 'Started')}, {'Not known': 'violet', 'Started': 'blue'})
+    expect(p, 'no two slices share a colour', len(set(wd(c, 'PieChart', 'audit-outcomes', out)['colorMap'].values())), 6)
     _, fo, _ = records_all(c, {'auditOutcome': 'failure'}, ADMIN)
     expect(p, 'the figures follow the chips', [x[1] for x in figures(fo)], ['2', '0', '2', '0', '1'])
     expect(p, 'a zero figure keeps its tone', [x[3] for x in figures(fo)], ['records', 'success', 'failure', 'denied', 'untraced'])
@@ -2333,6 +2352,133 @@ def bucket_starts(size, n):
     return [start + i * size for i in range(n)]
 
 
+def pair_rec(ago_ms, action, phase, rid, outcome='', user='admin', uid='', affected='', group='', ns='', extra=None):
+    """One record of a change written as intent/result (portal#1058): an identity-lifecycle record, as the group writes are."""
+    at = {'krateo.audit.request_id': rid} if rid else {}
+    if phase:
+        at['krateo.audit.record_phase'] = phase
+    if uid:
+        at['krateo.audit.affected_user.uid'] = uid
+    if affected:
+        at['krateo.audit.affected_user.name'] = affected
+    if group:
+        at['krateo.audit.membership.group'] = group
+    at.update(extra or {})
+    return rec(ago_ms, ns, user, 'POST', '', 'team' if action.startswith('group.') else 'kim', outcome, 0,
+               kind='Group' if action.startswith('group.') else 'KeycloakUserGroupMembership', scope=IDENT, action=action, extra=at)
+
+
+def paired_ch(*rows):
+    return FakeClickHouse(rows=list(rows), traces=[])
+
+
+def check_paired_records(c):
+    p = []
+    M = 60 * 1000
+
+    def seen(rows, extras=None):
+        _, out, _ = records_all(c, extras or {}, ADMIN, ch=paired_ch(*rows))
+        return out
+
+    def words(out):
+        return [(x['action'], x['phase'], x['outcome']) for x in out['rows']]
+
+    pair = [pair_rec(20 * M, 'group.create', 'intent', 'r1'), pair_rec(19 * M, 'group.create', 'result', 'r1', 'success')]
+    out = seen(pair)
+    expect(p, 'a pair: ONE row, the result, and the figure counts one', (words(out), out['counts']['total'], out['counts']['shown']),
+           ([('group.create', 'result', 'success')], 1, 1))
+    expect(p, 'a pair: the row-count check agrees', out['check'], True)
+
+    out = seen([pair_rec(20 * M, 'group.create', 'intent', 'r2')])
+    expect(p, 'a lone intent: one row, started, counted once', (words(out), out['counts']['total']), ([('group.create', 'intent', 'started')], 1))
+    tbl = table(c, out, {}, 'lone intent')
+    expect(p, 'a lone intent reads "Started, no result recorded" in the outcome cell, with its own time', (cells(tbl[0])['outcome']['stringValue'], cells(tbl[0])['time']['stringValue'] != ''),
+           ('Started, no result recorded', True))
+    expect(p, 'a lone intent is complete, not "incomplete"', out['counts']['unread'], 0)
+
+    out = seen([pair_rec(19 * M, 'group.create', 'result', 'r3', 'success')])
+    expect(p, 'a lone result: one row', (words(out), out['counts']['total']), ([('group.create', 'result', 'success')], 1))
+
+    out = seen([pair_rec(19 * M, 'group.describe', '', '', 'success')])
+    expect(p, 'a record with no phase and no id counts as it always did', (words(out), out['counts']['total']), ([('group.describe', '', 'success')], 1))
+
+    out = seen([pair_rec(20 * M, 'group.delete', 'intent', 'r4'), pair_rec(19 * M, 'group.delete', 'result', 'r4', 'unknown')])
+    tbl = table(c, out, {}, 'unknown')
+    expect(p, 'unknown: its own word, not an incomplete record, and its own figure',
+           (words(out), cells(tbl[0])['outcome']['stringValue'], out['counts']['unread'], [x for x in out['stats'] if x['title'] == 'Not known'][0]['value']),
+           ([('group.delete', 'result', 'unknown')], 'Not known', 0, '1'))
+    _, fout = facets(c, {}, ADMIN, paired_ch(pair_rec(19 * M, 'group.delete', 'result', 'r4', 'unknown'), pair_rec(18 * M, 'group.create', 'intent', 'r7')))
+    expect(p, 'the outcome chips offer "Not known" and "Started, no result recorded" where the window holds them',
+           [x['label'] for x in wd(c, 'Listy', 'audit-outcome-chips', fout)['dataSource']], ['All', 'Not known', 'Started, no result recorded'])
+
+    # An intent whose result no filter of the page reaches: still settled, never "no result recorded".
+    settled = [pair_rec(30 * M, 'membership.join', 'intent', 'r5', affected='kim', uid='u-kim', user='admin'),
+               pair_rec(29 * M, 'membership.join', 'result', 'r5', 'success', user='system:serviceaccount:krateo-system:identity-lifecycle', affected='kim', uid='u-kim')]
+    expect(p, 'a filter that excludes the result does not turn its intent into "never recorded" (outcome)',
+           words(seen(settled, {'auditOutcome': 'started'})), [])
+    expect(p, '... nor does a user filter', words(seen(settled, {'auditUser': 'admin'})), [])
+    expect(p, '... nor a range that holds the intent only (1h, result 29 min ago: the pair is one row)',
+           words(seen(settled, {'range': '1h'})), [('membership.join', 'result', 'success')])
+
+    def deletion(result, n=3, dup=False):
+        rows = [pair_rec(20 * M, 'group.delete', 'intent', 'd1', affected='', group='')]
+        rows += [pair_rec((19 * M) - i * 1000, 'membership.leave', 'intent', 'd1', affected=f'person-{i}', uid=f'u-{i}', group='/org/team') for i in range(n)]
+        if dup:
+            rows.append(pair_rec((19 * M) - 500, 'membership.leave', 'intent', 'd1', affected='person-1', uid='u-1', group='/org/team'))
+            rows.append(pair_rec(10 * M, 'group.delete', 'result', 'd1', 'success'))
+        if result:
+            rows.append(pair_rec(10 * M, 'group.delete', 'result', 'd1', result))
+        return rows
+
+    out = seen(deletion('success'))
+    expect(p, 'a deletion with three people: ONE row (the result)', (words(out), out['counts']['total']), ([('group.delete', 'result', 'success')], 1))
+    out = seen(deletion('unknown'))
+    expect(p, '... the same with an unknown outcome: one row', (words(out), out['counts']['total']), ([('group.delete', 'result', 'unknown')], 1))
+    out = seen(deletion(''))
+    expect(p, '... the same without a result: ONE row, the group.* intent (not the people), "started"',
+           (words(out), out['counts']['total']), ([('group.delete', 'intent', 'started')], 1))
+    out = seen(deletion('success', dup=True))
+    expect(p, '... a repeated delivery of one of its records counts once', (words(out), out['counts']['total'], out['check']),
+           ([('group.delete', 'result', 'success')], 1, True))
+
+    # A lone membership intent with no group.* intent of its id is its own row; two of them (no group intent): both are counted (one id, two people).
+    out = seen([pair_rec(20 * M, 'membership.join', 'intent', 'r9', affected='kim', uid='u-kim')])
+    expect(p, 'a person added, no result yet: one row, started', (words(out), out['counts']['total']), ([('membership.join', 'intent', 'started')], 1))
+
+    # A change by an administrator to their own membership is never filtered out, and says so.
+    selfchange = [pair_rec(20 * M, 'membership.join', 'intent', 'r6', affected='admin', uid='u-admin', group='/org/team'),
+                  pair_rec(19 * M, 'membership.join', 'result', 'r6', 'success', affected='admin', uid='u-admin', group='/org/team')]
+    out = seen(selfchange)
+    tbl = table(c, out, {}, 'self')
+    expect(p, 'an administrator who adds themselves: shown, and the action says "themselves"',
+           (len(out['rows']), cells(tbl[0])['action']['stringValue'], cells(tbl[0])['action']['stringValueKey']),
+           (1, 'Added themselves to group', 'app.audit.action.membership-join-self'))
+
+    # The detail: the moments and the people under the deletion, paged by the table, the count the real one.
+    def detail(rows, **extra):
+        responses, _ = served(paired_ch(*rows))
+        responses['moments'] = responses['people'] = responses['rows']
+        ex = {'recTime': '2026-11-09 09:54:12', 'recRid': 'd1', 'recPhase': 'result', 'recOutcome': 'success', 'recAction': 'Group deleted'}
+        ex.update(extra)
+        reqs, _, o = resolve(c.get('RESTAction', 'audit-record'), ex, responses, ADMIN)
+        return reqs, o
+    reqs, o = detail(deletion('success', dup=True))
+    expect(p, 'the drawer: three people (the repeated one once), their count, the two moments',
+           (o['peopleCount'], sorted(x['name'] for x in o['people']), [f['label'] for f in o['facts'] if f['label'] in ('Started (UTC)', 'Result recorded (UTC)', 'People')]),
+           (3, ['person-0', 'person-1', 'person-2'], ['Started (UTC)', 'Result recorded (UTC)', 'People']))
+    expect(p, 'the drawer: both queries are bound to the id and narrowed like the list',
+           (len(reqs), all('param_rid=d1' in r[1] for r in reqs if r[0] in ('moments', 'people'))), (len([r for r in reqs if r[0] in ('moments', 'people')]) + len([r for r in reqs if r[0] not in ('moments', 'people')]), True))
+    reqs, o = detail(deletion(''), recPhase='intent', recOutcome='started')
+    expect(p, 'the drawer of a change with no result: the start, no result, said so',
+           ([f['value'] for f in o['facts'] if f['label'] in ('Result',)], [f['label'] for f in o['facts'] if f['label'] == 'Result recorded (UTC)'], o['reason']['code']),
+           (['None recorded'], [], 'outcome_started'))
+    reqs, o = detail(deletion('unknown'), recOutcome='unknown')
+    expect(p, 'the drawer of an unknown outcome explains it', (o['reason']['code'], 'check the object' in o['reason']['text']), ('outcome_unknown', True))
+    reqs, o = detail(deletion('success'), recRid='bad id; DROP')
+    expect(p, 'an id that is not an id reads nothing', [r[0] for r in reqs if r[0] in ('moments', 'people')], [])
+    return p
+
+
 def check_trend(c):
     p = []
     for rng, window, bucket, unit, size, n in (('1h', '1 HOUR', '5 MINUTE', 'minute', 300, 12), ('24h', '24 HOUR', '1 HOUR', 'hour', 3600, 24),
@@ -2384,7 +2530,7 @@ def check_side_charts(c):
            [{'outcome': 'Success', 'count': 8}, {'outcome': 'Failure', 'count': 2}, {'outcome': 'Denied', 'count': 1}])
     expect(p, 'the donut\'s legend is worded by catalog messages, Other included',
            [(x['value'], x['labelKey']) for x in wd(c, 'PieChart', 'audit-outcomes', out)['legendLabels']],
-           [('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied'), ('Other', 'app.audit.outcome.other')])
+           [('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied'), ('Not known', 'app.audit.outcome.unknown'), ('Started', 'app.audit.outcome.started'), ('Other', 'app.audit.outcome.other')])
     expect(p, 'top users: bars against the first, a row filters to the user',
            [(x['label'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
            [('admin', '4', 100, '/audit?range=24h&auditUser=admin'), ('j.doe', '4', 100, '/audit?range=24h&auditUser=j.doe'),
@@ -2695,6 +2841,7 @@ def main():
          lambda: check_user_identities(c)),
         ('Summary cards open the record drawer with the table row\'s extras', lambda: check_view_record_on_cards(c)),
         ('A4 activity: buckets per range, consecutive, ending now, summing to the figures', lambda: check_trend(c)),
+        ('paired records (portal#1058): one change is one row; intent, result, unknown, a deletion with people', lambda: check_paired_records(c)),
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),
         ('A4 search is a bound parameter: injections find nothing and break nothing', lambda: check_search_injection(c)),

@@ -243,12 +243,12 @@ spec:
     | [ ((.rows | objects | .data) // [])[]
         | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
             resource: ((.res // "") + (if (.res // "") != "" and (.subres // "") != "" then "/" + .subres else "" end)), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
-            namespace: (.ns // ""), outcome: (.outcome // ""), code: ((.code // "") | tostring),
+            namespace: (.ns // ""), outcome: (.outcome // ""), rid: (.rid // ""), phase: (.phase // ""), code: ((.code // "") | tostring),
             server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (.denial // ""), statusReason: (.status_reason // ""), grantId: ((.grant_id // "") as $g | if $g != "" then $g elif ((.res // "") == "grants" and (.grp // "") == "breakglass.krateo.io") then (.name // "") else "" end), approver: (.approver // ""), subresource: (.subres // ""), incomplete: (.incomplete // ""), traceId: (.trace_id // ""),
             kept: (((.kept // 0) | tostring) == "1" or .kept == true), untraced: ((.no_trace // "") == "true"),
             matched: (.matched | num) }
         | . + { conforming: ((.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit") and (.namespace != "" or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) and (.resource != "" or .kind != "" or .server != "")
-                             and (.outcome == "success" or .outcome == "failure" or .outcome == "denied")),
+                             and (.outcome == "success" or .outcome == "failure" or .outcome == "denied" or .outcome == "unknown" or .outcome == "started")),
                 link: (if .kept and $canOpen and (.traceId | okTraceId) then .traceId else "" end) } ] as $rows
     | ((.summary | objects | .data) // [])[0] as $s
     | ($queried and (.rowsError != null or .summaryError != null or $s == null)) as $failed
@@ -328,13 +328,17 @@ spec:
     | { success: ([ $bdOc[] | select(.name == "success") | .count ] | add // 0),
         failure: ([ $bdOc[] | select(.name == "failure") | .count ] | add // 0),
         denied: ([ $bdOc[] | select(.name == "denied") | .count ] | add // 0),
-        other: ([ $bdOc[] | select(.name != "success" and .name != "failure" and .name != "denied") | .count ] | add // 0) } as $oc
+        unknown: ([ $bdOc[] | select(.name == "unknown") | .count ] | add // 0),
+        started: ([ $bdOc[] | select(.name == "started") | .count ] | add // 0),
+        other: ([ $bdOc[] | select(.name != "success" and .name != "failure" and .name != "denied" and .name != "unknown" and .name != "started") | .count ] | add // 0) } as $oc
     | def rangeDetailKey: if . == "1h" then "app.audit.stats.detail-range-1h" elif . == "7d" then "app.audit.stats.detail-range-7d" elif . == "30d" then "app.audit.stats.detail-range-30d" else "app.audit.stats.detail-range-24h" end;
       def shareDetail($n): if $shown > 0 and $n > 0 then (($n * 100 / $shown) as $p | { detail: ((if $p < 1 then "under 1%" else ($p | round | tostring) + "%" end) + " of records"), detailKey: (if $p < 1 then "app.audit.stats.detail-share-under-one" else "app.audit.stats.detail-share" end), detailParams: (if $p < 1 then {} else { percent: ($p | round) } end) }) else { detail: "" } end;
       ([ { title: "Records", titleKey: "app.audit.records.title", value: $shown, detail: ("in " + ($range | rangeLabel)), detailKey: ($range | rangeDetailKey), tone: "records", src: "summary" },
         ({ title: "Success", titleKey: "app.audit.outcome.success", value: $oc.success, tone: "success", src: "breakdown", oc: "success" } + shareDetail($oc.success)),
         ({ title: "Failure", titleKey: "app.audit.outcome.failure", value: $oc.failure, tone: "failure", src: "breakdown", oc: "failure" } + shareDetail($oc.failure)),
         ({ title: "Denied", titleKey: "app.audit.outcome.denied", value: $oc.denied, tone: "denied", src: "breakdown", oc: "denied" } + shareDetail($oc.denied)),
+        (if $oc.unknown > 0 then ({ title: "Not known", titleKey: "app.audit.outcome.unknown", value: $oc.unknown, tone: "unknown", src: "breakdown", oc: "unknown" } + shareDetail($oc.unknown)) else empty end),
+        (if $oc.started > 0 then ({ title: "Started, no result recorded", titleKey: "app.audit.outcome.started", value: $oc.started, tone: "started", src: "breakdown", oc: "started" } + shareDetail($oc.started)) else empty end),
         { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: $c.untraced, detail: (if $c.untraced > 0 then "written with no trace context" else "" end), detailKey: (if $c.untraced > 0 then "app.audit.stats.detail-untraced" else null end), tone: "untraced", src: "summary" } ]
       | map(if ($queried | not) then { title, titleKey, value: "", detail: "nothing was read", detailKey: "app.audit.stats.detail-not-read", tone: "unread", route: "" }
             elif (.src == "summary" and $failed) or (.src == "breakdown" and $bdFailed) then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.audit.stats.detail-unread", tone: "unread", route: "" }
@@ -354,7 +358,7 @@ spec:
          | { t: (if $b.unit == "minute" then ($t | todate | .[11:16]) else $t end), series: $series[$o],
              v: ([ $tr[] | select(.b == $t and .oc == $o) | .n ] | add // 0) } ]) as $trend
     | ([ { outcome: "Success", count: $oc.success }, { outcome: "Failure", count: $oc.failure },
-         { outcome: "Denied", count: $oc.denied }, { outcome: "Other", count: $oc.other } ] | map(select(.count > 0))) as $byOutcome
+         { outcome: "Denied", count: $oc.denied }, { outcome: "Not known", count: $oc.unknown }, { outcome: "Started", count: $oc.started }, { outcome: "Other", count: $oc.other } ] | map(select(.count > 0))) as $byOutcome
     | ([ $bd[] | select(.dim == "user") ] | .[0:6]) as $tu
     | (([ $tu[] | .count ] | max) // 0) as $tuMax
     | ([ $tu[] | (if .name == "" then "(none)" else .name end) as $u

@@ -1,0 +1,45 @@
+{{/* The people under one change in the record drawer (portal#1058): a group deleted for 3 or for 10,000 people is ONE row on the page, and
+     here is each person it took the group from. Server-side pages of 50 (the Table's `.slice`), over at most 10,000 people read by audit-record,
+     whose `peopleCount` is the real count. The card shows it only when the record carries people. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-people
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    pagination:
+      pageSize: 50
+      hideOnSinglePage: true
+    columns:
+    - valueKey: person
+      title: Person
+      titleKey: app.audit.drawer.people-column-person
+      minWidth: 160
+      wrap: true
+    - valueKey: action
+      title: Action
+      titleKey: app.audit.drawer.people-column-action
+      sizeToContent: true
+    - valueKey: at
+      title: Recorded (UTC)
+      titleKey: app.audit.drawer.people-column-at
+      sizeToContent: true
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ (.slice.perPage // 50) as $n | ((.slice.page // 1) - 1) as $p | [ (.people // [])[$p * $n : ($p + 1) * $n][] | [ {valueKey: "person", kind: "jsonSchemaType", type: "string", stringValue: (if .name == "" then "—" else .name end)}, {valueKey: "action", kind: "jsonSchemaType", type: "string", stringValue: .action}, {valueKey: "at", kind: "jsonSchemaType", type: "string", stringValue: .at} ] ] }'
+  - forPath: pagination
+    expression: '${ { total: (.peopleCount // 0), pageSize: (.slice.perPage // 50), current: (.slice.page // 1) } }'
+  resourcesRefs:
+    items: []
