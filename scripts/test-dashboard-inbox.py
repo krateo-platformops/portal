@@ -1242,8 +1242,8 @@ def _():
     cluster = {'namespaces': [], 'allNamespaces': True}
     NSQ = "LogAttributes['k8s.namespace.name']"
     for label, extra, want in [
-            ('one tenant, an administrator (cluster-wide access)', {'projects': 'shop'}, f" AND ({NSQ} IN ('shop'))"),
-            ('two tenants', {'projects': 'shop,team-a'}, f" AND ({NSQ} IN ('shop', 'team-a'))"),
+            ('one tenant, an administrator (cluster-wide access)', {'projects': 'shop'}, f" AND {NSQ} IN ('shop')"),
+            ('two tenants', {'projects': 'shop,team-a'}, f" AND {NSQ} IN ('shop', 'team-a')"),
             ('the menu\'s Platform entry alone is no Namespace: no predicate, as before', {'projects': '~platform'}, ''),
             ('nothing chosen: as before', {'projects': ''}, '')]:
         elems = jq(st['dependsOn']['iterator'], {**cluster, **extra})
@@ -1253,7 +1253,10 @@ def _():
     elems = jq(st['dependsOn']['iterator'], {'namespaces': [NS], 'allNamespaces': False, 'projects': 'shop'})
     once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
     check('a person with namespace access: the tenant is added to the access predicate, not in place of it',
-          (f" AND {NSQ} IN ('{NS}')" in once, f" AND ({NSQ} IN ('shop'))" in once), (True, True))
+          (f" AND {NSQ} IN ('{NS}')" in once, f" AND {NSQ} IN ('shop')" in once), (True, True))
+    elems = jq(st['dependsOn']['iterator'], {'namespaces': [NS], 'allNamespaces': False, 'projects': NS})
+    once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
+    check('a member who chose their own Namespace: the access predicate and the choice, both', once.count(f" AND {NSQ} IN ('{NS}')"), 2)
     check('a selection with nothing valid in it makes no call', jq(st['dependsOn']['iterator'], {**cluster, 'projects': 'Bad Name,x_y'}), [])
     check('a name that is not a Namespace name never reaches the SQL', [e['sel'] for e in jq(st['dependsOn']['iterator'], {**cluster, 'projects': "shop,a'b"})], [['shop']])
 
