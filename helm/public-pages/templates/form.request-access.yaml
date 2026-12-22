@@ -188,7 +188,7 @@ spec:
             icon: fa-envelope
             title: "Check your inbox"
             titleKey: app.public.request-access.sent-title
-            subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in. Nothing arrived? Check your spam folder; the link works once and expires after a day. If the address was wrong, use a different email."
+            subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in. Nothing arrived? Make sure the address was right, or use a different email."
             subtitleKey: app.public.request-access.sent-text-nothing-arrived
             {{/* "Nothing arrived?" right here, where the person is looking: the spam folder, a new link, another address. */}}
             items:
