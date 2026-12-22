@@ -1172,6 +1172,8 @@ def check_contract_1_9_and_1_10(chart):
     c0 = link[causes[0]['reason']]
     expect(f, 'the recorded cause (a GroupMembership, field namespace/name) links to its resources page', (c0['split'], c0['parts'], c0['path'].replace('${namespace}', ns_).replace('${name}', nm_)),
            ('/', ['namespace', 'name'], f'/resources/{ns_}/identity.krateo.io/v1alpha1/groupmemberships/{nm_}'))
+    expect(f, 'each cause reads "Declared by NAME in NAMESPACE" by the released key, filled from the cause', [(l['label'], l['labelKey'], l['labelParams']) for l in rm['causeLinks']][:1],
+           [('Declared by ${name} in ${namespace}', 'app.groups.group-banner-declared.item', {'name': '${name}', 'namespace': '${namespace}'})])
     expect(f, 'control: with no declaredKinds there is no causeLinks, so every cause is text', 'causeLinks' in chart.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0], False)
     expect(f, 'the delete lists them beside the bindings', sorted(l['reason'] for l in tmp.get('Button', 'group-delete')['spec']['widgetData']['actions']['service'][0]['causeLinks']), sorted(['RoleBinding', 'ClusterRoleBinding'] + [k[0] for k in KINDS]))
     expect(f, 'the sentence for the code stays', any(c.get('when', '').endswith('startswith("from_installation_settings:") }') for c in rm['errorMessageCases']), True)

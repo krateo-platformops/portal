@@ -81,6 +81,11 @@
 - reason: {{ .kind | quote }}
   split: /
   parts: [namespace, name]
+  label: Declared by ${name} in ${namespace}
+  labelKey: app.groups.group-banner-declared.item
+  labelParams:
+    name: ${name}
+    namespace: ${namespace}
   path: {{ printf "/resources/${namespace}/%s/%s/${name}" .apiVersion .plural | quote }}
 {{- end }}
 {{- end -}}
