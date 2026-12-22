@@ -1,5 +1,5 @@
 {{/* Search: a cluster's name, namespace, Kubernetes version, why label or Secret name,
-     case-insensitive, written to ?q= on Enter and removed when cleared. clusters-list applies it to
+     case-insensitive, written to ?q= as you type (and on Enter) and removed when cleared. clusters-list applies it to
      the whole page (the chips, the figures, the cards). */}}
 kind: Input
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -13,10 +13,10 @@ spec:
   widgetData:
     name: q
     queryParam: q
-    {{/* The filter applies on SUBMIT (Enter), not per keystroke: say so in the placeholder or the */}}
-    {{/* box reads as broken while the user types. */}}
-    placeholder: Search clusters · press Enter
-    placeholderKey: app.clusters.search.placeholder
+    {{/* Filters as you type, like the Compositions search: the box commits 300 ms after the last key, and at once on Enter or clear (Input `commitWhileTyping`). */}}
+    commitWhileTyping: true
+    placeholder: Search clusters
+    placeholderKey: app.clusters.search.placeholder-live
     allowClear: true
     size: middle
   resourcesRefs:

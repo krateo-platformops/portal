@@ -13,10 +13,16 @@ spec:
     name: platform-reviews
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* One sentence for the two caps (the 24 the page draws, 8 to a page): said once, with the numbers. The text is the catalog's, so the literal is empty. */}}
     text: ""
+    textKey: app.reviews.more.sentence
+    textParams:
+      shown: 24
+      perPage: 8
+      total: 0
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ "24 of " + ((.matched // 0) | tostring) + " shown here. Full list has all " + ((.matched // 0) | tostring) + "." }'
+  - forPath: textParams
+    expression: '${ { shown: 24, perPage: 8, total: (.matched // 0) } }'
   resourcesRefs:
     items: []

@@ -293,8 +293,8 @@ def card_children(state, data):
 
 def check_the_theme_card_follows_the_read():
     f = []
-    expect(f, 'a Theme exists: intro, form, and Reset in the footer', card_children('present', ALL),
-           (['settings-theme-intro', 'settings-theme-form'], ['settings-theme-reset']))
+    expect(f, 'a Theme exists: intro, form, and the Reset note and Reset in the footer', card_children('present', ALL),
+           (['settings-theme-intro', 'settings-theme-form'], ['settings-theme-reset-note', 'settings-theme-reset']))
     expect(f, 'no Theme yet: intro and form, nothing to reset', card_children('absent', {'themeError': [STATUS_404]}),
            (['settings-theme-intro', 'settings-theme-form'], []))
     expect(f, 'unreadable: ONE failure flex and no form, no Reset', card_children('failed', {'themeError': [STATUS_403]}),

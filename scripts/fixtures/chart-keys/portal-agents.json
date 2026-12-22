@@ -325,7 +325,7 @@
     "Form/agent-create": {
       "actions.rest[0].errorMessage": "app.agents.create.error",
       "actions.rest[0].successMessage": "app.agents.create.created",
-      "buttonConfig.draft.label": "app.agents.create.save-draft",
+      "buttonConfig.draft.label": "app.agents.create.save-draft-local",
       "buttonConfig.primary.label": "app.agents.create.submit",
       "buttonConfig.review.label": "app.agents.create.review",
       "buttonConfig.secondary.label": "app.agents.create.cancel",

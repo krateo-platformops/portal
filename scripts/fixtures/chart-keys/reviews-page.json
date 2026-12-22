@@ -191,7 +191,8 @@
     },
     "Button/review-proposal-record": {
       "actions.rest[0].successMessage": "app.reviews.record.success",
-      "label": "app.reviews.record.label"
+      "label": "app.reviews.record.label",
+      "tooltip": "app.reviews.record.tooltip"
     },
     "Button/review-proposal-reject": {
       "actions.openDrawer[0].title": "app.reviews.reject.drawer-title",
@@ -419,6 +420,9 @@
       "columns[2].title": "app.reviews.columns.queries",
       "columns[3].title": "app.reviews.columns.returned",
       "columns[4].title": "app.reviews.columns.what-happened"
+    },
+    "Paragraph/reviews-more": {
+      "text": "app.reviews.more.sentence"
     }
   },
   "keyPrefix": "app.reviews.",

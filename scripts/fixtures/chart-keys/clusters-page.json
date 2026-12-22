@@ -395,7 +395,7 @@
       "schema.properties.secretNamespace.title": "app.clusters.register-fields.secret-namespace-title"
     },
     "Input/clusters-search": {
-      "placeholder": "app.clusters.search.placeholder"
+      "placeholder": "app.clusters.search.placeholder-live"
     },
     "Listy/cluster-detail-prereqs": {
       "itemTemplate.linkText": "app.clusters.prereq.open-blueprint"

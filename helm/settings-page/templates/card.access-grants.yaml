@@ -2,7 +2,7 @@
 {{/* the conditional Revoke row behind the same unified Card language as every */}}
 {{/* other section-heavy detail page (titleVariant: eyebrow + variant: outlined), */}}
 {{/* replacing the old bare "strong Paragraph label + secondary Paragraph desc" */}}
-{{/* pair. No headerLeft subtext — title alone. */}}
+{{/* pair. The subtext says that a row click re-scopes the page. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,6 +18,9 @@ spec:
     titleKey: app.settings.access-grants.title
     titleVariant: eyebrow
     variant: outlined
+    {{/* Choosing a row changes more than the row: the page re-scopes to that grant's namespace (the access preview and the Revoke row follow it). */}}
+    headerLeft: Choose a row to look at that namespace. The access preview and the Revoke action follow it.
+    headerLeftKey: app.settings.access-grants.row-hint
     items:
     - resourceRefId: access-grants
     - resourceRefId: access-grants-actions

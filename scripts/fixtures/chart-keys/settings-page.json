@@ -273,7 +273,8 @@
       "title": "app.settings.access-grant.title"
     },
     "Card/access-grants-card": {
-      "title": "app.settings.access-grants.title"
+      "title": "app.settings.access-grants.title",
+      "headerLeft": "app.settings.access-grants.row-hint"
     },
     "Card/access-preview-card": {
       "title": "app.settings.access-preview.title-person"
@@ -624,7 +625,8 @@
       "options[1].label": "app.settings.theme-mode.dark"
     },
     "Select/access-ns-select": {
-      "label": "app.settings.access-grant.namespace-label"
+      "label": "app.settings.access-grant.namespace-label",
+      "placeholder": "app.settings.access-grant.namespace-placeholder"
     },
     "Select/settings-language-default": {
       "label": "app.settings.language.default"
@@ -728,6 +730,9 @@
       "buttonLabel": "app.settings.theme-preview.button",
       "heading": "app.settings.theme-preview.heading",
       "tag": "app.settings.theme-preview.tag"
+    },
+    "Paragraph/settings-theme-reset-note": {
+      "text": "app.settings.theme-reset.note"
     }
   },
   "keyPrefix": "app.settings."

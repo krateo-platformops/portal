@@ -1275,8 +1275,8 @@ def check_overview_states_and_cards(chart):
     many = [proposal(f'p-m{i:02d}', f'2026-10-{i + 1:02d}T00:00:00Z', f'Alert {i}', subject=f's/m{i}') for i in range(30)]
     out, w = ov(chart, proposals={'items': many})
     expect(f, 'past 24: the first 24 as cards, a line for the rest', (len(w['reviews-cards']['dataSource']), out['more'],
-           items(w, 'reviews-list-card'), w['reviews-more']['text']),
-           (24, 6, ['reviews-state-chips', 'reviews-cards', 'reviews-more'], '24 of 30 shown here. Full list has all 30.'))
+           items(w, 'reviews-list-card'), (w['reviews-more']['textKey'], w['reviews-more']['textParams'])),
+           (24, 6, ['reviews-state-chips', 'reviews-cards', 'reviews-more'], ('app.reviews.more.sentence', {'shown': 24, 'perPage': 8, 'total': 30})))
     out, w = ov(chart, {'view': 'table'}, proposals={'items': many})
     expect(f, 'the Full list has all of them', len(w['platform-proposals']['dataSource']), 30)
     return f

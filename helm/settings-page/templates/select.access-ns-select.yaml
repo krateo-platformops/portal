@@ -21,7 +21,10 @@ spec:
     queryParam: ns
     label: 'Namespace · grant scope'
     labelKey: app.settings.access-grant.namespace-label
-    placeholder: {{ $.Release.Namespace }} (default)
+    placeholder: {{ $.Release.Namespace }} (the platform’s own namespace)
+    placeholderKey: app.settings.access-grant.namespace-placeholder
+    placeholderParams:
+      namespace: {{ $.Release.Namespace | quote }}
     size: small
     allowClear: true
     options: []
