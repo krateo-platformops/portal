@@ -14,6 +14,7 @@ spec:
     variant: outlined
     allowedResources:
     - rows
+    - flexes
     items:
     - resourceRefId: obs-slo-avail-row
   widgetDataTemplate:
@@ -22,6 +23,11 @@ spec:
   - forPath: titleKey
     expression: '${ .availTitleKey // "app.observability.slo-avail.title" }'
   {{/* How the figure is judged (30 days, or the longest window until the daily rollup is enabled): in the (?) help. */}}
+  {{/* The maintenance notes sit in THIS card, under its title: every one of them is about the availability figure (its range or 30 days, what is not applied
+       to the 30-day figure yet, the burn window). The latency statements do not exclude maintenance, so nothing of it is said in the Latency card. Drawn only when
+       a note exists, so a card with none has no empty row. */}}
+  - forPath: items
+    expression: '${ [ (if (((.maintenance // {}) | [ .[] | select(. != null) ] | length) > 0) then { resourceRefId: "obs-slo-maintenance" } else empty end), { resourceRefId: "obs-slo-avail-row" } ] }'
   - forPath: tooltip
     expression: '${ .note // "" }'
   - forPath: tooltipKey
@@ -33,6 +39,12 @@ spec:
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
+    - id: obs-slo-maintenance
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-slo-maintenance
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: obs-slo-avail-row
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-slo-avail-row

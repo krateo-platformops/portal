@@ -45,7 +45,6 @@
       "app.alerts.detail.fact-checked",
       "app.alerts.detail.fact-fires-when",
       "app.alerts.detail.fact-firing-since",
-      "app.alerts.detail.fact-last-checked",
       "app.alerts.detail.fact-ok-since",
       "app.alerts.detail.fact-opens-incidents",
       "app.alerts.detail.fact-pending-since",
@@ -308,6 +307,13 @@
     },
     "Paragraph/alert-detail-console-no-url": {
       "text": "app.alerts.detail.console-no-url"
+    },
+    "Paragraph/alert-detail-gone": {
+      "text": [
+        "app.alerts.detail.gone",
+        "app.alerts.detail.not-known",
+        "app.alerts.detail.refused"
+      ]
     },
     "Paragraph/alert-detail-signal-failed-text": {
       "text": []

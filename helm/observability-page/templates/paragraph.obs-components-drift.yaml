@@ -1,5 +1,5 @@
-{{/* The drift sentence under "Declared by the Installer": how many of the Deployments run a version other than the one the Installer
-     declares (`driftCount` of obs-components, the same rows the Drift column shows). Said only when the declared versions were read
+{{/* The drift sentence under "Declared by the Installer": how many of the Deployments run a version OLDER than the one the Installer
+     declares (a newer one is not a drift to report: with only newer ones the sentence is the neutral how-to-change one) (`driftCount` of obs-components, the same rows the Drift column shows). Said only when the declared versions were read
      (`pinsRead`): without them nothing is known to drift, and nothing is claimed. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -18,7 +18,7 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: textKey
-    expression: '${ if (.driftCount // 0) > 0 then "app.observability.declared.drift" else "app.observability.declared.in-sync" end }'
+    expression: '${ if (.driftCount // 0) > 0 then "app.observability.declared.drift" elif (.newerCount // 0) > 0 then "app.observability.pins.how-to-change" else "app.observability.declared.in-sync" end }'
   - forPath: textParams
     expression: '${ { drift: (.driftCount // 0), total: (.total // 0) } }'
   resourcesRefs:

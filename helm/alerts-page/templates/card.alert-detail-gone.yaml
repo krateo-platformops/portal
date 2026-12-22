@@ -1,0 +1,24 @@
+{{/* The body of the alert page when there is no alert to show: one sentence in place of every card, mounted by the page root only when alert-detail says its `presence` is not "present". See paragraph.alert-detail-gone.yaml for the three sentences. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-alert-detail-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    variant: outlined
+    allowedResources:
+      - paragraphs
+    items:
+      - resourceRefId: paragraph-alert-detail-gone
+  resourcesRefs:
+    items:
+      - id: paragraph-alert-detail-gone
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-gone
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

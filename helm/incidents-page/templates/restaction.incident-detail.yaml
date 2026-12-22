@@ -38,6 +38,22 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: incidentAppliesError
+    {{/* May the caller READ this incident? The `incident` read is a GET as the caller, so a caller who may not get it sees a refusal and one who may sees a 404 for an incident
+         that is gone, and both used to draw the same near-empty page. This asks what that read asks (an `access` stage, snowplow 1.12.92: RBAC only, no POST, so this
+         RESTAction stays stored and pushed): allowed and nothing read (a 404, or no error) is "no longer exists"; refused is a refusal, given by RBAC before anything is looked up,
+         so it says nothing about whether the incident exists; no answer, or allowed with a read that failed some other way, is "doesn't exist, or you can't read it". */}}
+    - name: mayGet
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: mayGetError
+      access:
+        verb: get
+        group: observability.krateo.io
+        resource: incidents
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: alert
       dependsOn:
         name: incident
@@ -153,6 +169,7 @@ spec:
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
     {{- include "portal.compositionLinkDefs" . | nindent 4 }}
     {{ include "portal.alertWords" . }}
@@ -212,6 +229,11 @@ spec:
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
     | ((.incident // {}) | if type == "object" and ((.metadata.name // "") != "") then . else {} end) as $r
     | (($r | length) > 0) as $exists
+    | ([ (.incidentError // empty) | [ . ] | flatten[] | objects | (.code // empty) ]) as $incCodes
+    | (if $n == "" or $exists then "present"
+       elif accessVerdict(.mayGet) == false or ($incCodes | index(403)) != null then "refused"
+       elif accessVerdict(.mayGet) == true and (($incCodes | length) == 0 or ($incCodes | index(404)) != null) then "gone"
+       else "notKnown" end) as $presence
     | ($r.spec // {}) as $sp
     | ($r.status // {}) as $st
     | ($r | incidentAlert) as $alertName
@@ -358,6 +380,8 @@ spec:
     # worked went wrong. (Verify's exit 1 stays an error: the fix was applied and the problem holds.)
     | (if $flagged then "wait"
        elif (($lastPre.exit // null) | IN(0, 1)) then "finish"
+       # No precondition script: there is nothing to check, so the step is not "now"; the apply step is.
+       elif $state == "Open" and ($fix.precondition // "") == "" then "finish"
        elif $state == "Open" then "process" else "wait" end) as $preStatus
     | (if $canApply or $canApplyAction or ($state == "Open" and $appliedPending) then "process" elif $lastApply != null then "finish" else "wait" end) as $applyStatus
     | (if $state == "Verifying" then "process"
@@ -393,7 +417,7 @@ spec:
              i: $i,
              eyebrow: (if $s.key == "rollback" then "optional" else ("step " + (($i + 1) | tostring)) end),
              md: (([ (if $s.lead != "" then $s.lead else empty end),
-                     (if $s.key == "rollback" then empty else ("**Last run:** " + ($s.last // (if $s.key == "apply" then "not applied yet" else "never" end))) end) ]
+                     (if $s.key == "rollback" or ($script == "" and $s.key != "apply") then empty else ("**Last run:** " + ($s.last // (if $s.key == "apply" then "not applied yet" else "never" end))) end) ]
                    | join("\n\n"))
                + (if $printed != "" and $s.key != "apply" then ("\n\nIt printed:\n\n" + ($printed | fence) + "text\n" + $printed + "\n" + ($printed | fence)) else "" end)
                + $s.note
@@ -405,7 +429,7 @@ spec:
              eyebrowKey: (if $s.key == "rollback" then "app.incidents.fix-step.eyebrow-optional" else "app.incidents.fix-step.eyebrow-step" end),
              eyebrowParams: { n: ($i + 1) },
              mdParams: (
-               (if $s.key == "rollback" then { last: "none" }
+               (if $s.key == "rollback" or ($script == "" and $s.key != "apply") then { last: "none" }
                 elif $s.key == "apply" and $appliedPending then { last: "pending" }
                 elif $s.key == "apply" and $runActive != null then { last: "running", who: ($runActive.spec.requestedBy.username // "you"), when: ($runActive._when | mom) }
                 elif $s.key == "apply" and $runMissed != null then
@@ -530,7 +554,8 @@ spec:
                | if ($t // "") != "" then { label: ("Resolved" + (if $resolvedBy != "" then " " + $resolvedBy else "" end) + " at"), since: $t, live: false } else null end)
             else null end),
         # The state pill alone: "Flagged" is not a state, so it is the header's note (headerNote).
-        headerTags: (if ($exists | not) then [ { label: "Not found", color: "gray" } ] else [ ({ label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
+        presence: $presence,
+        headerTags: (if ($exists | not) then (if $presence == "gone" then [ { label: "Not found", color: "gray" } ] else [] end) else [ ({ label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
                                                       + (({ Analyzing: "app.incidents.state-word.analyzing", Open: "app.incidents.state-word.open", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[$state]) as $k | if $k != null then { labelKey: $k } else {} end)) ]
                                                  # Severity beside the state: Critical, High, Medium or Low from status.severity; nothing while the
                                                  # incident carries none (never read as Low, and no "Not set" pill on every incident). labelKey names the catalog entry of the word.
@@ -647,9 +672,19 @@ spec:
                 + (if ($rc.statement // "") != "" then {}
                    else { valueKey: (if $err != "" then "app.incidents.summary.why-failed" elif ($st.completedAt // "") != "" then "app.incidents.summary.why-none" else "app.incidents.summary.why-pending" end) } end) end),
           ({ label: "Fix", labelKey: "app.incidents.summary.fix" }
-           + (if ($fix.apply // "") != "" then
-                ((($fix.apply | split("\n") | map(select(test("^\\s*#") and (test("^#!") | not))) | first) // null) as $c
-                 | if $c != null then { value: ($c | sub("^\\s*#+\\s*"; "")) } else { value: "See the apply script under How to fix.", valueKey: "app.incidents.summary.fix-see-script" } end)
+           # A fix is a script, one Kubernetes API write (applyAction), or both: the script's own comment says it
+           # best, then what the write does. "None" only when there is neither.
+           + ((($fix.apply // "") | split("\n") | map(select(test("^\\s*#") and (test("^#!") | not))) | first) as $c
+              | if $c != null then { value: ($c | sub("^\\s*#+\\s*"; "")) }
+              elif $aaOk and $staleCond != null then { value: "A fix was proposed, but it’s out of date. See How to fix.", valueKey: "app.incidents.summary.fix-stale" }
+              elif $aaOk then
+                ({ PATCH: "update", PUT: "replace", POST: "create", DELETE: "delete" }[$aaVerb]) as $w
+                | ($aa.resource + "/" + $aa.name) as $o
+                | { value: (({ update: "Update ", replace: "Replace ", create: "Create ", delete: "Delete " }[$w]) + $o
+                            + (if ($aa.namespace // "") != "" then (" in " + $aa.namespace) else "" end) + ". See How to fix."),
+                    valueKey: "app.incidents.summary.fix-write",
+                    valueParams: { word: $w, obj: $o, scope: (if ($aa.namespace // "") != "" then "namespaced" else "cluster" end), nsName: ($aa.namespace // "") } }
+              elif ($fix.apply // "") != "" then { value: "See the apply script under How to fix.", valueKey: "app.incidents.summary.fix-see-script" }
               elif $err != "" then { value: "None: the analysis failed.", valueKey: "app.incidents.summary.fix-failed" }
               else { value: "None proposed yet.", valueKey: "app.incidents.summary.fix-none" } end)) ]
           + (if $owner == "" then [] else [ ({ krateo: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Krateo: the fix belongs in a component Krateo ships", valueKey: "app.incidents.summary.owner-krateo" },
