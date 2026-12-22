@@ -94,6 +94,29 @@
       },
       "title": "readerGroups",
       "type": "array"
+    },
+    "users": {
+      "description": "How people are added on Settings > Users: local accounts or invitations into the identity provider. No schema default: the chart default lives in values.yaml.",
+      "properties": {
+        "accounts": {
+          "description": "local (a username, a password and a group) or identityProvider (the Add user form invites the person; they choose their own password and code app). Never mixed on one platform; with identityProvider a missing invitation service is an error, never a fallback to local accounts.",
+          "enum": [
+            "local",
+            "identityProvider"
+          ],
+          "type": "string"
+        },
+        "allowedGroupsConfigMap": {
+          "description": "The ConfigMap that lists the groups an invitation may add people to (key allowedGroups, a JSON list of full paths, protected groups already removed), in the invitationNamespace. No ConfigMap or an empty list: no choice of groups. Read only when accounts is identityProvider.",
+          "type": "string"
+        },
+        "invitationNamespace": {
+          "description": "The namespace the invitations live in (identity-lifecycle's accessRequest.namespace). Read only when accounts is identityProvider.",
+          "type": "string"
+        }
+      },
+      "title": "users",
+      "type": "object"
     }
   },
   "type": "object"

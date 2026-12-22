@@ -1,0 +1,32 @@
+{{- if include "settings.identityProvider" $ }}
+{{/* Shown in place of the Add user form when this platform invites people but the invitation service does not answer. It never offers local accounts: the platform
+     is set to one way of adding people, and a missing service is a fault to report, not a reason to use the other way. missing = the service is not served (404),
+     denied = this person may not list invitations (403), failed = any other answer. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-create-unavailable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: settings-user-invite
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: error
+    showIcon: true
+    title: Invitations are not available
+    description: This platform is set to create users in your identity provider, but the invitation service does not answer. No account was created. Ask an administrator to check it.
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ if .invitationService == "denied" then "You can’t add users here" else "Invitations are not available" end }'
+    - forPath: titleKey
+      expression: '${ if .invitationService == "denied" then "app.settings.invite.denied-title" else "app.settings.invite.unavailable-title" end }'
+    - forPath: description
+      expression: '${ if .invitationService == "denied" then "Your account may not create invitations on this platform. Ask an administrator for access." else "This platform is set to create users in your identity provider, but the invitation service does not answer. No account was created. Ask an administrator to check it." end }'
+    - forPath: descriptionKey
+      expression: '${ if .invitationService == "denied" then "app.settings.invite.denied-description" else "app.settings.invite.unavailable-description" end }'
+  resourcesRefs:
+    items: []
+{{- end }}

@@ -74,3 +74,24 @@ marketplace:
     # type: string
     # @schema
     url: https://krateo-blueprints.github.io/charts/blueprints
+
+# @schema
+# description: How people are added on Settings > Users. `accounts: local` (the platform's own accounts: a username, a password and a group, as always) or `identityProvider` (the Add user form invites the person into the identity provider: they get an email and choose their own password and code app, and the Users table shows each invitation's state). The two ways are never mixed on one platform. With `identityProvider`, a platform whose invitation service does not answer shows an error on the form and NEVER falls back to local accounts. The Add user and Grant access pages read this value; no template names an identity provider.
+# type: object
+# @schema
+users:
+  # @schema
+  # description: local or identityProvider (see users). The chart default lives here, not in the schema: the installer applies schema defaults, so one there would silently re-assert itself over a value set through componentValues.
+  # type: string
+  # @schema
+  accounts: local
+  # @schema
+  # description: Where the invitations live (identity-lifecycle's accessRequest.namespace: the namespace of the access requests). Read only when accounts is identityProvider.
+  # type: string
+  # @schema
+  invitationNamespace: krateo-access-requests
+  # @schema
+  # description: The ConfigMap that lists the groups an invitation may add people to (identity-lifecycle's `<fullname>-invitation-groups`, in the invitationNamespace; its key `allowedGroups` is a JSON list of full paths, protected groups already removed). No ConfigMap or an empty list: the form offers no choice of groups. A refusal to read it is shown as such, not as "none". Read only when accounts is identityProvider.
+  # type: string
+  # @schema
+  allowedGroupsConfigMap: identity-lifecycle-invitation-groups

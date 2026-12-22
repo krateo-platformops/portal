@@ -1,0 +1,63 @@
+{{- if include "settings.identityProvider" $ }}
+{{/* Add user on a platform that invites people into its identity provider: what the form needs to know, read as the CALLER. */}}
+{{/* invitationService: ready (the list of invitations answered), missing (a real 404: the kind is not served), denied (403) or failed (anything else). */}}
+{{/*   Only a 404 means the service is absent, and even then the form never falls back to local accounts: it says so. */}}
+{{/* groups: the list the provider publishes for invitations (ConfigMap users.allowedGroupsConfigMap, key allowedGroups, a JSON list of full */}}
+{{/*   paths, protected groups already removed). groupsState: listed, none (no ConfigMap, or an empty list), denied (a 403: not the same as none) */}}
+{{/*   or failed. The page shows exactly the list, never adds to it. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-user-invite
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: invitations
+      path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.users.invitationNamespace }}/accountinvitations?limit=1
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: invitationsError
+    {{/* The invitation being replaced (the form opened from the page that said the name or the address is taken): read as the caller, so the
+         typed values come back from the object itself and the email address never travels in the address bar. */}}
+    - name: replaced
+      path: ${ "/apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.users.invitationNamespace }}/accountinvitations/" + ((.replace // "") | tostring | if test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$") then . else "invalid-name" end) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: replacedError
+    {{/* May the caller create an invitation (create on accountinvitations)? Off, with its reason, only on an explicit NO; an unanswered check leaves it on. */}}
+    - name: mayCreate
+      access:
+        verb: create
+        group: identity.krateo.io
+        resource: accountinvitations
+        namespace: {{ $.Values.users.invitationNamespace | quote }}
+      continueOnError: true
+      errorKey: mayCreateError
+    - name: groupsMap
+      path: /api/v1/namespaces/{{ $.Values.users.invitationNamespace }}/configmaps/{{ $.Values.users.allowedGroupsConfigMap }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: groupsMapError
+  filter: >
+    ((.replace // "") | tostring) as $want
+    | (.invitationsError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end) as $ic
+    | (.groupsMapError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end) as $gc
+    | (.invitationsError != null) as $iFailed
+    | (((.groupsMap | objects | .data.allowedGroups) // "[]") | (try fromjson catch null) | if type == "array" then [ .[] | strings | select(startswith("/")) ] else null end) as $list
+    | { invitationService: (if ($iFailed | not) then "ready" elif $ic == 404 then "missing" elif $ic == 403 then "denied" else "failed" end),
+        replace: ((.replaced | objects | select((.metadata.name // "") == $want)) // null
+                 | if . == null then null else { name: .metadata.name, firstName: (.spec.firstName // ""), lastName: (.spec.lastName // ""), email: (.spec.email // ""), groups: (.spec.groups // []),
+                     reason: ([.status.conditions[]? | select(.type == "Ready" and .status == "False") | .reason] | .[0] // "") } end),
+        {{/* The Users tab offers Add user from these: not at all while the kind is not served (missing), greyed out with a reason on an explicit NO. */}}
+        mayCreate: ([.mayCreate | arrays | .[0] | objects | select(has("allowed")) | .allowed] | if length > 0 then .[0] else null end),
+        groups: ($list // []),
+        groupsState: (if $gc == 403 then "denied" elif $gc == 404 then "none" elif ($gc != 0) or (.groupsMapError != null) then "failed" elif $list == null then "failed" elif ($list | length) == 0 then "none" else "listed" end) }
+{{- end }}

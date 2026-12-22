@@ -14,8 +14,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
-    krateo.io/admin-write-exempt: "delete-user,delete-user-secret,patch-user"
-    krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else (the Users row controls are drawn disabled with a reason from an access review)"
+    krateo.io/admin-write-exempt: "delete-user,delete-user-secret,patch-user{{ if include "settings.identityProvider" $ }},delete-invitation,patch-invitation{{ end }}"
+    krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else (the Users row controls are drawn disabled with a reason from an access review){{ if include "settings.identityProvider" $ }}. Withdrawing an invitation and sending it again are granted by identity-lifecycle to the people who decide access requests{{ end }}"
 spec:
   # snowplow ≥1.12.3 (snowplow#173) strips the identity extras — username, groups,
   # displayName — from a widget's request unless the widget declares them here. This
@@ -48,6 +48,39 @@ spec:
         label: Manage access
         labelKey: app.settings.users.manage
         icon: fa-user-shield
+{{- if include "settings.identityProvider" $ }}
+        {{/* A person whose invitation is being withdrawn gets no menu at all: access is not given to somebody who is being removed (the row has no other action either). */}}
+        visibleWhenKey: canManage
+{{- end }}
+{{- if include "settings.identityProvider" $ }}
+      {{/* An invitation not yet signed in: send the email again (the person has not got it) or withdraw it (the account is disabled, not deleted). */}}
+      - actionId: send-again
+        label: Send again
+        labelKey: app.settings.invite.resend
+        icon: fa-envelope
+        visibleWhenKey: canResend
+        disabledWhenKey: cannotResend
+        disabledReason: You need permission to edit invitations to do this. Ask an admin for access.
+        disabledReasonKey: app.settings.invite.cannot-resend
+      - actionId: withdraw-invitation
+        label: Withdraw invitation
+        labelKey: app.settings.invite.withdraw
+        icon: fa-user-slash
+        danger: true
+        visibleWhenKey: inviteWithAccount
+      - actionId: withdraw-invitation-noaccount
+        label: Withdraw invitation
+        labelKey: app.settings.invite.withdraw
+        icon: fa-user-slash
+        danger: true
+        visibleWhenKey: inviteNoAccount
+      {{/* A person who has signed in: nothing to withdraw (the account stays); only the invitation record is removed from the list. */}}
+      - actionId: remove-invitation
+        label: Remove from list
+        labelKey: app.settings.invite.remove
+        icon: fa-eraser
+        visibleWhenKey: inviteSignedIn
+{{- end }}
       - actionId: change-group
         label: Change group
         labelKey: app.settings.users.change-group
@@ -122,8 +155,13 @@ spec:
       titleKey: app.settings.users-columns.groups
       sizeToContent: true
     - valueKey: signin
+{{- if include "settings.identityProvider" $ }}
+      title: State
+      titleKey: app.settings.invite.column-state
+{{- else }}
       title: Sign-in
       titleKey: app.settings.users-columns.signin
+{{- end }}
       sizeToContent: true
     - valueKey: lastSignin
       title: Last sign-in
@@ -147,6 +185,89 @@ spec:
           type: navigate
           path: /settings/users/${user}/password
       rest:
+{{- if include "settings.identityProvider" $ }}
+        - id: send-again
+          type: rest
+          resourceRefId: patch-invitation
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            apiVersion: identity.krateo.io/v1alpha1
+            kind: AccountInvitation
+          payloadToOverride:
+            - { name: metadata.name,      value: '${ .json.user }' }
+            - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }
+            - { name: metadata.annotations, value: '${ { "access.krateo.io/resend": (now | floor | tostring) } }' }
+          successMessage: The email was sent again.
+          successMessageKey: app.settings.invite.resend-success
+          errorMessage: The email could not be sent again. Wait a minute and try again.
+          errorMessageKey: app.settings.invite.resend-error
+          loading:
+            display: true
+        - id: remove-invitation
+          type: rest
+          resourceRefId: delete-invitation
+          payloadToOverride:
+            - { name: metadata.name,      value: '${ .json.user }' }
+            - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }
+          confirmation:
+            title: Remove the invitation for {user} from the list?
+            titleKey: app.settings.invite.remove-confirm-title
+            titleParams:
+              user: ${user}
+            message: The account stays, because the person has already signed in. Only the invitation is removed.
+            messageKey: app.settings.invite.remove-confirm-message
+            okLabel: Remove from list
+            okLabelKey: app.settings.invite.remove
+          successMessage: Invitation removed from the list
+          successMessageKey: app.settings.invite.remove-success
+          errorMessage: The invitation could not be removed. It may already be gone; the list refreshes on its own.
+          errorMessageKey: app.settings.invite.remove-error
+          loading:
+            display: true
+        - id: withdraw-invitation
+          type: rest
+          resourceRefId: delete-invitation
+          payloadToOverride:
+            - { name: metadata.name,      value: '${ .json.user }' }
+            - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }
+          confirmation:
+            title: Withdraw the invitation for {user}?
+            titleKey: app.settings.invite.withdraw-confirm-title
+            titleParams:
+              user: ${user}
+            message: The account will be deleted, because nobody has signed in to it yet. This can’t be undone. You can invite the person again.
+            messageKey: app.settings.invite.withdraw-confirm-message-delete
+            okLabel: Withdraw invitation
+            okLabelKey: app.settings.invite.withdraw
+          successMessage: Invitation withdrawn
+          successMessageKey: app.settings.invite.withdraw-success
+          errorMessage: The invitation could not be withdrawn. It may already be gone; the list refreshes on its own.
+          errorMessageKey: app.settings.invite.withdraw-error
+          loading:
+            display: true
+        - id: withdraw-invitation-noaccount
+          type: rest
+          resourceRefId: delete-invitation
+          payloadToOverride:
+            - { name: metadata.name,      value: '${ .json.user }' }
+            - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }
+          confirmation:
+            title: Withdraw the invitation for {user}?
+            titleKey: app.settings.invite.withdraw-confirm-title
+            titleParams:
+              user: ${user}
+            message: No account was created. Only the invitation is removed. You can invite the person again.
+            messageKey: app.settings.invite.withdraw-confirm-message-noaccount
+            okLabel: Withdraw invitation
+            okLabelKey: app.settings.invite.withdraw
+          successMessage: Invitation withdrawn
+          successMessageKey: app.settings.invite.withdraw-success
+          errorMessage: The invitation could not be withdrawn. It may already be gone; the list refreshes on its own.
+          errorMessageKey: app.settings.invite.withdraw-error
+          loading:
+            display: true
+{{- end }}
         {{/* Disable / Enable sign-in: one reversible field on the User CR (authn#202, `spec.disabled`). A disabled
              account is refused NEW sign-ins; sessions already open run until they expire, and the password and
              the access grants are kept. On an authn that predates the field the apiserver prunes it and the row
@@ -266,13 +387,22 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
-      ${ (.deniedPatchUser // false) as $deniedPatch | (.deniedDeleteUser // false) as $deniedDelete | (.deniedSetPassword // false) as $deniedReset
+      ${ (.deniedPatchUser // false) as $deniedPatch | (.deniedDeleteUser // false) as $deniedDelete | (.deniedSetPassword // false) as $deniedReset{{ if include "settings.identityProvider" $ }} | (.deniedResend // false) as $deniedResend{{ end }}
         | [ (.personas // [])[] | [
           {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.username // "")},
           ({valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else (.username // "") end)} + (if (.displayName // "") != "" and .displayName != .username then {secondaryText: (.username // "")} else {} end)),
           (if ((.groups // [])|length) > 0 then {valueKey:"groups",kind:"conditions",stringValue:([ .groups[] | {type: ., status: "True", color: "default"} ] | tojson)}
            else {valueKey:"groups",kind:"jsonSchemaType",type:"string",stringValue:"—"} end),
-          (if (.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
+          (if {{ if include "settings.identityProvider" $ }}(.invitation // null) != null and .invitation.phase != "SignedIn" then
+             ((if (.invitation.deleting // false) then {t:"Withdrawing…",k:"withdrawing",c:"default"}
+               elif .invitation.phase == "Withdrawn" then {t:"Withdrawn",k:"withdrawn",c:"default"}
+               elif .invitation.reason == "MailFailed" then {t:"Email failed",k:"mail-failed",c:"red"}
+               elif .invitation.phase == "MailSent" then {t:"Invited",k:"invited",c:"default"}
+               elif .invitation.phase == "Failed" then {t:"Failed",k:"failed",c:"red"}
+               else {t:"Being created",k:"creating",c:"blue"} end) as $st
+              | {valueKey:"signin",kind:"tag",stringValue:$st.t,stringValueKey:("app.settings.invite.state-" + $st.k),color:$st.c})
+           elif (.invitation // null) != null and .invitation.phase == "SignedIn" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Signed in",stringValueKey:"app.settings.invite.state-signed-in"}
+           elif {{ end }}(.disabled // false) then {valueKey:"signin",kind:"tag",stringValue:"Sign-in disabled",stringValueKey:"app.settings.users.disabled-tag",color:"orange"}
            elif ((.source // "") | contains("User CR")) and ((.groups // [])|length) == 0 and ((.grants // 0) == 0)
              then {valueKey:"signin",kind:"tag",stringValue:"Can only sign in",stringValueKey:"app.settings.users.only-sign-in",color:"orange"}
            elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
@@ -285,6 +415,15 @@ spec:
           {valueKey:"grants",kind:"jsonSchemaType",type:"string",stringValue:((.grants // 0)|tostring)},
           {valueKey:"secret",kind:"jsonSchemaType",type:"string",stringValue:(.secret // "")},
           {valueKey:"isDisabled",kind:"jsonSchemaType",type:"string",stringValue:(if (.disabled // false) then "true" else "false" end)},
+{{- if include "settings.identityProvider" $ }}
+          {valueKey:"invitePending",kind:"jsonSchemaType",type:"string",stringValue:(if (.invitation // null) != null and ((.invitation.deleting // false) | not) and (.invitation.phase == "MailSent" or .invitation.phase == "Failed" or .invitation.phase == "Creating") then "true" else "false" end)},
+          {valueKey:"canManage",kind:"jsonSchemaType",type:"string",stringValue:(if (.invitation // null) != null and (.invitation.deleting // false) then "false" else "true" end)},
+          {valueKey:"inviteWithAccount",kind:"jsonSchemaType",type:"string",stringValue:(if (.invitation // null) != null and ((.invitation.deleting // false) | not) and (.invitation.phase == "MailSent" or .invitation.phase == "Failed" or .invitation.phase == "Creating") and (.invitation.account // false) then "true" else "false" end)},
+          {valueKey:"inviteNoAccount",kind:"jsonSchemaType",type:"string",stringValue:(if (.invitation // null) != null and ((.invitation.deleting // false) | not) and (.invitation.phase == "MailSent" or .invitation.phase == "Failed" or .invitation.phase == "Creating") and ((.invitation.account // false) | not) then "true" else "false" end)},
+          {valueKey:"inviteSignedIn",kind:"jsonSchemaType",type:"string",stringValue:(if (.invitation // null) != null and .invitation.phase == "SignedIn" then "true" else "false" end)},
+          {valueKey:"cannotResend",kind:"jsonSchemaType",type:"string",stringValue:(if $deniedResend then "true" else "false" end)},
+          {valueKey:"canResend",kind:"jsonSchemaType",type:"string",stringValue:(if (.invitation // null) != null and ((.invitation.deleting // false) | not) and (.invitation.phase == "MailSent" or .invitation.reason == "MailFailed") then "true" else "false" end)},
+{{- end }}
           {valueKey:"canDisable",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) and ((.disabled // false) | not) then "true" else "false" end)},
           {valueKey:"hasAccount",kind:"jsonSchemaType",type:"string",stringValue:(if ((.source // "") | contains("User CR")) then "true" else "false" end)},
           {valueKey:"cannotPatch",kind:"jsonSchemaType",type:"string",stringValue:(if $deniedPatch then "true" else "false" end)},
@@ -302,6 +441,20 @@ spec:
         name: select-a-user
         namespace: {{ $.Release.Namespace }}
         verb: DELETE
+{{- if include "settings.identityProvider" $ }}
+      - id: delete-invitation
+        apiVersion: identity.krateo.io/v1alpha1
+        resource: accountinvitations
+        name: select-an-invitation
+        namespace: {{ $.Values.users.invitationNamespace }}
+        verb: DELETE
+      - id: patch-invitation
+        apiVersion: identity.krateo.io/v1alpha1
+        resource: accountinvitations
+        name: select-an-invitation
+        namespace: {{ $.Values.users.invitationNamespace }}
+        verb: PATCH
+{{- end }}
       - id: patch-user
         apiVersion: basic.authn.krateo.io/v1alpha1
         resource: users

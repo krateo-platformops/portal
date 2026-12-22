@@ -13,16 +13,30 @@ metadata:
     "krateo.io/nav-path": "/settings/users/new"
     "krateo.io/verbose": "true"
 spec:
+{{- if include "settings.identityProvider" $ }}
+  {{/* Invitations: the form is shown only while the invitation service answers. If it does not, an error takes the form's place: never a fallback to local accounts. */}}
+  apiRef:
+    name: settings-user-invite
+    namespace: {{ $.Values.namespace }}
+{{- end }}
   widgetData:
     allowedResources:
       - pageheaders
       - forms
+{{- if include "settings.identityProvider" $ }}
+      - alerts
+{{- end }}
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     gap: middle
     items:
       - resourceRefId: settings-user-create-page-header
       - resourceRefId: settings-user-create-form
+{{- if include "settings.identityProvider" $ }}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "settings-user-create-page-header" }, (if .invitationService == "ready" then { resourceRefId: "settings-user-create-form" } else { resourceRefId: "settings-user-create-unavailable" } end) ] }'
+{{- end }}
   resourcesRefs:
     items:
       - id: settings-user-create-page-header
@@ -37,3 +51,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: forms
         verb: GET
+{{- if include "settings.identityProvider" $ }}
+      - id: settings-user-create-unavailable
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-user-create-unavailable
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+{{- end }}
