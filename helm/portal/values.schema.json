@@ -149,6 +149,16 @@
               "items": {"type": "string"},
               "description": "Addresses (CIDR) of the Kubernetes API server, allowed even when blockedCidrs covers them. Empty means no special rule: the API server is reachable unless a blockedCidrs entry covers it."
             },
+            "apiServerEgress": {
+              "type": "string",
+              "enum": ["address", "port"],
+              "description": "How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written."
+            },
+            "apiServerPorts": {
+              "type": "array",
+              "items": {"type": "integer"},
+              "description": "The ports of the Kubernetes API server, used only with apiServerEgress port, and required there (6443 on most clusters). They are opened to every address, the blocked ones included, so a port below 1024 is refused: cloud metadata services and every website answer on those."
+            },
             "resources": {
               "type": "object",
               "description": "Requests and limits of the fetcher's container (the CronJob and the Jobs Kyverno generates). The index may be 50 MB and lives in a memory volume, which counts toward the memory limit.",
