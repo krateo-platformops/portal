@@ -239,8 +239,8 @@ for chart, ra in LIFT_FROM.items():
         check(f'{chart}: a list written before the escape existed splits as it did', jq(program), ['alpha', 'beta', 'gamma'])
         # The values the first users of the format named: a value ending in a backslash, one holding a backslash-comma literally, both in one list in either order,
         # and a percent-encoded value (no comma, no backslash) that must pass through unchanged.
-        for name, values in (('ends in a backslash', ['C:\\\\']), ('holds a backslash-comma literally', ['a\\\\,b']),
-                             ('both, one order', ['C:\\\\', 'a\\\\,b']), ('both, the other order', ['a\\\\,b', 'C:\\\\']),
+        for name, values in (('ends in a backslash', ['C:\\']), ('holds a backslash-comma literally', ['a\\,b']),
+                             ('both, one order', ['C:\\', 'a\\,b']), ('both, the other order', ['a\\,b', 'C:\\']),
                              ('a percent-encoded value', ['team%2Ca', 'b'])):
             program = defs + ' (' + json.dumps(values) + ' | csvJoin | csvSplit)'
             check(f'{chart}: a list with a value that {name} comes back whole', jq(program), values)
