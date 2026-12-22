@@ -48,8 +48,6 @@
     "Descriptions/descriptions-composition-detail-details items": [
       "app.compositions.details.chart",
       "app.compositions.details.created",
-      "app.compositions.details.created-by",
-      "app.compositions.details.created-by-controller",
       "app.compositions.details.first-ready",
       "app.compositions.details.kind",
       "app.compositions.details.managed-by",

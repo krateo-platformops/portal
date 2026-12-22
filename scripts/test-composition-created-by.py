@@ -71,16 +71,10 @@ def main():
     expect('the policy is called only on a create or when the stamp differs from the stored one', ('matchConditions' in pol['spec'], 'oldObject' in pol['spec']['matchConditions'][0]['expression'] and 'CREATE' in pol['spec']['matchConditions'][0]['expression']), (True, True))
     expect('a create writes the request user over whatever the object brought (no "+(...)" keep-existing anchor)', ('request.userInfo.username' in expr, '+(' in expr), (True, False))
 
-    # THE ROW
+    # THE DETAILS CARD carries no Created by (the canvas has it in the header line only): said once
     det = [d for d in render() if d['kind'] == 'Descriptions' and d['metadata']['name'] == 'descriptions-composition-detail-details'][0]
     items = next(t['expression'] for t in det['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip()[2:-1]
-    row = lambda ann: [i for i in jq(items, {'detail': {'metadata': {'annotations': ann, 'labels': {}}}, 'builtFrom': {}}) if i['label'] == 'Created by']
-    expect('a person: the username as stamped', row({'krateo.io/created-by': 'alex.rivera'}), [{'label': 'Created by', 'labelKey': 'app.compositions.details.created-by', 'value': 'alex.rivera', 'valueStyle': 'text'}])
-    sa = row({'krateo.io/created-by': 'system:serviceaccount:krateo-system:flux-applier'})
-    expect('a service account: a controller with its name, never the account string as a person', [(r['valueKey'], r['valueParams'], r['value']) for r in sa],
-           [('app.compositions.details.created-by-controller', {'name': 'flux-applier'}, 'Controller flux-applier')])
-    expect('CONTROL: no stamp, no row', (row({}), row({'krateo.io/created-by': ''}), row(None)), ([], [], []))
-    expect('CONTROL: another annotation is not read', row({'krateo.io/created-by-x': 'someone'}), [])
+    expect('CONTROL: the Details card has no Created by row, with a stamp or without', [[i['label'] for i in jq(items, {'detail': {'metadata': {'annotations': a, 'labels': {}}}, 'builtFrom': {}}) if i['label'] == 'Created by'] for a in ({'krateo.io/created-by': 'alex.rivera'}, {})], [[], []])
 
     # THE HEADER LINE: the same stamp under the name, in the catalog's words
     hdr = [d for d in render() if d['kind'] == 'PageHeader' and d['metadata']['name'] == 'composition-detail-page-header'][0]
