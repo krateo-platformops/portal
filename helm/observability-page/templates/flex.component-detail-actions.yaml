@@ -28,10 +28,10 @@ spec:
       - resourceRefId: component-detail-scale
       - resourceRefId: component-detail-restart
   widgetDataTemplate:
-    {{/* Scale is a typed value that moves the whole component, so it is drawn only for a caller who may patch the Deployment; Restart is always
-         drawn and, without that access, disabled with its reason (button.component-detail-restart). */}}
+    {{/* Scale is a typed value that moves the whole component: the form is drawn for a caller who may patch the Deployment; for anybody else the same
+         word is drawn disabled with its reason (button.component-detail-scale-denied), as Restart is (button.component-detail-restart). Neither is hidden. */}}
     - forPath: items
-      expression: '${ (if (.canPatch // false) then [ { resourceRefId: "component-detail-scale" } ] else [] end) + [ { resourceRefId: "component-detail-restart" } ] }'
+      expression: '${ [ { resourceRefId: (if (.canPatch // false) then "component-detail-scale" else "component-detail-scale-denied" end) }, { resourceRefId: "component-detail-restart" } ] }'
   resourcesRefs:
     items:
       - id: component-detail-scale
@@ -39,6 +39,12 @@ spec:
         name: component-detail-scale
         namespace: {{ $.Values.namespace }}
         resource: forms
+        verb: GET
+      - id: component-detail-scale-denied
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: component-detail-scale-denied
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
         verb: GET
       - id: component-detail-restart
         apiVersion: widgets.templates.krateo.io/v1beta1
