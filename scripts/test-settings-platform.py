@@ -573,7 +573,7 @@ def check_a_row_holds_its_content_not_columns():
     carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
     f = []
     rows_ = [d for d in CHART.docs if d['kind'] == 'Row' and d['metadata']['name'].startswith('settings-theme')]
-    expect(f, 'the layout row and the five section rows', len(rows_), 6)
+    expect(f, 'the layout row, the sidebar-and-menu row and the five section rows', len(rows_), 7)
     for d in rows_:
         refs = {r['id']: r for r in d['spec']['resourcesRefs']['items']}
         items = d['spec']['widgetData']['items']
@@ -583,21 +583,32 @@ def check_a_row_holds_its_content_not_columns():
             if 'size' not in it:
                 f.append(f'{name}: {it["resourceRefId"]} has no size (it would share the row equally)')
     layout = CHART.get('Row', 'settings-theme-layout')['spec']['widgetData']['items']
-    expect(f, 'Appearance beside the preview from 992 px, each full width below, then the rest across the whole card',
+    expect(f, 'Appearance and Colours beside the preview from 992 px, each full width below, then the rest across the whole card',
            [(i['resourceRefId'], i['size'], i.get('lg')) for i in layout],
-           [('settings-theme-section-appearance', 24, 14), ('settings-theme-preview-col', 24, 10), ('settings-theme-rest', 24, None)])
+           [('settings-theme-left', 24, 14), ('settings-theme-preview-col', 24, 10), ('settings-theme-rest', 24, None)])
     expect(f, 'the first two fill a row', sum(i['lg'] for i in layout if 'lg' in i), 24)
     expect(f, 'the row aligns its items to the top, so the preview does not stretch', CHART.get('Row', 'settings-theme-layout')['spec']['widgetData'].get('alignment'), 'top')
     rest = CHART.get('Flex', 'settings-theme-rest')['spec']['widgetData']['items']
-    expect(f, 'the other four sections lie under both, full width', [i['resourceRefId'] for i in rest],
-           ['settings-theme-section-colours', 'settings-theme-section-sidebar', 'settings-theme-section-menu', 'settings-theme-section-logo'])
+    expect(f, 'the left column holds Appearance, then Colours', [i['resourceRefId'] for i in CHART.get('Flex', 'settings-theme-left')['spec']['widgetData']['items']],
+           ['settings-theme-section-appearance', 'settings-theme-section-colours'])
+    expect(f, 'Sidebar and Menu share one row, under both; then Logo, full width', [i['resourceRefId'] for i in rest],
+           ['settings-theme-sidebar-menu', 'settings-theme-section-logo'])
+    sm = CHART.get('Row', 'settings-theme-sidebar-menu')['spec']['widgetData']['items']
+    expect(f, 'Sidebar (2 fields) and Menu (4) fill the row from lg: 8 and 16 of 24', [(i['resourceRefId'], i['size'], i.get('lg')) for i in sm],
+           [('settings-theme-section-sidebar', 24, 8), ('settings-theme-section-menu', 24, 16)])
+    LG = {'colours': 4, 'sidebar': 12}
+    COLOUR_LG = {'settings-theme-colour-primary': 4, 'settings-theme-colour-card': 6, 'settings-theme-colour-page': 6, 'settings-theme-colour-border': 4, 'settings-theme-colour-text': 4}
     for d in rows_:
         if d['metadata']['name'].startswith('settings-theme-section-'):
             for it in d['spec']['widgetData']['items']:
                 if it['md'] not in (12, 24) or it['size'] != 24:
                     f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
-                if not d['metadata']['name'].startswith('settings-theme-section-appearance') and it.get('lg') != (12 if it['md'] == 24 else 6):
-                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not four up (colours) or two up (wide) from lg, in the full-width sections')
+                sec = d['metadata']['name'][len('settings-theme-section-'):-len('-fields')]
+                want = 12 if it['md'] == 24 else LG.get(sec, 6)
+                if sec == 'colours':
+                    want = COLOUR_LG[it['resourceRefId']]
+                if sec != 'appearance' and it.get('lg') != want:
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not {want} of 24 from lg (colours 4/6/6/4/4, sidebar two up, menu four up)')
     # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
     for d in rows_:
         for it in d['spec']['widgetData']['items']:
