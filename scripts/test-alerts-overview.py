@@ -47,7 +47,7 @@ _spec = importlib.util.spec_from_file_location('counts', os.path.join(HERE, 'cha
 counts = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(counts)
 
-NOW = datetime.datetime.now(datetime.timezone.utc)
+NOW = tbi.one_clock('ALERTS_OVERVIEW_NOW')   # ONE clock for the fixtures, the expectations and the filter's jq `now` (tbi.one_clock; the variable pins it)
 KX = ['projects', 'status', 'range', 'view', 'q']
 
 

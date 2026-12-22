@@ -78,7 +78,8 @@ _spec.loader.exec_module(counts)
 CHART = os.path.join(HERE, '..', 'helm', 'incidents-page')
 TAIL = ' Tell me which to work on first, whether any share a cause, and the next step for each — grounded in the evidence on this page.'
 KX = ['projects', 'status', 'range', 'view', 'q']
-NOW = datetime.datetime.now(datetime.timezone.utc)
+# ONE clock for the fixtures, the expectations and the filter's jq `now` (tbi.one_clock): INCIDENTS_LIST_NOW (or TEST_NOW) pins it to test a boundary.
+NOW = tbi.one_clock('INCIDENTS_LIST_NOW')
 
 
 def ago(hours):

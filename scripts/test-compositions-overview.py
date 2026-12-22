@@ -54,7 +54,7 @@ _spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-b
 tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
 
-NOW = datetime.datetime.now(datetime.timezone.utc)
+NOW = tbi.one_clock('COMPOSITIONS_OVERVIEW_NOW')   # ONE clock for the fixtures, the expectations and the filter's jq `now` (tbi.one_clock; the variable pins it)
 KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
 
 
