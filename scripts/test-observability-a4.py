@@ -203,6 +203,8 @@ def check_page(c, on):
     rng = c.get('Segmented', 'obs-range')['spec']
     expect(f, 'the range is a Segmented on ?range=', (rng['widgetData']['queryParam'], rng['widgetData']['defaultValue']), ('range', '24h'))
     expect(f, 'the range offers 1h, 6h, 24h, 7d', [o['value'] for o in rng['widgetData']['options']], ['1h', '6h', '24h', '7d'])
+    expect(f, 'the range is disabled, with its reason, on Components alone: nothing there is read over a window',
+           (rng['widgetData']['disabledOnTabs'], rng['widgetData']['disabledOnTabsReasonKey']), (['components'], 'app.observability.range.not-components'))
     expect(f, 'the range is keyed on the search, the view, the state and the scope',
            [k in rng['keyExtras'] for k in ('q', 'view', 'status', 'projects')], [True] * 4)
     return f
