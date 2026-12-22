@@ -12,7 +12,7 @@ RBAC only) that asks what the read asks, and the page words four cases:
   not known    no answer (the stage failed), a mix of answers, or a yes with a read that failed another way: one sentence true either way.
 
 This renders each chart, runs the RESTAction's real final filter over planted dictionaries for the four cases, then the widgets that word them (the paragraph or
-the Result, and the page root's item list). CONTROLS: the composition's refused case run through origin/main's chart (OLD_REF) says gone, the reported bug, so the
+the Result, and the page root's item list). CONTROLS: the composition's refused case run through 1.8.313's chart (OLD_REF) says gone, the reported bug, so the
 case is sensitive; a planted stage whose answer is read as "no" when it is missing is caught (not known must not become refused). Service desk's request page is
 unchanged: it reads as the caller and words 403 and 404 from the response itself (checked here: its two sentences exist). Uses git, helm and jq. Exit code = failures."""
 if __name__ == '__main__':
@@ -27,7 +27,7 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-OLD_REF = os.environ.get('OLD_REF', 'origin/main')
+OLD_REF = os.environ.get('OLD_REF', '1.8.313')
 NS = 'krateo-system'
 fails = []
 

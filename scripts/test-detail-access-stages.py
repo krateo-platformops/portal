@@ -2,7 +2,7 @@
 """agent-detail, cluster-detail and alert-detail ask the caller's own RBAC with `access` stages instead of POSTing a SelfSubjectAccessReview.
 
 A RESTAction with a POST stage is never stored or pushed by snowplow, so the 68 widgets that read these three were refreshed on every request and
-never in place. The three are now bare `access` stages (snowplow 1.12.92). This runs the OLD chart (origin/main, or OLD_REF) and the NEW chart side by side
+never in place. The three are now bare `access` stages (snowplow 1.12.92). This runs the OLD chart (1.8.313, the last release before the change, or OLD_REF) and the NEW chart side by side
 over the permission flags each page derives, for a caller who may (yes), may not (no), and for a stage with no answer (the old "could not be evaluated"):
 
     agent-detail   .can {edit, delete, duplicate}     cluster-detail  .may {edit, retire}      alert-detail  canUpdate, canDelete
@@ -25,7 +25,7 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-OLD_REF = os.environ.get('OLD_REF', 'origin/main')
+OLD_REF = os.environ.get('OLD_REF', '1.8.313')
 NS = 'krateo-system'
 # chart, RESTAction, the stages, the group/resource each asks, the projection of the permission flags
 PAGES = [
