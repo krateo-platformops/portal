@@ -415,13 +415,18 @@ def main():
                 floor = max((oasgen_floor(d) for _, d in provs if oasgen_floor(d)), key=lambda v: tuple(map(int, v.split('.'))), default=None)
                 if floor is None:
                     raise SystemExit('a provider chart declares no krateo.io/requires-oasgen-provider floor: ' + ', '.join(c for c, _ in provs))
-                cluster.install_oasgen(floor)
                 docs, pairs = [], set()
                 for comp, d in provs:
                     got, p = generating_defs(comp, d, objs)
                     docs += got
                     pairs |= p
-                cluster.set_generated(docs, pairs)
+                if docs:
+                    cluster.install_oasgen(floor)
+                    cluster.set_generated(docs, pairs)
+                else:
+                    # A page can need a provider only for what its widgets read and write; then it renders no object of those kinds.
+                    print(f'  {", ".join(members)}: renders no object of a kind {", ".join(c for c, _ in provs)} generates: nothing to generate', flush=True)
+                    cluster.drop_generated()
             else:
                 cluster.drop_generated()
             jobs = [(c, o) for c in members for o in rendered[c]]
