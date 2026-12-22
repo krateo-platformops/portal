@@ -14,7 +14,7 @@ when its endpointRef names clickhouse-endpoint, or when it speaks to ClickHouse 
 clickhouse-portal-endpoint. No chart ships a Secret named clickhouse-endpoint either (the portal's
 own copy was removed once nothing read it; a second copy would be a login nobody reads). A render with no ClickHouse stage at all fails too: a run that checked
 nothing is not a clean run. A chart with a ClickHouse stage in any state must also declare, in Chart.yaml annotations,
-`krateo.io/requires-krateo-observability: ">= 0.1.57"`, the release where clickhouse-portal-endpoint exists: installer
+`krateo.io/requires-krateo-observability: ">= 0.1.57"` (or a higher floor), the release where clickhouse-portal-endpoint exists: installer
 refuses a pin below it, so a portal can't land where the Secret is missing and every ClickHouse widget goes blank.
 The component name is krateo-observability (installer-confirmed), not observability or krateo-observability-crds.
 A control runs first on planted steps.
@@ -24,6 +24,7 @@ if __name__ == '__main__':
     _args.check()
 import importlib.util
 import os
+import re
 import sys
 import urllib.parse
 
@@ -68,7 +69,13 @@ def findings_in(text, chart):
 
 
 FLOOR_KEY = 'krateo.io/requires-krateo-observability'
-FLOOR = '>= 0.1.57'
+FLOOR = '>= 0.1.57'          # the minimum: a chart may declare a HIGHER floor (observability-page: 0.1.78, the rollup tables' grant)
+
+
+def floor_ok(got):
+    """`>= X.Y.Z` with X.Y.Z at or above the minimum; any other spelling (a range, an `<`, a bare version) is not a floor."""
+    m = re.fullmatch(r'>= (\d+)\.(\d+)\.(\d+)', got or '')
+    return bool(m) and tuple(map(int, m.groups())) >= (0, 1, 57)
 
 
 def floor_finding(chart, chart_dir, has_clickhouse):
@@ -79,8 +86,8 @@ def floor_finding(chart, chart_dir, has_clickhouse):
     except OSError as e:
         return [f'{chart}: cannot read Chart.yaml: {e}']
     got = ((meta or {}).get('annotations') or {}).get(FLOOR_KEY)
-    if got != FLOOR:
-        return [f'{chart}: has a ClickHouse stage but Chart.yaml annotation {FLOOR_KEY} is {got!r}, want {FLOOR!r}']
+    if not floor_ok(got):
+        return [f'{chart}: has a ClickHouse stage but Chart.yaml annotation {FLOOR_KEY} is {got!r}, want {FLOOR!r} or higher']
     return []
 
 
@@ -108,6 +115,9 @@ def control():
             ('a ClickHouse chart with the floor', {FLOOR_KEY: FLOOR}, True, 0),
             ('a ClickHouse chart with no floor', {}, True, 1),
             ('a ClickHouse chart with a lower floor', {FLOOR_KEY: '>= 0.1.56'}, True, 1),
+            ('a ClickHouse chart with a higher floor', {FLOOR_KEY: '>= 0.1.78'}, True, 0),
+            ('a ClickHouse chart with a higher floor that compares as text, not as numbers (0.1.100 vs 0.1.57)', {FLOOR_KEY: '>= 0.1.100'}, True, 0),
+            ('a ClickHouse chart with a floor that is not a floor (an upper bound)', {FLOOR_KEY: '< 0.2.0'}, True, 1),
             ('a ClickHouse chart with the wrong component name', {'krateo.io/requires-observability': FLOOR}, True, 1),
             ('a chart with no ClickHouse stage and no floor', {}, False, 0),
         ]:
