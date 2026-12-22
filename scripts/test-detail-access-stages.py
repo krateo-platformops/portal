@@ -53,6 +53,8 @@ def render(chart_dir):
 
 def old_chart(chart):
     tmp = tempfile.mkdtemp()
+    if subprocess.run(['git', '-C', ROOT, 'cat-file', '-e', f'{OLD_REF}^{{commit}}'], capture_output=True).returncode != 0:  # a shallow checkout has no tags
+        subprocess.run(['git', '-C', ROOT, 'fetch', '--quiet', '--depth=1', 'origin', f'refs/tags/{OLD_REF}:refs/tags/{OLD_REF}'], check=True)
     tar = subprocess.run(['git', '-C', ROOT, 'archive', OLD_REF, f'helm/{chart}'], capture_output=True, check=True).stdout
     subprocess.run(['tar', '-x', '-C', tmp], input=tar, check=True)
     return os.path.join(tmp, 'helm', chart)
