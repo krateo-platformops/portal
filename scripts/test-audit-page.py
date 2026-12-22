@@ -83,7 +83,7 @@ TRACE_NS = 'krateo-observability'
 SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
-REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
+REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recRawAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
               'recDenial', 'recStatus', 'recTraceKept', 'recTraceId']
 
 
@@ -496,7 +496,7 @@ def sql_of(path):
 # The SQL this page sends, written out independently of the chart's defines.
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit')")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 def oref(attr, legacy):
     """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
@@ -512,7 +512,7 @@ KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Ti
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
-          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')) OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
           "LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))")
 ROWS_SQL = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
@@ -548,7 +548,9 @@ def facets_sql(window='24 HOUR', access=''):
 # THE SEARCH: what a record shows, each field searched case-insensitively for the bound parameter. The
 # action is searched as the page names it, too (POST is "Create").
 SEARCHED = ["LogAttributes['user.name']",
-            "CASE WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') AND LogAttributes['krateo.action'] != '' "
+            "CASE WHEN ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] LIKE 'authn.login.%' THEN 'Sign-in' "
+            "WHEN ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] = 'authn.stepup.oidc' THEN 'Step-up' "
+            "WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit') AND LogAttributes['krateo.action'] != '' "
             "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
@@ -887,6 +889,87 @@ AR_ROWS = [
     access_review(29 * 60 * 1000, 'revoke.binding', 'DELETE', 'success', resource='clusterrolebindings', name='leaver-admin'),
     access_review(28 * 60 * 1000, 'revoke.binding', '', 'denied', ns='team-a', resource='rolebindings', name='leaver-view'),
 ]
+
+
+# authn's records (internal/auditlog, audit library v0.20.0 which writes `outcome` and `krateo.audit.outcome` both): a sign-in is
+# `authn.login.<strategy>`, the step-up `authn.stepup.oidc`, a delegation `authn.delegate`. The object is the credential Secret in
+# the platform's namespace; a refusal has no HTTP status, and one refused before any Secret is known names no namespace.
+AUTHN = 'github.com/krateo-platformops/authn/audit'
+
+
+def authn_rec(ago_ms, action, outcome, user='j.doe', ns='krateo-system', denial='', code=0):
+    extra = {'krateo.audit.outcome': outcome, 'k8s.resource.name': f'{user}-clientconfig' if ns else ''}
+    if denial:
+        extra['krateo.audit.denial_reason'] = denial
+    return rec(ago_ms, ns, user, 'POST' if outcome == 'success' else '', 'secrets' if ns else '', f'{user}-clientconfig' if ns else '', outcome, code,
+               kind='Secret' if ns else '', action=action, scope=AUTHN, extra=extra)
+
+
+AUTHN_ROWS = [
+    authn_rec(30 * 60 * 1000, 'authn.login.oidc', 'success', code=201),
+    authn_rec(29 * 60 * 1000, 'authn.login.basic', 'denied', user='k.lee', denial='name_reserved'),
+    authn_rec(28 * 60 * 1000, 'authn.stepup.oidc', 'success', code=200),
+    authn_rec(27 * 60 * 1000, 'authn.stepup.oidc', 'denied', denial='stale_authentication'),
+    authn_rec(26 * 60 * 1000, 'authn.delegate', 'success', code=201),
+    authn_rec(25 * 60 * 1000, 'authn.login.ldap', 'denied', user='', ns='', denial='name_missing'),
+]
+
+
+def check_authn_scope(c):
+    """authn's sign-ins are in the population and read as what they are: Sign-in and Step-up, with the raw name in the search and
+    the drawer; a refusal reads as a sentence, a reason the page does not know yet too; a record refused before any Secret is known
+    (no namespace) is expected, not unread; and only a cluster-wide reader sees any of it: the Secret is in the platform's
+    namespace, so a tenant gets no sign-in record."""
+    p = []
+    ch = FakeClickHouse(rows=AUDIT + AUTHN_ROWS)
+    _, out, _ = records(c, {}, ADMIN, ch)
+    got = [r for r in out['rows'] if r['scope'] == AUTHN]
+    expect(p, 'admin sees the six authn records', len(got), 6)
+    # name_missing is a request with no username: it names no Secret (no namespace, which authn may omit) and has no user.name either,
+    # which the page counts as a record it cannot fully read, as it does on any scope but rest-dynamic-controller's.
+    expect(p, 'five conform; the one with no username does not', sorted(r['conforming'] for r in got), [False] + [True] * 5)
+    base = records(c, {}, ADMIN)[1]['counts']['unread']
+    expect(p, 'only that one adds to the unread count (its namespace is not what makes it)', out['counts']['unread'], base + 1)
+    rows = table(c, out, {}, 'audit-records (authn)')
+    seen = [(cells(r)['rawAction']['stringValue'], cells(r)['action']['stringValue']) for r in rows if cells(r)['rawAction']['stringValue'].startswith('authn.')]
+    expect(p, 'Action: Sign-in and Step-up, the delegation as written',
+           sorted(seen), sorted([('authn.login.oidc', 'Sign-in'), ('authn.login.basic', 'Sign-in'), ('authn.login.ldap', 'Sign-in'),
+                                 ('authn.stepup.oidc', 'Step-up'), ('authn.stepup.oidc', 'Step-up'), ('authn.delegate', 'authn.delegate')]))
+    expect(p, 'a refused sign-in is a denied outcome', sorted({r['outcome'] for r in got}), ['denied', 'success'])
+    # The search finds the word on screen and the raw name.
+    sch = FakeClickHouse(rows=AUDIT + AUTHN_ROWS)
+    for q, n in (('authn.login.oidc', 1), ('authn.login', 3), ('sign-in', 3), ('SIGN-IN', 3), ('step-up', 2), ('authn.stepup', 2), ('authn.delegate', 1)):
+        _, o, _ = records_all(c, {'q': q}, ADMIN, sch)
+        expect(p, f'?q={q}: authn rows by what they show or what was written', sum(r['scope'] == AUTHN for r in o['rows']), n)
+    # The drawer names the word and the raw action; an ordinary row shows no raw name.
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'j.doe', 'recAction': 'Sign-in', 'recRawAction': 'authn.login.oidc', 'recResource': 'secrets',
+           'recNamespace': 'krateo-system', 'recOutcome': 'success', 'recCode': '201'}
+    facts = {f['label']: f['value'] for f in drawer(c, row, ADMIN)['facts']}
+    expect(p, 'the drawer: the word and the raw name', facts['Action'], 'Sign-in (authn.login.oidc)')
+    facts = {f['label']: f['value'] for f in drawer(c, dict(row, recAction='Delete', recRawAction='call'), ADMIN)['facts']}
+    expect(p, 'the drawer: an ordinary action stays as it was', facts['Action'], 'Delete')
+    # Refusals: a reason the drawer knows is keyed; one it does not know is still a sentence, never empty.
+    r = drawer(c, dict(row, recOutcome='denied', recCode='', recDenial='stale_authentication'), ADMIN)['reason']
+    expect(p, 'a known authn refusal is keyed', (r['key'], r['text']), ('app.audit.drawer.reason-denial-stale-authentication', 'The sign-in is too old for this action.'))
+    r = drawer(c, dict(row, recOutcome='denied', recCode='', recDenial='some_future_reason'), ADMIN)['reason']
+    expect(p, 'a refusal the page does not know yet is still a reason (the plain failure sentence on screen, its word in Copy record)', (r['code'], r['key'], r['text']),
+           ('some_future_reason', 'app.audit.drawer.reason-status-failed', 'The request was refused: some future reason.'))
+    expect(p, 'it rides in Copy record', 'Reason: The request was refused: some future reason.' in
+           drawer(c, dict(row, recOutcome='denied', recCode='', recDenial='some_future_reason'), ADMIN)['copyText'], True)
+    expect(p, 'a denial value that is no word shows no reason', drawer(c, dict(row, recDenial='<b>x</b>'), ADMIN)['reason']['code'], '')
+    # Who sees it: the Secret is in the platform's namespace, so a tenant gets no sign-in record, whatever namespaces they read.
+    team_b_only = Caller('b.only', [('list', 'audit.krateo.io', 'auditrecords', 'team-b')])
+    for who in (TEAM_A, TEAM_AB, team_b_only):
+        _, o, _ = records(c, {}, who, FakeClickHouse(rows=AUDIT + AUTHN_ROWS))
+        expect(p, f'{who.name}: no sign-in record', [r for r in o['rows'] if r['scope'] == AUTHN], [])
+        _, o, _ = records_all(c, {'q': 'sign-in'}, who, FakeClickHouse(rows=AUDIT + AUTHN_ROWS))
+        expect(p, f'{who.name}: and none by search', [r for r in o['rows'] if r['scope'] == AUTHN], [])
+    # CONTROL: the chart before this change leaves every authn record out, which is what the fixture would show if it were broken.
+    old = os.environ.get('AUDIT_OLD_CHART')
+    if old:
+        _, o, _ = records(render(chart=old), {}, ADMIN, FakeClickHouse(rows=AUDIT + AUTHN_ROWS))
+        expect(p, 'control: the old chart shows no authn record', [r for r in o['rows'] if r['scope'] == AUTHN], [])
+    return p
 
 
 def check_access_review_scope(c):
@@ -2180,6 +2263,8 @@ def main():
         ('only the two audit scopes, no previews, bounded windows', lambda: check_population_and_previews(c)),
         ('identity-lifecycle: offboarding rows for cluster-wide readers only, not unread, readable',
          lambda: check_identity_lifecycle_scope(c)),
+        ('authn: sign-ins and step-ups read as words, a refusal is a sentence, tenants see none',
+         lambda: check_authn_scope(c)),
         ('access-review: revocations, a cluster-scoped one has no namespace by design, readable',
          lambda: check_access_review_scope(c)),
         ('rest-dynamic-controller: both scope spellings are read, and exempt from the user.name rule',

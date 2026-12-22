@@ -47,7 +47,7 @@ spec:
     | ((.tracePage == true) and $kept and ($tid | okTraceId)) as $open
     | ([ { label: "Time (UTC)", labelKey: "app.audit.table.column-time", value: $time },
                  { label: "User", labelKey: "app.audit.table.column-user", value: s("recUser") },
-                 ({ label: "Action", labelKey: "app.audit.table.column-action", value: s("recAction") } + (({"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete"}[s("recAction")]) as $ak | if $ak == null then {} else { valueKey: $ak } end)),
+                 ({ label: "Action", labelKey: "app.audit.table.column-action", value: (s("recAction") + (if s("recRawAction") != "" and s("recRawAction") != s("recAction") and (["Sign-in", "Step-up"] | index(s("recAction"))) != null then " (" + s("recRawAction") + ")" else "" end)) } + (({"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete"}[s("recAction")]) as $ak | if $ak == null then {} else { valueKey: $ak } end)),
                  ({ label: "Resource", labelKey: "app.audit.table.column-resource", value: s("recResource") } + (if s("recResourceServer") == "" then {} elif s("recResourceBase") == "" then { valueKey: "app.audit.table.on-server", valueParams: { server: s("recResourceServer") } } else { valueKey: "app.audit.table.resource-on-server", valueParams: { resource: s("recResourceBase"), server: s("recResourceServer") } } end)),
                  (if s("recGroup") != "" then { label: "API group", labelKey: "app.audit.drawer.field-group", value: s("recGroup") } else empty end),
                  ({ label: "Name", labelKey: "app.audit.table.column-name", value: (s("recName") + (if s("recMemberGroup") != "" then ", group " + s("recMemberGroup") else "" end)) } + (if s("recMemberGroup") != "" then { valueKey: "app.audit.table.name-in-group", valueParams: { name: s("recName"), group: s("recMemberGroup") } } else {} end)),
@@ -57,6 +57,7 @@ spec:
     | ({ action: $act, resource: (s("recResource") | split(" · ")[0]), namespace: s("recNamespace") }) as $rp
     | (denials[s("recDenial")] as $d
        | if $d != null then { code: s("recDenial"), key: $d[0], text: $d[1], params: {} }
+         elif (s("recDenial") | test("^[a-z][a-z0-9_]{0,63}$")) then { code: s("recDenial"), key: "app.audit.drawer.reason-status-failed", text: ("The request was refused: " + (s("recDenial") | gsub("_"; " ")) + "."), params: {} }
          elif s("recStatus") == "" then null
          else (if s("recStatus") == "Forbidden" and s("recNamespace") == "" then "ForbiddenCluster" else s("recStatus") end) as $n
               | ((if statuses[$n] != null and (s("recCode") == "" or (statusCodes[s("recStatus")] // "") == s("recCode")) then $n else "Other" end)) as $sc | (statuses[$sc]) as $st
