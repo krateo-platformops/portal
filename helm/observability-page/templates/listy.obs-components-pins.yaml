@@ -18,7 +18,7 @@ spec:
     itemTemplate:
       primaryText: '{title}'
       navigateTo: '/observability/components/{name}'
-      ellipsis: true
+      ellipsis: false
       secondaryText: '{pin}'
       subSecondaryText: '{custom}'
       subSecondaryTextKeyField: customKey
