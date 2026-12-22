@@ -74,6 +74,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "tenancy.platformStage" . | nindent 2 }}
   - name: crds
     path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
     verb: GET
@@ -128,6 +129,7 @@ spec:
   {{/* Literal block: the filter carries # comments. FORMAT JSON quotes 64-bit integers on some
        servers, hence tonumber. Times are UTC. */}}
   filter: |
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
@@ -197,7 +199,7 @@ spec:
     | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCause) as $cause
     | ($readError != "") as $listError
     | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
-        | select(($projects | length) == 0 or ((.ns // "") as $n | $projects | index($n)) != null) ] as $live
+        | select(($projects | length) == 0 or inProjects($projects; (.ns // ""))) ] as $live
     | ($listError and ($live | length) == 0) as $failed
     | def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end) + (if (.captionKey // null) != null then { detailKey: .captionKey, detailParams: (.captionParams // {}) } else {} end);
     { failed: "NotReady", degraded: "Degraded", drift: "Drift", paused: "Paused",

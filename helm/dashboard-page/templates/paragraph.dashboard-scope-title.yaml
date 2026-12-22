@@ -1,0 +1,16 @@
+{{/* The heading of the scope lines: "What you can do here". */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-scope-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: What you can do here
+    textKey: app.dashboard.first-visit.scope-title
+    strong: true
+  resourcesRefs:
+    items: []

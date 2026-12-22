@@ -1,0 +1,39 @@
+{{/* THE HEALTH OF THE FIRST COMPOSITION THAT IS BEING CREATED: which workload is short of its replicas ("deployment/web: 0 of 2 replicas available"), read only by
+     the card's line for it (flex.dashboard-fc-lagging) and so only while that card says "being created". It is its own RESTAction on purpose: dashboard-guide is read by
+     everybody on every visit to the landing page, and these steps and the shared helpers they need more than doubled its filter. The pick is the guide's own (the newest
+     composition, none Ready); the steps after it call nothing when there is none, so for a returning person this ends after the pick. */}}
+{{- $newest := `(((.allCompositions // []) | if type == "array" then . else [] end) | sort_by(.ts // "") | last // {})` }}
+{{- $anyReady := `([ ((.allCompositions // []) | if type == "array" then . else [] end)[] | select(any((.conditions // [])[]?; .type == "Ready" and .status == "True")) ] | length > 0)` }}
+{{- $focusRoot := printf `%s as $c | (%s) as $ready | ((.focusKinds // []) | map(select(.version == (($c.av // "") | split("/")[1]) and .kind == $c.kind)) | first // null) as $k | if $c.name == null or $k == null or $ready then null else {plural: $k.plural, version: $k.version, name: $c.name, namespace: $c.ns} end` $newest $anyReady }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-first-composition-health
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "dashboard.compositionStages" . | nindent 4 }}
+    {{/* THE RESOURCES OF THE ONE COMPOSITION THAT IS ON ITS WAY (the newest, while none is Ready). The three
+         steps and the classification are the compositions page's own (portal.compositionResourcesSteps / portal.compositionResourcesFilter, _composition-resources.tpl, copied
+         here under COPIED FROM): the focus is a stage result, so it comes in through `focusRoot` and `found` GETs that one object BY NAME as the caller (its RBAC is the
+         apiserver's, never the list's). `focusKinds` is the CompositionDefinition list again with each kind's Kind, to find the plural of the focus's kind; with no
+         composition, or no readable kind, nothing is called. */}}
+    - name: focusKinds
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[.focusKinds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1]), kind: (.status.kind // \"\")}] | unique"
+      continueOnError: true
+      errorKey: focusKindsError
+    {{- include "portal.compositionResourcesSteps" (dict "ctx" . "after" "focusKinds" "nameRoot" (printf "(%s | .name)" $newest) "nsRoot" (printf "(%s | .ns)" $newest) "nameExtra" "\"\"" "nsExtra" "\"\"" "focusRoot" $focusRoot) | nindent 4 }}
+  filter: |
+    {{- include "portal.readyReasonDefs" . | nindent 4 }}
+    {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.compositionResourcesFilter" (dict "ctx" . "nameRoot" (printf "(%s | .name)" $newest) "nsRoot" (printf "(%s | .ns)" $newest) "focusRoot" $focusRoot) | nindent 4 }}
+    | { lagging: (.rollout.lagging // null), resources: (.rollout.resources // null) }

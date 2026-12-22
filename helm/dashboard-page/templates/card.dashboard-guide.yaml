@@ -1,44 +1,13 @@
 {{/* "GET STARTED", the person's onboarding guide: the section `guide` of the person's layout (_layout.tpl), placed by the page root under
      the trial banner. The card shows while the guide could be built and the caller is not a platform admin (approved frame 6c:
-     `isAdmin`, from dashboard-guide's shared admin access stage); otherwise this Flex holds nothing and draws nothing.
-
+     `isAdmin`, from dashboard-guide's shared admin access stage); otherwise it is `hidden` (frontend 1.8.2xx: nothing drawn, nothing asked for). A Flex used to
+     decide that and hold the card, a round of the page for a decision the card's own answer already has.
      ONE GUIDE PER PERSON. When the platform team configures acmp's `cmp-onboarding-guide` and it has something to check, ITS steps
      are the guide (source `acmp`). Otherwise the DEFAULT FOUR (source `default`, portal.guideSteps, P3) are: a person with no such
      ConfigMap used to get no guide at all. The default four need the compositions the caller may see; where that read failed they
      draw nothing rather than say "no composition yet" over a failed read.
-
      IT STAYS until the person presses "Hide this guide" (button.dashboard-guide-hide.yaml writes the `guide` section of their layout).
      identityContext: [username], as the steps: dashboard-guide reads the caller's own guide. */}}
-kind: Flex
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: dashboard-guide
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [projects, source, state, view]
-  identityContext: [username]
-  apiRef:
-    name: dashboard-guide
-    namespace: {{ $.Values.namespace }}
-  widgetData:
-    allowedResources:
-    - cards
-    vertical: true
-    items: []
-  widgetDataTemplate:
-  - forPath: items
-    expression: '${ if (.isAdmin // false) then [] elif .source == "acmp" then (if ((.counts.checkable // 0) > 0) then [ { resourceRefId: "dashboard-guide-card" } ] else [] end) elif (.compositionsFailed // false) then [] else [ { resourceRefId: "dashboard-guide-card" } ] end }'
-  resourcesRefs:
-    items:
-    - id: dashboard-guide-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-guide-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
----
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -66,6 +35,8 @@ spec:
     items:
     - resourceRefId: dashboard-guide-steps
   widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ if (.isAdmin // false) then true elif .source == "acmp" then ((.counts.checkable // 0) == 0) else (.compositionsFailed // false) end }'
   - forPath: extraKey
     expression: '${ if .source == "acmp" then "app.dashboard.guide.progress-steps" else "app.dashboard.guide.progress" end }'
   - forPath: extraParams

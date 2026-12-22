@@ -9,14 +9,16 @@
      list uses, shared with the inbox's stage cache), so a person who is not an admin never has another tenant's
      compositions in hand at all.
 
-     WHAT A TENANT IS. A namespace labelled `krateo.io/tenant` belongs to a tenant; its name is the namespace's
+     WHAT A TENANT IS. A namespace labelled `krateo.io/tenant` (the chart value `tenancy.label`: a label key, or `key=value`; helper
+     tenancy.label) belongs to a tenant; its name is the namespace's
      `krateo.io/tenant-user` label (acmp's onboarding policy writes it), or the namespace's own name where that
      is missing. Namespaces with the same name label are ONE tenant. Unlabelled namespaces are not tenants and are
      not rows; the Health card above still counts their compositions.
 
-     COUNTS use the Health card's mapping, from the same state every page reads (portal.compositionStateDefs):
-     OK = healthy; Warning = pending, drift, degraded; Critical = failed; Unknown = unknown; paused
-     apart, never a health state. scripts/test-dashboard-tenants.py holds the two to the same totals.
+     COUNTS use the Health card's words, from the same state every page reads (portal.compositionStateDefs):
+     Ready = healthy; Not ready = failed; Drifting = drift; Paused = paused; and, only while a tenant has some,
+     Creating = pending, Degraded = degraded, Unknown = unknown. Every composition is in exactly one count, so a
+     tenant's counts add up to its compositions. scripts/test-dashboard-tenants.py holds the two cards to the same states.
 
      QUOTA is the tightest ResourceQuota per resource in each of the tenant's namespaces (as the Capacity card
      reads it), SUMMED over the namespaces: used and limit, as numbers, with their `reading` ("7.5 / 8": no words, the
@@ -24,7 +26,7 @@
      ANY one is at it, so a full namespace is not hidden by a roomy one. `state` is none (no quota on a resource in any
      namespace), zero (a quota, nothing used), used, or unreadable (a failed quota read, said on the cell; the rows stay).
 
-     ORDER AND CAP: Critical (most first), then Warning, then name; the first 10 are rows and the rest are `more`, with
+     ORDER AND CAP: Not ready (most first), then Drifting, then Degraded, then name; the first 10 are rows and the rest are `more`, with
      `moreRoute` the dashboard scoped to the namespaces of those tenants (?projects=, comma-joined).
      SELECTED: a row is `selected` when ?projects= (the picker's value, which reaches this RESTAction as `.projects`) is exactly
      the tenant's namespaces; the Table marks that row (rowSelectedKey).
@@ -57,7 +59,7 @@ spec:
         group: composition.krateo.io
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.name
-      filter: '[.namespaces.items[]? | select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")}]'
+      filter: '[.namespaces.items[]? | select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")}]'
       continueOnError: true
       errorKey: namespacesError
     {{/* Every ResourceQuota the caller may read, one cluster-wide list narrowed per item to the caller, as for
@@ -82,8 +84,8 @@ spec:
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "dashboard.readDefs" . | nindent 4 }}
-    # The Health card's four states from a composition's state; paused is none of them.
-    def bucket: {healthy: "ok", pending: "warning", drift: "warning", degraded: "warning", failed: "critical", unknown: "unknown", paused: "paused"}[.] // "unknown";
+    # The Health card's states from a composition's state, one count each.
+    def bucket: {healthy: "ready", failed: "notReady", drift: "drifting", paused: "paused", pending: "creating", degraded: "degraded", unknown: "unknown"}[.] // "unknown";
     def cap: 10;
     # A resource's cell, from the tenant's per-namespace figures: [{hard, used}] (one per namespace that has a quota on it).
     # `state` is what the cell is: unreadable (the read failed), none (no quota on it anywhere), zero (a quota, nothing used)
@@ -133,17 +135,17 @@ spec:
                    { name: $name, namespaces: $nss,
                      route: ("/dashboard?projects=" + ($nss | join(",") | @uri)),
                      selected: (($picked | length) > 0 and $picked == ($nss | sort)),
-                     ok: n("ok"), warning: n("warning"), critical: n("critical"), unknown: n("unknown"), paused: n("paused"),
+                     ready: n("ready"), notReady: n("notReady"), drifting: n("drifting"), creating: n("creating"), degraded: n("degraded"), unknown: n("unknown"), paused: n("paused"),
                      cpu: cell("cores"; [ $nss[] as $ns | perNs($ns; ["requests.cpu", "cpu"]) ]; $qFailed),
                      memory: cell("bytes"; [ $nss[] as $ns | perNs($ns; ["requests.memory", "memory"]) ]; $qFailed) } ]
-               | sort_by(-.critical, -.warning, .name)) as $all
+               | sort_by(-.notReady, -.drifting, -.degraded, .name)) as $all
             | { admin: true, show: true,
                 state: (if ($all | length) == 0 then "empty" else "rows" end),
                 error: "",
                 total: ($all | length),
                 more: ((($all | length) - cap) | if . > 0 then . else 0 end),
                 moreRoute: (if ($all | length) > cap then ("/dashboard?projects=" + ([ $all[cap:][].namespaces[] ] | unique | join(",") | @uri)) else "" end),
-                summary: ((($all | length) | tostring) + (if ($all | length) == 1 then " tenant" else " tenants" end) + " · quota now, not over time"),
+                summary: ((($all | length) | tostring) + (if ($all | length) == 1 then " {{ include "portal.tenancyText" (list $ "tenant" "organization") }}" else " {{ include "portal.tenancyText" (list $ "tenants" "organizations") }}" end) + " · quota now, not over time"),
                 rows: $all[0:cap] }
           end
       end

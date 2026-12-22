@@ -1,0 +1,35 @@
+{{/* THE GUIDE OF THE FIRST VISIT, decided in the same place as the blueprints, so the page cannot contradict itself: blueprints to pick from and the guide not hidden
+     (`guideHidden`, the caller's own layout, read by the same RESTAction; a layout that could not be read counts as not hidden): the guide above the blueprints. No blueprints: only the
+     card that says why, and no guide that tells them to pick one. A failed blueprint read shows neither the guide nor "nothing is shared", only the read-failed text.
+     It was the first-visit body Flex with the columns and the empty card as its items; the page root places those directly now (a round of the page less), and each says
+     for itself whether it is drawn (`hidden`). identityContext: [username], for the layout read. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-guide
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items:
+    - resourceRefId: dashboard-guide-card
+  widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.blueprints // []) | length) == 0 or (.guideHidden // false) }'
+  resourcesRefs:
+    items:
+    - id: dashboard-guide-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-guide-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

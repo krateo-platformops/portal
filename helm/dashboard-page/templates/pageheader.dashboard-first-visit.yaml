@@ -1,4 +1,4 @@
-{{/* THE FIRST VISIT'S HEADER: shown instead of the dashboard header while the caller owns no composition (flex.dashboard-first-visit.yaml). It
+{{/* THE FIRST VISIT'S HEADER: shown instead of the dashboard header while the caller owns no composition (the page root: flex.dashboard-flex.yaml). It
      greets by name, says where what they create lives, and offers Ask Agentiko and Create composition, the two actions the page's
      job needs (Create composition only when there is a blueprint to create from: with none it would lead nowhere). The namespace comes from the blueprints the caller may create from (restaction.createable-blueprints): the one
      namespace they may create in, or the list when there are several; with none it says nothing about one, never a guess.

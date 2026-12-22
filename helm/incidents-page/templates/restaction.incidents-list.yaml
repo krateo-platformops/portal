@@ -60,6 +60,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "tenancy.platformStage" . | nindent 4 }}
     {{/* EVERY NAMESPACE THE CALLER MAY READ, with no namespace written here: the cluster-wide list under a userAccessFilter (as compositions-list does for its CompositionDefinitions). snowplow lists as its own account, then keeps the items in the namespaces where the CALLER may list them, so a tenant sees its own namespace's incidents and an administrator every namespace. */}}
     - name: incidents
       path: /apis/observability.krateo.io/v1alpha1/incidents
@@ -107,6 +108,7 @@ spec:
         namespaceFrom: .metadata.name
       filter: "[ (.readNamespaces.items // [])[] | .metadata.name ]"
   filter: |
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
@@ -143,7 +145,7 @@ spec:
     | ((.projects // "") | tostring) as $projects
     {{/* ?projects= is a scope on the data, not only a parameter of the links: the incidents (and the alerts awaiting one) of the namespaces it names, nothing else. No selection is every namespace the caller may read. */}}
     | ($projects | split(",") | map(select(. != ""))) as $projSel
-    | def inScope($ns): ($projSel | length) == 0 or any($projSel[]; . == $ns);
+    | def inScope($ns): ($projSel | length) == 0 or inProjects($projSel; $ns);
       (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
@@ -392,9 +394,11 @@ spec:
         namespaces: ($allRows | map(.namespace) | unique),
         scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
                 | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+                | ($projSel | map(select(. != "~platform")) + (if ($projSel | index("~platform")) != null then ($n | map(select(isPlatformNs(.)))) else [] end) | unique) as $projNs
                 | if $failed then { kind: "none" }
-                  elif ($projSel | length) == 1 then { kind: "one", namespace: $projSel[0], count: 1 }
-                  elif ($projSel | length) > 1 then { kind: "many", namespace: "", count: ($projSel | length) }
+                  elif ($projNs | length) == 1 then { kind: "one", namespace: $projNs[0], count: 1 }
+                  elif ($projNs | length) > 1 then { kind: "many", namespace: "", count: ($projNs | length) }
+                  elif ($projSel | length) > 0 then { kind: "many", namespace: "", count: 0 }
                   elif $all then { kind: "all", namespace: "", count: 0 }
                   elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }

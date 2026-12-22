@@ -1,4 +1,4 @@
-{{/* "WHAT YOU CAN DO HERE" as plain lines of text under the help card, not a card of its own: what the caller may create and where (read from the blueprints
+{{/* "WHAT YOU CAN DO HERE", its heading and then plain lines of text under the help card, not a card of its own: what the caller may create and where (read from the blueprints
      they can create from, restaction.createable-blueprints, never a guess), and that the rest is their platform team's. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -14,16 +14,22 @@ spec:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}
   widgetData:
-    vertical: false
-    wrap: true
+    vertical: true
     gap: small
     allowedResources:
     - paragraphs
     items:
+    - resourceRefId: dashboard-scope-title
     - resourceRefId: dashboard-scope-create
     - resourceRefId: dashboard-scope-managed
   resourcesRefs:
     items:
+    - id: dashboard-scope-title
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-scope-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: dashboard-scope-create
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-scope-create

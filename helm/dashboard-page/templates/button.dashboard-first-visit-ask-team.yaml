@@ -1,0 +1,23 @@
+{{/* "Ask for another namespace" on the empty first visit (the audit page names the same action with the same key): to the service desk's Raise a request form. Mounted only for somebody who may open that page (flex.dashboard-first-visit-empty-ask). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-ask-team
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    label: Ask for another namespace
+    labelKey: app.audit.scope.ask-namespace
+    type: primary
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /service-desk/new
+  resourcesRefs:
+    items: []

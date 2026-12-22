@@ -234,6 +234,10 @@
   "emittedPrefixes": [],
   "fields": {
     "Alert/blueprint-approve-contract-failed": {
+      "description": [
+        "app.blueprint-onboarding.approve.contract-failed-approved",
+        "app.blueprint-onboarding.approve.contract-failed-gate"
+      ],
       "rowsFold.label": "app.blueprint-onboarding.sandbox.reason-label",
       "title": "app.blueprint-onboarding.approve.alert-title"
     },
@@ -378,7 +382,9 @@
       "label": "app.blueprint-onboarding.contract.rerun"
     },
     "Button/blueprint-expose-enable-all": {
+      "actions.rest[0].confirmation.message": "app.blueprint-onboarding.expose.enable-all-confirm-message-named",
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.enable-all",
+      "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.enable-all-confirm-title-named",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.enabled-all",
       "label": "app.blueprint-onboarding.expose.enable-all"
     },

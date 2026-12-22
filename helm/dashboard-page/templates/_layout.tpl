@@ -10,11 +10,11 @@
 */}}
 {{- define "dashboard.sections" -}}
 [
-  {"id": "guide",    "label": "Get started", "labelKey": "app.dashboard.guide.title",            "where": "top",  "widget": "dashboard-guide",         "kind": "flexes",  "always": false},
+  {"id": "guide",    "label": "Get started", "labelKey": "app.dashboard.guide.title",            "where": "top",  "widget": "dashboard-guide-card",    "kind": "cards",    "always": false},
   {"id": "stats",    "label": "Stat cards", "labelKey": "app.dashboard.customize-fields.section-stats",             "where": "top",  "widget": "dashboard-strip",         "kind": "listies", "always": true},
-  {"id": "tenants",  "label": "Tenants", "labelKey": "app.dashboard.tenants.title",                "where": "top",  "widget": "dashboard-tenants",       "kind": "flexes",  "always": false},
-  {"id": "health",   "label": "Health of compositions", "labelKey": "app.dashboard.health.title", "where": "side", "widget": "dashboard-side-health",   "kind": "flexes",  "always": true},
-  {"id": "capacity", "label": "Capacity in use", "labelKey": "app.dashboard.capacity.title",        "where": "side", "widget": "dashboard-side-capacity", "kind": "flexes",  "always": false},
+  {"id": "tenants",  "label": "{{ include "portal.tenancyText" (list $ "Tenants" "Organizations") }}", "labelKey": "{{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.title") }}",                "where": "top",  "widget": "dashboard-tenants-card",  "kind": "cards",    "always": false},
+  {"id": "health",   "label": "Health of compositions", "labelKey": "app.dashboard.health.title", "where": "side", "widget": "dashboard-health",        "kind": "cards",  "always": true},
+  {"id": "capacity", "label": "Capacity in use", "labelKey": "app.dashboard.capacity.title",        "where": "side", "widget": "dashboard-capacity",      "kind": "cards",  "always": false},
   {"id": "recent",   "label": "Recent changes", "labelKey": "app.dashboard.recent.title",         "where": "main", "widget": "dashboard-recent",        "kind": "cards",   "always": true}
 ]
 {{- end -}}

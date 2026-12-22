@@ -1,7 +1,19 @@
-{{/* The main row of /dashboard: the MAIN COLUMN on the left two thirds (flex.dashboard-main-left.yaml: "Open issues", or its one calm line, or nothing when the caller can open none
-     of the five pages, and under it Recent changes) and the side column on the right third (flex.dashboard-side.yaml: By source when issues come from two or more pages, Health of
-     compositions, Capacity). When the side column draws nothing the main column takes the whole row (no empty third). At narrow widths, or with the Agentiko rail open, both
-     take the full width and the side column goes below. */}}
+{{/* The main row of /dashboard: the MAIN COLUMN on the left two thirds ("Open issues", or its one calm line, or nothing when the caller can open none of the five pages,
+     and under it Recent changes) and the side column on the right third (By source when issues come from two or more pages, Health of compositions, Capacity). When
+     the side column draws nothing the main column takes the whole row (no empty third). At narrow widths, or with the Agentiko rail open, both
+     take the full width and the side column goes below.
+
+     THE COLUMNS LIST THEIR CARDS, and every card says for itself whether it is drawn. A column used to place a Flex around each card that could be absent, and that
+     Flex read the inbox to decide: the page asked for the card one round later for each Flex, and the card's own content after it. A Card now carries `hidden`, computed
+     from the inbox the card reads itself (frontend 1.8.2xx): true draws nothing and asks for nothing. So a column holds the cards a person SHOWS, in the sections' order,
+     and from the layout they saved (the columns read it, as they did; a card they hid is not in the list and is never asked for), and the card holds the rest. The Row
+     itself reads the inbox only for the widths: the main column takes the whole row while nothing is drawn on the right.
+       needs     the open-issues card when something needs the caller, the one calm line when every read worked and nothing is open, nothing when the caller can open none of
+                 the five pages (nobody knows whether something needs them: no card, no sentence)
+       by-source things from two or more pages need someone (the donut of "Open issues" by the page it comes from; with one page it would show nothing the card does not)
+       health    the compositions source is in view and its read worked
+       capacity  ?projects names exactly one Namespace (dashboard-inbox's `capacity` is null otherwise)
+     scripts/lint-render-depth.py keeps the number of rounds from growing. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,7 +28,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
-    - cards
     - flexes
     alignment: top
     items:
@@ -45,3 +56,105 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
+{{- $main := list }}
+{{- $side := list }}
+{{- range $s := include "dashboard.sections" . | fromJsonArray }}{{ if eq $s.where "main" }}{{ $main = append $main $s }}{{ end }}{{ if eq $s.where "side" }}{{ $side = append $side $s }}{{ end }}{{ end }}
+---
+{{/* THE MAIN COLUMN (the left two thirds): "Open issues" (or its calm line, each hidden when it is not the one that applies) and under it the sections the person shows
+     whose `where` is `main` (_layout.tpl: Recent changes), at the width of the column. It reads the person's layout, as the page root does. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-main-left
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: dashboard-needs-list
+    - resourceRefId: dashboard-needs-calm
+{{- range $s := $main }}
+    - resourceRefId: {{ $s.widget }}
+{{- end }}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-needs-list" }, { resourceRefId: "dashboard-needs-calm", skeleton: false } ]{{ range $s := $main }} + (if $v[{{ $s.id | quote }}] then [ { resourceRefId: {{ $s.widget | quote }}{{ if eq $s.id "capacity" }}, skeleton: false{{ end }} } ] else [] end){{ end }} }'
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-list
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: dashboard-needs-calm
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-calm
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+{{- range $s := $main }}
+    - id: {{ $s.widget }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $s.widget }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ $s.kind }}
+      verb: GET
+{{- end }}
+---
+{{/* THE RIGHT THIRD of /dashboard, as /alerts' (flex.alerts-side.yaml): one card under the other, "By source", then the sections the person shows whose `where` is `side`
+     (_layout.tpl: Health of compositions, Capacity in use). Each card is hidden by itself when it has nothing to draw, so a card that is not there leaves no gap. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: dashboard-needs-by-source-card
+{{- range $s := $side }}
+    - resourceRefId: {{ $s.widget }}
+{{- end }}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | [ { resourceRefId: "dashboard-needs-by-source-card", skeleton: false } ]{{ range $s := $side }} + (if $v[{{ $s.id | quote }}] then [ { resourceRefId: {{ $s.widget | quote }}{{ if eq $s.id "capacity" }}, skeleton: false{{ end }} } ] else [] end){{ end }} }'
+  resourcesRefs:
+    items:
+    - id: dashboard-needs-by-source-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-by-source-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+{{- range $s := $side }}
+    - id: {{ $s.widget }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $s.widget }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ $s.kind }}
+      verb: GET
+{{- end }}

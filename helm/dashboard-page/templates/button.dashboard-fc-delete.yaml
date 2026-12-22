@@ -1,0 +1,45 @@
+{{/* "Delete" on the failed first-composition card: removes the composition after the engine's confirmation, as the composition page's own Delete does. The target is the composition the card is about; its plural resource comes from the definition that serves its kind and version (restaction.dashboard-guide `first.plural`), and the button is not drawn when none does, never a name made up. RBAC: the caller's own token. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-delete
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Delete
+    labelKey: app.compositions.detail.delete
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    clickActionId: delete
+    actions:
+      rest:
+        - id: delete
+          type: rest
+          resourceRefId: delete-composition
+          headers:
+            - 'Accept: application/json'
+          requireConfirmation: true
+          successMessage: Composition deleted
+          successMessageKey: app.compositions.detail.deleted
+          onSuccessNavigateTo: /dashboard
+          loading:
+            display: true
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: delete-composition
+        apiVersion: ${ .first.av }
+        resource: ${ .first.plural }
+        name: ${ .first.name }
+        namespace: ${ .first.ns }
+        verb: DELETE

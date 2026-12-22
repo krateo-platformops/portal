@@ -18,8 +18,8 @@ spec:
     titleKey: app.blueprint-onboarding.approve.approved
     tag: Approved here
     tagKey: app.blueprint-onboarding.approve.level
-    description: Approved. Next, expose it to tenants.
-    descriptionKey: app.blueprint-onboarding.approve.done-description
+    description: {{ include "portal.tenancyText" (list $ "Approved. Next, expose it to tenants." "Approved. Next, expose it to organizations.") | quote }}
+    descriptionKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.approve.done-description") }}
   widgetDataTemplate:
   - forPath: descriptionParams
     expression: '${ (.approval.approvedRecord // {}) as $r | { by: ($r.by // ""), version: ($r.version // ""), digest: ($r.digest // ""), metering: ($r.metering // "") } }'
