@@ -700,6 +700,14 @@ jobs:
           python3 scripts/test-settings-platform.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # Every jq program a chart renders must compile in the jq SNOWPLOW runs (its gojq fork, its builtins, its modules), not in jq:
+      # keys_unsorted compiled everywhere but there and the Marketplace drew "unable to compile jq query". The snowplow is the one
+      # the installer pins (fetched above), so the fork's version is never written down twice.
+      - name: Every jq program compiles in snowplow's own jq
+        run: |
+          set -euo pipefail
+          python3 scripts/lint-jq-snowplow.py
+
   # /reviews and its proposal and run pages: three RESTActions and ~50 widgets of jq over the
   # nightly review's Proposals and ReviewRuns. This resolves them on fixtures shaped like the demo cluster
   # (superseded chains, legacy proposals, unanswered discovery, failed and partial runs), checks the
@@ -1179,43 +1187,6 @@ jobs:
           set -euo pipefail
           python3 scripts/lint-no-personal-names.py
           python3 scripts/test-lint-no-personal-names.py
-
-  # Every jq program a chart renders must compile in the jq SNOWPLOW runs (its gojq fork, its builtins, its modules), not in jq:
-  # keys_unsorted compiled everywhere but there, and the Marketplace drew "unable to compile jq query". The version is whatever
-  # the snowplow tag the installer pins resolves to (scripts/snowplow-path.py), never written down twice.
-  jq-snowplow:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
-
-      - name: Install Helm
-        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
-        with:
-          version: v3.19.0
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
-        with:
-          python-version: "3.12"
-
-      - name: Fetch the snowplow the installer pins
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
-          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
-        with:
-          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
-          cache: false
-
-      - name: Every jq program compiles in snowplow's own jq
-        run: |
-          set -euo pipefail
-          python3 scripts/lint-jq-snowplow.py
 
   incident-reanalyze:
     runs-on: ubuntu-latest
@@ -2439,7 +2410,6 @@ jobs:
       - ci-wiring
       - jq-time
       - no-personal-names
-      - jq-snowplow
       - incident-reanalyze
       - incident-next-step
       - composition-architecture
