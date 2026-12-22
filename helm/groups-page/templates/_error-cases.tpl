@@ -8,6 +8,14 @@
 */}}
 {{- define "groups.errorCases" -}}
 - status: "409"
+  when: '${ (.response.message // "") | startswith("too_many_people:") }'
+  key: app.groups.refusal.too-many-people
+  fallback: This group is too large to delete here.
+- status: "503"
+  when: '${ ((.response.details.causes // []) | map(select(.reason == "OutcomeUnknown")) | length) > 0 }'
+  key: app.groups.refusal.outcome-unknown
+  fallback: It’s not clear whether this was done. Look at the group again.
+- status: "409"
   when: '${ (.response.message // "") | startswith("in_use:") }'
   key: app.groups.refusal.in-use
   fallback: This group can’t be deleted yet. What still uses it is listed on the page.

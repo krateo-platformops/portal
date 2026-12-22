@@ -543,8 +543,14 @@ def check_delete_sends_the_confirmed_number(chart):
     big['people'] = 10000
     big['peopleMore'] = True
     out2, _ = detail(chart, group=big)
-    _, a2 = svc(chart, 'Button', 'group-delete', out2, label='group-delete-capped')
-    expect(f, 'a group with more people sends the cap and says "more than"', (a2[0]['query'], a2[0]['confirmation']['messageKey']), ({'people': '10000'}, 'app.groups.group-delete.confirm-message-capped'))
+    wl = wd(chart, 'Button', 'group-delete', out2, ID, 'group-delete-too-large')
+    expect(f, 'a group with more than 10,000 people can\'t be deleted here: off, with its reason', (wl['disabled'], wl['disabledReasonKey']), (True, 'app.groups.group-delete.disabled-too-large'))
+    expect(f, 'and the "more than" confirmation is gone', 'confirm-message-capped' in repr(out2['deleteConfirmation']), False)
+    exact = full_group()
+    exact['people'] = 10000
+    exact['peopleMore'] = False
+    oe, _ = detail(chart, group=exact)
+    expect(f, 'control: exactly 10,000 (no peopleMore) can still be deleted, sending 10000', (wd(chart, 'Button', 'group-delete', oe, ID, 'group-delete-10000')['disabled'], svc(chart, 'Button', 'group-delete', oe, label='group-delete-10000b')[1][0]['query']), (False, {'people': '10000'}))
     one = full_group()
     one['people'] = 0
     out3, _ = detail(chart, group=one)
@@ -656,10 +662,15 @@ def check_every_refusal_has_its_sentence(chart):
          (404, 'person_not_found: x', [], 'app.groups.refusal.person-not-found'), (404, 'not_found: x', [], 'app.groups.refusal.not-found'),
          (422, 'invalid_name: x', [], 'app.groups.refusal.invalid-name'), (400, 'bad_request: x', [], 'app.groups.refusal.bad-request'),
          (401, 'not_signed_in: x', [], 'app.groups.refusal.not-signed-in'), (429, 'too_many_requests: x', [], 'app.groups.refusal.too-many'),
-         (503, 'provider_unavailable: x', [], 'app.groups.refusal.unavailable')]
+         (503, 'provider_unavailable: x', [], 'app.groups.refusal.unavailable'),
+         (503, 'provider_unavailable: x', [{'reason': 'OutcomeUnknown'}], 'app.groups.refusal.outcome-unknown'),
+         (409, 'too_many_people: x', [], 'app.groups.refusal.too-many-people')]
     for status, msg, causes, key in T:
         expect(f, f'{status} {msg.split(":")[0]} says its sentence', pick(status, msg, causes), key)
     expect(f, 'control: a code the page has no sentence for matches nothing (the action then says a plain one)', pick(418, 'teapot: x'), None)
+    allt = ' '.join(c['fallback'] for c in cases)
+    expect(f, 'an unknown outcome never says nothing changed', 'Nothing was changed' in [c['fallback'] for c in cases if c['key'] == 'app.groups.refusal.outcome-unknown'][0], False)
+    expect(f, 'an unknown outcome says it is not clear and to look again', [c['fallback'] for c in cases if c['key'] == 'app.groups.refusal.outcome-unknown'], ['It’s not clear whether this was done. Look at the group again.'])
     # the two refusals the page explains from fresh data are one short sentence each: no list, no number, no second copy of what the page shows
     short = {c['key']: c['fallback'] for c in cases if c['key'] in ('app.groups.refusal.in-use', 'app.groups.refusal.people-changed')}
     expect(f, 'in_use and people_changed are one short sentence each', sorted(len(v.split('. ')) <= 3 for v in short.values()), [True, True])
@@ -725,6 +736,22 @@ def check_give_access_per_row(chart):
     expect(f, 'the group page button follows the same answer', wd(chart, 'Button', 'group-give-access', d, ID, 'group-give-access-no')['disabled'], True)
     d2, _ = resolve(chart, 'groups-detail', {'group': full_group(change=False), 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600), 'mayBind': mb(True)}, {'id': 'g-orders'})
     expect(f, 'and does not follow can.change', wd(chart, 'Button', 'group-give-access', d2, ID, 'group-give-access-yes')['disabled'], False)
+    return f
+
+
+def check_rule_of_another_kind(chart):
+    f = []
+    g = full_group()
+    g['rules'] = [{'provider': {'name': 'x', 'displayName': 'X'}, 'conditions': [], 'match': 'other', 'decides': False}]
+    people = {'items': [{'id': 'p1', 'username': 'ana', 'displayName': 'Ana', 'atNextSignIn': 'stays', 'removable': True},
+                        {'id': 'p2', 'username': 'bo', 'displayName': '', 'atNextSignIn': 'ruleDecides', 'removable': True}], 'next': '', 'total': 2}
+    out, _ = detail(chart, group=g, people=people)
+    expect(f, 'a rule of another kind is said as it is, with no guess', [(r['text'], r['key']) for r in out['rules']], [('A rule of another kind, set in the sign-in system', 'app.groups.group-rules.other')])
+    expect(f, 'it is listed in the blocking banner like the others', [i['text'] for i in wd(chart, 'Alert', 'group-delete-blocked', resolve(chart, 'groups-detail', {'group': g, 'people': people, 'all': dict(listing(), effectiveWithinSeconds=3600)}, {'id': 'g-orders', 'refused': 'in_use@1'})[0], {'id': 'g-orders', 'refused': 'in_use@1'}, 'blocked-other')['rowItems']][-1:], ['A rule of another kind, set in the sign-in system'])
+    expect(f, 'knowing only that it exists, removing a person may be undone: maybe, and a certain rule still says yes', [p['decides'] for p in out['people']], ['maybe', 'yes'])
+    expect(f, 'adding says a rule of another kind may take the person out again', svc(chart, 'Form', 'group-add-person-form', out)[1][0]['confirmation']['alert']['messageKey'], 'app.groups.group-add.rule-maybe')
+    plain, _ = detail(chart, group=full_group(), people=people)
+    expect(f, 'control: without such a rule nobody is "maybe"', [p['decides'] for p in plain['people']], ['no', 'yes'])
     return f
 
 
@@ -819,7 +846,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
 
 

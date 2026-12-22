@@ -31,10 +31,10 @@
       "app.groups.group-access.confirm-when",
       "app.groups.group-access.submit",
       "app.groups.group-add.confirm-title",
+      "app.groups.group-add.rule-maybe",
       "app.groups.group-add.rule-warning",
       "app.groups.group-add.submit",
       "app.groups.group-delete.confirm-message",
-      "app.groups.group-delete.confirm-message-capped",
       "app.groups.group-delete.confirm-title",
       "app.groups.group-delete.label",
       "app.groups.group-people.locked-protected",
@@ -45,6 +45,7 @@
       "app.groups.group-rules.exact-two",
       "app.groups.group-rules.many-exact",
       "app.groups.group-rules.many-pattern",
+      "app.groups.group-rules.other",
       "app.groups.group-rules.pattern-one",
       "app.groups.group-rules.pattern-two"
     ],
@@ -125,7 +126,8 @@
         "app.groups.group-action.disabled-read-only",
         "app.groups.group-delete.disabled-no-count",
         "app.groups.group-delete.disabled-protected",
-        "app.groups.group-delete.disabled-settings"
+        "app.groups.group-delete.disabled-settings",
+        "app.groups.group-delete.disabled-too-large"
       ],
       "label": "app.groups.group-delete.label"
     },
