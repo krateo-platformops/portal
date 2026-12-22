@@ -23,10 +23,17 @@ spec:
     {{/* ONE PRIMARY PER PAGE: while an upgrade waits for this caller's approval (the card's "Approve the upgrade" button is drawn and enabled), the approval is the
          page's main action, so this button is the outlined one. */}}
       expression: '${ if (.rollout.address.open // false) or ((.upgrade.behind // false) and ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" and .upgrade.mayApprove != false and (.upgrade.definition // "") == "ready") then "default" else "primary" end }'
+    {{/* A caller who may not patch the composition (the same access review as Sync now: `.sync.state` is "denied" only on an explicit no) gets the control
+         greyed out with the reason beside it, not an active button that opens a form the apiserver then refuses (R11). */}}
+    - forPath: disabled
+      expression: '${ (.sync.state // "") == "denied" }'
+    - forPath: disabledReasonKey
+      expression: '${ if (.sync.state // "") == "denied" then "app.compositions.edit.denied" else "" end }'
   widgetData:
     {{/* The one primary action (approved redesign): what changing a composition means here. */}}
     label: Edit values
     labelKey: app.compositions.detail.edit-values
+    disabledReason: You don’t have permission to change this composition.
     icon: fa-pen
     type: primary
     size: middle

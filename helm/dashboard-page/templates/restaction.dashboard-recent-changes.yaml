@@ -50,6 +50,10 @@
          resources (authorization.k8s.io's self/local/subject access and rules reviews, authentication.k8s.io's
          token and self-subject reviews) are a POST that asks a question and stores nothing, so they are left
          out by resource name, which is what the trail records verbatim. /audit, behind See all, keeps them;
+       - a LOOKUP of the page's own is not a change: a POST its RESTActions make (krateo.action `restaction`) is recorded as a Create with no
+         Kubernetes object at all (no resource, no kind, no name), and read as "<person> Create —". Those are left out in the WHERE (not in jq
+         afterwards, which would leave the card fewer than its eight); a `restaction` record that names an object stays, and so does a real write
+         through /call, one by generateName included (a resource, no name yet: "Create tickets"). /audit keeps all of them;
        - the producer records `-` as the name when the request path carries none (every create), so the
          row reads "Create tickets in <ns>", not "tickets/-". Recording the created object's name from
          the response is the producer's fix, asked of its owner; when it lands, names appear here
@@ -62,7 +66,14 @@
 {{- /* The /audit iterator reads ?range and the three chip filters; the Dashboard has none of them, so
        this one fixes the window at 7 days, the namespace and user filters empty and the outcome to
        "success" (only writes that happened), and keeps the access rule. */ -}}
-{{- $iterator := printf "%s [ ({r: \"7d\", ns: \"\", usr: \"\", oc: \"success\"} + (%s)) | select(.all or (.acc | length) > 0) ]" (include "audit.valid" .) (include "audit.access" .) -}}
+{{- /* THE TENANT THE PAGE IS ON (?projects=, the extra every card of this page reads): a list of Namespace names. The element carries `sel`, each name checked
+       as a Namespace name again before it goes into SQL, and the SQL narrows to them IN ADDITION TO the access predicate, never instead of it: a name the
+       person may not read matches nothing. Nothing chosen (or only the menu's `~platform`, which is not a Namespace name): no predicate, as before. A
+       selection with nothing valid in it (`ok` false) makes no ClickHouse call: it reads nothing, never everything. */ -}}
+{{- $selection := "(((.projects // \"\") | tostring | split(\",\") | map(select(. != \"\" and . != \"~platform\"))) as $want | ($want | map(select(okNs)) | unique) as $sel | {sel: $sel, ok: (($want | length) == 0 or ($sel | length) > 0)})" -}}
+{{- $iterator := printf "%s [ ({r: \"7d\", ns: \"\", usr: \"\", oc: \"success\"} + (%s) + %s) | select((.all or (.acc | length) > 0) and .ok) ]" (include "audit.valid" .) (include "audit.access" .) $selection -}}
+{{- /* The piece is `if … then "literal" + (checked value) …`, the shape audit.sql.filters uses, so snowplow sends the literals as written and escapes only the values. */ -}}
+{{- $selDef := printf "(if (.sel | length) == 0 then \"\" else \"%s\" + (.sel | map($q + . + $q) | join(\", \") | @uri) + \"%%29\" end) as $selC" (include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (") -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -80,7 +91,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" (printf " AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON" (include "audit.scopes.verbatim" .)) }}" }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $selDef }} | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $selC + $nsC + $usrC + $ocC + "{{ include "audit.enc" (printf " AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD') AND NOT (LogAttributes['krateo.action'] = 'restaction' AND %s = '' AND %s = '') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON" (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.scopes.verbatim" .)) }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -98,6 +109,8 @@ spec:
     {{ include "audit.valid" . }} {{ include "audit.format" . }}
     ({{ include "audit.access" . }}) as $a
     | ($a.all or ($a.acc | length) > 0) as $queried
+    {{/* A selection with nothing valid in it made no call on purpose: that is an empty week, not a failed read. */}}
+    | ({{ $selection }} | .ok) as $selOk
     | [ ((.recent | objects | .data) // [])[]
         | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
@@ -106,7 +119,7 @@ spec:
         | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc) } ] as $rows
     | { scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
         namespaces: (if $a.all then [] else $a.acc end),
-        failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
+        failed: ($queried and $selOk and (.recentError != null or ((.recent | type) != "object"))),
         total: (($rows[0].matched) // 0),
         rows: $rows,
-        auditHref: "/audit?range=7d" }
+        auditHref: ("/audit?range=7d" + (((.projects // "") | tostring) as $p | if $p == "" then "" else "&projects=" + ($p | @uri) + (($p | split(",")) as $l | if ($l | length) == 1 and $l[0] != "~platform" then "&auditNamespace=" + ($l[0] | @uri) else "" end) end)) }

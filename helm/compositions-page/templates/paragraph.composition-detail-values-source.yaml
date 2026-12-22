@@ -1,0 +1,22 @@
+{{/* Under the "N of M differ" line, above the Values table (the canvas puts it below the table; the card collapses there, so it would sit behind "Show all values"): where the titles and types come from. The schema ConfigMap is the one the table was read from. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-values-source
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: "Titles and types come from the blueprint’s values schema ({configMap}). The manifest still shows the raw object."
+    textKey: app.compositions.values.source
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { configMap: (.configMap // "") } }'
+  resourcesRefs:
+    items: []
