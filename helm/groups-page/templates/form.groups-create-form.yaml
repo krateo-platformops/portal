@@ -20,7 +20,7 @@ spec:
     buttonConfig:
       primary:
         label: Create group
-        labelKey: app.groups.header.create
+        labelKey: app.groups.group-create.submit
         icon: fa-check
     actions:
       service:
@@ -43,7 +43,7 @@ spec:
             message: A new group gives no access by itself, and its name can’t be changed later.
             messageKey: app.groups.group-create.confirm-message
             okLabel: Create group
-            okLabelKey: app.groups.header.create
+            okLabelKey: app.groups.group-create.submit
           successMessage: Group created.
           successMessageKey: app.groups.group-create.success
           errorMessage: The group could not be created.
