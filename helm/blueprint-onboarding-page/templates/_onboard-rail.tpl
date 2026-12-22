@@ -28,7 +28,7 @@ spec:
     - { eyebrow: Step 2, eyebrowKey: app.blueprint-onboarding.rail.step-2, title: Validate, titleKey: app.blueprint-onboarding.rail.validate }
     - { eyebrow: Step 3, eyebrowKey: app.blueprint-onboarding.rail.step-3, title: Sandbox test, titleKey: app.blueprint-onboarding.sandbox.title }
     - { eyebrow: Step 4, eyebrowKey: app.blueprint-onboarding.rail.step-4, title: Approve, titleKey: app.blueprint-onboarding.approve.title }
-    - { eyebrow: Step 5, eyebrowKey: app.blueprint-onboarding.rail.step-5, title: Expose to tenants, titleKey: app.blueprint-onboarding.rail.expose }
+    - { eyebrow: Step 5, eyebrowKey: app.blueprint-onboarding.rail.step-5, title: {{ include "portal.tenancyText" (list .root "Expose to tenants" "Expose to organizations") | quote }}, titleKey: {{ include "portal.tenancyKey" (list .root "app.blueprint-onboarding.rail.expose") }} }
   widgetDataTemplate:
   - forPath: current
     expression: '${ if .step == "sandbox" then 2 elif .step == "approve" then 3 else 0 end }'
@@ -47,7 +47,7 @@ spec:
                 status: (if .step == "sandbox" then (.sandbox.railStatus // "process") elif .step == "approve" then "finish" else "wait" end) } + rec($h.tested)),
              ({ eyebrow: "Step 4", eyebrowKey: "app.blueprint-onboarding.rail.step-4", title: "Approve", titleKey: "app.blueprint-onboarding.approve.title",
                 status: (if .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) } + rec($h.approved)),
-             { eyebrow: "Step 5", eyebrowKey: "app.blueprint-onboarding.rail.step-5", title: "Expose to tenants", titleKey: "app.blueprint-onboarding.rail.expose",
+             { eyebrow: "Step 5", eyebrowKey: "app.blueprint-onboarding.rail.step-5", title: {{ include "portal.tenancyText" (list .root "Expose to tenants" "Expose to organizations") | quote }}, titleKey: "{{ include "portal.tenancyKey" (list .root "app.blueprint-onboarding.rail.expose") }}",
                status: (if .step == "expose" then "process" else "wait" end) } ] }
   resourcesRefs:
     items: []

@@ -2,7 +2,7 @@
        readFailed    the blueprint list could not be read: said apart, never "nothing shared";
        noNamespace   blueprints exist, but no namespace lets the caller create from them: "You cannot create compositions yet";
        none          the list was read and is empty: nothing is shared with them yet.
-     The Result inside carries the state's title and text as catalog messages. */}}
+     The card is `hidden` while there is a blueprint to offer (the page root places it directly). The Result inside carries the state's title and text as catalog messages. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,14 +12,31 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
   widgetData:
     variant: outlined
     allowedResources:
     - results
+    - flexes
     items:
     - resourceRefId: dashboard-first-visit-empty-result
+  widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.blueprints // []) | length) > 0 }'
+  {{/* The way to ask is offered where nothing is shared (or no namespace allows creating), never over a failed read: asking would answer the wrong question. */}}
+  - forPath: items
+    expression: '${ [ { resourceRefId: "dashboard-first-visit-empty-result" } ] + (if (.readFailed // false) then [] else [ { resourceRefId: "dashboard-first-visit-empty-ask" } ] end) }'
   resourcesRefs:
     items:
+    - id: dashboard-first-visit-empty-ask
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-empty-ask
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: dashboard-first-visit-empty-result
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-first-visit-empty-result
@@ -53,3 +70,42 @@ spec:
     expression: '${ if (.readFailed // false) then "app.dashboard.first-visit.failed-text" elif (.noNamespace // false) then "app.dashboard.first-visit.no-namespace-text" else "app.dashboard.first-visit.none-text" end }'
   resourcesRefs:
     items: []
+---
+{{/* THE WAY TO ASK, under the empty state: a button to the service desk's Raise a request form (another namespace or a blueprint shared is asked of the platform team, never of an "access request", which is the account's name), drawn
+     only for somebody who has that page in their menu (restaction.dashboard-request-page), so it never leads to a refusal. Without it (no service desk installed, or the page not in their menu) the sentence says whom to ask. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit-empty-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-request-page
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - paragraphs
+    vertical: false
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.canRaiseRequest // false) then [ { resourceRefId: "dashboard-first-visit-ask-team" } ] else [ { resourceRefId: "dashboard-first-visit-ask-admin" } ] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-first-visit-ask-team
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-ask-team
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-first-visit-ask-admin
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-ask-admin
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

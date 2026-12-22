@@ -1,0 +1,43 @@
+{{/* THE THREE NEXT STEPS once the first composition is Ready (the approved dashboard canvas, frame 3): change its values, see what it is made of, create another. Each is a card that opens
+     where it is done: the first two the composition's own page (where Edit values and the resources live), the third the blueprints the person may create from. Placed by
+     flex.dashboard-returning-below, only while the guide shows and the first composition is Ready. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-next-steps
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    bordered: false
+    grid:
+      gutter: 16
+      column: 3
+      xs: 1
+      sm: 1
+      md: 3
+      lg: 3
+    itemTemplate:
+      rowVariant: card
+      iconVariant: tile
+      icon: '{icon}'
+      primaryText: '{title}'
+      primaryTextKeyField: titleKey
+      description: '{text}'
+      descriptionKeyField: textKey
+      navigateTo: '{href}'
+      color:
+        value: '{color}'
+        default: cyan
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ if (.first.card // "") != "ready" then [] else [ { icon: "fa-pen", title: "Change its values", titleKey: "app.dashboard.next-steps.change-title", text: "Edit the values you entered. Saving rolls it out again.", textKey: "app.dashboard.next-steps.change-text", href: (.first.href // "/compositions"), color: "cyan" }, { icon: "fa-sitemap", title: "See what it is made of", titleKey: "app.dashboard.next-steps.see-title", text: "The resources it created, live.", textKey: "app.dashboard.next-steps.see-text", href: (.first.href // "/compositions"), color: "cyan" }, { icon: "fa-plus", title: "Create another", titleKey: "app.dashboard.next-steps.another-title", text: "Start the next one from a blueprint shared with you.", textKey: "app.dashboard.next-steps.another-text", href: "/blueprints", color: "cyan" } ] end }'
+  resourcesRefs:
+    items: []

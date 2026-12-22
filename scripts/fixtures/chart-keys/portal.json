@@ -256,6 +256,9 @@
       "app.shared.reason-composition.synced-false-reconcile-paused",
       "app.shared.reason-composition.synced-true-reconcile-success",
       "app.shared.reason-composition.synced-unknown-not-observed"
+    ],
+    "RESTAction/projects": [
+      "app.portal.namespaces.platform"
     ]
   },
   "emittedPrefixes": [

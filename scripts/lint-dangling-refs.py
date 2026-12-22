@@ -84,6 +84,34 @@ CHARTS = [d for d in sorted(glob.glob(os.path.join(REPO, 'helm', '*')))
 # boolean sweep could reach. The page's own comment had already predicted the blind spot: "X13
 # cannot catch this one: both sides are behind the same helm conditional."
 SENTINEL = 'https://zz-sentinel.invalid'
+# What goes into an empty text value when the usual SENTINEL is not a value that field may hold: a value whose schema has a `pattern` (a
+# label key, a name, a namespace) refuses a URL, and a chart that then fails to render is no gate at all. The first of these the pattern
+# accepts is used, so the field still turns its gate on; none fitting is said (stderr), never silently skipped.
+SENTINEL_FALLBACKS = ('zzsentinel', 'zz-sentinel', 'zz.sentinel')
+
+
+def _schema_node(schema, path):
+    """The values.schema.json node of a dotted values path, or None when the schema does not describe it."""
+    node = schema
+    for key in path.split('.'):
+        props = node.get('properties') if isinstance(node, dict) else None
+        if not isinstance(props, dict) or key not in props:
+            return None
+        node = props[key]
+    return node if isinstance(node, dict) else None
+
+
+def sentinel_for(schema, path):
+    """The test value for an empty text field at `path`: SENTINEL unless the field's schema has a `pattern` it does not match,
+    then the first SENTINEL_FALLBACKS word that does; None when no candidate fits."""
+    node = _schema_node(schema, path) if schema else None
+    pattern = node.get('pattern') if node else None
+    if not pattern:
+        return SENTINEL
+    for candidate in (SENTINEL, *SENTINEL_FALLBACKS):
+        if re.search(pattern, candidate):
+            return candidate
+    return None
 
 
 def gate_flags(chart):
@@ -94,6 +122,8 @@ def gate_flags(chart):
     if not os.path.isfile(path):
         return []
     values = yaml.safe_load(open(path, encoding='utf-8').read()) or {}
+    schema_path = os.path.join(chart, 'values.schema.json')
+    schema = json.load(open(schema_path, encoding='utf-8')) if os.path.isfile(schema_path) else None
     out = []
 
     def walk(node, prefix=''):
@@ -103,7 +133,11 @@ def gate_flags(chart):
         elif isinstance(node, bool):
             out.append((prefix, 'true'))
         elif isinstance(node, str) and node == '':
-            out.append((prefix, SENTINEL))
+            on = sentinel_for(schema, prefix)
+            if on is None:
+                print(f'  NOTE {os.path.basename(chart)}: no sentinel fits the pattern of {prefix}; that gate is not swept', file=sys.stderr)
+            else:
+                out.append((prefix, on))
     walk(values)
     return out
 

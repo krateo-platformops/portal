@@ -62,6 +62,20 @@
       "minLength": 1,
       "title": "recordsNamespace",
       "type": "string"
+    },
+    "tenancy": {
+      "description": "What this installation calls its customers in the texts it shows: tenant (the default) or organization (a main platform, where each customer has a cluster of its own). Only on-screen texts change: labels, object names, addresses and parameters keep their names (krateo.io/tenant stays). Every text that says tenant has a second catalog message for organization. An unknown word fails the render. No schema default: unset means tenant.",
+      "type": "object",
+      "properties": {
+        "word": {
+          "description": "tenant or organization. Unset means tenant.",
+          "type": "string",
+          "enum": [
+            "tenant",
+            "organization"
+          ]
+        }
+      }
     }
   },
   "type": "object"

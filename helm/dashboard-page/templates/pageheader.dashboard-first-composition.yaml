@@ -1,0 +1,50 @@
+{{/* THE HEADER WHILE THE GUIDE IS SHOWN AND THE PERSON OWNS ONE COMPOSITION (placed by flex.dashboard-returning.yaml instead of the counts header): the greeting and one sentence that says where
+     their first composition is, in the words of the approved dashboard canvas: on its way, running, or needing a fix. The state is the counts of restaction.dashboard-returning (with one
+     composition exactly one of ready, needs and progress is 1), so it is the same verdict the list and the card give. A composition in no state this page knows (paused, unassessed)
+     says nothing but the counts line. The actions are the counts header's. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-composition-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "{greeting}, {displayName}"
+    subtitle: Here is how your compositions are doing.
+    subtitleKey: app.dashboard.returning.subtitle
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: dashboard-customize
+    - resourceRefId: dashboard-ask-agentiko
+    - resourceRefId: new-composition
+  widgetDataTemplate:
+  - forPath: subtitleKey
+    expression: '${ if (.readFailed // false) then "app.dashboard.returning.subtitle" elif (.needs // 0) > 0 then "app.dashboard.returning.subtitle-first-failed" elif (.progress // 0) > 0 then "app.dashboard.returning.subtitle-first-creating" elif (.ready // 0) > 0 then "app.dashboard.returning.subtitle-first-ready" else "app.dashboard.returning.subtitle" end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-customize
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-customize
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: new-composition
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: new-composition
+      namespace: {{ $.Release.Namespace }}
+      resource: buttons
+      verb: GET

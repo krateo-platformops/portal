@@ -13,8 +13,8 @@ spec:
     name: access-request-review
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: "The previous trial expired. Choose how to approve: start a new trial, or put the tenant on the standard plan."
-    titleKey: app.access-requests.review.prior-trial-note
+    title: {{ include "portal.tenancyText" (list $ "The previous trial expired. Choose how to approve: start a new trial, or put the tenant on the standard plan." "The previous trial expired. Choose how to approve: start a new trial, or put the organization on the standard plan.") | quote }}
+    titleKey: {{ include "portal.tenancyKey" (list $ "app.access-requests.review.prior-trial-note") }}
     type: warning
     showIcon: true
   widgetDataTemplate:

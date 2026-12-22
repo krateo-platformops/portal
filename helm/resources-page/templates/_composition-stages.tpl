@@ -21,7 +21,7 @@
     group: core.krateo.io
     resource: compositiondefinitions
     namespaceFrom: .metadata.namespace
-  filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1])}] | unique"
+  filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1]), kind: (.status.kind // \"\")}] | unique"
   continueOnError: true
   errorKey: crdsError
 {{- end -}}
@@ -55,5 +55,5 @@
     namespaceFrom: .metadata.namespace
   filter: >
     [.allCompositions.items[]?
-     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), st: ({url: .status.url, urlLabel: .status.urlLabel, unrefreshedFields: .status.unrefreshedFields, installRecovery: .status.installRecovery, installFailures: .status.installFailures, healthyChildrenCount: .status.healthyChildrenCount, managedChildrenCount: .status.managedChildrenCount} + (if ((.status // {}) | has("managed")) then {managed: []} else {} end)), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), st: ({url: .status.url, urlLabel: .status.urlLabel, unrefreshedFields: .status.unrefreshedFields, installRecovery: .status.installRecovery, installFailures: .status.installFailures, healthyChildrenCount: .status.healthyChildrenCount, managedChildrenCount: .status.managedChildrenCount} + (if ((.status // {}) | has("managed")) then {managed: []} else {} end) + (if (.status.firstReadyTime // "") != "" then {firstReadyTime: .status.firstReadyTime} else {} end) + (if (.status.helmChartVersion // "") != "" then {helmChartVersion: .status.helmChartVersion} else {} end)), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
 {{- end -}}

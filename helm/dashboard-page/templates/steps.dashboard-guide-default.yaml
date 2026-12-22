@@ -20,7 +20,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.defaultGuide.items // [])[] | { who: .who, whoKey: .whoKey, title: .title, titleKey: .titleKey, description: .description, descriptionKey: .descriptionKey, status: .status } ] }'
+    expression: '${ [ (.defaultGuide.items // [])[] | { who: .who, whoKey: .whoKey, title: .title, titleKey: .titleKey, description: .description, descriptionKey: .descriptionKey, descriptionParams: (.descriptionParams // {}), status: .status } ] }'
   - forPath: current
     expression: '${ ((.defaultGuide.items // []) | to_entries | map(select(.value.status != "finish")) | .[0].key) // ((.defaultGuide.items // []) | length) }'
   resourcesRefs:

@@ -261,11 +261,15 @@ def main():
     check('the tenants on the list read as a line', (tpl(cur, s2, 'text'), tpl(cur, s2, 'textParams')), ('Already on the list: a. They stay on it.', {'tenants': 'a'}))
     check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})
     sel2 = lambda n: state(rollout={**PASSED, f'{NAME}.stage': 'selected'}, tenants=n)  # noqa: E731
-    check('stage 3 confirm names the count', tpl(btn, sel2(14), 'actions.rest[0].confirmation.title'), f'Offer {NAME} to all 14 tenants?')
-    msg = tpl(btn, sel2(14), 'actions.rest[0].confirmation.message')
-    check('stage 3 confirm: today and later, the last test', ("today's and any created later" in msg, 'Last test: Passed' in msg), (True, True))
+    conf3 = btn['spec']['widgetData']['actions']['rest'][0]['confirmation']  # catalog messages: the page fills in the name, the version, the count and the last test
+    check('stage 3 confirm is keyed', {k: conf3.get(k) for k in conf3 if k.endswith('Key')}, {
+        'titleKey': 'app.blueprint-onboarding.expose.enable-all-confirm-title-named', 'messageKey': 'app.blueprint-onboarding.expose.enable-all-confirm-message-named',
+        'okLabelKey': 'app.blueprint-onboarding.expose.enable-all'})
+    check('stage 3 confirm names the count', tpl(btn, sel2(14), 'actions.rest[0].confirmation.titleParams'), {'name': NAME, 'count': 14})
+    check('stage 3 confirm: the name, the version and the last test', tpl(btn, sel2(14), 'actions.rest[0].confirmation.messageParams'), {'name': NAME, 'version': '0.3.1', 'test': 'Passed'})
+    check('stage 3 confirm without its catalog still says today and later', "today's and any created later" in conf3['message'], True)
     check('stage 3 always asks (not confirmAgentOnly)', btn['spec']['widgetData']['actions']['rest'][0].get('confirmAgentOnly'), None)
-    check('one tenant reads as one', tpl(btn, sel2(1), 'actions.rest[0].confirmation.title'), f'Offer {NAME} to all 1 tenant?')
+    check('one tenant is counted as one (the message has a plural)', tpl(btn, sel2(1), 'actions.rest[0].confirmation.titleParams')['count'], 1)
     sent = {o['value'] for o in ov if o['name'].endswith('.stage"]')} | {tpl(btn, s2, 'actions.rest[0].payload')['data'][f'{NAME}.stage']}
     check('the page can only ever send selected or all (never an unknown stage, never platform)', sent <= {'selected', 'all'}, True)
 

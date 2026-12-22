@@ -51,6 +51,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "tenancy.platformStage" . | nindent 4 }}
     {{/* EVERY NAMESPACE THE CALLER MAY READ, no namespace written here: the cluster-wide list under a userAccessFilter
          (as compositions-list does). snowplow lists as its own account and keeps the items in the namespaces where the
          CALLER may list them: a tenant sees its own namespace's alerts, an administrator every namespace's. */}}
@@ -120,6 +121,7 @@ spec:
         namespaceFrom: .metadata.name
       filter: "[ (.readNamespaces.items // [])[] | .metadata.name ]"
   filter: |
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
@@ -159,7 +161,7 @@ spec:
     | ((.projects // "") | tostring) as $projects
     {{/* ?projects= is a scope on the data, not only a parameter of the links: the alerts (and the incidents counted beside them) of the namespaces it names, nothing else. No selection is every namespace the caller may read. */}}
     | ($projects | split(",") | map(select(. != ""))) as $projSel
-    | def inScope($ns): ($projSel | length) == 0 or any($projSel[]; . == $ns);
+    | def inScope($ns): ($projSel | length) == 0 or inProjects($projSel; $ns);
       (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
@@ -312,9 +314,11 @@ spec:
              page can still say "Showing the alerts in tenant-c". "empty" is a read that succeeded and found no namespace. A failed read of that list falls back to the rows' namespaces. */}}
         scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
                 | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.routeNs) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+                | ($projSel | map(select(. != "~platform")) + (if ($projSel | index("~platform")) != null then ($n | map(select(isPlatformNs(.)))) else [] end) | unique) as $projNs
                 | if $failed then { kind: "none" }
-                  elif ($projSel | length) == 1 then { kind: "one", namespace: $projSel[0], count: 1 }
-                  elif ($projSel | length) > 1 then { kind: "many", namespace: "", count: ($projSel | length) }
+                  elif ($projNs | length) == 1 then { kind: "one", namespace: $projNs[0], count: 1 }
+                  elif ($projNs | length) > 1 then { kind: "many", namespace: "", count: ($projNs | length) }
+                  elif ($projSel | length) > 0 then { kind: "many", namespace: "", count: 0 }
                   elif $all then { kind: "all", namespace: "", count: 0 }
                   elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }

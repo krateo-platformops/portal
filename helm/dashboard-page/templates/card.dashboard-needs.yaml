@@ -26,13 +26,19 @@ spec:
     - tables
     - paragraphs
     - segmenteds
-    - flexes
+    - buttons
     items:
     - resourceRefId: dashboard-needs-state-chips
     - resourceRefId: dashboard-needs-cards
+    footer: []
   widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.sources // []) | length) == 0 or (.needs.count // 0) == 0 }'
+  {{/* When the picked state holds more than the 6 cards drawn: "Showing 6 of 7" and the link to the Full list, in the card's own footer (a row of their own would be one more round of reads). */}}
+  - forPath: footer
+    expression: '${ if ((.needs.table // false) | not) and (((.needs.rows // []) | length) > 6) then [ { resourceRefId: "dashboard-needs-more" }, { resourceRefId: "dashboard-needs-more-link" } ] else [] end }'
   - forPath: items
-    expression: '${ [ { resourceRefId: "dashboard-needs-state-chips" } ] + (if ((.needs.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-needs-empty" } ] elif (.needs.table // false) then [ { resourceRefId: "dashboard-needs-table" } ] else [ { resourceRefId: "dashboard-needs-cards" } ] + (if ((.needs.rows // []) | length) > 6 then [ { resourceRefId: "dashboard-needs-more-row" } ] else [] end) end) }'
+    expression: '${ [ { resourceRefId: "dashboard-needs-state-chips" } ] + (if ((.needs.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-needs-empty" } ] elif (.needs.table // false) then [ { resourceRefId: "dashboard-needs-table" } ] else [ { resourceRefId: "dashboard-needs-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: dashboard-needs-view
@@ -59,11 +65,17 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
-    - id: dashboard-needs-more-row
+    - id: dashboard-needs-more
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: dashboard-needs-more-row
+      name: dashboard-needs-more
       namespace: {{ $.Values.namespace }}
-      resource: flexes
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-needs-more-link
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-more-link
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: dashboard-needs-table
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -272,6 +284,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: "By source"
     titleKey: app.dashboard.needs.by-source-title
@@ -281,6 +296,9 @@ spec:
     - piecharts
     items:
     - resourceRefId: dashboard-needs-by-source
+  widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.needs.bySource // []) | length) < 2 }'
   resourcesRefs:
     items:
     - id: dashboard-needs-by-source

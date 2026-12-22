@@ -1,0 +1,27 @@
+{{/* "Create another composition →" on the creating card: the person may start the next one while this one is on its way. A link, to the blueprints they can create from. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-create-another
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Create another composition →
+    labelKey: app.dashboard.first-composition.create-another
+    type: link
+    size: middle
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /blueprints
+  resourcesRefs:
+    items: []

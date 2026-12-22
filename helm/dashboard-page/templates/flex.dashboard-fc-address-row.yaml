@@ -1,0 +1,53 @@
+{{/* THE ADDRESS ROW of the Ready card: "Address", the address as one copyable line and Open (↗), which opens it in a new tab and is drawn only when the address is to be opened
+     (not stale, serving, https). A composition that publishes no address has no row at all (the foot says nothing about one). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-address-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - buttons
+    vertical: false
+    gap: middle
+    align: center
+    wrap: true
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.first.ro.address // null) as $a | if $a == null then [] else [ { resourceRefId: "dashboard-fc-address-title" }, { resourceRefId: "dashboard-fc-address" } ] + (if ($a.open // false) then [ { resourceRefId: (if ($a.label // "Open") == "Open" then "dashboard-fc-address-open-default" else "dashboard-fc-address-open" end) } ] else [] end) end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-fc-address-title
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-address-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-address
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-address
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-address-open
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-address-open
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-fc-address-open-default
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-address-open-default
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

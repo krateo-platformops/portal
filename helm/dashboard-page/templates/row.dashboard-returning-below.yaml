@@ -1,0 +1,46 @@
+{{/* WHAT SITS BELOW THE GUIDE (a Row of its own, so the page stays within its depth budget: the choice is made here, not one container further down) while the guide is shown (the approved dashboard canvas, frames 2 to 4): the guide is the page then, so while the first composition is on its way or has stopped
+     nothing follows its card; once it is Ready the three next steps and the person's compositions follow, as the list only (the recent changes and the blueprints to create from come back after "Hide this guide").
+     With a platform guide (acmp), which has no first-composition card, or when the guide's read says nothing about a first composition, the whole returning body stays: nothing is hidden on a guess. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-below
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    - flexes
+    - listies
+    alignment: top
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.source // "") != "default" or ((.first.card // "") == "") then [ { resourceRefId: "dashboard-returning-compositions", size: 16, xs: 24, lg: 16 }, { resourceRefId: "dashboard-returning-side", size: 8, xs: 24, lg: 8 } ] elif .first.card == "ready" then [ { resourceRefId: "dashboard-next-steps", size: 24, xs: 24, lg: 24 }, { resourceRefId: "dashboard-returning-compositions", size: 24, xs: 24, lg: 24 } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: dashboard-returning-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-side
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: dashboard-next-steps
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-next-steps
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-returning-compositions
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-compositions
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
