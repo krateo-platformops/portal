@@ -1141,6 +1141,11 @@
     },
     "Tag/composition-detail-access-plan-ended": {
       "label": "app.compositions.access-plan.ended"
+    },
+    "PageHeader/composition-detail-page-header": {
+      "subtitle": [
+        "app.compositions.header.created-by"
+      ]
     }
   },
   "keyPrefix": "app.compositions.",
