@@ -4,12 +4,15 @@
   163 the existing-grants card says a row click re-scopes the page                       179 the reviews' two caps (24, then 8 a page) are said once, with the numbers
   184 "Record as change request open" has a sentence saying what it does                 199 Save draft says the draft stays in this browser
   40  Clusters search filters as you type.
-Uses git and helm; no cluster. Exit code = failures."""
+Uses git and helm; no cluster. With --crds DIR every widget these findings changed is also RESOLVED with its test data and validated against the CRDs in DIR (frontend-crds of the floor).
+Usage: test-cta-small.py [--crds DIR]. Exit code = failures."""
 if __name__ == '__main__':
     import _args
-    _args.check()
+    _args.check(valued=('--crds',))
+import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 
 import yaml
@@ -73,6 +76,36 @@ CASES = [
 ]
 
 
+def _load(name, file):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), file))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def validate_against(crds_dir):
+    """Every widget the findings changed, resolved with its test data (the sibling tests' own fixtures), against the CRDs in `crds_dir`."""
+    tbi = _load('tbi', 'test-builder-install.py')
+    tsp = _load('tsp', 'test-settings-platform.py')
+    tpr = _load('tpr', 'test-platform-review.py')
+    chart = lambda name: tbi.Chart(tbi.render(os.path.join(ROOT, 'helm', name)))  # noqa: E731
+    settings = chart('settings-page')
+    tsp.CHART = settings
+    theme_out = tsp.read(tsp.ALL)
+    for kind, name, out in (('Card', 'settings-theme-card', theme_out), ('Flex', 'settings-theme-reset-row', {}), ('Paragraph', 'settings-theme-reset-note', {}),
+                            ('Button', 'settings-theme-reset', theme_out), ('Select', 'access-ns-select', {}), ('Card', 'access-grants-card', {})):
+        tbi.resolved_widget(settings, kind, name, out, {}, f'{kind}/{name}')
+    reviews = chart('reviews-page')
+    review_out = tpr.resolved(reviews, 'platform-reviews', tpr.list_responses(), {})
+    for kind, name in (('Paragraph', 'reviews-more'), ('Button', 'review-proposal-record')):
+        tbi.resolved_widget(reviews, kind, name, review_out, {}, f'{kind}/{name}')
+    tbi.resolved_widget(chart('clusters-page'), 'Input', 'clusters-search', {}, {}, 'Input/clusters-search')
+    tbi.resolved_widget(chart('portal-agents'), 'Form', 'agent-create', {}, {}, 'Form/agent-create')
+    problems = tbi.validate_resolved(crds_dir)
+    print(f'{len(tbi.RESOLVED)} resolved widgets validated against {crds_dir}')
+    return list(dict.fromkeys(problems))
+
+
 def main():
     cache = {}
     for chart, label, read, want in CASES:
@@ -86,6 +119,9 @@ def main():
                 got = f'<{type(exc).__name__}>'
             if (got == want) != expect_equal:
                 fails.append(f'{label} [{tag}]: got {got!r}, want {"" if expect_equal else "something else than "}{want!r}')
+    args = sys.argv[1:]
+    if '--crds' in args:
+        fails.extend(f'CRD: {p}' for p in validate_against(args[args.index('--crds') + 1]))
     for x in fails:
         print('FAIL', x)
     print('ok' if not fails else f'{len(fails)} failure(s)')
