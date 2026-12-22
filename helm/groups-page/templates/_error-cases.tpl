@@ -1,0 +1,64 @@
+{{/*
+  groups.errorCases: what a refused change says, for every change this chart sends to the groups service: ONE list, so no action can forget a
+  refusal and the sentences never differ between actions. The service's code is the start of the Status message ("in_use: ..."); `reason` is shared
+  between several codes (Conflict for in_use, already_exists and people_changed), so the case is chosen on the code, never on the reason. The service's
+  own text is never shown: the sentences are the catalog's. The second factor is not here: the portal's verification window opens by itself, and a
+  failed or cancelled one says so itself. Retry-After and the causes of a refusal are shown by the action.
+  Included with `nindent` under an action's `errorMessageCases:`.
+*/}}
+{{- define "groups.errorCases" -}}
+- status: "409"
+  when: '${ ((.response.message // "") | startswith("in_use:")) and (((.response.details.causes // []) | map(select(.reason == "Rule")) | length) > 0) }'
+  key: app.groups.refusal.in-use-rule
+  fallback: This group can’t be deleted yet. Something still uses it, and a rule that names it would stay behind unnoticed. If someone later made a group with the same name, the rule would fill it with people at their next sign-in. Nothing was changed.
+- status: "409"
+  when: '${ (.response.message // "") | startswith("in_use:") }'
+  key: app.groups.refusal.in-use
+  fallback: This group can’t be deleted yet. Something still uses it. Nothing was changed.
+- status: "409"
+  when: '${ (.response.message // "") | startswith("people_changed:") }'
+  key: app.groups.refusal.people-changed
+  params:
+    count: '${ (.response.details.causes[0].message // "") }'
+  fallback: This group now has a different number of people than the one you confirmed. Nothing was deleted. Check the people, then delete again.
+- status: "409"
+  key: app.groups.refusal.already-exists
+  fallback: A group with this name already exists here. Choose another name, or open the existing group.
+- status: "403"
+  when: '${ (.response.message // "") | startswith("protected_group:") }'
+  key: app.groups.refusal.protected
+  fallback: This group is protected. It gives rights over the whole platform, so it can’t be changed here.
+- status: "403"
+  when: '${ (.response.message // "") | startswith("from_installation_settings:") }'
+  key: app.groups.refusal.from-settings
+  fallback: This is set in the installation’s settings, so it can’t be changed here. The installation would put it back.
+- status: "403"
+  when: '${ (.response.message // "") | startswith("wrong_origin:") }'
+  key: app.groups.refusal.wrong-origin
+  fallback: The change was refused because it did not come from this portal. Reload the page and try again. Nothing was changed.
+- status: "403"
+  key: app.groups.refusal.not-admin
+  fallback: Only platform administrators can change groups.
+- status: "404"
+  when: '${ (.response.message // "") | startswith("person_not_found:") }'
+  key: app.groups.refusal.person-not-found
+  fallback: There is no person with that username in the sign-in system. Nothing was changed.
+- status: "404"
+  key: app.groups.refusal.not-found
+  fallback: This group no longer exists. Go back to the list of groups.
+- status: "422"
+  key: app.groups.refusal.invalid-name
+  fallback: That isn’t a valid group name. Use lowercase letters, digits and hyphens, starting and ending with a letter or a digit, at most 63. For example orders-team.
+- status: "400"
+  key: app.groups.refusal.bad-request
+  fallback: The change was not understood. Nothing was changed. Reload the page and try again.
+- status: "401"
+  key: app.groups.refusal.not-signed-in
+  fallback: Your sign-in has ended. Sign in again, then repeat the change.
+- status: "429"
+  key: app.groups.refusal.too-many
+  fallback: Too many changes in a short time. Try again in a moment.
+- status: "503"
+  key: app.groups.refusal.unavailable
+  fallback: The sign-in system didn’t answer. Nothing was changed. Try again in a moment.
+{{- end }}

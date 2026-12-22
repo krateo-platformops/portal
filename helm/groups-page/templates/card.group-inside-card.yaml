@@ -20,8 +20,12 @@ spec:
     variant: outlined
     allowedResources:
     - listies
+    - buttons
     items:
     - resourceRefId: group-inside
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.inside // []) | length) > 0 then [ { resourceRefId: "group-inside" } ] else [] end) + [ { resourceRefId: "group-create-inside" } ] }'
   resourcesRefs:
     items:
     - id: group-inside
@@ -29,4 +33,10 @@ spec:
       name: group-inside
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: group-create-inside
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-create-inside
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

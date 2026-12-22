@@ -20,8 +20,12 @@ spec:
     variant: outlined
     allowedResources:
     - descriptions
+    - buttons
     items:
     - resourceRefId: group-details
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "group-details" } ] + (if (.group.hasDescription // false) then [ { resourceRefId: "group-describe" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: group-details
@@ -29,4 +33,10 @@ spec:
       name: group-details
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: group-describe
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-describe
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

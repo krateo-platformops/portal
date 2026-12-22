@@ -32,9 +32,48 @@ spec:
     - valueKey: signin
       title: At next sign-in
       titleKey: app.groups.group-people.column-signin
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: remove
+      label: Remove
+      labelKey: app.groups.group-people.remove
+      icon: fa-xmark
+      type: default
+      disabledWhenKey: locked
+      disabledReason: This person can’t be removed here.
+      disabledReasonKeyField: lockKey
     dataSource: []
+    actions:
+      service:
+      - id: remove
+        type: service
+        service: groups
+        method: DELETE
+        path: /${id}/people/${personId}
+        confirmation:
+          title: Remove ${username}?
+          titleKey: app.groups.group-people.remove-title
+          titleParams:
+            name: ${username}
+          message: ${username} loses what this group gives them.
+          messageKey: app.groups.group-people.remove-message
+          messageParams:
+            name: ${username}
+            decides: ${decides}
+          okLabel: Remove
+          okLabelKey: app.groups.group-people.remove
+        successMessage: Person removed.
+        successMessageKey: app.groups.group-people.remove-success
+        errorMessage: The person could not be removed.
+        errorMessageKey: app.groups.group-people.remove-error
+        loading:
+          display: true
+        errorMessageCases:
+          {{- include "groups.errorCases" . | nindent 10 }}
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.people // [])[] | [ {valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else .username end)}, {valueKey:"username",kind:"jsonSchemaType",type:"string",stringValue:.username}, (if .ruleDecides then {valueKey:"signin",kind:"tag",stringValue:"A rule decides",stringValueKey:"app.groups.group-people.rule-decides",color:"blue"} elif (.removable | not) then {valueKey:"signin",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end) ] ] }'
+    expression: '${ [ (.people // [])[] | [ {valueKey:"person",kind:"jsonSchemaType",type:"string",stringValue:(if (.displayName // "") != "" then .displayName else .username end)}, {valueKey:"username",kind:"jsonSchemaType",type:"string",stringValue:.username}, (if .ruleDecides then {valueKey:"signin",kind:"tag",stringValue:"A rule decides",stringValueKey:"app.groups.group-people.rule-decides",color:"blue"} elif (.removable | not) then {valueKey:"signin",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"personId",kind:"jsonSchemaType",type:"string",stringValue:(.id // "")}, {valueKey:"decides",kind:"jsonSchemaType",type:"string",stringValue:(.decides // "no")}, {valueKey:"locked",kind:"jsonSchemaType",type:"string",stringValue:(if (.lockKey // "") != "" then "true" else "false" end)}, {valueKey:"lockKey",kind:"jsonSchemaType",type:"string",stringValue:(.lockKey // "")} ] ] }'
+  - forPath: actions.service[0].confirmation.alert
+    expression: '${ .effectAlert }'
   resourcesRefs:
     items: []

@@ -23,6 +23,16 @@
       "app.groups.group-access.confirm-title",
       "app.groups.group-access.confirm-when",
       "app.groups.group-access.submit",
+      "app.groups.group-add.confirm-title",
+      "app.groups.group-add.rule-warning",
+      "app.groups.group-add.submit",
+      "app.groups.group-delete.confirm-message",
+      "app.groups.group-delete.confirm-message-capped",
+      "app.groups.group-delete.confirm-title",
+      "app.groups.group-delete.label",
+      "app.groups.group-people.locked-protected",
+      "app.groups.group-people.locked-read-only",
+      "app.groups.group-people.locked-settings",
       "app.groups.group-rules.everyone",
       "app.groups.group-rules.exact-one",
       "app.groups.group-rules.exact-two",
@@ -75,17 +85,43 @@
       "description": "app.groups.read-only.body",
       "title": "app.groups.read-only.title"
     },
+    "Button/group-add-person": {
+      "actions.openDrawer[0].title": "app.groups.group-add.drawer-title",
+      "disabledReason": [
+        "app.groups.group-action.disabled-protected",
+        "app.groups.group-action.disabled-read-only"
+      ],
+      "label": "app.groups.group-add.submit"
+    },
     "Button/group-back": {
       "label": "app.groups.group-header.back"
     },
-    "Button/group-delete": {
+    "Button/group-create-inside": {
+      "actions.openDrawer[0].title": "app.groups.group-create.inside-title",
       "disabledReason": [
-        "app.groups.create.disabled-not-yet",
-        "app.groups.create.disabled-read-only",
+        "app.groups.group-action.disabled-protected",
+        "app.groups.group-action.disabled-read-only"
+      ],
+      "label": "app.groups.group-create.inside-open"
+    },
+    "Button/group-delete": {
+      "actions.service[0].errorMessage": "app.groups.group-delete.error",
+      "actions.service[0].successMessage": "app.groups.group-delete.success",
+      "disabledReason": [
+        "app.groups.group-action.disabled-read-only",
         "app.groups.group-delete.disabled-protected",
         "app.groups.group-delete.disabled-settings"
       ],
       "label": "app.groups.group-delete.label"
+    },
+    "Button/group-describe": {
+      "actions.openDrawer[0].title": "app.groups.group-describe.drawer-title",
+      "disabledReason": [
+        "app.groups.group-action.disabled-protected",
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-action.disabled-settings"
+      ],
+      "label": "app.groups.group-describe.open"
     },
     "Button/group-give-access": {
       "actions.openDrawer[0].title": "app.groups.group-access.drawer-title",
@@ -95,9 +131,10 @@
       "label": "app.groups.group-people.show-more"
     },
     "Button/groups-create": {
+      "actions.openDrawer[0].title": "app.groups.group-create.drawer-title",
       "disabledReason": [
-        "app.groups.create.disabled-not-yet",
         "app.groups.create.disabled-read-only",
+        "app.groups.create.disabled-top",
         "app.groups.create.disabled-unavailable"
       ],
       "label": "app.groups.header.create"
@@ -117,6 +154,35 @@
     "Card/group-rules-card": {
       "title": "app.groups.group-rules.title"
     },
+    "Form/group-add-person-form": {
+      "actions.service[0].errorMessage": "app.groups.group-add.error",
+      "actions.service[0].successMessage": "app.groups.group-add.success",
+      "buttonConfig.primary.label": "app.groups.group-add.submit",
+      "stringSchema.properties.username.description": "app.groups.group-add.username-description",
+      "stringSchema.properties.username.title": "app.groups.group-add.username-title"
+    },
+    "Form/group-create-inside-form": {
+      "actions.service[0].confirmation.message": "app.groups.group-create.confirm-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.header.create",
+      "actions.service[0].confirmation.title": "app.groups.group-create.confirm-title",
+      "actions.service[0].errorMessage": "app.groups.group-create.error",
+      "actions.service[0].successMessage": "app.groups.group-create.success",
+      "buttonConfig.primary.label": "app.groups.header.create",
+      "stringSchema.properties.description.description": "app.groups.group-create.description-description",
+      "stringSchema.properties.description.title": "app.groups.group-create.description-title",
+      "stringSchema.properties.name.description": "app.groups.group-create.name-description-inside",
+      "stringSchema.properties.name.title": "app.groups.group-create.name-title"
+    },
+    "Form/group-describe-form": {
+      "actions.service[0].confirmation.message": "app.groups.group-describe.confirm-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.group-describe.save",
+      "actions.service[0].confirmation.title": "app.groups.group-describe.confirm-title",
+      "actions.service[0].errorMessage": "app.groups.group-describe.error",
+      "actions.service[0].successMessage": "app.groups.group-describe.success",
+      "buttonConfig.primary.label": "app.groups.group-describe.save",
+      "stringSchema.properties.description.description": "app.groups.group-describe.description-description",
+      "stringSchema.properties.description.title": "app.groups.group-create.description-title"
+    },
     "Form/group-give-access": {
       "actions.rest[0].errorMessage": "app.groups.group-access.error",
       "actions.rest[0].successMessage": "app.groups.group-access.success",
@@ -130,6 +196,18 @@
       "stringSchema.properties.preset.oneOf[2].description": "app.groups.group-access.preset-editor-description",
       "stringSchema.properties.preset.oneOf[2].title": "app.groups.group-access.preset-editor-title",
       "stringSchema.properties.preset.title": "app.groups.group-access.preset-title"
+    },
+    "Form/groups-create-form": {
+      "actions.service[0].confirmation.message": "app.groups.group-create.confirm-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.header.create",
+      "actions.service[0].confirmation.title": "app.groups.group-create.confirm-title",
+      "actions.service[0].errorMessage": "app.groups.group-create.error",
+      "actions.service[0].successMessage": "app.groups.group-create.success",
+      "buttonConfig.primary.label": "app.groups.header.create",
+      "stringSchema.properties.description.description": "app.groups.group-create.description-description",
+      "stringSchema.properties.description.title": "app.groups.group-create.description-title",
+      "stringSchema.properties.name.description": "app.groups.group-create.name-description",
+      "stringSchema.properties.name.title": "app.groups.group-create.name-title"
     },
     "PageHeader/groups-header": {
       "subtitle": "app.groups.header.subtitle",
@@ -183,9 +261,15 @@
       ]
     },
     "Table/group-people": {
+      "actions.service[0].confirmation.message": "app.groups.group-people.remove-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.group-people.remove",
+      "actions.service[0].confirmation.title": "app.groups.group-people.remove-title",
+      "actions.service[0].errorMessage": "app.groups.group-people.remove-error",
+      "actions.service[0].successMessage": "app.groups.group-people.remove-success",
       "columns[0].title": "app.groups.group-people.column-person",
       "columns[1].title": "app.groups.group-people.column-username",
-      "columns[2].title": "app.groups.group-people.column-signin"
+      "columns[2].title": "app.groups.group-people.column-signin",
+      "rowActions[0].label": "app.groups.group-people.remove"
     },
     "Table/groups-table": {
       "columns[0].title": "app.groups.table.column-group",

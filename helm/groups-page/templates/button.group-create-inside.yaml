@@ -1,0 +1,49 @@
+{{/* "Create a group inside": opens the create form with THIS group as the parent. Disabled, with the reason, unless the service allows creating inside it (a protected group does not). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-create-inside
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Create a group inside
+    labelKey: app.groups.group-create.inside-open
+    icon: fa-plus
+    type: default
+    size: middle
+    clickActionId: open
+    disabled: false
+    disabledReason: This can’t be changed from here.
+    disabledReasonKey: app.groups.group-action.disabled-read-only
+    actions:
+      openDrawer:
+        - id: open
+          type: openDrawer
+          resourceRefId: create-form
+          title: Create a group inside this one
+          titleKey: app.groups.group-create.inside-title
+          size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.group.canCreateInside // false) | not }'
+    - forPath: disabledReasonKey
+      expression: >-
+        ${ if (.group.note // "") == "protected" then "app.groups.group-action.disabled-protected"
+           elif (.readOnly // false) then "app.groups.group-action.disabled-read-only"
+           else "app.groups.group-action.disabled-read-only" end }
+  resourcesRefs:
+    items:
+      - id: create-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: group-create-inside-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

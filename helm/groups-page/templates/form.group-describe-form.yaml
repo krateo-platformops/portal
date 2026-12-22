@@ -1,0 +1,57 @@
+{{/* Edit the description (PATCH, the description and nothing else, at most 255 characters). Prefilled from the group. Drawn only where the provider keeps descriptions. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-describe-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    stringSchema: |-
+      {"type":"object","required":[],"properties":{"description":{"type":"string","title":"Description","titleKey":"app.groups.group-create.description-title","description":"At most 255 characters.","descriptionKey":"app.groups.group-describe.description-description","maxLength":255}}}
+    buttonConfig:
+      primary:
+        label: Save
+        labelKey: app.groups.group-describe.save
+        icon: fa-check
+    actions:
+      service:
+        - id: submit
+          type: service
+          service: groups
+          method: PATCH
+          path: /${id}
+          payload:
+            description: ""
+          payloadToOverride:
+            - name: description
+              value: '${ .json.description // "" }'
+          confirmation:
+            title: Change the description?
+            titleKey: app.groups.group-describe.confirm-title
+            message: Only the description changes. The group, its people and its access stay as they are.
+            messageKey: app.groups.group-describe.confirm-message
+            okLabel: Save
+            okLabelKey: app.groups.group-describe.save
+          successMessage: Description saved.
+          successMessageKey: app.groups.group-describe.success
+          errorMessage: The description could not be saved.
+          errorMessageKey: app.groups.group-describe.error
+          loading:
+            display: true
+          errorMessageCases:
+            {{- include "groups.errorCases" . | nindent 12 }}
+  widgetDataTemplate:
+    - forPath: initialValues
+      expression: '${ { description: (.group.description // "") } }'
+  resourcesRefs:
+    items: []

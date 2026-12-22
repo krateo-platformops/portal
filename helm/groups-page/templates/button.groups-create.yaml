@@ -1,13 +1,8 @@
-{{/* "Create a group", the page's one primary action.
+{{/* "Create a group", the page's one primary action: opens the drawer with the create form (a group at the top level; one INSIDE a group is made from
+     that group's page, where the parent is known).
 
-     Drawn from the service's own answer: enabled only when `canCreate` (the service says this person may
-     change groups AND that a group can be created at the top). Otherwise disabled with the reason, never
-     hidden. The click opens the create page, built with the write actions; until the frontend can send a
-     change to a service with the person's token (actions.service[]), the button stays disabled with the
-     reason that nothing can be changed from this page yet.
-
-     THE SHAPE IS LOAD-BEARING: the Button CRD requires `widgetData.clickActionId`, and `path` belongs on the
-     navigate action. */}}
+     Drawn from the service's own answer: enabled only when `canCreate` (the service says this person may change groups AND that a group can be
+     created at the top). Otherwise disabled with the reason, never hidden. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -32,15 +27,26 @@ spec:
     disabledReason: This can’t be changed from here.
     disabledReasonKey: app.groups.create.disabled-unavailable
     actions:
-      navigate:
+      openDrawer:
         - id: create
-          type: navigate
-          path: /groups/new
+          type: openDrawer
+          resourceRefId: create-form
+          title: Create a group
+          titleKey: app.groups.group-create.drawer-title
+          size: large
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ true }'
-
+      expression: '${ (.canCreate // false) | not }'
     - forPath: disabledReasonKey
-      expression: '${ if (.failed // false) then "app.groups.create.disabled-unavailable" elif (.readOnly // false) then "app.groups.create.disabled-read-only" else "app.groups.create.disabled-not-yet" end }'
+      expression: >-
+        ${ if (.failed // false) then "app.groups.create.disabled-unavailable"
+           elif (.readOnly // false) then "app.groups.create.disabled-read-only"
+           else "app.groups.create.disabled-top" end }
   resourcesRefs:
-    items: []
+    items:
+      - id: create-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: groups-create-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

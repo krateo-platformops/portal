@@ -1,0 +1,50 @@
+{{/* Add a person by username. The username goes in the BODY, never in an address. The confirmation says before the click when the change takes effect and, when a rule applies at every sign-in, that the rule may take the person out again (it wins in both directions). */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-add-person-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    stringSchema: |-
+      {"type":"object","required":["username"],"properties":{"username":{"type":"string","title":"Username","titleKey":"app.groups.group-add.username-title","description":"The name the person signs in with. It must exist in the sign-in system.","descriptionKey":"app.groups.group-add.username-description","minLength":1,"maxLength":255}}}
+    buttonConfig:
+      primary:
+        label: Add person
+        labelKey: app.groups.group-add.submit
+        icon: fa-check
+    actions:
+      service:
+        - id: submit
+          type: service
+          service: groups
+          method: POST
+          path: /${id}/people
+          payload:
+            username: ""
+          payloadToOverride:
+            - name: username
+              value: '${ .json.username }'
+          successMessage: Person added.
+          successMessageKey: app.groups.group-add.success
+          errorMessage: The person could not be added.
+          errorMessageKey: app.groups.group-add.error
+          loading:
+            display: true
+          errorMessageCases:
+            {{- include "groups.errorCases" . | nindent 12 }}
+  widgetDataTemplate:
+    - forPath: actions.service[0].confirmation
+      expression: '${ .addConfirmation }'
+  resourcesRefs:
+    items: []

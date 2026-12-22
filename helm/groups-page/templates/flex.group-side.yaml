@@ -28,7 +28,7 @@ spec:
         ${ [ { resourceRefId: "group-details-card" } ]
         + (if ((.rules // []) | length) > 0 then [ { resourceRefId: "group-rules-card" } ] else [] end)
         + [ { resourceRefId: "group-bound-card" } ]
-        + (if ((.inside // []) | length) > 0 then [ { resourceRefId: "group-inside-card" } ] else [] end) }
+        + (if ((.inside // []) | length) > 0 or (.group.canCreateInside // false) then [ { resourceRefId: "group-inside-card" } ] else [] end) }
   resourcesRefs:
     items:
     - id: group-details-card

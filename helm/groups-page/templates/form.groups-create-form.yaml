@@ -1,0 +1,57 @@
+{{/* The create-a-group form for the top level: the name (the LAST part only: the service builds the full name) and an optional description. The service decides what a valid name is (its nameRule) and answers invalid_name, which the page says in words; the page does not keep a second copy of the rule. A group can't be renamed, and the name says so. On success the new group opens, by the id the service answered. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-create-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    stringSchema: |-
+      {"type":"object","required":["name"],"properties":{"name":{"type":"string","title":"Name","titleKey":"app.groups.group-create.name-title","description":"Lowercase letters, digits and hyphens, starting and ending with a letter or a digit, at most 63. A group can’t be renamed: to change a name, make a new group and move its access over.","descriptionKey":"app.groups.group-create.name-description","minLength":1,"maxLength":63},"description":{"type":"string","title":"Description","titleKey":"app.groups.group-create.description-title","description":"Optional. You can change it later.","descriptionKey":"app.groups.group-create.description-description","maxLength":255}}}
+    buttonConfig:
+      primary:
+        label: Create group
+        labelKey: app.groups.header.create
+        icon: fa-check
+    actions:
+      service:
+        - id: submit
+          type: service
+          service: groups
+          method: POST
+          payload:
+            parentId: ""
+            name: ""
+            description: ""
+          payloadToOverride:
+            - name: name
+              value: '${ .json.name }'
+            - name: description
+              value: '${ .json.description // "" }'
+          confirmation:
+            title: Create this group?
+            titleKey: app.groups.group-create.confirm-title
+            message: A new group gives no access by itself, and its name can’t be changed later.
+            messageKey: app.groups.group-create.confirm-message
+            okLabel: Create group
+            okLabelKey: app.groups.header.create
+          successMessage: Group created.
+          successMessageKey: app.groups.group-create.success
+          errorMessage: The group could not be created.
+          errorMessageKey: app.groups.group-create.error
+          onSuccessNavigateTo: '${ "/groups/" + .response.id }'
+          loading:
+            display: true
+          errorMessageCases:
+            {{- include "groups.errorCases" . | nindent 12 }}
+  resourcesRefs:
+    items: []

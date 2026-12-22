@@ -29,7 +29,7 @@ spec:
     - resourceRefId: group-people
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if ((.people // []) | length) == 0 then [ { resourceRefId: "group-people-empty" } ] else [ { resourceRefId: "group-people" } ] end) + (if (.peopleCut // false) then [ { resourceRefId: "group-people-more" } ] + (if (.peopleNext // 0) > 0 then [ { resourceRefId: "group-people-show-more" } ] else [] end) else [] end) + [ { resourceRefId: "group-effect" } ] }'
+      expression: '${ (if ((.people // []) | length) == 0 then [ { resourceRefId: "group-people-empty" } ] else [ { resourceRefId: "group-people" } ] end) + (if (.peopleCut // false) then [ { resourceRefId: "group-people-more" } ] + (if (.peopleNext // 0) > 0 then [ { resourceRefId: "group-people-show-more" } ] else [] end) else [] end) + [ { resourceRefId: "group-effect" }, { resourceRefId: "group-add-person" } ] }'
   resourcesRefs:
     items:
     - id: group-people
@@ -53,6 +53,12 @@ spec:
     - id: group-people-show-more
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: group-people-show-more
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: group-add-person
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-add-person
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

@@ -1,0 +1,49 @@
+{{/* "Add person": opens the drawer with the add form. Drawn disabled, with the reason, when this person may not change who is in this group (the service's `allows` and `can`): never hidden. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-add-person
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Add person
+    labelKey: app.groups.group-add.submit
+    icon: fa-user-plus
+    type: default
+    size: middle
+    clickActionId: open
+    disabled: false
+    disabledReason: This can’t be changed from here.
+    disabledReasonKey: app.groups.group-action.disabled-read-only
+    actions:
+      openDrawer:
+        - id: open
+          type: openDrawer
+          resourceRefId: add-form
+          title: Add a person
+          titleKey: app.groups.group-add.drawer-title
+          size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.group.canPeople // false) | not }'
+    - forPath: disabledReasonKey
+      expression: >-
+        ${ if (.group.note // "") == "protected" then "app.groups.group-action.disabled-protected"
+           elif (.readOnly // false) then "app.groups.group-action.disabled-read-only"
+           else "app.groups.group-action.disabled-read-only" end }
+  resourcesRefs:
+    items:
+      - id: add-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: group-add-person-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

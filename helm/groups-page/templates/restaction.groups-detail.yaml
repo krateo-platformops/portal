@@ -157,14 +157,21 @@ spec:
           accessName: accessName($g),
           canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
           canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
-          canDelete: (($g.can.change // false) and ($allows | index("delete")) != null)
+          canDelete: (($g.can.change // false) and ($allows | index("delete")) != null),
+          canCreateInside: (($g.can.change // false) and ($allows | index("createInside")) != null)
         },
         people: [ ($p.items // [])[]? | {
           id: (.id // ""),
           username: (.username // ""),
           displayName: (.displayName // ""),
           ruleDecides: ((.atNextSignIn // "stays") == "ruleDecides"),
-          removable: (if has("removable") then .removable else true end)
+          removable: (if has("removable") then .removable else true end),
+          decides: (if ((.atNextSignIn // "stays") == "ruleDecides") then "yes" else "no" end),
+          # why Remove is off on this row, as a catalog key ("" when it is on): the group's own reason first, then the person's
+          lockKey: (if (($g.can.change // false) | not) then "app.groups.group-people.locked-read-only"
+                    elif (($allows | index("people")) == null) then "app.groups.group-people.locked-protected"
+                    elif ((if has("removable") then .removable else true end) | not) then "app.groups.group-people.locked-settings"
+                    else "" end)
         } ],
         giveAccess: {
           confirmation: {
@@ -179,6 +186,27 @@ spec:
             alert: { type: "info", message: "For people whose sign-in already has this group, it counts at once. People added to the group later get it when they sign in again.", messageKey: "app.groups.group-access.confirm-when" }
           }
         },
+        effectAlert: { type: "info", message: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .text), messageKey: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .key), messageParams: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .params) },
+        deleteConfirmation: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
+          | (($g.people // 0) | tonumber? // 0) as $n
+          | ($g.peopleMore // $p.peopleMore // false) as $capped
+          | {
+              title: ("Delete " + ($g.name // "") + "?"),
+              titleKey: "app.groups.group-delete.confirm-title",
+              titleParams: { name: ($g.name // "") },
+              message: (if $capped then ("More than " + ($n | tostring) + " people lose what this group gives them.") elif $n == 1 then "1 person loses what this group gives them." else (($n | tostring) + " people lose what this group gives them.") end),
+              messageKey: (if $capped then "app.groups.group-delete.confirm-message-capped" else "app.groups.group-delete.confirm-message" end),
+              messageParams: { count: $n },
+              okLabel: "Delete group",
+              okLabelKey: "app.groups.group-delete.label",
+              alert: { type: "warning", message: $ef.text, messageKey: $ef.key, messageParams: $ef.params }
+            }),
+        addConfirmation: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
+          | ((($g.rules // []) | map(select(.decides == true)) | length) > 0) as $ruled
+          | { title: ("Add this person to " + ($g.name // "") + "?"), titleKey: "app.groups.group-add.confirm-title", titleParams: { name: ($g.name // "") },
+              message: $ef.text, messageKey: $ef.key, messageParams: $ef.params,
+              okLabel: "Add person", okLabelKey: "app.groups.group-add.submit" }
+            + (if $ruled then { alert: { type: "warning", message: "A rule applies to this group at every sign-in. If this person’s sign-in doesn’t carry what the rule asks for, the rule removes them again at their next sign-in.", messageKey: "app.groups.group-add.rule-warning" } } else {} end)),
         peopleShown: (($p.items // []) | length),
         peopleCut: ((($p.next // "") | tostring) != ""),
         peopleMore: ((($g.peopleMore // $p.peopleMore // false))),

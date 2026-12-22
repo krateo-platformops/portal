@@ -1,0 +1,50 @@
+{{/* "Edit description": opens the drawer with the description form. Disabled, with the reason, unless the service allows describing this group and this person may change it. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-describe
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Edit description
+    labelKey: app.groups.group-describe.open
+    icon: fa-pen
+    type: default
+    size: middle
+    clickActionId: open
+    disabled: false
+    disabledReason: This can’t be changed from here.
+    disabledReasonKey: app.groups.group-action.disabled-read-only
+    actions:
+      openDrawer:
+        - id: open
+          type: openDrawer
+          resourceRefId: describe-form
+          title: Edit the description
+          titleKey: app.groups.group-describe.drawer-title
+          size: default
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.group.canDescribe // false) | not }'
+    - forPath: disabledReasonKey
+      expression: >-
+        ${ if (.group.note // "") == "protected" then "app.groups.group-action.disabled-protected"
+           elif (.group.note // "") == "settings" then "app.groups.group-action.disabled-settings"
+           elif (.readOnly // false) then "app.groups.group-action.disabled-read-only"
+           else "app.groups.group-action.disabled-read-only" end }
+  resourcesRefs:
+    items:
+      - id: describe-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: group-describe-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET
