@@ -61,7 +61,7 @@ def main():
     body = docs[('Row', 'composition-detail-body')]['spec']['widgetData']['items']
     check('the body is two columns, 15 : 9', [(i['resourceRefId'], i['size']) for i in body], [('composition-detail-main', 15), ('composition-detail-side', 9)])
     check('left column', [i['resourceRefId'] for i in docs[('Flex', 'composition-detail-main')]['spec']['widgetData']['items']],
-          ['composition-detail-status-row', 'card-composition-detail-spec', 'composition-detail-resources'])
+          ['composition-detail-status-slot', 'card-composition-detail-spec', 'composition-detail-resources'])
     side = docs[('Flex', 'composition-detail-side')]
     check('right column', [i['resourceRefId'] for i in side['spec']['widgetData']['items']],
           ['card-composition-detail-built-from', 'card-composition-detail-health', 'card-composition-detail-events', 'card-composition-detail-details'])

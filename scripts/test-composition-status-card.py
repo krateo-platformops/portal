@@ -169,8 +169,8 @@ def main():
     check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[:2], ['composition-detail-install-error-label', 'composition-detail-ready-failure'])
     check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
-    row = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'composition-detail-status-row')['spec']['widgetData']['items']]
-    check('the status slot is the whole row (the Status card, or one sentence when the composition is simply fine): the resource ratio is said once, the reconcile figures on the Activity tab', row, ['composition-detail-status-slot'])
+    main = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'composition-detail-main')['spec']['widgetData']['items']]
+    check('the status slot heads the left column on its own (the Status card, or one sentence when the composition is simply fine), with no Row of one column around it: the resource ratio is said once, the reconcile figures on the Activity tab', (main[0], any(d.get('metadata', {}).get('name') == 'composition-detail-status-row' for d in docs)), ('composition-detail-status-slot', False))
     relations = program(docs, 'Table', 'table-composition-detail-relations', 'dataSource')
     rows = run(relations, {'resources': [dict(res('Deployment', 'api', 'healthy', 'Healthy'), name='api'), dict(res('Job', 'migrate', 'failed', 'Failed'), name='migrate')]})
     cell = lambda r, k: next(c for c in r if c['valueKey'] == k)
