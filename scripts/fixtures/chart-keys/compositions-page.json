@@ -29,6 +29,10 @@
       "app.compositions.upgrade.error-failed",
       "app.compositions.upgrade.error-forbidden"
     ],
+    "Card/card-composition-detail-status items": [
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade"
+    ],
     "Descriptions/descriptions-composition-detail-architecture-where items": [
       "app.compositions.detail.state-change-request-open",
       "app.compositions.detail.state-committing",
@@ -81,6 +85,8 @@
       "app.compositions.rollout.ready"
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.ready"
     ],
     "Paragraph/composition-detail-status-verdict textParams": [
@@ -676,6 +682,12 @@
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.relations.retry"
     },
+    "Button/composition-detail-relations-show-all": {
+      "label": "app.compositions.relations.show-all"
+    },
+    "Button/composition-detail-status-which": {
+      "label": "app.compositions.status.which"
+    },
     "Button/composition-detail-upgrade-button": {
       "actions.rest[0].successMessage": "app.compositions.upgrade.approved-done",
       "label": "app.compositions.upgrade.button"
@@ -847,7 +859,8 @@
     },
     "Paragraph/composition-detail-relations-count": {
       "text": [
-        "app.compositions.relations.count"
+        "app.compositions.relations.count",
+        "app.compositions.relations.filtered"
       ]
     },
     "Paragraph/composition-detail-relations-empty": {
@@ -861,6 +874,11 @@
     },
     "Paragraph/composition-detail-relations-note": {
       "text": "app.compositions.relations.not-created-note"
+    },
+    "Paragraph/composition-detail-resources-graph-legend": {
+      "text": [
+        "app.compositions.resources-graph.legend"
+      ]
     },
     "Paragraph/composition-detail-resources-graph-note": {
       "text": [
@@ -877,8 +895,12 @@
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
         "app.compositions.rollout.converging-pending",
+        "app.compositions.rollout.creation-stopped",
+        "app.compositions.rollout.failed-install",
+        "app.compositions.rollout.failed-upgrade",
         "app.compositions.rollout.ready",
-        "app.compositions.rollout.ready-since"
+        "app.compositions.rollout.ready-since",
+        "app.compositions.rollout.upgrade-stopped"
       ]
     },
     "Paragraph/composition-detail-rollout-lagging": {

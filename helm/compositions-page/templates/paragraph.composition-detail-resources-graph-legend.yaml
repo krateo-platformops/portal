@@ -1,0 +1,25 @@
+{{/* Under the resource graph, only where it is drawn and some resources have no health signal: what the muted nodes are. The numbers are the resource list's own (the four states the graph
+     draws as unknown: no readiness to check, Ready Unknown, not observed, no Ready set), so the legend and the evidence line cannot disagree. No resources without a signal, no legend. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-resources-graph-legend
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+    size: small
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ "app.compositions.resources-graph.legend" }'
+    - forPath: textParams
+      expression: '${ { noSignal: (.noSignal.count // 0), evaluated: ((.total // 0) - (.noSignal.count // 0)) } }'
+  resourcesRefs:
+    items: []

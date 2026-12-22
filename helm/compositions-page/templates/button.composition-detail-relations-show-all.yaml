@@ -1,0 +1,29 @@
+{{/* Over the resource list narrowed to the ones with no health signal (?show=no-signal): back to all of them. The address is composition-resources' own (the composition's page without the narrowing). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-relations-show-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, show]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Show all resources
+    labelKey: app.compositions.relations.show-all
+    type: link
+    size: middle
+    clickActionId: all
+    actions:
+      navigate:
+        - id: all
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "all", type: "navigate", path: (if (.noSignal.allHref // "") != "" then .noSignal.allHref else "/compositions" end) } ] } }'
+  resourcesRefs:
+    items: []

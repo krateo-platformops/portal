@@ -91,6 +91,63 @@ def main():
     check('the row says Latest', (version_row(0)['note'], version_row(0)['noteKey']), ('Latest', 'app.compositions.built-from.latest'))
     check('the row says how many behind, with the count for the plural', (version_row(2)['noteKey'], version_row(2)['noteParams']), ('app.compositions.built-from.versions-behind', {'count': 2}))
     check('CONTROL: no count known, no note', 'note' in version_row(None), False)
+    # 3. A failed creation or upgrade: ONE headline with the controller's reason, said once
+    def doc(kind, name):
+        return next(d for d in docs if d['kind'] == kind and d['metadata']['name'] == name)
+
+    def tpl(d, path):
+        return next(t['expression'] for t in d['spec']['widgetDataTemplate'] if t['forPath'] == path).strip()[2:-1]
+    head = doc('Paragraph', 'composition-detail-rollout-headline')
+    MSG = 'Google Cloud has no room for another database instance in this project.'
+
+    def headline(phase, key, message):
+        data = {'rollout': {'phase': phase, 'headlineKey': key, 'headlineParams': {}}, 'failure': {'message': message}, 'composition': {}}
+        return jq(tpl(head, 'textKey'), data), jq(tpl(head, 'textParams'), data)
+    check('a failed creation reads Creation stopped with the controller\u2019s own words, unchanged', headline('failed', 'app.compositions.rollout.failed-install', MSG), ('app.compositions.rollout.creation-stopped', {'reason': MSG}))
+    check('a failed upgrade reads Upgrade stopped', headline('failed', 'app.compositions.rollout.failed-upgrade', MSG)[0], 'app.compositions.rollout.upgrade-stopped')
+    check('CONTROL: no message, a multi-line one, a long one, another headline or another phase keep the plain headline',
+          [headline('failed', 'app.compositions.rollout.failed-install', m)[0] for m in ('', 'line one\nline two', 'x' * 161)] + [headline('failed', 'app.compositions.rollout.not-ready', MSG)[0], headline('installing', 'app.compositions.rollout.installing', MSG)[0]],
+          ['app.compositions.rollout.failed-install', 'app.compositions.rollout.failed-install', 'app.compositions.rollout.failed-install', 'app.compositions.rollout.not-ready', 'app.compositions.rollout.installing'])
+    card = tpl(doc('Card', 'card-composition-detail-status'), 'items')
+
+    def below(phase, key, message):
+        data = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Whatever', 'message': message}]}}, 'cluster': {}, 'rollout': {'phase': phase, 'headlineKey': key, 'stages': []},
+                'failure': {'message': message, 'sentence': 'Ask an admin.', 'condition': {'type': 'Ready'}}}
+        return [i['resourceRefId'] for i in jq(card, data)]
+    check('said once: the message is left out beneath when the headline carries it, the action sentence stays', ('composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', MSG), 'composition-detail-failure' in below('failed', 'app.compositions.rollout.failed-install', MSG)), (False, True))
+    check('CONTROL: a long or multi-line message is not in the headline, so it stays beneath in full', ['composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', m) for m in ('a\nb', 'x' * 200)], [True, True])
+    # 4. Which one? and the legend
+    ROWS = [{'kind': 'Secret', 'name': 'conn', 'state': 'noReadiness', 'stateLabel': 'L'}, {'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'stateLabel': 'Healthy'},
+            {'kind': 'Job', 'name': 'j', 'state': 'unknown', 'stateLabel': 'Unknown'}, {'kind': 'Pod', 'name': 'p', 'state': 'failed', 'stateLabel': 'NotReady'}]
+
+    def names(show):
+        out = jq(rows_prog, {'resources': ROWS, 'show': show})
+        return sorted(next(c for c in r if c['valueKey'] == 'name')['stringValue'] for r in out)
+    check('the list narrows to the resources with no health signal, by ?show=', (names('no-signal'), names('')), (['conn', 'j'], ['conn', 'j', 'p', 'web']))
+    check('CONTROL: any other ?show= value leaves the list whole', names('whatever'), ['conn', 'j', 'p', 'web'])
+    count = doc('Paragraph', 'composition-detail-relations-count')
+    check('the count line says it is narrowed, with the number', (jq(tpl(count, 'textKey'), {'show': 'no-signal'}), jq(tpl(count, 'textParams'), {'show': 'no-signal', 'noSignal': {'count': 2}}), jq(tpl(count, 'textKey'), {})),
+          ('app.compositions.relations.filtered', {'count': 2}, 'app.compositions.relations.count'))
+    which = doc('Button', 'composition-detail-status-which')
+    SIG = {'noSignal': {'count': 1, 'href': '/resources/ns/g/v/K/n'}}
+    check('Which one? goes to the address composition-resources built, and says one or several', (jq(tpl(which, 'actions'), SIG)['navigate'][0]['path'], jq(tpl(which, 'labelParams'), SIG)), ('/resources/ns/g/v/K/n', {'count': 1}))
+    rollout = tpl(doc('Flex', 'composition-detail-rollout'), 'items')
+
+    def mounted(data):
+        return [i['resourceRefId'] for i in jq(rollout, data)]
+    base = {'rollout': {'phase': 'ready', 'resources': {'ready': 9, 'total': 10}}, 'total': 10, 'healthyCount': 9, 'noReadinessCount': 1, 'noSignal': {'count': 1, 'href': '/x'}}
+    check('Which one? is mounted beside the no-signal line', 'composition-detail-status-which' in mounted(base), True)
+    check('CONTROL: no resource without a signal, or no address, no button (never a zero)', ['composition-detail-status-which' in mounted(dict(base, **k)) for k in ({'noReadinessCount': 0}, {'noSignal': {'count': 1, 'href': ''}}, {'noSignal': None})], [False] * 3)
+    graph = tpl(doc('Card', 'card-composition-detail-resources-graph'), 'items')
+
+    def graph_items(data):
+        return [i['resourceRefId'] for i in jq(graph, data)]
+    check('the legend is under the graph only where the graph is drawn and some resource has no signal', (graph_items({'graph': {'nodes': [1]}, 'total': 10, 'noSignal': {'count': 1}}), graph_items({'graph': {'nodes': []}, 'total': 10, 'noSignal': {'count': 1}}), graph_items({'graph': {'nodes': [1]}, 'total': 10, 'noSignal': {'count': 0}}), graph_items({'graph': {'nodes': [1]}, 'total': 10})),
+          (['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-legend', 'composition-detail-resources-graph-note'], ['composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note']))
+    legend = doc('Paragraph', 'composition-detail-resources-graph-legend')
+    check('the legend carries the same numbers as the list', jq(tpl(legend, 'textParams'), {'total': 10, 'noSignal': {'count': 1}}), {'noSignal': 1, 'evaluated': 9})
+    rel = tpl(doc('Card', 'card-composition-detail-relations'), 'items')
+    check('a way back to all resources is there only while the list is narrowed', ['composition-detail-relations-show-all' in [i['resourceRefId'] for i in jq(rel, {'resources': [1], 'show': sh})] for sh in ('no-signal', '')], [True, False])
     print(f'composition detail notes: {len(bad)} failure(s)')
     return 1 if bad else 0
 
