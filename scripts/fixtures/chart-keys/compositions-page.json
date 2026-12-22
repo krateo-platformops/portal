@@ -913,6 +913,9 @@
         "app.compositions.status.verdict-unjudged"
       ]
     },
+    "Paragraph/composition-detail-upgrade-caption": {
+      "text": "app.compositions.upgrade.caption"
+    },
     "Paragraph/composition-detail-upgrade-denied": {
       "text": "app.compositions.upgrade.denied"
     },
