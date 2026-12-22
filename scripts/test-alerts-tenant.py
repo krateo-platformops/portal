@@ -272,7 +272,8 @@ def may(docs, groups, api_group, resource, name, verb='get'):
 
 def check_restactions_are_refused_to_readers():
     f = []
-    docs = rbac_docs()
+    # the preset is [admins] only (the shell's readerGroups is empty by default, so a preset tenants would see nothing): the tenant cases set it
+    docs = rbac_docs(['readerGroups={admins,tenants}'])
     ras = sorted(d['metadata']['name'] for d in docs if d['kind'] == 'RESTAction')
     reads = ('obs-alerts', 'alert-detail')
     platform = ('alert-signal', 'alert-formdef', 'alerts-services', 'alert-editdef')
@@ -290,6 +291,10 @@ def check_restactions_are_refused_to_readers():
     expect(f, 'tenants read the page widgets', (may(docs, TENANT, 'widgets.templates.krateo.io', 'flexes', 'page-alerts'), may(docs, TENANT, 'widgets.templates.krateo.io', 'flexes', 'page-alerts', 'list')), (True, True))
     expect(f, 'tenants may not write a widget or a RESTAction', (may(docs, TENANT, 'widgets.templates.krateo.io', 'flexes', 'page-alerts', 'update'), may(docs, TENANT, 'templates.krateo.io', 'restactions', 'obs-alerts', 'update')), (False, False))
     expect(f, 'a group that is in neither list gets nothing', may(docs, ['devs'], 'templates.krateo.io', 'restactions', 'obs-alerts'), False)
+    # the control of the preset: with the chart's own default, tenants get nothing (the shell grants them nothing either)
+    plain_docs = rbac_docs()
+    expect(f, 'by default tenants are not readers of the page (set the shell readerGroups AND this)', may(plain_docs, TENANT, 'widgets.templates.krateo.io', 'flexes', 'page-alerts'), False)
+    expect(f, 'by default admins still are', may(plain_docs, ['admins'], 'widgets.templates.krateo.io', 'flexes', 'page-alerts'), True)
     # the control: put the tenants group in creatorGroups and it IS let through (the test can fail)
     wide = rbac_docs(['creatorGroups={admins,tenants}'])
     expect(f, 'control: a group in creatorGroups may get alert-signal', may(wide, TENANT, 'templates.krateo.io', 'restactions', 'alert-signal'), True)
