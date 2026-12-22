@@ -65,6 +65,10 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Listy/list-composition-detail-conditions dataSource": [
+      "app.compositions.conditions.workload-not-evaluated",
+      "app.compositions.conditions.workload-nothing-running"
+    ],
     "Listy/list-composition-detail-events dataSource": [
       "app.compositions.events.none",
       "app.compositions.events.not-correlated"
@@ -583,6 +587,7 @@
       "app.compositions.table.column-name"
     ],
     "Table/table-composition-detail-relations dataSource": [
+      "app.compositions.resources.failed-note",
       "app.compositions.resources.no-signal",
       "app.compositions.resources.no-signal-secret"
     ],

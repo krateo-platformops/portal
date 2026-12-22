@@ -64,7 +64,8 @@ def main():
     check('a Secret without a health signal says what that means for a Secret', (secret['secondaryText'], secret['secondaryTextKey']),
           ('Kubernetes Secrets have no Ready condition. Counted as present, not as healthy.', 'app.compositions.resources.no-signal-secret'))
     check('any other kind without one says it in general words, never the Secret sentence', (other['secondaryTextKey'], 'Secret' in other['secondaryText']), ('app.compositions.resources.no-signal', False))
-    check('CONTROL: a resource that reports its state has no second line, whatever its kind', [('secondaryText' in cell(k, s)) for k, s in (('Secret', 'healthy'), ('Deployment', 'healthy'), ('Deployment', 'failed'), ('Secret', 'unread'))], [False] * 4)
+    check('CONTROL: a resource that reports its state has no second line, whatever its kind', [('secondaryText' in cell(k, s)) for k, s in (('Secret', 'healthy'), ('Deployment', 'healthy'), ('Deployment', 'converging'), ('Secret', 'unread'))], [False] * 4)
+    check('a failed or stopped resource points at the error in Status, in the catalog\'s words', [(cell('Deployment', s).get('secondaryText'), cell('Deployment', s).get('secondaryTextKey')) for s in ('failed', 'terminal')], [('See the error in Status.', 'app.compositions.resources.failed-note')] * 2)
 
     # 2. the Version row
     ra = next(d for d in docs if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'composition-detail-catalog')['spec']['filter']
@@ -171,6 +172,17 @@ def main():
     check('CONTROL: with no topology ?resview changes nothing (no graph either way)', [len(jq(grow, dict(NONE, **x))) for x in ({}, {'resview': 'list'})], [0, 0])
     check('the list is mounted in every view (the switch never removes the resources)', ['table-composition-detail-relations' in [i['resourceRefId'] for i in jq(tpl(rel_card, 'items'), dict(NODES, resources=[1], **x))] for x in ({}, {'resview': 'list'})], [True, True])
     check('the switch partitions the cells that read it', [sorted(set(['resview']) & set((doc(k, n)['spec'].get('keyExtras') or []))) for k, n in (('Row', 'composition-detail-graph-row'), ('Card', 'card-composition-detail-relations'), ('Segmented', 'composition-detail-resources-view'))], [['resview']] * 3)
+    # 7. Workload, not evaluated: said where it is not known, in the catalog's words, and nowhere else
+    conds = tpl(doc('Listy', 'list-composition-detail-conditions'), 'dataSource')
+
+    def wrow(phase, installed_done=False, **kw):
+        data = dict({'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating'}], 'workloadHealthy': None, 'rollout': {'phase': phase, 'stages': [{'key': 'installed', 'state': 'done' if installed_done else 'pending'}]}}, **kw)
+        return [r for r in jq(conds, data) if r['type'] == 'Workload']
+    nothing = wrow('failed')
+    check('a composition that is not ready and has no workload verdict says Workload is not evaluated, and that nothing is running yet', [(r['title'], r['titleKey'], r['desc'], r['descKey'], r['tone']) for r in nothing],
+          [('Workload · not evaluated', 'app.compositions.conditions.workload-not-evaluated', 'nothing is running yet', 'app.compositions.conditions.workload-nothing-running', 'unknown')])
+    check('the same after the install finished: not evaluated, without claiming nothing runs', [(r['titleKey'], r['desc'], 'descKey' in r) for r in wrow('converging', installed_done=True)], [('app.compositions.conditions.workload-not-evaluated', '', False)])
+    check('CONTROL: a ready composition, a reported verdict, or a Workload condition already there adds no such row', (wrow('ready'), [r['reason'] for r in wrow('failed', workloadHealthy=True)], [r['status'] for r in wrow('failed', workloadHealthy=False, conditions=[{'type': 'Workload', 'status': 'False', 'reason': 'x'}])]), ([], ['Healthy'], ['False']))
     print(f'composition detail notes: {len(bad)} failure(s)')
     return 1 if bad else 0
 
