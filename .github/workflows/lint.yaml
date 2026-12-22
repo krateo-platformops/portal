@@ -1403,6 +1403,7 @@ jobs:
           python3 scripts/test-composition-values.py
           python3 scripts/test-composition-upgrade.py
           python3 scripts/test-composition-detail-notes.py
+          python3 scripts/test-detail-presence.py
           python3 scripts/test-composition-graph.py
           python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).

@@ -38,10 +38,11 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ if ((.gone // false) or (.unreadable // false)) then
+        ${ if ((.gone // false) or (.unreadable // false) or (.notKnown // false)) then
              [ { resourceRefId: "composition-detail-page-header" }, { resourceRefId: "composition-detail-gone" } ]
            else
              [ { resourceRefId: "composition-detail-page-header" } ]
+             + (if (.deleting.on // false) then [ { resourceRefId: "composition-detail-deleting" } ] else [] end)
              {{ if include "announcements.on" . }}+ [ { resourceRefId: "composition-detail-announcements" } ]{{ end }}
              + (if (.placement.show // false) then [ { resourceRefId: "composition-detail-cluster-down" } ] else [] end)
              + [ { resourceRefId: "composition-detail-body" } ]
@@ -53,6 +54,12 @@ spec:
         name: card-composition-detail-gone
         namespace: {{ $.Values.namespace }}
         resource: cards
+        verb: GET
+      - id: composition-detail-deleting
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-deleting
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
         verb: GET
       - id: composition-detail-cluster-down
         apiVersion: widgets.templates.krateo.io/v1beta1

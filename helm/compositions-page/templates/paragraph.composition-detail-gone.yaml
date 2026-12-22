@@ -1,7 +1,8 @@
-{{/* What the page says in place of a live composition (portal#577). Deleted and not readable never read
-     the same: "no longer exists" is said only when both of composition-detail's reads succeeded and
-     nothing matched; a refused or failed read says only what the portal knows, that this caller's
-     access did not let it read the object. */}}
+{{/* What the page says in place of a live composition (portal#577). Three cases never read the same, and each says only what the portal knows:
+     gone        the caller may read compositions of every searched kind here, both reads succeeded, nothing matched: "no longer exists";
+     unreadable  the caller's access does not let it read compositions of any searched kind in this namespace (an `access` stage answered no for
+                 each): given by RBAC before anything is looked up, so it says nothing about whether the composition exists;
+     notKnown    anything else (a mix of answers, a read that failed, no kind searched): one sentence that is true whether or not it exists. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,9 +16,10 @@ spec:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: This composition no longer exists.
+    text: This composition doesn’t exist, or you can’t read it with your access.
+    textKey: app.compositions.detail.not-known
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ if (.unreadable // false) then "You can’t read this composition with your access." else "This composition no longer exists." end }'
+    - forPath: textKey
+      expression: '${ if (.gone // false) then "app.compositions.detail.gone" elif (.unreadable // false) then "app.compositions.detail.refused" else "app.compositions.detail.not-known" end }'
   resourcesRefs:
     items: []

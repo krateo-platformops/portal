@@ -37,6 +37,25 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
+      {{/* continueOnError: a caller who may not get the definition, or one that is gone, is an answer the page words (`presence`), not a failed page. */}}
+      continueOnError: true
+      errorKey: compdefError
+    {{/* May the caller READ this blueprint? The `compdef` read is a GET as the caller: a refusal for a caller who may not get it, a 404 for a definition that is gone. This asks what
+         that read asks (get, by name, an `access` stage, snowplow 1.12.92: RBAC only, no POST): allowed and nothing read (a 404, or no error) is "no longer exists"; refused is a
+         refusal, given by RBAC before anything is looked up, so it says nothing about whether the blueprint exists; no answer, or allowed with a read that failed some other way,
+         is "doesn't exist, or you can't read it". */}}
+    - name: mayGet
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select(.namespace != "" and .name != "") ]'
+      continueOnError: true
+      errorKey: mayGetError
+      access:
+        verb: get
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: ${ .namespace }
+        name: ${ .name }
     {{/* The blueprint's published values.schema.json (the <resource>-<version>-jsonschema-configmap */}}
     {{/* next to its CD, read as the CALLER, as the formdef reads it): only to say whether its inputs */}}
     {{/* were INFERRED from values.yaml (core-provider #568) and how many fields accept any value, on */}}
@@ -370,6 +389,11 @@ spec:
          { state: "unknown", extra: "unknown", kinds: [], stale: false, foot: "", title: "Could not be read.", body: "The platform could not load this blueprint\u0027s chart, so what it creates is not known.", hint: "The conditions say why." }
        else $contents0 end) as $contents
     | (($d.metadata.name // "") != "") as $found
+    | ([ (.compdefError // empty) | [ . ] | flatten[] | objects | (.code // empty) ]) as $cdCodes
+    | (if $n == "" or $ns == "" or $found then "present"
+       elif accessVerdict(.mayGet) == false or ($cdCodes | index(403)) != null then "refused"
+       elif accessVerdict(.mayGet) == true and (($cdCodes | length) == 0 or ($cdCodes | index(404)) != null) then "gone"
+       else "notKnown" end) as $presence
     | ((.compsError // null) | errCause) as $compsError
     | ([ $comps[] | select(.readyLabel != "Ready") ] | length) as $notReady
     | ($d.metadata.name // $n) as $bpName
@@ -605,6 +629,7 @@ spec:
         contract: $contractRow } as $evGroups
     | ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + [ $contractRow ]) as $evidenceRows
     | {
+        presence: $presence,
         askHref: $askHref,
         verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed", "installing")), controllerDown: ($ctrlDown or $ctrlLost),
                    titleKey: ({ ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate]), title: $vtitle,

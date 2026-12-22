@@ -395,6 +395,13 @@
     "app.compositions."
   ],
   "fields": {
+    "Paragraph/blueprint-detail-gone": {
+      "text": [
+        "app.blueprints.detail.gone",
+        "app.blueprints.detail.not-known",
+        "app.blueprints.detail.refused"
+      ]
+    },
     "Alert/alert-blueprint-detail-definition-failed": {
       "description": [],
       "title": []

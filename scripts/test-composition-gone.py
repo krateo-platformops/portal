@@ -114,8 +114,11 @@ def main():
             'creationTimestamp': '2026-11-01T10:00:00Z'}, 'status': {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}]}}
     crds = [{'plural': 'ks', 'version': 'v1', 'kind': 'K', 'group': 'composition.krateo.io', 'cdName': 'bp', 'cdNamespace': 'krateo-system'}]
 
-    def resolve(found=(), errors=None, name='demo-1125', namespace='tenant-bob', kinds=None):
+    def resolve(found=(), errors=None, name='demo-1125', namespace='tenant-bob', kinds=None, may='yes'):
+        # may: what the `mayGet` access stage answered for the one kind: yes, no, or None (no answer)
         data = {'crds': crds if kinds is None else kinds, 'found': list(found), **(errors or {})}
+        if may is not None:
+            data['mayGet'] = [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': 'ks', 'namespace': 'tenant-bob', 'allowed': may == 'yes'}]
         if name is not None:
             data['name'] = name
         if namespace is not None:
@@ -124,22 +127,28 @@ def main():
 
     cases = {
         'deleted': resolve(),
-        'unreadable: the found read was refused': resolve(errors={'foundError': [FORBIDDEN]}),
-        'unreadable: the definitions read failed': resolve(errors={'crdsError': ['boom']}),
-        'unreadable: no kind was searched (empty crds)': resolve(kinds=[]),
+        'unreadable: the found read was refused': resolve(errors={'foundError': [FORBIDDEN]}, may='no'),
+        'not known: a read failed although the access says yes': resolve(errors={'foundError': [FORBIDDEN]}),
+        'not known: the definitions read failed': resolve(errors={'crdsError': ['boom']}),
+        'not known: no kind was searched (empty crds)': resolve(kinds=[], may=None),
+        'a caller with no rights and an empty list is NOT gone': resolve(may='no'),
+        'not known: no answer from the access stage': resolve(may=None),
         'present': resolve([live]),
         'present although another kind failed': resolve([live], errors={'foundError': [FORBIDDEN]}),
         'no name or namespace asked for (the Phase-1 walk)': resolve(name=None, namespace=None),
         'a name but no namespace': resolve(namespace=None),
         'empty error lists are not errors': resolve(errors={'crdsError': [], 'foundError': []}),
     }
-    want = {'deleted': (True, False), 'unreadable: the found read was refused': (False, True),
-            'unreadable: the definitions read failed': (False, True), 'unreadable: no kind was searched (empty crds)': (False, True), 'present': (False, False),
-            'present although another kind failed': (False, False),
-            'no name or namespace asked for (the Phase-1 walk)': (False, False), 'a name but no namespace': (False, False),
-            'empty error lists are not errors': (True, False)}
+    want = {'deleted': (True, False, False), 'unreadable: the found read was refused': (False, True, False),
+            'not known: a read failed although the access says yes': (False, False, True),
+            'not known: the definitions read failed': (False, False, True), 'not known: no kind was searched (empty crds)': (False, False, True),
+            'a caller with no rights and an empty list is NOT gone': (False, True, False), 'not known: no answer from the access stage': (False, False, True),
+            'present': (False, False, False),
+            'present although another kind failed': (False, False, False),
+            'no name or namespace asked for (the Phase-1 walk)': (False, False, False), 'a name but no namespace': (False, False, False),
+            'empty error lists are not errors': (True, False, False)}
     for label, out in cases.items():
-        check(f'RA flags, {label}', (out.get('gone'), out.get('unreadable')), want[label])
+        check(f'RA flags, {label}', (out.get('gone'), out.get('unreadable'), out.get('notKnown')), want[label])
 
     # The errors are kept, as lists, on the two reads.
     check('crds keeps its errors', steps['crds'].get('errorKey'), 'crdsError')

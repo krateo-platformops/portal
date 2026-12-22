@@ -57,7 +57,8 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "blueprint-detail-page-header" } ]
+        ${ if (.presence // "present") != "present" then [ { resourceRefId: "blueprint-detail-page-header" }, { resourceRefId: "blueprint-detail-gone" } ] else
+        [ { resourceRefId: "blueprint-detail-page-header" } ]
         {{ if include "announcements.on" . }}+ [ { resourceRefId: "blueprint-detail-announcements" } ]{{ end }}
         + (if (.definitionAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-definition-failed" } ] else [] end)
         + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
@@ -65,9 +66,15 @@ spec:
         + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
         + [ { resourceRefId: "card-blueprint-detail-verdict" } ]
         + [ { resourceRefId: "blueprint-detail-grid" } ]
-        + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
+        + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) end }
   resourcesRefs:
     items:
+      - id: blueprint-detail-gone
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-gone
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: blueprint-detail-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-page-header

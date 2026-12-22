@@ -1,0 +1,24 @@
+{{/* The body of the blueprint page when there is no blueprint to show: one sentence in place of every card, mounted by the page root only when blueprint-detail says its `presence` is not "present". See paragraph.blueprint-detail-gone.yaml for the three sentences. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-detail-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, to]
+  widgetData:
+    variant: outlined
+    allowedResources:
+      - paragraphs
+    items:
+      - resourceRefId: paragraph-blueprint-detail-gone
+  resourcesRefs:
+    items:
+      - id: paragraph-blueprint-detail-gone
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-gone
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

@@ -604,6 +604,20 @@
     "app.audit."
   ],
   "fields": {
+    "Alert/composition-detail-deleting": {
+      "description": [
+        "app.compositions.deleting.description",
+        "app.compositions.deleting.description-plain"
+      ],
+      "title": "app.compositions.deleting.title"
+    },
+    "Paragraph/composition-detail-gone": {
+      "text": [
+        "app.compositions.detail.gone",
+        "app.compositions.detail.not-known",
+        "app.compositions.detail.refused"
+      ]
+    },
     "Alert/composition-detail-access-alert": {
       "title": [
         "app.compositions.access-message.creating",

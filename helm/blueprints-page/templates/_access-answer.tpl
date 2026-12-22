@@ -7,6 +7,7 @@
 
     accessAnswers($v)  the answer entries of one stage, as a list of objects (null, one object or a list all read the same);
     accessVerdict($v)  null when there is no entry (the stage failed, or its iterator was empty), else whether the FIRST entry says allowed.
+    readVerdict($v)    over a stage with one entry per kind or place: "allowed" when EVERY entry says allowed, "refused" when every entry says not allowed, else "unknown" (no entry, a mix, a failed stage).
 
   The attribute a stage asks (verb, group, resource, namespace, name) is its own: the stages differ too much to share one, so each declares its `access` block.
   `name` is honoured by snowplow only for get, update, patch and delete; for list, watch, create and the rest it is dropped.
@@ -15,4 +16,5 @@
 {{- define "portal.accessAnswerDefs" -}}
 def accessAnswers($v): [ ($v // empty) | [ . ] | flatten | .[] | objects ];
 def accessVerdict($v): (accessAnswers($v) | .[0] // null) | if . == null then null else (.allowed == true) end;
+def readVerdict($v): accessAnswers($v) as $a | if ($a | length) == 0 then "unknown" elif ($a | all(.allowed == true)) then "allowed" elif ($a | all(.allowed == false)) then "refused" else "unknown" end;
 {{- end -}}

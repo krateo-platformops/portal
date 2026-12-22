@@ -117,6 +117,31 @@ spec:
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
+    {{/* MAY THE CALLER READ A COMPOSITION OF THIS KIND IN THIS NAMESPACE? One `access` stage (snowplow #1730) per searched kind, beside the `found`
+         read and asking what that read asks: `list` of the kind in the composition's namespace (the userAccessFilter above keeps an item only where
+         the caller may list its kind there). `found` answers an EMPTY list both when the composition is gone and when the caller may not see it, so
+         the page cannot tell them apart from it; this can. Every kind must answer the same way for the page to say anything about the composition
+         itself (see `gone`, `unreadable` and `notKnown` in the filter): allowed everywhere and nothing found is gone; refused everywhere is a refusal
+         by RBAC, given before anything is looked up, so it says nothing about whether the composition exists; any other mix, or no answer, is not
+         known. A link that names the kind (?apiVersion and ?kind) asks about that kind only. RBAC only: where another authorizer than RBAC would
+         allow it, this says no, and the apiserver still decides every read. */}}
+    - name: mayGet
+      dependsOn:
+        name: found
+        iterator: >-
+          (.namespace // "") as $ns | (.name // "") as $n
+          | if $ns == "" or $n == "" then [] else
+              ((.namedkind | arrays | map(select(type == "object"))) as $named
+               | (if ($named | length) > 0 then $named else [ (.crds | arrays | .[] | objects) ] end)
+               | unique_by(.plural) | map({resource: .plural, namespace: $ns}))
+            end
+      continueOnError: true
+      errorKey: mayGetError
+      access:
+        verb: list
+        group: composition.krateo.io
+        resource: ${ .resource }
+        namespace: ${ .namespace }
     {{/* THE UPGRADE APPROVAL'S GUARDS (composition detail A1). Approving an upgrade annotates the composition's DEFINITION, which moves every
          composition of the blueprint, so the page asks (1) whether THIS caller may patch that definition: a SelfSubjectAccessReview as the caller,
          the apiserver decides and nothing here guesses; and (2) how many compositions would move: those of this definition the caller can list,
@@ -196,6 +221,7 @@ spec:
     | ($hits[0] // {}) as $d
     | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0)) as $missing
     | ((.crdsError | failed) or (.foundError | failed) or (((.crds // []) | length) == 0)) as $readFailed
+    | readVerdict(.mayGet) as $may
     | ($d.apiVersion // "") as $av
     | ($d.metadata.name // $n) as $cn
     | ($d.metadata.namespace // $ns) as $cns
@@ -324,8 +350,17 @@ spec:
         cluster: $cluster,
         ownerKnown: $ownerKnown,
         placement: $placement,
-        gone: ($missing and ($readFailed | not)),
-        unreadable: ($missing and $readFailed),
+        {{/* BEING DELETED: a composition held by a finalizer keeps its object with a deletionTimestamp until the controller has cleaned up (a controller that is not running
+             never does). The read returns it like any other (a list includes terminating objects), so the page says what is true of it: since when, and what holds it. */}}
+        deleting: ((($d.metadata.deletionTimestamp // "") | tostring) as $dt
+                   | { on: ($dt != ""), since: $dt, finalizers: [ ($d.metadata.finalizers // [])[] | tostring ] }),
+        {{/* THREE WAYS NOT TO HAVE A COMPOSITION, and the page says only what is true of each:
+             gone       the caller may read compositions of every searched kind here, both reads succeeded, and nothing matched: it no longer exists;
+             unreadable the caller's access does not let it read any searched kind here (RBAC says no before looking): it says nothing about existence;
+             notKnown   anything else (a mix of answers, no answer, a read that failed, no kind searched): "doesn't exist, or you can't read it". */}}
+        gone: ($missing and $may == "allowed" and (($readFailed) | not)),
+        unreadable: ($missing and $may == "refused"),
+        notKnown: ($missing and (($may == "allowed" and (($readFailed) | not)) | not) and ($may != "refused")),
         detail: $d,
         {{/* THE SHARED ROLLOUT PROJECTIONS (portal.compositionRollout, portal.compositionFailure): the page header's address reads
              rollout.address and the Status card's failure lines read failure. Resources are not read here (composition-resources
