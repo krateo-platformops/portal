@@ -1,5 +1,11 @@
 {
   "emitted": {
+    "Form/review-open-pr-form actions.rest[0].confirmation": [
+      "app.reviews.open-pr.confirm-message",
+      "app.reviews.open-pr.confirm-title",
+      "app.reviews.open-pr.confirm-unverified",
+      "app.reviews.open-pr.label"
+    ],
     "Listy/reviews-today-toggle dataSource": [
       "app.reviews.filters.new-today"
     ],
