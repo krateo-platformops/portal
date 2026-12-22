@@ -65,6 +65,20 @@
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ],
+    "Listy/blueprint-sandbox-prereq-list dataSource": [
+      "app.marketplace.install.prereq-state-declared",
+      "app.marketplace.install.prereq-state-didyoumean",
+      "app.marketplace.install.prereq-state-found",
+      "app.marketplace.install.prereq-state-met",
+      "app.marketplace.install.prereq-state-notfound",
+      "app.marketplace.install.prereq-state-notmet",
+      "app.marketplace.install.prereq-state-notunderstood",
+      "app.marketplace.install.prereq-state-unchecked",
+      "app.marketplace.install.prereq-state-unreadable"
+    ],
+    "Listy/blueprint-start-criteria dataSource": [
+      "app.blueprint-onboarding.start.crit-no-evidence"
+    ],
     "RESTAction/blueprint-expose-state": [
       "app.blueprint-onboarding.expose.badge-live",
       "app.blueprint-onboarding.expose.badge-off",
@@ -135,7 +149,14 @@
       "app.blueprint-onboarding.value.test-passed",
       "app.blueprint-onboarding.value.test-passed-at",
       "app.blueprints.notready.label",
-      "app.blueprints.ready.label"
+      "app.blueprints.ready.label",
+      "app.marketplace.detail.row-crd-missing",
+      "app.marketplace.detail.row-didyoumean",
+      "app.marketplace.detail.row-found",
+      "app.marketplace.detail.row-notready",
+      "app.marketplace.detail.row-notunderstood",
+      "app.marketplace.detail.row-ready",
+      "app.marketplace.detail.row-unchecked"
     ],
     "RESTAction/blueprint-onboard-state": [
       "app.blueprint-onboarding.approve.check-ok-approver",
@@ -202,7 +223,14 @@
       "app.blueprint-onboarding.value.test-passed",
       "app.blueprint-onboarding.value.test-passed-at",
       "app.blueprints.notready.label",
-      "app.blueprints.ready.label"
+      "app.blueprints.ready.label",
+      "app.marketplace.detail.row-crd-missing",
+      "app.marketplace.detail.row-didyoumean",
+      "app.marketplace.detail.row-found",
+      "app.marketplace.detail.row-notready",
+      "app.marketplace.detail.row-notunderstood",
+      "app.marketplace.detail.row-ready",
+      "app.marketplace.detail.row-unchecked"
     ],
     "Steps/blueprint-onboard-rail items": [
       "app.blueprint-onboarding.approve.title",
@@ -294,6 +322,25 @@
     },
     "Alert/blueprint-sandbox-notallowed": {
       "title": "app.blueprint-onboarding.sandbox.not-allowed"
+    },
+    "Alert/blueprint-sandbox-prereq": {
+      "title": [
+        "app.marketplace.install.prereq-allmet",
+        "app.marketplace.install.prereq-declared",
+        "app.marketplace.install.prereq-notfound",
+        "app.marketplace.install.prereq-notmet",
+        "app.marketplace.install.prereq-notunderstood",
+        "app.marketplace.install.prereq-title",
+        "app.marketplace.install.prereq-unchecked",
+        "app.marketplace.install.prereq-unreadable"
+      ]
+    },
+    "Alert/blueprint-sandbox-prereq-nocatalog": {
+      "description": "app.blueprint-onboarding.sandbox.prereq-nocatalog-detail",
+      "title": "app.blueprint-onboarding.sandbox.prereq-nocatalog"
+    },
+    "Alert/blueprint-sandbox-prereq-nocheck": {
+      "title": "app.blueprint-onboarding.sandbox.prereq-nocheck"
     },
     "Alert/blueprint-sandbox-result": {
       "description": [
@@ -442,6 +489,16 @@
     "Descriptions/blueprint-approve-facts": {
       "title": "app.blueprint-onboarding.approve.facts-title"
     },
+    "Descriptions/blueprint-approve-happens": {
+      "items[0].label": "app.blueprint-onboarding.approve.happens-badge-label",
+      "items[0].value": "app.blueprint-onboarding.approve.happens-badge",
+      "items[1].label": "app.blueprint-onboarding.approve.happens-recorded-label",
+      "items[1].value": "app.blueprint-onboarding.approve.happens-recorded",
+      "items[2].label": "app.blueprint-onboarding.approve.happens-next-label",
+      "items[2].value": "app.blueprint-onboarding.approve.happens-next",
+      "items[3].label": "app.blueprint-onboarding.approve.happens-reversible-label",
+      "items[3].value": "app.blueprint-onboarding.approve.happens-reversible"
+    },
     "Descriptions/blueprint-approve-summary": {
       "title": "app.blueprint-onboarding.approve.summary-title"
     },
@@ -488,6 +545,7 @@
       "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
       "stringSchema.properties.url.description": "app.blueprint-onboarding.resolve-fields.url-description",
       "stringSchema.properties.url.title": "app.blueprint-onboarding.resolve-fields.url-title",
+      "stringSchema.properties.version.description": "app.blueprint-onboarding.resolve-fields.version-description",
       "stringSchema.properties.version.title": "app.blueprint-onboarding.resolve-fields.version-title"
     },
     "Form/blueprint-validate-form": {
@@ -501,8 +559,14 @@
       "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
     },
     "PageHeader/blueprint-onboard-header": {
-      "subtitle": "app.blueprint-onboarding.header.subtitle",
+      "subtitle": [
+        "app.blueprint-onboarding.header.subtitle",
+        "app.blueprint-onboarding.header.subtitle-named"
+      ],
       "title": "app.blueprint-onboarding.header.title"
+    },
+    "Paragraph/blueprint-approve-happens-title": {
+      "text": "app.blueprint-onboarding.approve.happens-title"
     },
     "Paragraph/blueprint-contract-note": {
       "text": [
@@ -557,6 +621,9 @@
     "Paragraph/blueprint-start-register-label": {
       "text": "app.blueprint-onboarding.start.register-title"
     },
+    "Paragraph/blueprint-start-verdict": {
+      "text": "app.blueprint-onboarding.start.verdict"
+    },
     "Steps/blueprint-onboard-rail": {
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",
       "items[0].title": "app.blueprint-onboarding.rail.register",
@@ -585,6 +652,7 @@
   "keyPrefix": "app.blueprint-onboarding.",
   "sharedPrefixes": [
     "app.blueprints.",
-    "app.common."
+    "app.common.",
+    "app.marketplace."
   ]
 }

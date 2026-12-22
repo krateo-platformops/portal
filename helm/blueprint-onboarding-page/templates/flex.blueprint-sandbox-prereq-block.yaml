@@ -1,0 +1,50 @@
+{{/* Step 3 · Sandbox test, the prerequisites the chart declares (krateo.io/requires-*), checked as the caller before Run: see _onboard-prereq.tpl. One block above the Run button: the sentence for the worst state and, under it, one row per requirement. A chart whose catalog entry cannot be found says that in the sentence alone (no list). A chart that declares nothing draws nothing. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-prereq-block
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - alerts
+      - listies
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .prereq == null then [] elif .prereq.state == "nocheck" then [ { resourceRefId: "blueprint-sandbox-prereq-nocheck" } ] elif .prereq.state == "nocatalog" then [ { resourceRefId: "blueprint-sandbox-prereq-nocatalog" } ] else [ { resourceRefId: "blueprint-sandbox-prereq" } ] + (if (.prereq.rows // []) | length > 0 then [ { resourceRefId: "blueprint-sandbox-prereq-list" } ] else [] end) end }'
+  resourcesRefs:
+    items:
+      - id: blueprint-sandbox-prereq-nocatalog
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-sandbox-prereq-nocatalog
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprint-sandbox-prereq-nocheck
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-sandbox-prereq-nocheck
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprint-sandbox-prereq
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-sandbox-prereq
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprint-sandbox-prereq-list
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-sandbox-prereq-list
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

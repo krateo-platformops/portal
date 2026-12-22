@@ -32,6 +32,12 @@ approverGroups:
   - admins
 
 # @schema
+# description: The ConfigMap, in the release namespace, that holds the marketplace catalog index (`blueprints-index.json`); the sandbox step reads the chart's own krateo.io/requires-* declarations from the entry of the registered name and version, as the caller. Must match the marketplace page's `marketplace.configMapName`. No schema default: the chart default lives in values.yaml.
+# type: string
+# @schema
+catalogConfigMapName: blueprints-catalog-index
+
+# @schema
 # description: The namespace the sandbox test requests (ConfigMaps `run-<blueprint>`) and the runner Jobs live in; the blueprint-sandbox chart creates it and grants the approver groups create, get, list and watch on ConfigMaps and get, list and watch on Jobs there. Must match that chart's `sandboxNamespace`. No schema default: the chart default lives in values.yaml.
 # type: string
 # @schema

@@ -8,10 +8,20 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Onboard a blueprint
     titleKey: app.blueprint-onboarding.header.title
     subtitle: {{ include "portal.tenancyText" (list $ "Register a blueprint’s chart, validate and test it, approve it, then expose it to tenants in stages." "Register a blueprint’s chart, validate and test it, approve it, then expose it to organizations in stages.") | quote }}
     subtitleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.header.subtitle") }}
+  widgetDataTemplate:
+  {{/* Once a blueprint is chosen the header names it and its version: "postgres-cloudsql 1.4.0" before the sentence. The tenancy word follows the platform's setting in both forms. */}}
+  - forPath: subtitleKey
+    expression: '${ if ((.name // "") != "" and (.version // "") != "" and (.state // "form") != "form") then "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.header.subtitle-named") }}" else "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.header.subtitle") }}" end }'
+  - forPath: subtitleParams
+    expression: '${ { name: (.name // ""), version: (.version // "") } }'
   resourcesRefs:
     items: []

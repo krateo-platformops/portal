@@ -22,6 +22,25 @@
           "description": "`configmap` or `external`.",
           "title": "source",
           "type": "string"
+        },
+        "registries": {
+          "type": "object",
+          "title": "registries",
+          "description": "The registries an admin adds in Settings > Marketplace. The catalog readers add their charts, read as the caller from the index ConfigMap the portal chart's fetcher writes in the release namespace. MUST match the portal chart's marketplace.registries.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Read the registries index. Off: the Marketplace shows the built-in catalog only."
+            },
+            "indexConfigMapName": {
+              "type": "string",
+              "description": "The ConfigMap the fetcher writes, read in the release namespace."
+            },
+            "listedAnnotation": {
+              "type": "string",
+              "description": "The chart annotation whose value `outcome` makes the Marketplace list the chart; used to count the charts a registry lists."
+            }
+          }
         }
       },
       "title": "marketplace",
