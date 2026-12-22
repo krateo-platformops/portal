@@ -100,7 +100,7 @@ def run(label, fn):
         failures.append(f'{label}: {type(exc).__name__}: {str(exc).strip()[:400]}')
 
 
-def render(chart):
+def render(chart, *sets):
     with tempfile.TemporaryDirectory() as tmp:
         copy_dir = os.path.join(tmp, 'chart')
         subprocess.run(['cp', '-r', os.path.join(REPO, 'helm', chart), copy_dir], check=True)
@@ -111,7 +111,7 @@ def render(chart):
             text = text.replace(ph, '0.0.0-test')
         with open(meta, 'w', encoding='utf-8') as fh:
             fh.write(text)
-        proc = subprocess.run(['helm', 'template', 'd', copy_dir, '--namespace', NS],
+        proc = subprocess.run(['helm', 'template', 'd', copy_dir, '--namespace', NS] + [a for kv in sets for a in ('--set', kv)],
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f'helm template {chart} failed:\n{proc.stderr.strip()}')
@@ -1314,8 +1314,16 @@ def _():
     check('a person with no right at all who chooses a tenant: no request', jq(st['dependsOn']['iterator'], {'namespaces': [], 'allNamespaces': False, 'projects': 'team-b'}), [])
     check('a selection with nothing valid in it makes no call', jq(st['dependsOn']['iterator'], {**cluster, 'projects': 'Bad Name,x_y'}), [])
     check('a name that is not a Namespace name never reaches the SQL', [e['sel'] for e in jq(st['dependsOn']['iterator'], {**cluster, 'projects': "shop,a'b"})], [['shop']])
-    # the label way: the Namespaces without the label are the platform's
-    check('with tenantsBy=label the platform includes what the step found', [e['sel'] for e in jq(st['dependsOn']['iterator'], {**cluster, 'projects': '~platform', 'platformNs': ['ops']})], [['kube-node-lease', 'kube-public', 'kube-system', 'ops']])
+    # The label way: the Namespaces without the label are the platform's, and a step of the RESTAction lists them. The default has no such
+    # step, so there the name is nobody's and a value from the address (?platformNs=) changes nothing. With the label the preset list of
+    # names does not apply (tenancy.platformPatterns): the step finds those Namespaces too, as they carry no label.
+    asked = {**cluster, 'projects': '~platform', 'platformNs': ['ops']}
+    names = ['kube-node-lease', 'kube-public', 'kube-system']
+    check('by default platformNs is not read, whatever the address says', [e['sel'] for e in jq(st['dependsOn']['iterator'], asked)], [names])
+    steps = named(render('dashboard-page', 'tenancy.tenantsBy=label'), 'RESTAction', 'dashboard-recent-changes')['spec']['api']
+    check('with tenantsBy=label a step lists the unlabelled Namespaces', 'platformNs' in [s['name'] for s in steps], True)
+    by_label = next(s for s in steps if s['name'] == 'recent')
+    check('with tenantsBy=label the platform includes what the step found', [e['sel'] for e in jq(by_label['dependsOn']['iterator'], asked)], [['ops']])
 
 
 # --- 10c. capacity in use (mockup C6, "One tenant chosen") ---------------------------------------
