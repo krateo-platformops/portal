@@ -295,6 +295,12 @@ check('a paused composition has no card (nothing is being created, and it is not
 
 fc_gate = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-first-composition', d)['items']]  # noqa: E731
 FIRST = {'name': 'web', 'ns': 'alex', 'kind': 'WebApp', 'ts': '2026-12-14T10:00:00Z', 'href': '/compositions/alex/web', 'card': 'creating', 'ro': {'stages': [], 'resources': None, 'address': None}, 'failure': {}}
+FAILED_FIRST = lambda fields: {**FIRST, 'card': 'failed', 'ro': {**FIRST['ro'], 'phase': 'failed'}, 'failure': {'sentence': 's', 'sentenceKey': 'k', 'message': 'm', 'lastError': '', 'retries': None, 'fields': fields}}  # noqa: E731
+refused = lambda fields: [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': FAILED_FIRST(fields)})['items'] if i['resourceRefId'] == 'dashboard-fc-refused']  # noqa: E731
+check('the refused values are drawn only when the controller named some', (refused([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}]), refused([])), (['dashboard-fc-refused'], []))
+rp = resolved('Paragraph', 'dashboard-fc-refused', {'first': FAILED_FIRST([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}, {'field': '', 'message': 'Additional property global is not allowed'}])})
+check('each refused value is the controller\'s own words, the root one without a field', (rp['textKey'], rp['textParams']),
+      ('app.dashboard.first-composition.refused', {'count': 2, 'list': 'replicas: Must be greater than or equal to 1; Additional property global is not allowed'}))
 check('the card is drawn for the default guide only, never for an admin, over a failed read, or with nothing to show',
       (fc_gate(source='default', first=FIRST), fc_gate(source='acmp', first=FIRST), fc_gate(source='default', first=FIRST, isAdmin=True), fc_gate(source='default', first=FIRST, compositionsFailed=True), fc_gate(source='default', first=None)),
       (['dashboard-fc-card'], [], [], [], []))

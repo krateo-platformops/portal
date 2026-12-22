@@ -1,0 +1,23 @@
+{{/* THE VALUES THE PLATFORM REFUSED, when creation stopped on the chart's values schema: each field with the controller's own message, verbatim
+     (restaction.dashboard-guide schemaFields). Not drawn for any other failure: a reason is never guessed. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-refused
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    textKey: app.dashboard.first-composition.refused
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ (.first.failure.fields // []) as $f | { count: ($f | length), list: ($f | map(if .field == "" then .message else .field + ": " + .message end) | join("; ")) } }'
+  resourcesRefs:
+    items: []

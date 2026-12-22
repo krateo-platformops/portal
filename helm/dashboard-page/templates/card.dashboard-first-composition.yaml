@@ -34,7 +34,7 @@ spec:
   - forPath: extraRefId
     expression: '${ if (.first.card // "") == "ready" and (.first.ro.address.url // "") == "" then "dashboard-fc-actions" else "" end }'
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.fields // []) | length) > 0 then [ { resourceRefId: "dashboard-fc-refused" } ] else [] end) + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
   resourcesRefs:
     items:
     - id: dashboard-fc-stages
@@ -52,6 +52,12 @@ spec:
     - id: dashboard-fc-failure-fallback
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-failure-fallback
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-refused
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-refused
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
