@@ -27,7 +27,7 @@ def verdictFigures: (.composition // {}) as $c
         | if $f.total == 0 then "app.compositions.status.verdict-none"
           elif $f.missing > 0 then "app.compositions.status.verdict-missing"
           elif $f.bad > 0 then "app.compositions.status.verdict-attention"
-          elif $f.converged then "app.compositions.status.verdict-converged"
+          elif $f.converged then (if $f.total == 1 then "app.compositions.status.verdict-converged-one" else "app.compositions.status.verdict-converged" end)
           elif $f.moving > 0 and $f.lead != "paused" then (if $f.unjudged > 0 then "app.compositions.status.verdict-moving" else "app.compositions.status.verdict-moving-rest" end)
           elif $f.unjudged > 0 then "app.compositions.status.verdict-unjudged"
           else "app.compositions.status.verdict-ready" end;

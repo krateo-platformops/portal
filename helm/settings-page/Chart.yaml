@@ -54,6 +54,7 @@ annotations:
   krateo.io/requires-krateo-observability: ">= 0.1.57"
   # The Last sign-in column header is app.settings.users-columns.last-signin (1.8.215); its "none in the last year" sentence is app.settings.users.last-signin-none (a later release: until then the English literal shows).
   # The Marketplace tab's catalog entries (app.settings.registries.*, app.settings.tabs.marketplace) are in frontend 1.8.215.
+  # 1.8.232: the texts of the next steps, the confirmations that name what is lost, and the visible links.
   # 1.8.233 carries `queryKeys` on navigate (the Add user page opens the form again with the old invitation's name, #1473); 1.8.234 carries the catalog entries of the invitation wording
   # (app.settings.invite.*, and the Grant access sentence for an identity provider). Needed only when users.accounts is identityProvider, but the floor is one per chart.
   # The minimum identity-lifecycle version that serves AccountInvitation is not declared yet: the number comes from its owner; the annotation goes here when it does.

@@ -80,9 +80,9 @@
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
-      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
@@ -342,6 +342,7 @@
       "app.dashboard.quiet.line",
       "app.dashboard.quiet.no-filter",
       "app.dashboard.quiet.no-pages",
+      "app.dashboard.returning.ask-why",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -408,9 +409,9 @@
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
-      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
@@ -674,6 +675,9 @@
       "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
       "label": "app.dashboard.hidden.customize"
     },
+    "Button/dashboard-needs-more-link": {
+      "label": "app.dashboard.needs.view-full-list"
+    },
     "Button/dashboard-pinned-manage": {
       "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
       "label": "app.dashboard.pinned.manage"
@@ -843,6 +847,11 @@
     "Paragraph/dashboard-needs-calm-unchecked": {
       "text": "app.dashboard.needs.unchecked"
     },
+    "Paragraph/dashboard-needs-more": {
+      "text": [
+        "app.dashboard.needs.showing"
+      ]
+    },
     "Paragraph/dashboard-quiet": {
       "text": []
     },
@@ -921,7 +930,8 @@
       "columns[4].title": "app.dashboard.tenants.column-unknown",
       "columns[5].title": "app.dashboard.tenants.column-paused",
       "columns[6].title": "app.dashboard.tenants.column-cpu",
-      "columns[7].title": "app.dashboard.tenants.column-memory"
+      "columns[7].title": "app.dashboard.tenants.column-memory",
+      "rowActions[0].label": "app.dashboard.tenants.open"
     }
   },
   "keyPrefix": "app.dashboard."

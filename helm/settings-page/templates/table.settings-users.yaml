@@ -52,6 +52,7 @@ spec:
         {{/* A person whose invitation is being withdrawn gets no menu at all: access is not given to somebody who is being removed (the row has no other action either). */}}
         visibleWhenKey: canManage
 {{- end }}
+        inline: true
 {{- if include "settings.identityProvider" $ }}
       {{/* An invitation not yet signed in: send the email again (the person has not got it) or withdraw it (the account is disabled, not deleted). */}}
       - actionId: send-again
@@ -150,10 +151,14 @@ spec:
       titleKey: app.settings.users-columns.user
       minWidth: 110
       wrap: true
+    {{/* dimEmpty (frontend 1.8.216): a person with no group ("—", an SSO identity) and a Last sign-in that could not be read
+         (empty: not an admin, or the audit pipeline is off) are drawn in the muted ink, and the column's header too when no
+         row has a value, so a column of nothing recedes instead of being removed. "No sign-in recorded" is a value. */}}
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
       sizeToContent: true
+      dimEmpty: true
     - valueKey: signin
 {{- if include "settings.identityProvider" $ }}
       title: State
@@ -167,6 +172,7 @@ spec:
       title: Last sign-in
       titleKey: app.settings.users-columns.last-signin
       sizeToContent: true
+      dimEmpty: true
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants

@@ -295,7 +295,7 @@ def main():
     hdr = lambda **kw: [i['resourceRefId'].removeprefix('composition-detail-') for i in jq(hdr_ids, access(program, **kw))]  # noqa: E731
     check('the header: Open first on an open address (own label, or the default), none otherwise',
           (hdr(url=URL, urlLabel='Open your Krateo'), hdr(url=URL), hdr(api='False', url=URL), hdr(url='http://x.example'), hdr()),
-          (['access-open', 'diagnose', 'more'], ['access-open-default', 'diagnose', 'more'], ['diagnose', 'more'], ['diagnose', 'more'], ['diagnose', 'more']))
+          (['access-open', 'diagnose', 'sync-now', 'more'], ['access-open-default', 'diagnose', 'sync-now', 'more'], ['diagnose', 'sync-now', 'more'], ['diagnose', 'sync-now', 'more'], ['diagnose', 'sync-now', 'more']))
     # ONE RULE, TWO READERS: the Access card's `access` and the header's address say the same about whether an address opens, and which.
     for kw in (dict(url=URL), dict(url=URL, urlLabel='Go'), dict(api='False', url=URL), dict(url='http://x.example'), dict(url=URL, unrefreshedFields=['url']),
                dict(ready=DEGRADED_STATE, url=URL), dict(ready=('False', 'Creating'), url=URL), dict(ready=None, url=URL), dict(url=URL, api='False', api_reason='ApiPartiallyResolved')):

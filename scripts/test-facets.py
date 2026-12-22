@@ -226,6 +226,42 @@ for chart, ra in LIFT_FROM.items():
         program = defs + ' fx_href("/x"; fx_set([["projects", ""]]; "view"; "table"))'
         check(f'{chart}: fx_set appends a key the page did not list', jq(program), '/x?view=table')
 
+        # A value with a comma or a backslash (the web UI writes "\\," and "\\\\" inside a value, see ui/src/utils/queryList.ts) stays ONE value.
+        program = defs + ' ({kind: "a\\\\,b,c"} | fx_sel("kind"))'
+        check(f'{chart}: a value with a comma is one value', jq(program), ['a,b', 'c'])
+        program = defs + ' (["a,b", "c\\\\", "", "d"] | csvJoin | [., csvSplit])'
+        check(f'{chart}: csvJoin escapes comma and backslash, csvSplit gives the list back', jq(program), ['a\\,b,c\\\\,d', ['a,b', 'c\\', 'd']])
+        program = defs + ' fx_without([["kind", "a\\\\,b,c,d"]]; "kind"; "c") | .[0][1]'
+        check(f'{chart}: removing one value keeps another that holds a comma', jq(program), 'a\\,b,d')
+        program = defs + ' fx_without([["kind", "a\\\\,b,c"]]; "kind"; "a,b") | .[0][1]'
+        check(f'{chart}: removing a value that holds a comma removes that value and no other', jq(program), 'c')
+        program = defs + ' ("a\\\\" | csvSplit)'
+        check(f'{chart}: a lone backslash at the end is a backslash', jq(program), ['a\\'])
+        program = defs + ' ("alpha,beta,,gamma" | csvSplit)'
+        check(f'{chart}: a list written before the escape existed splits as it did', jq(program), ['alpha', 'beta', 'gamma'])
+        # The values the first users of the format named: a value ending in a backslash, one holding a backslash-comma literally, both in one list in either order,
+        # and a percent-encoded value (no comma, no backslash) that must pass through unchanged.
+        for name, values in (('ends in a backslash', ['C:\\']), ('holds a backslash-comma literally', ['a\\,b']),
+                             ('both, one order', ['C:\\', 'a\\,b']), ('both, the other order', ['a\\,b', 'C:\\']),
+                             ('a percent-encoded value', ['team%2Ca', 'b'])):
+            program = defs + ' (' + json.dumps(values) + ' | csvJoin | csvSplit)'
+            check(f'{chart}: a list with a value that {name} comes back whole', jq(program), values)
+        program = defs + ' (["team%2Ca", "b"] | csvJoin)'
+        check(f'{chart}: a percent-encoded value is written unchanged', jq(program), 'team%2Ca,b')
+        program = defs + ' ("team%2Ca,b" | csvSplit)'
+        check(f'{chart}: a percent-encoded value is read unchanged', jq(program), ['team%2Ca', 'b'])
+        # CONTROL: the two definitions as they were before csvSplit (verbatim), run on the same input, must get it WRONG. Without this the checks above would
+        # only show that the new defs work, not that the old ones were broken by a comma.
+        old = ('def fx_sel($k):\n  ((.[$k] // "") | tostring | split(",") | map(select(. != "")) | unique);\n'
+               'def fx_set($params; $k; $v):\n'
+               '  if any($params[]; .[0] == $k) then [ $params[] | if .[0] == $k then [$k, $v] else . end ]\n  else $params + [[$k, $v]] end;\n'
+               'def fx_without($params; $k; $v):\n'
+               '  fx_set($params; $k; ([ $params[] | select(.[0] == $k) | .[1] | split(",")[] | select(. != "" and . != $v) ] | join(",")));\n')
+        program = old + ' ({kind: "a\\\\,b,c"} | fx_sel("kind"))'
+        check(f'{chart}: CONTROL, the old fx_sel cuts a value with a comma in two', jq(program) != ['a,b', 'c'], True)
+        program = old + ' fx_without([["kind", "a\\\\,b,c"]]; "kind"; "a,b") | .[0][1]'
+        check(f'{chart}: CONTROL, the old fx_without cannot remove a value that holds a comma', jq(program) != 'c', True)
+
     run(f'{chart}: semantics', semantics)
 
 for line in failures:

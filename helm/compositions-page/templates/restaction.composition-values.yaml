@@ -118,4 +118,4 @@ spec:
             required: $l.required,
             current: ($cur | show), default: (if $hasDef then ($def | show) else "" end), hasDefault: $hasDef,
             empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed } ] as $rows
-    | { rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length) }
+    | { rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }

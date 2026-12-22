@@ -148,6 +148,9 @@ jobs:
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
         run: python3 scripts/lint-extras-read.py --set observability.reconcileTracing=true,observability.snowplowSli=true
+      # A page root that says it ignores the header's scope (krateo.io/scope-ignored) really reads no `projects`; the control proves the check.
+      - name: pages that ignore the scope
+        run: python3 scripts/lint-scope-ignored.py --control
 
   # The chart declares its configuration surface twice — `# @schema` blocks in values.yaml and the
   # checked-in values.schema.json the installer actually enforces (it applies the SCHEMA's
@@ -1079,6 +1082,12 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           jq --version
           python3 scripts/test-cluster-detail.py --floor
+      # Both compare with the charts of 1.8.313, the last release before the change; a tag (each test fetches it when the checkout has none), because main is the new chart once this is merged.
+      - name: Detail pages say refused, gone or not known, and keep the permission flags of 1.8.313
+        run: |
+          set -euo pipefail
+          python3 scripts/test-detail-access-stages.py
+          python3 scripts/test-detail-presence.py
 
   # The register-cluster wizard (the namespace the body names, the namespaces offered, the reserved name `hub`,
   # the Secret typed and never read), over the chart's own jq, widgets validated against frontend-crds at the floor
@@ -1303,6 +1312,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-rollout.py
+
+      # The composition header's Sync now: the state the RESTAction computes, the write, and the tooltip and line keys, over the chart's own jq
+      - name: Composition Sync now
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-sync-now.py
 
       # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
       # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
@@ -1676,6 +1692,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
+
+      # portal-agents keeps its namespace when the release goes (the installer installs it only while the platform's agents are on), and can be
+      # installed again over the one that stayed: no ownership stamp of its own, the same manifest under any release name. With controls.
+      - name: portal-agents keeps its namespace and installs again over it
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-namespace-keep.py
 
       # core-provider 2.13.183 writes Ready=False, reason CredentialsNotExplicit on a target whose kubeconfig carries no credential of its own.
       # Every page reads a cluster's reason through ONE jq (_target-health.tpl, copied into four page charts): this runs each copy over that reason,

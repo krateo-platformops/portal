@@ -63,7 +63,10 @@ spec:
         successMessage: (if $paused then "Reconciliation resumed" else "Reconciliation paused" end),
         payload: { metadata: { annotations: { "krateo.io/paused": (if $paused then "false" else "true" end) } } },
         loading: { display: true } }
-        + (if $paused then {} else { confirmation: { title: "Pause reconciling?", titleKey: "app.compositions.detail.pause-confirm-title",
+        + (if $paused then { confirmation: { title: "Resume reconciling?", titleKey: "app.compositions.detail.resume-confirm-title",
+        message: "Krateo starts reconciling this composition again and applies the changes made to it while it was paused.",
+        messageKey: "app.compositions.detail.resume-confirm-message",
+        okLabel: "Resume reconciling", okLabelKey: "app.compositions.detail.resume-confirm-ok" } } else { confirmation: { title: "Pause reconciling?", titleKey: "app.compositions.detail.pause-confirm-title",
         message: "Krateo stops reconciling this composition until you resume it. Changes made to it in the meantime are not applied.",
         messageKey: "app.compositions.detail.pause-confirm-message",
         alert: { type: "warning", message: "Pauses reconciling of:", messageKey: "app.compositions.detail.pause-confirm-alert",

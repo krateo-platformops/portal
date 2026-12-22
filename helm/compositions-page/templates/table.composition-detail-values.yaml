@@ -22,20 +22,24 @@ spec:
     columns:
       - valueKey: value
         sortable: false
+        width: '28%'
         title: Value
         titleKey: app.compositions.values.column-value
       - valueKey: type
         sortable: false
+        width: '20%'
         title: Type
         titleKey: app.compositions.values.column-type
       - valueKey: current
         sortable: false
+        width: '26%'
         title: Current
         titleKey: app.compositions.values.column-current
       - valueKey: default
         sortable: false
-        title: Blueprint default
-        titleKey: app.compositions.values.column-default
+        width: '26%'
+        title: Default
+        titleKey: app.compositions.values.column-default-short
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource

@@ -59,6 +59,7 @@ spec:
     - actionId: open-component
       label: Open
       labelKey: app.observability.components.open
+      inline: true
     - actionId: restart-component
       label: Restart
       labelKey: app.observability.component.restart

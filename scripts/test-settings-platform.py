@@ -421,7 +421,7 @@ def check_no_secret_is_read():
     expect(f, 'no step reads a Secret', [s['name'] for s in ra['spec']['api'] if 'secret' in (s.get('path') or '').lower()
                                          or (s.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     expect(f, 'every step\'s error is a list-shaped errorKey, never read as text',
-           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'authnConfigError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
+           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'authnConfigError', 'docsLinksError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
     return f
 
 
@@ -504,11 +504,26 @@ def check_install_time_cards_are_marked_and_read_only():
         if any(d['metadata']['name'] == old for d in CHART.docs):
             f.append(f'{old} is still rendered beside the merged panel')
     out = read(ALL)
-    doc = tbi.resolved_widget(CHART, 'Descriptions', 'settings-install-facts', out, {}, 'settings-install-facts')
-    items = doc['spec']['widgetData']['items']
+    doc = tbi.resolved_widget(CHART, 'Table', 'settings-install-facts', out, {}, 'settings-install-facts')
+    rows = [{c['valueKey']: c for c in r} for r in doc['spec']['widgetData']['dataSource']]
+    items = [{'label': r['setting']['stringValue'], 'labelKey': r['setting'].get('stringValueKey', ''), 'value': r['value']['stringValue'],
+              'valueKey': r['value'].get('stringValueKey', '')} for r in rows]
     expect(f, 'the sign-in page rows say what they belong to', [i['label'] for i in items if i['label'].startswith('Sign-in page · ')][:2], ['Sign-in page · Installation name', 'Sign-in page · Logo'])
     expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith(('app.settings.install.row-', 'app.settings.install.sign-in-page-'))], [])
     expect(f, 'the rows are the three groups together', len(items), sum(len(v) for v in out['install'].values()))
+    # "How to change" on every row: an inline action opening the address the installation publishes, only when there is one (http or https).
+    wdt = doc['spec']['widgetData']
+    expect(f, 'every row has a "How to change" link beside it (an inline row action to the row\'s address), and no address means no link',
+           ([(a['actionId'], a.get('inline'), a.get('visibleWhenKey')) for a in wdt['rowActions']], wdt['actions']['navigate'],
+            {r['hasHow']['stringValue'] for r in rows}, {r['howUrl']['stringValue'] for r in rows}),
+           ([('how-to-change', True, 'hasHow')], [{'id': 'how-to-change', 'type': 'navigate', 'pathValueKey': 'howUrl'}], {'false'}, {''}))
+    docs = {'kind': 'ConfigMap', 'data': {'installSettingsUrl': 'https://docs.example/settings'}}
+    linked = tbi.resolved_widget(CHART, 'Table', 'settings-install-facts', read({**ALL, 'docsLinks': docs}), {}, 'linked')['spec']['widgetData']['dataSource']
+    cells_of = [{c['valueKey']: c['stringValue'] for c in r} for r in linked]
+    expect(f, 'a configured address is on every row', {(c['hasHow'], c['howUrl']) for c in cells_of}, {('true', 'https://docs.example/settings')})
+    for bad in ('javascript:alert(1)', 'ftp://x', '/relative', ''):
+        refused = read({**ALL, 'docsLinks': {'data': {'installSettingsUrl': bad}}})
+        expect(f, f'an address that is not http(s) is no link: {bad!r}', refused['howToChangeUrl'], '')
     note = CHART.get('Paragraph', 'settings-signin-note')['spec']['widgetData']['text']
     expect(f, 'sign-in says why it is not editable', 'installer' in note and 'read-only here' in note, True)
     card = CHART.get('Card', 'settings-install-card')['spec']['widgetData']['items']
@@ -545,7 +560,7 @@ def check_no_field_or_env_name_is_on_screen():
     mine = [d for d in CHART.docs if d['kind'] in ('Card', 'Alert', 'Paragraph', 'Markdown', 'Button', 'Divider', 'ColorPicker', 'Input', 'InputNumber', 'Radio',
                                                    'ThemePreview', 'Descriptions', 'Form', 'Tabs', 'PageHeader')
             and (d['metadata']['name'].startswith('settings-theme') or d['metadata']['name'] in
-                 ('settings-install-card', 'settings-install-facts', 'settings-signin-note', 'settings-tabs', 'settings-page-header'))]
+                 ('settings-install-card', 'settings-signin-note', 'settings-tabs', 'settings-page-header'))]
     expect(f, 'found the Platform tab\'s widgets', len(mine) > 30, True)
     for d in mine:
         wd = copy.deepcopy((d.get('spec') or {}).get('widgetData') or {})
@@ -573,7 +588,7 @@ def check_a_row_holds_its_content_not_columns():
     carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
     f = []
     rows_ = [d for d in CHART.docs if d['kind'] == 'Row' and d['metadata']['name'].startswith('settings-theme')]
-    expect(f, 'the layout row and the five section rows', len(rows_), 6)
+    expect(f, 'the layout row, the sidebar-and-menu row and the five section rows', len(rows_), 7)
     for d in rows_:
         refs = {r['id']: r for r in d['spec']['resourcesRefs']['items']}
         items = d['spec']['widgetData']['items']
@@ -583,21 +598,32 @@ def check_a_row_holds_its_content_not_columns():
             if 'size' not in it:
                 f.append(f'{name}: {it["resourceRefId"]} has no size (it would share the row equally)')
     layout = CHART.get('Row', 'settings-theme-layout')['spec']['widgetData']['items']
-    expect(f, 'Appearance beside the preview from 992 px, each full width below, then the rest across the whole card',
+    expect(f, 'Appearance and Colours beside the preview from 992 px, each full width below, then the rest across the whole card',
            [(i['resourceRefId'], i['size'], i.get('lg')) for i in layout],
-           [('settings-theme-section-appearance', 24, 14), ('settings-theme-preview-col', 24, 10), ('settings-theme-rest', 24, None)])
+           [('settings-theme-left', 24, 14), ('settings-theme-preview-col', 24, 10), ('settings-theme-rest', 24, None)])
     expect(f, 'the first two fill a row', sum(i['lg'] for i in layout if 'lg' in i), 24)
     expect(f, 'the row aligns its items to the top, so the preview does not stretch', CHART.get('Row', 'settings-theme-layout')['spec']['widgetData'].get('alignment'), 'top')
     rest = CHART.get('Flex', 'settings-theme-rest')['spec']['widgetData']['items']
-    expect(f, 'the other four sections lie under both, full width', [i['resourceRefId'] for i in rest],
-           ['settings-theme-section-colours', 'settings-theme-section-sidebar', 'settings-theme-section-menu', 'settings-theme-section-logo'])
+    expect(f, 'the left column holds Appearance, then Colours', [i['resourceRefId'] for i in CHART.get('Flex', 'settings-theme-left')['spec']['widgetData']['items']],
+           ['settings-theme-section-appearance', 'settings-theme-section-colours'])
+    expect(f, 'Sidebar and Menu share one row, under both; then Logo, full width', [i['resourceRefId'] for i in rest],
+           ['settings-theme-sidebar-menu', 'settings-theme-section-logo'])
+    sm = CHART.get('Row', 'settings-theme-sidebar-menu')['spec']['widgetData']['items']
+    expect(f, 'Sidebar (2 fields) and Menu (4) fill the row from lg: 8 and 16 of 24', [(i['resourceRefId'], i['size'], i.get('lg')) for i in sm],
+           [('settings-theme-section-sidebar', 24, 8), ('settings-theme-section-menu', 24, 16)])
+    LG = {'colours': 4, 'sidebar': 12}
+    COLOUR_LG = {'settings-theme-colour-primary': 4, 'settings-theme-colour-card': 6, 'settings-theme-colour-page': 6, 'settings-theme-colour-border': 4, 'settings-theme-colour-text': 4}
     for d in rows_:
         if d['metadata']['name'].startswith('settings-theme-section-'):
             for it in d['spec']['widgetData']['items']:
                 if it['md'] not in (12, 24) or it['size'] != 24:
                     f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
-                if not d['metadata']['name'].startswith('settings-theme-section-appearance') and it.get('lg') != (12 if it['md'] == 24 else 6):
-                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not four up (colours) or two up (wide) from lg, in the full-width sections')
+                sec = d['metadata']['name'][len('settings-theme-section-'):-len('-fields')]
+                want = 12 if it['md'] == 24 else LG.get(sec, 6)
+                if sec == 'colours':
+                    want = COLOUR_LG[it['resourceRefId']]
+                if sec != 'appearance' and it.get('lg') != want:
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not {want} of 24 from lg (colours 4/6/6/4/4, sidebar two up, menu four up)')
     # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
     for d in rows_:
         for it in d['spec']['widgetData']['items']:

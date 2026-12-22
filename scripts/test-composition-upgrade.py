@@ -68,8 +68,9 @@ def main():
     check('page: no upgrade object (catalog unread), no card', 'composition-detail-upgrade' in ids(base), False)
     card_items = program(docs, 'Card', 'card-composition-detail-upgrade', 'items')
     cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
+    CAPTION = 'composition-detail-upgrade-caption'
     ALERT = 'composition-detail-upgrade-alert'
-    check('card: the alert leads; Manual with nothing pending adds nothing under it (the approval is inside the alert)', cids(up()), [ALERT])
+    check('card: the alert leads; Manual with the approval ready adds only the caption under it (the approval is inside the alert)', cids(up()), [ALERT, CAPTION])
     acts = program(docs, 'Alert', ALERT, 'actions')
     aids = lambda data: [i['resourceRefId'] for i in run(acts, data)]  # noqa: E731
     check('alert buttons: Review the update beside the primary approval when the blueprint may be opened, the approval alone when not',
@@ -106,8 +107,8 @@ def main():
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
     # THE GUARDS: the approval moves every composition of the blueprint.
-    check('card: a caller who may not patch the definition sees the reason under the alert (its approval button is disabled)', cids(up(mayApprove=False)), [ALERT, 'composition-detail-upgrade-denied'])
-    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), ([ALERT],) * 2)
+    check('card: a caller who may not patch the definition sees the reason under the alert (its approval button is disabled)', cids(up(mayApprove=False)), [ALERT, CAPTION, 'composition-detail-upgrade-denied'])
+    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), ([ALERT, CAPTION],) * 2)
     dis = lambda data: run(program(docs, 'Button', 'composition-detail-upgrade-button', 'disabled'), data)  # noqa: E731
     check('button: disabled only on an explicit no from the access review', (dis(up(mayApprove=False)), dis(up(mayApprove=True)), dis(up(mayApprove=None))), (True, False, False))
     conf = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]['confirmation']
@@ -115,6 +116,10 @@ def main():
           (conf['typeToConfirm'], conf['titleParams'], conf['messageParams']), ({'value': 'bp'}, {'blueprint': 'bp', 'target': '1.4.0'}, {'blueprint': 'bp', 'target': '1.4.0', 'count': 3}))
     check('confirmation: the words are catalog keys', (conf['titleKey'], conf['messageKey'], conf['okLabelKey']),
           ('app.compositions.upgrade.confirm-title', 'app.compositions.upgrade.confirm-message', 'app.compositions.upgrade.confirm-ok'))
+    # THE CAPTION under the approval: only where the approval button is (Manual, not yet approved, a ready definition); never after, never for other policies.
+    check('caption: the target version is its parameter', run(program(docs, 'Paragraph', 'composition-detail-upgrade-caption', 'textParams'), up()), {'target': '1.4.0'})
+    check('CONTROL caption: not with an approval already given, not for an Automatic or Paused policy, not while the definition is not ready',
+          (cids(up(approved=True)), cids(up(policy='Automatic')), cids(up(policy='Paused')), cids(up(definition='preparing'))), ([ALERT], [ALERT], [ALERT], [ALERT, 'composition-detail-upgrade-waiting']))
     for st, want in (('preparing', [ALERT, 'composition-detail-upgrade-waiting']), ('problem', [ALERT, 'composition-detail-upgrade-waiting']), ('unknown', [ALERT, 'composition-detail-upgrade-waiting'])):
         check(f'card: the definition is {st}: no Approve button, one sentence instead', cids(up(definition=st)), want)
     wk = lambda st: run(program(docs, 'Paragraph', 'composition-detail-upgrade-waiting', 'textKey'), up(definition=st))  # noqa: E731
