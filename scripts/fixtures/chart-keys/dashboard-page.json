@@ -61,6 +61,7 @@
     ],
     "RESTAction/dashboard-guide": [
       "app.compositions.failure.retried",
+      "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
       "app.compositions.rollout.compact-converging",
@@ -825,6 +826,9 @@
     },
     "Paragraph/dashboard-fc-failure-fallback": {
       "text": "app.dashboard.first-composition.failed-fallback"
+    },
+    "Paragraph/dashboard-fc-lagging": {
+      "text": "app.dashboard.fc.lagging"
     },
     "Paragraph/dashboard-fc-note": {
       "text": "app.dashboard.first-composition.note-creating"

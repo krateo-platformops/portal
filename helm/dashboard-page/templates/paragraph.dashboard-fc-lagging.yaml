@@ -1,0 +1,25 @@
+{{/* The first workload of the composition that is short of its replicas, as the resource-aware rollout names it (portal.compositionRollout: lagging {kind, name, ready, desired},
+     read for the ONE focus composition by dashboard-guide): "deployment/my-web-app: 0 of 2 replicas available". Placed by the card only while creating and only when a workload is
+     short; never a guess: with no resource count there is no line. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-lagging
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-guide
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: A workload is not ready yet.
+    textKey: app.dashboard.fc.lagging
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ (.first.ro.lagging // {}) as $l | { kind: (($l.kind // "") | ascii_downcase), name: ($l.name // ""), ready: ($l.ready // 0), desired: ($l.desired // 0) } }'
+  resourcesRefs:
+    items: []

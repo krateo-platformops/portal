@@ -301,6 +301,32 @@ check('the refused values are drawn only when the controller named some', (refus
 rp = resolved('Paragraph', 'dashboard-fc-refused', {'first': FAILED_FIRST([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}, {'field': '', 'message': 'Additional property global is not allowed'}])})
 check('each refused value is the controller\'s own words, the root one without a field', (rp['textKey'], rp['textParams']),
       ('app.dashboard.first-composition.refused', {'count': 2, 'list': 'replicas: Must be greater than or equal to 1; Additional property global is not allowed'}))
+# THE RESOURCES OF THE FOCUS COMPOSITION (the lagging line): ONE composition, read by name as the caller, through the compositions page's own shared steps.
+steps = {st['name']: st for st in named('RESTAction', 'dashboard-guide')['spec']['api']}
+KINDS = [{'plural': 'webapps', 'version': 'v1', 'kind': 'WebApp'}, {'plural': 'databases', 'version': 'v1', 'kind': 'Database'}]
+iterate = lambda **d: jq(steps['found']['dependsOn']['iterator'], d)  # noqa: E731
+newest = [compx('old', READY, '2026-12-01T10:00:00Z'), {**compx('db', CREATING, '2026-12-14T10:00:00Z', kind='Database'), 'av': 'composition.krateo.io/v1'}]
+check('found runs after focusKinds and reads the ONE newest composition, by name, at its plural',
+      (steps['found']['dependsOn']['name'], iterate(allCompositions=newest, focusKinds=KINDS), steps['found']['path'].startswith('${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/')),
+      ('focusKinds', [{'plural': 'databases', 'version': 'v1', 'name': 'db', 'namespace': 'alex'}], True))
+check('no composition, or no readable kind for it: nothing is called (found yields no element)',
+      (iterate(allCompositions=[], focusKinds=KINDS), iterate(allCompositions=newest, focusKinds=[]), iterate(allCompositions=newest, focusKinds=[KINDS[0]])), ([], [], []))
+FOUND = [{'_cn': 'db', '_cns': 'alex', '_capi': 'composition.krateo.io/v1', '_ckind': 'Database', '_meta': True},
+         {'_cn': 'db', '_cns': 'alex', '_capi': 'composition.krateo.io/v1', '_ckind': 'Database', '_getpath': '/apis/apps/v1/namespaces/alex/statefulsets/db', '_gvpath': '/apis/apps/v1/statefulsets'}]
+check('resources fetches the ONE focus composition\'s managed objects (the iterators bind its name and namespace without losing the dict); none for another composition',
+      (jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': newest, 'found': FOUND}),
+       jq(steps['resources']['dependsOn']['iterator'], {'allCompositions': [compx('other', CREATING, '2026-12-15T10:00:00Z')], 'found': FOUND})),
+      ([{'g': 'apps', 'v': 'v1', 'ns': 'alex', 'pl': 'statefulsets', 'nm': 'db'}], []))
+check('the later steps (apiresources, resources) iterate found, and every step continues on error',
+      (steps['apiresources']['dependsOn']['name'], steps['resources']['dependsOn']['name'], all(steps[n].get('continueOnError') for n in ('focusKinds', 'found', 'resources'))), ('found', 'found', True))
+lag = {'kind': 'Deployment', 'name': 'web', 'ready': 0, 'desired': 2}
+lg = lambda **f: resolved('Paragraph', 'dashboard-fc-lagging', {'first': {**FIRST, 'ro': {**FIRST['ro'], 'lagging': lag}, **f}})  # noqa: E731
+check('the lagging line: its key and the workload as arguments (never a guess: only when a workload is short)', (lg()['textKey'], lg()['textParams']),
+      ('app.dashboard.fc.lagging', {'kind': 'deployment', 'name': 'web', 'ready': 0, 'desired': 2}))
+check('the card places it while creating, after the stages, only with a lagging workload',
+      ([i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}, 'lagging': lag}}})['items']],
+       [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': {**FIRST, 'card': 'creating', 'ro': {**FIRST['ro'], 'resources': {'ready': 1, 'total': 3}, 'lagging': None}}})['items']]),
+      (['dashboard-fc-stages', 'dashboard-fc-lagging', 'dashboard-fc-foot'], ['dashboard-fc-stages', 'dashboard-fc-foot']))
 check('the card is drawn for the default guide only, never for an admin, over a failed read, or with nothing to show',
       (fc_gate(source='default', first=FIRST), fc_gate(source='acmp', first=FIRST), fc_gate(source='default', first=FIRST, isAdmin=True), fc_gate(source='default', first=FIRST, compositionsFailed=True), fc_gate(source='default', first=None)),
       (['dashboard-fc-card'], [], [], [], []))

@@ -45,6 +45,8 @@
      and `counts` (done of checkable), `allDone`, `hasTenant` (the tenant's namespace, or any later step, was seen:
      the signal the page uses to decide whether this caller has a tenant at all), `failed` (the guide could not be
      read: the page draws nothing rather than a guide with no steps). The error is a list; only its presence is used. */}}
+{{- $newest := `(((.allCompositions // []) | if type == "array" then . else [] end) | sort_by(.ts // "") | last // {})` }}
+{{- $focusRoot := printf `%s as $c | ((.focusKinds // []) | map(select(.version == (($c.av // "") | split("/")[1]) and .kind == $c.kind)) | first // null) as $k | if $c.name == null or $k == null then null else {plural: $k.plural, version: $k.version, name: $c.name, namespace: $c.ns} end` $newest }}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -172,6 +174,23 @@ spec:
     {{/* THE COMPOSITIONS THE CALLER MAY SEE, the same two steps as the list and the inbox (one cached read for all of them): the
          default four-step guide (P3, portal.guideSteps) is made of what they say. */}}
     {{- include "dashboard.compositionStages" . | nindent 4 }}
+    {{/* THE FIRST-COMPOSITION CARD'S RESOURCES, for the ONE focus composition (the newest: when a Ready one exists the card is about it and needs no resource count). The three
+         steps and the classification are the compositions page's own (portal.compositionResourcesSteps / portal.compositionResourcesFilter, _composition-resources.tpl, copied
+         here under COPIED FROM): the focus is a stage result, so it comes in through `focusRoot` and `found` GETs that one object BY NAME as the caller (its RBAC is the
+         apiserver's, never the list's). `focusKinds` is the CompositionDefinition list again with each kind's Kind, to find the plural of the focus's kind; with no
+         composition, or no readable kind, nothing is called. */}}
+    - name: focusKinds
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[.focusKinds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1]), kind: (.status.kind // \"\")}] | unique"
+      continueOnError: true
+      errorKey: focusKindsError
+    {{- include "portal.compositionResourcesSteps" (dict "ctx" . "after" "focusKinds" "nameRoot" (printf "(%s | .name)" $newest) "nsRoot" (printf "(%s | .ns)" $newest) "nameExtra" "\"\"" "nsExtra" "\"\"" "focusRoot" $focusRoot) | nindent 4 }}
   filter: |
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
@@ -272,7 +291,12 @@ spec:
              version: ((.av // "") | split("/") | .[1] // "" | ltrimstr("v") | gsub("-"; ".")) } ]
        | sort_by(.ts) | reverse) as $rolls
     {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
-    | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus
+    {{/* The resource-aware rollout of the newest composition (resources ready N of M, and the first workload short of its replicas): the focus uses it when it IS that composition. */}}
+    | ((
+        {{- include "portal.compositionResourcesFilter" (dict "ctx" . "nameRoot" (printf "(%s | .name)" $newest) "nsRoot" (printf "(%s | .ns)" $newest) "focusRoot" $focusRoot) | nindent 8 }}
+      ) | .rollout) as $newestRo
+    | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus0
+    | ((((.allCompositions // []) | if type == "array" then . else [] end) | sort_by(.ts // "") | last // {}) as $nw | $focus0 | if . != null and .name == $nw.name and .ns == $nw.ns and $newestRo != null then . + { ro: $newestRo } else . end) as $focus
     | { failed: ($steps == null),
         {{/* WHICH GUIDE: the platform team's (acmp, with something to check) or the default four. A failed read of the compositions
              says so (compositionsFailed) and the page then never claims "no composition yet". */}}
