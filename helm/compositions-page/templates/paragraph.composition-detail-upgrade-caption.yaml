@@ -1,0 +1,23 @@
+{{/* Under the approval button: what pressing it does, in the platform's own terms. The button annotates the blueprint's definition, and core-provider
+     reads that annotation to move every composition of the blueprint. Mounted with the button (a Manual policy not yet approved, a definition that is ready). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-caption
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Sets krateo.io/upgrade-to-version on the blueprint. The latest version comes from the blueprint page.
+    textKey: app.compositions.upgrade.caption
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
+  resourcesRefs:
+    items: []

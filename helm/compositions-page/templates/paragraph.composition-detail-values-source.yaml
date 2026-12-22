@@ -1,0 +1,25 @@
+{{/* Under the typed values list: where its titles and types come from. Said only when the blueprint's values schema was really read (composition-values
+     names the ConfigMap it read it from, and nothing when it read none), so the sentence never claims a source the list did not use. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-values-source
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+    size: small
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ "app.compositions.values.source" }'
+    - forPath: textParams
+      expression: '${ { configMap: (.schemaConfigMap // "") } }'
+  resourcesRefs:
+    items: []

@@ -26,7 +26,7 @@ spec:
       - resourceRefId: composition-detail-upgrade-alert
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "composition-detail-upgrade-alert" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) elif .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) else [] end) }'
+      expression: '${ [ { resourceRefId: "composition-detail-upgrade-alert" } ] + (if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" then (if (.upgrade.definition // "") != "ready" then [ { resourceRefId: "composition-detail-upgrade-waiting" } ] + (if (.upgrade.definition // "") == "problem" and (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-open-blueprint" } ] else [] end) else [ { resourceRefId: "composition-detail-upgrade-caption" } ] + (if .upgrade.mayApprove == false then [ { resourceRefId: "composition-detail-upgrade-denied" } ] else [] end) end) else [] end) }'
   resourcesRefs:
     items:
       - id: composition-detail-upgrade-alert
@@ -44,6 +44,12 @@ spec:
       - id: composition-detail-upgrade-waiting
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-upgrade-waiting
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-upgrade-caption
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-caption
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

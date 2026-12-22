@@ -69,7 +69,11 @@ def main():
     card_items = program(docs, 'Card', 'card-composition-detail-upgrade', 'items')
     cids = lambda data: [i['resourceRefId'] for i in run(card_items, data)]  # noqa: E731
     ALERT = 'composition-detail-upgrade-alert'
-    check('card: the alert leads; Manual with nothing pending adds nothing under it (the approval is inside the alert)', cids(up()), [ALERT])
+    CAP = 'composition-detail-upgrade-caption'
+    check('card: the alert leads; Manual with the approval available adds only the caption of what the button sets', cids(up()), [ALERT, CAP])
+    check('CONTROL: the caption goes where the button goes: not for an Automatic policy, not once approved, not while the definition is not ready',
+          (cids(up(policy='Automatic')), cids(up(approved=True)), CAP in cids(up(definition='preparing'))), ([ALERT], [ALERT], False))
+    check('the caption names the version the button sets', run(program(docs, 'Paragraph', CAP, 'textParams'), up()), {'target': '1.4.0'})
     acts = program(docs, 'Alert', ALERT, 'actions')
     aids = lambda data: [i['resourceRefId'] for i in run(acts, data)]  # noqa: E731
     check('alert buttons: Review the update beside the primary approval when the blueprint may be opened, the approval alone when not',
@@ -106,8 +110,8 @@ def main():
     tpl = btn['spec']['resourcesRefsTemplate'][0]['template']
     check('button: the target is the DEFINITION (core-provider reads the annotation there), verb PATCH', (tpl['verb'], tpl['resource'], tpl['apiVersion']), ('PATCH', '${ .upgrade.cd.resource }', '${ .upgrade.cd.apiVersion }'))
     # THE GUARDS: the approval moves every composition of the blueprint.
-    check('card: a caller who may not patch the definition sees the reason under the alert (its approval button is disabled)', cids(up(mayApprove=False)), [ALERT, 'composition-detail-upgrade-denied'])
-    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), ([ALERT],) * 2)
+    check('card: a caller who may not patch the definition sees the reason under the alert (its approval button is disabled)', cids(up(mayApprove=False)), [ALERT, CAP, 'composition-detail-upgrade-denied'])
+    check('card: a caller who may, or whose gate could not be evaluated (null), sees no reason', (cids(up(mayApprove=True)), cids(up(mayApprove=None))), ([ALERT, CAP],) * 2)
     dis = lambda data: run(program(docs, 'Button', 'composition-detail-upgrade-button', 'disabled'), data)  # noqa: E731
     check('button: disabled only on an explicit no from the access review', (dis(up(mayApprove=False)), dis(up(mayApprove=True)), dis(up(mayApprove=None))), (True, False, False))
     conf = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]['confirmation']

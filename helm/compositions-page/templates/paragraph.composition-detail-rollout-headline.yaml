@@ -1,6 +1,6 @@
 {{/* ONE CALM LINE for a composition that is being created or updated, from the shared rollout projection's headline
      (portal.compositionRollout: "Installed, 1 of 2 resources ready"): a catalog message with its counts, the tone secondary, never the
-     failure styling. The reason and the Ready message are for a composition that FAILED, and only then. */}}
+     failure styling. The reason and the Ready message are for a composition that FAILED, and only then: a failed creation or upgrade whose Ready message is one short line reads "Creation stopped: <the controller's own words>" ("Upgrade stopped: ..."), and the Status card then leaves that message out beneath, so the reason is said once. A longer or multi-line message keeps the plain headline and stays below in full. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,14 +14,15 @@ spec:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    {{/* The English beside the keys: a frontend that does not know a key shows this literal (it stays a literal, the keys carry the sentence and the reason), so it is never empty. */}}
+    text: "Reading the rollout status."
     type: secondary
   widgetDataTemplate:
     {{/* A composition that is simply Ready says since when: "Ready. Running since 3 Dec 2026, 11 days." The date and the age are time tokens, written by the
          browser in the viewer's zone and language (an age computed here would be frozen in snowplow's cache). Any other headline is the rollout's own. */}}
     - forPath: textKey
-      expression: '${ if ((.rollout.headlineKey // "") == "app.compositions.rollout.ready" and ((.composition.readySince // "") != "")) then "app.compositions.rollout.ready-since" elif ((.rollout.phase // "") == "converging" and (.rollout.headlineParams.total // null) != null) then "app.compositions.rollout.converging-pending" else (.rollout.headlineKey // "app.compositions.rollout.ready") end }'
+      expression: '${ ((.failure.message // "") | tostring) as $sm | (.rollout.headlineKey // "") as $hk | (if ($sm | length) > 0 and ($sm | length) <= 160 and (($sm | contains("\n")) | not) and (.rollout.phase // "") == "failed" and ($hk == "app.compositions.rollout.failed-install" or $hk == "app.compositions.rollout.failed-upgrade") then $sm else "" end) as $stop | if $stop != "" then (if $hk == "app.compositions.rollout.failed-upgrade" then "app.compositions.rollout.upgrade-stopped" else "app.compositions.rollout.creation-stopped" end) elif ((.rollout.headlineKey // "") == "app.compositions.rollout.ready" and ((.composition.readySince // "") != "")) then "app.compositions.rollout.ready-since" elif ((.rollout.phase // "") == "converging" and (.rollout.headlineParams.total // null) != null) then "app.compositions.rollout.converging-pending" else (.rollout.headlineKey // "app.compositions.rollout.ready") end }'
     - forPath: textParams
-      expression: '${ if ((.rollout.headlineKey // "") == "app.compositions.rollout.ready" and ((.composition.readySince // "") != "")) then { since: ("{date:" + .composition.readySince + "}"), age: ("{age:" + .composition.readySince + "}") } elif ((.rollout.phase // "") == "converging" and (.rollout.headlineParams.total // null) != null) then { pending: ((.rollout.headlineParams.total // 0) - (.rollout.headlineParams.ready // 0)), total: (.rollout.headlineParams.total // 0) } else (.rollout.headlineParams // {}) end }'
+      expression: '${ ((.failure.message // "") | tostring) as $sm | (.rollout.headlineKey // "") as $hk | (if ($sm | length) > 0 and ($sm | length) <= 160 and (($sm | contains("\n")) | not) and (.rollout.phase // "") == "failed" and ($hk == "app.compositions.rollout.failed-install" or $hk == "app.compositions.rollout.failed-upgrade") then $sm else "" end) as $stop | if $stop != "" then { reason: $stop } elif ((.rollout.headlineKey // "") == "app.compositions.rollout.ready" and ((.composition.readySince // "") != "")) then { since: ("{date:" + .composition.readySince + "}"), age: ("{age:" + .composition.readySince + "}") } elif ((.rollout.phase // "") == "converging" and (.rollout.headlineParams.total // null) != null) then { pending: ((.rollout.headlineParams.total // 0) - (.rollout.headlineParams.ready // 0)), total: (.rollout.headlineParams.total // 0) } else (.rollout.headlineParams // {}) end }'
   resourcesRefs:
     items: []

@@ -1,0 +1,34 @@
+{{/* "Which one?" beside the line that says some resources have no health signal: with exactly one, to that resource's own page; with several, to this page's
+     resource list narrowed to them (?show=no-signal, so the view can be shared). composition-resources builds the address (noSignal.href); no address, no button. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-status-which
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Which one?
+    labelKey: app.compositions.status.which
+    labelParams:
+      count: 1
+    type: link
+    size: middle
+    clickActionId: which
+    actions:
+      navigate:
+        - id: which
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { count: (.noSignal.count // 0) } }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "which", type: "navigate", path: (.noSignal.href // "") } ] } }'
+  resourcesRefs:
+    items: []

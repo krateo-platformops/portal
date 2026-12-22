@@ -978,6 +978,26 @@ check('readFailed: the composition WAS read: an error of another kind does not m
 with open(os.path.join(CHART, 'templates', '_composition-resources.tpl'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
 
+# WHICH RESOURCES HAVE NO HEALTH SIGNAL: the count, the address "Which one?" leads to, and the per-row flag
+def _signal_case(n, ready=False, **extra):
+    c = conds(('Ready', 'True', 'Available'), ('Synced', 'True', 'ReconcileSuccess')) if ready else conds(('Available', 'True', ''),)
+    base = payload(c, getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP)
+    found, resources = [base['found'][0]], [base['resources'][0]]
+    for k in range(1, n):
+        found.append(dict(base['found'][0], _name=f'c{k}', _getpath=KRATEO_PATH.replace('/c', f'/c{k}')))
+        resources.append(dict(base['resources'][0], rname=f'c{k}'))
+    return jq(prog, {'found': [meta(conditions=READY_TRUE, managed=[{'path': 'x'}])] + found, 'resources': resources, 'name': 'comp', 'namespace': 'ns', **extra})
+
+
+_one, _sig, _many = _signal_case(1), _signal_case(1, ready=True), _signal_case(2)
+check('no health signal: exactly one is counted, and Which one? leads straight to its page', (_one['noSignal']['count'], _one['noSignal']['href'].startswith('/resources/')), (1, True))
+check('CONTROL: a resource that reports its health is not counted', _sig['noSignal']['count'], 0)
+check('several without a signal: the address is the composition page narrowed to them, and the unnarrowed address is the same without it',
+      (_many['noSignal']['count'], _many['noSignal']['href'].startswith('/compositions/ns/comp?'), _many['noSignal']['href'].endswith('&show=no-signal'), _many['noSignal']['allHref'] + '&show=no-signal' == _many['noSignal']['href']), (2, True, True, True))
+check('the query does not read ?show= (every widget on it would have to declare it): the rows carry the flag instead, and a ?show= given changes nothing',
+      (_signal_case(1, show='no-signal') == _signal_case(1), 'show' in _one, [r.get('unjudged') for r in _one['resources']]), (True, False, [True]))
+check('CONTROL: a resource that reports its health is not flagged', [r.get('unjudged') for r in _sig['resources']], [False])
+
 for f in failures:
     print(f'FAIL  {f}')
 print(f'{"FAILED" if failures else "ok"}: composition resources, {len(ALL)} condition shapes,'
