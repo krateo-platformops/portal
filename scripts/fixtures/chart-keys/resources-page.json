@@ -48,7 +48,8 @@
     },
     "PageHeader/resource-detail-page-header": {
       "subtitle": [
-        "app.resources.header.subtitle"
+        "app.resources.header.subtitle",
+        "app.resources.header.subtitle-api"
       ]
     },
     "Result/resource-detail-state-forbidden": {
