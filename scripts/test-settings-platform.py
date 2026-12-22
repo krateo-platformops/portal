@@ -287,14 +287,16 @@ def card_children(state, data):
     tmpl = {e['forPath']: e['expression'] for e in spec['widgetDataTemplate']}
     out = read(data)
     items = tbi.jq(tmpl['items'][2:-1].strip(), out)
-    footer = tbi.jq(tmpl['footer'][2:-1].strip(), out)
+    footer = spec['widgetData'].get('footer') or []
     return [i['resourceRefId'] for i in items], [i['resourceRefId'] for i in footer]
 
 
 def check_the_theme_card_follows_the_read():
     f = []
-    expect(f, 'a Theme exists: intro, form, and Reset in the footer', card_children('present', ALL),
-           (['settings-theme-intro', 'settings-theme-form'], ['settings-theme-reset']))
+    expect(f, 'a Theme exists: intro, form, then the row (the Reset note and Reset, wrapping); nothing in the footer', card_children('present', ALL),
+           (['settings-theme-intro', 'settings-theme-form', 'settings-theme-reset-row'], []))
+    row = CHART.get('Flex', 'settings-theme-reset-row')['spec']['widgetData']
+    expect(f, 'the row wraps, so on a phone the button drops under the sentence; the note first, then Reset', (row['wrap'], [i['resourceRefId'] for i in row['items']]), (True, ['settings-theme-reset-note', 'settings-theme-reset']))
     expect(f, 'no Theme yet: intro and form, nothing to reset', card_children('absent', {'themeError': [STATUS_404]}),
            (['settings-theme-intro', 'settings-theme-form'], []))
     expect(f, 'unreadable: ONE failure flex and no form, no Reset', card_children('failed', {'themeError': [STATUS_403]}),
@@ -672,7 +674,7 @@ def check_every_ref_of_the_tab_resolves():
                  if r.get('name') and r.get('namespace') == 'krateo-settings']
     orphans = sorted(n for n in names if n.startswith('settings-theme-') and n not in reachable
                      and n not in ('settings-theme-card', 'settings-theme-audit-link', 'settings-theme-audit', 'settings-theme-failed', 'settings-theme-failed-alert',
-                                   'settings-theme-retry', 'settings-theme-intro', 'settings-theme-reset'))
+                                   'settings-theme-retry', 'settings-theme-intro', 'settings-theme-reset', 'settings-theme-reset-note', 'settings-theme-reset-row'))
     expect(f, 'every form widget is reachable from the form', orphans, [])
     return f
 

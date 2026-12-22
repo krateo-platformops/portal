@@ -1082,6 +1082,13 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           jq --version
           python3 scripts/test-cluster-detail.py --floor
+      # Compares with the charts of 1.8.313, the last release before the change; a tag, because main is the new chart once this is merged.
+      - name: The small calls to action (CTA audit), each against the charts of 1.8.313
+        run: |
+          set -euo pipefail
+          helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
+          grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
+          python3 scripts/test-cta-small.py --crds "$RUNNER_TEMP/crds/frontend-crds"
       # Both compare with the charts of 1.8.313, the last release before the change; a tag (each test fetches it when the checkout has none), because main is the new chart once this is merged.
       - name: Detail pages say refused, gone or not known, and keep the permission flags of 1.8.313
         run: |
