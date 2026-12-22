@@ -928,7 +928,7 @@ def check_identity_lifecycle_scope(c):
            ('leaver · leaver-edit', 'rolebindings · rbac.authorization.k8s.io', 'team-a'))
     # ONE Object column (frame 7): the name, the resource muted beneath it. The resource and name cells stay as data the drawer reads.
     cols = [x['valueKey'] for x in tbi.resolved_widget(c, 'Table', 'audit-records', out, {}, 'audit-records (columns)')['spec']['widgetData']['columns']]
-    expect(p, 'the table has one Object column and no Resource or Name column', ('object' in cols, 'resource' in cols, 'name' in cols), (True, False, False))
+    expect(p, 'the table draws one Object column; Resource and Name are export-only columns', ('object' in cols, 'resource' in cols, 'name' in cols), (True, True, True))
     obj = lambda a: by[a]['object']
     expect(p, 'the Object cell: the name, with the resource under it', (obj('revoke.binding')['stringValue'], obj('revoke.binding')['secondaryText']),
            ('leaver · leaver-edit', 'rolebindings · rbac.authorization.k8s.io'))
@@ -1186,7 +1186,10 @@ def check_columns_map_to_the_record(c):
     _, out, _ = records(c, {}, ADMIN)
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
     expect(p, 'columns', [x['title'] for x in tbl['columns']],
-           ['Time', 'User', 'Action', 'Object', 'Namespace', 'Outcome', 'Trace'])
+           ['Time', 'User', 'Action', 'Object', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
+    # What is drawn is the Object column; what an auditor takes away is Resource and Name, each a column of its own, in their old order, without Object.
+    expect(p, 'drawn / export-only / not exported', ([x['valueKey'] for x in tbl['columns'] if not x.get('exportOnly')], [x['valueKey'] for x in tbl['columns'] if x.get('exportOnly')], [x['valueKey'] for x in tbl['columns'] if x.get('notExported')]),
+           (['time', 'user', 'action', 'object', 'namespace', 'outcome', 'trace'], ['resource', 'name'], ['object']))
     expect(p, 'pages of 25', tbl['pagination'], {'pageSize': 25, 'hideOnSinglePage': True})
     rows = table(c, out, {}, 'audit-records (mapping)')
     by = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: cells(r) for r in rows}
@@ -2491,6 +2494,8 @@ def check_group_records_as_the_service_writes_them(c):
     cs = cells(table(c, got['deletion-three-people'], {}, 'deletion')[0])
     expect(p, 'deletion: the name cell is the group alone, keyed', (cs['name']['stringValue'], cs['name'].get('stringValueKey'), cs['name'].get('stringValueParams')),
            ('Group /tenants/test', 'app.audit.table.name-group-only', {'group': '/tenants/test'}))
+    expect(p, 'deletion: the Object cell takes the same name over, with the kind beneath', (cs['object']['stringValue'], cs['object'].get('stringValueKey'), cs['object'].get('stringValueParams'), cs['object'].get('secondaryText')),
+           ('Group /tenants/test', 'app.audit.table.name-group-only', {'group': '/tenants/test'}, cs['resource']['stringValue']))
     # the drawer of the deletion says how many people were in the group (member_count), as a plural key; another record says nothing of it
     rows = otlp_rows(os.path.join(GROUP_EXAMPLES, 'deletion-three-people.json'))
     rid = rows[0]['LogAttributes']['krateo.audit.request_id']

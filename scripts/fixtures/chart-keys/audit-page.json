@@ -497,9 +497,11 @@
       "columns[1].title": "app.audit.table.column-user",
       "columns[2].title": "app.audit.table.column-action",
       "columns[3].title": "app.audit.table.column-object",
-      "columns[4].title": "app.audit.table.column-namespace",
-      "columns[5].title": "app.audit.table.column-outcome",
-      "columns[6].title": "app.audit.table.column-trace"
+      "columns[4].title": "app.audit.table.column-resource",
+      "columns[5].title": "app.audit.table.column-name",
+      "columns[6].title": "app.audit.table.column-namespace",
+      "columns[7].title": "app.audit.table.column-outcome",
+      "columns[8].title": "app.audit.table.column-trace"
     },
     "Tag/audit-scope-pill": {
       "label": [
