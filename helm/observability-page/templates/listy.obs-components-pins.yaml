@@ -25,6 +25,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | select((.tier // "") != "" or (.feature // "") != "") | { name: .name, pin: ([ .tier, .feature ] | map(select(. != "")) | join(" · ")), custom: (if .tuned == "yes" then "Custom values" else "" end), customKey: (if .tuned == "yes" then "app.observability.columns.custom-values" else "" end) } ] }'
+    expression: '${ [ (.rows // [])[] | select((.tier // "") != "" or (.feature // "") != "" or (.declared // "") != "") | { name: .name, pin: ([ .declared, .tier, .feature ] | map(select(. != "")) | join(" · ")), custom: (if .tuned == "yes" then "Custom values" else "" end), customKey: (if .tuned == "yes" then "app.observability.columns.custom-values" else "" end) } ] }'
   resourcesRefs:
     items: []
