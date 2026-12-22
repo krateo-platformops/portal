@@ -141,6 +141,7 @@
     },
     "Button/group-give-access": {
       "actions.openDrawer[0].title": "app.groups.group-access.drawer-title",
+      "disabledReason": "app.groups.group-access.disabled-no-right",
       "label": "app.groups.group-access.open"
     },
     "Button/group-people-show-more": {
@@ -293,7 +294,7 @@
       "columns[1].title": "app.groups.table.column-people",
       "columns[2].title": "app.groups.table.column-bindings",
       "columns[3].title": "app.groups.table.column-note",
-      "rowActions[0].disabledReason": "app.groups.group-action.disabled-read-only",
+      "rowActions[0].disabledReason": "app.groups.group-access.disabled-no-right",
       "rowActions[0].label": "app.groups.group-access.open"
     }
   },

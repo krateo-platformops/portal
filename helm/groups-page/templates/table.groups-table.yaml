@@ -45,9 +45,9 @@ spec:
       icon: fa-plus
       type: default
       visibleWhenKey: noBinding
-      disabledWhenKey: readOnly
-      disabledReason: Changing groups needs a platform administrator.
-      disabledReasonKey: app.groups.group-action.disabled-read-only
+      disabledWhenKey: giveOff
+      disabledReason: Giving access needs the right to create role bindings. Ask a platform administrator.
+      disabledReasonKey: app.groups.group-access.disabled-no-right
     dataSource: []
     actions:
       openDrawer:
@@ -61,7 +61,7 @@ spec:
           id: id
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ (.readOnly // false) as $ro | [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:((("\u00a0\u00a0\u00a0" * (.depth // 0)) + (.name // "")))}, (if (.people // "") != "" and (.peopleMore // false) then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:("more than " + .people),stringValueKey:"app.groups.table.people-more",stringValueParams:{count:(.people | tonumber? // 0)}} elif (.people // "") != "" then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:.people} else {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"bindings",kind:"jsonSchemaType",type:"string",stringValue:((.bindings // 0) | tostring)}, (if (.note // "") == "protected" then {valueKey:"note",kind:"tag",stringValue:"Protected",stringValueKey:"app.groups.note.protected",color:"gray"} elif (.note // "") == "settings" then {valueKey:"note",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"note",kind:"jsonSchemaType",type:"string",stringValue:"",color:"faint"} end), {valueKey:"id",kind:"jsonSchemaType",type:"string",stringValue:(.id // "")}, {valueKey:"noBinding",kind:"jsonSchemaType",type:"string",stringValue:(if ((.bindings // 0) == 0) then "true" else "false" end)}, {valueKey:"readOnly",kind:"jsonSchemaType",type:"string",stringValue:(if ($ro) then "true" else "false" end)} ] ] }'
+    expression: '${ (.giveAccessOff // false) as $ro | [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:((("\u00a0\u00a0\u00a0" * (.depth // 0)) + (.name // "")))}, (if (.people // "") != "" and (.peopleMore // false) then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:("more than " + .people),stringValueKey:"app.groups.table.people-more",stringValueParams:{count:(.people | tonumber? // 0)}} elif (.people // "") != "" then {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:.people} else {valueKey:"people",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"bindings",kind:"jsonSchemaType",type:"string",stringValue:((.bindings // 0) | tostring)}, (if (.note // "") == "protected" then {valueKey:"note",kind:"tag",stringValue:"Protected",stringValueKey:"app.groups.note.protected",color:"gray"} elif (.note // "") == "settings" then {valueKey:"note",kind:"tag",stringValue:"Set in settings",stringValueKey:"app.groups.note.settings",color:"gray"} else {valueKey:"note",kind:"jsonSchemaType",type:"string",stringValue:"",color:"faint"} end), {valueKey:"id",kind:"jsonSchemaType",type:"string",stringValue:(.id // "")}, {valueKey:"noBinding",kind:"jsonSchemaType",type:"string",stringValue:(if ((.bindings // 0) == 0) then "true" else "false" end)}, {valueKey:"giveOff",kind:"jsonSchemaType",type:"string",stringValue:(if ($ro) then "true" else "false" end)} ] ] }'
   apiRef:
     name: groups-list
     namespace: {{ $.Values.namespace }}

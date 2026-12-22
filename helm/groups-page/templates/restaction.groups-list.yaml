@@ -42,6 +42,20 @@ spec:
       exportJwt: true
       continueOnError: true
       errorKey: groupsError
+    {{/* THE CALLER'S OWN RIGHT to give access, asked of the authorizer (SelfSubjectAccessReview as the caller): Give access writes a Role and a RoleBinding
+         under the caller's own identity, so the right it needs is the Kubernetes one, not the groups service's `can.change`. It asks the one thing a
+         grant always needs, to create role bindings, in any namespace. A control is drawn disabled only on an explicit NO (evaluated and not allowed);
+         a probe that failed or was skipped leaves it on, and the apiserver still refuses a write the caller may not make. The namespace is chosen in
+         the form, so a person who may bind in one namespace only is refused by the form's own sentences, never locked out here. */}}
+    - name: mayBind
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayBindError
+      payload: '${ {apiVersion: "authorization.k8s.io/v1", kind: "SelfSubjectAccessReview", spec: {resourceAttributes: {group: "rbac.authorization.k8s.io", resource: "rolebindings", verb: "create"}}} }'
 {{- else }}
     []
 {{- end }}
@@ -76,6 +90,8 @@ spec:
         failed: $failed,
         unavailable: $unavailable,
         unavailableCause: (if $failedRead then ($e | errCause) else "" end),
+        # an explicit NO to "may create role bindings" only (SelfSubjectAccessReview as the caller); anything else leaves Give access on
+        giveAccessOff: ((((.mayBind // {}) | if type == "array" then (.[0] // {}) else . end | .status // {}) | if type == "object" then (has("allowed") and .allowed != true) else false end)),
         readOnly: (($g.can.change // false) | not),
         canCreate: (($g.top.create // false) and ($g.can.change // false)),
         nested: ($g.nested // false),
