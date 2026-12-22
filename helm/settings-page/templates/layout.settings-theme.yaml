@@ -37,14 +37,35 @@ spec:
     allowedResources:
       - flexes
     items:
-      - { resourceRefId: settings-theme-section-appearance, size: 24, lg: 14 }
+      - { resourceRefId: settings-theme-left, size: 24, lg: 14 }
       - { resourceRefId: settings-theme-preview-col, size: 24, lg: 10 }
       - { resourceRefId: settings-theme-rest, size: 24 }
   resourcesRefs:
     items:
-{{- include "settings.theme.ref" (dict "id" "settings-theme-section-appearance" "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-left" "ns" $ns "resource" "flexes") | nindent 6 }}
 {{- include "settings.theme.ref" (dict "id" "settings-theme-preview-col" "ns" $ns "resource" "flexes") | nindent 6 }}
 {{- include "settings.theme.ref" (dict "id" "settings-theme-rest" "ns" $ns "resource" "flexes") | nindent 6 }}
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-left
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    vertical: true
+    gap: large
+    allowedResources:
+      - flexes
+    items:
+      - resourceRefId: settings-theme-section-appearance
+      - resourceRefId: settings-theme-section-colours
+  resourcesRefs:
+    items:
+{{- include "settings.theme.ref" (dict "id" "settings-theme-section-appearance" "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-section-colours" "ns" $ns "resource" "flexes") | nindent 6 }}
 ---
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -58,20 +79,36 @@ spec:
     vertical: true
     gap: large
     allowedResources:
+      - rows
       - flexes
     items:
-{{- range $s := $sections }}
-{{- if ne $s.id "appearance" }}
-      - resourceRefId: settings-theme-section-{{ $s.id }}
-{{- end }}
-{{- end }}
+      - resourceRefId: settings-theme-sidebar-menu
+      - resourceRefId: settings-theme-section-logo
   resourcesRefs:
     items:
-{{- range $s := $sections }}
-{{- if ne $s.id "appearance" }}
-{{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s" $s.id) "ns" $ns "resource" "flexes") | nindent 6 }}
-{{- end }}
-{{- end }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-sidebar-menu" "ns" $ns "resource" "rows") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-section-logo" "ns" $ns "resource" "flexes") | nindent 6 }}
+---
+{{/* The sidebar's two colours and the menu's four, side by side: one row of six fields, each section keeping its own title. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-sidebar-menu
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    alignment: top
+    allowedResources:
+      - flexes
+    items:
+      - { resourceRefId: settings-theme-section-sidebar, size: 24, lg: 8 }
+      - { resourceRefId: settings-theme-section-menu, size: 24, lg: 16 }
+  resourcesRefs:
+    items:
+{{- include "settings.theme.ref" (dict "id" "settings-theme-section-sidebar" "ns" $ns "resource" "flexes") | nindent 6 }}
+{{- include "settings.theme.ref" (dict "id" "settings-theme-section-menu" "ns" $ns "resource" "flexes") | nindent 6 }}
 ---
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -221,7 +258,7 @@ spec:
       - radios
     items:
 {{- range $f := $s.fields }}
-      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }}{{ if ne $s.id "appearance" }}, lg: {{ if $f.wide }}12{{ else }}6{{ end }}{{ end }} }
+      - { resourceRefId: settings-theme-{{ $f.slug }}, size: 24, md: {{ if $f.wide }}24{{ else }}12{{ end }}{{ if ne $s.id "appearance" }}, lg: {{ if $f.wide }}12{{ else }}{{ $f.lg | default (get (dict "colours" 4 "sidebar" 12) $s.id | default 6) }}{{ end }}{{ end }} }
 {{- end }}
   resourcesRefs:
     items:

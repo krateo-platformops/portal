@@ -10,9 +10,10 @@
 {{/* THE EYEBROW IS GONE, and that is a deletion rather than a regression: Paragraph.tsx returns null */}}
 {{/* for `variant: eyebrow`, so it has been rendering as nothing. */}}
 {{/* */}}
-{{/* No `counter`. The composition count belongs to the table below, and compositions-toolbar between */}}
-{{/* them already filters by namespace — a total beside the title would disagree with the table the */}}
-{{/* moment a filter is applied. */}}
+{{/* The line under the title ("6 in alex · 1 creating · 1 needs you", the approved canvas) counts everything the */}}
+{{/* person may see in the chosen namespace and scope and never the rows a filter leaves (compositions-list */}}
+{{/* `headerLine`), so it cannot disagree with the table the moment a filter is applied. A part that would be 0 is */}}
+{{/* left out. It is the same read the chips and cards use, not a second one. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -27,15 +28,24 @@ spec:
   {{/* Every widget on /compositions receives the page's filter params (krateo.io/filter-keys on
        page-compositions); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
   widgetData:
     title: Compositions
     titleKey: app.compositions.header.title
+    subtitle: ""
     allowedResources:
     - buttons
     {{/* Right-aligned by the widget, which is what the outer Flex existed to do. */}}
     items:
     - resourceRefId: compositions-ask-agentiko
     - resourceRefId: new-composition
+  widgetDataTemplate:
+  - forPath: subtitleKey
+    expression: '${ if ((.headerLine.total // 0) == 0) then "" elif ((.headerLine.namespace // "") != "") then "app.compositions.header.line-in" else "app.compositions.header.line" end }'
+  - forPath: subtitleParams
+    expression: '${ (.headerLine // {}) | { total: (.total // 0), creating: (.creating // 0), needs: (.needs // 0), namespace: (.namespace // "") } }'
   resourcesRefs:
     items:
     - id: compositions-ask-agentiko

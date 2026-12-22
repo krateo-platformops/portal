@@ -633,6 +633,27 @@ def _():
     card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
     check('drift: it is in Open issues, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
     check('drift: the prompt names it drifted', '; 1 drifted composition (drifted).' in got['ask'][1], True)
+    raw = next(r for r in out['needs']['rows'] if r['source'] == 'compositions')
+    check('drift only: no Ask Agentiko why (nothing is Not ready)', (raw.get('canAsk'), raw.get('askHref')), (None, None))
+
+
+@case('a Not ready composition card offers Ask Agentiko why, seeded with the names behind it')
+def _():
+    import urllib.parse as up
+    out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': QUIET_RAW['allCompositions']['items'] + [unknown('broken', 'ApplyFailed', 'False'), unknown('creating', 'Creating', 'False')]}))
+    raw = next(r for r in out['needs']['rows'] if r['source'] == 'compositions')
+    check('the label by key, and the action shown', (raw['label'], raw['labelKey'], raw['canAsk']), ('Ask Agentiko why', 'app.dashboard.returning.ask-why', 'true'))
+    href, _, q = raw['askHref'].partition('?')
+    prompt = dict(up.parse_qsl(q))['ask']
+    check('it asks on the dashboard, about these compositions by name', (href, prompt.startswith('Why are these compositions not Ready'), all(p['name'] in prompt for p in out['compositions']['problems'][:5])), ('/dashboard', True, True))
+    tpl = named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['widgetData']
+    acts = {a['actionId']: a for a in tpl['itemTemplate']['rowActions']}
+    check('the action is the Agentiko entry point and has its own visibility; Edit credentials keeps its own',
+          (acts['ask-why'].get('intent'), acts['ask-why'].get('visibleWhenKey'), acts['edit-credentials'].get('visibleWhenKey'), [n['path'] for n in tpl['actions']['navigate']]),
+          ('agentiko', 'canAsk', 'canEdit', ['${askHref}']))
+    cl = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable')], [])
+    crow = next(r for r in cl['needs']['rows'] if r['source'] == 'clusters')
+    check('a Down cluster card shows Edit credentials and not Ask', (crow.get('canEdit'), crow.get('canAsk')), ('true', None))
 
 
 # --- 2d. the not Ready tile's colour, computed by dashboard-inbox (decided 2026-11-25) --------------
@@ -1174,6 +1195,18 @@ def _():
     _, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': odd})
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
+    # A selection with nothing valid in it makes no call on purpose: an empty week, never "could not be read".
+    _, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'projects': 'Bad Name'})
+    check('a selection with nothing valid: the empty note, not the failed one', (c['extra'], c['kids'], c['note']),
+          ('app.dashboard.recent.extra-window', ['dashboard-recent-note'], ('app.dashboard.recent.note-empty', 'secondary')))
+    # THE TENANT RIDES THE LINK: See all opens /audit on the same tenant (one plain Namespace also narrows the page's own filter).
+    for label, projects, want in [('no tenant', None, '/audit?range=7d'), ('one tenant', 'shop', '/audit?range=7d&projects=shop&auditNamespace=shop'),
+                                  ('two tenants', 'shop,team-a', '/audit?range=7d&projects=shop%2Cteam-a'), ('the platform', '~platform', '/audit?range=7d&projects=~platform')]:
+        d = {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)}
+        if projects is not None:
+            d['projects'] = projects
+        _, out, c = recent_changes(d)
+        check(f'{label}: the footer link', c['footer'][1], want)
     side = named(DASH, 'Flex', 'dashboard-main-left')['spec']['widgetData']['items']
     check('Recent changes is the first card of the main column under Open issues', [i['resourceRefId'] for i in side][1:2], ['dashboard-recent'])
 
@@ -1204,13 +1237,18 @@ NOT_REVIEWS = (" AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubject
                " 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews')")
 # A read is not a change: GET and HEAD are left out of the strip (/audit keeps them).
 NOT_READS = " AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')"
+# A record the page's own lookups leave (krateo.action `restaction`: a POST snowplow records as a Create with no Kubernetes object) is not a change to
+# anything; a restaction record that names an object stays, and a real write through /call (action `call`, even one by generateName: a resource and no name) too.
+RES = "if(LogAttributes['krateo.audit.object_ref.resource'] != '', LogAttributes['krateo.audit.object_ref.resource'], LogAttributes['k8s.resource.resource'])"
+KIND = "if(LogAttributes['krateo.audit.object_ref.kind'] != '', LogAttributes['krateo.audit.object_ref.kind'], LogAttributes['k8s.resource.kind'])"
+NOT_LOOKUPS = f" AND NOT (LogAttributes['krateo.action'] = 'restaction' AND {RES} = '' AND {KIND} = '')"
 
 
 @case('Recent changes: the request snowplow dials')
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
     # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
-    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
+    tail = NOT_LOOKUPS + " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:
@@ -1221,6 +1259,27 @@ def _():
         once = urllib.parse.unquote(path[len('/?query='):])
         check(f'{label}: no escape survives one decode (not encoded twice)', re.search(r'%[0-9A-Fa-f]{2}', once), None)
         check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + access + SUCCESS + NOT_AUDIT + NOT_REVIEWS + NOT_READS + tail)
+    # THE TENANT THE PAGE IS ON: ?projects= narrows the SQL beside the access predicate, never instead of it.
+    cluster = {'namespaces': [], 'allNamespaces': True}
+    NSQ = "LogAttributes['k8s.namespace.name']"
+    for label, extra, want in [
+            ('one tenant, an administrator (cluster-wide access)', {'projects': 'shop'}, f" AND {NSQ} IN ('shop')"),
+            ('two tenants', {'projects': 'shop,team-a'}, f" AND {NSQ} IN ('shop', 'team-a')"),
+            ('the menu\'s Platform entry alone is no Namespace: no predicate, as before', {'projects': '~platform'}, ''),
+            ('nothing chosen: as before', {'projects': ''}, '')]:
+        elems = jq(st['dependsOn']['iterator'], {**cluster, **extra})
+        check(f'{label}: one iteration', len(elems), 1)
+        once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
+        check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + want + SUCCESS + NOT_AUDIT + NOT_REVIEWS + NOT_READS + tail)
+    elems = jq(st['dependsOn']['iterator'], {'namespaces': [NS], 'allNamespaces': False, 'projects': 'shop'})
+    once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
+    check('a person with namespace access: the tenant is added to the access predicate, not in place of it',
+          (f" AND {NSQ} IN ('{NS}')" in once, f" AND {NSQ} IN ('shop')" in once), (True, True))
+    elems = jq(st['dependsOn']['iterator'], {'namespaces': [NS], 'allNamespaces': False, 'projects': NS})
+    once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
+    check('a member who chose their own Namespace: the access predicate and the choice, both', once.count(f" AND {NSQ} IN ('{NS}')"), 2)
+    check('a selection with nothing valid in it makes no call', jq(st['dependsOn']['iterator'], {**cluster, 'projects': 'Bad Name,x_y'}), [])
+    check('a name that is not a Namespace name never reaches the SQL', [e['sel'] for e in jq(st['dependsOn']['iterator'], {**cluster, 'projects': "shop,a'b"})], [['shop']])
 
 
 # --- 10c. capacity in use (mockup C6, "One tenant chosen") ---------------------------------------
@@ -1408,7 +1467,9 @@ def remote(targets, comps, **kw):
 
 
 def cluster_cards(out):
-    return [c for c in page(out)['cards'] if c['subSecondaryText'] == 'Clusters']
+    # Over every card the inbox holds: the Summary draws only the first 6 (the Full list has them all).
+    w = resolved('dashboard-needs-cards', 'Listy', out)
+    return [c for c in rows(w['itemTemplate'], out['needs']['rows']) if c['subSecondaryText'] == 'Clusters']
 
 
 @case('remote deploy: a Down cluster is one row, with the compositions on it folded in')
@@ -1615,6 +1676,21 @@ def _():
     out = with_defs(defs, targets=[target('cluster-a'), target('cluster-b')], comps=[labelled('comp-a', 'def-a'), labelled('comp-b', 'def-b')])
     tiles = {t['key']: t['value'] for t in out['health']['tiles']}
     check('both clusters Healthy: both OK', (tiles['ok'], tiles['unknown']), ('2', '0'))
+
+
+@case('the Summary draws six cards and says how many there are; the Full list has them all')
+def _():
+    seven = remote([target(f'c{i}', conn='Down', ready='False', reason='Unreachable') for i in range(7)], [])
+    kids = lambda o: [i['resourceRefId'] for i in resolved('dashboard-needs-list', 'Card', o)['items']]
+    n = len(seven['needs']['rows'])
+    check('more than six items: the cards, then "Showing 6 of N" with the Full list link', (n > 6, kids(seven)[-2:]), (True, ['dashboard-needs-cards', 'dashboard-needs-more-row']))
+    check('the Summary holds six cards, not all', len(page(seven)['cards']), 6)
+    more = resolved('dashboard-needs-more', 'Paragraph', seven)
+    check('the count line, by key, with the real numbers', (more['textKey'], more['textParams']), ('app.dashboard.needs.showing', {'shown': 6, 'total': n}))
+    link = resolved('dashboard-needs-more-link', 'Button', seven)
+    check('the link opens this state as a table', (link['labelKey'], link['actions']['navigate'][0]['path']), ('app.dashboard.needs.view-full-list', seven['needs']['chips'][0]['route'].split('?')[0] + '?view=table'))
+    one = remote([target('c0', conn='Down', ready='False', reason='Unreachable')], [])
+    check('six or fewer: no count line', 'dashboard-needs-more-row' in kids(one), False)
 
 
 @case('remote deploy: the cap, and the cards stay bounded')

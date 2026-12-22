@@ -1,4 +1,7 @@
 {
+  "dataKeys": [
+    "Paragraph/agent-detail-empty text"
+  ],
   "emitted": {
     "Button/agent-detail-delete actions.rest[0].confirmation": [
       "app.agents.action.delete-delegated",
@@ -16,6 +19,9 @@
     ],
     "RESTAction/agent-detail": [
       "app.agents.card.tag-ready",
+      "app.agents.detail.empty-gone",
+      "app.agents.detail.empty-not-known",
+      "app.agents.detail.empty-refused",
       "app.agents.journey.awaiting",
       "app.agents.status.accepted-unknown",
       "app.agents.status.not-accepted",
@@ -374,6 +380,9 @@
     "PageHeader/agents-policy-create-page-header": {
       "subtitle": "app.agents.policy-create.subtitle",
       "title": "app.agents.policy-create.title"
+    },
+    "Paragraph/agent-detail-empty": {
+      "text": []
     },
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"

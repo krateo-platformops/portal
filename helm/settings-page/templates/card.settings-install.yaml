@@ -15,7 +15,7 @@ spec:
     extraKey: app.settings.install.read-only
     extraVariant: tag
     allowedResources:
-    - descriptions
+    - tables
     - paragraphs
     items:
     - resourceRefId: settings-signin-note
@@ -26,7 +26,7 @@ spec:
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: settings-install-facts
       namespace: {{ $.Values.namespace }}
-      resource: descriptions
+      resource: tables
       verb: GET
     - id: settings-signin-note
       apiVersion: widgets.templates.krateo.io/v1beta1

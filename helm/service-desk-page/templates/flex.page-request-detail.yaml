@@ -21,6 +21,7 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-path": "/service-desk/{namespace}/{name}"
+    "krateo.io/scope-ignored": "true"
     "krateo.io/verbose": "true"
 spec:
   {{/* The route's two params. A widget served extras it does not declare is never cached. */}}

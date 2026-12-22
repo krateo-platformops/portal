@@ -16,6 +16,12 @@
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
+    "Button/access-revoke actions.rest[0].confirmation": [
+      "app.settings.access-revoke.confirm-message",
+      "app.settings.access-revoke.confirm-message-unread",
+      "app.settings.access-revoke.confirm-ok",
+      "app.settings.access-revoke.confirm-title"
+    ],
     "Button/settings-user-created-give-access disabledReason": [
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked"
@@ -682,6 +688,11 @@
       "rowActions[3].label": "app.settings.registries.remove",
       "rowActions[4].label": "app.settings.registries.remove",
       "rowActions[5].label": "app.settings.registries.remove"
+    },
+    "Table/settings-install-facts": {
+      "columns[0].title": "app.settings.install.column-setting",
+      "columns[1].title": "app.settings.install.column-value",
+      "rowActions[0].label": "app.settings.install.row-how-to-change"
     },
     "Table/settings-users": {
       "actions.rest[0].confirmation.message": "app.settings.users.disable-confirm-message",

@@ -235,6 +235,41 @@ check('events, kind extras: the nested Vcluster\'s uid', event_uid(Q_INNER), [UI
 check('events, a kind that matches none: no events call', event_uid(BOGUS), [])
 
 # ---------------------------------------------------------------------------------------------
+# 2c. The VERSION is not part of an object's identity (group, kind, namespace and name are). A link or bookmark with a version the blueprint
+# no longer serves still finds the composition, and the same object listed in two versions is ONE composition (never rows twice).
+OLD = 'composition.krateo.io/v0-0-9'      # a version no row carries any more
+MID = 'composition.krateo.io/v0-1-1'
+two_versions = [dict(r, _capi=MID) for r in inner_rows] + inner_rows       # the Vcluster composition's rows, once per version that lists it
+for step in ('resources', 'apiresources'):
+    it = stages[step]['dependsOn']['iterator']
+    inp = {'name': 'redi', 'namespace': 'ns', 'found': two_versions + outer_rows}
+    key = 'nm' if step == 'resources' else 'g'
+    names = lambda extra: sorted(t[key] for t in jq(it, {**inp, **extra}))
+    if step == 'resources':
+        check(f'{step}: a link with a version no row carries still finds the composition by group and kind', names({'apiVersion': OLD, 'kind': INNER[1]}), ['redi', 'redi-svc'])
+        check(f'{step}: the same object in two versions is fetched once, not twice', names(Q_INNER), ['redi', 'redi-svc'])
+        check(f'{step}: and with no extras, the outermost composition is still picked', names({}), ['redi', 'redi-cm'])
+    check(f'{step}: CONTROL a kind that matches none still picks none, whatever the version', jq(it, {**inp, 'apiVersion': OLD, 'kind': 'NoSuchKind'}), [])
+rows_two = lambda extra: jq(final, {**base, 'found': two_versions + outer_rows, **extra})
+out = rows_two({'apiVersion': OLD, 'kind': INNER[1]})
+check('resources: an old version in the link, the Vcluster composition\'s rows, once', (sorted((r['kind'], r['name']) for r in out['resources']), out['total']), ([('Deployment', 'redi'), ('Service', 'redi-svc')], 2))
+out = rows_two(Q_INNER)
+check('resources: the same object in two versions: its rows are not doubled', (sorted((r['kind'], r['name']) for r in out['resources']), out['total']), ([('Deployment', 'redi'), ('Service', 'redi-svc')], 2))
+CRDS2 = CRDS + [dict(CRDS[0], version='v0-1-1')]
+ITEMS2 = [item(INNER[0], INNER[1], ['/api/v1/namespaces/ns/configmaps/x']), item(MID, INNER[1], ['/api/v1/namespaces/ns/configmaps/x']), ITEMS[1]]
+check('detail, an old version in the link: the composition, not gone', detail({'apiVersion': OLD, 'kind': INNER[1]}), (INNER[1], False))
+
+
+def detail_av(extra, items):
+    out = jq(det['filter'], {'crds': CRDS2, 'found': items, 'name': 'redi', 'namespace': 'ns', **extra})
+    return out['detail'].get('apiVersion'), out['gone']
+
+
+check('detail, the same object in two versions: the version the link names', detail_av({'apiVersion': MID, 'kind': INNER[1]}, ITEMS2), (MID, False))
+check('detail, the same object in two versions, an old one named: the last', detail_av({'apiVersion': OLD, 'kind': INNER[1]}, ITEMS2), (INNER[0], False))
+check('detail, two kinds of the one name: the right one still', (detail_av({'apiVersion': OLD, 'kind': OUTER[1]}, ITEMS2)[0], detail_av({'apiVersion': OLD, 'kind': 'NoSuchKind'}, ITEMS2)), (OUTER[0], (None, True)))
+
+# ---------------------------------------------------------------------------------------------
 # 3. the links that open a composition's page.
 ROUTE_INNER = '/compositions/ns/redi?apiVersion=composition.krateo.io%2Fv0-2-0&kind=Vcluster'
 evo = jq(ev['filter'], {'name': 'redi', 'namespace': 'ns', 'found': projected, **Q_INNER,

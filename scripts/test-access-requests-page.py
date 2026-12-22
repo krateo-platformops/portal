@@ -251,7 +251,7 @@ def check_search_and_status_filter():
     expect(f, 'the search writes ?pq=, not the Agent clients\' ?q=', (inp['name'], inp['queryParam']), ('pq', 'pq'))
     card = lambda o_: [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', o_, {}, 'waiting card')['spec']['widgetData']['items']]
     expect(f, 'a search with no waiting match says so; it does not say nobody asked', card(out(pq='nobody-like-this')), ['access-requests-none-matching'])
-    expect(f, 'no one waiting and no search is the next-step empty state', card(out_of([])), ['access-requests-none-waiting', 'access-requests-request-address'])
+    expect(f, 'no one waiting and no search is the next-step empty state', card(out_of([])), ['access-requests-none-waiting', 'access-requests-request-address', 'access-requests-copy-address'])
     # every widget reachable declares the page's params, flag off too
     page = {d['metadata']['name']: d for d in CHART.docs if d['apiVersion'].startswith('widgets.templates.krateo.io/')}
     expect(f, 'the page names its params', CHART.get('Flex', 'page-access-requests')['metadata']['annotations'].get('krateo.io/filter-keys'), 'pq,status')
@@ -342,13 +342,15 @@ def check_empty_and_denied():
     expect(f, 'no rows in either table', (cells('access-requests-waiting', out), cells('access-requests-decided', out)), ([], []))
     card = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out, {}, 'waiting card, empty')['spec']['widgetData']
     expect(f, 'an empty Waiting card says so instead of showing a table', ([i['resourceRefId'] for i in card['items']], card['titleParams']['count'], card.get('extra')),
-           (['access-requests-none-waiting', 'access-requests-request-address'], 0, None))
-    expect(f, 'empty: the next step, then the address with a copy button', [i['resourceRefId'] for i in card['items']], ['access-requests-none-waiting', 'access-requests-request-address'])
+           (['access-requests-none-waiting', 'access-requests-request-address', 'access-requests-copy-address'], 0, None))
+    expect(f, 'empty: the next step, then the address, then a Copy address button', [i['resourceRefId'] for i in card['items']], ['access-requests-none-waiting', 'access-requests-request-address', 'access-requests-copy-address'])
     expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision. People ask for access at this address:')
     addr = CHART.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']
-    expect(f, 'the address is copyable, and is the portal path when no address is configured', (addr['copyable'], addr['text']), (True, '/request-access'))
+    expect(f, 'the address is the portal path when no address is configured, and has no copy icon of its own beside the button', (addr.get('copyable'), addr['text']), (None, '/request-access'))
+    btn = CHART.get('Button', 'access-requests-copy-address')['spec']['widgetData']
+    expect(f, 'Copy address is a button that copies that address', (btn['label'], btn['clickActionId'], btn['actions']['copy']), ('Copy address', 'copy-address', [{'id': 'copy-address', 'type': 'copy', 'text': '/request-access', 'successMessage': 'Address copied.', 'successMessageKey': 'app.access-requests.request-address.copied'}]))
     named = tbi.Chart(tbi.render(CHART_DIR, ('publicRequestAddress=https://portal.example.com/request-access',)))
-    expect(f, 'a configured address is the one shown', named.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']['text'], 'https://portal.example.com/request-access')
+    expect(f, 'a configured address is the one shown and the one copied', (named.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']['text'], named.get('Button', 'access-requests-copy-address')['spec']['widgetData']['actions']['copy'][0]['text']), ('https://portal.example.com/request-access',) * 2)
     busy = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out_of(ITEMS), {}, 'waiting card')['spec']['widgetData']
     expect(f, 'with Pending requests the card shows the table and the count', ([i['resourceRefId'] for i in busy['items']], busy['titleParams']['count'], busy.get('extra')),
            (['access-requests-waiting'], 3, None))

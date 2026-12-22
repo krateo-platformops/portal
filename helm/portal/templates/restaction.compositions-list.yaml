@@ -352,6 +352,18 @@ spec:
         filtered: ($filtered | map(. + rowTarget)),
         sort: (if $sortOn then { key: $sortKey, order: $sortDir } else null end),
         counts: {all: ($scoped | length), healthy: ($scoped | map(select(.state == "healthy")) | length), drift: ($scoped | map(select(.railState == "drift")) | length), pending: ($scoped | map(select(.state == "pending")) | length), unknown: ($scoped | map(select(.state == "unknown")) | length), degraded: ($scoped | map(select(.state == "degraded")) | length), failed: ($scoped | map(select(.state == "failed")) | length)},
+        {{/* The line under the page title (canvas: "6 in alex · 1 creating · 1 needs you"). It counts EVERYTHING the person may see in the
+             chosen namespace and scope (the ?projects= namespaces and the ?scope= Workloads / Platform / All; a search does not widen it as it widens the table), never the rows a status, kind,
+             cluster or search filter leaves, so it cannot disagree with the table the moment a filter is applied. `creating` is the table's own
+             test for a creation or update in flight (rollout phase, not degraded); `needs` is what the Needs attention chip counts, minus those
+             in flight, so no composition is counted twice. `namespace` is the namespace when exactly one is chosen, else "". */}}
+        headerLine: (def inflight: (.rollout // {}) as $o | (($o.state // "") != "degraded") and (["submitted", "accepted", "installing", "converging"] | any(. == ($o.phase // "")));
+                     ((.scope // "") | tostring | if . != "" then . else "workloads" end) as $hs
+                     | ($dated | map(select(if $hs == "all" then true elif $hs == "platform" then .platform else (.platform | not) end)))
+                     | { total: length,
+                                 creating: (map(select(inflight)) | length),
+                                 needs: (map(select((.railState | compositionNeedsAttention) and (inflight | not))) | length),
+                                 namespace: (if ($projects | length) == 1 then $projects[0] else "" end) }),
         scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; (if $searching then "workloads" else "" end))), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
         scopeCounts: ($dated | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } }) | fx_apply($flt) | {workloads: (map(select(.platform | not)) | length), platform: (map(select(.platform)) | length), all: length}),

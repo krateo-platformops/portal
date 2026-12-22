@@ -1,10 +1,26 @@
 {{/* The chart creates its own target namespace. A Helm release cannot create the namespace it is
      installed INTO, so the release stays in the portal's namespace — the shell — and every page
      object renders into `.Values.namespace`, which this creates. `.Release.Namespace` therefore
-     still means "the shell" everywhere in this chart, which is why no value points at it. */}}
+     still means "the shell" everywhere in this chart, which is why no value points at it.
+
+     KEPT when the release goes (`helm.sh/resource-policy: keep`). The namespace is where people put what the agents
+     need and nothing here rebuilds: Secrets (model keys, tokens) and any agent or tool they created by hand. The
+     installer installs this chart only while the platform's agents are on; an installation that turns them off
+     removes the release, and without `keep` Helm would delete the namespace with everything in it. Retention follows
+     the data (scripts/lint-crd-retention.py, and the same choice in service-desk-page). The pages, the RBAC and the
+     widgets are rebuilt from the chart when the agents come back.
+
+     Installing again over the namespace that stayed works: `keep` leaves the object in the cluster with the
+     ownership Helm stamped on it (the label app.kubernetes.io/managed-by=Helm and the annotations
+     meta.helm.sh/release-name and meta.helm.sh/release-namespace), and Helm adopts an existing object whose stamp
+     names the same release in the same namespace. The release keeps its name (the composition's), so it does.
+     This template therefore stamps NO ownership metadata of its own: a different release name written here would be
+     refused as foreign (scripts/test-agents-namespace-keep.py). */}}
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Values.namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     krateo.io/page-set: agents

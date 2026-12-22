@@ -1,7 +1,7 @@
-{{/* The /incidents page header: the title and "Ask Agentiko →" (button.incidents-ask-agentiko),
-     which carries its own apiRef, so the header itself reads nothing. No subtitle: the shell's
-     breadcrumb (Observability / Incidents) sits above the title, and the figures below say the
-     rest. */}}
+{{/* The /incidents page header: the title, the line under it, and "Ask Agentiko →" (button.incidents-ask-agentiko).
+     The line ("4 in the last 7 days · 1 open · 1 alert firing without an incident", the approved canvas) comes from the
+     same incidents-list read as the figures below (its `headerLine`): it counts every incident the person may see and
+     never the rows a search or a chip leaves; a part that would be 0 is left out, a failed read has no line. */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,13 +13,22 @@ spec:
   {{/* Every widget on /incidents receives the page's params (krateo.io/filter-keys on
        page-incidents); one it does not declare makes snowplow decline to cache it (F6). */}}
   keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Incidents
     titleKey: app.incidents.header.title
+    subtitle: ""
     allowedResources:
     - buttons
     items:
     - resourceRefId: incidents-ask-agentiko
+  widgetDataTemplate:
+  - forPath: subtitleKey
+    expression: '${ if (.headerLine // null) == null or (.headerLine.total // 0) + (.headerLine.open // 0) + (.headerLine.awaiting // 0) == 0 then "" else "app.incidents.header.line" end }'
+  - forPath: subtitleParams
+    expression: '${ (.headerLine // {}) | { total: (.total // 0), open: (.open // 0), awaiting: (.awaiting // 0), range: (.range // "7d") } }'
   resourcesRefs:
     items:
     - id: incidents-ask-agentiko
