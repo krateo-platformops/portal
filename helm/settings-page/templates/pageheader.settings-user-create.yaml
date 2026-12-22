@@ -10,7 +10,12 @@ spec:
   widgetData:
     title: Add user
     titleKey: app.settings.users.add
+{{- if include "settings.identityProvider" $ }}
+    subtitle: "Invites a person to your identity provider. They get an email, then choose a password and set up their code app."
+    subtitleKey: app.settings.invite.subtitle
+{{- else }}
     subtitle: "Creates a portal account that signs in with a username and a password."
     subtitleKey: app.settings.user-create.subtitle
+{{- end }}
   resourcesRefs:
     items: []

@@ -8,16 +8,33 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+{{- if include "settings.identityProvider" $ }}
+  apiRef:
+    name: settings-user-invite
+    namespace: {{ $.Values.namespace }}
+{{- end }}
   widgetData:
     label: Add user
     labelKey: app.settings.users.add
     type: primary
     icon: fa-plus
+{{- if include "settings.identityProvider" $ }}
+    disabled: false
+    {{/* Shown only while the button is greyed out (an explicit NO to creating invitations). */}}
+    disabledReason: Your account may not create invitations on this platform. Ask an administrator for access.
+    disabledReasonKey: app.settings.invite.denied-description
+{{- end }}
     clickActionId: settings-user-create-nav
     actions:
       navigate:
         - id: settings-user-create-nav
           path: /settings/users/new
           type: navigate
+{{- if include "settings.identityProvider" $ }}
+  widgetDataTemplate:
+  {{/* Greyed out, with its reason, only on an explicit NO to creating invitations; the same sentence the page itself says. */}}
+  - forPath: disabled
+    expression: '${ (.mayCreate == false) }'
+{{- end }}
   resourcesRefs:
     items: []

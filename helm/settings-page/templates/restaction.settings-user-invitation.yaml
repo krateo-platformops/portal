@@ -1,0 +1,97 @@
+{{- if include "settings.identityProvider" $ }}
+{{/* The page after Add user, on a platform that invites people: reads the one AccountInvitation the form created, AS THE CALLER, so the page survives a reload
+     and says only what that person can see. Route /settings/users/created/{username}; the invitation is named after the username.
+     state: found, forbidden (may not read invitations: it may well exist), missing (no such invitation: withdrawn and gone, or a wrong address) or unread.
+     status.phase: Creating, MailSent, SignedIn, Failed, Withdrawn; the reason is the Ready condition's when it is False. The words are decided here once, as
+     key + English literal; the widgets copy them. The invitation's email address is shown only on this page: never in the address bar. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-user-invitation
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: invitation
+      path: ${ "/apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.users.invitationNamespace }}/accountinvitations/" + (.username | tostring | if test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$") then . else "invalid-name" end) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: invitationError
+    {{/* May the caller send the email again (patch on invitations, only the resend annotation)? Off, with its reason, only on an explicit NO. */}}
+    - name: mayResend
+      access:
+        verb: patch
+        group: identity.krateo.io
+        resource: accountinvitations
+        namespace: {{ $.Values.users.invitationNamespace | quote }}
+      continueOnError: true
+      errorKey: mayResendError
+  filter: >
+    ((.username // "") | tostring) as $n
+    | ((.invitation | objects | select((.metadata.name // "") == $n)) // null) as $i
+    | (.invitationError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end) as $code
+    | (if $i != null then "found" elif $code == 403 then "forbidden" elif $code == 404 then "missing" else "unread" end) as $state
+    | ($i.status.phase // "Creating") as $phase
+    | (($i.status.nextAttemptAt // "") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$") then . else "" end) as $nextAt
+    | ([$i.status.conditions[]? | select(.type == "Ready" and .status == "False")] | .[0] // {}) as $ready
+    | (($ready.reason // "") | tostring) as $reason
+    | (($ready.message // "") | tostring) as $msg
+    | ((($i.status.keycloakUserId // "") | tostring) != "") as $acct
+    | ((($i.metadata.deletionTimestamp // "") | tostring) != "") as $del
+    {{/* Being withdrawn wins over the phase and the reason, until the object is gone: phase Withdrawn counts as being withdrawn too (the account is deleted once its group memberships end, and the object stays until then); a person who signed in keeps their own page. */}}
+    | ($state == "found" and $phase != "SignedIn" and ($del or $phase == "Withdrawn")) as $wd
+    | ((($i.spec.firstName // "") + " " + ($i.spec.lastName // "")) | sub("^ +| +$"; "")) as $who
+    | ($i.spec.email // "") as $email
+    | (if $who != "" then $who else $n end) as $name
+    | ([.mayResend | arrays | .[0] | objects | select(has("allowed")) | .allowed] | .[0]) as $mr
+    {{/* The reasons the page knows. Replace-by-the-person reasons count only in phase Failed (in Creating the controller tries again by itself); GroupNotFound is told apart by
+         phase below. Creating, Deleting and Available are the controller's own progress words: no alert. Any other reason gets the general alert with the object's own message. */}}
+    | (if $wd then "withdrawing"
+       elif $reason == "GroupNotFound" then "groupnotfound"
+       elif ($reason == "UsernameTaken" or $reason == "InvalidUsername" or $reason == "EmailAlreadyUsed" or $reason == "GroupNotAllowed" or $reason == "NotAttributed") and $phase == "Failed" then ($reason | ascii_downcase)
+       elif $reason == "MailFailed" or $reason == "NameCheckUnavailable" or $reason == "IdentityProviderUnavailable" or $reason == "NameReservationRefused" then ($reason | ascii_downcase)
+       else "unknown" end) as $kind
+    | ($state == "found" and ($wd or (($phase != "SignedIn" and $phase != "Withdrawn") and ($phase == "Failed" or ($reason != "" and $reason != "Creating" and $reason != "Deleting" and $reason != "Available"))))) as $alert
+    | (($nextAt != "")) as $retry
+    | ("app.settings.invite.reason-" + $kind) as $ak
+    | { username: $n, state: $state, resendDenied: ($mr == false), phase: $phase, reason: $reason, name: $name, email: $email, nextAt: $nextAt, withdrawing: $wd, hasAccount: $acct,
+        {{/* The object's own message, word for word, for the reasons whose text carries it; the reason code when there is none. */}}
+        message: (if $msg != "" then $msg else $reason end),
+        {{/* fix: the way forward the alert offers: replace (open the form again with what was typed), resend (send the same invitation again) or none. */}}
+        fix: (if $state != "found" or $wd then "none"
+              elif $kind == "usernametaken" or $kind == "invalidusername" or $kind == "emailalreadyused" or $kind == "groupnotallowed" or ($kind == "groupnotfound" and $phase == "Failed") then "replace"
+              elif $kind == "mailfailed" then "resend" else "none" end),
+        fixLabel: ({ usernametaken: "Choose another username", invalidusername: "Choose another username", emailalreadyused: "Use another address", groupnotfound: "Change the groups", groupnotallowed: "Change the groups", mailfailed: "Send again" }[$kind] // ""),
+        fixLabelKey: ({ usernametaken: "app.settings.invite.fix-username", invalidusername: "app.settings.invite.fix-username", emailalreadyused: "app.settings.invite.fix-email", groupnotfound: "app.settings.invite.fix-groups", groupnotallowed: "app.settings.invite.fix-groups", mailfailed: "app.settings.invite.resend" }[$kind] // ""),
+        titleKey: (if $state == "missing" then "app.settings.invite.title-missing" elif $state == "forbidden" then "app.settings.invite.title-forbidden" elif $state == "unread" then "app.settings.invite.title-unread"
+                   elif $wd then "app.settings.invite.title-withdrawing"
+                   elif $phase == "SignedIn" then "app.settings.invite.title-signed-in" elif $phase == "Withdrawn" then "app.settings.invite.title-withdrawn"
+                   elif $reason == "MailFailed" then "app.settings.invite.title-created" elif $phase == "Failed" then "app.settings.invite.title-failed"
+                   elif $phase == "MailSent" then "app.settings.invite.title-sent" else "app.settings.invite.title-creating" end),
+        subtitleKey: (if $state != "found" then "app.settings.invite.subtitle-\($state)"
+                      elif $wd then (if $phase == "Withdrawn" then "app.settings.invite.subtitle-withdrawing-done" else "" end)
+                      elif $phase == "SignedIn" then "app.settings.invite.subtitle-signed-in" elif $phase == "Withdrawn" then "app.settings.invite.subtitle-withdrawn"
+                      elif $reason == "MailFailed" then "app.settings.invite.subtitle-created" elif $phase == "Failed" then ""
+                      elif $phase == "MailSent" then "app.settings.invite.subtitle-sent"
+                      else "app.settings.invite.subtitle-creating" end),
+        {{/* The alert: its key (the title is alertKey + "-title") and the key of its description, which depends on whether an account exists and on whether a next try is set
+             ("tries again" is said only with status.nextAttemptAt). No key is ever built from the reason text, so none can be missing from the catalog. */}}
+        alertKey: (if $alert then $ak else "" end),
+        alertDescKey: (if ($alert | not) then ""
+                       elif $kind == "withdrawing" then (if $msg != "" then ($ak + "-description") else ($ak + "-description-bare") end)
+                       elif $kind == "unknown" and $msg == "" and $reason == "" then ($ak + "-description-bare")
+                       elif $kind == "unknown" or $kind == "namereservationrefused" then (if $retry then ($ak + "-description-timed") else ($ak + "-description") end)
+                       elif $kind == "identityproviderunavailable" or $kind == "namecheckunavailable" or $kind == "mailfailed" then (if $retry then ($ak + "-description") else ($ak + "-description-noretry") end)
+                       elif $kind == "groupnotfound" and $phase != "Failed" then (if $retry then ($ak + "-description-retry") else ($ak + "-description-noretry") end)
+                       elif $kind == "notattributed" then ($ak + "-description")
+                       elif $acct then ($ak + "-description-account") else ($ak + "-description") end),
+        alertType: (if ($alert | not) then ""
+                    elif $wd then "info"
+                    elif $kind == "mailfailed" or $kind == "namecheckunavailable" or $kind == "identityproviderunavailable" or $kind == "namereservationrefused" then "warning"
+                    elif $phase != "Failed" then "warning" else "error" end),
+        {{/* The steps for the person are told only while the mail is out: not when it is being withdrawn, and not when a second mail was refused (phase MailSent, reason MailFailed). */}}
+        showSteps: ($state == "found" and $phase == "MailSent" and ($wd | not) and $reason != "MailFailed") }
+{{- end }}

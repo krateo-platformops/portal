@@ -1,3 +1,132 @@
+{{- if include "settings.identityProvider" $ }}
+{{/* Add user on a platform that invites people into its identity provider. One AccountInvitation (identity-lifecycle) is created: the person gets an
+     email and chooses their own password and code app, so the form has no password. The name of the object is the username. Who invited is stamped by
+     the platform, never sent by the form. The groups are exactly the list the provider publishes (settings-user-invite); with none, the choice is left out. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-create
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "create-invitation,delete-invitation"
+    krateo.io/admin-write-exempt-reason: "invitations are created, deleted and re-sent by the people who decide access requests, a right identity-lifecycle grants to them (its deciders Role); the admins-write ClusterRole does not widen it"
+spec:
+  {{/* `replace` (the address of the page that said the name or the address is taken) is the invitation this one replaces: the form opens with what was typed,
+       read from that object, and saving withdraws it first, then creates the new one. Without it the form is the plain Add user form. */}}
+  keyExtras: [replace]
+  apiRef:
+    name: settings-user-invite
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    requiredMark: optional
+    submitActionId: submit
+    {{/* `mode` and `replaces` are hidden: they carry which write set this save is (the same values `settings-user-group` hides its username with). */}}
+    propertiesToHide: [mode, replaces]
+    submitActionSelector:
+      field: mode
+      default: submit
+      map:
+        replace: submit-replace
+    buttonConfig:
+      primary:
+        label: Send invitation
+        labelKey: app.settings.invite.submit
+      secondary:
+        label: Cancel
+        labelKey: app.settings.user-create.cancel
+        navigateTo: /settings
+    {{/* The schema is built by the template below (the group choice exists only when the provider lists groups). */}}
+    schema:
+      type: object
+    actions:
+      rest:
+        - id: submit
+          type: rest
+          resourceRefId: create-invitation
+          headers:
+            - 'Content-Type: application/json'
+          onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
+          errorMessage: The invitation could not be created.
+          errorMessageKey: app.settings.invite.error
+          loading:
+            display: true
+          ops: &inviteOps
+            - resourceRefId: create-invitation
+              payload:
+                apiVersion: identity.krateo.io/v1alpha1
+                kind: AccountInvitation
+              payloadToOverride:
+                - { name: metadata.name,      value: '${ .json.username }' }
+                - { name: metadata.namespace, value: '{{ $.Values.users.invitationNamespace }}' }
+                - { name: spec.username,      value: '${ .json.username }' }
+                - { name: spec.email,         value: '${ .json.email | ascii_downcase }' }
+                - { name: spec.firstName,     value: '${ .json.firstName }' }
+                - { name: spec.lastName,      value: '${ .json.lastName }' }
+                {{/* groups is optional and left out when none is chosen: an empty list is a different request. */}}
+                - { name: spec.groups,        value: '${ if ((.json.groups // []) | length) > 0 then (.json.groups | unique | .[0:20]) else null end }' }
+        {{/* Replace: withdraw the failed invitation, then create the new one, in one save. A delete that takes effect at once is the provider's side (a
+             failed invitation without an account loses its finalizer; one with an account is withdrawn first and can take up to two minutes). With the SAME name the create then answers 409 while the old object still exists: the sentence says so and what was typed stays; with another name it works at once. */}}
+        - id: submit-replace
+          type: rest
+          resourceRefId: delete-invitation
+          headers:
+            - 'Content-Type: application/json'
+          onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
+          errorMessage: The earlier invitation for this name is still being withdrawn. Try again in a moment.
+          errorMessageKey: app.settings.invite.replace-conflict
+          loading:
+            display: true
+          ops:
+            - resourceRefId: delete-invitation
+              payloadToOverride:
+                - { name: metadata.name,      value: '${ .json.replaces }' }
+                - { name: metadata.namespace, value: '{{ $.Values.users.invitationNamespace }}' }
+            - resourceRefId: create-invitation
+              payload:
+                apiVersion: identity.krateo.io/v1alpha1
+                kind: AccountInvitation
+              payloadToOverride:
+                - { name: metadata.name,      value: '${ .json.username }' }
+                - { name: metadata.namespace, value: '{{ $.Values.users.invitationNamespace }}' }
+                - { name: spec.username,      value: '${ .json.username }' }
+                - { name: spec.email,         value: '${ .json.email | ascii_downcase }' }
+                - { name: spec.firstName,     value: '${ .json.firstName }' }
+                - { name: spec.lastName,      value: '${ .json.lastName }' }
+                - { name: spec.groups,        value: '${ if ((.json.groups // []) | length) > 0 then (.json.groups | unique | .[0:20]) else null end }' }
+  widgetDataTemplate:
+    {{/* The group choice exists only when the provider lists groups. Exactly the list, in the provider's order. */}}
+    - forPath: schema
+      expression: >
+        ${ { firstName: { type: "string", title: "First name", titleKey: "app.settings.invite.first-name", minLength: 1, maxLength: 100 },
+             lastName: { type: "string", title: "Last name", titleKey: "app.settings.invite.last-name", minLength: 1, maxLength: 100 },
+             email: { type: "string", title: "Email address", titleKey: "app.settings.invite.email", description: "The invitation is sent here.", descriptionKey: "app.settings.invite.email-description", maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" },
+             mode: { type: "string" }, replaces: { type: "string" },
+             username: { type: "string", title: "Username", titleKey: "app.settings.invite.username", description: "Lowercase letters, digits and dashes. 3 to 56 characters.", descriptionKey: "app.settings.invite.username-description", pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", minLength: 3, maxLength: 56 } } as $base
+           | { type: "object", required: ["firstName", "lastName", "email", "username"],
+               properties: ($base + (if .groupsState == "listed" then { groups: { type: "array", title: "Groups", titleKey: "app.settings.invite.groups", description: "Only the groups allowed in the settings can be given here. They decide what the person can do.", descriptionKey: "app.settings.invite.groups-description", items: { type: "string", enum: .groups } } } else {} end)) } }
+    {{/* What the form opens with: nothing, or the values of the invitation being replaced. The username stays empty when it is the name that was
+         taken, and is kept when the address was. The groups are kept only if the list still offers them. */}}
+    - forPath: initialValues
+      expression: >
+        ${ (.groups // []) as $offered | (.replace // null) as $r | if $r == null then { mode: "new", replaces: "" }
+           else { mode: "replace", replaces: $r.name, firstName: $r.firstName, lastName: $r.lastName, email: $r.email,
+                  username: (if $r.reason == "UsernameTaken" or $r.reason == "InvalidUsername" then "" else $r.name end),
+                  groups: [ $r.groups[] | select(. as $g | $offered | any(. == $g)) ] } end }
+  resourcesRefs:
+    items:
+      - id: delete-invitation
+        apiVersion: identity.krateo.io/v1alpha1
+        resource: accountinvitations
+        namespace: {{ $.Values.users.invitationNamespace }}
+        verb: DELETE
+      - id: create-invitation
+        apiVersion: identity.krateo.io/v1alpha1
+        resource: accountinvitations
+        namespace: {{ $.Values.users.invitationNamespace }}
+        verb: POST
+{{- else }}
 {{/* B9 — create a Krateo portal user. */}}
 {{/* */}}
 {{/* Settings → Users listed accounts but could not create one, so user provisioning was a */}}
@@ -231,3 +360,4 @@ spec:
         resource: users
         namespace: {{ $.Release.Namespace }}
         verb: POST
+{{- end }}
