@@ -411,6 +411,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ref-namespace.py
 
+      - name: A group a page chart presets in readerGroups is granted the shell by default too
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-reader-groups-shell.py
+
       # The namespace rule above cannot tell whether the object is actually THERE: a ref can
       # satisfy it and still dangle. Four did, live on the demo cluster for the whole 1.8.78-1.8.81 window,
       # because nothing rendered the charts TOGETHER (the boundary is new since #261) and nothing
