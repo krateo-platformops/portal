@@ -178,7 +178,7 @@ spec:
       {{/* Each namespace is { name, tenant }: tenant is the Namespace label krateo.io/tenant being exactly "true" (set only by the platform's
            onboarding policy or an admin, so a tenant cannot claim it). The label is read here, by snowplow's own account, and not by the caller:
            whoever may list pages in a namespace gets its label with it. */}}
-      filter: '[ .namespaces.items[]? | select(.metadata.name != {{ $sandbox | quote }}) | { name: .metadata.name, tenant: (((.metadata.labels // {})["krateo.io/tenant"] // "") == "true") } ]'
+      filter: '[ .namespaces.items[]? | select(.metadata.name != {{ $sandbox | quote }}) | { name: .metadata.name, tenant: ({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) } ]'
     {{/* One namespaced LIST per discovered namespace, dialled AS THE CALLER (no userAccessFilter, */}}
     {{/* no endpointRef). The iterator is also the input gate (scripts/lint-ra-paths.py): it can */}}
     {{/* never yield an element without a namespace, so the path is never half-built. */}}

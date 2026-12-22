@@ -111,7 +111,7 @@ def nd_cards($r; $s):
   elif $s.key == "clusters" then
     ($r.clusters) as $k
     | ((if ($k.rows | length) == 0 then empty
-        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { label: "Edit credentials", labelKey: "app.dashboard.needs.edit-credentials", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
+        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { label: "Edit credentials", labelKey: "app.dashboard.needs.edit-credentials", canEdit: "true", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
        (if ($k.rows | length) > 5 then
           nd_card(nd_k(nd_n(($k.rows | length) - 5; "more remote-deploy problem"; "more remote-deploy problems"); "app.dashboard.needs.clusters-more-title"; { count: (($k.rows | length) - 5) }); ""; ""; ""; ""; $s; "Open"; (($k.rows | length) - 5))
         else empty end))
@@ -138,7 +138,11 @@ def nd_cards($r; $s):
                                   (if $c.drift > 0 then ($c.drift | tostring) + " drifted" else empty end) ] | join(" · "));
                                "app.dashboard.needs.compositions-counts";
                                { hasNotReady: nd_yn($c.notReady > 0), notReady: $c.notReady, hasBoth: nd_yn($c.notReady > 0 and $c.drift > 0), hasDrift: nd_yn($c.drift > 0), drift: $c.drift }) end);
-                    $s; "Open"; $k) end)
+                    $s; "Open"; $k)
+         {{/* "Ask Agentiko why" (canvas, a Not ready composition's card): only when something is Not ready, seeded with the names behind the card. The
+              label is the row's own (`label` + `labelKey`), shown by the second row action; canAsk is its visibleWhenKey (a string). */}}
+         | . + (if $c.notReady > 0 then { label: "Ask Agentiko why", labelKey: "app.dashboard.returning.ask-why", canAsk: "true",
+                                          askHref: ("/dashboard?ask=" + (("Why are these compositions not Ready, and what should I do: " + ([ $c.problems[0:5][] | .name ] | join(", ")) + "?") | @uri)) } else {} end) end)
   end;
 def nd_states:
   [ { key: "fault", label: "Faults", labelKey: "app.dashboard.needs.chip-fault", tag: "Fault", tone: "bad" },
@@ -187,6 +191,8 @@ def needsBlock($params; $sel; $table):
       rows: $rows,
       state: $state,
       table: $table,
+      {{/* The Summary draws at most 6 cards (the canvas's "Showing 6 of 7 · Full list"); the Full list is this state's table with every one. */}}
+      fullRoute: go($state; true),
       count: ($cards | length),
       status: (if any($cards[]; .tone == "bad") then "error" elif any($cards[]; .tone == "warn") then "warning" else "" end),
       chips: ([ { key: "all", label: "All", labelKey: "app.dashboard.needs.chip-all", count: ($cards | length) } ]

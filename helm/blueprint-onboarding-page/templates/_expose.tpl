@@ -33,7 +33,8 @@ resourcesRefsTemplate:
   PRODUCT RULE (not a demo filter): a blueprint reaches a tenant through the tenant's CHILD PLATFORM, so a tenant namespace
   that holds no SelfserviceKrateo cannot receive one, and is not offered. Older installs also have tenant-labelled
   namespaces made for service identities; they hold no SelfserviceKrateo, so the same rule leaves them out.
-    - a tenant namespace is one labelled krateo.io/tenant=true;
+    - a tenant namespace is one labelled krateo.io/tenant=true (or the label `tenancy.label` names: `key` or `key=value`; the guard still
+      needs the krateo.io/tenant-user label below, so a customer's own label alone offers nobody);
     - the NAME a tenant is stored under in `<name>.tenants` is its krateo.io/tenant-user label, the owner's username, because
       that is what acmp's guard checks a tenant by (a namespace named like a username it does not carry is not a tenant). A
       tenant namespace without that label is not offered;
@@ -44,7 +45,7 @@ resourcesRefsTemplate:
 */}}
 {{- define "blueprint.tenantStages" -}}
 - name: tenantNamespaces
-  path: /api/v1/namespaces?labelSelector=krateo.io%2Ftenant%3Dtrue
+  path: /api/v1/namespaces?labelSelector={{ include "tenancy.labelSelector" (dict "ctx" . "default" "krateo.io/tenant=true") }}
   verb: GET
   headers:
     - 'Accept: application/json'

@@ -66,3 +66,18 @@ marketplace:
 # @schema
 announcements:
   apiRef: {}
+
+# @schema
+# description: What this installation calls its customers in the texts it shows: tenant (the default) or organization (a main platform, where each customer has a cluster of its own). Only on-screen texts change: labels, object names, addresses and parameters keep their names (krateo.io/tenant stays). Every text that says tenant has a second catalog message for organization. An unknown word fails the render. No schema default: unset means tenant. `label` is how the Tenants card (and the scope it offers) recognises a Namespace as a tenant's: a label key (any non-empty value) or `key=value`; a customer's own portal sets the label its namespaces already carry, e.g. `app.kubernetes.io/name=team-environment`. The tenant's NAME is still read from the `krateo.io/tenant-user` label, else the Namespace's own name.
+# type: object
+# @schema
+tenancy:
+  word: tenant
+  label: krateo.io/tenant
+  platformNamespaces: []
+  tenantsBy: namespace   # what makes a Namespace a tenant's: namespace (the preset: every readable one outside platformNamespaces) or label (only those carrying `label`; the rest are the platform's). The main platform sets label. No schema default: the default lives here.
+# description: The namespace the service-desk page chart installs into (its `namespace` value), where the Raise a request page's root lives. The empty first visit offers "Ask your platform team", which opens /service-desk/new, only for a caller who may `get` that root there (the page is in their menu); anyone else sees no button rather than a link that would answer 403. A namespace name only; anything else fails the render. No schema default: the default lives here.
+# type: string
+# pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
+# @schema
+serviceDeskNamespace: krateo-service-desk

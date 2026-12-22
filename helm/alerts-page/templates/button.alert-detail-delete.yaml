@@ -52,6 +52,9 @@ spec:
       expression: '${ .canDelete == false }'
     - forPath: actions.rest[0].confirmation.titleParams
       expression: '${ { name: .gvr.name } }'
+    {{/* Deleting an alert removes its HyperDX rule: the person types its name first, so it is a decision and not a click. */}}
+    - forPath: actions.rest[0].confirmation.typeToConfirm
+      expression: '${ { value: (.gvr.name // "") } }'
     - forPath: actions.rest[0].confirmation.messageParams
       expression: '${ { count: .incidentCount } }'
   resourcesRefs:

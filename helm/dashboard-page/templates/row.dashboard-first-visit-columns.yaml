@@ -1,4 +1,4 @@
-{{/* The first visit's body: the blueprints across the full width, and under them, one full-width help card (its three questions in one row), then a line of text on what they can do here. */}}
+{{/* The first visit's body (the Row is `hidden` when there is no blueprint to offer, from the blueprint read it carries itself; the page root places it directly): the blueprints across the full width, and under them, one full-width help card (its three questions in one row), then a line of text on what they can do here. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -8,6 +8,10 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - listies
@@ -27,6 +31,9 @@ spec:
       size: 24
       xs: 24
       lg: 24
+  widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ ((.blueprints // []) | length) == 0 }'
   resourcesRefs:
     items:
     - id: dashboard-blueprints

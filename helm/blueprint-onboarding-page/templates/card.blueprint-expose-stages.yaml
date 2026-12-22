@@ -44,8 +44,8 @@ spec:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: "Stage 2 · Selected tenants"
-    titleKey: app.blueprint-onboarding.expose.stage-2
+    title: {{ include "portal.tenancyText" (list $ "Stage 2 · Selected tenants" "Stage 2 · Selected organizations") | quote }}
+    titleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.stage-2") }}
     titleVariant: eyebrow
     variant: outlined
     extraVariant: tag
@@ -99,8 +99,8 @@ spec:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: "Stage 3 · All tenants"
-    titleKey: app.blueprint-onboarding.expose.stage-3
+    title: {{ include "portal.tenancyText" (list $ "Stage 3 · All tenants" "Stage 3 · All organizations") | quote }}
+    titleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.stage-3") }}
     titleVariant: eyebrow
     variant: outlined
     extraVariant: tag

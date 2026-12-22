@@ -1,4 +1,9 @@
-{{/* The first composition's card: its name, its status, and the parts of its phase (restaction.dashboard-guide: first, from P1 and P2). Ready with no address to show, the one button stands in the header beside the status (extraRefId) and the card has no body: one line, no empty band. */}}
+{{/* THE FIRST COMPOSITION, as the guide follows it: under the guide, the composition it is about, as it is NOW: its name, its status, and the parts of its phase (restaction.dashboard-guide: first, from P1 and P2). Creating: the stages and,
+     when core-provider writes the counts (status.healthyChildrenCount), how many resources are ready. Failed: what the platform did about it, in
+     its own words and the table's sentence, never a guess. Ready: its address when it publishes one, and what to do next. The card is the
+     newest composition the caller may see, or the newest Ready one once any is; it shows while the guide does (the person has not hidden it, the
+     guide is the default four, not a platform admin) and the compositions could be read, and is `hidden` otherwise (frontend 1.8.2xx; a Flex around it used to decide that, a round of the page). Every Agentiko button is secondary and stays locked
+     where Agentiko is off; the page has one primary, Create composition. Ready with no address to show, the one button stands in the header beside the status (extraRefId) and the card has no body: one line, no empty band. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,7 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Composition
-    titleKey: app.dashboard.fc.title
+    titleKey: app.dashboard.fc.title-name
     variant: outlined
     extra: Status
     extraVariant: badge
@@ -25,8 +30,10 @@ spec:
     - flexes
     items: []
   widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ (.isAdmin // false) or .source != "default" or (.compositionsFailed // false) or ((.first.card // null) == null) }'
   - forPath: titleParams
-    expression: '${ { name: (.first.name // ""), kind: (.first.kind // ""), namespace: (.first.ns // "") } }'
+    expression: '${ { name: (.first.name // "") } }'
   - forPath: extraKey
     expression: '${ if .first.card == "failed" then "app.dashboard.fc.badge-not-ready" elif .first.card == "ready" then "app.dashboard.fc.badge-ready" else "app.dashboard.fc.badge-creating" end }'
   - forPath: extraStatus
@@ -34,9 +41,27 @@ spec:
   - forPath: extraRefId
     expression: '${ if (.first.card // "") == "ready" and (.first.ro.address.url // "") == "" then "dashboard-fc-actions" else "" end }'
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
+    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-meta" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] + [ { resourceRefId: "dashboard-fc-lagging-slot" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.fields // []) | length) > 0 then [ { resourceRefId: "dashboard-fc-refused" } ] else [] end) + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "creating" or $c == "failed" then [ { resourceRefId: "dashboard-fc-creates-slot" } ] else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
   resourcesRefs:
     items:
+    - id: dashboard-fc-meta
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-meta
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-creates-slot
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-creates-slot
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: dashboard-fc-lagging-slot
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-lagging-slot
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
     - id: dashboard-fc-stages
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-stages
@@ -52,6 +77,12 @@ spec:
     - id: dashboard-fc-failure-fallback
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-failure-fallback
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: dashboard-fc-refused
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-refused
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

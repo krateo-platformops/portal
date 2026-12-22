@@ -6,7 +6,7 @@
 namespace: krateo-observability
 
 # @schema
-# description: Groups granted read of these pages in `namespace`. A group listed here sees /observability in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261).
+# description: Groups granted read of these pages in `namespace`. WHOEVER IS LISTED HERE SEES THE TELEMETRY OF THE WHOLE PLATFORM, UNFILTERED: every trace and log line of every service and namespace, the user names in them, the SLOs and resource use, because the pages read ClickHouse with the platform's own credential and no figure is narrowed to the person. A group listed here sees /observability in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261). Do not list a group of customers or readers.
 # type: array
 # @schema
 readerGroups:
@@ -43,3 +43,13 @@ observability:
   # default: false
   # @schema
   reconcileTracing: false
+
+# @schema
+# description: Which Namespaces are the platform's and which are tenants'. `platformNamespaces`: The Namespaces that are the platform's, not a tenant's: names, and prefixes with a closing `*` (`krateo-*` is every Namespace starting with `krateo-`). Every other Namespace a person may read is a tenant's. The namespace menu lists the tenants and, for a person who may read at least one of these, one entry Platform; `?projects=~platform` stands for them, cut to what the person may read. Empty or unset: kube-system, kube-public, kube-node-lease and krateo-* (`default` is not in it). No schema default: unset means that list.
+# type: object
+# @schema
+tenancy:
+  platformNamespaces: []
+  # The label that marks a Namespace as a tenant's, used when tenantsBy is label. Empty or unset: krateo.io/tenant.
+  label: ""
+  tenantsBy: namespace   # what makes a Namespace a tenant's: namespace (the preset: every readable one outside platformNamespaces) or label (only those carrying `label`; the rest are the platform's). The main platform sets label. No schema default: the default lives here.

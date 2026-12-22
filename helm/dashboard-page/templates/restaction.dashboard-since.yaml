@@ -17,6 +17,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "tenancy.platformStage" . | nindent 2 }}
   - name: loginCm
     dependsOn:
       name: ""
@@ -51,10 +52,21 @@ spec:
     filter: '[.incidents.items[]? | {ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), at: (.spec.triggeredAt // .metadata.creationTimestamp // ""), cleared: (if ((.status.state // "") | IN("Resolved", "Closed")) then (.status.resolution.at // "") else "" end)}]'
     continueOnError: true
     errorKey: incidentsError
+  {{/* Platform review is the caller's, or proposals are not listed at all (the inbox's gate, restaction.dashboard-inbox.yaml): where the review API is not installed the apiserver
+       answers 404, which snowplow counts as a stage error and never stores the answer. The gate is an array, `[true]` when the Reviews page is the caller's and `[]` when not, and
+       the list iterates over it, so a caller without the page makes no request to review.krateo.io at all (and reads `proposals: null`, as before). */}}
+  - name: gateReviews
+    path: {{ include "dashboard.inboxPage" (dict "Values" $.Values "key" "reviews") }}
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: 'if ((.gateReviews // {}) | (.metadata.name // "")) != "" then [true] else [] end'
+    continueOnError: true
+    errorKey: gateReviewsError
   - name: proposals
     dependsOn:
-      name: ""
-      iterator: '[ select((.username // "") != "") | true ]'
+      name: gateReviews
+      iterator: '[ select((.username // "") != "") | true ] as $named | if ($named | length) > 0 then (.gateReviews // []) else [] end'
     path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals
     verb: GET
     headers:
@@ -68,6 +80,7 @@ spec:
     continueOnError: true
     errorKey: proposalsError
   filter: |
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     def epoch: if type == "string" and . != "" then (fromdateiso8601? // null) else null end;
     def after($t): [ .[] | select((epoch) as $e | $e != null and $e > $t) ] | length;
     (.loginCm // null) as $cm
@@ -81,7 +94,7 @@ spec:
     | ($prev | epoch) as $t
     | (((.projects // "") | tostring) | split(",") | map(select(. != ""))) as $projSel
     | (.incidents // null) as $incAll
-    | (if ($incAll | type) == "array" then [ $incAll[] | select(($projSel | length) == 0 or (.ns as $n | any($projSel[]; . == $n))) ] else null end) as $inc
+    | (if ($incAll | type) == "array" then [ $incAll[] | select(($projSel | length) == 0 or inProjects($projSel; .ns)) ] else null end) as $inc
     | (.proposals // null) as $prop
     | { state: $state,
         previousLogin: $prev,

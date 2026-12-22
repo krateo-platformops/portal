@@ -287,14 +287,16 @@ def card_children(state, data):
     tmpl = {e['forPath']: e['expression'] for e in spec['widgetDataTemplate']}
     out = read(data)
     items = tbi.jq(tmpl['items'][2:-1].strip(), out)
-    footer = tbi.jq(tmpl['footer'][2:-1].strip(), out)
+    footer = spec['widgetData'].get('footer') or []
     return [i['resourceRefId'] for i in items], [i['resourceRefId'] for i in footer]
 
 
 def check_the_theme_card_follows_the_read():
     f = []
-    expect(f, 'a Theme exists: intro, form, and Reset in the footer', card_children('present', ALL),
-           (['settings-theme-intro', 'settings-theme-form'], ['settings-theme-reset']))
+    expect(f, 'a Theme exists: intro, form, then the row (the Reset note and Reset, wrapping); nothing in the footer', card_children('present', ALL),
+           (['settings-theme-intro', 'settings-theme-form', 'settings-theme-reset-row'], []))
+    row = CHART.get('Flex', 'settings-theme-reset-row')['spec']['widgetData']
+    expect(f, 'the row wraps, so on a phone the button drops under the sentence; the note first, then Reset', (row['wrap'], [i['resourceRefId'] for i in row['items']]), (True, ['settings-theme-reset-note', 'settings-theme-reset']))
     expect(f, 'no Theme yet: intro and form, nothing to reset', card_children('absent', {'themeError': [STATUS_404]}),
            (['settings-theme-intro', 'settings-theme-form'], []))
     expect(f, 'unreadable: ONE failure flex and no form, no Reset', card_children('failed', {'themeError': [STATUS_403]}),
@@ -421,7 +423,7 @@ def check_no_secret_is_read():
     expect(f, 'no step reads a Secret', [s['name'] for s in ra['spec']['api'] if 'secret' in (s.get('path') or '').lower()
                                          or (s.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     expect(f, 'every step\'s error is a list-shaped errorKey, never read as text',
-           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'authnConfigError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
+           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'authnConfigError', 'docsLinksError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
     return f
 
 
@@ -504,11 +506,26 @@ def check_install_time_cards_are_marked_and_read_only():
         if any(d['metadata']['name'] == old for d in CHART.docs):
             f.append(f'{old} is still rendered beside the merged panel')
     out = read(ALL)
-    doc = tbi.resolved_widget(CHART, 'Descriptions', 'settings-install-facts', out, {}, 'settings-install-facts')
-    items = doc['spec']['widgetData']['items']
+    doc = tbi.resolved_widget(CHART, 'Table', 'settings-install-facts', out, {}, 'settings-install-facts')
+    rows = [{c['valueKey']: c for c in r} for r in doc['spec']['widgetData']['dataSource']]
+    items = [{'label': r['setting']['stringValue'], 'labelKey': r['setting'].get('stringValueKey', ''), 'value': r['value']['stringValue'],
+              'valueKey': r['value'].get('stringValueKey', '')} for r in rows]
     expect(f, 'the sign-in page rows say what they belong to', [i['label'] for i in items if i['label'].startswith('Sign-in page · ')][:2], ['Sign-in page · Installation name', 'Sign-in page · Logo'])
     expect(f, 'every row is keyed', [i['label'] for i in items if not i.get('labelKey', '').startswith(('app.settings.install.row-', 'app.settings.install.sign-in-page-'))], [])
     expect(f, 'the rows are the three groups together', len(items), sum(len(v) for v in out['install'].values()))
+    # "How to change" on every row: an inline action opening the address the installation publishes, only when there is one (http or https).
+    wdt = doc['spec']['widgetData']
+    expect(f, 'every row has a "How to change" link beside it (an inline row action to the row\'s address), and no address means no link',
+           ([(a['actionId'], a.get('inline'), a.get('visibleWhenKey')) for a in wdt['rowActions']], wdt['actions']['navigate'],
+            {r['hasHow']['stringValue'] for r in rows}, {r['howUrl']['stringValue'] for r in rows}),
+           ([('how-to-change', True, 'hasHow')], [{'id': 'how-to-change', 'type': 'navigate', 'pathValueKey': 'howUrl'}], {'false'}, {''}))
+    docs = {'kind': 'ConfigMap', 'data': {'installSettingsUrl': 'https://docs.example/settings'}}
+    linked = tbi.resolved_widget(CHART, 'Table', 'settings-install-facts', read({**ALL, 'docsLinks': docs}), {}, 'linked')['spec']['widgetData']['dataSource']
+    cells_of = [{c['valueKey']: c['stringValue'] for c in r} for r in linked]
+    expect(f, 'a configured address is on every row', {(c['hasHow'], c['howUrl']) for c in cells_of}, {('true', 'https://docs.example/settings')})
+    for bad in ('javascript:alert(1)', 'ftp://x', '/relative', ''):
+        refused = read({**ALL, 'docsLinks': {'data': {'installSettingsUrl': bad}}})
+        expect(f, f'an address that is not http(s) is no link: {bad!r}', refused['howToChangeUrl'], '')
     note = CHART.get('Paragraph', 'settings-signin-note')['spec']['widgetData']['text']
     expect(f, 'sign-in says why it is not editable', 'installer' in note and 'read-only here' in note, True)
     card = CHART.get('Card', 'settings-install-card')['spec']['widgetData']['items']
@@ -545,7 +562,7 @@ def check_no_field_or_env_name_is_on_screen():
     mine = [d for d in CHART.docs if d['kind'] in ('Card', 'Alert', 'Paragraph', 'Markdown', 'Button', 'Divider', 'ColorPicker', 'Input', 'InputNumber', 'Radio',
                                                    'ThemePreview', 'Descriptions', 'Form', 'Tabs', 'PageHeader')
             and (d['metadata']['name'].startswith('settings-theme') or d['metadata']['name'] in
-                 ('settings-install-card', 'settings-install-facts', 'settings-signin-note', 'settings-tabs', 'settings-page-header'))]
+                 ('settings-install-card', 'settings-signin-note', 'settings-tabs', 'settings-page-header'))]
     expect(f, 'found the Platform tab\'s widgets', len(mine) > 30, True)
     for d in mine:
         wd = copy.deepcopy((d.get('spec') or {}).get('widgetData') or {})
@@ -657,7 +674,7 @@ def check_every_ref_of_the_tab_resolves():
                  if r.get('name') and r.get('namespace') == 'krateo-settings']
     orphans = sorted(n for n in names if n.startswith('settings-theme-') and n not in reachable
                      and n not in ('settings-theme-card', 'settings-theme-audit-link', 'settings-theme-audit', 'settings-theme-failed', 'settings-theme-failed-alert',
-                                   'settings-theme-retry', 'settings-theme-intro', 'settings-theme-reset'))
+                                   'settings-theme-retry', 'settings-theme-intro', 'settings-theme-reset', 'settings-theme-reset-note', 'settings-theme-reset-row'))
     expect(f, 'every form widget is reachable from the form', orphans, [])
     return f
 

@@ -1,0 +1,16 @@
+{{/* The label of the address row: "Address". */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-fc-address-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: Address
+    textKey: app.dashboard.first-composition.address-title
+    type: secondary
+  resourcesRefs:
+    items: []

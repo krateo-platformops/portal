@@ -635,6 +635,16 @@ def check_change_request_claim(chart):
                                                      'file': 'deploy/p-cccc000000000003.yaml'})
     expect(f, 'two writes: the claim, then the decision', [o['resourceRefId'] for o in act['ops']],
            ['create-builder-publish', 'decide-pr-open'])
+    conf = act.get('confirmation') or {}
+    expect(f, 'the submit names the repository it goes to, filled from the form at submit',
+           (conf.get('title'), conf.get('titleKey'), conf.get('titleParams'), conf.get('okLabelKey')),
+           ('Open the change request in ${repository}?', 'app.reviews.open-pr.confirm-title', {'repo': '${repository}'}, 'app.reviews.open-pr.label'))
+    expect(f, 'a verified target carries no warning', 'alert' in conf, False)
+    out_u = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
+    out_u['targetAlertState'] = 'unverified'
+    conf_u = resolve_widgets(chart, 'review-proposal', out_u, ex, 'claim unverified')['review-open-pr-form']['actions']['rest'][0].get('confirmation') or {}
+    expect(f, 'an unverified target says so in the confirmation',
+           (conf_u.get('alert') or {}).get('messageKey'), 'app.reviews.open-pr.confirm-unverified')
     values = {'repository': 'krateo-platformops/observability', 'file': 'alerts/sar.yaml'}
     body = apply_overrides(act['ops'][0]['payload'], act['ops'][0].get('payloadToOverride'), values)
     decision = apply_overrides(act['ops'][1]['payload'], act['ops'][1].get('payloadToOverride'), values)
@@ -1275,8 +1285,8 @@ def check_overview_states_and_cards(chart):
     many = [proposal(f'p-m{i:02d}', f'2026-10-{i + 1:02d}T00:00:00Z', f'Alert {i}', subject=f's/m{i}') for i in range(30)]
     out, w = ov(chart, proposals={'items': many})
     expect(f, 'past 24: the first 24 as cards, a line for the rest', (len(w['reviews-cards']['dataSource']), out['more'],
-           items(w, 'reviews-list-card'), w['reviews-more']['text']),
-           (24, 6, ['reviews-state-chips', 'reviews-cards', 'reviews-more'], '24 of 30 shown here. Full list has all 30.'))
+           items(w, 'reviews-list-card'), (w['reviews-more']['text'], w['reviews-more']['textKey'], w['reviews-more']['textParams'])),
+           (24, 6, ['reviews-state-chips', 'reviews-cards', 'reviews-more'], ('24 of 30 are shown here, 8 to a page. The Full list has all 30.', 'app.reviews.more.sentence', {'shown': 24, 'perPage': 8, 'total': 30})))
     out, w = ov(chart, {'view': 'table'}, proposals={'items': many})
     expect(f, 'the Full list has all of them', len(w['platform-proposals']['dataSource']), 30)
     return f

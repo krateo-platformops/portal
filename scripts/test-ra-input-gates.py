@@ -380,11 +380,6 @@ GATES = {
             ('CDC extras', {'compositionNamespace': 'team-a', 'compositionName': 'c1'}, {},
              [('arch', '/api/v1/namespaces/team-a/configmaps/c1-architecture')])],
     },
-    'composition-reconcile-perf': {
-        'gated': ['perf'],
-        'free': {},
-        'cases': [('named', {'namespace': 'team-a', 'name': 'c1'}, {'perf': {'data': []}}, None)],
-    },
     # /observability/traces/{traceId}: a ClickHouse query keyed on the route param. Its injection
     # cases live in test-observability-traces.py; this pins the gate itself.
     'obs-trace-detail': {
@@ -522,11 +517,24 @@ def found_subject(ra, extras, out, caller=ADMIN):
     return None
 
 
+class PerfQuery:
+    """Equal to the path of the ClickHouse query that names ONE composition: c1 in the given namespace."""
+    def __init__(self, ns):
+        self.ns = ns
+
+    def __eq__(self, path):
+        return isinstance(path, str) and '%27c1%27' in path and f'%27{self.ns}%27' in path
+
+    def __repr__(self):
+        return f'<a ClickHouse query naming c1 in {self.ns}>'
+
+
 TENANT = tenant({'core.krateo.io': [NS], 'composition.krateo.io': ['team-a']})
 for _ra, _gated, _more in (('composition-detail', ['found'], {}),
                            ('composition-editdef', ['found', 'jsonschema'], {}),
                            ('composition-events', ['found', 'getEvents'], {'allcrds': EMPTY}),
-                           ('composition-resources', ['found', 'resources'], {})):
+                           ('composition-resources', ['found', 'resources'], {}),
+                           ('composition-reconcile-perf', ['found', 'perf'], {})):
     _then = []
     if _ra == 'composition-events':
         _then.append(('getEvents', f'/events?limit=200&composition_id={UID}'))
@@ -534,7 +542,15 @@ for _ra, _gated, _more in (('composition-detail', ['found'], {}),
         _then.append(('jsonschema', f'/api/v1/namespaces/{NS}/configmaps/keystonedemoes-v0-1-0-jsonschema-configmap'))
     if _ra == 'composition-resources':
         _then.append(('resources', MANAGED))
-    _then_b = [(s, p.replace(UID, TWIN['metadata']['uid']).replace('team-a', 'team-b')) for s, p in _then]
+    if _ra == 'composition-reconcile-perf':
+        # THE CLICKHOUSE READ USES THE PLATFORM'S CREDENTIAL, so it is made only for a composition the caller may list:
+        # the same `found` as composition-events, then one query naming exactly that composition (the name and the namespace
+        # as the sanitised, percent-encoded SQL literals). For the tenant asking about another namespace's composition: none.
+        _then = [('perf', PerfQuery('team-a'))]
+    if _ra == 'composition-reconcile-perf':
+        _then_b = [('perf', PerfQuery('team-b'))]
+    else:
+        _then_b = [(s, p.replace(UID, TWIN['metadata']['uid']).replace('team-a', 'team-b')) for s, p in _then]
     # NOT-READ CASE: getEvents must dial NOTHING, which is a change from what this line asserted.
     #
     # It used to expect ('getEvents', '/events?limit=200') — the UNFILTERED window — because the
@@ -549,7 +565,7 @@ for _ra, _gated, _more in (('composition-detail', ['found'], {}),
     # nothing without a UUID-shaped uid. The stage does not run, continueOnError leaves the card
     # on its honest empty state, and no unscoped dial happens. Hence [].
     _then_none = []
-    _responses = {'found': FOUND, 'getEvents': {'events': []},
+    _responses = {'found': FOUND, 'getEvents': {'events': []}, 'perf': {'data': []},
                   'resources': {MANAGED: {}, MANAGED.replace('team-a', 'team-b'): {}}}
     GATES[_ra] = {'gated': _gated, 'free': dict({'crds': {'items': [CD_OTHER, CD]}}, **_more),
                   'check': found_subject,

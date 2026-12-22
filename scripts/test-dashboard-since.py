@@ -132,14 +132,23 @@ def main():
     check('?projects=krateo-system counts the platform namespace alone', new_cleared(NS), (2, 0))
     check('?projects=team-c (none of its own) counts 0, not the platform\'s', new_cleared('team-c'), (0, 0))
     check('?projects: a record type the caller cannot read stays null, selection or not', run(prop=PROP, projects='team-a')['since']['incidents'], None)
-    g = stages['gateIncidents']
+    g = stages.get('gateIncidents', {})
     check('incidents are read across every namespace the caller may read, narrowed to their grants, behind the Incidents page gate',
-          (stages['incidents']['path'], stages['incidents']['userAccessFilter']['verb'], stages['incidents']['dependsOn']['name'], g['verb'], g['continueOnError']),
+          (stages['incidents']['path'], (stages['incidents'].get('userAccessFilter') or {}).get('verb'), stages['incidents']['dependsOn']['name'], g.get('verb'), g.get('continueOnError')),
           ('/apis/observability.krateo.io/v1alpha1/incidents', 'list', 'gateIncidents', 'GET', True))
-    it = stages['incidents']['dependsOn']['iterator']
+    it = stages['incidents']['dependsOn']['iterator']  # on a chart with no gate this is the old iterator: the cases below then fail one by one
     check('the incidents stage runs only for a named caller whose Incidents page it is',
           (jq(it, {'username': USER, 'gateIncidents': [True]}), jq(it, {'username': USER, 'gateIncidents': []}), jq(it, {'username': '', 'gateIncidents': [True]}), jq(it, {'username': USER})),
           ([True], [], [], []))
+    gr = stages.get('gateReviews', {})
+    check('proposals are listed behind the Platform review page gate: the gate reads the page, the list iterates over it',
+          (stages['proposals']['dependsOn']['name'], gr.get('verb'), gr.get('continueOnError'), gr.get('path') == next(x for x in named(docs, 'RESTAction', 'dashboard-inbox')['spec']['api'] if x['name'] == 'gateReviews')['path']),
+          ('gateReviews', 'GET', True, True))
+    pit = stages['proposals']['dependsOn']['iterator']
+    check('the proposals stage runs only for a named caller whose Reviews page it is: without the page no request to review.krateo.io at all',
+          (jq(pit, {'username': USER, 'gateReviews': [True]}), jq(pit, {'username': USER, 'gateReviews': []}), jq(pit, {'username': '', 'gateReviews': [True]}), jq(pit, {'username': USER})),
+          ([True], [], [], []))
+    check('the gate is [true] when the page is the caller\'s, [] when not or unreadable', (jq(gr['filter'], {'gateReviews': {'metadata': {'name': 'page-reviews'}}}), jq(gr['filter'], {}), jq(gr['filter'], {'gateReviews': {}})), ([True], [], []))
     check('a first login (empty previousLogin): no summary', (run(prev='', inc=INC, prop=PROP)['since'], run(prev='', inc=INC)['state']), (None, 'ready'))
     check('a previousLogin that is not a time: none', run(prev='soon', inc=INC, prop=PROP)['since'], None)
     check('no ConfigMap (404) or no error at all: absent, no summary', [(run(cm=False, err={'code': 404})['state'], run(cm=False)['state'])], [('absent', 'absent')])

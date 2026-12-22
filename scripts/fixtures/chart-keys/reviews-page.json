@@ -1,5 +1,14 @@
 {
+  "dataKeys": [
+    "Paragraph/reviews-more text"
+  ],
   "emitted": {
+    "Form/review-open-pr-form actions.rest[0].confirmation": [
+      "app.reviews.open-pr.confirm-message",
+      "app.reviews.open-pr.confirm-title",
+      "app.reviews.open-pr.confirm-unverified",
+      "app.reviews.open-pr.label"
+    ],
     "Listy/reviews-today-toggle dataSource": [
       "app.reviews.filters.new-today"
     ],
@@ -13,6 +22,7 @@
       "app.reviews.filters.chip-kind",
       "app.reviews.filters.chip-repo",
       "app.reviews.filters.chip-today",
+      "app.reviews.more.sentence",
       "app.reviews.proposal-kind.alert",
       "app.reviews.proposal-kind.documentation",
       "app.reviews.proposal-kind.policy",
@@ -191,7 +201,8 @@
     },
     "Button/review-proposal-record": {
       "actions.rest[0].successMessage": "app.reviews.record.success",
-      "label": "app.reviews.record.label"
+      "label": "app.reviews.record.label",
+      "tooltip": "app.reviews.record.tooltip"
     },
     "Button/review-proposal-reject": {
       "actions.openDrawer[0].title": "app.reviews.reject.drawer-title",
@@ -349,6 +360,9 @@
     },
     "Paragraph/review-run-sources-empty": {
       "text": "app.reviews.run-sources.empty"
+    },
+    "Paragraph/reviews-more": {
+      "text": []
     },
     "Paragraph/reviews-range-label": {
       "text": "app.reviews.range.label"

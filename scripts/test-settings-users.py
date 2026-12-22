@@ -183,6 +183,8 @@ def check_admins_group_asks_a_second_confirmation():
     conf = acts['submit-admin'].get('confirmation') or {}
     expect(f, 'the admin one is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     expect(f, 'it states the consequence', 'cluster-admin' in conf.get('message', ''), True)
+    expect(f, 'it asks for the new account\'s username typed, filled from the form at submit', conf.get('typeToConfirm'), {'value': '${username}'})
+    expect(f, 'the ordinary create does not', 'typeToConfirm' in (acts['submit'].get('confirmation') or {}), False)
     expect(f, 'both write the same things', acts['submit']['ops'], acts['submit-admin']['ops'])
     expect(f, 'and both refs exist', sorted(o['resourceRefId'] for o in acts['submit-admin']['ops']), ['create-secret', 'create-user'])
     return f
@@ -198,6 +200,7 @@ def check_user_row_actions():
     acts = {a['actionId']: a for a in wd['rowActions']}
     expect(f, 'row actions', list(acts), ['manage-access', 'change-group', 'reset-password', 'disable-user', 'enable-user', 'delete-user'])
     expect(f, 'Manage access is always offered', acts['manage-access'].get('visibleWhenKey'), None)
+    expect(f, 'Manage access is the one visible link beside the menu (inline), the others stay in it', [n for n, a in acts.items() if a.get('inline')], ['manage-access'])
     expect(f, 'account-changing actions gated on', [acts[a].get('visibleWhenKey') for a in ('change-group', 'reset-password', 'delete-user', 'disable-user', 'enable-user')], ['hasAccount'] * 3 + ['canDisable', 'isDisabled'])
     nav = {a['id']: a['path'] for a in wd['actions']['navigate']}
     expect(f, 'navigate paths', nav, {'manage-access': '/settings/access/${user}', 'change-group': '/settings/users/${user}/group',
@@ -418,6 +421,30 @@ def grant_responses(role):
                'roleRef': {'kind': 'Role', 'name': role['name']}, 'subjects': [{'kind': 'User', 'name': 'x'}]}
     raw_role = {'metadata': {'name': role['name'], 'namespace': 'team-a'}, 'rules': role['rules']}
     return {'bindings': {'items': [binding]}, 'roles': {'items': [raw_role]}}
+
+
+def check_revoke_names_who_where_and_what():
+    """Revoking a grant is confirmed in words that name the person, the namespace and what they lose (the grant's own rules),
+    read from the live grant, so the sentence cannot say something other than what is deleted."""
+    f = []
+    role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list']}]}
+    out = tbi.resolve(CHART, 'access-grants', grant_responses(role), {'username': 'x', 'ns': 'team-a'})
+    conf = widget_doc('Button', 'access-revoke', out, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
+    expect(f, 'the dialog is keyed, title, message and the OK label',
+           (conf.get('titleKey'), conf.get('messageKey'), conf.get('okLabelKey')),
+           ('app.settings.access-revoke.confirm-title', 'app.settings.access-revoke.confirm-message', 'app.settings.access-revoke.confirm-ok'))
+    expect(f, 'the title names the person and the namespace', conf.get('titleParams'), {'user': 'x', 'namespace': 'team-a'})
+    expect(f, 'the message names them and what the grant allowed', conf.get('messageParams'),
+           {'user': 'x', 'namespace': 'team-a', 'permissions': 'get/list on * (composition.krateo.io)'})
+    expect(f, 'the English beside the keys says the same', (conf.get('title'), conf.get('okLabel')), ('Revoke x’s access in team-a?', 'Revoke access'))
+    expect(f, 'it says the GRANT is removed, and that a group or another grant may still give the right',
+           conf.get('message'), 'This removes the grant that lets x do this in team-a: get/list on * (composition.krateo.io). They keep what they have through a group or another grant.')
+    for label, rules in (('no rules', []), ('empty verbs and resources', [{'apiGroups': [], 'resources': [], 'verbs': []}])):
+        out0 = tbi.resolve(CHART, 'access-grants', grant_responses({'name': role['name'], 'namespace': 'team-a', 'rules': rules}), {'username': 'x', 'ns': 'team-a'})
+        c0 = widget_doc('Button', 'access-revoke', out0, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
+        expect(f, f'{label}: no list, no ": ." and the other key', (c0.get('message'), c0.get('messageKey'), c0.get('messageParams')),
+               ('This removes x’s grant in team-a. What it allows couldn’t be read.', 'app.settings.access-revoke.confirm-message-unread', {'user': 'x', 'namespace': 'team-a'}))
+    return f
 
 
 def check_access_page_is_navigable():
@@ -654,7 +681,7 @@ CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
           check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_result_page_after_add_user,
           check_last_signin,
-          check_unread_lists_are_said, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
+          check_unread_lists_are_said, check_revoke_names_who_where_and_what, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 
 
 def main():

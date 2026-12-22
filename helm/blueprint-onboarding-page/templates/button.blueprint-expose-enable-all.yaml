@@ -12,8 +12,8 @@ spec:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Enable for all tenants
-    labelKey: app.blueprint-onboarding.expose.enable-all
+    label: {{ include "portal.tenancyText" (list $ "Enable for all tenants" "Enable for all organizations") | quote }}
+    labelKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enable-all") }}
     type: default
     clickActionId: enable-all
     actions:
@@ -21,25 +21,30 @@ spec:
       - id: enable-all
         type: rest
         resourceRefId: rollout-cm
-        successMessage: Offered to all tenants.
-        successMessageKey: app.blueprint-onboarding.expose.enabled-all
+        successMessage: {{ include "portal.tenancyText" (list $ "Offered to all tenants." "Offered to all organizations.") | quote }}
+        successMessageKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enabled-all") }}
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         headers:
         - 'Content-Type: application/merge-patch+json'
         payload:
           data: {}
         confirmation:
-          title: Offer this blueprint to all tenants?
-          message: Every tenant namespace, today's and any created later, will see this blueprint in its Marketplace.
-          okLabel: Enable for all tenants
-          okLabelKey: app.blueprint-onboarding.expose.enable-all
+          {{/* The generic sentences are the fallback of the keyed ones below (the catalog's, with the blueprint's name, version and the count). */}}
+          title: {{ include "portal.tenancyText" (list $ "Offer this blueprint to all tenants?" "Offer this blueprint to all organizations?") | quote }}
+          titleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enable-all-confirm-title-named") }}
+          message: {{ include "portal.tenancyText" (list $ "Every tenant namespace, today's and any created later, will see this blueprint in its Marketplace." "Every organization, today's and any created later, will see this blueprint in its Marketplace.") | quote }}
+          messageKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enable-all-confirm-message-named") }}
+          okLabel: {{ include "portal.tenancyText" (list $ "Enable for all tenants" "Enable for all organizations") | quote }}
+          okLabelKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enable-all") }}
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
     expression: '${ { data: { (.name + ".stage"): "all" } } }'
-  - forPath: actions.rest[0].confirmation.title
-    expression: '${ "Offer " + .name + " to all " + (.total | tostring) + (if .total == 1 then " tenant?" else " tenants?" end) }'
-  - forPath: actions.rest[0].confirmation.message
-    expression: '${ "Every tenant namespace, today''s and any created later, will see " + .name + " " + .version + " in its Marketplace. Last test: " + .lastTest.label + ". Withdrawing it is not supported yet." }'
+  # The sentences are catalog messages (titleKey, messageKey above), so the values they name travel as params, and the person reads them in
+  # their language and in the installation's word for its customers (tenancy.word).
+  - forPath: actions.rest[0].confirmation.titleParams
+    expression: '${ { name: .name, count: (.total // 0) } }'
+  - forPath: actions.rest[0].confirmation.messageParams
+    expression: '${ { name: .name, version: .version, test: (.lastTest.label // "") } }'
   resourcesRefs:
     items: []
   {{- include "blueprint.rolloutRef" $ | nindent 2 }}

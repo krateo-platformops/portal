@@ -172,13 +172,24 @@ spec:
     {{/* THE COMPOSITIONS THE CALLER MAY SEE, the same two steps as the list and the inbox (one cached read for all of them): the
          default four-step guide (P3, portal.guideSteps) is made of what they say. */}}
     {{- include "dashboard.compositionStages" . | nindent 4 }}
+    {{/* The platform's Namespaces when `tenancy.tenantsBy` is label (no steps otherwise): the guide is about the person's own compositions, not the platform's. */}}
+    {{- include "tenancy.platformStage" . | nindent 4 }}
   filter: |
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.reasonActionsDefs" . | nindent 4 }}
     {{- include "portal.installRecoveryDefs" . | nindent 4 }}
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "dashboard.reasonKeyDefs" . | nindent 4 }}
+    {{/* THE VALUES THE SCHEMA REFUSED, field by field, from the controller's own message. helm lists them as "- <path>: <message>" lines under "values don't meet the
+         specifications of the schema(s) in the following chart(s):" (core-provider's chart-inspector passes that text through unchanged). Each is kept as the controller
+         worded it: the path as its own field (blank for "(root)", which names no field of the person's) and the message verbatim; nothing is reworded or guessed. Any
+         other failure text gives none. */}}
+    def schemaFields($t): ($t // "" | tostring) as $x
+      | if ($x | test("values don.t meet the specifications of the schema")) then
+          [ $x | split("\n")[] | select(startswith("- ")) | ltrimstr("- ") | capture("^(?<f>[^:]+): (?<m>.*)$")? | { field: (if .f == "(root)" then "" else .f end), message: .m } ]
+        else [] end;
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{- include "portal.guideStepsDefs" . | nindent 4 }}
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
@@ -257,10 +268,18 @@ spec:
         | . + { rf: (if .state == "attention" or .state == "progress" then (.rf | if . == null then null else ((.reason // "") as $r | { reason: $r, message: (.message // ""), converging: ($r | isConvergingFalse) }) end) else null end) }
         | if .rf == null then del(.rf) else . end)) as $out
     | ([ $rows[] | select(.kind == "signin" or .kind == "parent" or .kind == "access") ]) as $chk
+    {{/* The definitions stage (`crds`) now names each served kind with its version and plural resource: a composition's plural is the entry for ITS kind and version (exact within the composition group), empty when none matches, so nothing ever builds a resource name from a guess. */}}
+    | ((.crds // []) | if type == "array" then . else [] end) as $served
+    {{/* Only the person's own compositions: one in a platform Namespace (tenancy.platformNamespaces) is not their first, their newest, or their Ready one, and is not counted in `owned`
+         (the same rule as dashboard-layout's `owned`; Health keeps counting all of them). */}}
     | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
+         | select(isPlatformNs(.ns) | not)
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
-         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
-             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end) } ]
+         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
+             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end), fields: (([ schemaFields($f.message), schemaFields($f.lastError) ] | add) | unique) } end),
+             version: ((.av // "") | split("/") | .[1] // "" | ltrimstr("v") | gsub("-"; ".")),
+             {{/* HOW LONG IT TOOK: from the composition's creation to the first time core-provider saw it Ready (status.firstReadyTime), in seconds; null when either is missing or unreadable, so the guide never says a time it was not given. */}}
+             took: (try (if ((.st.firstReadyTime // "") != "") and ((.ts // "") != "") then ((.st.firstReadyTime | fromdateiso8601) - (.ts | fromdateiso8601)) else null end) catch null) } ]
        | sort_by(.ts) | reverse) as $rolls
     {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
     | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus

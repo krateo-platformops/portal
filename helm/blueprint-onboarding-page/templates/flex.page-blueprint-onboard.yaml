@@ -10,6 +10,7 @@ metadata:
   annotations:
     "krateo.io/nav-order": "917"
     "krateo.io/nav-path": "/blueprints/onboard"
+    "krateo.io/scope-ignored": "true"
     "krateo.io/filter-keys": "name,run,step,url,version"
     "krateo.io/verbose": "true"
 spec:

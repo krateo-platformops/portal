@@ -95,8 +95,8 @@ spec:
         {{/* /agents, so that is the user's origin. */}}
         navigateTo: /agents
       draft:
-        label: Save draft
-        labelKey: app.agents.create.save-draft
+        label: Save draft in this browser
+        labelKey: app.agents.create.save-draft-local
         icon: fa-floppy-disk
     actions:
       rest:

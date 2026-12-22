@@ -80,6 +80,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "tenancy.platformStage" . | nindent 4 }}
     {{- range $key := list "incidents" "alerts" "agents" "reviews" "compositions" "clusters" }}
     - name: gate{{ title $key }}
       {{- if eq $key "clusters" }}
@@ -131,7 +132,7 @@ spec:
         group: observability.krateo.io
         resource: alerts
         namespaceFrom: .metadata.namespace
-      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), displayName: (.spec.displayName // ""), description: (.spec.description // ""), state: (.status.state // "")}]'
+      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), displayName: (.spec.displayName // ""), description: (.spec.description // ""), state: (.status.state // ""), evaluated: ((.status.hyperdxAlertId // "") != ""), paused: (((.metadata.annotations // {})["krateo.io/paused"] // "") == "true")}]'
       continueOnError: true
       errorKey: alertsError
     {{/* Platform review: the phase the Reviews page reads (rv_phase in reviews-page/_review.tpl): a
@@ -308,11 +309,13 @@ spec:
     # gojq ModuleLoader): `quantity` reads a Kubernetes quantity ("1500m", "8Gi", "1e3") into base
     # units, null when it does not parse. A module directive comes before every def.
     include "quantity";
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.agentsGateway" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
+    {{- include "portal.alertWords" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "dashboard.needsDefs" . | nindent 4 }}
     {{- include "dashboard.readDefs" . | nindent 4 }}
@@ -336,7 +339,7 @@ spec:
     | ((.state // "") | tostring) as $stateSel
     | (((.view // "") | tostring) == "table") as $tableView
     | ($projects | split(",") | map(select(. != ""))) as $projSel
-    | def inScope: ($projSel | length) == 0 or (.ns as $n | any($projSel[]; . == $n));
+    | def inScope: ($projSel | length) == 0 or inProjects($projSel; .ns);
     # ── incidents ──────────────────────────────────────────────────────────────────────────────
     # With ?projects= the inbox counts the incidents and the alerts of those namespaces only, as it counts their
     # compositions: the figure, the cards, the chips and "By source" all come from these rows (inScope, above).
@@ -350,10 +353,12 @@ spec:
         oldestOpenedAt: ([ $openInc[] | .at | select(. != "") ] | min // "") } as $inc
     # ── alerts ─────────────────────────────────────────────────────────────────────────────────
     | ((.alerts // []) | map(select(type == "object") | select(inScope))) as $alertRows
-    | ([ $alertRows[] | select(.state == "ALERT") ]) as $firingRows
+    # An alert counts as firing, or OK, in the words the Alerts page says it in (portal.alertWords): one with no HyperDX alert behind it is "Not evaluated" and one that is paused is "Paused", whatever .status.state last said.
+    | ([ $alertRows[] | . + { key: (alertWords((if .state == "" then null else .state end); .evaluated; .paused).key) } ]) as $alertWordRows
+    | ([ $alertWordRows[] | select(.key == "alert") ]) as $firingRows
     | { total: ($alertRows | length),
         firing: ($firingRows | length),
-        ok: ([ $alertRows[] | select(.state == "OK") ] | length),
+        ok: ([ $alertWordRows[] | select(.key == "ok") ] | length),
         firingNames: [ $firingRows[] | (if .displayName != "" then .displayName else .name end) ],
         firingWhat: (if ($firingRows | length) == 1 then ($firingRows[0].description // "") else "" end) } as $alt
     # ── agents and the gateway ─────────────────────────────────────────────────────────────────
@@ -421,27 +426,30 @@ spec:
         problems: [ ($notReady + $drift)[] | {name, namespace: .ns, kind, class, reason: readyReason} ],
         blueprints: (if errText(.definitionsError) != "" then null else ($defs | length) end),
         blueprintsReady: (if errText(.definitionsError) != "" then null else ([ $defs[] | select(.ready == "True") ] | length) end) } as $cmp
-    # ── health of compositions (approved mockup C6, option A: the Ready verdict) ───────────────
-    # Four health states from the class above, paused shown apart and never a health state. Each
-    # opens the compositions list filtered to the same states (every scope: the counts include the
-    # platform's). Colour marks an exception only: Warning and Critical are coloured and stand out
-    # above 0; OK and Unknown (nothing to judge it by, not a fault) are neutral.
+    # ── health of compositions (the canvas's legend: Ready, Not ready, Drifting, Paused) ────────
+    # One tile per state the data counts: the four of the canvas always, and Creating, Degraded and
+    # Unknown only while some composition is in them (an exception shows only when it exists), so the
+    # tiles add up to "in all". Each opens the compositions list filtered to its state (every scope:
+    # the counts include the platform's). Colour marks an exception only: Not ready is red, Drifting
+    # and Degraded are orange, above 0; the rest are neutral.
     | (if $projects != "" then "projects=" + ($projects | @uri) + "&" else "" end) as $hc
-    | ([ { key: "ok", title: "OK", titleKey: "app.dashboard.health.title-ok", icon: "fa-circle-check", classes: ["healthy"], statuses: "healthy", detail: "Ready", detailKey: "app.dashboard.health.detail-ok", alarm: "" },
-         { key: "warning", title: "Warning", titleKey: "app.dashboard.health.title-warning", icon: "fa-triangle-exclamation", classes: ["pending", "drift", "degraded"],
-           statuses: "pending,drift,degraded", detail: "changing, drifting or with unhealthy workloads", detailKey: "app.dashboard.health.detail-warning", alarm: "orange" },
-         { key: "critical", title: "Critical", titleKey: "app.dashboard.health.title-critical", icon: "fa-circle-xmark", classes: ["failed"], statuses: "failed", detail: "failed", detailKey: "app.dashboard.health.detail-critical", alarm: "red" },
-         { key: "unknown", title: "Unknown", titleKey: "app.dashboard.health.title-unknown", icon: "fa-circle-question", classes: ["unknown"],
-           statuses: "unknown", detail: "can’t be assessed", detailKey: "app.dashboard.health.detail-unknown", alarm: "" } ]
+    | ([ { key: "ready", title: "Ready", titleKey: "app.compositions.rollout.ready", icon: "fa-circle-check", classes: ["healthy"], statuses: "healthy", alarm: "", always: true },
+         { key: "not-ready", title: "Not ready", titleKey: "app.compositions.rollout.not-ready", icon: "fa-circle-xmark", classes: ["failed"], statuses: "failed", alarm: "red", always: true },
+         { key: "drifting", title: "Drifting", titleKey: "app.dashboard.health.title-drifting", icon: "fa-triangle-exclamation", classes: ["drift"], statuses: "drift", alarm: "orange", always: true },
+         { key: "paused", title: "Paused", titleKey: "app.compositions.rollout.paused", icon: "fa-circle-pause", classes: ["paused"], statuses: "paused", alarm: "", always: true },
+         { key: "creating", title: "Creating", titleKey: "app.compositions.pill.creating", icon: "fa-spinner", classes: ["pending"], statuses: "pending", alarm: "", always: false },
+         { key: "degraded", title: "Degraded", titleKey: "app.compositions.pill.degraded", icon: "fa-triangle-exclamation", classes: ["degraded"], statuses: "degraded", alarm: "orange", always: false },
+         { key: "unknown", title: "Unknown", titleKey: "app.compositions.pill.unknown", icon: "fa-circle-question", classes: ["unknown"], statuses: "unknown", alarm: "", always: false } ]
        | map(. as $h | ([ $comps[] | select(.class | IN($h.classes[])) ] | length) as $v
-             | { key, title, titleKey, icon, detail, detailKey, value: ($v | tostring),
+             | { key, title, titleKey, icon, always: .always, value: ($v | tostring),
                  color: (if $v > 0 and .alarm != "" then .alarm else "" end), highlight: ($v > 0 and .alarm != ""),
-                 route: ("/compositions?" + $hc + "scope=all&status=" + .statuses) })) as $healthTiles
+                 route: ("/compositions?" + $hc + "scope=all&status=" + .statuses) })
+       | map(select(.always or (.value != "0")) | del(.always))) as $healthTiles
     | ($comps | map(select(.class == "paused")) | length) as $pausedN
     | { tiles: $healthTiles, paused: $pausedN, total: ($comps | length),
-        summary: ((if $pausedN > 0 then ($pausedN | tostring) + " paused · " else "" end) + ($comps | length | tostring) + " in all"),
+        summary: (($comps | length | tostring) + " in all"),
         summaryKey: "app.dashboard.health.summary",
-        summaryParams: { hasPaused: (if $pausedN > 0 then "yes" else "no" end), paused: $pausedN, total: ($comps | length) } } as $health
+        summaryParams: { hasPaused: "no", paused: $pausedN, total: ($comps | length) } } as $health
     # ── capacity in use (approved mockup C6, "One tenant chosen") ──────────────────────────────
     # Only with exactly one namespace in scope, the same test the quotas stage's iterator makes, so
     # the card is never drawn over a read that was not made. Per resource, across the namespace's
@@ -620,7 +628,7 @@ spec:
        else
          "Brief me on what needs me on my platform"
          + (if ($picked | length) > 0 then " (only " + ([ $view[] | .label ] | join(", ")) + ")" else "" end)
-         + (if ($projSel | length) > 0 then " in namespace" + (if ($projSel | length) > 1 then "s " else " " end) + ($projSel | join(", ")) else "" end)
+         + (if ($projSel | length) > 0 then " in " + projectsView($projSel) else "" end)
          + ": " + ([ $ordered[] | say(.) ] | join("; ")) + "."
          + " Tell me what to look at first and why, grounded in the evidence on those pages."
        end) as $prompt

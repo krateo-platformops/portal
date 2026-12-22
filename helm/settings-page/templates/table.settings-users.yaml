@@ -48,6 +48,7 @@ spec:
         label: Manage access
         labelKey: app.settings.users.manage
         icon: fa-user-shield
+        inline: true
       - actionId: change-group
         label: Change group
         labelKey: app.settings.users.change-group
@@ -117,10 +118,14 @@ spec:
       titleKey: app.settings.users-columns.user
       minWidth: 110
       wrap: true
+    {{/* dimEmpty (frontend 1.8.216): a person with no group ("—", an SSO identity) and a Last sign-in that could not be read
+         (empty: not an admin, or the audit pipeline is off) are drawn in the muted ink, and the column's header too when no
+         row has a value, so a column of nothing recedes instead of being removed. "No sign-in recorded" is a value. */}}
     - valueKey: groups
       title: Groups
       titleKey: app.settings.users-columns.groups
       sizeToContent: true
+      dimEmpty: true
     - valueKey: signin
       title: Sign-in
       titleKey: app.settings.users-columns.signin
@@ -129,6 +134,7 @@ spec:
       title: Last sign-in
       titleKey: app.settings.users-columns.last-signin
       sizeToContent: true
+      dimEmpty: true
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants

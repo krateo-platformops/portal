@@ -11,9 +11,10 @@ WHAT IT GUARDS.
   - WHAT A TENANT IS. A Namespace labelled krateo.io/tenant, named by its krateo.io/tenant-user label (the
     namespace's own name where that is missing); Namespaces with one name are ONE tenant; unlabelled
     Namespaces are not tenants.
-  - THE COUNTS are the Health card's states (OK, Warning, Critical, Unknown) from the same composition state,
-    paused apart; the tile definitions in dashboard-inbox and the buckets here are held to the same mapping.
-  - ORDER AND CAP. Critical (most first), then Warning, then name; ten rows, then a link "and N more tenants" to the dashboard scoped to those tenants.
+  - THE COUNTS are the Health card's states (Ready, Not ready, Drifting, Paused, and Creating, Degraded, Unknown
+    while a tenant has some), one count each, from the same composition state; the tile definitions in dashboard-inbox
+    and the counts here are held to the same mapping.
+  - ORDER AND CAP. Not ready (most first), then Drifting, then Degraded, then name; ten rows, then a link "and N more tenants" to the dashboard scoped to those tenants.
   - QUOTA is the tightest ResourceQuota per resource in each Namespace of the tenant, SUMMED; it is flagged
     (orange) when ANY ONE Namespace has passed 90% of its limit (exactly 90% is not past it); no quota is
     said, a failed read is said on the cell and the rows stay.
@@ -81,10 +82,11 @@ MUTATIONS = [
     ('anything but false is admin', '_admin-access.tpl',
      'def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);', 'def isAdmin: ((((.admin // [])[0] // {}).allowed // true) == true);', ['not an admin']),
     ('section drawn for everyone', 'card.dashboard-tenants.yaml',
-     'if (.show // false) == true then [ { resourceRefId: "dashboard-tenants-card" } ]', 'if true then [ { resourceRefId: "dashboard-tenants-card" } ]', ['not an admin']),
-    ('paused counted as Warning', 'restaction.dashboard-tenants.yaml', 'paused: "paused"}[.]', 'paused: "warning"}[.]', ['counts', 'same states as the Health card', 'click']),
-    ('Unknown counted as OK', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown", paused: "paused"', 'unknown: "ok", paused: "paused"', ['counts', 'same states as the Health card', 'click']),
-    ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.critical, -.warning, .name)', 'sort_by(.name)', ['sort']),
+     "expression: '${ (.show // false) != true }'", "expression: '${ false }'", ['not an admin']),
+    ('paused counted as Drifting', 'restaction.dashboard-tenants.yaml', 'paused: "paused", pending:', 'paused: "drifting", pending:', ['counts', 'same states as the Health card']),
+    ('Unknown counted as Ready', 'restaction.dashboard-tenants.yaml', 'unknown: "unknown"}[.]', 'unknown: "ready"}[.]', ['counts', 'same states as the Health card', 'click']),
+    ('Creating counted as Ready', 'restaction.dashboard-tenants.yaml', 'pending: "creating"', 'pending: "ready"', ['counts', 'same states as the Health card', 'click']),
+    ('sorted by name only', 'restaction.dashboard-tenants.yaml', 'sort_by(-.notReady, -.drifting, -.degraded, .name)', 'sort_by(.name)', ['sort']),
     ('no cap', 'restaction.dashboard-tenants.yaml', 'def cap: 10;', 'def cap: 1000;', ['cap']),
     ('quota is the largest, not the sum', 'restaction.dashboard-tenants.yaml', '([ $per[].hard ] | add) as $hard', '([ $per[].hard ] | max) as $hard', ['quota sum', 'quota flag']),
     ('flag on the sum, not any one namespace', 'restaction.dashboard-tenants.yaml',
@@ -93,24 +95,28 @@ MUTATIONS = [
     ('an unreadable tenant list reads as none', 'restaction.dashboard-tenants.yaml',
      'if $nsErr != "" or $cErr != "" or $nsList == null then', 'if false then', ['unreadable']),
     ('tenant-user label ignored', 'restaction.dashboard-tenants.yaml',
-     'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected']),
+     'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected', 'tenant label']),
     ('unlabelled namespaces are tenants', 'restaction.dashboard-tenants.yaml',
-     'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', '', ['tenant naming', 'empty', 'admin sees the card']),
+     'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | ', '', ['tenant naming', 'empty', 'admin sees the card', 'tenant label']),
+    ('the tenant label is ignored (always krateo.io/tenant)', 'restaction.dashboard-tenants.yaml',
+     'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | ', 'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', ['tenant label']),
     ('the section is under the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
-     '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
-     '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
+     '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
+     '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
+    ('no visible link on a row', 'card.dashboard-tenants.yaml', '      inline: true\n', '', ['click']),
     ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: 110 }', '. + { }', ['click']),
     ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
     ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag', 'click']),
     ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
     ('the quota widths removed', 'card.dashboard-tenants.yaml', '"app.dashboard.tenants.column-cpu", width: 176 }', '"app.dashboard.tenants.column-cpu" }', ['click']),
     ('the namespace is no chip', 'card.dashboard-tenants.yaml', 'secondaryVariant: "chip" }', 'secondaryVariant: "line" }', ['tenant naming']),
-    ('warnings are plain numbers', 'card.dashboard-tenants.yaml', 'pill("warning"; .warning; "orange")', 'num("warning"; .warning; "orange")', ['counts']),
-    ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected']),
+    ('drifting is a plain number', 'card.dashboard-tenants.yaml', 'pill("drifting"; .drifting; "orange")', 'num("drifting"; .drifting; "orange")', ['counts']),
+    ('Creating, Degraded and Unknown are always drawn', 'card.dashboard-tenants.yaml', '.valueKey == "paused" or some(.valueKey)', 'true', ['click']),
+    ('a row is never selected', 'restaction.dashboard-tenants.yaml', 'selected: (($picked | length) > 0 and $picked == ($nss | sort)),', 'selected: false,', ['selected', 'tenant label']),
     ('a part of a tenant selects it', 'restaction.dashboard-tenants.yaml', '$picked == ($nss | sort)),', '($picked | length) > 0 and all($picked[]; . as $p | $nss | index($p) != null)),', ['selected']),
     ('the link goes to the first ten, not the rest', 'restaction.dashboard-tenants.yaml', '$all[cap:][].namespaces[]', '$all[0:cap][].namespaces[]', ['cap']),
     ('the bar fills past 100', 'restaction.dashboard-tenants.yaml', '[ ($used / $hard * 100 | round), 100 ] | min', '$used / $hard * 100 | round', ['quota flag']),
-    ('route is not the picker scoping', 'restaction.dashboard-tenants.yaml', 'route: ("/dashboard?projects=" + ($nss', 'route: ("/dashboard?namespace=" + ($nss', ['click']),
+    ('route is not the picker scoping', 'restaction.dashboard-tenants.yaml', 'route: ("/dashboard?projects=" + ($nss', 'route: ("/dashboard?namespace=" + ($nss', ['click', 'tenant label']),
 ]
 
 failures = []
@@ -128,7 +134,7 @@ def run(label, fn):
         failures.append(f'{label}: {type(exc).__name__}: {str(exc).strip()[:400]}')
 
 
-def render(chart):
+def render(chart, sets=()):
     with tempfile.TemporaryDirectory() as tmp:
         copy_dir = os.path.join(tmp, 'chart')
         subprocess.run(['cp', '-r', os.path.join(REPO, 'helm', chart), copy_dir], check=True)
@@ -148,7 +154,7 @@ def render(chart):
                 raise RuntimeError(f'mutation {name!r}: the text to break occurs {src.count(old)} times in {fname}, not once')
             with open(path, 'w', encoding='utf-8') as fh:
                 fh.write(src.replace(old, new))
-        proc = subprocess.run(['helm', 'template', 'd', copy_dir, '--namespace', NS], capture_output=True, text=True, check=False)
+        proc = subprocess.run(['helm', 'template', 'd', copy_dir, '--namespace', NS] + [a for kv in sets for a in ('--set', kv)], capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f'helm template {chart} failed:\n{proc.stderr.strip()}')
         return [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
@@ -207,8 +213,8 @@ STATE_CONDITIONS = {
     'forbidden': ([condition('Ready', 'Unknown', 'ChildrenForbidden')], None),  # failed (portal#719), so Critical
     'paused': ([condition('Ready', 'True', 'ReconcilePaused')], True),
 }
-BUCKET = {'healthy': 'ok', 'pending': 'warning', 'drift': 'warning', 'degraded': 'warning', 'failed': 'critical',
-          'forbidden': 'critical', 'unknown': 'unknown', 'paused': 'paused'}
+BUCKET = {'healthy': 'ready', 'pending': 'creating', 'drift': 'drifting', 'degraded': 'degraded', 'failed': 'notReady',
+          'forbidden': 'notReady', 'unknown': 'unknown', 'paused': 'paused'}
 
 
 def comp(name, ns, state):
@@ -247,9 +253,11 @@ STAGES = {}
 READS = []
 
 
-def load():
-    DASH[:] = render('dashboard-page')
+def load(sets=()):
+    DASH[:] = render('dashboard-page', sets)
+    RA.clear()
     RA.update(named(DASH, 'RESTAction', 'dashboard-tenants')['spec'])
+    STAGES.clear()
     STAGES.update({s['name']: s for s in RA['api']})
 
 
@@ -292,11 +300,13 @@ def cells(out):
 
 
 def body_ids(out):
-    return [i['resourceRefId'] for i in resolved('dashboard-tenants-body', 'Flex', out)['items']]
+    """What the card holds: the table and the rest are the card's own items (there is no body Flex)."""
+    return [i['resourceRefId'] for i in resolved('dashboard-tenants-card', 'Card', out)['items']]
 
 
 def placed_card(out):
-    return [i['resourceRefId'] for i in resolved('dashboard-tenants', 'Flex', out)['items']]
+    """The card, when it is drawn: the card says for itself (`hidden`) whether it is, from the answer it reads."""
+    return [] if resolved('dashboard-tenants-card', 'Card', out).get('hidden', False) else ['dashboard-tenants-card']
 
 
 GOOD_NS = [ns_obj('tenant-acme', 'true', 'acme'), ns_obj('tenant-globex', 'true', 'globex'), ns_obj('krateo-system')]
@@ -318,15 +328,15 @@ def _():
     root = named(DASH, 'Flex', 'page-dashboard')['spec']
     program = query(next(e for e in root['widgetDataTemplate'] if e['forPath'] == 'items')['expression'])
     ids = ('guide', 'stats', 'tenants', 'health', 'capacity', 'recent')
-    default = {'available': True, 'hidden': 0, 'pinned': [], 'sections': [{'id': i, 'visible': True} for i in ids]}
+    default = {'available': True, 'hidden': 0, 'isAdmin': True, 'pinned': [], 'sections': [{'id': i, 'visible': True} for i in ids]}
     for label, layout in (('a person\'s layout', default), ('personalization not enabled', {'available': False})):
         items = [i['resourceRefId'] for i in jq(program, layout)]
         at = items.index('dashboard-main') if 'dashboard-main' in items else -1
-        check(f'placement, {label}: Tenants is right under the main row (the list comes first), full width', items[at + 1:at + 2], ['dashboard-tenants'])
+        check(f'placement, {label}: Tenants is right under the main row (the list comes first), full width', items[at + 1:at + 2], ['dashboard-tenants-card'])
     hidden = copy.deepcopy(default)
     hidden['sections'][2]['visible'] = False
     check('placement: a section a person hid is not placed',
-          'dashboard-tenants' in [i['resourceRefId'] for i in jq(program, hidden)], False)
+          'dashboard-tenants-card' in [i['resourceRefId'] for i in jq(program, hidden)], False)
     # A layout saved before the section existed has no entry for it: the layout RESTAction shows it.
     layout = named(DASH, 'RESTAction', 'dashboard-layout')['spec']['filter']
     saved = {'username': 'u', 'layoutCm': {'metadata': {'name': 'x'}, 'data': {'layout.json': json.dumps({'version': 1, 'sections': [
@@ -341,14 +351,14 @@ def _():
     out = tenants(GOOD_NS, GOOD_COMPS)
     check('admin: reads the Namespaces and the quotas', READS, ['namespaces', 'quotas'])
     check('admin: shown, with rows', (out['admin'], out['show'], out['state']), (True, True, 'rows'))
-    check('admin: the section places its card', placed_card(out), ['dashboard-tenants-card'])
+    check('admin: the card is drawn', placed_card(out), ['dashboard-tenants-card'])
     card = resolved('dashboard-tenants-card', 'Card', out)
-    check('admin: the card is titled', (card['title'], [i['resourceRefId'] for i in card['items']]), ('Tenants', ['dashboard-tenants-body']))
+    check('admin: the card is titled', (card['title'], [i['resourceRefId'] for i in card['items']]), ('Tenants', ['dashboard-tenants-table']))
     check('admin: the summary is a catalog message and the count is its parameter (a keyed field is never computed, so the literal beside it is the fallback)',
           (card['extraKey'], card['extraParams'], card['extra']), ('app.dashboard.tenants.summary', {'count': 2}, 'Tenants'))
-    check('admin: the body is the table alone: the footnote is no paragraph under it', body_ids(out), ['dashboard-tenants-table'])
+    check('admin: the card holds the table alone: the footnote is no paragraph under it, and no Flex between the card and the table', (body_ids(out), [d['metadata']['name'] for d in DASH if d.get('kind') == 'Flex' and d['metadata']['name'].startswith('dashboard-tenants')]), (['dashboard-tenants-table'], []))
     check('admin: the footnote is the card\'s tooltip, a catalog message, with its English fallback beginning as it did',
-          (card['tooltipKey'], card['tooltip'].startswith('Sorted by Critical, then Warning.')), ('app.dashboard.tenants.footnote', True))
+          (card['tooltipKey'], card['tooltip'].startswith('Sorted by Not ready, then Drifting.')), ('app.dashboard.tenants.footnote-states', True))
     check('admin: no footnote Paragraph is left in the chart', [d['metadata']['name'] for d in DASH if d.get('kind') == 'Paragraph' and 'footnote' in d['metadata']['name']], [])
     empty = resolved('dashboard-tenants-card', 'Card', tenants([ns_obj('plain')], []))
     check('admin: with no tenants the summary says 0', empty['extraParams'], {'count': 0})
@@ -364,7 +374,7 @@ def _():
         text = json.dumps(out)
         check(f'{label}: no tenant name or count is in the answer', [w for w in ('acme', 'globex', 'tenant-') if w in text], [])
         check(f'{label}: the Namespaces and the quotas are not read', READS, [])
-        check(f'{label}: the section places nothing, so draws nothing', placed_card(out), [])
+        check(f'{label}: the card is hidden, so nothing is drawn', placed_card(out), [])
         check(f'{label}: the body has nothing to place', body_ids(out), [])
 
 
@@ -374,37 +384,45 @@ def _():
     every = [c for st in STATE_CONDITIONS for c in comps('tenant-acme', **{st: 2})] + comps('tenant-globex', healthy=1)
     out = tenants(ns, every)
     row = next(r for r in out['rows'] if r['name'] == 'acme')
-    check('counts: OK is healthy, Warning pending, drift and degraded, Critical failed (ChildrenForbidden included), Unknown unknown, paused apart',
-          (row['ok'], row['warning'], row['critical'], row['unknown'], row['paused']), (2, 6, 4, 2, 2))
-    check('counts: one tenant\'s compositions are not another\'s', [r['ok'] for r in out['rows'] if r['name'] == 'globex'], [1])
+    KEYS = ('ready', 'notReady', 'drifting', 'creating', 'degraded', 'unknown', 'paused')
+    check('counts: Ready is healthy, Not ready failed (ChildrenForbidden included), Drifting drift, Creating pending, Degraded degraded, Unknown unknown, Paused paused',
+          tuple(row[k] for k in KEYS), (2, 4, 2, 2, 2, 2, 2))
+    check('counts: every composition is in exactly one count, so a tenant\'s counts add up to its compositions', sum(row[k] for k in KEYS), 2 * len(STATE_CONDITIONS))
+    check('counts: one tenant\'s compositions are not another\'s', [r['ready'] for r in out['rows'] if r['name'] == 'globex'], [1])
     c = cells(out)
     acme = next(r for r in c if r['tenant']['stringValue'] == 'acme')
-    check('counts: Warning above 0 is an orange tag, Critical a red tag, Unknown, Paused and OK plain numbers',
-          [(k, acme[k]['kind'], acme[k]['stringValue'], acme[k].get('color')) for k in ('ok', 'warning', 'critical', 'unknown', 'paused')],
-          [('ok', 'jsonSchemaType', '2', None), ('warning', 'tag', '6', 'orange'), ('critical', 'tag', '4', 'red'), ('unknown', 'jsonSchemaType', '2', None), ('paused', 'jsonSchemaType', '2', None)])
+    check('counts: Not ready above 0 is a red tag, Drifting and Degraded orange tags, Ready, Creating, Unknown and Paused plain numbers',
+          [(k, acme[k]['kind'], acme[k]['stringValue'], acme[k].get('color')) for k in KEYS],
+          [('ready', 'jsonSchemaType', '2', None), ('notReady', 'tag', '4', 'red'), ('drifting', 'tag', '2', 'orange'), ('creating', 'jsonSchemaType', '2', None),
+           ('degraded', 'tag', '2', 'orange'), ('unknown', 'jsonSchemaType', '2', None), ('paused', 'jsonSchemaType', '2', None)])
     globex = next(r for r in c if r['tenant']['stringValue'] == 'globex')
-    check('counts: a zero is quiet (a plain faint 0), never a tag, red or orange', [(k, globex[k]['kind'], globex[k].get('color')) for k in ('warning', 'critical', 'unknown', 'paused')], [(k, 'jsonSchemaType', 'faint') for k in ('warning', 'critical', 'unknown', 'paused')])
+    zeros = KEYS[1:]
+    check('counts: a zero is quiet (a plain faint 0), never a tag, red or orange', [(k, globex[k]['kind'], globex[k].get('color')) for k in zeros], [(k, 'jsonSchemaType', 'faint') for k in zeros])
 
 
 @case('same states as the Health card')
 def _():
     inbox = named(DASH, 'RESTAction', 'dashboard-inbox')['spec']['filter']
-    tiles = re.findall(r'\{ key: "(\w+)", title: "\w+", titleKey: "[\w.-]+", icon: "[\w-]+", classes: \[([^\]]*)\]', inbox.replace('\n', ' '))
-    check('health: the inbox still defines four states', [t[0] for t in tiles], ['ok', 'warning', 'critical', 'unknown'])
+    # The Health card's tiles (restaction.dashboard-inbox): key -> the composition classes it counts. The table has one count per tile, under the same
+    # word, so the two cards never disagree.
+    flat = inbox.replace('\n', ' ')
+    tiles = re.findall(r'\{ key: "([\w-]+)", title: "\w+(?: \w+)?", titleKey: "[\w.-]+", icon: "[\w-]+", classes: \[([^\]]*)\]', flat)
+    check('health: the inbox defines the canvas legend and the three optional states', [t[0] for t in tiles], ['ready', 'not-ready', 'drifting', 'paused', 'creating', 'degraded', 'unknown'])
+    KEY_OF = {'not-ready': 'notReady'}
     theirs = {}
     for key, classes in tiles:
         for state in re.findall(r'"(\w+)"', classes):
-            theirs[state] = key
+            theirs[state] = KEY_OF.get(key, key)
     # One composition per state, in one tenant: the tenant's counts must be the Health card's tiles.
-    out = tenants([ns_obj('tenant-a', 'true', 'a')], [c for st in STATE_CONDITIONS if st not in ('paused', 'forbidden') for c in comps('tenant-a', **{st: 1})])  # ChildrenForbidden is failed: no state of its own on the card
+    out = tenants([ns_obj('tenant-a', 'true', 'a')], [c for st in STATE_CONDITIONS if st != 'forbidden' for c in comps('tenant-a', **{st: 1})])  # ChildrenForbidden is failed: no state of its own on the card
     row = out['rows'][0]
-    ours = {k: row[k] for k in ('ok', 'warning', 'critical', 'unknown')}
-    want = {k: sum(1 for st, b in theirs.items() if b == k) for k in ours}
-    check('health: the tenant\'s four counts are the Health card\'s tiles for the same compositions', ours, want)
-    check('health: every state the Health card knows is one of ours (no state falls out of a count)', sorted(theirs), sorted(s for s in STATE_CONDITIONS if s not in ('paused', 'forbidden')))
-    check('health: paused is in no tile of the Health card, and apart here', (row['paused'], 'paused' in theirs), (0, False))
+    keys = ('ready', 'notReady', 'drifting', 'creating', 'degraded', 'unknown', 'paused')
+    ours = {k: row[k] for k in keys}
+    want = {k: sum(1 for st, b in theirs.items() if b == k) for k in keys}
+    check('health: the tenant\'s counts are the Health card\'s tiles for the same compositions', ours, want)
+    check('health: every state the Health card knows is one of ours, none falls out of a count', sorted(theirs), sorted(s for s in STATE_CONDITIONS if s != 'forbidden'))
     out = tenants([ns_obj('tenant-a', 'true', 'a')], comps('tenant-a', paused=3))
-    check('health: three paused compositions are paused, and in no health count', [(out['rows'][0][k]) for k in ('paused', 'ok', 'warning', 'critical', 'unknown')], [3, 0, 0, 0, 0])
+    check('health: three paused compositions are paused, and in no other count', [(out['rows'][0][k]) for k in keys], [0, 0, 0, 0, 0, 0, 3])
 
 
 @case('tenant naming')
@@ -413,7 +431,7 @@ def _():
           ns_obj('plain-ns'), ns_obj('flag-false', '', 'ghost')]
     out = tenants(ns, comps('tenant-a1', healthy=2) + comps('tenant-a2', healthy=3, failed=1) + comps('tenant-bare', healthy=1) + comps('plain-ns', failed=9))
     check('naming: Namespaces with one tenant name are one tenant, summed; a Namespace with no name label is named by itself; unlabelled ones are not tenants',
-          [(r['name'], r['namespaces'], r['ok'], r['critical']) for r in out['rows']],
+          [(r['name'], r['namespaces'], r['ready'], r['notReady']) for r in out['rows']],
           [('acme', ['tenant-a1', 'tenant-a2'], 5, 1), ('tenant-bare', ['tenant-bare'], 1, 0)])
     first = cells(out)[0]
     check('naming: the tenant cell is the name with its first Namespace as a chip beside it, +N for the rest, the full list on hover',
@@ -425,12 +443,12 @@ def _():
 @case('sort')
 def _():
     ns = [ns_obj(f'tenant-{n}', 'true', n) for n in ('delta', 'alpha', 'bravo', 'charlie', 'echo')]
-    cs = (comps('tenant-delta', failed=1) + comps('tenant-alpha', failed=3) + comps('tenant-bravo', pending=2) + comps('tenant-charlie', pending=2)
+    cs = (comps('tenant-delta', failed=1) + comps('tenant-alpha', failed=3) + comps('tenant-bravo', drift=2) + comps('tenant-charlie', drift=2)
           + comps('tenant-echo', healthy=9))
     out = tenants(ns, cs)
-    check('sort: Critical (most first), then Warning (most first), then name', [r['name'] for r in out['rows']], ['alpha', 'delta', 'bravo', 'charlie', 'echo'])
-    cs = comps('tenant-delta', failed=1, pending=1) + comps('tenant-alpha', failed=1, pending=3)
-    check('sort: at equal Critical the one with more Warning is first', [r['name'] for r in tenants(ns[:2], cs)['rows']], ['alpha', 'delta'])
+    check('sort: Not ready (most first), then Drifting (most first), then name', [r['name'] for r in out['rows']], ['alpha', 'delta', 'bravo', 'charlie', 'echo'])
+    cs = comps('tenant-delta', failed=1, drift=1) + comps('tenant-alpha', failed=1, drift=3)
+    check('sort: at equal Not ready the one with more Drifting is first', [r['name'] for r in tenants(ns[:2], cs)['rows']], ['alpha', 'delta'])
 
 
 @case('cap')
@@ -533,6 +551,48 @@ def _():
           ('No tenants yet. No Namespace is labelled krateo.io/tenant. A Namespace joins this list when onboarding labels it.', 'secondary'))
 
 
+def ns_labelled(name, labels):
+    return {'metadata': {'name': name, 'labels': dict(labels)}}
+
+
+@case('tenant label')
+def _():
+    """`tenancy.label` is the label that marks a Namespace as a tenant's: a key alone, or key=value; unset it is krateo.io/tenant.
+    The same Namespaces and compositions, three settings (and the default), each must pick its own tenants, count their compositions,
+    mark the picked one, and name the label in the empty sentence."""
+    nss = [ns_labelled('t1', {'krateo.io/tenant': 'true', 'krateo.io/tenant-user': 'acme'}),
+           ns_labelled('e1', {'app.kubernetes.io/name': 'team-environment'}),
+           ns_labelled('e2', {'app.kubernetes.io/name': 'team-environment'}),
+           ns_labelled('o1', {'app.kubernetes.io/name': 'other'}),
+           ns_labelled('plain', {})]
+    cs = comps('t1', healthy=1) + comps('e1', healthy=2, failed=1) + comps('e2', healthy=1) + comps('o1', healthy=4)
+
+    def rows(sets, projects=None):
+        load(sets)
+        out = tenants(nss, cs, [], projects=projects)
+        return out, sorted((r['name'], r['ready'], r['notReady']) for r in out['rows'])
+    try:
+        check('label: unset, the krateo.io/tenant namespaces only, named by their tenant-user label', rows(())[1], [('acme', 1, 0)])
+        check('label: the same as set explicitly', rows(('tenancy.label=krateo.io/tenant',))[1], [('acme', 1, 0)])
+        out, got = rows(('tenancy.label=app.kubernetes.io/name=team-environment',))
+        check('label: key=value, only the namespaces whose label equals it, named by their own name, with their compositions', got, [('e1', 2, 1), ('e2', 1, 0)])
+        out, got = rows(('tenancy.label=app.kubernetes.io/name=team-environment',), projects='e1')
+        check('label: key=value, the picked tenant is marked selected', [(r['name'], r['selected']) for r in out['rows']], [('e1', True), ('e2', False)])
+        check('label: key=value, a row routes the dashboard to its namespace', sorted(r['route'] for r in out['rows']), ['/dashboard?projects=e1', '/dashboard?projects=e2'])
+        check('label: a key alone, any value', rows(('tenancy.label=app.kubernetes.io/name',))[1], [('e1', 2, 1), ('e2', 1, 0), ('o1', 4, 0)])
+        out, got = rows(('tenancy.label=example.com/nothing-has-this',))
+        note = resolved('dashboard-tenants-note', 'Paragraph', out)
+        check('label: no namespace carries it, the sentence names the configured label', (out['state'], note['text']),
+              ('empty', 'No tenants yet. No Namespace is labelled example.com/nothing-has-this. A Namespace joins this list when onboarding labels it.'))
+        try:
+            load(('tenancy.label=not a label',))
+            failures.append('label: a value that is no label key or key=value must fail the render')
+        except RuntimeError:
+            pass
+    finally:
+        load()
+
+
 @case('unreadable')
 def _():
     out = tenants([], [], errors={'namespacesError': ERR403})
@@ -553,11 +613,15 @@ def _():
     check('click: a tenant\'s route is the dashboard scoped to its Namespaces, comma-joined', {r['tenant']['stringValue']: r['route']['stringValue'] for r in cells(out)},
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
     check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
-    check('click: a column in which every tenant has 0 is not drawn (Tenant and OK stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ok'])
+    check('click: each row also carries a visible link (an inline row action) to the same route', ([(r['actionId'], r.get('inline')) for r in table['rowActions']], table['actions']['navigate']),
+          ([('open-tenant', True)], [{'id': 'open-tenant', 'type': 'navigate', 'path': '${route}'}]))
+    check('click: a column in which every tenant has 0 is not drawn (Tenant, Ready, Not ready, Drifting and Paused stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'paused'])
     check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [110] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
     qout = tenants(ns, comps('tenant-a1', healthy=1, failed=1, drift=1, unknown=1, paused=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
     table = resolved('dashboard-tenants-table', 'Table', qout)
-    check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ok', 'warning', 'critical', 'unknown', 'paused', 'cpu', 'memory'])
+    check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'unknown', 'paused', 'cpu', 'memory'])
+    sout = tenants(ns, comps('tenant-a1', healthy=1, pending=1, degraded=1))
+    check('click: Creating and Degraded are drawn once a tenant has some, after Drifting and before Paused', [c['valueKey'] for c in resolved('dashboard-tenants-table', 'Table', sout)['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'creating', 'degraded', 'paused'])
     cols = {c['valueKey']: c for c in table['columns']}
     check('columns: CPU and Memory have a width of their own, so the Tenant column cannot squeeze their readings', (cols['cpu'].get('width'), cols['memory'].get('width')), (176, 176))
     check('columns: the unit is in the header, the readings carry none', (cols['cpu']['title'], cols['memory']['title']), ('CPU (cores)', 'Memory (GiB)'))

@@ -88,6 +88,14 @@ spec:
       continueOnError: true
       errorKey: {{ $c.key }}Error
     {{- end }}
+    {{/* The address the installation publishes for "How to change" (the portal chart's docs.installSettingsUrl, in the portal-docs-links ConfigMap every signed-in person may get by name). Read as the caller; a missing ConfigMap or a refusal is "no link", never an error. */}}
+    - name: docsLinks
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/portal-docs-links
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: docsLinksError
   filter: >
     def na: { value: "Not available", valueKey: "app.settings.install.value-not-available" };
     def unset: { value: "Not set", valueKey: "app.settings.install.value-not-set" };
@@ -127,6 +135,7 @@ spec:
     | read("portal") as $portal
     | ($fe.spec.config // {}) as $cfg
     | ($fe.spec.login // {}) as $login
+    | (((.docsLinks | objects | .data.installSettingsUrl) // "") | tostring | if test("^https?://") then . else "" end) as $how
     | def agk($k): (if $cfg["AGENTIKO_" + $k] != null then $cfg["AGENTIKO_" + $k] else $cfg["AUTOPILOT_" + $k] end);
       def flag($k; $on; $off): if $fe == null then na else (($cfg[$k] | text) as $x | if $x == "false" or $x == "off" then $off else $on end) end;
       {
@@ -156,6 +165,7 @@ spec:
           state: $lstate,
           initialValues: { defaultLocale: (($l.data.defaultLocale // "") | if . == "en" or . == "it" then . else "en" end) }
         },
+        howToChangeUrl: $how,
         install: {
           signIn: [ row("Session length"; "app.settings.install.row-session-length"; if $authn == null then na else ($authn.expiresIn | lasts) end) ],
           signInPage: (

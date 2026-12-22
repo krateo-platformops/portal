@@ -7,6 +7,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{- include "tenancy.platformStage" . | nindent 2 }}
   {{/* RBAC-native type discovery — list CompositionDefinitions (NOT CRDs), scoped by userAccessFilter. */}}
   {{/* */}}
   {{/* A no-userAccessFilter api step is dispatched AS THE CALLER (internal/dynamic/sa_client.go). The */}}
@@ -129,6 +130,7 @@ spec:
        Observability staleness RESTAction treats the same two error keys the same way. */}}
   filter: >
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
@@ -217,7 +219,7 @@ spec:
           rail: { percent: 0, state: "notAssessable", label: (if .clusterDown then "Cluster down" elif .placeShow then .placeLabel else "Cluster down" end),
                   reason: (if .placeShow then .placeText else (.cluster + " is unreachable. This status may be out of date.") end),
                   reasonKey: (if .placeShow then "" else "app.compositions.card.cluster-down-reason" end), reasonParams: { cluster: .cluster } } } else . end;
-    ((.allCompositions // []) | map(select(($projects | length) == 0 or (([.ns] - $projects) | length == 0))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: ($silent | not), rail: (if $silent then {percent: 0, state: "notAssessable", label: "No signal", reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence") | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + ({status: ((.st // {}) + {conditions: .conditions, workloadHealthy: .wh})} | {rollout: compositionRollout(null), failure: compositionFailure})) | map(del(.st)) | map(. + placeOf) | map(placeNoted) | map(downOverride)) as $all
+    ((.allCompositions // []) | map(select(($projects | length) == 0 or inProjects($projects; .ns))) | map(. + ((.conditions // []) as $c | compositionVerdict as $v | $v.ready as $ready | $v.notready as $notready | $v.paused as $paused | $v.unsynced as $unsynced | $v.degraded as $degraded | $v.silent as $silent | $v.state as $railState | (if $notready then 20 elif $degraded then 50 elif $ready and ($unsynced | not) then 100 elif $ready and $unsynced then 50 else 50 end) as $healthPercent | {conditions: ((.conditions // []) + (if .wh == false then [{type: "Workload", status: "False", reason: "Unhealthy", message: (.whMsg // "")}] else [] end)), state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded" elif $ready then "healthy" elif $silent then "unknown" else "pending" end), railState: $railState, healthPercent: $healthPercent, coverage: (if (.evaluated != null and .managed != null and .evaluated != .managed) then ((.evaluated | tostring) + "/" + (.managed | tostring)) else "" end), assessable: ($silent | not), rail: (if $silent then {percent: 0, state: "notAssessable", label: "No signal", reason: (first($c[]? | select(.type == "Ready" and .status == "Unknown" and .reason == "ZeroEvidence") | ((.message // "") | ltrimstr("Composition health is unknown: ")) as $m | "Ready=" + .status + " · " + .reason + (if $m != "" then ": " + $m else "" end)) // "")} else {percent: $healthPercent, state: $railState, label: (($healthPercent | tostring) + "%")} end)})) | map(. + ({status: ((.st // {}) + {conditions: .conditions, workloadHealthy: .wh})} | {rollout: compositionRollout(null), failure: compositionFailure})) | map(del(.st)) | map(. + placeOf) | map(placeNoted) | map(downOverride)) as $all
     | $all as $dated
     | ($dated | map(select(if $scope == "all" then true elif $scope == "platform" then .platform else (.platform | not) end))) as $scoped
     | ($all | map(select(.assessable | not)) | length) as $na
@@ -270,7 +272,7 @@ spec:
     | ([ (if $status == "all" then empty else "State: " + ([ $statusSel[] | $stateNames[.] // . ] | join(", ")) end),
          (if $facetDesc != "" then $facetDesc else empty end),
          (if $scope == "platform" then "platform components only" elif $scope == "all" then "workloads and platform components" else empty end),
-         (if ($projects | length) > 0 then ("namespace" + (if ($projects | length) > 1 then "s " else " " end) + ($projects | join(", "))) else empty end),
+         (if ($projects | length) > 0 then projectsView($projects) else empty end),
          (if $q != "" then "name or type matching \"" + ((.q // "") | tostring | cap(60)) + "\"" else empty end) ] | join("; ")) as $view
     | (if $readError != "" then " Part of the list could not be read (" + $readError + "), so this may not be all of them." else "" end) as $partial
     | (if $readError != "" and ($all | length) == 0 then
@@ -352,6 +354,18 @@ spec:
         filtered: ($filtered | map(. + rowTarget)),
         sort: (if $sortOn then { key: $sortKey, order: $sortDir } else null end),
         counts: {all: ($scoped | length), healthy: ($scoped | map(select(.state == "healthy")) | length), drift: ($scoped | map(select(.railState == "drift")) | length), pending: ($scoped | map(select(.state == "pending")) | length), unknown: ($scoped | map(select(.state == "unknown")) | length), degraded: ($scoped | map(select(.state == "degraded")) | length), failed: ($scoped | map(select(.state == "failed")) | length)},
+        {{/* The line under the page title (canvas: "6 in alex · 1 creating · 1 needs you"). It counts EVERYTHING the person may see in the
+             chosen namespace and scope (the ?projects= namespaces and the ?scope= Workloads / Platform / All; a search does not widen it as it widens the table), never the rows a status, kind,
+             cluster or search filter leaves, so it cannot disagree with the table the moment a filter is applied. `creating` is the table's own
+             test for a creation or update in flight (rollout phase, not degraded); `needs` is what the Needs attention chip counts, minus those
+             in flight, so no composition is counted twice. `namespace` is the namespace when exactly one is chosen, else "". */}}
+        headerLine: (def inflight: (.rollout // {}) as $o | (($o.state // "") != "degraded") and (["submitted", "accepted", "installing", "converging"] | any(. == ($o.phase // "")));
+                     ((.scope // "") | tostring | if . != "" then . else "workloads" end) as $hs
+                     | ($dated | map(select(if $hs == "all" then true elif $hs == "platform" then .platform else (.platform | not) end)))
+                     | { total: length,
+                                 creating: (map(select(inflight)) | length),
+                                 needs: (map(select((.railState | compositionNeedsAttention) and (inflight | not))) | length),
+                                 namespace: (if ($projects | length) == 1 then $projects[0] else "" end) }),
         scopeHrefs: { workloads: fx_href("/compositions"; fx_set($p; "scope"; (if $searching then "workloads" else "" end))), platform: fx_href("/compositions"; fx_set($p; "scope"; "platform")), all: fx_href("/compositions"; fx_set($p; "scope"; "all")) },
         scopeCounts: ($dated | map(. + { f: { kind: ((.kind // "") | gsub(","; "")), cluster: (.cluster // ""),
                               q: (if $q == "" then "" elif (((.name // "") + " " + (.kind // "")) | ascii_downcase | contains($q)) then "1" else "0" end) } }) | fx_apply($flt) | {workloads: (map(select(.platform | not)) | length), platform: (map(select(.platform)) | length), all: length}),
