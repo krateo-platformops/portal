@@ -131,7 +131,7 @@ spec:
         iterator: >-
           (.namespace // "") as $ns | (.name // "") as $n
           | if $ns == "" or $n == "" then [] else
-              ((.namedkind | arrays | map(select(type == "object"))) as $named
+              (((.namedkind // []) | arrays | map(select(type == "object"))) as $named
                | (if ($named | length) > 0 then $named else [ (.crds | arrays | .[] | objects) ] end)
                | unique_by(.plural) | map({resource: .plural, namespace: $ns}))
             end
