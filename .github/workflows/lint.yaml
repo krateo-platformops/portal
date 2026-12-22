@@ -751,6 +751,10 @@ jobs:
       - name: Alerts and incidents for a tenant (no query, no console, RBAC)
         run: python3 scripts/test-alerts-tenant.py
 
+      # ?projects= is a scope on /alerts and /incidents (rows, chips, figures and the line under the header), not only a parameter of their links.
+      - name: Alerts and incidents follow ?projects=
+        run: python3 scripts/test-tenant-projects-scope.py
+
       # /alerts' state chips: counts over the full set, "Not evaluated" for an alert with no HyperDX
       # alert, and the ?projects= scope kept by every chip and the Ask link. Reuses the CRDs above.
       - name: Alerts state filter, evaluated and validated

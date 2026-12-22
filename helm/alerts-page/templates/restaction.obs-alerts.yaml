@@ -157,6 +157,9 @@ spec:
     | ({ "24h": 86400, "7d": 604800, "30d": 2592000 }[$range]) as $window
     | ({ "24h": "the last 24 hours", "7d": "the last 7 days", "30d": "the last 30 days" }[$range]) as $rangeText
     | ((.projects // "") | tostring) as $projects
+    {{/* ?projects= is a scope on the data, not only a parameter of the links: the alerts (and the incidents counted beside them) of the namespaces it names, nothing else. No selection is every namespace the caller may read. */}}
+    | ($projects | split(",") | map(select(. != ""))) as $projSel
+    | def inScope($ns): ($projSel | length) == 0 or any($projSel[]; . == $ns);
     | (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
@@ -168,7 +171,7 @@ spec:
           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ]
         | if length == 0 then "/alerts" else "/alerts?" + join("&") end;
       (.incidentsError != null) as $incidentsFailed
-    | ((.incidents // []) | if type == "array" then . else [] end) as $incidents
+    | ((.incidents // []) | if type == "array" then . else [] end | map(select(inScope(.ns // "{{ $.Release.Namespace }}")))) as $incidents
     | ([ $incidents[] | select(.state != "Resolved" and .state != "Closed") | ((.ns // "{{ $.Release.Namespace }}") + "/" + .alert) ]
        | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $openBy
     | def opensWhy($oc; $type; $ss): ($oc.reason // "") as $r
@@ -177,7 +180,7 @@ spec:
           elif ($oc.message // "") != "" then "message" else "none" end;
       {{/* status.suppressedBy {window, until} (alert-provider 0.2.99) is the CURRENT suppression, present only while OpensIncidents is False with reason MaintenanceWindow; the condition's message is never parsed. */}}
       now as $now
-    | ([ ((.alerts.items) // [])[] | {
+    | ([ ((.alerts.items) // [])[] | select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")) | {
         name: (.spec.displayName // .metadata.name // ""),
         # A namespace-scoped list omits .metadata.namespace per item and snowplow does not
         # backfill it, so the release namespace just listed stands in.
@@ -310,6 +313,8 @@ spec:
         scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
                 | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.routeNs) | unique) else (($in.readNamespaces // []) | unique) end) as $n
                 | if $failed then { kind: "none" }
+                  elif ($projSel | length) == 1 then { kind: "one", namespace: $projSel[0], count: 1 }
+                  elif ($projSel | length) > 1 then { kind: "many", namespace: "", count: ($projSel | length) }
                   elif $all then { kind: "all", namespace: "", count: 0 }
                   elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }

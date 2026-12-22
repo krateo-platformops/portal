@@ -141,6 +141,9 @@ spec:
     | ({ "24h": "the last 24 hours", "7d": "the last 7 days", "30d": "the last 30 days" }[$range]) as $rangeText
     | ({ "24h": { resolved: "app.incidents.stats.detail-resolved-24h", median: "app.incidents.stats.detail-median-24h", none: "app.incidents.stats.detail-none-24h" }, "7d": { resolved: "app.incidents.stats.detail-resolved-7d", median: "app.incidents.stats.detail-median-7d", none: "app.incidents.stats.detail-none-7d" }, "30d": { resolved: "app.incidents.stats.detail-resolved-30d", median: "app.incidents.stats.detail-median-30d", none: "app.incidents.stats.detail-none-30d" } }[$range]) as $rangeKeys
     | ((.projects // "") | tostring) as $projects
+    {{/* ?projects= is a scope on the data, not only a parameter of the links: the incidents (and the alerts awaiting one) of the namespaces it names, nothing else. No selection is every namespace the caller may read. */}}
+    | ($projects | split(",") | map(select(. != ""))) as $projSel
+    | def inScope($ns): ($projSel | length) == 0 or any($projSel[]; . == $ns);
     | (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
@@ -151,8 +154,8 @@ spec:
           (if $view then "view=table" else empty end),
           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ]
         | if length == 0 then "/incidents" else "/incidents?" + join("&") end;
-      ((.incidents.items) // []) as $items
-    | ((.alerts.items) // []) as $alerts
+      ((.incidents.items) // [] | map(select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")))) as $items
+    | ((.alerts.items) // [] | map(select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")))) as $alerts
     | (.alertsError != null) as $alertsFailed
     | ($alerts | map({ key: ((.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")), value: ((.spec.displayName // "") | dispname) }) | from_entries) as $alertBy
     | now as $now
@@ -389,6 +392,8 @@ spec:
         scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
                 | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
                 | if $failed then { kind: "none" }
+                  elif ($projSel | length) == 1 then { kind: "one", namespace: $projSel[0], count: 1 }
+                  elif ($projSel | length) > 1 then { kind: "many", namespace: "", count: ($projSel | length) }
                   elif $all then { kind: "all", namespace: "", count: 0 }
                   elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }
