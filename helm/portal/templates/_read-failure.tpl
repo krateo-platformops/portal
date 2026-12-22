@@ -26,6 +26,15 @@
     errCause       readCause, or "" when there is nothing to report (null, [], "": the read
                    succeeded). The drop-in for a `def errText` that returned the raw message and was
                    tested `!= ""` to mean "this step failed".
+    notServed($e)  true when EVERY entry of the errorKey is a 404: positive evidence that the KIND is
+                   not served on this platform (no CRD), which is a fact about the platform and not a
+                   fault. The apiserver answers 404 to a list of a resource type it does not serve ("404
+                   page not found" for an unknown group, "the server could not find the requested
+                   resource" for an unknown kind in a served one) and snowplow keeps that code on the
+                   entry (Status.code); a list of a served type never answers 404. Anything else (a 403,
+                   a 5xx, a bare string, a mix with one non-404) is a read that failed. Use it on a LIST:
+                   a GET by name answers 404 for a missing object too. No extra call, and no CRD read
+                   (a tenant cannot read CustomResourceDefinitions).
 
   The raw text may still ride a `readError` field for the prompt a button carries to Agentiko, never
   a field a widget prints (a widget says `readCause`). test-no-raw-error-text.py fails a RESTAction
@@ -38,4 +47,5 @@ def readCauseKind: [ [.] | flatten[] | select(. != null and . != "" and . != [])
 def readCause: readCauseKind | if . == "denied" then "access was denied" elif . == "timeout" then "the read timed out" elif . == "unreachable" then "the source could not be reached" elif . == "notfound" then "it was not found" else "an unexpected error" end;
 def readCauseSlug: readCauseKind | if . == "denied" then "denied" elif . == "timeout" or . == "unreachable" then "unreachable" else "unexpected" end;
 def errCause: if ([ [.] | flatten[] | select(. != null and . != "" and . != []) ] | length) == 0 then "" else readCause end;
+def notServed($e): if $e == null then false else ( [ ($e | if type == "array" then .[] else . end) ] ) as $l | (($l | length) > 0) and all($l[]; type == "object" and .code == 404) end;
 {{- end }}

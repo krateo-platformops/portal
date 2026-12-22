@@ -44,7 +44,7 @@ annotations:
   # app.incidents.delete.confirm-alert, app.incidents.remediation.copy-fix, app.incidents.remediation.copied and
   # app.incidents.table.column-severity. 1.8.215 is the next release, the first with them.
   # Also the catalog entries app.incidents.chart.* (the axis titles and legend words) and app.incidents.severity.*.
-  krateo.io/requires-frontend: ">= 1.8.225"
+  krateo.io/requires-frontend: ">= 1.8.233"
   # Copy fix (INC-3) uses the `copy` action (frontend FE-D5, #1130, in 1.8.214); its two entries are among the five above.
   # The severity tag (INC-3) reads Incident status.severity (Critical, High, Medium, Low). incident-provider 0.19.0 has it in the CRD;
   # alert-provider 0.2.94 copies it from the Alert once, at open, and stamps the label observability.krateo.io/severity. Below them

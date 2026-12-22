@@ -24,6 +24,7 @@ spec:
     angleField: count
     colorField: status
     colorMap: {}
+    legendLabels: []
     innerRadius: 60
     legend: true
     legendPosition: right
@@ -32,6 +33,8 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ .byStatus // [] }'
+  - forPath: legendLabels
+    expression: '${ [ (.byStatus // [])[] | select((.statusKey // "") != "") | { value: .status, label: .status, labelKey: .statusKey } ] }'
   - forPath: colorMap
     expression: >
       ${ ((.byStatus // []) | map(.status)) as $present
