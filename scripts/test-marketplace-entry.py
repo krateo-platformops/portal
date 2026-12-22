@@ -78,6 +78,15 @@ def checks(chart):
            (['https://github.com/example/bp', 'https://github.com/example/bp'], ['…/bp/tree/main/charts/x', 'https://github.com/example/bp/tree/main/charts/x']))
     expect('CONTROL: one source, or two unrelated ones, has no Directory and keeps the first as Source', [('Directory' in about_rows(s), about_rows(s)['Source']['value']) for s in (['https://github.com/example/bp'], ['https://github.com/a/x', 'https://github.com/b/y'])],
            [(False, 'https://github.com/example/bp'), (False, 'https://github.com/a/x')])
+    # KUBERNETES VERSION AND DEPENDENCIES from the entry: a row each, "name version" per dependency, a nameless one left out; none when the entry has neither.
+    def kd(extra):
+        e3 = entry('1.3.0'); e3.update(extra)
+        r3 = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [e3]}), 'compdefs': {'items': []}}, {'name': 'bp'})
+        return {r['label']: r for r in tbi.jq(about['spec']['widgetDataTemplate'][0]['expression'][2:-1], r3)}
+    withkd = kd({'kubeVersion': '>=1.27.0-0', 'dependencies': [{'name': 'postgresql', 'version': '15.x.x', 'repository': 'oci://r'}, {'version': '1'}, {'name': 'redis'}]})
+    expect('Kubernetes and Dependencies rows, with their keys', (withkd['Kubernetes']['value'], withkd['Kubernetes']['labelKey'], withkd['Dependencies']['lines'], withkd['Dependencies']['labelKey']),
+           ('>=1.27.0-0', 'app.marketplace.detail.about-kubeversion', [{'text': 'postgresql 15.x.x'}, {'text': 'redis'}], 'app.marketplace.detail.about-dependencies'))
+    expect('CONTROL: an entry with neither has neither row', [lbl in kd({}) for lbl in ('Kubernetes', 'Dependencies')], [False, False])
     new = detail(chart, ['1.3.0'], [])
     expect('not installed', (new['installed'], new['compositionsState'], new['updateTo'], new['createHref']), (False, 'none', '', ''))
     expect('no prereqs declared', new['prerequisitesKey'], 'app.marketplace.detail.prereq-none')
