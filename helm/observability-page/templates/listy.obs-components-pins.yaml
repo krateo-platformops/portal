@@ -1,0 +1,30 @@
+{{/* What each component's pin carries besides the version: its tier and the feature that installs it, and "Custom values" when the Installer
+     holds values of its own for it (the same rows the table lists; a component with no pin is not here). A row opens the component page. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-components-pins
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-components
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    split: false
+    itemTemplate:
+      primaryText: '{name}'
+      navigateTo: '/observability/components/{name}'
+      ellipsis: true
+      secondaryText: '{pin}'
+      subSecondaryText: '{custom}'
+      subSecondaryTextKeyField: customKey
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.rows // [])[] | select((.tier // "") != "" or (.feature // "") != "") | { name: .name, pin: ([ .tier, .feature ] | map(select(. != "")) | join(" · ")), custom: (if .tuned == "yes" then "Custom values" else "" end), customKey: (if .tuned == "yes" then "app.observability.columns.custom-values" else "" end) } ] }'
+  resourcesRefs:
+    items: []
