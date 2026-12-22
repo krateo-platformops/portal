@@ -422,6 +422,7 @@
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
     },
     "PageHeader/blueprint-builder-page-header": {
+      "subtitle": "app.builders.blueprint.subtitle",
       "title": "app.builders.blueprint.title"
     },
     "PageHeader/controller-builder-page-header": {

@@ -191,6 +191,9 @@ spec:
               messageKey: app.settings.user-create.admin-confirm-alert
             okLabel: Create administrator
             okLabelKey: app.settings.user-create.admin-confirm-ok
+            {{/* Typing the new account's username is what makes this a decision and not a click: the one write here that hands over the cluster. `${username}` is filled from the form's own value when the person submits. */}}
+            typeToConfirm:
+              value: ${username}
           ops: *createOps
   widgetDataTemplate:
     - forPath: initialValues

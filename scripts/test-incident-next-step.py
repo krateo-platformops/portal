@@ -159,6 +159,7 @@ def check_delete_says_what_it_does(chart):
     alert_box = named['actions']['rest'][0]['confirmation']['alert']
     expect(f, 'the confirmation names this incident', (alert_box['type'], alert_box['messageKey'], alert_box['items']),
            ('warning', 'app.incidents.delete.confirm-alert', [{'label': f'named-1 · {NS}'}]))
+    expect(f, 'the person types the incident\'s name before OK turns on', named['actions']['rest'][0]['confirmation'].get('typeToConfirm'), {'value': 'named-1'})
     return f
 
 

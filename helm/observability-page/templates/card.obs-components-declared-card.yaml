@@ -1,0 +1,27 @@
+{{/* "Declared by the Installer": whether the running versions are the declared ones (paragraph.obs-components-drift). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-components-declared-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    title: Declared by the Installer
+    titleKey: app.observability.declared.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - paragraphs
+    items:
+    - resourceRefId: obs-components-drift
+  resourcesRefs:
+    items:
+    - id: obs-components-drift
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-components-drift
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

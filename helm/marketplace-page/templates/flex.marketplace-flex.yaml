@@ -13,6 +13,7 @@ metadata:
     "krateo.io/nav-label-key": "app.marketplace.header.title"
     "krateo.io/nav-order": "4"
     "krateo.io/nav-path": "/marketplace"
+    "krateo.io/scope-ignored": "true"
   namespace: {{ $.Values.namespace }}
 spec:
   widgetData:

@@ -24,10 +24,13 @@ spec:
   widgetData:
     title: Blueprint Builder
     titleKey: app.builders.blueprint.title
-    {{/* NO SUBTITLE, as on /incidents and /compositions (mockup A4): the breadcrumb above says */}}
-    {{/* where this is, and what the builder makes is what the dashboard below shows. The words */}}
-    {{/* that said it moved to the builder itself, as the guide at the top of Compose */}}
-    {{/* (the Builder's spec.guide). */}}
+    {{/* THE SUBTITLE says what a blueprint is here, as the approved canvas draws it: an outcome (a working result such as a */}}
+    {{/* database or a virtual machine), not a single resource, and that publishing is a change request that nothing merges without */}}
+    {{/* review. It is the same for every caller, so it is a literal and a catalog key. (The "no subtitle" of the earlier */}}
+    {{/* mockup A4 was an implementer's choice in PR #459, not a ruling; the canvas draws this line.) The guide at the top of Compose */}}
+    {{/* (the Builder's spec.guide) keeps its own words. */}}
+    subtitle: Build blueprints that deliver an outcome, a working result such as a database or a virtual machine, not a single resource. Publish them as a change request; nothing merges without review.
+    subtitleKey: app.builders.blueprint.subtitle
     {{/* TWO actions, ONE primary — the /alerts header's shape. Autopilot first as a link, the */}}
     {{/* builder last as the filled primary, so the eye ends on the action that always works. */}}
     {{/* PageHeader right-aligns them on the title line; P6 allows a container exactly one primary. */}}

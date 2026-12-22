@@ -3,8 +3,9 @@
     "Button/resource-detail-clear-create-pending actions": [
       "app.resources.create-pending.confirm-alert",
       "app.resources.create-pending.confirm-message",
+      "app.resources.create-pending.confirm-message-says",
       "app.resources.create-pending.confirm-ok",
-      "app.resources.create-pending.confirm-title"
+      "app.resources.create-pending.confirm-title-named"
     ]
   },
   "fields": {
@@ -21,6 +22,9 @@
     "Button/resource-detail-ask-agentiko-off": {
       "disabledReason": "app.resources.ask-agentiko.nothing-read",
       "label": "app.resources.ask-agentiko.label"
+    },
+    "Button/resource-detail-back": {
+      "label": "app.resources.state.back"
     },
     "Button/resource-detail-clear-create-pending": {
       "actions.rest[0].confirmation.message": "app.resources.create-pending.confirm-message",
@@ -48,7 +52,8 @@
     },
     "PageHeader/resource-detail-page-header": {
       "subtitle": [
-        "app.resources.header.subtitle"
+        "app.resources.header.subtitle",
+        "app.resources.header.subtitle-api"
       ]
     },
     "Result/resource-detail-state-forbidden": {

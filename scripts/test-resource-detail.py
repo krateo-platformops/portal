@@ -190,6 +190,13 @@ def clear_confirm_checks(docs, failures):
         check(f'{label} -> ok label', c['okLabel'], 'Clear and retry the create')
         check(f'{label} -> message repeats the risk', 'second one' in c['message'], True)
         check(f'{label} -> keyed', sorted(k for k in c if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('computed -> the title names the object', (computed['title'], computed['titleKey'], computed['titleParams']),
+          ('Clear the create-pending marker on LocalResource · release-notes-ticket?', 'app.resources.create-pending.confirm-title-named', {'name': 'LocalResource · release-notes-ticket'}))
+    check('computed -> no controller text: the standing message', (computed['messageKey'], computed['messageParams']), ('app.resources.create-pending.confirm-message', {}))
+    said = jq(expr, {'kindName': 'LocalResource · x', 'patchName': 'x', 'createPendingMessage': 'refusing to retry:  external-create-pending is set\non ${name}  ' + 'z' * 700})['rest'][0]['confirmation']
+    check('computed -> the controller\'s words are a message value, in the message that quotes them', (said['messageKey'], sorted(said['messageParams'])), ('app.resources.create-pending.confirm-message-says', ['says']))
+    check('computed -> one line, no placeholder syntax, at most 600 characters', ('\n' in said['messageParams']['says'], '${' in said['messageParams']['says'], len(said['messageParams']['says']) <= 600), (False, False, True))
+    check('computed -> the consequence first, the controller\'s words last', (said['message'].startswith('The provider will retry the create on its next reconcile. If the external object was already created, you will get a second one. The controller says: refusing to retry: external-create-pending is set on $ {name}'), said['message'].index('The controller says') > said['message'].index('second one')), (True, True))
     check('computed -> asks for the name to be typed', computed.get('typeToConfirm'), {'value': 'release-notes-ticket'})
     check('computed -> names the object', computed['alert']['items'], [{'label': 'LocalResource · release-notes-ticket'}])
     check('computed -> still patches the marker out', action['payload'],
@@ -261,22 +268,32 @@ def owner_checks(docs, program, failures):
     check('header: read, namespaced or not', (ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ids({'state': 'found', 'namespaceHref': ''})), (['resource-detail-ask-agentiko'], ['resource-detail-ask-agentiko']))
     sexpr = lambda path: [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == path][0]['expression'].strip()[2:-1]  # noqa: E731
     check('subtitle: the namespace is a link, the message one key', (jq(sexpr('subtitleLinks'), {'namespaceHref': '/compositions?namespace=x', 'stateParams': {'namespace': 'x'}}), jq(sexpr('subtitleLinks'), {'namespaceHref': ''}), jq(sexpr('subtitleKey'), {'state': 'found'}), jq(sexpr('subtitleKey'), {'state': 'forbidden'})),
-          ([{'token': 'namespace', 'label': 'x', 'href': '/compositions?namespace=x'}], [], 'app.resources.header.subtitle', ''))
+          ([{'token': 'namespace', 'label': 'x', 'href': '/compositions?namespace=x'}], [], 'app.resources.header.subtitle-api', ''))
     check('subtitle: the values the message takes', (out['subtitleParams'], jq(program, {**found(), 'object': {**found()['object'], 'metadata': {'name': 'n', 'namespace': 'team-alpha'}}})['subtitleParams']['created']),
-          ({'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
+          ({'apiVersion': 'apps/v1', 'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
+    check('subtitle: a core object leads with its bare version, a cluster-scoped one says so', (jq(program, {**found(), 'group': '', 'version': 'v1', 'object': {**found()['object'], 'apiVersion': 'v1'}})['subtitleParams']['apiVersion'], jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['subtitleParams']['scope']), ('v1', 'cluster'))
     for st in ('notfound', 'forbidden', 'notread'):
         check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-ask-agentiko-off'])
         check(f'header: {st} -> the namespace link in the subtitle is the way out', jq(sexpr('subtitleKey'), {'state': st, 'namespaceHref': '/compositions?namespace=x'}), 'app.resources.header.subtitle')
         check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
+    back = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-back'][0]
+    bexpr = back['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+    check('back: Back to Compositions, a plain button (the owning composition stays the one primary), into the route\'s namespace or the list',
+          (back['spec']['widgetData']['labelKey'], back['spec']['widgetData']['type'], jq(bexpr, {'namespaceHref': '/compositions?namespace=x'})['navigate'][0]['path'], jq(bexpr, {})['navigate'][0]['path']),
+          ('app.resources.state.back', 'default', '/compositions?namespace=x', '/compositions'))
     off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
     check('the off button is disabled and says why', (off['disabled'], bool(off['disabledReasonKey']) and 'tooltip' not in off, off['clickActionId']), (True, True, 'none'))
     page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
     pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
     for st in ('notfound', 'forbidden', 'notread'):
-        check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}'])
-    check('page: not read, with an owning composition, offers it', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-owning-composition'])
-    check('page: not read, no owning composition, says nothing more', pids({'state': 'notread', 'owningComposition': None}), ['resource-detail-page-header', 'resource-detail-state-notread'])
+        check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}', 'resource-detail-state-actions'])
+    acts = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'resource-detail-state-actions'][0]
+    aexpr = [e for e in acts['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    aids = lambda data: [i['resourceRefId'] for i in jq(aexpr, data)]  # noqa: E731
+    check('page: any failed read mounts the one actions row', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-state-actions'])
+    check('actions: the owning composition and Back, side by side and centred, wrapping on a phone', (aids({'owningComposition': {'href': '/compositions/x/y'}}), acts['spec']['widgetData']['justify'], acts['spec']['widgetData']['wrap']), (['resource-detail-owning-composition', 'resource-detail-back'], 'center', True))
+    check('actions: no owning composition, only Back', aids({'owningComposition': None}), ['resource-detail-back'])
     check('page: read, with owners, conditions, stuck create', pids({'state': 'found', 'createPending': True, 'conditionsCount': 2, 'owners': [{}]}),
           ['resource-detail-page-header', 'resource-detail-create-pending-block', 'card-resource-detail-conditions', 'card-resource-detail-owners', 'card-resource-detail-manifest'])
     check('page: read, no owner, no card', pids({'state': 'found'}), ['resource-detail-page-header', 'card-resource-detail-manifest'])
