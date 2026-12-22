@@ -34,8 +34,8 @@ spec:
         titleKey: app.compositions.values.column-current
       - valueKey: default
         sortable: false
-        title: Blueprint default
-        titleKey: app.compositions.values.column-default
+        title: Default
+        titleKey: app.compositions.values.column-default-short
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource

@@ -240,6 +240,17 @@ def main():
     check('cluster: the Metadata row, per case',
           [cluster_row(o) for o in (hub, healthy, down, nocd)],
           [['This platform'], ['prod-eu · Healthy'], ['prod-us · Down'], []])
+    # The Cluster value is catalog text on the hub ("This platform" read English in Italian); a remote cluster's own name is data and carries no key.
+    cvk = lambda out: [i.get('valueKey', '') for i in jq(meta, out) if i['label'] == 'Cluster']
+    check('cluster: only the hub\'s "This platform" has a catalog key', [cvk(o) for o in (hub, healthy, down, nocd)], [['app.compositions.cluster.this-platform'], [''], [''], []])
+    # Events: the two empty sentences are catalog text, not English in every language.
+    evp = template(named(docs, 'Listy', 'list-composition-detail-events'), 'dataSource')
+    ev = lambda cid: jq(evp, {'list': [], 'compositionId': cid})[0]
+    check('events: the empty states carry their catalog keys', (ev('abc')['titleKey'], ev('')['titleKey']), ('app.compositions.events.none', 'app.compositions.events.not-correlated'))
+    check('events: and keep the English as the literal fallback', (ev('abc')['title'], ev('')['title'].startswith('Events can’t be matched')), ('No events recorded for this composition', True))
+    # Phone width: the last column of the values table is "Default", not "Blueprint default", which was cut off at the edge at 390 px.
+    cols = named(docs, 'Table', 'table-composition-detail-values')['spec']['widgetData']['columns']
+    check('values table: the last column header is short and keyed', (cols[-1]['title'], cols[-1]['titleKey']), ('Default', 'app.compositions.values.column-default-short'))
     actions = named(docs, 'Dropdown', 'composition-detail-more')
     acts = lambda out: [i['resourceRefId'] for i in jq(template(actions, 'items'), out)]
     check('cluster: View cluster is in the ⋯ menu for a remote cluster only',
@@ -361,8 +372,14 @@ def main():
     check('details card: no Created by, Helm release or Written by row (the platform records none of them)', sorted(set(dt) & {'Created by', 'Helm release', 'Written by'}), [])
     # THE RESOURCE COUNT LINE and the Workload row.
     cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
-    check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0})
-    check('count line: four resources, one failed', cnt(total=4, healthyCount=3, failedCount=1), {'total': 4, 'evaluated': 4, 'healthy': 3, 'nosignal': 0, 'failed': 1})
+    check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0, 'unread': 0, 'all': 10})
+    check('count line: four resources, one failed', cnt(total=4, healthyCount=3, failedCount=1), {'total': 4, 'evaluated': 4, 'healthy': 3, 'nosignal': 0, 'failed': 1, 'unread': 0, 'all': 4})
+    # A caller who may not read the children (the Secret-only or the all-refused case): the line must not say "0 resources managed".
+    ck = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textKey'), dict(kw))  # noqa: E731
+    check('count line, one resource and it is not readable by the caller: says there is one, and that its state is not visible',
+          (ck(total=0, unreadCount=1), cnt(total=0, unreadCount=1)['all'], cnt(total=0, unreadCount=1)['unread']), ('app.compositions.relations.count-all-unread', 1, 1))
+    check('count line, some readable, some not: both are counted', (ck(total=3, unreadCount=2), cnt(total=3, healthyCount=3, unreadCount=2)['all']), ('app.compositions.relations.count-some-unread', 5))
+    check('count line, all readable: the sentence is unchanged', ck(total=3, unreadCount=0), 'app.compositions.relations.count')
     for _n in ('built-from', 'details'):
         _rows = jq(template(named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}'), 'items'), {'detail': {'metadata': {'uid': 'u', 'creationTimestamp': '2026-12-01T00:00:00Z', 'labels': {'krateo.io/composition-definition-name': 'bp'}}, 'kind': 'K', 'status': {'firstReadyTime': '2026-12-02T00:00:00Z'}}, 'builtFrom': {'installed': '1.0.0', 'chart': 'oci://x:1.0.0'}})
         check(f'{_n}: every row is set in the body font, the label beside the value (labelLayout inline), not the mono rail', ({r.get('valueStyle') for r in _rows}, named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}')['spec']['widgetData']['labelLayout']), ({'text'}, 'inline'))
