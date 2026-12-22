@@ -5,7 +5,8 @@ GENERATED from the `x-krateo-translatable` marks in the widget schemas and is wh
 is a message key ONLY when `<x>` is in this list, so a key beside any other field (`caption`, `phaseLabel`, `cta`) is
 silently ignored and the page shows English. Do not edit by hand: regenerate from the frontend file.
 scripts/lint-key-stems.py --catalog DIR compares this list with DIR/translatableFields.generated.ts (CI fetches it from the
-frontend's main beside the catalog) and fails when they differ.
+frontend's main beside the catalog). It fails when a name here is gone from the frontend, because a key beside it would then be
+ignored; a name that is new over there is only reported, since nothing in these charts can depend on it yet.
 """
 TRANSLATABLE_FIELD_NAMES = (
     'alt',
@@ -22,6 +23,7 @@ TRANSLATABLE_FIELD_NAMES = (
     'detail',
     'details',
     'detailsLabel',
+    'disabledOnTabsReason',
     'disabledReason',
     'emptyText',
     'errorMessage',
