@@ -15,7 +15,7 @@ spec:
   widgetData:
     title: Audit
     titleKey: app.audit.header.title
-    subtitle: Every change made through the portal and the platform API: who, which object, and the outcome.
+    subtitle: "Every change made through the portal and the platform API: who, which object, and the outcome."
     subtitleKey: app.audit.header.subtitle
     allowedResources:
     - buttons
