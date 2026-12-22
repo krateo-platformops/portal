@@ -609,8 +609,11 @@ def controls(root, tables):
 
     with tempfile.TemporaryDirectory() as tmp:
         scratch(tmp)
-        if check(tmp, tables):
-            return ['control: a freshly generated tree does not pass --check']
+        found = check(tmp, tables)
+        if found:
+            # Say what check() found: a file that differs, or only a missing Italian draft, are different problems with different fixes.
+            return ['control: a freshly generated tree does not pass --check; check() found: '
+                    + ' | '.join(f'{rel}: {(lines[0] if lines else "")[:200]}' for rel, lines in found[:4]) + (' | ...' if len(found) > 4 else '')]
     # Each edit adds a key by hand, so it applies whatever the JSON lists.
     edits = [('a hand-edited readyFalseFailed', READY_TPL, 'def readyFalseFailed: [', 'def readyFalseFailed: ["HandEdited", '),
              ('a hand-edited readyUnevaluated', READY_TPL, 'def readyUnevaluated: [', 'def readyUnevaluated: ["HandEdited", '),
