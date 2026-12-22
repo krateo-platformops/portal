@@ -33,6 +33,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ.get('LINT_JQ_SNOWPLOW_REPO') or os.path.dirname(HERE)
 DRIVER = os.path.join(HERE, 'snowplow-jqcompile', 'main.go')
 OVERLAY_AS = 'zz_portal_jqcompile_main.go'
+# The frontend, not snowplow, evaluates the `${ ... }` of a widget's row actions (`actions.navigate[].path`, `actions.rest[]...`): it reads a
+# row's fields as bare names (`${ name }`), which is no jq program. Every other `${ }` is snowplow's jq (same split as lint-jq-syntax).
+FRONTEND_TEMPLATES = ('spec.widgetData.actions',)
 os.environ.setdefault('LINT_JQ_TIME_REPO', REPO)
 
 
@@ -108,6 +111,8 @@ def main():
         for doc in jqtime.render(d, jqtime.EXTRA_VALUES.get(name, [])):
             ident = f'{name}: {doc.get("kind")}/{(doc.get("metadata") or {}).get("name")}'
             for where, program in jqtime.programs(doc):
+                if where.startswith(FRONTEND_TEMPLATES):
+                    continue
                 total += 1
                 err = comp.compile(program)
                 if err is not None:
