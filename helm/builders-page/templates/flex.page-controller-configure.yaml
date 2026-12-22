@@ -10,6 +10,7 @@ metadata:
   annotations:
     "krateo.io/nav-order": "915"
     "krateo.io/nav-path": "/controller-builder/configure/{namespace}/{name}"
+    "krateo.io/scope-ignored": "true"
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name, namespace]

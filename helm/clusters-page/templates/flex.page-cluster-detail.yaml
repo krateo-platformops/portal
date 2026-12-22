@@ -25,6 +25,7 @@ metadata:
   annotations:
     "krateo.io/nav-order": "918"
     "krateo.io/nav-path": "/clusters/{namespace}/{name}"
+    "krateo.io/scope-ignored": "true"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
