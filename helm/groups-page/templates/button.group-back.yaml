@@ -7,6 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [id, n]
   widgetData:
     label: All groups
     labelKey: app.groups.group-header.back

@@ -23,12 +23,10 @@ annotations:
   krateo.io/requires-snowplow: ">= 1.12.92"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-snowplow-crd-reason: "the RESTActions use exportJwt, iterator-gated stages and errorKey lists, which a RESTAction CRD older than this prunes when it is applied"
-  # PROVISIONAL, like the next one: the page needs actions.service (the groups writes), the Table row action with disabledWhenKey/extras, and Alert
-  # rowItems[].href (the open list of what still uses a group); raise both to the first frontend release that carries all three, with the Button
-  # disabledReason / `*Key` siblings (1.8.218).
-  krateo.io/requires-frontend-crd: ">= 1.8.218"
-  # PROVISIONAL FLOOR: the app.groups.* catalog entries the `*Key` siblings name are not in a released frontend yet (the keys and their English and
-  # Italian text are handed to the frontend with this change). Raise this to the first frontend that carries them; a frontend without them shows the
-  # English literal beside each key.
-  krateo.io/requires-frontend: ">= 1.8.218"
+  # The page needs actions.service (the groups writes), the Table row action with disabledWhenKey/extras, and Alert rowItems[].href (the open list of
+  # what still uses a group), with the Button disabledReason / `*Key` siblings: all in 1.8.232, the first release that carries the page's texts.
+  krateo.io/requires-frontend-crd: ">= 1.8.232"
+  # The app.groups.* catalog entries the `*Key` siblings name are released from 1.8.232 on, except the texts added since (the next frontend version
+  # carries them); a frontend without them shows the English literal beside each key.
+  krateo.io/requires-frontend: ">= 1.8.232"
   krateo.io/requires-frontend-reason: "the pages name their text by catalog key (app.groups.*) and draw their disabled actions with a reason (Button disabledReason, FE-S2)"
