@@ -122,6 +122,9 @@ spec:
     {{/* Greyed with its reason when the signed-in person may not create roles in the active namespace; the apiserver still decides. */}}
     - forPath: disabled
       expression: '${ .deniedCreateRole // false }'
+    {{/* The submit button too: a locked action is greyed, and the notice below is its reason. `disabled` greys the fields only. */}}
+    - forPath: submitDisabled
+      expression: '${ .deniedCreateRole // false }'
     - forPath: notices
       expression: '${ if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end }'
   resourcesRefs:
