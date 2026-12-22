@@ -642,7 +642,8 @@
           "options[1].label": "app.observability.view.full-list"
         },
         "Segmented/obs-range": {
-          "ariaLabel": "app.observability.range.label"
+          "ariaLabel": "app.observability.range.label",
+          "disabledOnTabsReason": "app.observability.range.not-components"
         },
         "Segmented/obs-recon-view": {
           "ariaLabel": "app.observability.view.aria",
@@ -1540,7 +1541,8 @@
           "options[1].label": "app.observability.view.full-list"
         },
         "Segmented/obs-range": {
-          "ariaLabel": "app.observability.range.label"
+          "ariaLabel": "app.observability.range.label",
+          "disabledOnTabsReason": "app.observability.range.not-components"
         },
         "Segmented/obs-recon-view": {
           "ariaLabel": "app.observability.view.aria",
