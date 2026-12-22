@@ -273,7 +273,8 @@
       "axis.y.title": "app.incidents.chart.minutes"
     },
     "Listy/incidents-awaiting": {
-      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-investigate"
+      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
+      "itemTemplate.rowActions[1].label": "app.incidents.awaiting.action-investigate"
     },
     "Listy/incidents-cards": {
       "itemTemplate.cardCta": "app.incidents.cards.open"

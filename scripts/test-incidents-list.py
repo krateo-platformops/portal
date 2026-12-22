@@ -689,11 +689,12 @@ def check_awaiting():
                   zip(sorted(out['awaiting'], key=lambda r: r['alertRoute']), sorted([x for x in alerts if x['metadata']['name'] != 'muted'], key=lambda x: '/' + x['metadata']['name']))),
            [True] * len(out['awaiting']))
     tpl = lst['itemTemplate']
-    expect(f, 'Investigate is a visible button on the row (the row itself opens the alert), nothing in a menu',
+    expect(f, 'Open alert and Investigate are both visible buttons on the row, nothing in a menu; Open alert is a plain button, not the Agentiko entry point, so it stays usable with Agentiko off (issue #839)',
            (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type'], r.get('intent')) for r in tpl['rowActions']]),
-           ('buttons', [('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')]))
-    expect(f, 'Investigate opens the rail',
-           [(n['id'], n['path']) for n in lst['actions']['navigate']], [('investigate', '${askHref}')])
+           ('buttons', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default', None),
+                        ('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')]))
+    expect(f, 'Open alert goes to the row\'s own alert page, Investigate opens the rail',
+           [(n['id'], n['path']) for n in lst['actions']['navigate']], [('open-alert', '${alertRoute}'), ('investigate', '${askHref}')])
     expect(f, 'since-when is a keyed line from the row\'s own fields',
            (tpl['subSecondaryText'], tpl['subSecondaryTextKeyField'], tpl['subSecondaryTextParamsField']),
            ('{sinceText}', 'sinceTextKey', 'sinceTextParams'))
