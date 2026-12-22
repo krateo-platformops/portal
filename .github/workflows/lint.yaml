@@ -697,7 +697,7 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Users on a platform that invites people (users.accounts: identityProvider), and the same pages left at local accounts.
-          python3 scripts/test-settings-invitations.py
+          python3 scripts/test-settings-invitations.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
           # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
           python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"

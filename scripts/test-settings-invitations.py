@@ -11,11 +11,11 @@ WHAT IT GUARDS. The Add user form creates one AccountInvitation (no password); t
   6. The form opened to replace a failed invitation carries only the old name in its address: the email comes from the object, never from the address.
   7. The table lists invitations, with the states, and offers Send again / Withdraw only before the first sign-in.
   0. Every new filter prints an object for every state and every missing or refused read (reports all failures).
-Usage: test-settings-invitations.py. Exit code = failed checks.
+Usage: test-settings-invitations.py [--crds DIR]. Exit code = failed checks.
 """
 if __name__ == '__main__':
     import _args
-    _args.check(valued=(), positionals=0)
+    _args.check(valued=('--crds',), positionals=0)
 import importlib.util
 import json
 import os
@@ -628,6 +628,10 @@ CHECKS = [check_local_is_untouched, check_add_user_is_offered_only_while_the_kin
 
 def main():
     global LOCAL, IDP
+    args = sys.argv[1:]
+    crds_dir = None
+    if '--crds' in args:
+        crds_dir = args[args.index('--crds') + 1]
     LOCAL = tbi.Chart(tbi.render(SETTINGS))
     IDP = tbi.Chart(tbi.render(SETTINGS, sets=['users.accounts=identityProvider']))
     failed = 0
@@ -640,7 +644,15 @@ def main():
         for p in dict.fromkeys(problems):
             print(f'        {p}')
         failed += bool(problems)
-    print(f'\n{len(CHECKS) - failed} of {len(CHECKS)} checks passed ({tbi.JQ})')
+    total = len(CHECKS)
+    if crds_dir:
+        total += 1
+        problems = tbi.validate_resolved(crds_dir)
+        print(f'[{"FAIL" if problems else "PASS"}] {len(tbi.RESOLVED)} resolved widgets validate against their CRDs')
+        for p in dict.fromkeys(problems):
+            print(f'        {p}')
+        failed += bool(problems)
+    print(f'\n{total - failed} of {total} checks passed ({tbi.JQ}{"" if crds_dir else "; resolved widgets NOT validated (no --crds)"})')
     return failed
 
 
