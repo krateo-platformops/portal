@@ -83,8 +83,10 @@ def main():
     stages = {s['name']: s for s in ra['spec']['api']}
     T0 = '2026-12-10T10:00:00Z'
 
-    def run(prev=T0, cm=True, err=None, inc=None, prop=None, user=USER):
+    def run(prev=T0, cm=True, err=None, inc=None, prop=None, user=USER, projects=None):
         d = {'username': user}
+        if projects is not None:
+            d['projects'] = projects
         if cm:
             d['loginCm'] = {'metadata': {'name': 'login-times-x'}, 'data': {'previousLogin': prev, 'lastLogin': '2026-12-14T10:00:00Z'}}
         if err is not None:
@@ -110,7 +112,7 @@ def main():
     set_st = {s['name']: s for s in named(set_docs, 'RESTAction', 'dashboard-since')['spec']['api']}['loginCm']
     check('with it set, the read runs for a caller with a username, at that namespace', (set_st['dependsOn']['iterator'], 'krateo-login-times/configmaps/login-times-' in set_st['path']),
           ('[ select((.username // "") != "") | { username: .username } ]', True))
-    check('no secret is read, no clock', ['secrets' in s['path'] for s in stages.values()] + ['now' in ra['spec']['filter'].split()], [False, False, False, False])
+    check('no secret is read, no clock', ['secrets' in s['path'] for s in stages.values()] + ['now' in ra['spec']['filter'].split()], [False] * (len(stages) + 1))
 
     INC = [{'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'at': '2026-12-01T00:00:00Z', 'cleared': '2026-12-12T00:00:00Z'}, {'at': T0, 'cleared': T0}, {'at': '', 'cleared': ''}]
     PROP = [{'created': '2026-12-13T00:00:00Z', 'decided': ''}, {'created': '2026-12-09T00:00:00Z', 'decided': '2026-12-11T00:00:00Z'}]
@@ -118,6 +120,26 @@ def main():
     check('counted after the previous sign-in: new, cleared; an instant equal to it is not after it; an empty one counts for nothing',
           (o['state'], o['previousLogin'], o['since']), ('ready', T0, {'incidents': {'new': 1, 'cleared': 1}, 'proposals': {'new': 1, 'decided': 1}}))
     check('a record type the caller cannot read is null, not zero', run(inc=INC)['since'], {'incidents': {'new': 1, 'cleared': 1}, 'proposals': None})
+    # ?projects= narrows the incidents counted to the tenants chosen, by the incident's namespace; no selection is every namespace read.
+    TEN = [{'ns': 'team-a', 'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'ns': 'team-a', 'at': '2026-12-12T00:00:00Z', 'cleared': '2026-12-13T00:00:00Z'},
+           {'ns': 'team-b', 'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'ns': NS, 'at': '2026-12-11T00:00:00Z', 'cleared': ''},
+           {'ns': NS, 'at': '2026-12-12T00:00:00Z', 'cleared': ''}]
+    new_cleared = lambda p: (lambda i: (i['new'], i['cleared']))(run(inc=TEN, projects=p)['since']['incidents'])
+    check('?projects: no selection counts every namespace', (new_cleared(None), new_cleared('')), ((5, 1), (5, 1)))
+    check('?projects=team-a counts its own', new_cleared('team-a'), (2, 1))
+    check('?projects=team-b counts its own', new_cleared('team-b'), (1, 0))
+    check('?projects=team-a,team-b counts both, never the platform namespace', new_cleared('team-a,team-b'), (3, 1))
+    check('?projects=krateo-system counts the platform namespace alone', new_cleared(NS), (2, 0))
+    check('?projects=team-c (none of its own) counts 0, not the platform\'s', new_cleared('team-c'), (0, 0))
+    check('?projects: a record type the caller cannot read stays null, selection or not', run(prop=PROP, projects='team-a')['since']['incidents'], None)
+    g = stages['gateIncidents']
+    check('incidents are read across every namespace the caller may read, narrowed to their grants, behind the Incidents page gate',
+          (stages['incidents']['path'], stages['incidents']['userAccessFilter']['verb'], stages['incidents']['dependsOn']['name'], g['verb'], g['continueOnError']),
+          ('/apis/observability.krateo.io/v1alpha1/incidents', 'list', 'gateIncidents', 'GET', True))
+    it = stages['incidents']['dependsOn']['iterator']
+    check('the incidents stage runs only for a named caller whose Incidents page it is',
+          (jq(it, {'username': USER, 'gateIncidents': [True]}), jq(it, {'username': USER, 'gateIncidents': []}), jq(it, {'username': '', 'gateIncidents': [True]}), jq(it, {'username': USER})),
+          ([True], [], [], []))
     check('a first login (empty previousLogin): no summary', (run(prev='', inc=INC, prop=PROP)['since'], run(prev='', inc=INC)['state']), (None, 'ready'))
     check('a previousLogin that is not a time: none', run(prev='soon', inc=INC, prop=PROP)['since'], None)
     check('no ConfigMap (404) or no error at all: absent, no summary', [(run(cm=False, err={'code': 404})['state'], run(cm=False)['state'])], [('absent', 'absent')])

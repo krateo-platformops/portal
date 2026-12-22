@@ -741,6 +741,11 @@ jobs:
       - name: Incidents dashboard and Agentiko prompt, evaluated and validated
         run: python3 scripts/test-incidents-list.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # The dashboard inbox, a composition's incidents and the global search list every namespace the caller may read (a
+      # userAccessFilter, no namespace written): a two-tenant fixture and an unfiltered control for each.
+      - name: Incidents and alerts read every namespace the caller may read
+        run: python3 scripts/test-tenant-reads.py
+
       # /alerts' state chips: counts over the full set, "Not evaluated" for an alert with no HyperDX
       # alert, and the ?projects= scope kept by every chip and the Ask link. Reuses the CRDs above.
       - name: Alerts state filter, evaluated and validated
