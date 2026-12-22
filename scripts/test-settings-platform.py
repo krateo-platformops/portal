@@ -646,7 +646,7 @@ def check_every_ref_of_the_tab_resolves():
                  if r.get('name') and r.get('namespace') == 'krateo-settings']
     orphans = sorted(n for n in names if n.startswith('settings-theme-') and n not in reachable
                      and n not in ('settings-theme-card', 'settings-theme-audit-link', 'settings-theme-audit', 'settings-theme-failed', 'settings-theme-failed-alert',
-                                   'settings-theme-retry', 'settings-theme-intro', 'settings-theme-reset'))
+                                   'settings-theme-retry', 'settings-theme-intro', 'settings-theme-reset', 'settings-theme-reset-note'))
     expect(f, 'every form widget is reachable from the form', orphans, [])
     return f
 

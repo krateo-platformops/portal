@@ -25,7 +25,10 @@ def render(chart_dir, name):
         subprocess.run(['cp', '-R', chart_dir, dst], check=True)
         cy = os.path.join(dst, 'Chart.yaml')
         open(cy, 'w').write(open(cy).read().replace('CHART_VERSION', '0.0.1').replace('APP_VERSION', '0.0.1'))
-        out = subprocess.run(['helm', 'template', 'x', dst, '-n', 'krateo-system'], capture_output=True, text=True, check=True).stdout
+        run = subprocess.run(['helm', 'template', 'x', dst, '-n', 'krateo-system'], capture_output=True, text=True)
+        if run.returncode:
+            raise SystemExit(f'helm template of {name} ({chart_dir}) failed: {run.stderr[:600]}')
+        out = run.stdout
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(out) if d}
 
 
