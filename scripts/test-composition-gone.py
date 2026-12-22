@@ -188,10 +188,13 @@ def main():
           ['composition-detail-page-header', 'composition-detail-body'])
     check('every item the page can mount is declared', all(i in declared for o in (deleted, present) for i in items(o)), True)
 
-    # The sentence.
-    sentence = template(named(docs, 'Paragraph', 'composition-detail-gone'), 'text')
-    check('deleted sentence', jq(sentence, deleted), 'This composition no longer exists.')
-    check('refused sentence', jq(sentence, refused), 'You can’t read this composition with your access.')
+    # The sentence: one static English literal, the catalog key computed (a chart may not compute the literal beside a key).
+    para = named(docs, 'Paragraph', 'composition-detail-gone')
+    sentence = template(para, 'textKey')
+    check('the sentence is one static literal, with no computed text', (para['spec']['widgetData'].get('text'), template(para, 'text')),
+          ('This composition doesn’t exist, or you can’t read it with your access.', None))
+    check('deleted sentence key', jq(sentence, deleted), 'app.compositions.detail.gone')
+    check('refused sentence key', jq(sentence, refused), 'app.compositions.detail.refused')
     card = named(docs, 'Card', 'card-composition-detail-gone')
     check('the card holds the sentence only: the breadcrumb is the one way back (rule P1)',
           [i['resourceRefId'] for i in card['spec']['widgetData']['items']], ['paragraph-composition-detail-gone'])

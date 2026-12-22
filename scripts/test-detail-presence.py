@@ -43,7 +43,10 @@ def render(chart_dir, name):
         subprocess.run(['cp', '-r', chart_dir, c], check=True)
         meta = os.path.join(c, 'Chart.yaml')
         open(meta, 'w').write(open(meta).read().replace('CHART_VERSION', '0.0.0-test').replace('APP_VERSION', '0.0.0-test').replace('SOURCE_REF', '0.0.0-test'))
-        out = subprocess.run(['helm', 'template', 't', c, '--namespace', NS, '--set', f'namespace={NS}', '--set', 'readerGroups={admins}'], capture_output=True, text=True, check=True).stdout
+        proc = subprocess.run(['helm', 'template', 't', c, '--namespace', NS, '--set', f'namespace={NS}', '--set', 'readerGroups={admins}'], capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            raise RuntimeError(f'helm template failed for {name}:\n{proc.stderr.strip()}')
+        out = proc.stdout
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(out) if isinstance(d, dict) and d.get('metadata')}
 
 
