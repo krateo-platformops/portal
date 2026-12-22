@@ -264,6 +264,12 @@ def rule_row_nav_placeholder(crs):
     return out
 
 
+# The one place a "Back to" is drawn on purpose: the message shown INSTEAD of a resource that was not found, is not allowed
+# or was not read ("each failure is a message with a way out"). The page has no content then, so it is not a second way
+# back beside a page. By file name, so the next one has to be argued for here.
+BACK_LINK_WAY_OUT = {'resources-page/button.resource-detail-back.yaml'}
+
+
 def rule_back_link(crs):
     """P1 — one way back, and the breadcrumb is it.
 
@@ -271,6 +277,8 @@ def rule_back_link(crs):
     with "back to" so a sentence merely containing the phrase is not caught."""
     out = []
     for fname, doc in crs:
+        if fname in BACK_LINK_WAY_OUT:
+            continue
         for path, value in walk_strings(widget_data(doc)):
             if path.split('.')[-1].split('[')[0] in ('label', 'text', 'title') and BACK_LINK.match(value):
                 out.append((fname, f'{path} = "{value}" — the breadcrumb is the one way back'))
