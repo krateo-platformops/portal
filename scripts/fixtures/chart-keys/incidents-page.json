@@ -78,6 +78,8 @@
       "app.incidents.summary.fix-failed",
       "app.incidents.summary.fix-none",
       "app.incidents.summary.fix-see-script",
+      "app.incidents.summary.fix-stale",
+      "app.incidents.summary.fix-write",
       "app.incidents.summary.owner",
       "app.incidents.summary.owner-customer",
       "app.incidents.summary.owner-krateo",

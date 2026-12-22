@@ -633,9 +633,19 @@ spec:
                 + (if ($rc.statement // "") != "" then {}
                    else { valueKey: (if $err != "" then "app.incidents.summary.why-failed" elif ($st.completedAt // "") != "" then "app.incidents.summary.why-none" else "app.incidents.summary.why-pending" end) } end) end),
           ({ label: "Fix", labelKey: "app.incidents.summary.fix" }
-           + (if ($fix.apply // "") != "" then
-                ((($fix.apply | split("\n") | map(select(test("^\\s*#") and (test("^#!") | not))) | first) // null) as $c
-                 | if $c != null then { value: ($c | sub("^\\s*#+\\s*"; "")) } else { value: "See the apply script under How to fix.", valueKey: "app.incidents.summary.fix-see-script" } end)
+           # A fix is a script, one Kubernetes API write (applyAction), or both: the script's own comment says it
+           # best, then what the write does. "None" only when there is neither.
+           + ((($fix.apply // "") | split("\n") | map(select(test("^\\s*#") and (test("^#!") | not))) | first) as $c
+              | if $c != null then { value: ($c | sub("^\\s*#+\\s*"; "")) }
+              elif $aaOk and $staleCond != null then { value: "A fix was proposed, but it’s out of date. See How to fix.", valueKey: "app.incidents.summary.fix-stale" }
+              elif $aaOk then
+                ({ PATCH: "update", PUT: "replace", POST: "create", DELETE: "delete" }[$aaVerb]) as $w
+                | ($aa.resource + "/" + $aa.name) as $o
+                | { value: (({ update: "Update ", replace: "Replace ", create: "Create ", delete: "Delete " }[$w]) + $o
+                            + (if ($aa.namespace // "") != "" then (" in " + $aa.namespace) else "" end) + ". See How to fix."),
+                    valueKey: "app.incidents.summary.fix-write",
+                    valueParams: { word: $w, obj: $o, scope: (if ($aa.namespace // "") != "" then "namespaced" else "cluster" end), nsName: ($aa.namespace // "") } }
+              elif ($fix.apply // "") != "" then { value: "See the apply script under How to fix.", valueKey: "app.incidents.summary.fix-see-script" }
               elif $err != "" then { value: "None: the analysis failed.", valueKey: "app.incidents.summary.fix-failed" }
               else { value: "None proposed yet.", valueKey: "app.incidents.summary.fix-none" } end)) ]
           + (if $owner == "" then [] else [ ({ krateo: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Krateo: the fix belongs in a component Krateo ships", valueKey: "app.incidents.summary.owner-krateo" },
