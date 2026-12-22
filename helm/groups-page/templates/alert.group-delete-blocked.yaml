@@ -1,7 +1,7 @@
 {{/* The banner IN the page after a delete the service refused because something still uses the group (in_use). It lists what uses it from a FRESH read:
      the delete button sets the page's `refused` extra when the refusal arrives, the page rereads with it, and whatever has gone in the meantime is no longer
      listed. When nothing is listed any more the banner is not drawn (the page says nothing it can't show). The notice of the refusal itself is one short
-     sentence. Role bindings and groups inside are links; a rule is named as text, and its own sentence says why it matters (it stays behind unnoticed and would
+     sentence. Role bindings and groups inside are links (the Alert's open list, `rowItems[].href`); a rule is named as text, and its own sentence says why it matters (it stays behind unnoticed and would
      fill a later group of the same name at the next sign-in). */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -24,16 +24,13 @@ spec:
     descriptionKey: app.groups.group-blocked.body
     type: warning
     showIcon: true
-    detailsLabel: What still uses it
-    detailsLabelKey: app.groups.group-blocked.details
   widgetDataTemplate:
     - forPath: descriptionKey
       expression: '${ if ((.rules // []) | length) > 0 then "app.groups.group-blocked.body-rule" else "app.groups.group-blocked.body" end }'
     - forPath: rowItems
-      expression: '${ [ (.rules // [])[] | { text: .text, textKey: .key, textParams: .params } ] }'
-    - forPath: detailsItems
       expression: >-
         ${ [ (.boundTo // [])[] | { text: (.kind + " " + .name), textKey: "app.groups.group-blocked.binding", textParams: { kind: .kind, name: .name }, href: .href } ]
-            + [ (.inside // [])[] | { text: ("Group " + .name), textKey: "app.groups.group-blocked.inside", textParams: { name: .name }, href: ("/groups/" + (.id | @uri)) } ] }
+            + [ (.inside // [])[] | { text: ("Group " + .name), textKey: "app.groups.group-blocked.inside", textParams: { name: .name }, href: ("/groups/" + (.id | @uri)) } ]
+            + [ (.rules // [])[] | { text: .text, textKey: .key, textParams: .params } ] }
   resourcesRefs:
     items: []

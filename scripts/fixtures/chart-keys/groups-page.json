@@ -1,6 +1,6 @@
 {
   "emitted": {
-    "Alert/group-delete-blocked detailsItems": [
+    "Alert/group-delete-blocked rowItems": [
       "app.groups.group-blocked.binding",
       "app.groups.group-blocked.inside"
     ],
@@ -81,7 +81,6 @@
         "app.groups.group-blocked.body",
         "app.groups.group-blocked.body-rule"
       ],
-      "detailsLabel": "app.groups.group-blocked.details",
       "title": "app.groups.group-blocked.title"
     },
     "Alert/group-people-more": {

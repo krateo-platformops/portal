@@ -18,12 +18,14 @@ annotations:
   krateo.io/category: application
   krateo.io/maturity: alpha
   krateoSupportedVersion: ">= 2.5.1"
-  # The access stage (spec.api[].access, snowplow 1.12.92) answers "may this person change groups?" from the caller's own RBAC; a RESTAction CRD older than that
-  # prunes the field when the RESTAction is applied, and the actions then stay off.
+  # The reads forward the caller's token (exportJwt) and use dependsOn iterators and errorKey lists; the floor is the first snowplow that has them all
+  # (the page asks the groups service, never the access stage: `can` and `allows` are the service's answer).
   krateo.io/requires-snowplow: ">= 1.12.92"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
-  krateo.io/requires-snowplow-crd-reason: "groups-list declares an access stage (spec.api[].access, snowplow 1.12.92) for the may-change check; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so every action stays off"
-  # Button disabledReason / disabledReasonKey (FE-S2) and the `*Key` siblings are in no published frontend-crds before 1.8.218.
+  krateo.io/requires-snowplow-crd-reason: "the RESTActions use exportJwt, iterator-gated stages and errorKey lists, which a RESTAction CRD older than this prunes when it is applied"
+  # PROVISIONAL, like the next one: the page needs actions.service (the groups writes), the Table row action with disabledWhenKey/extras, and Alert
+  # rowItems[].href (the open list of what still uses a group); raise both to the first frontend release that carries all three, with the Button
+  # disabledReason / `*Key` siblings (1.8.218).
   krateo.io/requires-frontend-crd: ">= 1.8.218"
   # PROVISIONAL FLOOR: the app.groups.* catalog entries the `*Key` siblings name are not in a released frontend yet (the keys and their English and
   # Italian text are handed to the frontend with this change). Raise this to the first frontend that carries them; a frontend without them shows the
