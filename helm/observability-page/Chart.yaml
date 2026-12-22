@@ -31,7 +31,8 @@ annotations:
   # 1.8.200: the empty-state paragraphs and the By controller Result carry computed `textParams` / `titleParams` / `subTitleParams`
   # (their lines are named by catalog key with the search or range as a param); frontend-crds admits those from 1.8.200.
   # 1.8.215: the PieChart legendLabels of the three donuts and the Segmented's queryParam options (Summary | Full list).
-  krateo.io/requires-frontend-crd: ">= 1.8.215"
+  # 1.8.216: a Table row action takes `inline`, the visible link beside the row menu (the Components table).
+  krateo.io/requires-frontend-crd: ">= 1.8.216"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1); component-detail and obs-components declare an access stage (spec.api[].access, snowplow 1.12.92), and the RESTAction CRD of 1.12.91 refuses the field (found by server-side dry-run of every released snowplow-crds, scripts/test-server-dry-run.py)"
   # 1.8.220 is the first frontend whose catalog holds every app.observability.* entry this chart names (the states, group sentences, SLO lines and the Traces note);
