@@ -128,6 +128,11 @@ def main():
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
           [(k, True, True) for k in ('value', 'type', 'current', 'default')])
     check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
+    check('the values table gives its columns 28/20/26/26 percent (the last heading fits at 390)', [c.get('width') for c in table['spec']['widgetData']['columns']], ['28%', '20%', '26%', '26%'])
+    _items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run([JQ, '-c', _items], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
+    check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm'}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
+    check('no schema read: no source note (CONTROL)', _ids({'rows': [{}], 'configMap': ''}), ['composition-detail-values-differ', 'table-composition-detail-values'])
     _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
     _row = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
     _rows2 = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)

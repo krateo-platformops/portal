@@ -1,4 +1,4 @@
-{{/* Under the Values table (canvas CompositionDetailReady): where the titles and types come from. The schema ConfigMap is the one the table was read from. */}}
+{{/* Under the "N of M differ" line, above the Values table (the canvas puts it below the table; the card collapses there, so it would sit behind "Show all values"): where the titles and types come from. The schema ConfigMap is the one the table was read from. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

@@ -37,7 +37,7 @@ spec:
       - resourceRefId: descriptions-composition-detail-spec
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" }, { resourceRefId: "table-composition-detail-values" } ] + (if (.configMap // "") != "" then [ { resourceRefId: "composition-detail-values-source" } ] else [] end) else [ { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
+      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" } ] + (if (.configMap // "") != "" then [ { resourceRefId: "composition-detail-values-source" } ] else [] end) + [ { resourceRefId: "table-composition-detail-values" } ] else [ { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
   resourcesRefs:
     items:
       - id: composition-detail-edit
