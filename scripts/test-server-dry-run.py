@@ -44,6 +44,7 @@ import re
 import shutil
 import subprocess
 import sys
+import _chart_values
 import tempfile
 import time
 import urllib.request
@@ -143,7 +144,7 @@ def render(chart_dir, work):
     meta = os.path.join(dst, 'Chart.yaml')
     text = open(meta, encoding='utf-8').read()
     open(meta, 'w', encoding='utf-8').write(text.replace('CHART_VERSION', '0.0.0').replace('APP_VERSION', '0.0.0'))
-    out = run(['helm', 'template', 'x', dst, '--namespace', NS])
+    out = run(['helm', 'template', 'x', dst, '--namespace', NS] + _chart_values.ci_values_args(dst))
     if out.returncode:
         return None, out.stderr.strip()[-600:]
     return [d for d in yaml.safe_load_all(out.stdout) if isinstance(d, dict) and d.get('kind')], None

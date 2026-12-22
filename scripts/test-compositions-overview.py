@@ -54,7 +54,7 @@ _spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-b
 tbi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tbi)
 
-NOW = datetime.datetime.now(datetime.timezone.utc)
+NOW = tbi.one_clock('COMPOSITIONS_OVERVIEW_NOW')   # ONE clock for the fixtures, the expectations and the filter's jq `now` (tbi.one_clock; the variable pins it)
 KX = ['projects', 'namespace', 'scope', 'status', 'kind', 'cluster', 'q', 'view', 'pick', 'sort', 'order']
 
 
@@ -375,6 +375,8 @@ def check_narrowing():
     out = resolve({'q': 'PUB-0', 'status': 'all'})
     expect(f, 'Observability\'s by-kind link (?q=): name or kind, any case; a removable chip',
            (len(out['filtered']), [c['label'] for c in out['chips']]), (10, ['Search: PUB-0', 'Clear all']))
+    expect(f, 'the chips are catalog messages with their parts',
+           [(c['labelKey'], c.get('labelParams')) for c in out['chips']], [('app.shared.filters.search', {'q': 'PUB-0'}), ('app.shared.filters.clear-all', None)])
     out = resolve({'scope': 'platform', 'status': 'all'})
     expect(f, 'Platform scope: the platform set', sorted(i['name'] for i in out['filtered']), ['authn', 'snowplow'])
     return f
