@@ -113,7 +113,9 @@ import urllib.request
 # Then moved to 38cdfd012ccba23bdbb72075452bab1bb348382d (core-provider PR 975, issue 974; NOT tagged yet): adds Ready=False/CredentialsNotExplicit
 # (connectionStatus Down), with the plain action text; the other rows are unchanged against 2.13.178. 2.13.183 is the planned release: re-pin to
 # that tag once it exists and regenerate (only sinceVersion should change).
-CORE_PROVIDER_REF = '38cdfd012ccba23bdbb72075452bab1bb348382d'
+# Then moved to 83964c781bfc94161b7b8ba82318fd5ad18594bf, core-provider's final commit for 2.13.183 (the tag follows 12-23): sinceVersion is 2.13.183 there; the
+# generated .tpl files do not carry it and are byte-identical to those at 38cdfd01. Re-pin to the tag when it exists.
+CORE_PROVIDER_REF = '83964c781bfc94161b7b8ba82318fd5ad18594bf'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
