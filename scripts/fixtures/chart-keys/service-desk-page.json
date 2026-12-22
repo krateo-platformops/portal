@@ -1,10 +1,19 @@
 {
+  "dataKeys": [
+    "Tag/request-status label"
+  ],
   "emitted": {
     "Button/request-replies-start actions": [
       "app.service-desk.replies-start.done",
       "app.service-desk.replies-start.failed"
     ],
     "RESTAction/zendesk-request": [
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
       "app.service-desk.replies-role-other.label",
       "app.service-desk.replies-role-requester.label",
       "app.service-desk.replies-role-unknown.label",
@@ -26,10 +35,55 @@
       "app.service-desk.request-timeline.saved-by",
       "app.service-desk.request-timeline.status",
       "app.service-desk.request-timeline.status-detail",
+      "app.service-desk.request-timeline.status-known",
       "app.service-desk.request.raised-from",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label",
       "app.service-desk.table.column-kind",
       "app.service-desk.table.column-priority",
       "app.service-desk.table.column-raised-by"
+    ],
+    "RESTAction/zendesk-requests": [
+      "app.service-desk.cards.line-all",
+      "app.service-desk.chip-active.label",
+      "app.service-desk.chip-all.label",
+      "app.service-desk.chip-attention.label",
+      "app.service-desk.chip-closed.label",
+      "app.service-desk.chip-hold.label",
+      "app.service-desk.chip-mine.label",
+      "app.service-desk.chip-new.label",
+      "app.service-desk.chip-open.label",
+      "app.service-desk.chip-pending.label",
+      "app.service-desk.chip-solved.label",
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label",
+      "app.service-desk.waiting.why"
     ]
   },
   "fields": {
@@ -220,6 +274,9 @@
     },
     "Tag/request-last-known": {
       "label": "app.service-desk.request.last-known"
+    },
+    "Tag/request-status": {
+      "label": []
     }
   },
   "keyPrefix": "app.service-desk."

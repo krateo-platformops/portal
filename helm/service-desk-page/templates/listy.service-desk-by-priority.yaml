@@ -19,6 +19,7 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{name}'
+      primaryTextKeyField: nameKey
       ellipsis: true
       bar:
         percent: '{percent}'

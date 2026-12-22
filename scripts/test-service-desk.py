@@ -1051,7 +1051,7 @@ def check_request_page(chart):
     d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'), **P), name='zr-p')
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
-           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status')])
+           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status-known')])
     expect(f, 'timeline: the status step names Zendesk\'s word', steps[2]['title'], 'Pending in Zendesk')
     # The reply form: one ZendeskRequestReply, AS THE CALLER, in the request's namespace, naming the request by its Zendesk number.
     out = rd(conversations=listing(conv(4821, 'x', cs)))
@@ -1342,8 +1342,80 @@ def check_against_the_served_crds(chart):
     return f
 
 
+# THE WORDS THE CATALOG NAMES (status, priority, kind) go by catalog key on every surface, so an Italian page does not show "Open", "High", "Bug". A value Zendesk
+# sends outside the known ones has no key and is shown as Zendesk says it. The catalog has them from 1.8.218; the page's floor is above that.
+def check_keyed_words(chart):
+    f = []
+    ST = 'app.service-desk.status-%s.label'
+    # --- the request page: pill, facts, timeline.
+    d, ex, _ = detail(chart, zr('zr-k', conditions=FILED, zid=4821, zstatus='open', priority='high', kind='Bug', updated='2026-11-14T11:40:00Z'), name='zr-k')
+    tag = widget(chart, 'Tag', 'request-status', d, ex, 'pill (open)')
+    expect(f, 'page: the pill is Open by its key, the literal beside it', (tag['label'], tag['labelKey']), ('Open', ST % 'open'))
+    facts = {i['label']: i for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (keyed)')['items']}
+    expect(f, 'page: priority and kind are keyed, the literal stays', [(facts[k]['value'], facts[k].get('valueKey')) for k in ('Priority', 'Kind')],
+           [('High', 'app.service-desk.priority-high.label'), ('Bug', 'app.service-desk.kind-bug.label')])
+    expect(f, 'page: a fact that is not a catalog word carries no value key', [k for k, i in facts.items() if 'valueKey' in i], ['Priority', 'Kind'])
+    last = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (open)')['items'][-1]
+    expect(f, 'page: the timeline step is the select over the code', (last['titleKey'], last['titleParams']['code'], last['title']), ('app.service-desk.request-timeline.status-known', 'open', 'Open in Zendesk'))
+    for code, word in [('new', 'New'), ('pending', 'Pending'), ('hold', 'On-hold'), ('solved', 'Solved'), ('closed', 'Closed')]:
+        d1, ex1, _ = detail(chart, zr('zr-k', conditions=FILED, zid=4821, zstatus=code), name='zr-k')
+        expect(f, f'page: {code} is keyed', (widget(chart, 'Tag', 'request-status', d1, ex1, 'pill')['labelKey'], widget(chart, 'Tag', 'request-status', d1, ex1, 'pill')['label']), (ST % code, word))
+    for state, key in [('filing', 'filing'), ('refused', 'refused'), ('held', 'held')]:
+        for label, conds, zid, st, pill, colour, alert in STATES:
+            if label == state:
+                o = zr('zr-k', conditions=conds, zid=zid, zstatus=st)
+                d1, ex1, _ = detail(chart, o, name='zr-k')
+                expect(f, f'page: the portal\'s own state {state} is keyed', widget(chart, 'Tag', 'request-status', d1, ex1, 'pill')['labelKey'], ST % key)
+    # --- a value Zendesk sends that the catalog does not word: shown as Zendesk says it, with no key (the control).
+    o = zr('zr-u', conditions=FILED, zid=4821, zstatus='awaiting-vendor', kind='Idea', updated='2026-11-14T11:40:00Z')
+    o['status']['priority'] = 'critical'
+    d, ex, _ = detail(chart, o, name='zr-u')
+    tag = widget(chart, 'Tag', 'request-status', d, ex, 'pill (unknown)')
+    expect(f, 'control, page: an unknown Zendesk status stays as Zendesk says it, with no key', (tag['label'], tag.get('labelKey') or ''), ('awaiting-vendor', ''))
+    facts = {i['label']: i for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (unknown)')['items']}
+    expect(f, 'control, page: an unknown priority and kind stay as they came, with no key', [(facts[k]['value'], 'valueKey' in facts[k]) for k in ('Priority', 'Kind')], [('critical', False), ('Idea', False)])
+    last = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (unknown)')['items'][-1]
+    expect(f, 'control, page: the timeline of an unknown status takes the generic key with Zendesk\'s word', (last['titleKey'], last['titleParams']['status']), ('app.service-desk.request-timeline.status', 'awaiting-vendor'))
+    # --- the queue: table cells, chips, cards, waiting, priorities, legend.
+    items = mixed() + [zr('zr-odd', conditions=FILED, zid=49000, zstatus='awaiting-vendor', priority='low', kind='Idea', updated='2026-11-13T09:55:00Z')]
+    items[1]['spec']['priority'] = 'urgent'
+    out, ex = queue(chart, items, state='all')
+    rows = widget(chart, 'Table', 'service-desk-requests', out, ex, 'queue table (keys)')['dataSource']
+    def cell(row, k):
+        return next(c for c in row if c['valueKey'] == k)
+    byname = {cell(r, 'name')['stringValue']: r for r in rows}
+    expect(f, 'queue table: status, priority and kind of a known request are keyed', [cell(byname['zr-open'], k).get('stringValueKey') for k in ('status', 'priority', 'kind')],
+           [ST % 'open', 'app.service-desk.priority-normal.label', 'app.service-desk.kind-bug.label'])
+    expect(f, 'control, queue table: the odd values carry no key and read as they came', [(cell(byname['zr-odd'], k)['stringValue'], 'stringValueKey' in cell(byname['zr-odd'], k)) for k in ('status', 'kind')],
+           [('awaiting-vendor', False), ('Idea', False)])
+    expect(f, 'queue table: the priority a request asked for is keyed too', cell(byname['zr-new'], 'priority').get('stringValueKey'), 'app.service-desk.priority-urgent.label')
+    chips = widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']
+    expect(f, 'chips: every chip has its key', [(c['label'], c['labelKey']) for c in chips],
+           [(l, 'app.service-desk.chip-%s.label' % k) for k, l in [('active', 'Active'), ('all', 'All'), ('new', 'New'), ('open', 'Open'), ('pending', 'Pending'), ('hold', 'On-hold'), ('solved', 'Solved'), ('closed', 'Closed'), ('attention', 'Need attention'), ('mine', 'Mine')]])
+    cards = widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')
+    tpl = cards['itemTemplate']
+    expect(f, 'cards: the template reads the status and the line by key fields', (tpl['secondaryTextKeyField'], tpl['subPrimaryTextKeyField'], tpl['subPrimaryTextParamsField']), ('labelKey', 'lineKey', 'lineParams'))
+    card = {c['name']: c for c in cards['dataSource']}
+    o1 = card['zr-open']
+    expect(f, 'cards: a request\'s line is the one catalog message with its values', (o1['labelKey'], o1['lineKey'], o1['lineParams']['kind'], o1['lineParams']['priority'], o1['lineParams']['hasNumber'], o1['lineParams']['number'], o1['lineParams']['hasBy']),
+           (ST % 'open', 'app.service-desk.cards.line-all', 'Bug', 'normal', 'yes', '48213', 'yes'))
+    expect(f, 'cards: a moment is a token the browser writes', o1['lineParams']['when'], '{moment:2026-11-13T09:40:00Z}')
+    expect(f, 'cards: a request not in Zendesk yet says so by the same message (hasNumber no)', (card['zr-filing']['lineParams']['hasNumber'], card['zr-filing']['lineParams']['hasWhen']), ('no', 'yes'))
+    expect(f, 'control, cards: an unknown status has no key, so the template shows its literal', card['zr-odd']['labelKey'], '')
+    expect(f, 'cards: the literal line is still there for a catalog that lacks the key', o1['line'].startswith('Bug · Normal priority · #48213'), True)
+    prio = widget(chart, 'Listy', 'service-desk-by-priority', out, ex, 'priorities')
+    expect(f, 'priorities: each by its key', (prio['itemTemplate']['primaryTextKeyField'], [(p['name'], p['nameKey']) for p in prio['dataSource']][:1]), ('nameKey', [('Urgent', 'app.service-desk.priority-urgent.label')]))
+    wt = widget(chart, 'Listy', 'service-desk-waiting', out, ex, 'waiting')
+    expect(f, 'waiting: the sentence by its key', (wt['itemTemplate']['subPrimaryTextKeyField'], wt['dataSource'][0]['whyKey'], wt['dataSource'][0]['whyParams']['number'], wt['dataSource'][0]['whyParams']['hasWhen']),
+           ('whyKey', 'app.service-desk.waiting.why', '48190', 'yes'))
+    pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'legend')
+    leg = {l['value']: l['labelKey'] for l in pie['legendLabels']}
+    expect(f, 'legend: the known statuses are worded by key, the unknown one is listed as it is', ('Open' in leg and leg['Open'] == ST % 'open', 'awaiting-vendor' in leg, [d_['status'] for d_ in pie['data']].count('awaiting-vendor')), (True, False, 1))
+    return f
+
+
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
+          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page, check_keyed_words,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 
