@@ -12,7 +12,7 @@ spec:
     name: composition-values
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: Titles and types come from the blueprint’s values schema ({configMap}). The manifest still shows the raw object.
+    text: "Titles and types come from the blueprint’s values schema ({configMap}). The manifest still shows the raw object."
     textKey: app.compositions.values.source
     type: secondary
   widgetDataTemplate:

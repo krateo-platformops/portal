@@ -12,7 +12,7 @@ spec:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: Sets krateo.io/upgrade-to-version: {target} on the blueprint. The latest version comes from the blueprint page.
+    text: "Sets krateo.io/upgrade-to-version: {target} on the blueprint. The latest version comes from the blueprint page."
     textKey: app.compositions.upgrade.caption
     type: secondary
   widgetDataTemplate:
