@@ -179,6 +179,10 @@ spec:
     | ([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
     | (withLive | ((.catalog.entries[($cr.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
     | (($st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cr.chartVersion // "")) ][0]) // {}) as $entry
+    {{/* THE RELEASED VERSIONS of this chart in the catalog entry the page reads, oldest first: plain numeric versions only (a pre-release is not released). How many of them lie
+         between the one this composition runs and the newest is "N versions behind"; it is null, never a guess, when the running version is not among them. */}}
+    | ([ $vers[] | select(type == "object") | ((.version // "") | tostring) as $rv | select($rv | test("^v?[0-9]+(\\.[0-9]+){0,2}$")) | $rv ] | unique | sort_by(ltrimstr("v") | split(".") | map(tonumber))) as $rel
+    | (($st.helmChartVersion // "") as $iv | if $iv == "" then null else ($rel | index($iv)) end) as $ix
     | {
         detail: {metadata: {labels: $lbl}},
         ownerKnown: $ownerKnown,
@@ -193,6 +197,8 @@ spec:
           description: (($entry.description // "") | tostring),
           certified: ((($entry.certified // "") | tostring) == "true"),
           installed: ($st.helmChartVersion // ""),
+          latest: ($rel | last // ""),
+          versionsBehind: (if $ix == null then null else (($rel | length) - 1 - $ix) end),
           chart: (($cr.chartUrl // "") as $u | ($st.helmChartVersion // "") as $v
                   | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
         },

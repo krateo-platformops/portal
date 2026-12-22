@@ -136,6 +136,17 @@ def main():
     check('about: no package row for a chart not pulled from an OCI registry', [r['label'] for r in out['about']['rows'] if r['label'] == 'Package'], [])
     check('about: no catalog entry, no card', run(entry=None)['about']['show'], False)
 
+    # directory: a source that begins with another source plus "/" is that repository's directory; no provider is named
+    def about_rows(sources):
+        return {r['labelKey']: r for r in run(entry=dict(ENTRY, sources=sources))['about']['rows']}
+    both = about_rows(['https://git.example.org/o/r', 'https://git.example.org/o/r/tree/main/blueprints/sql'])
+    check('about: Source is the repository and Directory the folder inside it, whatever the host', (both['app.blueprints.detail.about-source']['value'], both['app.blueprints.detail.about-directory']['value'], both['app.blueprints.detail.about-directory']['href']),
+          ('git.example.org/o/r', '\u2026/r/tree/main/blueprints/sql', 'https://git.example.org/o/r/tree/main/blueprints/sql'))
+    flipped = about_rows(['https://git.example.org/o/r/tree/main/x', 'https://git.example.org/o/r'])
+    check('about: the order of the sources does not matter', (flipped['app.blueprints.detail.about-source']['value'], flipped['app.blueprints.detail.about-directory']['value']), ('git.example.org/o/r', '\u2026/r/tree/main/x'))
+    check('about: CONTROL, two unrelated sources and one source have no Directory row', ('app.blueprints.detail.about-directory' in about_rows(['https://a.example.org/o/r', 'https://b.example.org/o/r']), 'app.blueprints.detail.about-directory' in about_rows(['https://a.example.org/o/r'])), (False, False))
+    check('about: a source that merely shares letters with another is not its directory', 'app.blueprints.detail.about-directory' in about_rows(['https://a.example.org/o/r', 'https://a.example.org/o/r2']), False)
+
     # evidence
     ev = run()
     check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4], ev['evidence']['groups']['approved']['head']), ('approved', True, ['Met', 'Met', 'Met', 'Follows contract v2'], {'titleKey': 'app.blueprints.detail.evidence-head-approved', 'params': {'met': 3, 'total': 3}, 'color': 'green'}))

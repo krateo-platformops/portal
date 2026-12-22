@@ -118,4 +118,6 @@ spec:
             required: $l.required,
             current: ($cur | show), default: (if $hasDef then ($def | show) else "" end), hasDefault: $hasDef,
             empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed } ] as $rows
-    | { rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length) }
+    # The ConfigMap the schema was really read from (empty when it was not read): the note under the list names it.
+    | (if $raw == null then "" else ([ .crds[]? | select((try (.kind == ($d.kind // "")) catch false)) ] | first // {} | if (.plural // "") == "" or (.version // "") == "" then "" else (.plural + "-" + .version + "-jsonschema-configmap") end) end) as $cm
+    | { rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length), schemaConfigMap: $cm }

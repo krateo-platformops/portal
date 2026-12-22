@@ -75,10 +75,12 @@ SPEC = {'name': 'orders', 'tier': 'large', 'region': 'a', 'storageGb': 100, 'ha'
         'db': {'engine': 'pg'}, 'global': {'compositionId': 'u1', 'imageRegistry': ''}}
 
 
-def run(prog, schema, spec=SPEC):
+def run(prog, schema, spec=SPEC, crds=None):
     comp = {'apiVersion': 'composition.krateo.io/v1', 'kind': 'Db', 'metadata': {'name': 'orders', 'namespace': 'shop'}, 'spec': spec}
     data = {'name': 'orders', 'namespace': 'shop', 'found': [comp],
             'jsonschema': {'data': {'values.schema.json': json.dumps(schema)}} if schema is not None else {}}
+    if crds is not None:
+        data['crds'] = crds
     proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip())
@@ -122,7 +124,7 @@ def main():
     # Edit values sits in the Values card's header (the canvas), and every column of the values table has a title (an untitled sortable column has no name).
     card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
     check('the Values card carries Edit values in its header', (card['spec']['widgetData'].get('extraRefId'), [r['id'] for r in card['spec']['resourcesRefs']['items']]),
-          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-differ', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
+          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
     table = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
           [(k, True, True) for k in ('value', 'type', 'current', 'default')])
@@ -135,6 +137,17 @@ def main():
           [('string', 'required', 'app.compositions.values.required', 'inline', 'red'), ('string', None, None, None, None)])
     check('the name carries its key under it; a changed value carries the tag beside it; no Changed cell', ([(c['valueKey'], c.get('secondaryText'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _row if c.get('secondaryText')], [c['valueKey'] for c in _row]),
           ([('value', 'db.tier', None, None), ('current', 'changed', 'tag', 'orange')], ['value', 'type', 'current', 'default']))
+    # WHERE THE SCHEMA WAS READ FROM: named only when it really was read, and from the kind this composition is
+    SHOP = [{'kind': 'Db', 'plural': 'dbs', 'version': 'v1'}, {'kind': 'Other', 'plural': 'others', 'version': 'v9'}]
+    check('the schema ConfigMap is named when the schema was read', run(prog, SCHEMA, crds=SHOP)['schemaConfigMap'], 'dbs-v1-jsonschema-configmap')
+    check('CONTROL: not named when no schema was read, nor when the kind is not among the known ones', (run(prog, None, crds=SHOP)['schemaConfigMap'], run(prog, SCHEMA, crds=[SHOP[1]])['schemaConfigMap'], run(prog, SCHEMA)['schemaConfigMap']), ('', '', ''))
+    note = next(d for d in docs if d['kind'] == 'Paragraph' and d['metadata']['name'] == 'composition-detail-values-source')
+    check('the note carries the ConfigMap it names', json.loads(subprocess.run([JQ, '-c', next(t['expression'] for t in note['spec']['widgetDataTemplate'] if t['forPath'] == 'textParams').strip()[2:-1]], input=json.dumps({'schemaConfigMap': 'dbs-v1-jsonschema-configmap'}), capture_output=True, text=True, check=True).stdout), {'configMap': 'dbs-v1-jsonschema-configmap'})
+    card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
+    items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip()[2:-1]
+    ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run([JQ, '-c', items], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]  # noqa: E731
+    check('the card mounts the note only after the list, and only with a ConfigMap read', (ids({'rows': [{}], 'schemaConfigMap': 'x'}), ids({'rows': [{}], 'schemaConfigMap': ''})),
+          (['composition-detail-values-differ', 'table-composition-detail-values', 'composition-detail-values-source'], ['composition-detail-values-differ', 'table-composition-detail-values']))
     print(f'composition values: {len(bad)} failure(s)')
     return 1 if bad else 0
 

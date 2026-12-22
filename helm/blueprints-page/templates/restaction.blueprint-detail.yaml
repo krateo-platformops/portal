@@ -517,7 +517,11 @@ spec:
       ($entry // {}) as $e
     | ((($e.annotations // {}) | if type == "object" then . else {} end)) as $ea
     | ((($e.maintainers // []) | if type == "array" then . else [] end) | map(select(type == "object") | (.name // "") + (if (.email // "") != "" then " <" + .email + ">" else "" end)) | map(select(. != "")) | join("; ")) as $maint
-    | ((($e.sources // []) | if type == "array" then . else [] end) | map(tostring) | first // "") as $src
+    {{/* SOURCE and DIRECTORY, from the entry's `sources` alone and without naming a provider: a source that begins with another source plus "/" is a directory of that repository (the chart's folder inside it); the repository is the first source that is not one. */}}
+    | ((($e.sources // []) | if type == "array" then . else [] end) | map(tostring | select(. != ""))) as $srcs
+    | ([ $srcs[] | . as $x | select(any($srcs[]; . as $y | $y != $x and ($x | startswith($y + "/")))) ]) as $dirs
+    | (([ $srcs[] | select(. as $x | ($dirs | index($x)) == null) ] | first) // ($srcs | first // "")) as $src
+    | (([ $dirs[] | select(startswith($src + "/")) ] | first) // "") as $dir
     | ((($e.keywords // []) | if type == "array" then . else [] end) | map(tostring) | join(", ")) as $kw
     | ([ ($ea["krateo.io/category"] // ""), ($ea["krateo.io/maturity"] // "") ] | map(tostring | select(. != "")) | join(" · ")) as $catMat
     | ($ea["krateo.io/source-repo"] // "") as $srcRepo
@@ -525,6 +529,7 @@ spec:
         aboutRow("app.blueprints.detail.about-description"; "Description"; "app.blueprints.detail.about-description-none"; "Description: not declared"; ($e.description // ""); ""),
         aboutRowOrNone("app.blueprints.detail.about-maintainers"; "Maintainers"; $maint; ""),
         aboutRow("app.blueprints.detail.about-source"; "Source"; "app.blueprints.detail.about-source-none"; "Source: not declared"; ($src | sub("^https?://"; "")); (if ($src | startswith("http")) then $src else "" end)),
+        (if $dir == "" then null else aboutRow("app.blueprints.detail.about-directory"; "Directory"; ""; ""; ("…/" + ($src | sub("^https?://"; "") | split("/") | last) + ($dir | ltrimstr($src))); (if ($dir | startswith("http")) then $dir else "" end)) end),
         aboutRowOrNone("app.blueprints.detail.about-home"; "Home"; (($e.home // "") | sub("^https?://"; "")); (if (($e.home // "") | startswith("http")) then $e.home else "" end)),
         aboutRow("app.blueprints.detail.about-package"; "Package"; ""; ""; (if (($chart.url // "") | startswith("oci://")) then $chart.url else "" end); ""),
         (if $kw == "" then null else { label: "Keywords", labelKey: "app.blueprints.detail.about-keywords", tags: (($e.keywords // []) | map(tostring) | map(select(. != ""))), tagColor: "gray" } end),

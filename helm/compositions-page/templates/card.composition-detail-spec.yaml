@@ -37,7 +37,7 @@ spec:
       - resourceRefId: descriptions-composition-detail-spec
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" }, { resourceRefId: "table-composition-detail-values" } ] else [ { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
+      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" }, { resourceRefId: "table-composition-detail-values" } ] + (if (.schemaConfigMap // "") != "" then [ { resourceRefId: "composition-detail-values-source" } ] else [] end) else [ { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
   resourcesRefs:
     items:
       - id: composition-detail-edit
@@ -49,6 +49,12 @@ spec:
       - id: composition-detail-values-differ
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-values-differ
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-values-source
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-values-source
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

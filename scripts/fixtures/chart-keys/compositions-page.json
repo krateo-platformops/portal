@@ -42,8 +42,10 @@
       "app.compositions.built-from.certified",
       "app.compositions.built-from.cluster",
       "app.compositions.built-from.last-mirrored",
+      "app.compositions.built-from.latest",
       "app.compositions.built-from.marketplace",
-      "app.compositions.built-from.version"
+      "app.compositions.built-from.version",
+      "app.compositions.built-from.versions-behind"
     ],
     "Descriptions/descriptions-composition-detail-details items": [
       "app.compositions.details.chart",
@@ -567,6 +569,10 @@
       "app.compositions.table.column-kind",
       "app.compositions.table.column-name"
     ],
+    "Table/table-composition-detail-relations dataSource": [
+      "app.compositions.resources.no-signal",
+      "app.compositions.resources.no-signal-secret"
+    ],
     "Table/table-composition-detail-values dataSource": [
       "app.compositions.values.changed",
       "app.compositions.values.empty",
@@ -928,6 +934,11 @@
     "Paragraph/composition-detail-values-differ": {
       "text": [
         "app.compositions.values.differ"
+      ]
+    },
+    "Paragraph/composition-detail-values-source": {
+      "text": [
+        "app.compositions.values.source"
       ]
     },
     "Paragraph/composition-pin-summary": {
