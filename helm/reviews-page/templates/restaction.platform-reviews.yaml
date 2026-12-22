@@ -347,6 +347,10 @@ spec:
         cards: $shown[0:24],
         more: ([ ($shown | length) - 24, 0 ] | max),
         matched: ($shown | length),
+        {{/* The line under the cards, once: the page draws 24 and pages them 8 at a time. The English is the fallback for a frontend whose catalog lacks the key yet, with the numbers in it. */}}
+        moreText: ("24 of " + ($shown | length | tostring) + " are shown here, 8 to a page. The Full list has all " + ($shown | length | tostring) + "."),
+        moreTextKey: "app.reviews.more.sentence",
+        moreTextParams: { shown: 24, perPage: 8, total: ($shown | length) },
         total: ($matchedAll | length),
         state: $sel,
         q: $qraw,

@@ -13,16 +13,17 @@ spec:
     name: platform-reviews
     namespace: {{ $.Values.namespace }}
   widgetData:
-    {{/* One sentence for the two caps (the 24 the page draws, 8 to a page): said once, with the numbers. The text is the catalog's, so the literal is empty. */}}
+    {{/* One sentence for the two caps (the 24 the page draws, 8 to a page), said once, with the numbers. The filter of platform-reviews emits the English
+         (the fallback for a catalog without the key), the key and its parameters; they are read from the data. */}}
     text: ""
-    textKey: app.reviews.more.sentence
-    textParams:
-      shown: 24
-      perPage: 8
-      total: 0
+    textKey: ""
     type: secondary
   widgetDataTemplate:
+  - forPath: text
+    expression: '${ .moreText // "" }'
+  - forPath: textKey
+    expression: '${ .moreTextKey // "" }'
   - forPath: textParams
-    expression: '${ { shown: 24, perPage: 8, total: (.matched // 0) } }'
+    expression: '${ .moreTextParams // {} }'
   resourcesRefs:
     items: []

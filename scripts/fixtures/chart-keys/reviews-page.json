@@ -420,13 +420,13 @@
       "columns[2].title": "app.reviews.columns.queries",
       "columns[3].title": "app.reviews.columns.returned",
       "columns[4].title": "app.reviews.columns.what-happened"
-    },
-    "Paragraph/reviews-more": {
-      "text": "app.reviews.more.sentence"
     }
   },
   "keyPrefix": "app.reviews.",
   "sharedPrefixes": [
     "app.shared."
+  ],
+  "dataKeys": [
+    "Paragraph/reviews-more text"
   ]
 }
