@@ -1,5 +1,5 @@
 {{/* "Close" in the record drawer (frame 7), beside Open trace and Copy record: closes the drawer, writes nothing (the `dismiss` action,
-     frontend 1.8.233). Unsaved input would ask first; this drawer holds none. */}}
+     in the frontend release that carries it). Unsaved input would ask first; this drawer holds none. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
