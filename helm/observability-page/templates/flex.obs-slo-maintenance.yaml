@@ -1,4 +1,4 @@
-{{/* The SLOs tab's maintenance notes: one secondary line per window whose figure excluded declared maintenance (obs-slo's `maintenance`), nothing when none did. */}}
+{{/* The maintenance notes of the Availability card (drawn inside it, under its title): one secondary line per window whose figure excluded declared maintenance (obs-slo's `maintenance`), nothing when none did. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

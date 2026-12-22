@@ -235,6 +235,19 @@ def check_maintenance(c):
            [('app.observability.slo-maintenance.excluded', {'minutes': 2}), ('app.observability.slo-maintenance.not-applied', {'minutes': 2}),
             ('app.observability.slo-maintenance.burn', {'minutes': 50})])
     expect(p, '30d: per-figure minutes', [(a.get('maintenanceMinutes'), a.get('maintenanceNotAppliedMinutes')) for a in out['availability']], [(2, 2), (2, 2)])
+    # WHERE the notes are drawn: inside the Availability card, under its title, because every one of them is about the availability figure (its range or
+    # 30 days, what is not applied to the 30-day figure, the burn window). The latency statements are the original ones, which exclude nothing, so the
+    # Latency card says nothing about maintenance. The card holds the notes only while one exists (no empty row).
+    card = lambda out: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'obs-slo-avail-card', out, {}, 'availability card')['spec']['widgetData']['items']]
+    _, with_note = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=3600, maintenance_not_applied_seconds=0, window_seconds=2592000)))
+    expect(p, 'a note: the Availability card holds the notes, then the figures', card(with_note), ['obs-slo-maintenance', 'obs-slo-avail-row'])
+    _, none = resolve(c, {}, dict(WEEK, avail30=full))
+    expect(p, 'CONTROL no note: the card holds the figures alone', card(none), ['obs-slo-avail-row'])
+    tab = [i['resourceRefId'] for i in c.get('Col', 'obs-tab-slos')['spec']['widgetData']['items']]
+    expect(p, 'the tab no longer draws the notes under the window line', 'obs-slo-maintenance' in tab, False)
+    lat = [open(os.path.join(SLO, STAGES[k] + '.sql'), encoding='utf-8').read() for k in ('apiLat', 'uiLat')]
+    expect(p, 'the latency statements exclude no maintenance (so the Latency card says nothing of it)', [('maintenance' in t) for t in lat], [False, False])
+    expect(p, 'the notes are about the availability statement, the not-applied rows and the burn window only', sorted(out['maintenance']), ['avail', 'burn', 'notApplied'])
     # A column that is NULL reads as 0. No rows is "no samples", as before.
     _, out = resolve(c, {}, dict(WEEK, avail30=withcol(full, maintenance_seconds=None, maintenance_not_applied_seconds=None)))
     expect(p, 'NULL columns: no notes', out['maintenance'], {'avail': None, 'notApplied': None, 'burn': None})
