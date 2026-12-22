@@ -247,7 +247,7 @@ def main():
     evp = template(named(docs, 'Listy', 'list-composition-detail-events'), 'dataSource')
     ev = lambda cid: jq(evp, {'list': [], 'compositionId': cid})[0]
     check('events: the empty states carry their catalog keys', (ev('abc')['titleKey'], ev('')['titleKey']), ('app.compositions.events.none', 'app.compositions.events.not-correlated'))
-    check('events: and keep the English as the literal fallback', (ev('abc')['title'], ev('')['title'].startswith('Events cannot be correlated')), ('No events recorded for this composition', True))
+    check('events: and keep the English as the literal fallback', (ev('abc')['title'], ev('')['title'].startswith('Events can’t be matched')), ('No events recorded for this composition', True))
     # Phone width: the last column of the values table is "Default", not "Blueprint default", which was cut off at the edge at 390 px.
     cols = named(docs, 'Table', 'table-composition-detail-values')['spec']['widgetData']['columns']
     check('values table: the last column header is short and keyed', (cols[-1]['title'], cols[-1]['titleKey']), ('Default', 'app.compositions.values.column-default-short'))
