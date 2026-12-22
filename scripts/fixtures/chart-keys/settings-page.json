@@ -16,6 +16,12 @@
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
+    "Button/access-revoke actions.rest[0].confirmation": [
+      "app.settings.access-revoke.confirm-message",
+      "app.settings.access-revoke.confirm-message-unread",
+      "app.settings.access-revoke.confirm-ok",
+      "app.settings.access-revoke.confirm-title"
+    ],
     "Button/settings-user-created-give-access disabledReason": [
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked"
