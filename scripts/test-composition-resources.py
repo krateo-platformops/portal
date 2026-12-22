@@ -255,7 +255,7 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
     # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
     check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else ('app.compositions.resources.state-healthy' if want_label == 'Healthy' else None))
     # A row with no health signal carries its CODE apart, so the table can say "No health signal" and keep the code for the tooltip.
-    check(f'{label}: noSignalCode is the code of a no-signal row, and only that', rows[0].get('noSignalCode'), want_label if ((want_state == 'noReadiness' and want_label in ('NoReadyCondition', 'ZeroEvidence', 'GrantNotSettled', 'AssumedUpToDate')) or want_state in ('notObserved', 'readyNotSet')) else '')
+    check(f'{label}: noSignalCode is the code of a no-signal row, and only that', rows[0].get('noSignalCode'), 'Ready=Unknown' if want_state == 'unknown' else want_label if ((want_state == 'noReadiness' and want_label in ('NoReadyCondition', 'ZeroEvidence', 'GrantNotSettled', 'AssumedUpToDate')) or want_state in ('notObserved', 'readyNotSet')) else '')
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -386,14 +386,14 @@ check('one drifting child: counted healthy, its row reads Drift, not converged',
 # CONTROLS for the two assertions above, run on mutated copies of the chart's own program: drift
 # counted by its display state, and a Ready=Unknown counted healthy, must each be caught.
 DRIFT_ARM = '{s: "drift", l: "Drift", c: "healthy"}'
-UNKNOWN_ARM = '{s: "unknown", l: "Unknown"}'
+UNKNOWN_ARM = '{s: "unknown", l: "Unknown", code: true, t: "Ready=Unknown"}'
 check('the drift arm carries its count class (both CR arms)', prog.count(DRIFT_ARM), 2)
 check('the Ready=Unknown arm is there once', prog.count(UNKNOWN_ARM), 1)
 _drift_in = payload(conds(('Ready', 'True', 'Available'), ('Synced', 'False', 'ReconcileError')),
                     getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP)
 _ctl = jq(prog.replace(DRIFT_ARM, '{s: "drift", l: "Drift"}'), _drift_in)
 check('control: drift counted by its display state is caught', _ctl['healthyCount'] == 1, False)
-_ctl = jq(prog.replace(UNKNOWN_ARM, '{s: "unknown", l: "Unknown", c: "healthy"}'),
+_ctl = jq(prog.replace(UNKNOWN_ARM, '{s: "unknown", l: "Unknown", c: "healthy", code: true, t: "Ready=Unknown"}'),
           payload(conds(('Ready', 'Unknown', '')), getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))
 check('control: a Ready=Unknown counted healthy is caught', (_ctl['healthyCount'], _ctl['resources'][0].get('countedAs')) == (0, 'unknown'), False)
 
@@ -526,8 +526,10 @@ check('Relations: a row with no health signal says so in words, by catalog key, 
 for _st, _code in (('notObserved', 'NotObserved'), ('notObserved', 'ObserveFailed'), ('readyNotSet', 'ReadyNotSetAfterObserve')):
     _c = _statecell({'state': _st, 'stateLabel': _code, 'noSignalCode': _code})
     check(f'Relations: {_st} ({_code}) says the same words as the other no-signal rows, the code in the tooltip', (_c.get('stringValue'), _c.get('stringValueKey'), _c.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', _code))
-_unk = _statecell({'state': 'unknown', 'stateLabel': 'Unknown', 'noSignalCode': ''})
-check('control: Ready=Unknown stays the Kubernetes word', (_unk.get('stringValue'), _unk.get('tooltip')), ('Unknown', None))
+_unk = _statecell({'state': 'unknown', 'stateLabel': 'Unknown', 'noSignalCode': 'Ready=Unknown'})
+check('Relations: a Ready=Unknown row counted without a health signal says the same words, "Ready=Unknown" in the tooltip', (_unk.get('stringValue'), _unk.get('stringValueKey'), _unk.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', 'Ready=Unknown'))
+_unk0 = _statecell({'state': 'unknown', 'stateLabel': 'Unknown', 'noSignalCode': ''})
+check('control: a row that carries no code keeps its own label, no tooltip', (_unk0.get('stringValue'), _unk0.get('tooltip')), ('Unknown', None))
 _phase = _statecell({'state': 'noReadiness', 'stateLabel': 'Failed', 'noSignalCode': ''})
 check('control: a child\'s own status.phase stays as the object says it, no tooltip', (_phase.get('stringValue'), _phase.get('stringValueKey'), _phase.get('tooltip')), ('Failed', None, None))
 _zero = _statecell({'state': 'noReadiness', 'stateLabel': 'ZeroEvidence', 'noSignalCode': 'ZeroEvidence'})

@@ -410,7 +410,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
               elif $rs == "False" then {s: "converging", l: (readyFalseConverging[$rr] // (if $rr != "" then $rr else "NotReady" end))}
               {{/* Ready=Unknown for any other reason: a third state, never progress (core-provider
                    counts it converging; both leave it out of the healthy count). */}}
-              else {s: "unknown", l: "Unknown"} end )
+              else {s: "unknown", l: "Unknown", code: true, t: "Ready=Unknown"} end )
           elif $g == "apps" and (["deployments", "statefulsets", "daemonsets", "replicasets"] | any(. == $k)) then
             {{/* workloadReady: a DaemonSet is told by status.desiredNumberScheduled; the others are
                  Deployment-shaped, spec.replicas defaulting to 1. Never failed: unready replicas,
@@ -492,10 +492,10 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
           stateLabel: $v.l,
           {{/* The label of a row with no health signal is a CODE (NoReadyCondition, or the reason the controllers record: ZeroEvidence,
                GrantNotSettled, AssumedUpToDate, NotObserved, ObserveFailed, ReadyNotSetAfterObserve), not a word for a person: the table says
-               "No health signal", as the card above it does, and keeps the code for the tooltip. Ready=Unknown stays "Unknown": it is
-               Kubernetes' own word. A child's own status.phase ("Failed" on a MongoDBCommunity) is a word the object
+               "No health signal", as the card above it does, and keeps the code for the tooltip. A Ready=Unknown with a reason no list names is
+               the same: no signal, with "Ready=Unknown" for the tooltip (the label stays "Unknown", Kubernetes' own word, for the rollout and the filters). A child's own status.phase ("Failed" on a MongoDBCommunity) is a word the object
                carries and stays. */}}
-          noSignalCode: (if ($v.code // false) then $v.l else "" end),
+          noSignalCode: (if ($v.code // false) then ($v.t // $v.l) else "" end),
           label: $v.l,
           {{/* A requires-action row's own words: the condition's message verbatim, and what to do. "" otherwise. */}}
           detail: ($v.d // ""),

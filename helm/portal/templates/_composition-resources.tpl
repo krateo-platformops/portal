@@ -320,7 +320,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
       | (($c | length) == 0) as $noconds
       {{/* No readiness to read: labelled with the child's own status.phase when it has one
            ("Failed" on a MongoDBCommunity), verbatim, else NoReadyCondition. */}}
-      | {s: "noReadiness", l: (if $noconds and $phase != "" then $phase else "NoReadyCondition" end)} as $noReadiness
+      | {s: "noReadiness", l: (if $noconds and $phase != "" then $phase else "NoReadyCondition" end), code: (($noconds and $phase != "") | not)} as $noReadiness
       | {s: "healthy", l: "Healthy"} as $healthy
       {{/* crdReady's order: NamesAccepted=False first (a name conflict is terminal, even while
            Established or terminating), then Established=True while not Terminating. Anything else
@@ -351,7 +351,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
                  reason this list does not name is CONVERGING when False (core-provider's
                  default), and its label is the reason verbatim, as `kubectl get -o yaml` reads. */}}
             ( if $rd == null then $noReadiness
-              elif $rs == "True" and $rr == "AssumedUpToDate" then {s: "noReadiness", l: $rr}
+              elif $rs == "True" and $rr == "AssumedUpToDate" then {s: "noReadiness", l: $rr, code: true}
               elif $rs == "True" then (if $unsynced then {s: "drift", l: "Drift", c: "healthy"} else $healthy end)
               elif $rs == "False" and $rr == "TerminalByDesign" then {s: "healthy", l: $rr}
               {{/* REQUIRES YOUR ACTION (oasgen-provider 1.8.1). A spec edit that is never sent to the
@@ -397,19 +397,19 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
               elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownHealthy | any(. == $rr)) then {s: "healthy", l: $rr}
               elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownConverging | any(. == $rr)) then {s: "converging", l: $rr}
               elif $rr == "NotObserved" or $rr == "ObserveFailed" then
-                (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve"} end)
+                (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr, code: true} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve", code: true} end)
               {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
                    generated into readyUnevaluated (portal.readyReasonDefs): nothing could be assessed, so the row
                    reads the reason verbatim and counts as no evidence. After the arm above, which keeps ObserveFailed's own
                    reading, and after the failed arms, which keep their precedence. */}}
-              elif (readyUnevaluated | any(. == $rr)) then {s: "noReadiness", l: $rr}
+              elif (readyUnevaluated | any(. == $rr)) then {s: "noReadiness", l: $rr, code: true}
               {{/* The label of a converging Ready=False is the reason verbatim, except where the
                    portal's one definition of a composition's converging reasons names another
                    (portal.readyReasonDefs: a timer-bounded helm operation reads Pending). */}}
               elif $rs == "False" then {s: "converging", l: (readyFalseConverging[$rr] // (if $rr != "" then $rr else "NotReady" end))}
               {{/* Ready=Unknown for any other reason: a third state, never progress (core-provider
                    counts it converging; both leave it out of the healthy count). */}}
-              else {s: "unknown", l: "Unknown"} end )
+              else {s: "unknown", l: "Unknown", code: true, t: "Ready=Unknown"} end )
           elif $g == "apps" and (["deployments", "statefulsets", "daemonsets", "replicasets"] | any(. == $k)) then
             {{/* workloadReady: a DaemonSet is told by status.desiredNumberScheduled; the others are
                  Deployment-shaped, spec.replicas defaulting to 1. Never failed: unready replicas,
@@ -489,6 +489,12 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
                pill rule is a single PascalCase K8s-native token, taken from the object where
                possible. */}}
           stateLabel: $v.l,
+          {{/* The label of a row with no health signal is a CODE (NoReadyCondition, or the reason the controllers record: ZeroEvidence,
+               GrantNotSettled, AssumedUpToDate, NotObserved, ObserveFailed, ReadyNotSetAfterObserve), not a word for a person: the table says
+               "No health signal", as the card above it does, and keeps the code for the tooltip. A Ready=Unknown with a reason no list names is
+               the same: no signal, with "Ready=Unknown" for the tooltip (the label stays "Unknown", Kubernetes' own word, for the rollout and the filters). A child's own status.phase ("Failed" on a MongoDBCommunity) is a word the object
+               carries and stays. */}}
+          noSignalCode: (if ($v.code // false) then ($v.t // $v.l) else "" end),
           label: $v.l,
           {{/* A requires-action row's own words: the condition's message verbatim, and what to do. "" otherwise. */}}
           detail: ($v.d // ""),
