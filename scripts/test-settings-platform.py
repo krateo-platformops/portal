@@ -287,7 +287,7 @@ def card_children(state, data):
     tmpl = {e['forPath']: e['expression'] for e in spec['widgetDataTemplate']}
     out = read(data)
     items = tbi.jq(tmpl['items'][2:-1].strip(), out)
-    footer = tbi.jq(tmpl['footer'][2:-1].strip(), out)
+    footer = spec['widgetData'].get('footer') or []
     return [i['resourceRefId'] for i in items], [i['resourceRefId'] for i in footer]
 
 
