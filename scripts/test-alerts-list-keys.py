@@ -100,7 +100,7 @@ def main():
     nev = jq(lst, {'alerts': {'items': [{'metadata': {'name': 'n1', 'namespace': 'krateo-alerts'}, 'spec': {'threshold': 1}, 'status': {'state': 'OK'}}]}, 'incidents': [], 'status': 'all'})
     if nev['rows'][0]['tagParams'] != {'state': 'not_evaluated', 'paused': 'false'}:
         f.append(f'a not evaluated card: {nev["rows"][0]["tagParams"]}')
-    inc = [{'alert': 'a1', 'state': 'Open', 'at': '2026-12-14T10:00:00Z'}, {'alert': 'a1', 'state': 'Open', 'at': '2026-12-14T11:00:00Z'}]
+    inc = [{'alert': 'a1', 'ns': 'krateo-alerts', 'state': 'Open', 'at': '2026-12-14T10:00:00Z'}, {'alert': 'a1', 'ns': 'krateo-alerts', 'state': 'Open', 'at': '2026-12-14T11:00:00Z'}]
     out = jq(lst, {'alerts': {'items': [alert('a1'), alert('a2', 'OK'), alert('a3', 'PENDING', True, '1h')]}, 'incidents': inc, 'status': 'all'})
     for s in out['stats']:
         if not s.get('titleKey', '').startswith('app.alerts.'):
@@ -123,7 +123,7 @@ def main():
     # an ICU select key is an identifier: a hyphen makes the whole message unparseable and the literal shows (found in the Italian shots)
     if any('-' in str(v) for r in out['rows'] for v in r['tagParams'].values()):
         f.append('a tag param holds a hyphen: it is a select key')
-    if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or r3['tagParams'] != {'state': 'pending', 'paused': 'true'}:
+    if (r1['tagKey'], r1['tagParams']) != ('app.alerts.cards.state', {'state': 'alert', 'paused': 'false'}) or (r3['tagKey'], r3['tagParams']) != ('app.alerts.detail.tag-paused', {}):
         f.append(f'card state: {r1["tagParams"]}, {r3["tagParams"]}')
     if r1['detailKey'] != 'app.alerts.cards.foot' or r1['detailParams']['since_kind'] != 'alert' or r1['detailParams']['interval'] != 'none' or r1['detailParams']['sep'] != 'no':
         f.append(f'card footer: {r1["detailParams"]}')

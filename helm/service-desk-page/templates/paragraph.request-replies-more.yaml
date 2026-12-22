@@ -1,4 +1,4 @@
-{{/* "Older replies are in Zendesk": the provider read only the newest page of comments. */}}
+{{/* "Older replies are in Zendesk": the thread is truncated (conversation status.truncated: more public comments than the provider keeps, or than one Zendesk page). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

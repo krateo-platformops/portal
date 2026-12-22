@@ -36,6 +36,7 @@ spec:
   widgetData:
     allowedResources:
     - pageheaders
+    - paragraphs
     - flexes
     - listies
     - rows
@@ -51,7 +52,7 @@ spec:
     - resourceRefId: alerts-charts
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .failed or (.total // 0) == 0 then [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" }, { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + [ { resourceRefId: "alerts-list-card" }, { resourceRefId: "alerts-charts" } ] end }'
+    expression: '${ if .failed or (.total // 0) == 0 then [ { resourceRefId: "alerts-page-header" } ] + (if (.scope.kind // "none") != "none" then [ { resourceRefId: "alerts-scope" } ] else [] end) + [ { resourceRefId: "alerts-list-card" } ] else [ { resourceRefId: "alerts-page-header" } ] + (if (.scope.kind // "none") != "none" then [ { resourceRefId: "alerts-scope" } ] else [] end) + [ { resourceRefId: "alerts-toolbar" }, { resourceRefId: "alerts-active-search" }, { resourceRefId: "alerts-stats" } ] + [ { resourceRefId: "alerts-list-card" }, { resourceRefId: "alerts-charts" } ] end }'
   resourcesRefs:
     items:
     - id: alerts-page-header
@@ -59,6 +60,12 @@ spec:
       name: alerts-page-header
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
+      verb: GET
+    - id: alerts-scope
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: alerts-scope
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: alerts-toolbar
       apiVersion: widgets.templates.krateo.io/v1beta1

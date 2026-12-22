@@ -66,7 +66,7 @@ def run(chart, inc, al, label):
     ex = {'name': inc['metadata']['name'], 'namespace': NS}
     return tpr.resolved(chart, 'incident-detail', {'incident': inc, 'incidents': {'items': [inc]},
                                                     'incidentApplies': 'ERROR:the server could not find the requested resource',
-                                                    'alert': al}, ex)
+                                                    'alert': al} | {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}, 'accessCreateAlert': {'allowed': True}}, ex)
 
 
 # (label, builder kwargs, nextStepKey)

@@ -1,0 +1,37 @@
+{{/* Reply: opens the reply form (request-reply) in a drawer. Drawn by the replies card only when a reply can be written (zendesk-request `.canReply`:
+     the request has a Zendesk number, the ZendeskRequestReply kind is served, and the caller may create one). It replaces the disabled "Add a note". */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-reply-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reply
+    labelKey: app.service-desk.request-reply.open
+    icon: fa-reply
+    type: default
+    size: middle
+    clickActionId: open-reply
+    actions:
+      openDrawer:
+        - id: open-reply
+          type: openDrawer
+          resourceRefId: reply-form
+          title: Reply to this request
+          titleKey: app.service-desk.request-reply.drawer-title
+          size: default
+  resourcesRefs:
+    items:
+      - id: reply-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-reply
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

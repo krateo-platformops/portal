@@ -62,6 +62,7 @@ if __name__ == '__main__':
     _args.check(valued=('--crds',))
 import datetime
 import importlib.util
+import json
 import os
 import sys
 from urllib.parse import parse_qs
@@ -139,7 +140,7 @@ def responses(**over):
     return r
 
 
-def resolve(resp, extras):
+def resolve(resp, extras, read=None, all_ns=False):
     """incidents-list over `resp`: a step's response, or a list of errors (as snowplow accumulates
     them under the errorKey) for a failed call."""
     ra = CH.get('RESTAction', 'incidents-list')
@@ -150,6 +151,15 @@ def resolve(resp, extras):
             data[step['errorKey']] = raw
         elif raw is not None:
             data[step['name']] = raw
+    # the namespaces the caller may READ incidents in (the readNamespaces stage's filtered answer); by default the namespaces the incidents are in
+    if read is None:
+        inc = resp.get('incidents')
+        read = sorted({(i.get('metadata') or {}).get('namespace') for i in (inc.get('items', []) if isinstance(inc, dict) else []) if (i.get('metadata') or {}).get('namespace')})
+    data['listAll'] = {'allowed': bool(all_ns)}   # may the caller list incidents cluster-wide (the access stage's answer)
+    if read == 'ERROR':
+        data['readNamespacesError'] = ['forbidden']
+    else:
+        data['readNamespaces'] = read
     return tbi.jq(ra['spec']['filter'], data)
 
 
@@ -176,10 +186,10 @@ def items_of(kind, name, out, extras=None):
 
 def check_default_is_open():
     f = []
-    out = resolve(responses(), {'projects': 'team-a'})
+    out = resolve(responses(), {'projects': 'krateo-system'})
     expect(f, 'no ?status: Open', (out['status'], [r['name'] for r in out['rows']]), ('open', ['inc-lat', 'inc-disk']))
     href, prompt = ask(out['askHref'])
-    expect(f, 'self page, scope kept, the default left out', href, '/incidents?projects=team-a')
+    expect(f, 'self page, scope kept, the default left out', href, '/incidents?projects=krateo-system')
     expect(f, 'the prompt is about the open ones', prompt,
            'Triage my open incidents: 2 of 5 incidents. They are: 1. "API latency p95" — connection pool exhausted on '
            'orders-db (triggered 2026-11-08) 2. "Disk pressure" — PVC data-pg-0 at 97% (triggered 2026-11-06).' + TAIL)
@@ -192,9 +202,9 @@ def check_default_is_open():
            [('All', 'app.incidents.state.all'), ('Open', 'app.incidents.state.open'), ('Analyzing', 'app.incidents.state.analyzing'),
             ('Verifying', 'app.incidents.state.verifying'), ('Resolved', 'app.incidents.state.resolved')])
     expect(f, 'the chips keep the scope', [c['route'] for c in out['chips']],
-           ['/incidents?projects=team-a&status=all', '/incidents?projects=team-a',
-            '/incidents?projects=team-a&status=analyzing', '/incidents?projects=team-a&status=verifying',
-            '/incidents?projects=team-a&status=resolved'])
+           ['/incidents?projects=krateo-system&status=all', '/incidents?projects=krateo-system',
+            '/incidents?projects=krateo-system&status=analyzing', '/incidents?projects=krateo-system&status=verifying',
+            '/incidents?projects=krateo-system&status=resolved'])
     expect(f, 'the per-alert links are untouched', [a['askHref'].split('?ask=')[0] for a in out['awaiting']], ['/incidents'])
     many = [incident(f'i{i}', 'Open', f'2026-11-{i + 10:02d}T00:00:00Z', cause='x' * 200) for i in range(10)]
     _, prompt = ask(resolve(responses(incidents={'items': many}), {})['askHref'])
@@ -231,10 +241,10 @@ def check_status_param():
     expect(f, 'empty state: the line in place of the cards', items_of('Card', 'incidents-list-card', out, {'status': 'closed'}),
            ['incidents-status-chips', 'incidents-empty'])
     expect(f, 'empty state: the line says the range', widget_data('Paragraph', 'incidents-empty', out)['text'], 'No incident closed in the last 7 days.')
-    out = resolve(responses(), {'status': 'foo', 'projects': 'team-a'})
+    out = resolve(responses(), {'status': 'foo', 'projects': 'krateo-system'})
     href, prompt = ask(out['askHref'])
     expect(f, 'not a state: no rows, no chip active', (out['rows'], [c['active'] for c in out['chips']]), ([], [False] * 5))
-    expect(f, 'not a state: kept', href, '/incidents?projects=team-a&status=foo')
+    expect(f, 'not a state: kept', href, '/incidents?projects=krateo-system&status=foo')
     expect(f, 'not a state: the prompt says nothing is in it', prompt,
            'No incident is in the state "foo"; my 5 incidents are in other states, with 1 alert firing with no incident '
            '(Pod restarts). Tell me whether anything here needs attention — grounded in the evidence on this page.')
@@ -435,7 +445,7 @@ def check_no_model_analysis():
 
 def check_routes():
     f = []
-    ex = {'projects': 'team-a', 'status': 'resolved', 'range': '30d', 'view': 'table'}
+    ex = {'projects': 'krateo-system', 'status': 'resolved', 'range': '30d', 'view': 'table'}
     out = resolve(responses(), ex)
     # The range and the view are URL-bound Segmented switches: the frontend writes the param and keeps
     # the others, so incidents-list builds no route for them; the chart owns the param, the options
@@ -449,9 +459,9 @@ def check_routes():
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
            ('view', [('summary', 'Summary'), ('table', 'Full list')], 'summary'))
     expect(f, 'state chips keep range and view', [c['route'] for c in out['chips']][:2],
-           ['/incidents?projects=team-a&range=30d&view=table', '/incidents?projects=team-a&status=open&range=30d&view=table'])
+           ['/incidents?projects=krateo-system&range=30d&view=table', '/incidents?projects=krateo-system&status=open&range=30d&view=table'])
     href, _ = ask(out['askHref'])
-    expect(f, 'Ask Agentiko keeps every param, in the page order', href, '/incidents?projects=team-a&status=resolved&range=30d&view=table')
+    expect(f, 'Ask Agentiko keeps every param, in the page order', href, '/incidents?projects=krateo-system&status=resolved&range=30d&view=table')
     expect(f, 'an unknown range is 7d', resolve(responses(), {'range': '1y'})['range'], '7d')
     tpl = widget_data('Listy', 'incidents-status-chips', out, ex)['itemTemplate']
     expect(f, 'incidents-status-chips: chips that navigate', (tpl['rowVariant'], tpl['navigateTo']), ('chip', '{route}'))
@@ -483,7 +493,7 @@ def check_layout():
     f = []
     out = resolve(responses(), {})
     expect(f, 'the page', items_of('Flex', 'page-incidents', out),
-           ['incidents-page-header', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-awaiting-row', 'incidents-list-card', 'incidents-charts'])
+           ['incidents-page-header', 'incidents-scope', 'incidents-toolbar', 'incidents-active-search', 'incidents-stats', 'incidents-awaiting-row', 'incidents-list-card', 'incidents-charts'])
     bar = widget_data('Row', 'incidents-toolbar', out)
     expect(f, 'the toolbar: the range left, the search in a quarter (as on /marketplace), stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs']) for i in bar['items']], [('incidents-range-group', 18, 24), ('incidents-search-wrap', 6, 24)])
@@ -680,11 +690,12 @@ def check_awaiting():
                   zip(sorted(out['awaiting'], key=lambda r: r['alertRoute']), sorted([x for x in alerts if x['metadata']['name'] != 'muted'], key=lambda x: '/' + x['metadata']['name']))),
            [True] * len(out['awaiting']))
     tpl = lst['itemTemplate']
-    expect(f, 'Investigate is a visible button on the row (the row itself opens the alert), nothing in a menu',
+    expect(f, 'Open alert and Investigate are both visible buttons on the row, nothing in a menu; Open alert is a plain button, not the Agentiko entry point, so it stays usable with Agentiko off (issue #839)',
            (tpl['rowActionsDisplay'], [(r['actionId'], r['labelKey'], r['type'], r.get('intent')) for r in tpl['rowActions']]),
-           ('buttons', [('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')]))
-    expect(f, 'Investigate opens the rail',
-           [(n['id'], n['path']) for n in lst['actions']['navigate']], [('investigate', '${askHref}')])
+           ('buttons', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default', None),
+                        ('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')]))
+    expect(f, 'Open alert goes to the row\'s own alert page, Investigate opens the rail',
+           [(n['id'], n['path']) for n in lst['actions']['navigate']], [('open-alert', '${alertRoute}'), ('investigate', '${askHref}')])
     expect(f, 'since-when is a keyed line from the row\'s own fields',
            (tpl['subSecondaryText'], tpl['subSecondaryTextKeyField'], tpl['subSecondaryTextParamsField']),
            ('{sinceText}', 'sinceTextKey', 'sinceTextParams'))
@@ -811,16 +822,16 @@ def check_full_list_shows_all():
 
 def check_tile_routes():
     f = []
-    ex = {'projects': 'team-a', 'status': 'verifying', 'range': '30d', 'view': 'table', 'q': 'a b'}
+    ex = {'projects': 'krateo-system', 'status': 'verifying', 'range': '30d', 'view': 'table', 'q': 'a b'}
     out = timed(ex)
     ex_all = {k: v for k, v in ex.items() if k != 'q'}  # with the search nothing matches: no figure but Open is drawn
     out_all = timed(ex_all)
     chip = {c['label']: c['route'] for c in out_all['chips']}
     expect(f, 'a state figure routes as its chip (view, range, projects kept); Time to resolve does not',
            [(s['title'], s['route']) for s in out_all['stats']],
-           [(t, chip.get(t, '/incidents?projects=team-a&status=open&range=30d&view=table')) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
+           [(t, chip.get(t, '/incidents?projects=krateo-system&status=open&range=30d&view=table')) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
     expect(f, 'Open is the Summary default, not the Full list one: it is named in the table view, the rest kept', out['stats'][0]['route'],
-           '/incidents?projects=team-a&status=open&range=30d&view=table&q=a%20b')
+           '/incidents?projects=krateo-system&status=open&range=30d&view=table&q=a%20b')
     zero = resolve(responses(incidents={'items': []}), {})
     expect(f, 'a zero Open figure still routes (the others are not drawn at 0)', [s['route'] for s in zero['stats']], ['/incidents'])
     failed = resolve(responses(incidents=['dial tcp: i/o timeout']), ex)
@@ -872,7 +883,80 @@ def check_ordinal():
     return f
 
 
-CHECKS = [check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
+
+# --- every namespace the caller may read (a tenant sees its own, an admin all) -----------------------------------------
+def in_ns(items, ns):
+    return [dict(i, metadata=dict(i['metadata'], namespace=ns)) for i in items]
+
+
+def uaf(items, readable):
+    """What snowplow's userAccessFilter does with the cluster-wide list: keep the items in namespaces the caller may list."""
+    return [i for i in items if i['metadata'].get('namespace') in readable]
+
+
+TENANT_INC = in_ns([incident('inc-web', 'Open', '2026-11-08T10:00:00Z', alert='api-latency', cause='image pull failed')], 'team-a')
+OTHER_INC = in_ns([incident('inc-web', 'Open', '2026-11-08T11:00:00Z', alert='api-latency', cause='disk full on team-b volume'),
+                   incident('inc-db', 'Open', '2026-11-08T12:00:00Z', alert='api-latency', cause='team-b secret leak risk')], 'team-b')
+NS_ALERTS = in_ns([alert('api-latency', 'Latency of team A')], 'team-a') + in_ns([alert('api-latency', 'Latency of team B')], 'team-b')
+
+
+def check_tenant_reads_its_namespace_only():
+    f = []
+    ra = CH.get('RESTAction', 'incidents-list')
+    steps = {st['name']: st for st in ra['spec']['api']}
+    for name, res in (('incidents', 'incidents'), ('alerts', 'alerts')):
+        st = steps[name]
+        expect(f, f'{name}: the cluster-wide list, no namespace written in the path', st['path'], f'/apis/observability.krateo.io/v1alpha1/{res}')
+        expect(f, f'{name}: refiltered to what the caller may list', st['userAccessFilter'],
+               {'verb': 'list', 'group': 'observability.krateo.io', 'resource': res, 'namespaceFrom': '.metadata.namespace'})
+    raw = {'incidents': {'items': TENANT_INC + OTHER_INC}, 'alerts': {'items': NS_ALERTS}}
+    mine = {'incidents': {'items': uaf(raw['incidents']['items'], {'team-a'})}, 'alerts': {'items': uaf(raw['alerts']['items'], {'team-a'})}}
+    out = resolve(mine, {})
+    expect(f, 'the tenant: only its own incident, whatever other namespaces hold', [(r['namespace'], r['name']) for r in out['rows']], [('team-a', 'inc-web')])
+    expect(f, 'the tenant: the title is its own alert\'s, never another namespace\'s', [r['title'] for r in out['rows']], ['Latency of team A'])
+    expect(f, 'the tenant: the figures count its incident only', (out['counts']['all'], out['counts']['open']), (1, 1))
+    expect(f, 'the tenant: the page names its namespace', out['scope'], {'kind': 'one', 'namespace': 'team-a', 'count': 1})
+    expect(f, 'the tenant: no namespace on the card (one namespace, the line says it)', widget_data('Listy', 'incidents-cards', out)['dataSource'][0]['tag'], '')
+    expect(f, 'the tenant: no card names another tenant\'s text anywhere', 'team-b' in json.dumps(out), False)
+    # the CONTROL: the filter is what keeps them out. Unfiltered, the other tenant's incidents are in the output.
+    leak = resolve(raw, {})
+    expect(f, 'control: without the filter the other namespace would show', sorted((r['namespace'], r['name']) for r in leak['rows']),
+           [('team-a', 'inc-web'), ('team-b', 'inc-db'), ('team-b', 'inc-web')])
+    return f
+
+
+def check_admin_reads_every_namespace():
+    f = []
+    raw = {'incidents': {'items': TENANT_INC + OTHER_INC}, 'alerts': {'items': NS_ALERTS}}
+    out = resolve(raw, {})
+    expect(f, 'an administrator: every namespace, newest first', [(r['namespace'], r['name']) for r in out['rows']], [('team-b', 'inc-db'), ('team-b', 'inc-web'), ('team-a', 'inc-web')])
+    expect(f, 'the same incident name in two namespaces is two incidents, each with its own alert title',
+           sorted((r['namespace'], r['title']) for r in out['rows'] if r['name'] == 'inc-web'), [('team-a', 'Latency of team A'), ('team-b', 'Latency of team B')])
+    expect(f, 'an alert\'s places are counted per namespace: team-b\'s inc-web is its 1st, inc-db its 2nd; team-a\'s inc-web its 1st',
+           sorted((r['namespace'], r['name'], r['ordinal']) for r in out['rows']), [('team-a', 'inc-web', '1st'), ('team-b', 'inc-db', '2nd'), ('team-b', 'inc-web', '1st')])
+    expect(f, 'the page says how many namespaces it reads', out['scope'], {'kind': 'many', 'namespace': '', 'count': 2})
+    expect(f, 'a card names its namespace when the list spans more than one', [c['tag'] for c in widget_data('Listy', 'incidents-cards', out)['dataSource']], [' · '.join(x) if x[0] else x[1] for x in [('', 'team-b'), ('', 'team-b'), ('', 'team-a')]])
+    expect(f, 'every card opens its own namespace\'s incident', sorted(r['namespace'] + '/' + r['name'] for r in out['rows']), ['team-a/inc-web', 'team-b/inc-db', 'team-b/inc-web'])
+    sc = widget_data('Paragraph', 'incidents-scope', out)
+    expect(f, 'the line is a catalog message', (sc['textKey'], sc['textParams']), ('app.incidents.scope.many', {'namespace': '', 'count': 2}))
+    one = widget_data('Paragraph', 'incidents-scope', resolve({'incidents': {'items': TENANT_INC}, 'alerts': {'items': NS_ALERTS[:1]}}, {}))
+    expect(f, 'one namespace is named', (one['textKey'], one['textParams']), ('app.incidents.scope.one', {'namespace': 'team-a', 'count': 1}))
+    nothing = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {})
+    expect(f, 'no incident anywhere and no readable namespace: the honest line, keyed', (nothing['scope']['kind'], widget_data('Paragraph', 'incidents-scope', nothing)['textKey'], items_of('Flex', 'page-incidents', nothing)[:2]), ('empty', 'app.incidents.scope.none', ['incidents-page-header', 'incidents-scope']))
+    # scope from the READ SET: a readable namespace with no incident is still named; many are counted; an unreadable read set falls back to the rows
+    one = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read=['team-c'])
+    expect(f, 'no incident in the one readable namespace: the line names it', (one['scope'], widget_data('Paragraph', 'incidents-scope', one)['textKey'], items_of('Flex', 'page-incidents', one)[:2]), ({'kind': 'one', 'namespace': 'team-c', 'count': 1}, 'app.incidents.scope.one', ['incidents-page-header', 'incidents-scope']))
+    allns = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read=['a', 'b', 'c'], all_ns=True)
+    sc = widget_data('Paragraph', 'incidents-scope', allns)
+    expect(f, 'may list incidents cluster-wide: "every namespace", no count', (allns['scope'], sc['textKey']), ({'kind': 'all', 'namespace': '', 'count': 0}, 'app.incidents.scope.all'))
+    many = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read=['a', 'b', 'c'])
+    expect(f, 'three readable namespaces, no incident: counted', many['scope'], {'kind': 'many', 'namespace': '', 'count': 3})
+    fb = resolve({'incidents': {'items': TENANT_INC}, 'alerts': {'items': NS_ALERTS[:1]}}, {}, read='ERROR')
+    expect(f, 'the read set unreadable: the rows decide', fb['scope'], {'kind': 'one', 'namespace': 'team-a', 'count': 1})
+    expect(f, 'the read set unreadable and no rows: no line', resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read='ERROR')['scope']['kind'], 'none')
+    return f
+
+CHECKS = [check_tenant_reads_its_namespace_only, check_admin_reads_every_namespace, check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
           check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_columns_without_values_are_absent, check_display_names, check_filter_keys]
 
 

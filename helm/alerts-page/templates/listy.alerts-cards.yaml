@@ -33,7 +33,9 @@ spec:
       iconVariant: tile
       primaryText: '{name}'
       secondaryText: '{tag}'
-      subPrimaryText: '{type}'
+      subPrimaryText: '{typeTag}'
+      subPrimaryTextKeyField: typeTagKey
+      subPrimaryTextParamsField: typeTagParams
       subSecondaryText: '{detail}'
       description: '{description}'
       cardCta: Open alert
@@ -55,6 +57,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | . + { description: (if (.description // "") == "" then "—" else .description end) } ] }'
+    expression: '${ ((.namespaces // []) | length > 1) as $multi | { Logs: ["app.alerts.signal.logs", "logs"], Metric: ["app.alerts.signal.metric", "metric"], Traces: ["app.alerts.signal.traces", "traces"], LogValue: ["app.alerts.signal.log-value", "logvalue"], TraceValue: ["app.alerts.signal.trace-value", "tracevalue"] } as $signals | [ (.rows // [])[] | ($signals[.type] // null) as $sig | . + { typeTag: (if $multi then ([ .type, .routeNs ] | map(select(. != "")) | join(" · ")) else .type end), typeTagKey: (if $sig == null then "" elif $multi and .routeNs != "" then "app.alerts.cards.signal-in" else $sig[0] end), typeTagParams: (if $sig != null and $multi and .routeNs != "" then { signal: $sig[1], namespace: .routeNs } else {} end), description: (if (.description // "") == "" then "—" else .description end) } ] }'
   resourcesRefs:
     items: []

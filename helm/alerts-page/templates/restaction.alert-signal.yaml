@@ -26,12 +26,27 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: alertError
-    - name: series
+    {{/* TENANT MODE (fails closed): this reads the telemetry store under the platform's credential, so it runs only for a caller who
+         may create alerts in the alert's namespace (an `access` stage: the caller's own RBAC, never a group name). The page does not
+         draw this card for anyone else, and the rbac.page-readers.yaml Roles do not let a reader-only group /call it; this is the
+         third check, for a caller who reaches it anyway. */}}
+    - name: mayCreate
       dependsOn:
         name: alert
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: mayCreateError
+      access:
+        verb: create
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
+    - name: series
+      dependsOn:
+        name: mayCreate
         iterator: |
           {{- include "alerts.signalDefs" . | nindent 10 }}
-          [ signalPlan | select(.ok) | { q: .q } ]
+          [ select(.mayCreate | (if type == "array" then (.[0] // {}) else (. // {}) end) | .allowed == true) | signalPlan | select(.ok) | { q: .q } ]
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
@@ -44,7 +59,8 @@ spec:
   filter: |
     {{- include "alerts.signalDefs" . | nindent 4 }}
     . as $in
-    | signalPlan as $plan
+    | (.mayCreate | (if type == "array" then (.[0] // {}) else (. // {}) end) | .allowed == true) as $creator
+    | (if $creator then signalPlan else { ok: false, reason: "denied", bucket: 60 } end) as $plan
     | ($plan.bucket) as $b
     | (($in.alert.spec.threshold // null) | if type == "number" then . else null end) as $threshold
     | ((($in.seriesError // null) != null) or ($plan.ok and (($in.series // null) == null))) as $failed

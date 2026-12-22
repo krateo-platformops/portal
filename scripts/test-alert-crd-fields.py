@@ -71,7 +71,7 @@ def check_create_form_fields_are_crd_fields():
 
 def check_edit_form_keeps_every_field():
     f = []
-    out = tbi.resolve(CH, 'alert-editdef', {'crd': CRD, 'alert': {'metadata': {'name': 'a', 'namespace': 'ns'}, 'spec': FULL_SPEC}}, {'name': 'a', 'namespace': 'ns'})
+    out = tbi.resolve(CH, 'alert-editdef', {'crd': CRD, 'alert': {'metadata': {'name': 'a', 'namespace': 'ns'}, 'spec': FULL_SPEC}, 'mayUpdate': {'allowed': True}}, {'name': 'a', 'namespace': 'ns'})
     wd = tbi.resolved_widget(CH, 'Form', 'alert-edit', out, {'name': 'a', 'namespace': 'ns'}, 'edit')['spec']['widgetData']
     offered = set(wd['schema']['properties'])
     if offered != set(CRD_SPEC['properties']):

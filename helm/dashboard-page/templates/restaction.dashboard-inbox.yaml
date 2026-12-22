@@ -100,28 +100,38 @@ spec:
       continueOnError: true
       errorKey: gate{{ title $key }}Error
     {{- end }}
-    {{/* Incidents and Alerts: plain reads as the caller, the same two incidents-list makes. The
+    {{/* Incidents and Alerts: every namespace the caller may read (the cluster-wide list under a userAccessFilter, as incidents-list makes them): a tenant's inbox counts its own namespace, an administrator's all. The
          stage filters keep only what the inbox reads: an Incident is about 26 KB on the demo cluster. */}}
     - name: incidents
       dependsOn:
         name: gateIncidents
         iterator: '.gateIncidents // []'
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/incidents
+      path: /apis/observability.krateo.io/v1alpha1/incidents
       verb: GET
       headers:
         - 'Accept: application/json'
-      filter: '[.incidents.items[]? | {name: (.metadata.name // ""), state: (.status.state // "Analyzing"), alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), at: (.spec.triggeredAt // .metadata.creationTimestamp // "")}]'
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
+        namespaceFrom: .metadata.namespace
+      filter: '[.incidents.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), state: (.status.state // "Analyzing"), alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), at: (.spec.triggeredAt // .metadata.creationTimestamp // "")}]'
       continueOnError: true
       errorKey: incidentsError
     - name: alerts
       dependsOn:
         name: gateAlerts
         iterator: '.gateAlerts // []'
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/alerts
+      path: /apis/observability.krateo.io/v1alpha1/alerts
       verb: GET
       headers:
         - 'Accept: application/json'
-      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), displayName: (.spec.displayName // ""), description: (.spec.description // ""), state: (.status.state // "")}]'
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: alerts
+        namespaceFrom: .metadata.namespace
+      filter: '[.alerts.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), displayName: (.spec.displayName // ""), description: (.spec.description // ""), state: (.status.state // "")}]'
       continueOnError: true
       errorKey: alertsError
     {{/* Platform review: the phase the Reviews page reads (rv_phase in reviews-page/_review.tpl): a
@@ -328,15 +338,18 @@ spec:
     | ($projects | split(",") | map(select(. != ""))) as $projSel
     | def inScope: ($projSel | length) == 0 or (.ns as $n | any($projSel[]; . == $n));
     # ── incidents ──────────────────────────────────────────────────────────────────────────────
-      ([ (.incidents // [])[] | select(.state == "Open") ]) as $openInc
-    | ($openInc | group_by(.alert) | map({alert: .[0].alert, count: length}) | sort_by(-.count, .alert)) as $byAlert
+    # With ?projects= the inbox counts the incidents and the alerts of those namespaces only, as it counts their
+    # compositions: the figure, the cards, the chips and "By source" all come from these rows (inScope, above).
+    # No selection is every namespace the caller may read; a selection with none of either reads 0.
+      ([ (.incidents // [])[] | select(type == "object") | select(inScope) | select(.state == "Open") ]) as $openInc
+    | ($openInc | group_by([(.ns // ""), .alert]) | map({alert: .[0].alert, count: length}) | sort_by(-.count, .alert)) as $byAlert
     | { open: ($openInc | length),
         alerts: ($byAlert | length),
         topAlert: (($byAlert[0].alert) // ""),
         topAlertCount: (($byAlert[0].count) // 0),
         oldestOpenedAt: ([ $openInc[] | .at | select(. != "") ] | min // "") } as $inc
     # ── alerts ─────────────────────────────────────────────────────────────────────────────────
-    | ((.alerts // []) | map(select(type == "object"))) as $alertRows
+    | ((.alerts // []) | map(select(type == "object") | select(inScope))) as $alertRows
     | ([ $alertRows[] | select(.state == "ALERT") ]) as $firingRows
     | { total: ($alertRows | length),
         firing: ($firingRows | length),

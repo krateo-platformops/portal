@@ -31,6 +31,11 @@
       "app.incidents.state.verifying"
     ],
     "RESTAction/incident-detail": [
+      "app.alerts.detail.tag-paused",
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending",
       "app.incidents.detail.alert-gone",
       "app.incidents.detail.alert-label",
       "app.incidents.detail.alert-ok-since",
@@ -81,6 +86,26 @@
       "app.incidents.summary.why-failed",
       "app.incidents.summary.why-none",
       "app.incidents.summary.why-pending"
+    ],
+    "RESTAction/incident-tickets": [
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label"
     ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
@@ -153,6 +178,23 @@
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
     },
+    "Alert/incident-no-analysis": {
+      "description": [
+        "app.incidents.no-analysis.text-agent",
+        "app.incidents.no-analysis.text-available",
+        "app.incidents.no-analysis.text-not-confined",
+        "app.incidents.no-analysis.text-person"
+      ],
+      "title": [
+        "app.incidents.no-analysis.title-agent",
+        "app.incidents.no-analysis.title-available",
+        "app.incidents.no-analysis.title-not-confined",
+        "app.incidents.no-analysis.title-person"
+      ]
+    },
+    "Alert/incident-no-analysis-other": {
+      "title": "app.incidents.no-analysis.title-not-confined"
+    },
     "BarChart/incidents-trend": {
       "axis.y.title": "app.incidents.chart.incidents",
       "legendLabels[0].label": "app.incidents.chart.opened",
@@ -162,6 +204,9 @@
       "label": [
         "app.incidents.detail.alert-label"
       ]
+    },
+    "Button/incident-composition-link": {
+      "label": "app.incidents.detail.composition-link"
     },
     "Button/incident-detail-close": {
       "actions.rest[0].successMessage": "app.incidents.detail.closed",
@@ -253,7 +298,8 @@
       "axis.y.title": "app.incidents.chart.minutes"
     },
     "Listy/incidents-awaiting": {
-      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-investigate"
+      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
+      "itemTemplate.rowActions[1].label": "app.incidents.awaiting.action-investigate"
     },
     "Listy/incidents-cards": {
       "itemTemplate.cardCta": "app.incidents.cards.open"
@@ -335,6 +381,14 @@
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
     },
+    "Paragraph/incidents-scope": {
+      "text": [
+        "app.incidents.scope.all",
+        "app.incidents.scope.many",
+        "app.incidents.scope.none",
+        "app.incidents.scope.one"
+      ]
+    },
     "Segmented/incidents-range": {
       "ariaLabel": "app.incidents.toolbar.range-aria"
     },
@@ -369,7 +423,20 @@
     },
     "Tabs/incident-why-tabs": {
       "items[0].label": "app.incidents.detail.reasoning-trace"
+    },
+    "Tag/incident-alert-state": {
+      "label": [
+        "app.alerts.detail.tag-paused",
+        "app.alerts.state.firing",
+        "app.alerts.state.not-evaluated",
+        "app.alerts.state.ok",
+        "app.alerts.state.pending"
+      ]
     }
   },
-  "keyPrefix": "app.incidents."
+  "keyPrefix": "app.incidents.",
+  "sharedPrefixes": [
+    "app.alerts.",
+    "app.service-desk."
+  ]
 }

@@ -287,7 +287,29 @@ def render_dependence(ra_filter, docs):
     return res, rule
 
 
+def every_widget_resolves(docs):
+    """Every widget is computed in every state, also one the page does not place then: snowplow resolves them all in its warm-up, before
+    anybody has named a chart. An expression that needs a value the state does not have yet is an error in the log each time, never a widget."""
+    inputs = {'user': {}, 'groups': []}
+    states = {'nothing chosen': state({}), 'nobody named': state({}, username=None), 'the chart could not be read': state({'url': URL, 'version': '9'}, resolve={'error': 'x'}),
+              'resolved': state({'url': URL, 'version': '0.3.1'}, resolve=OK)}
+    broken = []
+    for (kind, name), doc in sorted(docs.items()):
+        spec = doc.get('spec') or {}
+        if at(spec, 'apiRef', 'name') not in ('blueprint-onboard-render', 'blueprint-onboard-state'):
+            continue
+        for where in ('widgetDataTemplate', 'resourcesRefsTemplate'):
+            for entry in spec.get(where) or []:
+                program = expr(entry['expression' if where == 'widgetDataTemplate' else 'iterator'])
+                for (label, _), got in zip(states.items(), jq_many(program, [{**inputs, **st} for st in states.values()])):
+                    if isinstance(got, dict) and '__error' in got:
+                        broken.append(f"{kind}/{name} {entry.get('forPath', 'iterator')} ({label}): {got['__error']}")
+    return broken
+
+
 def main():
+    # --- every widget, also before a chart is named
+    check('every widget resolves in every state', every_widget_resolves(DOCS), [])
     # --- the name, and the states
     check('nothing typed: the form', state({})['state'], 'form')
     s = state({'url': URL, 'version': '0.3.1'}, resolve=OK)

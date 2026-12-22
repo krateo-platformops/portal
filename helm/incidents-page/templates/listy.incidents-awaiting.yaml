@@ -2,7 +2,8 @@
      off incidents-list's `awaiting`: the alert and why it has none, off alert-provider's
      OpensIncidents condition (a metric or value Alert opens no incidents, a counting Alert has not
      opened one yet, listed first), and since when it fires. A row's own click opens the alert's page ({alertRoute}), which needs
-     nothing but the page; its one button, "Investigate", opens the Agentiko rail seeded to investigate that alert ({askHref}); it is
+     nothing but the page, and so does the visible button "Open alert" (a row with no button would leave a person without Agentiko with no
+     way to read the alert: issue #839); the second button, "Investigate", opens the Agentiko rail seeded to investigate that alert ({askHref}); it is
      drawn as the Agentiko entry point, locked when the agent is off. With the alerts unread, the header says so instead of an empty list. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -33,6 +34,10 @@ spec:
       ellipsis: true
       rowActionsDisplay: buttons
       rowActions:
+        - actionId: open-alert
+          label: Open alert
+          labelKey: app.incidents.awaiting.action-open-alert
+          type: default
         - actionId: investigate
           label: Investigate →
           labelKey: app.incidents.awaiting.action-investigate
@@ -42,6 +47,9 @@ spec:
           type: default
     actions:
       navigate:
+        - id: open-alert
+          type: navigate
+          path: ${alertRoute}
         - id: investigate
           type: navigate
           path: ${askHref}

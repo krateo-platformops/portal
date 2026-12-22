@@ -101,6 +101,13 @@ def resolve_one(chart, name, responses, extras=EX):
             items = tbi.jq(it, data)
             items = items if isinstance(items, list) else []
         for item in items:
+            if 'access' in step:
+                # An `access` stage is an access review as the caller (no path to dial). The fixtures model a caller who may do
+                # everything unless a test says otherwise: responses[name] = {'allowed': False} (or an Err) is a viewer.
+                data[sname] = responses.get(sname, {'allowed': True})
+                if isinstance(data[sname], Err):
+                    data.setdefault(key, []).append(data.pop(sname).value)
+                continue
             path = tbi.jq(expr(step['path']), item) if expr(step['path']) else step['path']
             dialled.append((sname, path))
             if sname not in responses:

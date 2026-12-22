@@ -121,6 +121,13 @@ def keyed(docs, prefix, shared=(), data_keys=()):
                             problems.append(f'{who} {path}{k}: {v!r} is not {prefix}<component>.<purpose>')
                         if not any(isinstance(node.get(lit), str) for lit in ('sentence', 'label')):
                             problems.append(f'{who} {path}{k}: no English `sentence` or `label` beside it as its fallback')
+                    elif k == 'key' and isinstance(v, str) and v.startswith('app.') and 'fallback' in node:
+                        # A rest action's `errorMessageCases[]` names its catalog message by `key`, beside the English `fallback`.
+                        found.setdefault(who, {})[path + k] = v
+                        if not scheme.match(v):
+                            problems.append(f'{who} {path}{k}: {v!r} is not {prefix}<component>.<purpose>')
+                        if not isinstance(node['fallback'], str):
+                            problems.append(f'{who} {path}{k}: the `fallback` beside it is not a string')
                     elif k.endswith('Key') and len(k) > 3 and isinstance(v, str) and k[:-3] in node and v.startswith('app.'):
                         field = path + k[:-3]
                         found.setdefault(who, {})[field] = v
@@ -366,6 +373,14 @@ def controls():
     assert keyed(cat({'preview': {'sentence': 'S', 'catalogKey': 'app.page.y.z'}}), P)[1], 'a catalogKey off the prefix must be reported'
     assert keyed(cat({'drafts': {'owner': 'o', 'catalogKey': 'app.x.y.z'}}), P)[1], 'a catalogKey with no English fallback must be reported'
     assert keyed(cat({'drafts': {'owner': 'o', 'label': 'L ({count})', 'catalogKey': 'app.x.y.z'}}), P)[1] == [], 'label is the fallback of drafts'
+    # a rest action's errorMessageCases name their message by `key`, beside `fallback`
+    case = lambda c: cat({'actions': {'rest': [{'id': 'a', 'errorMessageCases': [c]}]}})
+    hit = {'status': '409', 'key': 'app.x.y.z', 'fallback': 'F'}
+    seen = keyed(case(hit), P)
+    assert list(seen[0].get('Form/f', {}).values()) == ['app.x.y.z'] and seen[1] == [], f'an errorMessageCases key is a keyed field: {seen}'
+    assert compare(keyed(case({'status': '409', 'fallback': 'F'}), P)[0], seen[0]), 'a dropped errorMessageCases key must be reported'
+    assert keyed(case({**hit, 'key': 'app.page.y.z'}), P)[1], 'an errorMessageCases key off the prefix must be reported'
+    assert keyed(cat({'item': {'key': 'app.x.y.z'}}), P) == ({}, []), 'a `key` with no fallback beside it is data, not a message'
     assert catalog_findings({'Form/f': ['app.x.y.z']}, ({}, {'app.x.y.z': 'a'})), 'a catalogKey missing from a catalog must be reported'
     assert catalog_findings({'Form/f': ['app.x.y.z']}, ({'app.x.y.z': 'a'}, {'app.x.y.z': 'b'})) == [], 'a catalogKey in both catalogs is fine'
     assert write_findings('c', []) == [], 'a clean render may be written'
