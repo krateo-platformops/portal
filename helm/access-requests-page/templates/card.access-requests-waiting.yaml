@@ -21,13 +21,14 @@ spec:
     allowedResources:
     - tables
     - paragraphs
+    - buttons
     items:
     - resourceRefId: access-requests-waiting
   widgetDataTemplate:
   - forPath: titleParams
     expression: '${ { count: (.waitingCount // 0) } }'
   - forPath: items
-    expression: '${ if (.waitingCount // 0) == 0 then (if (.searching // false) then [ { resourceRefId: "access-requests-none-matching" } ] else [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" } ] end) else [ { resourceRefId: "access-requests-waiting" } ] end }'
+    expression: '${ if (.waitingCount // 0) == 0 then (if (.searching // false) then [ { resourceRefId: "access-requests-none-matching" } ] else [ { resourceRefId: "access-requests-none-waiting" }, { resourceRefId: "access-requests-request-address" }, { resourceRefId: "access-requests-copy-address" } ] end) else [ { resourceRefId: "access-requests-waiting" } ] end }'
   resourcesRefs:
     items:
     - id: access-requests-waiting
@@ -47,6 +48,12 @@ spec:
       name: access-requests-request-address
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: access-requests-copy-address
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-copy-address
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: access-requests-none-matching
       apiVersion: widgets.templates.krateo.io/v1beta1

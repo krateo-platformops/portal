@@ -79,6 +79,10 @@
         "Button/access-requests-ask-agentiko": {
           "label": "app.access-requests.header.ask-agentiko"
         },
+        "Button/access-requests-copy-address": {
+          "actions.copy[0].successMessage": "app.access-requests.request-address.copied",
+          "label": "app.access-requests.request-address.copy"
+        },
         "Card/access-requests-decided-card": {
           "headerLeft": "app.access-requests.people.decided-help",
           "title": "app.access-requests.people.decided-title"
@@ -248,6 +252,10 @@
         },
         "Button/access-requests-ask-agentiko": {
           "label": "app.access-requests.header.ask-agentiko"
+        },
+        "Button/access-requests-copy-address": {
+          "actions.copy[0].successMessage": "app.access-requests.request-address.copied",
+          "label": "app.access-requests.request-address.copy"
         },
         "Card/access-requests-decided-card": {
           "headerLeft": "app.access-requests.people.decided-help",
