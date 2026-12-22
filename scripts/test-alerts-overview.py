@@ -338,7 +338,7 @@ def check_cards():
     other = alert('o', typ='Logs')
     other['metadata']['namespace'] = 'team-b'
     many = {c['routeName']: (c['typeTagKey'], c['typeTagParams']) for c in w('Listy', 'alerts-cards', resolve({'status': 'all'}, [alert('l', typ='Logs'), other], incidents=[]))['dataSource']}
-    expect(f, 'with several namespaces the tag keeps the signal word and adds the namespace', many['o'], ('app.alerts.cards.signal-in', {'signal': 'logs', 'ns': 'team-b'}))
+    expect(f, 'with several namespaces the tag keeps the signal word and adds the namespace', many['o'], ('app.alerts.cards.signal-in', {'signal': 'logs', 'namespace': 'team-b'}))
     obs = '2026-11-14T08:22:39.886675+00:00'
     for label, since, want in (('fractional, +00:00', '2026-11-13T21:05:07.123456+00:00', 'Firing since {moment:2026-11-13T21:05:00Z}'),
                                ('Z', '2026-11-13T21:05:07Z', 'Firing since {moment:2026-11-13T21:05:00Z}'),
