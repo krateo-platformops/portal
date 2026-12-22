@@ -1637,6 +1637,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
 
+      # portal-agents keeps its namespace when the release goes (the installer installs it only while the platform's agents are on), and can be
+      # installed again over the one that stayed: no ownership stamp of its own, the same manifest under any release name. With controls.
+      - name: portal-agents keeps its namespace and installs again over it
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-namespace-keep.py
+
       # The Marketplace entry page (installed here with compositions and health, update, certification from the catalog entry and the
       # onboarding evidence, what it creates, prerequisites and the CRD check, versions), over the chart's own jq.
       - name: Marketplace entry page, over the chart's own jq
