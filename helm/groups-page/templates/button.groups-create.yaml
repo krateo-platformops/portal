@@ -40,6 +40,7 @@ spec:
     - forPath: disabledReasonKey
       expression: >-
         ${ if (.failed // false) then "app.groups.create.disabled-unavailable"
+           elif (.fullNames // false) then "app.groups.group-action.disabled-full-names"
            elif (.readOnly // false) then "app.groups.create.disabled-read-only"
            else "app.groups.create.disabled-top" end }
   resourcesRefs:

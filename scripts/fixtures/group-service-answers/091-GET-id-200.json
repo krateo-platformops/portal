@@ -1,0 +1,42 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "aaa28777-e92b-439c-9b30-fdd12bc72947",
+    "name": "/unclear",
+    "parentId": "",
+    "people": 0,
+    "peopleMore": false,
+    "bindings": 0,
+    "protected": false,
+    "fromInstallation": false,
+    "allows": [
+      "people",
+      "describe",
+      "delete",
+      "createInside"
+    ],
+    "rules": [
+      {
+        "provider": {
+          "name": "corp",
+          "displayName": "Corporate"
+        },
+        "conditions": [],
+        "match": "other",
+        "decides": true
+      }
+    ],
+    "boundTo": [],
+    "can": {
+      "change": true
+    }
+  }
+}

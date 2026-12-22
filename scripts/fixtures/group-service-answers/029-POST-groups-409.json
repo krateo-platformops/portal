@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/identity/v1/groups",
+    "origin": "the portal"
+  },
+  "status": 409,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 409,
+    "reason": "AlreadyExists",
+    "message": "already_exists: a group with that name already exists",
+    "details": {
+      "name": "/e2e/team-a",
+      "kind": "groups"
+    }
+  }
+}

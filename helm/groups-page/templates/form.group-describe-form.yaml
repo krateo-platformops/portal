@@ -30,8 +30,6 @@ spec:
           service: groups
           method: PATCH
           path: /${id}
-          payload:
-            description: ""
           payloadToOverride:
             - name: description
               value: '${ .json.description // "" }'

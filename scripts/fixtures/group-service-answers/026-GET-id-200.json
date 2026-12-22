@@ -1,0 +1,51 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "f2c180fc-bd35-47e5-b720-00e9d81a62d3",
+    "name": "/e2e",
+    "parentId": "",
+    "people": 0,
+    "peopleMore": false,
+    "bindings": 0,
+    "protected": false,
+    "fromInstallation": false,
+    "allows": [
+      "people",
+      "describe",
+      "delete",
+      "createInside"
+    ],
+    "rules": [
+      {
+        "provider": {
+          "name": "corp",
+          "displayName": "Corporate"
+        },
+        "conditions": [
+          {
+            "attribute": "dept",
+            "value": "orders"
+          },
+          {
+            "attribute": "region",
+            "value": "eu"
+          }
+        ],
+        "match": "exact",
+        "decides": true
+      }
+    ],
+    "boundTo": [],
+    "can": {
+      "change": true
+    }
+  }
+}

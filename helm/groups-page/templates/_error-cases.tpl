@@ -2,7 +2,7 @@
   groups.errorCases: what a refused change says, for every change this chart sends to the groups service: ONE list, so no action can forget a
   refusal and the sentences never differ between actions. The service's code is the start of the Status message ("in_use: ..."); `reason` is shared
   between several codes (Conflict for in_use, already_exists and people_changed), so the case is chosen on the code, never on the reason. The service's
-  own text is never shown: the sentences are the catalog's. The second factor is not here: the portal's verification window opens by itself, and a
+  own text is never shown: the sentences are the catalog's. The second factor is not here (its refusal carries the platform's own marker, not a code): the portal's verification window opens by itself, and a
   failed or cancelled one says so itself. Retry-After is shown by the action. What a refused delete leaves standing (in_use) and the new number of people (people_changed) are NOT said here: the delete button sets a page extra, the page rereads, and the page says them from fresh data, so each of these two is one short sentence.
   Included with `nindent` under an action's `errorMessageCases:`.
 */}}
@@ -35,6 +35,14 @@
   key: app.groups.refusal.from-settings
   fallback: This is set in the installation’s settings, so it can’t be changed here. The installation would put it back.
 - status: "403"
+  when: '${ (.response.message // "") | startswith("reserved_group:") }'
+  key: app.groups.refusal.reserved
+  fallback: "People can’t be added to this group: its name is reserved for the platform, and nobody in it could sign in."
+- status: "403"
+  when: '${ (.response.message // "") | startswith("full_names_needed:") }'
+  key: app.groups.refusal.full-names
+  fallback: "Groups can’t be changed here yet: this installation’s sign-in sends short group names."
+- status: "403"
   when: '${ (.response.message // "") | startswith("wrong_origin:") }'
   key: app.groups.refusal.wrong-origin
   fallback: The change was refused because it did not come from this portal. Reload the page and try again. Nothing was changed.
@@ -50,7 +58,7 @@
   fallback: This group no longer exists. Go back to the list of groups.
 - status: "422"
   key: app.groups.refusal.invalid-name
-  fallback: That isn’t a valid group name. Use lowercase letters, digits and hyphens, starting and ending with a letter or a digit, at most 63. For example orders-team.
+  fallback: "This group can’t be created like this. A name uses lowercase letters, digits and hyphens, starts and ends with a letter or a digit and has at most 63 characters, for example orders-team. Groups go at most 5 levels deep."
 - status: "400"
   key: app.groups.refusal.bad-request
   fallback: The change was not understood. Nothing was changed. Reload the page and try again.

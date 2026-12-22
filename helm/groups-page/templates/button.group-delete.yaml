@@ -70,7 +70,8 @@ spec:
       expression: '${ ((.group.canDelete // false) and (.group.countKnown // false) and ((.group.tooLarge // false) | not)) | not }'
     - forPath: disabledReasonKey
       expression: >-
-        ${ if (.group.note // "") == "protected" then "app.groups.group-delete.disabled-protected"
+        ${ if (.fullNames // false) then "app.groups.group-action.disabled-full-names"
+           elif (.group.note // "") == "protected" then "app.groups.group-delete.disabled-protected"
            elif (.group.note // "") == "settings" then "app.groups.group-delete.disabled-settings"
            elif ((.group.canDelete // false) and (.group.tooLarge // false)) then "app.groups.group-delete.disabled-too-large"
            elif ((.group.canDelete // false) and ((.group.countKnown // false) | not)) then "app.groups.group-delete.disabled-no-count"

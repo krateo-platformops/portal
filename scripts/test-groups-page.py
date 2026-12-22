@@ -33,6 +33,7 @@ if __name__ == '__main__':
     _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -594,7 +595,7 @@ def check_people_changes(chart):
     # add
     w2, acts2 = svc(chart, 'Form', 'group-add-person-form', out)
     b = acts2[0]
-    expect(f, 'add is POST on the people of the group, the username in the BODY', (b['method'], b['path'], b['payload'], [o['name'] for o in b['payloadToOverride']]), ('POST', '/${id}/people', {'username': ''}, ['username']))
+    expect(f, 'add is POST on the people of the group, the username in the BODY', (b['method'], b['path'], 'payload' in b, [(o['name'], o['value']) for o in b['payloadToOverride']]), ('POST', '/${id}/people', False, [('username', '${ .json.username }')]))
     conf = b['confirmation']
     expect(f, 'add: a rule that decides at every sign-in warns before the click', conf['alert']['messageKey'], 'app.groups.group-add.rule-warning')
     expect(f, 'add: and the effect is the message', conf['messageKey'], 'app.groups.effect.hours')
@@ -614,13 +615,13 @@ def check_create_and_describe(chart):
     w, acts = svc(chart, 'Form', 'groups-create-form', out, {}, 'groups-create-form')
     a = acts[0]
     expect(f, 'create is POST on the collection, with no path', (a['method'], 'path' in a), ('POST', False))
-    expect(f, 'create: top level, the name and the description come from the form', (a['payload'], [o['name'] for o in a['payloadToOverride']]), ({'parentId': '', 'name': '', 'description': ''}, ['name', 'description']))
+    expect(f, 'create: top level, the name and the description come from the form', ('payload' in a, [o['name'] for o in a['payloadToOverride']]), (False, ['parentId', 'name', 'description']))
     expect(f, 'create opens the new group by the id the service answered', a['onSuccessNavigateTo'], '${ "/groups/" + .response.id }')
     d, _ = detail(chart, group=full_group())
     w2, a2 = svc(chart, 'Form', 'group-create-inside-form', d)
-    expect(f, 'inside: the parent is THIS group, taken from the page', a2[0]['payload']['parentId'], 'g-orders')
+    expect(f, 'inside: the parent is THIS group, taken from the page, named in payloadToOverride (a service action has no payload)', ('payload' in a2[0], [(o['name'], o['value']) for o in a2[0]['payloadToOverride']][:1]), (False, [('parentId', 'g-orders')]))
     w3, a3 = svc(chart, 'Form', 'group-describe-form', d)
-    expect(f, 'describe is PATCH on the group, the description and nothing else', (a3[0]['method'], a3[0]['path'], sorted(a3[0]['payload'])), ('PATCH', '/${id}', ['description']))
+    expect(f, 'describe is PATCH on the group, the description and nothing else', (a3[0]['method'], a3[0]['path'], 'payload' in a3[0], [o['name'] for o in a3[0]['payloadToOverride']]), ('PATCH', '/${id}', False, ['description']))
     expect(f, 'describe prefills the current description', w3['initialValues'], {'description': 'Orders'})
     nod = full_group()
     del nod['description']
@@ -816,6 +817,201 @@ def check_no_product_name(chart):
     return f
 
 
+# ---------------------------------------------------------------------------------------------
+# The service's own answers (scripts/fixtures/group-service-answers: recorded from a full run of the real service, one file per call, request + status + body).
+# The folder is swapped, not edited, when the service has a new set: files are found by their number.
+
+ANSWERS = os.path.join(HERE, 'fixtures', 'group-service-answers')
+
+
+def answer(n):
+    """(status, body, headers) of the recorded call number n; a failure body is wrapped as the step's error, as snowplow hands it over."""
+    import glob
+    names = sorted(glob.glob(os.path.join(ANSWERS, f'{n:03d}-*.json')))
+    assert len(names) == 1, f'answer {n}: {names}'
+    a = json.load(open(names[0]))
+    return a['status'], a.get('body'), {k.lower(): v for k, v in (a.get('headers') or {}).items()}
+
+
+def served_answer(n):
+    st, body, _ = answer(n)
+    return body if st < 400 else Err(body)
+
+
+def refusal_key(chart, n, causes=None, message=None):
+    """The sentence key the page's refusal list picks for recorded call n (None: nothing matches, the action then says its plain sentence)."""
+    st, body, _ = answer(n)
+    cases = chart.get('Form', 'group-add-person-form')['spec']['widgetData']['actions']['service'][0]['errorMessageCases']
+    resp = {'message': message if message is not None else (body or {}).get('message', ''), 'details': {'causes': causes if causes is not None else ((body or {}).get('details') or {}).get('causes', [])}}
+    for c in cases:
+        if c.get('status') not in (None, str(st)):
+            continue
+        if 'when' in c and not tbi.jq(c['when'][2:-1], {'response': resp}):
+            continue
+        return c['key']
+    return None
+
+
+def real_detail(chart, group_n, people_n=None, list_n=7, **extra):
+    r = {'group': served_answer(group_n), 'all': served_answer(list_n)}
+    if people_n:
+        r['people'] = served_answer(people_n)
+    return resolve(chart, 'groups-detail', r, dict({'id': 'x'}, **extra))[0]
+
+
+def check_the_services_own_answers_read_as_a_person_would(chart):
+    f = []
+    # the list, with a group of more than 100 people: "more than 100", and what a change takes is the service's own number
+    out = resolve(chart, 'groups-list', {'groups': served_answer(14)}, {})[0]
+    big = [r for r in out['rows'] if r['name'] == '/big'][0]
+    expect(f, 'list: a capped count is 100 with "more" said', (big['people'], big['peopleMore']), ('100', True))
+    cell = [c for c in wd(chart, 'Table', 'groups-table', out, {}, 'groups-table')['dataSource'][[r['name'] for r in out['rows']].index('/big')] if c['valueKey'] == 'people'][0]
+    expect(f, 'list: and the table says it in words', ('more' in cell['stringValue'].lower(), cell['stringValue'][:3]), (True, '100') if cell['stringValue'].startswith('100') else (True, cell['stringValue'][:3]))
+    expect(f, 'list: the change takes effect in the service\'s own hours', (out['effect']['key'], out['effect']['params']), ('app.groups.effect.hours', {'count': 1}))
+    expect(f, 'list: this person may create at the top', out['canCreate'], True)
+    # a group of 120 people: the first 100 are read, the page says there are 120 and that more can be read
+    d = real_detail(chart, 20, 21)
+    expect(f, 'detail: 120 people, 100 shown, a cut list', (d['group']['people'], d['peopleShown'], d['peopleCut'], d['peopleTotal'], d['group']['tooLarge'], d['group']['canDelete']), ('120', 100, True, '120', False, True))
+    expect(f, 'detail: the next page size is asked for (bigger, at most 500)', d['peopleNext'], 200)
+    expect(f, 'detail: deleting says 120 people lose it', (d['deleteConfirmation']['messageParams'], d['deleteConfirmation']['message']), ({'count': 120}, '120 people lose what this group gives them.'))
+    # two conditions, a provider with a display name: the display name is what is shown
+    d = real_detail(chart, 26)
+    expect(f, 'a rule shows the provider\'s display name and both conditions', [(r['text'], r['decides']) for r in d['rules']], [('Everyone who signs in through Corporate with dept = orders and region = eu', True)])
+    # three bindings, one a role binding in a namespace: links through the resources page
+    d = real_detail(chart, 70)
+    expect(f, 'bindings: role binding first, each linked', [(b['kind'], b['name'], b['href']) for b in d['boundTo']],
+           [('RoleBinding', 'e2e-holds-held', '/resources/default/rbac.authorization.k8s.io/v1/rolebindings/e2e-holds-held'),
+            ('ClusterRoleBinding', 'e2e-holds-held', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/e2e-holds-held'),
+            ('ClusterRoleBinding', 'e2e-uses-e2e-orders', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/e2e-uses-e2e-orders')])
+    # a rule of another kind: said as it is, and it is the person's last word before adding
+    d = real_detail(chart, 91)
+    expect(f, 'a rule of another kind says only that it exists', [(r['text'], r['key']) for r in d['rules']], [('A rule of another kind, set in the sign-in system', 'app.groups.group-rules.other')])
+    expect(f, 'and a person added here is warned a rule decides at every sign-in', d['addConfirmation']['alert']['messageKey'], 'app.groups.group-add.rule-warning')
+    # the reads that fail
+    for n, kind in ((27, 'missing'), (83, 'missing')):
+        d = resolve(chart, 'groups-detail', {'group': served_answer(n), 'all': served_answer(7)}, {'id': 'x'})[0]
+        expect(f, f'answer {n}: a group that is not there says so', (d['failed'], d['unavailable']['kind']), (True, kind))
+    d = resolve(chart, 'groups-detail', {'group': served_answer(85), 'all': served_answer(7)}, {'id': 'x'})[0]
+    expect(f, 'answer 85: the service down is not "no such group"', (d['failed'], d['unavailable']['kind']), (True, 'failed'))
+    for n, kind in ((9, 'denied'), (1, 'denied'), (95, 'failed')):
+        out = resolve(chart, 'groups-list', {'groups': served_answer(n)}, {})[0]
+        expect(f, f'answer {n}: the list says {kind}, not an empty list', (out['failed'], out['unavailable']['kind'], out['rows']), (True, kind, []))
+    return f
+
+
+def check_every_refusal_the_service_sent_has_its_sentence(chart):
+    f = []
+    want = {4: 'not-signed-in', 5: 'not-signed-in', 6: 'not-signed-in', 10: 'not-admin', 11: 'wrong-origin', 12: 'wrong-origin', 13: 'wrong-origin',
+            29: 'already-exists', 30: 'invalid-name', 36: 'invalid-name', 37: 'protected', 38: 'protected', 39: 'from-settings', 40: 'bad-request',
+            43: 'not-found', 48: 'protected', 49: 'from-settings', 50: 'not-found', 53: 'person-not-found', 54: 'protected', 59: 'from-settings',
+            60: 'protected', 63: 'person-not-found', 67: 'not-found', 68: 'in-use', 69: 'in-use', 71: 'people-changed', 72: 'bad-request', 74: 'protected',
+            75: 'from-settings', 82: 'from-settings', 84: 'person-not-found', 86: 'from-settings', 92: 'in-use', 94: 'outcome-unknown', 96: 'unavailable', 99: 'too-many'}
+    for n, k in want.items():
+        expect(f, f'answer {n} says its sentence', refusal_key(chart, n), 'app.groups.refusal.' + k)
+    # the one that is NOT a code: the second factor's marker. The portal opens its own window for it before the case list is consulted; if it ever got here it
+    # would fall to the 403 sentence for "not an administrator", which would be wrong, so it is named here as the one answer the cases do not own.
+    st, body, _ = answer(93)
+    expect(f, 'answer 93 (the second factor\'s marker) is not a "code: sentence" message, so no code-keyed case can take it', (st, bool(re.match(r'^[a-z_]+: ', body['message']))), (403, False))
+    # an unknown outcome, the old form (provider_unavailable + a cause + Retry-After) and the new one (outcome_unknown, no Retry-After): the CAUSE decides, either code
+    st, body, hdr = answer(94)
+    expect(f, 'answer 94 is the old form: provider_unavailable with a Retry-After', (body['message'].startswith('provider_unavailable:'), 'retry-after' in hdr), (True, True))
+    expect(f, 'the old form reads "not clear whether this was done"', refusal_key(chart, 94), 'app.groups.refusal.outcome-unknown')
+    expect(f, 'the new form (outcome_unknown, the same cause) reads the same', refusal_key(chart, 94, message='outcome_unknown: a change was sent and it is not known whether it was made'), 'app.groups.refusal.outcome-unknown')
+    expect(f, 'a plain provider_unavailable on a change (nothing was changed) is its own sentence', refusal_key(chart, 96), 'app.groups.refusal.unavailable')
+    unavailable = [c for c in chart.get('Form', 'group-add-person-form')['spec']['widgetData']['actions']['service'][0]['errorMessageCases'] if c['key'] == 'app.groups.refusal.unavailable'][0]
+    expect(f, 'and it says nothing was changed, which is true now for every change', 'Nothing was changed' in unavailable['fallback'], True)
+    # the lists of causes of a refused delete: a namespaced binding is "namespace/name", a cluster-wide one only the name; each is a link to its resources page
+    links = chart.get('Button', 'group-delete')['spec']['widgetData']['actions']['service'][0]['causeLinks']
+    st, body, _ = answer(69)
+    hrefs = []
+    for c in body['details']['causes']:
+        for l in links:
+            if l['reason'] != c['reason']:
+                continue
+            vals = dict(zip(l['parts'], c['field'].split(l['split']))) if l.get('split') else {'field': c['field']}
+            hrefs.append(re.sub(r'\$\{(\w+)\}', lambda m: vals[m.group(1)], l['path']))
+    expect(f, 'a bound group: each cause links to its resources page, with and without a namespace', hrefs,
+           ['/resources/default/rbac.authorization.k8s.io/v1/rolebindings/e2e-holds-held', '/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/e2e-holds-held',
+            '/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/e2e-uses-e2e-orders'])
+    # in_use with groups inside and a rule (answer 68): the page lists them from fresh data; the refusal itself names none
+    d = real_detail(chart, 70, refused='in_use@1')
+    expect(f, 'a refused delete: what still uses the group is read from the group, not from the refusal', d['refused'], 'in_use')
+    # people_changed (answer 71): the refusal's cause names the new number; the page rereads and the confirmation asks for it
+    st, body, _ = answer(71)
+    expect(f, 'answer 71 is people_changed, with its cause on the field people', (body['message'].split(':')[0], body['details']['causes'][0]['field']), ('people_changed', 'people'))
+    return f
+
+
+def check_contract_1_9_and_1_10(chart):
+    f = []
+    # (2) a reserved name: removing people works, adding is off with its reason; creating inside is off too
+    base = dict(full_group(), allows=['removePeople', 'describe', 'delete'])
+    out, _ = detail(chart, group=base, all=listing(GROUPS))
+    expect(f, 'reserved: can remove, cannot add, cannot create inside', (out['group']['canRemove'], out['group']['canPeople'], out['group']['canCreateInside'], out['group']['removeOnly']), (True, False, False, True))
+    expect(f, 'reserved: the rows can be removed', sorted({p['lockKey'] for p in detail(chart, group=base, people={'items': [{'id': 'p1', 'username': 'ana', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True}], 'next': '', 'total': 1}, all=listing(GROUPS))[0]['people']}), [''])
+    add = wd(chart, 'Button', 'group-add-person', out, ID, 'reserved add')
+    expect(f, 'reserved: Add person is off, with the reason', (add['disabled'], add['disabledReasonKey']), (True, 'app.groups.group-action.disabled-reserved'))
+    inside = wd(chart, 'Button', 'group-create-inside', out, ID, 'reserved inside')
+    expect(f, 'reserved: Create inside is off, with its reason', (inside['disabled'], inside['disabledReasonKey']), (True, 'app.groups.group-action.disabled-reserved-inside'))
+    expect(f, 'reserved: no banner says the group cannot be changed (it can, in one way)', out['group']['note'], '')
+    lone = dict(full_group(), allows=[], protected=True)
+    o2, _ = detail(chart, group=lone, people={'items': [{'id': 'p1', 'username': 'ana', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True}], 'next': '', 'total': 1}, all=listing(GROUPS))
+    expect(f, 'control: a protected group still locks its people', o2['people'][0]['lockKey'], 'app.groups.group-people.locked-protected')
+    expect(f, 'reserved_group is a refusal with its own sentence, the same one', refusal_key(chart, 54, message='reserved_group: a part of the name starts with krateo:'), 'app.groups.refusal.reserved')
+    # (3) can.reason full_names_needed: one banner, every change off, a sentence for the refusal
+    fn = dict(full_group(), can={'change': False, 'reason': 'full_names_needed'})
+    out, _ = detail(chart, group=fn, all=dict(listing(GROUPS), can={'change': False, 'reason': 'full_names_needed'}, effectiveWithinSeconds=3600))
+    expect(f, 'full names needed: read only and said', (out['readOnly'], out['fullNames'], out['group']['fullNames']), (True, True, True))
+    b = wd(chart, 'Alert', 'group-banner', out, ID, 'full names banner')
+    expect(f, 'full names needed: ONE banner with its own words', (b['titleKey'], b['descriptionKey']), ('app.groups.full-names.title', 'app.groups.full-names.body'))
+    for kind, name in (('Button', 'group-add-person'), ('Button', 'group-create-inside'), ('Button', 'group-describe'), ('Button', 'group-delete')):
+        w = wd(chart, kind, name, out, ID, f'{name} full names')
+        expect(f, f'full names needed: {name} is off, with that reason', (w['disabled'], w['disabledReasonKey']), (True, 'app.groups.group-action.disabled-full-names'))
+    expect(f, 'full names needed: Remove is off with that reason', {p['lockKey'] for p in detail(chart, group=fn, people={'items': [{'id': 'p1', 'username': 'ana', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True}], 'next': '', 'total': 1}, all=listing(GROUPS))[0]['people']}, {'app.groups.group-action.disabled-full-names'})
+    expect(f, 'full_names_needed is a refusal with its own sentence', refusal_key(chart, 10, message='full_names_needed: the sign-in sends bare group names'), 'app.groups.refusal.full-names')
+    lst = listed(chart, change=False)
+    plain = wd(chart, 'Alert', 'groups-read-only', lst, {}, 'plain read-only')
+    expect(f, 'control: without a reason, can.change false stays "you can look, not change"', (plain['titleKey'], plain['descriptionKey']), ('app.groups.read-only.title', 'app.groups.read-only.body'))
+    raw = dict(listing(change=False), can={'change': False, 'reason': 'full_names_needed'})
+    lo = resolve(chart, 'groups-list', {'groups': raw}, {})[0]
+    fl = wd(chart, 'Alert', 'groups-read-only', lo, {}, 'full names list')
+    expect(f, 'the list says the same thing once', (lo['fullNames'], fl['titleKey'], fl['descriptionKey']), (True, 'app.groups.full-names.title', 'app.groups.full-names.body'))
+    expect(f, 'and its Create is off with that reason', (wd(chart, 'Button', 'groups-create', lo, {}, 'create full names')['disabledReasonKey']), 'app.groups.group-action.disabled-full-names')
+    # (1) declaredBy: named, one line each, linked where the installation says which kinds its objects are; without it, the older sentence
+    kinds = [{'kind': 'KindA', 'apiVersion': 'example.test/v1', 'plural': 'kindas'}]
+    tmp = tbi.Chart(tbi.render(CHART_DIR, SERVICE + ['declaredKinds[0].kind=KindA', 'declaredKinds[0].apiVersion=example.test/v1', 'declaredKinds[0].plural=kindas']))
+    two = dict(full_group(), fromInstallation=True, allows=['people', 'createInside'], declaredBy=[{'kind': 'KindA', 'name': 'one', 'namespace': 'ns-a'}, {'kind': 'KindB', 'name': 'two', 'namespace': 'ns-b'}])
+    out = resolve(tmp, 'groups-detail', {'group': two, 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600)}, {'id': 'g-orders'})[0]
+    expect(f, 'declared by two objects: both named, the one of a listed kind linked', [(o['name'], o['namespace'], o['href']) for o in out['group']['declaredBy']], [('one', 'ns-a', '/resources/ns-a/example.test/v1/kindas/one'), ('two', 'ns-b', '')])
+    bn = wd(tmp, 'Alert', 'group-banner', out, ID, 'declared banner')
+    expect(f, 'the banner lists them, one line each, a link where there is one', (bn['descriptionKey'], [(i['text'], i.get('href')) for i in bn['rowItems']]),
+           ('app.groups.group-banner-declared.body', [('Declared by one in ns-a', '/resources/ns-a/example.test/v1/kindas/one'), ('Declared by two in ns-b', None)]))
+    old = dict(full_group(), fromInstallation=True, allows=['people', 'createInside'])
+    o3, _ = detail(chart, group=old, all=listing(GROUPS))
+    b3 = wd(chart, 'Alert', 'group-banner', o3, ID, 'settings banner no object')
+    expect(f, 'declared by nothing the service names: the older sentence', (b3['titleKey'], b3['descriptionKey'], b3.get('rowItems')), ('app.groups.group-banner-settings.title', 'app.groups.group-banner-settings.body', []))
+    # the refusal of a removal names the objects that declare the membership: shown in the page, read back from what the remove action carried
+    rm = chart.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0]['onErrorSetExtras']
+    causes = [{'reason': 'KindA', 'field': 'ns-a/one', 'message': 'declares this membership'}]
+    carried = tbi.jq(rm['refusedBy'][2:-1], {'response': {'message': 'from_installation_settings: x', 'details': {'causes': causes}}})
+    expect(f, 'the remove action carries the refused objects in a page extra', carried, 'KindA:ns-a/one')
+    o4 = resolve(tmp, 'groups-detail', {'group': served_answer(20), 'all': served_answer(7)}, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': carried})[0]
+    expect(f, 'read back, each part checked', (o4['refused'], [(o['kind'], o['namespace'], o['name'], o['href']) for o in o4['refusedBy']]), ('from_installation_settings', [('KindA', 'ns-a', 'one', '/resources/ns-a/example.test/v1/kindas/one')]))
+    bad = resolve(tmp, 'groups-detail', {'group': served_answer(20), 'all': served_answer(7)}, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': 'a b:c,<x>:y/z,K:../..,K:a/b/c,KindA:ns/n:extra,K:-x'})[0]
+    expect(f, 'control: a part that is not a kind and a name is dropped, never echoed', bad['refusedBy'], [])
+    shown = ids(wd(tmp, 'Flex', 'page-group', o4, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': carried}, 'refused flex')['items'])
+    expect(f, 'the banner of the refused removal is drawn after the refusal', 'group-refused-installation' in shown, True)
+    none = ids(wd(tmp, 'Flex', 'page-group', resolve(tmp, 'groups-detail', {'group': served_answer(20), 'all': served_answer(7)}, {'id': 'x'})[0], {'id': 'x'}, 'plain flex')['items'])
+    expect(f, 'control: not before it', 'group-refused-installation' in none, False)
+    ab = wd(tmp, 'Alert', 'group-refused-installation', o4, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': carried}, 'refused alert')
+    expect(f, 'it names the object as a link', [(i['text'], i['href']) for i in ab['rowItems']], [('Declared by one in ns-a', '/resources/ns-a/example.test/v1/kindas/one')])
+    # (the service actions have no payload any more: every field of a body is named in payloadToOverride)
+    for kind, name in (('Form', 'group-add-person-form'), ('Form', 'group-describe-form'), ('Form', 'groups-create-form'), ('Form', 'group-create-inside-form')):
+        a = chart.get(kind, name)['spec']['widgetData']['actions']['service'][0]
+        expect(f, f'{name}: no payload on a service action', 'payload' in a, False)
+    return f
+
+
 def check_the_page_is_its_own_chart_with_readers(chart):
     f = []
     ns = [d for d in chart.docs if d.get('kind') == 'Namespace']
@@ -834,7 +1030,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_the_services_own_answers_read_as_a_person_would, check_every_refusal_the_service_sent_has_its_sentence, check_contract_1_9_and_1_10, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
 
 

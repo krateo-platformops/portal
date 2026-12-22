@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "57a69e37-507d-42c5-be97-40d9431f05e8",
+    "name": "/e2e/held",
+    "parentId": "f2c180fc-bd35-47e5-b720-00e9d81a62d3",
+    "people": 0,
+    "peopleMore": false,
+    "bindings": 3,
+    "protected": false,
+    "fromInstallation": false,
+    "allows": [
+      "people",
+      "describe",
+      "delete",
+      "createInside"
+    ],
+    "rules": [],
+    "boundTo": [
+      {
+        "kind": "RoleBinding",
+        "name": "e2e-holds-held",
+        "namespace": "default"
+      },
+      {
+        "kind": "ClusterRoleBinding",
+        "name": "e2e-holds-held"
+      },
+      {
+        "kind": "ClusterRoleBinding",
+        "name": "e2e-uses-e2e-orders"
+      }
+    ],
+    "can": {
+      "change": true
+    }
+  }
+}

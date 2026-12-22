@@ -36,7 +36,9 @@ spec:
       expression: '${ (.group.canCreateInside // false) | not }'
     - forPath: disabledReasonKey
       expression: >-
-        ${ if (.group.note // "") == "protected" then "app.groups.group-action.disabled-protected"
+        ${ if (.fullNames // false) then "app.groups.group-action.disabled-full-names"
+           elif (.group.note // "") == "protected" then "app.groups.group-action.disabled-protected"
+           elif (.group.removeOnly // false) then "app.groups.group-action.disabled-reserved-inside"
            elif (.readOnly // false) then "app.groups.group-action.disabled-read-only"
            else "app.groups.group-action.disabled-read-only" end }
   resourcesRefs:

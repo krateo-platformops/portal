@@ -34,6 +34,29 @@
       },
       "title": "service",
       "type": "object"
+    },
+    "declaredKinds": {
+      "description": "The kinds of the objects that declare groups and memberships on the cluster (what the groups service names in `declaredBy` and in a refusal's causes), so the page can link each to its resources page: one entry per kind, with its apiVersion (group/version) and its plural. A kind not listed is named, not linked. Empty: nothing is linked. No schema default: the chart default lives in values.yaml.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "apiVersion": {
+            "type": "string"
+          },
+          "plural": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "apiVersion",
+          "plural"
+        ]
+      }
     }
   },
   "type": "object"

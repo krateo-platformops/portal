@@ -21,5 +21,10 @@ spec:
     descriptionKey: app.groups.read-only.body
     type: info
     showIcon: true
+  widgetDataTemplate:
+    - forPath: titleKey
+      expression: '${ if (.fullNames // false) then "app.groups.full-names.title" else "app.groups.read-only.title" end }'
+    - forPath: descriptionKey
+      expression: '${ if (.fullNames // false) then "app.groups.full-names.body" else "app.groups.read-only.body" end }'
   resourcesRefs:
     items: []

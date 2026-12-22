@@ -103,6 +103,17 @@ spec:
       if .kind == "RoleBinding" and (.namespace // "") != "" then "/resources/" + .namespace + "/rbac.authorization.k8s.io/v1/rolebindings/" + .name
       elif .kind == "ClusterRoleBinding" then "/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/" + .name
       else "" end;
+    # An object that declares a group or a membership (declaredBy, a refusal's causes): linked through the resources page when its kind is listed in the chart's
+    # `declaredKinds` (kind, apiVersion, plural: the page names no sign-in product, the installation says which kinds its objects are); any other kind is named, not linked.
+    def objectHref:
+      (.kind // "") as $k
+      | ([ {{ (.Values.declaredKinds | default list) | toJson }}[] | select(.kind == $k) ][0]) as $d
+      | if ($d == null) or (.name // "") == "" or (.namespace // "") == "" then ""
+        else "/resources/" + .namespace + "/" + $d.apiVersion + "/" + $d.plural + "/" + .name end;
+    # What a page extra carries of a refusal's causes ("Kind:namespace/name,..."): read back here, each part checked, at most ten.
+    def refusedObjects($raw): [ (($raw // "") | tostring | split(",")[0:10])[] | split(":")
+        | select(length == 2 and (.[0] | test("^[A-Za-z]{1,63}$")) and (.[1] | split("/") | (length == 1 or length == 2) and all(.[]; test("^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$"))))
+        | { kind: .[0], namespace: (.[1] | split("/") | if length == 2 then .[0] else "" end), name: (.[1] | split("/") | .[-1]) } | . + { href: objectHref } ];
     def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
     def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
     def ruleLine:
@@ -152,6 +163,7 @@ spec:
         unavailable: $unavailable,
         unavailableCause: (if $failedRead then ($e | errCause) else "" end),
         readOnly: (($g.can.change // false) | not),
+        fullNames: (($g.can.reason // "") == "full_names_needed"),
         group: {
           id: ($g.id // ""),
           name: ($g.name // ""),
@@ -161,9 +173,15 @@ spec:
           peopleMore: (($g.peopleMore // $p.peopleMore // false)),
           bindings: ($g.bindings // 0),
           note: (if ($g.protected // false) then "protected" elif ($g.fromInstallation // false) then "settings" else "" end),
+          # contract 1.10: nobody can change anything until the sign-in sends full group names (can.reason), and a reserved name (krateo:..., system:...)
+          # allows taking people out ("removePeople") but not adding them ("people" is absent).
+          fullNames: (($g.can.reason // "") == "full_names_needed"),
+          removeOnly: ((($allows | index("removePeople")) != null) and (($allows | index("people")) == null)),
+          declaredBy: [ ($g.declaredBy // [])[]? | select(type == "object") | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: objectHref } ],
           allows: $allows,
           accessName: accessName($g),
           canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
+          canRemove: (($g.can.change // false) and ((($allows | index("people")) != null) or (($allows | index("removePeople")) != null))),
           canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
           tooLarge: ((($g.peopleMore // false) == true) or ((($g.people | type) == "number") and $g.people > 10000)),
           countKnown: (($g | has("people")) and (($g.people | type) == "number") and ((($g.peopleMore // false) | not))),
@@ -178,8 +196,9 @@ spec:
           removable: (if has("removable") then .removable else true end),
           decides: (if ((.atNextSignIn // "stays") == "ruleDecides") then "yes" elif $other then "maybe" else "no" end),
           # why Remove is off on this row, as a catalog key ("" when it is on): the group's own reason first, then the person's
-          lockKey: (if (($g.can.change // false) | not) then "app.groups.group-people.locked-read-only"
-                    elif (($allows | index("people")) == null) then "app.groups.group-people.locked-protected"
+          lockKey: (if (($g.can.reason // "") == "full_names_needed") then "app.groups.group-action.disabled-full-names"
+                    elif (($g.can.change // false) | not) then "app.groups.group-people.locked-read-only"
+                    elif ((($allows | index("people")) == null) and (($allows | index("removePeople")) == null)) then "app.groups.group-people.locked-protected"
                     elif ((if has("removable") then .removable else true end) | not) then "app.groups.group-people.locked-settings"
                     else "" end)
         } ],
@@ -198,7 +217,9 @@ spec:
         },
         # What the last refused delete said, set by the page after the refusal ("in_use@<moment>"): only these two are kept, so nothing else a caller
         # sends comes back out. The page rereads with it, so what it lists and the number it asks to confirm are fresh.
-        refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" then . else "" end),
+        refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" or . == "from_installation_settings" then . else "" end),
+        # The objects a refused removal named (a membership the installation declares): carried in a page extra by the remove action, parsed and checked here.
+        refusedBy: refusedObjects(.refusedBy),
         effectAlert: { type: "info", message: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .text), messageKey: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .key), messageParams: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .params) },
         deleteConfirmation: (effectGroup(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
           | (($g.people // 0) | tonumber? // 0) as $n

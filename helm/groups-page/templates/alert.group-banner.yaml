@@ -1,5 +1,7 @@
 {{/* ONE banner for what is true of the whole group, so no row repeats it. The reasons are exclusive and in this
-     order: a protected group, a group set in the installation's settings, then a read-only view. The words come
+     order: nobody can change groups until the sign-in sends full group names, a protected group, a group set in the installation's settings, then a read-only view.
+     A group set in the settings says by which object when the service names it (`declaredBy`: "Declared by NAME in NAMESPACE", one line each, each a link to the
+     object where the portal can open it); without one it keeps the older sentence. The words come
      from the service's answer (`protected`, `fromInstallation`, `can.change`), never from the group's name. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -23,13 +25,20 @@ spec:
   widgetDataTemplate:
     - forPath: titleKey
       expression: >-
-        ${ if (.group.note // "") == "protected" then "app.groups.group-banner-protected.title"
+        ${ if (.fullNames // false) then "app.groups.full-names.title"
+           elif (.group.note // "") == "protected" then "app.groups.group-banner-protected.title"
            elif (.group.note // "") == "settings" then "app.groups.group-banner-settings.title"
            else "app.groups.group-banner-read-only.title" end }
     - forPath: descriptionKey
       expression: >-
-        ${ if (.group.note // "") == "protected" then "app.groups.group-banner-protected.body"
+        ${ if (.fullNames // false) then "app.groups.full-names.body"
+           elif (.group.note // "") == "protected" then "app.groups.group-banner-protected.body"
+           elif (.group.note // "") == "settings" and ((.group.declaredBy // []) | length) > 0 then "app.groups.group-banner-declared.body"
            elif (.group.note // "") == "settings" then "app.groups.group-banner-settings.body"
            else "app.groups.group-banner-read-only.body" end }
+    - forPath: rowItems
+      expression: >-
+        ${ if (.fullNames // false) or ((.group.note // "") != "settings") then []
+           else [ (.group.declaredBy // [])[] | { text: ("Declared by " + .name + " in " + .namespace), textKey: "app.groups.group-banner-declared.item", textParams: { name: .name, namespace: .namespace, kind: .kind } } + (if .href != "" then { href: .href } else {} end) ] end }
   resourcesRefs:
     items: []

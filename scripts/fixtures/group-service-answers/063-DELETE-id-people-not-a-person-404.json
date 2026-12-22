@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}/people/not-a-person",
+    "origin": "the portal"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 404,
+    "reason": "NotFound",
+    "message": "person_not_found: no such person",
+    "details": {
+      "name": "/e2e/team-a",
+      "kind": "groups"
+    }
+  }
+}

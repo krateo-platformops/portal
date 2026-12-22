@@ -1,8 +1,14 @@
 {
   "emitted": {
+    "Alert/group-banner rowItems": [
+      "app.groups.group-banner-declared.item"
+    ],
     "Alert/group-delete-blocked rowItems": [
       "app.groups.group-blocked.binding",
       "app.groups.group-blocked.inside"
+    ],
+    "Alert/group-refused-installation rowItems": [
+      "app.groups.group-banner-declared.item"
     ],
     "Descriptions/group-details items": [
       "app.groups.group-details.bindings",
@@ -30,6 +36,7 @@
       "app.groups.group-access.confirm-title",
       "app.groups.group-access.confirm-when",
       "app.groups.group-access.submit",
+      "app.groups.group-action.disabled-full-names",
       "app.groups.group-add.confirm-title",
       "app.groups.group-add.rule-maybe",
       "app.groups.group-add.rule-warning",
@@ -67,11 +74,14 @@
   "fields": {
     "Alert/group-banner": {
       "description": [
+        "app.groups.full-names.body",
+        "app.groups.group-banner-declared.body",
         "app.groups.group-banner-protected.body",
         "app.groups.group-banner-read-only.body",
         "app.groups.group-banner-settings.body"
       ],
       "title": [
+        "app.groups.full-names.title",
         "app.groups.group-banner-protected.title",
         "app.groups.group-banner-read-only.title",
         "app.groups.group-banner-settings.title"
@@ -92,19 +102,31 @@
       ],
       "title": "app.groups.group-people.more-title"
     },
+    "Alert/group-refused-installation": {
+      "description": "app.groups.group-refused-installation.body",
+      "title": "app.groups.group-refused-installation.title"
+    },
     "Alert/groups-first-page": {
       "description": "app.groups.first-page.body",
       "title": "app.groups.first-page.title"
     },
     "Alert/groups-read-only": {
-      "description": "app.groups.read-only.body",
-      "title": "app.groups.read-only.title"
+      "description": [
+        "app.groups.full-names.body",
+        "app.groups.read-only.body"
+      ],
+      "title": [
+        "app.groups.full-names.title",
+        "app.groups.read-only.title"
+      ]
     },
     "Button/group-add-person": {
       "actions.openDrawer[0].title": "app.groups.group-add.drawer-title",
       "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
         "app.groups.group-action.disabled-protected",
-        "app.groups.group-action.disabled-read-only"
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-action.disabled-reserved"
       ],
       "label": "app.groups.group-add.submit"
     },
@@ -114,8 +136,10 @@
     "Button/group-create-inside": {
       "actions.openDrawer[0].title": "app.groups.group-create.inside-title",
       "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
         "app.groups.group-action.disabled-protected",
-        "app.groups.group-action.disabled-read-only"
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-action.disabled-reserved-inside"
       ],
       "label": "app.groups.group-create.inside-open"
     },
@@ -123,6 +147,7 @@
       "actions.service[0].errorMessage": "app.groups.group-delete.error",
       "actions.service[0].successMessage": "app.groups.group-delete.success",
       "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
         "app.groups.group-action.disabled-read-only",
         "app.groups.group-delete.disabled-no-count",
         "app.groups.group-delete.disabled-protected",
@@ -134,6 +159,7 @@
     "Button/group-describe": {
       "actions.openDrawer[0].title": "app.groups.group-describe.drawer-title",
       "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
         "app.groups.group-action.disabled-protected",
         "app.groups.group-action.disabled-read-only",
         "app.groups.group-action.disabled-settings"
@@ -152,7 +178,8 @@
       "disabledReason": [
         "app.groups.create.disabled-read-only",
         "app.groups.create.disabled-top",
-        "app.groups.create.disabled-unavailable"
+        "app.groups.create.disabled-unavailable",
+        "app.groups.group-action.disabled-full-names"
       ],
       "label": "app.groups.header.create"
     },

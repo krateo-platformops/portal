@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/nope",
+    "origin": "none"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 404,
+    "reason": "NotFound",
+    "message": "not_found: no such group",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

@@ -29,11 +29,9 @@ spec:
           type: service
           service: groups
           method: POST
-          payload:
-            parentId: ""
-            name: ""
-            description: ""
           payloadToOverride:
+            - name: parentId
+              value: ""
             - name: name
               value: '${ .json.name }'
             - name: description
@@ -55,7 +53,7 @@ spec:
           errorMessageCases:
             {{- include "groups.errorCases" . | nindent 12 }}
   widgetDataTemplate:
-    - forPath: actions.service[0].payload.parentId
+    - forPath: actions.service[0].payloadToOverride[0].value
       expression: '${ .group.id // "" }'
   resourcesRefs:
     items: []

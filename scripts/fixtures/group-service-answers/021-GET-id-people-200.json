@@ -1,0 +1,718 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}/people",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "items": [
+      {
+        "id": "617a290e-cf1b-49dc-aa4b-458354626271",
+        "username": "bulk001",
+        "displayName": "Bulk bulk001",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ef872648-836e-40d6-8684-3a5efa0e85d5",
+        "username": "bulk002",
+        "displayName": "Bulk bulk002",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "740c9523-c321-4c93-8e0b-446fe2d6b6a5",
+        "username": "bulk003",
+        "displayName": "Bulk bulk003",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ccd056e0-7281-4c2c-ba14-61dc179d3ac8",
+        "username": "bulk004",
+        "displayName": "Bulk bulk004",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "6ff9c4c3-4357-4fcb-9b14-33441cb13726",
+        "username": "bulk005",
+        "displayName": "Bulk bulk005",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "1ccfd8ae-a8f2-405b-86b8-c7972ebd174a",
+        "username": "bulk006",
+        "displayName": "Bulk bulk006",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "676802c2-d40a-47c6-9007-627792c3cda0",
+        "username": "bulk007",
+        "displayName": "Bulk bulk007",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "5a353dff-2922-49b6-af1a-0abd5b96cbc5",
+        "username": "bulk008",
+        "displayName": "Bulk bulk008",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ffb7189e-ac16-40e4-9c10-0f7c11ea9144",
+        "username": "bulk009",
+        "displayName": "Bulk bulk009",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "667c7a29-ef3d-4c05-a78a-58b68ef6d481",
+        "username": "bulk010",
+        "displayName": "Bulk bulk010",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "7314c47b-2870-4bb1-93fd-8f6259a8bac6",
+        "username": "bulk011",
+        "displayName": "Bulk bulk011",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "c8e4316b-3869-4686-a778-f2bd97754c6a",
+        "username": "bulk012",
+        "displayName": "Bulk bulk012",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "816f8e5e-76bc-4d32-8003-3703aa15ea71",
+        "username": "bulk013",
+        "displayName": "Bulk bulk013",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "f8ad7fd8-42df-435e-925c-3c855f29847a",
+        "username": "bulk014",
+        "displayName": "Bulk bulk014",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "c59079bb-63b0-48c3-bfe2-a0d1dbdca33d",
+        "username": "bulk015",
+        "displayName": "Bulk bulk015",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "cc54f5dd-3d92-4949-ba46-34d6753c008f",
+        "username": "bulk016",
+        "displayName": "Bulk bulk016",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "690836e0-a536-4cc3-bfd2-921cc805a647",
+        "username": "bulk017",
+        "displayName": "Bulk bulk017",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "41b78055-81ce-4644-ba5f-6b6cd9dcb701",
+        "username": "bulk018",
+        "displayName": "Bulk bulk018",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "6c2f0368-781b-4817-9acc-1f7d60530de8",
+        "username": "bulk019",
+        "displayName": "Bulk bulk019",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "7095dd3c-a494-433b-9e41-060c829a8b76",
+        "username": "bulk020",
+        "displayName": "Bulk bulk020",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "a660ba33-0009-493d-9535-be199e9d6525",
+        "username": "bulk021",
+        "displayName": "Bulk bulk021",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "df8a2f97-0b3a-4e25-95fe-10894b1362ad",
+        "username": "bulk022",
+        "displayName": "Bulk bulk022",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "5963e112-568f-4ad3-9924-9d72ba3da3bd",
+        "username": "bulk023",
+        "displayName": "Bulk bulk023",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ea77a660-08cf-4a5b-8517-bb42ea89b7eb",
+        "username": "bulk024",
+        "displayName": "Bulk bulk024",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "7e5cbe19-d17b-43a5-9041-455ab0c2b4f0",
+        "username": "bulk025",
+        "displayName": "Bulk bulk025",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "04a51d48-b4ac-4335-ae49-48b537cf0191",
+        "username": "bulk026",
+        "displayName": "Bulk bulk026",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "94578574-6faf-4faf-b194-59646a71a888",
+        "username": "bulk027",
+        "displayName": "Bulk bulk027",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "57c28029-dc4d-4e13-92f2-21d1e975b782",
+        "username": "bulk028",
+        "displayName": "Bulk bulk028",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "b1a980f8-42fe-4916-b0b6-77d3d54451f5",
+        "username": "bulk029",
+        "displayName": "Bulk bulk029",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "a2fc8a36-b0a7-40d5-8670-3fb7ad6aefdf",
+        "username": "bulk030",
+        "displayName": "Bulk bulk030",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "fa57c18a-9f80-42b6-bde5-c4a0b0c2a043",
+        "username": "bulk031",
+        "displayName": "Bulk bulk031",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "77e9debc-69c5-483b-9838-9d587826935e",
+        "username": "bulk032",
+        "displayName": "Bulk bulk032",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "b7b2d04f-5ca7-4653-88d0-5f04f69e794b",
+        "username": "bulk033",
+        "displayName": "Bulk bulk033",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "bbc0e286-2605-424a-afbb-ae69113f12ee",
+        "username": "bulk034",
+        "displayName": "Bulk bulk034",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "52a17f60-340c-4b81-ba8e-33c4a0524d15",
+        "username": "bulk035",
+        "displayName": "Bulk bulk035",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "41a502b5-59c4-4d38-a1bd-fed781b06815",
+        "username": "bulk036",
+        "displayName": "Bulk bulk036",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ac54a1cd-4529-4ecc-b800-7d953bd16193",
+        "username": "bulk037",
+        "displayName": "Bulk bulk037",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "432c3a7c-9f6e-4a08-992f-10d4f0b733e9",
+        "username": "bulk038",
+        "displayName": "Bulk bulk038",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "9516ebe6-294f-428f-8253-558f2001f67d",
+        "username": "bulk039",
+        "displayName": "Bulk bulk039",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "d846e0c7-19eb-41e9-a565-9b89f38fb66f",
+        "username": "bulk040",
+        "displayName": "Bulk bulk040",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "c8a18e33-cb51-4b40-a372-3bfbf75085ad",
+        "username": "bulk041",
+        "displayName": "Bulk bulk041",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "3b1cea1a-e46c-46ef-ad1b-fe908938c8f0",
+        "username": "bulk042",
+        "displayName": "Bulk bulk042",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "cc28347e-20d9-462d-9c32-07dfee6d540f",
+        "username": "bulk043",
+        "displayName": "Bulk bulk043",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "2e547afd-6c35-4308-9217-6084fdc5a0e7",
+        "username": "bulk044",
+        "displayName": "Bulk bulk044",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "3261dae1-e72b-425d-8cee-c3b651a7dd4a",
+        "username": "bulk045",
+        "displayName": "Bulk bulk045",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ac89edaf-eb70-4def-8881-603531c54535",
+        "username": "bulk046",
+        "displayName": "Bulk bulk046",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "39ee104a-6be9-44c0-b0f2-a5f616063b81",
+        "username": "bulk047",
+        "displayName": "Bulk bulk047",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "af6a37ae-8ce1-4f40-8f35-4ddd5e1348b2",
+        "username": "bulk048",
+        "displayName": "Bulk bulk048",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "89b23e08-d6cc-4189-a227-fe4f2588bfb0",
+        "username": "bulk049",
+        "displayName": "Bulk bulk049",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "211c925f-7eb5-4cdc-bae1-7a57396fa4a7",
+        "username": "bulk050",
+        "displayName": "Bulk bulk050",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "52b7129e-b7bb-4769-9f4a-16a37dac4ecf",
+        "username": "bulk051",
+        "displayName": "Bulk bulk051",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "47a25d1c-9efc-4fd5-9d97-d7a19f9208ae",
+        "username": "bulk052",
+        "displayName": "Bulk bulk052",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "f2d41ff3-e25f-41ed-a0ab-a3d321d1ccde",
+        "username": "bulk053",
+        "displayName": "Bulk bulk053",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "27ab7bd5-3b32-41d1-8967-fed1b3e36faf",
+        "username": "bulk054",
+        "displayName": "Bulk bulk054",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "965ab7ac-2f93-4ebf-b678-9b7f0eaecdb6",
+        "username": "bulk055",
+        "displayName": "Bulk bulk055",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "68e999ae-e726-401e-a75b-11136eeb2227",
+        "username": "bulk056",
+        "displayName": "Bulk bulk056",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "80c1292a-bb63-4fbe-b9b3-e0a4213fb8a7",
+        "username": "bulk057",
+        "displayName": "Bulk bulk057",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "fbbc901c-0c29-4ac0-8f78-f623add6b0fb",
+        "username": "bulk058",
+        "displayName": "Bulk bulk058",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "59e8b2ad-3e88-4e9a-b72e-103c5db661f8",
+        "username": "bulk059",
+        "displayName": "Bulk bulk059",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "bca51f6e-61e0-4c11-898f-bc5340bebcad",
+        "username": "bulk060",
+        "displayName": "Bulk bulk060",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "b540c8b8-51cc-4ef8-890b-fee9a78b44e1",
+        "username": "bulk061",
+        "displayName": "Bulk bulk061",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "51d39d0f-8d92-453b-9fdd-d2f82a6c9815",
+        "username": "bulk062",
+        "displayName": "Bulk bulk062",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "59e1cf53-4f73-48b3-a903-e8409b2bbf39",
+        "username": "bulk063",
+        "displayName": "Bulk bulk063",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "28212ab4-d123-43fd-90a8-d718847cd338",
+        "username": "bulk064",
+        "displayName": "Bulk bulk064",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "0ef5e85a-bd74-417c-a21b-9224c3c6c2ec",
+        "username": "bulk065",
+        "displayName": "Bulk bulk065",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "0d0627bc-aeca-4cc8-88c3-b352cb130b4e",
+        "username": "bulk066",
+        "displayName": "Bulk bulk066",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "1f1a0bcd-5995-48ee-b666-ff04c3188371",
+        "username": "bulk067",
+        "displayName": "Bulk bulk067",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "84bd7af3-64cf-4187-a29a-9b4f6ecf7688",
+        "username": "bulk068",
+        "displayName": "Bulk bulk068",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "d0b5dffe-cf69-4787-bcd6-b8d0070dac88",
+        "username": "bulk069",
+        "displayName": "Bulk bulk069",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "65f4828f-f239-4f59-8367-28046959702a",
+        "username": "bulk070",
+        "displayName": "Bulk bulk070",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "0d3316b7-a794-42f1-b601-d23f10172317",
+        "username": "bulk071",
+        "displayName": "Bulk bulk071",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "a165e6c6-51cf-4dda-9589-60f79b89364b",
+        "username": "bulk072",
+        "displayName": "Bulk bulk072",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "fa8b0712-609f-4132-ba57-79d713f3429c",
+        "username": "bulk073",
+        "displayName": "Bulk bulk073",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "0d5cc5f8-09fe-4c86-8833-c39cff8a1b2f",
+        "username": "bulk074",
+        "displayName": "Bulk bulk074",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "19a3b1f6-3581-410a-bcce-2814b808b13d",
+        "username": "bulk075",
+        "displayName": "Bulk bulk075",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ccf01c4b-f3df-4911-bf44-9d4eaba6d867",
+        "username": "bulk076",
+        "displayName": "Bulk bulk076",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "2efd13ac-1d6e-4aec-ad84-599b38417b66",
+        "username": "bulk077",
+        "displayName": "Bulk bulk077",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "dacaf428-d995-4bc2-85c9-c353c357d13e",
+        "username": "bulk078",
+        "displayName": "Bulk bulk078",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "5b90ca42-9cff-4a5a-909e-a7f7b30e30fa",
+        "username": "bulk079",
+        "displayName": "Bulk bulk079",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "a1f73180-bad1-4da0-9acb-30d7ce9f3dd9",
+        "username": "bulk080",
+        "displayName": "Bulk bulk080",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "101671dc-f9b8-4381-ac13-315957b8d8e7",
+        "username": "bulk081",
+        "displayName": "Bulk bulk081",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "f896177a-ac81-4606-97bd-427627277223",
+        "username": "bulk082",
+        "displayName": "Bulk bulk082",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "657db784-223f-4204-9177-3efed02f7779",
+        "username": "bulk083",
+        "displayName": "Bulk bulk083",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ce618257-e8d4-4e50-9605-7816e2739ed6",
+        "username": "bulk084",
+        "displayName": "Bulk bulk084",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "2d0a5edc-5dec-41d1-a177-ca0f99ba0c4b",
+        "username": "bulk085",
+        "displayName": "Bulk bulk085",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "ae64e9a7-9444-4dac-8ac5-aea16ac420c7",
+        "username": "bulk086",
+        "displayName": "Bulk bulk086",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "b1ede6cc-e333-4639-9d1b-6a63538a008c",
+        "username": "bulk087",
+        "displayName": "Bulk bulk087",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "cc8dce88-9467-4e28-96fe-b03f3f49f8e3",
+        "username": "bulk088",
+        "displayName": "Bulk bulk088",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "e6027f7d-4ec1-41d4-ae91-3151464b7e67",
+        "username": "bulk089",
+        "displayName": "Bulk bulk089",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "749131a4-190e-4e66-b8a7-a21c7df91d9c",
+        "username": "bulk090",
+        "displayName": "Bulk bulk090",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "45f9798c-9be7-48aa-802e-2e74ce79f610",
+        "username": "bulk091",
+        "displayName": "Bulk bulk091",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "963a9748-8bde-42a7-92ea-2ad3da388e8a",
+        "username": "bulk092",
+        "displayName": "Bulk bulk092",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "1c03f27d-c27d-44cc-9ee0-1010274958f0",
+        "username": "bulk093",
+        "displayName": "Bulk bulk093",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "64005851-8ff5-4f1a-bc81-1e334319a066",
+        "username": "bulk094",
+        "displayName": "Bulk bulk094",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "fe3267d0-ea29-4160-88d4-743a428336e9",
+        "username": "bulk095",
+        "displayName": "Bulk bulk095",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "263d342e-443c-4a48-82c1-0af34a479f44",
+        "username": "bulk096",
+        "displayName": "Bulk bulk096",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "afa9876d-1802-4685-9a63-27932cf53186",
+        "username": "bulk097",
+        "displayName": "Bulk bulk097",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "16529041-8ec2-49f8-aca5-926aa1916ab0",
+        "username": "bulk098",
+        "displayName": "Bulk bulk098",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "5182bb61-c680-4867-b8be-c9b1cdcd39d0",
+        "username": "bulk099",
+        "displayName": "Bulk bulk099",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "2b9c29ba-81ce-41f9-b479-14ea9f8e66eb",
+        "username": "bulk100",
+        "displayName": "Bulk bulk100",
+        "atNextSignIn": "stays",
+        "removable": true
+      }
+    ],
+    "next": "o100",
+    "peopleMore": false,
+    "total": 120
+  }
+}

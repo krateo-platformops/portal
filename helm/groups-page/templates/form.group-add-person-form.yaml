@@ -30,8 +30,6 @@ spec:
           service: groups
           method: POST
           path: /${id}/people
-          payload:
-            username: ""
           payloadToOverride:
             - name: username
               value: '${ .json.username }'

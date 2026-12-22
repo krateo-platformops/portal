@@ -68,6 +68,10 @@ spec:
         errorMessageKey: app.groups.group-people.remove-error
         loading:
           display: true
+        # A refused removal that names the objects declaring the membership: the page shows them from what the refusal carried (`refusedBy`), not from a read.
+        onErrorSetExtras:
+          refused: '${ ((.response.message // "") | split(":")[0]) + "@" + (now | tostring) }'
+          refusedBy: '${ [ (.response.details.causes // [])[0:10][] | select((.reason // "") != "" and (.field // "") != "") | (.reason + ":" + .field) ] | join(",") }'
         errorMessageCases:
           {{- include "groups.errorCases" . | nindent 10 }}
   widgetDataTemplate:
