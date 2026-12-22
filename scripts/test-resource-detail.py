@@ -261,9 +261,10 @@ def owner_checks(docs, program, failures):
     check('header: read, namespaced or not', (ids({'state': 'found', 'namespaceHref': '/compositions?namespace=x'}), ids({'state': 'found', 'namespaceHref': ''})), (['resource-detail-ask-agentiko'], ['resource-detail-ask-agentiko']))
     sexpr = lambda path: [e for e in header['spec']['widgetDataTemplate'] if e['forPath'] == path][0]['expression'].strip()[2:-1]  # noqa: E731
     check('subtitle: the namespace is a link, the message one key', (jq(sexpr('subtitleLinks'), {'namespaceHref': '/compositions?namespace=x', 'stateParams': {'namespace': 'x'}}), jq(sexpr('subtitleLinks'), {'namespaceHref': ''}), jq(sexpr('subtitleKey'), {'state': 'found'}), jq(sexpr('subtitleKey'), {'state': 'forbidden'})),
-          ([{'token': 'namespace', 'label': 'x', 'href': '/compositions?namespace=x'}], [], 'app.resources.header.subtitle', ''))
+          ([{'token': 'namespace', 'label': 'x', 'href': '/compositions?namespace=x'}], [], 'app.resources.header.subtitle-api', ''))
     check('subtitle: the values the message takes', (out['subtitleParams'], jq(program, {**found(), 'object': {**found()['object'], 'metadata': {'name': 'n', 'namespace': 'team-alpha'}}})['subtitleParams']['created']),
-          ({'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
+          ({'apiVersion': 'apps/v1', 'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
+    check('subtitle: a core object leads with its bare version, a cluster-scoped one says so', (jq(program, {**found(), 'group': '', 'version': 'v1', 'object': {**found()['object'], 'apiVersion': 'v1'}})['subtitleParams']['apiVersion'], jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['subtitleParams']['scope']), ('v1', 'cluster'))
     for st in ('notfound', 'forbidden', 'notread'):
         check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-ask-agentiko-off'])
         check(f'header: {st} -> the namespace link in the subtitle is the way out', jq(sexpr('subtitleKey'), {'state': st, 'namespaceHref': '/compositions?namespace=x'}), 'app.resources.header.subtitle')

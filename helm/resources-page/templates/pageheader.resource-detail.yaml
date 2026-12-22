@@ -16,10 +16,9 @@
 {{/* declared the same five, so the union is those five. Dropping one serves another */}}
 {{/* object's header from this cache cell. */}}
 {{/* */}}
-{{/* THE EYEBROW IS GONE, and that is a deletion rather than a regression. It computed the object's */}}
-{{/* apiVersion (e.g. "apps/v1") into a `variant: eyebrow` Paragraph, and Paragraph.tsx returns null */}}
-{{/* for that variant — it has rendered as nothing for some time. The apiVersion is not lost to the */}}
-{{/* reader: it is the first line of the manifest card directly below. */}}
+{{/* THE EYEBROW IS GONE (frontend #223: a PageHeader has no eyebrow field and will not grow one). Its content, the */}}
+{{/* object's apiVersion ("apps/v1"), now leads the subtitle: "apps/v1 · namespace alex · created 3 days ago", the */}}
+{{/* canvas's words, for an object that was read. */}}
 {{/* */}}
 {{/* No counter and no tags. This page has no count, and its status lives in the conditions list, */}}
 {{/* which composes only when the kind HAS conditions. Its one header item is "Ask Agentiko →" */}}
@@ -56,7 +55,7 @@ spec:
     {{/* "namespace X · created 6 weeks ago" or "cluster-scoped · created …": ONE catalog message, the namespace a link to the Compositions
          in it (subtitleLinks, the placeholder passed through), the age a token the browser writes. Nothing for an object that was not read. */}}
     - forPath: subtitleKey
-      expression: '${ if (.state // "") == "found" or (.namespaceHref // "") != "" then "app.resources.header.subtitle" else "" end }'
+      expression: '${ if (.state // "") == "found" then "app.resources.header.subtitle-api" elif (.namespaceHref // "") != "" then "app.resources.header.subtitle" else "" end }'
     - forPath: subtitleParams
       expression: '${ .subtitleParams // {} }'
     - forPath: subtitleLinks
