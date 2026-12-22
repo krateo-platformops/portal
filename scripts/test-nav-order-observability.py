@@ -3,6 +3,9 @@
 
 Reads the two page roots as the chart ships them: the order is each root's `krateo.io/nav-order` annotation.
 """
+if __name__ == '__main__':
+    import _args
+    _args.check()
 import re
 import sys
 
