@@ -37,6 +37,7 @@ spec:
       subPrimaryText: '{namespace}'
       subPrimaryTextMono: true
       secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
       secondaryTextAsTag: true
       subSecondaryText: '{versionLabel}'
   widgetDataTemplate:

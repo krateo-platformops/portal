@@ -1,0 +1,32 @@
+{{/* "Copy record" in the record drawer (AUD-2): the record as plain text, "Label: value" a line, on the clipboard (the copy action, frontend 1.8.214). Nothing is sent to the server. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-copy
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
+  apiRef:
+    name: audit-record
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy record
+    labelKey: app.audit.drawer.copy
+    type: default
+    size: middle
+    clickActionId: copy-record
+    actions:
+      copy:
+        - id: copy-record
+          type: copy
+          text: ""
+          successMessage: Record copied.
+          successMessageKey: app.audit.drawer.copied
+  widgetDataTemplate:
+  - forPath: actions.copy[0].text
+    expression: '${ .copyText // "" }'
+  resourcesRefs:
+    items: []

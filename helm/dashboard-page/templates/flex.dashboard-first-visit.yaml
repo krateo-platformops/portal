@@ -1,0 +1,59 @@
+{{/* THE FIRST VISIT, placed by the page root INSTEAD of the inbox while the caller owns no composition (restaction.dashboard-layout: firstVisit; the
+     page's job is then to create the first one, and the inbox would only show zeros): the header, the trial banner when this is a trial, the
+     and the body (the guide while the person has not hidden it, then the blueprints they may use, or, when there are none, why: see
+     flex.dashboard-first-visit-body). The moment they own a composition
+     the root places the dashboard as it always was.
+     identityContext: [username], as dashboard-layout. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-first-visit
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-layout
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - listies
+    - flexes
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "dashboard-first-visit-header" }, { resourceRefId: "dashboard-trial" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }}, { resourceRefId: "dashboard-first-visit-body" } ] }'
+  resourcesRefs:
+    items:
+    - id: dashboard-first-visit-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+{{- if include "announcements.on" . }}
+    - id: dashboard-announcements
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-announcements
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+{{- end }}
+    - id: dashboard-trial
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-trial
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: dashboard-first-visit-body
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-first-visit-body
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

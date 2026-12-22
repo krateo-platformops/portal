@@ -91,7 +91,7 @@ def main():
 
     # #78
     lst = get(search, 'Listy', 'search-results')['spec']['widgetData']['itemTemplate']
-    check('#78 the type and place are the description line, not the coloured right-hand text', (lst.get('subPrimaryText'), 'secondaryText' in lst), ('{subtitle}', False))
+    check('#78 the place and a state that is not Ready are the description line; the right-hand text is the type pill (SRCH-2), not a colour', (lst.get('subPrimaryText'), lst.get('secondaryText'), lst.get('secondaryTextAsTag')), ('{subtitle}', '{label}', True))
     cmap = lst['color']['map']
     check('#78 the dot is the composition state, in the Compositions cards\' colours',
           {k: cmap[k] for k in ('failed', 'degraded', 'drift', 'paused', 'unknown', 'pending', 'healthy')},
@@ -104,14 +104,14 @@ def main():
 
     def row(name, conds, wh=None):
         return {'name': name, 'ns': 'team-a', 'kind': 'WebApp', 'av': 'composition.krateo.io/v1', 'conditions': conds, 'wh': wh}
-    out = jq(flt, {'q': '', 'comps': [row('ok', [cond('Ready', 'True', 'Available'), cond('Synced', 'True')]),
+    out = jq(flt, {'q': 'o', 'comps': [row('ok', [cond('Ready', 'True', 'Available'), cond('Synced', 'True')]),
                                       row('down', [cond('Ready', 'False', 'InstallFailing')]),
-                                      row('slow', [cond('Ready', 'True', 'Available')], False)], 'compdefs': [], 'catalog': [], 'clusters': [], 'incidents': []})
+                                      row('slow', [cond('Ready', 'True', 'Available')], False)], 'compdefs': [], 'catalog': [], 'clusters': [], 'incidents': [], 'gateCompositions': True})
     by = {i['title']: i for i in out['items']}
     check('#78 each composition result carries its state as the tone',
           {k: v['tone'] for k, v in by.items()}, {'ok': 'healthy', 'down': 'failed', 'slow': 'degraded'})
-    check('#78 only a composition that is not Ready says so in words (exception-only)',
-          {k: v['subtitle'] for k, v in by.items()}, {'ok': 'Composition · team-a', 'down': 'Composition · team-a · NotReady', 'slow': 'Composition · team-a · Degraded'})
+    check('#78 only a composition that is not Ready says so in words, as its second pill (exception-only)',
+          {k: (v['subtitle'], v['state']) for k, v in by.items()}, {'ok': ('team-a', ''), 'down': ('team-a', 'Not ready'), 'slow': ('team-a', 'Degraded')})
 
     # #79
     page = get(res, 'Flex', 'page-resource-detail')
@@ -121,7 +121,7 @@ def main():
     check('#79 the Conditions card is the eyebrow-titled outlined card the Manifest is',
           {k: get(res, 'Card', 'card-resource-detail-conditions')['spec']['widgetData'][k] for k in ('title', 'titleVariant', 'variant')},
           {k: get(res, 'Card', 'card-resource-detail-manifest')['spec']['widgetData'][k] for k in ('title', 'titleVariant', 'variant')} | {'title': 'Conditions'})
-    check('#79 the list no longer draws its own heading', 'header' in get(res, 'Listy', 'resource-detail-conditions')['spec']['widgetData'], False)
+    check('#79 the list no longer draws its own heading', 'header' in get(res, 'Table', 'resource-detail-conditions')['spec']['widgetData'], False)
     tags = template(get(res, 'PageHeader', 'resource-detail-page-header'), 'tags')
     cs = lambda *c: {'conditions': [{'type': t, 'status': s} for t, s in c]}
     check('#79 Available=False is a red tag', jq(tags, cs(('Available', 'False'), ('Progressing', 'True'))), [{'label': 'NotAvailable', 'color': 'red'}])
@@ -140,9 +140,11 @@ def main():
 
     # #90
     looks = {}
-    for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint metadata', bp, 'Descriptions', 'descriptions-blueprint-detail-metadata'),
+    for label, docs, kind, name in (('blueprint details', bp, 'Descriptions', 'descriptions-blueprint-detail-info'), ('blueprint about', bp, 'Descriptions', 'descriptions-blueprint-detail-about'),
                                     ('marketplace about', mkt, 'Descriptions', 'descriptions-marketplace-detail-about'),
-                                    ('composition metadata', comp, 'Descriptions', 'descriptions-composition-detail-metadata'), ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec')):
+                                    ('composition spec', comp, 'Descriptions', 'descriptions-composition-detail-spec'),
+                                    ('composition built from', comp, 'Descriptions', 'descriptions-composition-detail-built-from'),
+                                    ('composition details', comp, 'Descriptions', 'descriptions-composition-detail-details')):
         wd = get(docs, kind, name)['spec']['widgetData']
         looks[label] = (wd.get('variant'), wd.get('bordered'))
     check('#90 one Descriptions look on the detail pages', sorted(set(looks.values())), [('form', False)])

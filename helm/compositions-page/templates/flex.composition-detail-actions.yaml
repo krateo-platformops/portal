@@ -17,14 +17,15 @@ spec:
     vertical: false
     gap: small
     align: center
+    {{/* Wraps on a narrow screen: seen at 390px, the row ran off the left edge and cut the Open button. */}}
+    wrap: true
     allowedResources:
       - buttons
       - dropdowns
-    {{/* TWO ACTIONS IN THE ROW (2026-12-04): Ask Agentiko and the one primary, "Edit values". View blueprint,
-         View cluster, Refresh, Pause and Delete are under "⋯" (dropdown.composition-detail-more). */}}
+    {{/* TWO ACTIONS IN THE ROW (canvas CompositionDetailReady): Ask Agentiko and "⋯". There is no Refresh: the page's data is pushed live. "Edit values" sits on the Values card it edits
+         (card.composition-detail-spec.yaml). View blueprint, View cluster, Pin, Pause and Delete are under "⋯" (dropdown.composition-detail-more). */}}
     items:
       - resourceRefId: composition-detail-diagnose
-      - resourceRefId: composition-detail-edit
       - resourceRefId: composition-detail-more
   {{/* THE ADDRESS, IN THE HEADER, ONCE (portal.compositionRollout: address). A composition that publishes status.url gets its Open button
        first in the row, only when the address may be opened (serving, not stale, https); the Access card keeps the address as text, with
@@ -32,7 +33,7 @@ spec:
        word; none reads "Open", a catalog message. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.rollout.address.open // false) then [ { resourceRefId: (if (.rollout.address.label // "Open") == "Open" then "composition-detail-access-open-default" else "composition-detail-access-open" end) } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-edit" }, { resourceRefId: "composition-detail-more" } ] }'
+      expression: '${ (if (.rollout.address.open // false) then [ { resourceRefId: (if (.rollout.address.label // "Open") == "Open" then "composition-detail-access-open-default" else "composition-detail-access-open" end) } ] else [] end) + [ { resourceRefId: "composition-detail-diagnose" }, { resourceRefId: "composition-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-access-open
@@ -50,12 +51,6 @@ spec:
       - id: composition-detail-diagnose
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-diagnose
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: composition-detail-edit
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-edit
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

@@ -14,11 +14,14 @@ spec:
     name: agents-list
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: No agent or tool server you can read.
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .emptyText // "" }'
+  - forPath: textKey
+    expression: >-
+      ${ { "failed": "app.agents.empty.failed", "search": "app.agents.empty.search", "filters": "app.agents.empty.filters", "none": "app.agents.empty.none", "table-agents-only": "app.agents.empty.table-agents-only", "group-attention": "app.agents.empty.group-attention", "group-orchestrators": "app.agents.empty.group-orchestrators", "group-ready": "app.agents.empty.group-ready", "group-specialists": "app.agents.empty.group-specialists", "group-all": "app.agents.empty.group-all" }[.emptyKind // ""] // "" }
+  - forPath: textParams
+    expression: '${ .emptyParams // {} }'
   - forPath: type
     expression: '${ .emptyType // "secondary" }'
   resourcesRefs:

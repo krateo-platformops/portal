@@ -39,12 +39,32 @@
         "RESTAction/access-requests-badge": [
           "app.access-requests.decided.conflict-tooltip"
         ],
+        "Table/access-requests-decided columns": [
+          "app.access-requests.table.column-decided",
+          "app.access-requests.table.column-decided-by",
+          "app.access-requests.table.column-decision",
+          "app.access-requests.table.column-email",
+          "app.access-requests.table.column-from",
+          "app.access-requests.table.column-name",
+          "app.access-requests.table.column-prior-trial",
+          "app.access-requests.table.column-reason",
+          "app.access-requests.table.column-retry",
+          "app.access-requests.table.column-status",
+          "app.access-requests.table.column-username"
+        ],
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
           "app.access-requests.decided.decision-approved",
           "app.access-requests.decided.decision-rejected",
-          "app.access-requests.decided.phase-",
+          "app.access-requests.decided.phase-approved",
+          "app.access-requests.decided.phase-awaiting-prior-trial-choice",
+          "app.access-requests.decided.phase-conflict",
+          "app.access-requests.decided.phase-email-queued",
+          "app.access-requests.decided.phase-onboarded",
+          "app.access-requests.decided.phase-pending",
+          "app.access-requests.decided.phase-rejected",
+          "app.access-requests.decided.phase-user-created",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]
@@ -100,6 +120,15 @@
         },
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
+        },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
         },
         "Paragraph/access-requests-none-matching": {
           "text": "app.access-requests.people.none-matching"
@@ -190,14 +219,39 @@
         "RESTAction/agent-client-requests": [
           "app.access-requests.clients.client-gone-tooltip",
           "app.access-requests.clients.enabling-tooltip",
-          "app.access-requests.clients.status-"
+          "app.access-requests.clients.status-client-deleted",
+          "app.access-requests.clients.status-enabled",
+          "app.access-requests.clients.status-enablement-failed",
+          "app.access-requests.clients.status-enabling",
+          "app.access-requests.clients.status-not-applied",
+          "app.access-requests.clients.status-rejected"
+        ],
+        "Table/access-requests-decided columns": [
+          "app.access-requests.table.column-decided",
+          "app.access-requests.table.column-decided-by",
+          "app.access-requests.table.column-decision",
+          "app.access-requests.table.column-email",
+          "app.access-requests.table.column-from",
+          "app.access-requests.table.column-name",
+          "app.access-requests.table.column-prior-trial",
+          "app.access-requests.table.column-reason",
+          "app.access-requests.table.column-retry",
+          "app.access-requests.table.column-status",
+          "app.access-requests.table.column-username"
         ],
         "Table/access-requests-decided dataSource": [
           "app.access-requests.decided.conflict-exhausted",
           "app.access-requests.decided.conflict-retrying",
           "app.access-requests.decided.decision-approved",
           "app.access-requests.decided.decision-rejected",
-          "app.access-requests.decided.phase-",
+          "app.access-requests.decided.phase-approved",
+          "app.access-requests.decided.phase-awaiting-prior-trial-choice",
+          "app.access-requests.decided.phase-conflict",
+          "app.access-requests.decided.phase-email-queued",
+          "app.access-requests.decided.phase-onboarded",
+          "app.access-requests.decided.phase-pending",
+          "app.access-requests.decided.phase-rejected",
+          "app.access-requests.decided.phase-user-created",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ],
@@ -273,6 +327,15 @@
         },
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
+        },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
         },
         "Paragraph/access-requests-none-matching": {
           "text": "app.access-requests.people.none-matching"

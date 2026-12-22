@@ -1,0 +1,34 @@
+{{/* The two ways out of a search that found nothing, side by side under the explanation: Clear search, and
+     Ask Agentiko →. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-no-results-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, type]
+  widgetData:
+    allowedResources:
+    - buttons
+    justify: center
+    gap: small
+    wrap: true
+    items:
+    - resourceRefId: search-clear
+    - resourceRefId: search-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: search-clear
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-clear
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: search-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

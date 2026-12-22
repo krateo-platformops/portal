@@ -3,8 +3,7 @@
      page, CSV export) under its caption. When nothing is listed, or nothing could be read, a line
      says why instead. Under them: the note (one sentence: how many records, and that some are
      incomplete when so), the disclosure holding the rest of it (previews, trace links, untraced and
-     incomplete records, the row-count check), whose records these are (left out for a caller with none: the line
-     above already says so) and what the trail does not hold yet. */}}
+     incomplete records, the row-count check), and what the trail does not hold yet. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -14,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   apiRef:
     name: audit-records
     namespace: {{ $.Values.namespace }}
@@ -28,6 +27,7 @@ spec:
     - listies
     - tables
     - paragraphs
+    - buttons
     - segmenteds
     - collapses
     items:
@@ -35,11 +35,10 @@ spec:
     - resourceRefId: audit-cards
     - resourceRefId: audit-note
     - resourceRefId: audit-note-detail-collapse
-    - resourceRefId: audit-scope
     - resourceRefId: audit-completeness
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: "audit-note" } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + (if (.scope // "none") != "none" then [ { resourceRefId: "audit-scope" } ] else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
+    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] + (if (.scope // "none") == "none" and .canRaiseRequest == true then [ { resourceRefId: "audit-scope-request" } ] else [] end) elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: (if .noteParams != null then "audit-note-keyed" else "audit-note" end) } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
   resourcesRefs:
     items:
     - id: audit-view
@@ -59,6 +58,12 @@ spec:
       name: audit-cards
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: audit-scope-request
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-request
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: audit-more
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -84,6 +89,12 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: tables
       verb: GET
+    - id: audit-note-keyed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-note-keyed
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: audit-note
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-note
@@ -95,12 +106,6 @@ spec:
       name: audit-note-detail-collapse
       namespace: {{ $.Values.namespace }}
       resource: collapses
-      verb: GET
-    - id: audit-scope
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: audit-scope
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
       verb: GET
     - id: audit-completeness
       apiVersion: widgets.templates.krateo.io/v1beta1

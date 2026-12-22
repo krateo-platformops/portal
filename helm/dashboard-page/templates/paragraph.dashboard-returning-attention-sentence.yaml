@@ -1,0 +1,24 @@
+{{/* What a person does about why the composition is not ready: the sentence core-provider words for the Ready reason, as the catalog's message in the reader's language (the same sentence the first-composition card says). A reason its table does not list has none and this is not drawn. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-attention-sentence
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .attention.sentence // "" }'
+  - forPath: textKey
+    expression: '${ .attention.sentenceKey // "" }'
+  resourcesRefs:
+    items: []

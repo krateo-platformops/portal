@@ -23,6 +23,8 @@ spec:
     label: Ask Agentiko →
     labelKey: app.alerts.header.ask-agentiko
     intent: agentiko
+    {{/* Beside New alert, the header's one primary (P6), it is the outlined secondary one; alone (the alerts could not be read) it is the filled one. */}}
+    type: default
     size: middle
     clickActionId: ask
     actions:
@@ -31,6 +33,8 @@ spec:
           type: navigate
           path: /alerts
   widgetDataTemplate:
+    - forPath: type
+      expression: '${ if .failed then "primary" else "default" end }'
     {{/* Server-built self-page href with the ?ask seed; falls back to the page, never a 404. */}}
     - forPath: actions
       expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.viewAskHref // "") != "" then .viewAskHref else "/alerts" end) } ] } }'

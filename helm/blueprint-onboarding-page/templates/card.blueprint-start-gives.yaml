@@ -1,0 +1,39 @@
+{{/* "What onboarding gives you" (ONB-2): Approved here and its three criteria, so the five steps have a visible purpose. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-gives
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: What onboarding gives you
+    titleKey: app.blueprint-onboarding.start.gives-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    - paragraphs
+    items:
+    - resourceRefId: blueprint-start-criteria
+    - resourceRefId: blueprint-start-gives-note
+  resourcesRefs:
+    items:
+    - id: blueprint-start-criteria
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-start-criteria
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: blueprint-start-gives-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-start-gives-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

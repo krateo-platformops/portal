@@ -16,7 +16,7 @@ WHAT IT PINS, because each is a way the page could lie or lose a tenant:
     with the served version of SelfserviceKrateo resolved, never pinned.
   - RAISE-ONLY: no widget writes `platform`, no write lowers a stage, the Stage 2 form re-sends the tenants already on the list with the new ones (so none
     is taken off, one whose namespace is gone included), and every stage value the page can write is `selected` or `all`.
-  - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 writes at once for the person's own click.
+  - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 asks too, in its own words (who sees it, listed old to new, and that the portal cannot withdraw it), for a person's click as for Agentiko's press.
   - Every write goes through the ONE ref: a PATCH of `blueprint-rollout` in krateo-system, and only with a blueprint name.
   - acmp's nine rollout-guard and eighteen record-guard `blueprint-rollout:` refusals (blueprint-rollout 0.2.89, final texts) show from the prefix on, verbatim; any other failure is shown as it came.
   - The page offers step 5 only for a registered blueprint, and says "Withdrawing a blueprint is not supported yet" once it is past Stage 1.
@@ -27,6 +27,7 @@ Usage: test-blueprint-expose.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check(flags=(), valued=())
+import hashlib
 import json
 import os
 import shutil
@@ -196,29 +197,38 @@ def main():
 
     # --- the read role covers the tenant listing: SelfserviceKrateo is a composition kind (composition.krateo.io, as acmp's onboarding data names it:
     #     group composition.krateo.io, kind SelfserviceKrateo, resource selfservicekrateoes), and adminGroupReadAccess grants
-    #     get/list/watch on every resource of every group, so an admin without cluster-admin CAN list them
+    #     get/list/watch on every resource of every served group but the credential ones (computed by its Kyverno policy), so an admin without cluster-admin CAN list them
     check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)
     check('and only that group is resolved', [s['dependsOn']['iterator'] for s in (STAGES['groups'],)][0], '[ { group: "composition.krateo.io" } ]')
     read_docs = ar.render('portal', ar.REPO, ['adminGroupReadAccess=true', 'adminGroupWriteAccess=false', 'enableAdminUser=false'])
-    read_role = next((d for d in read_docs if d['kind'] == 'ClusterRole' and d['metadata']['name'].endswith('admins-read')), None)
-    covers = lambda verb: any(({'composition.krateo.io', '*'} & set(r.get('apiGroups', []))) and '*' in r.get('resources', []) and verb in r.get('verbs', []) and not r.get('resourceNames') for r in (read_role or {}).get('rules', []))  # noqa: E731
-    check('the admins read role lists composition kinds (get, list, watch), cluster-wide', (read_role is not None, covers('get'), covers('list'), covers('watch')), (True, True, True, True))
-    check('and it is read-only', sorted({v for r in (read_role or {}).get('rules', []) if {'composition.krateo.io', '*'} & set(r.get('apiGroups', [])) for v in r.get('verbs', [])}), ['get', 'list', 'watch'])
+    read_pol = next((d for d in read_docs if d['kind'] == 'GeneratingPolicy' and d['metadata']['name'].endswith('admins-read')), None)
+    read_agg = next((d for d in read_docs if d['kind'] == 'ClusterRole' and d['metadata']['name'].endswith('admins-read')), {})
+    tmpl = ((read_pol or {}).get('spec', {}).get('generate') or [{}])[0].get('template', {}).get('value', '')
+    gen_rules = (yaml.safe_load(tmpl.replace('((', '').replace('))', '')) or {}).get('rules', []) if tmpl else []
+    denied_hashes = [v for e in read_agg.get('aggregationRule', {}).get('clusterRoleSelectors', [{}])[0].get('matchExpressions', []) if e['operator'] == 'NotIn' for v in e['values']]
+    comp_hash = hashlib.sha256(b'composition.krateo.io').hexdigest()[:32]
+    check('the admins read role (aggregated from one generated role per APIService) lists composition kinds (get, list, watch), cluster-wide',
+          (read_pol is not None, [(r['resources'], sorted(r['verbs'])) for r in gen_rules], comp_hash in denied_hashes),
+          (True, [(['*'], ['get', 'list', 'watch'])], False))
+    check('and it is read-only', sorted({v for r in gen_rules for v in r['verbs']}), ['get', 'list', 'watch'])
 
     # --- the widgets
     body = DOCS[('Flex', 'blueprint-expose-body')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(body, st, 'items')]  # noqa: E731
-    check('stage 1: the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
-    check('a reason is drawn first', ids(state(rollout={}))[0], 'blueprint-expose-why')
+    check('stage 1: the level it stands at, then the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-level', 'blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
+    check('a reason is drawn after the level', ids(state(rollout={}))[:2], ['blueprint-expose-level', 'blueprint-expose-why'])
+    lvl = DOCS[('Alert', 'blueprint-expose-level')]
+    check('the level is "Approved here" with who approved it; Krateo certified is never claimed here', (lvl['spec']['widgetData']['tagKey'], tpl(lvl, state(rollout=PASSED), 'descriptionParams')['by'] != '', 'certified' in json.dumps(lvl)), ('app.blueprint-onboarding.expose.level-title', True, False))
+    check('no approval, no level', 'blueprint-expose-level' in ids(state(record=rec(approved=None), rollout=PASSED)), False)
     check('past stage 1: the withdraw note, and no control for it', ids(state(rollout={**PASSED, f'{NAME}.stage': 'selected'}))[-1], 'blueprint-expose-withdraw-note')
     st = lambda n: DOCS[('Card', f'blueprint-expose-stage-{n}')]  # noqa: E731
     s2 = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'a'}, namespaces=[tenant_ns('tenant-a', 'a')])
     check('live / off', [tpl(st(n), s2, 'extra') for n in (1, 2, 3)], ['Live', 'Live', 'Off'])
     check('stage 2 form: from stage 1, and to add more at stage 2', ([i['resourceRefId'] for i in tpl(st(2), state(rollout=PASSED), 'items')], [i['resourceRefId'] for i in tpl(st(2), s2, 'items')]),
-          (['blueprint-expose-form-stage-2'], ['blueprint-expose-form-stage-2']))
+          (['blueprint-expose-form-stage-2'], ['blueprint-expose-stage-2-current', 'blueprint-expose-form-stage-2']))
     check('stage 2 form: not from a failed test', tpl(st(2), state(rollout={}), 'items'), [])
     check('stage 2 form: not at stage 3', tpl(st(2), state(rollout={**PASSED, f'{NAME}.stage': 'all'}), 'items'), [])
-    check('stage 2 card shows the gone note with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['blueprint-expose-gone', 'blueprint-expose-form-stage-2'])
+    check('stage 2 card shows the gone note with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['blueprint-expose-gone', 'blueprint-expose-stage-2-current', 'blueprint-expose-form-stage-2'])
     check('the gone note names the tenant', tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'description'), 'owner-gone is on the Stage 2 list but its namespace no longer exists.')
     check('stage 3 button: only from stage 2', ([i['resourceRefId'] for i in tpl(st(3), s2, 'items')], tpl(st(3), state(rollout=PASSED), 'items')), (['blueprint-expose-enable-all'], []))
 
@@ -234,9 +244,21 @@ def main():
     check('picked twice, once', submit(['a', 'b'], s2), 'a,b')
     check('from stage 1 there is nothing to keep', submit(['x', 'y'], state(rollout=PASSED)), 'x,y')
     check('what the form writes back still holds the gone tenant (dropping it would be a removal)', submit(['b'], sg), 'b,owner-a,owner-gone')
-    check('form: the person writes at once, the label says what it does', (form['spec']['widgetData']['actions']['rest'][0]['confirmAgentOnly'], tpl(form, state(rollout=PASSED), 'buttonConfig.primary.label'), tpl(form, s2, 'buttonConfig.primary.label')),
-          (True, 'Enable Stage 2', 'Add tenants'))
-    check('form starts from the list', tpl(form, s2, 'initialValues'), {'tenants': ['a']})
+    act2 = form['spec']['widgetData']['actions']['rest'][0]
+    check('form: the label key says what it does', (tpl(form, state(rollout=PASSED), 'buttonConfig.primary.labelKey'), tpl(form, s2, 'buttonConfig.primary.labelKey')),
+          ('app.blueprint-onboarding.expose.stage-2-enable', 'app.blueprint-onboarding.expose.stage-2-add-tenants'))
+    conf2 = act2.get('confirmation', {})
+    check('Stage 2 always asks (never confirmAgentOnly)', 'confirmAgentOnly' in act2, False)
+    check('Stage 2 confirm: who sees it, that it cannot be withdrawn', (conf2.get('okLabel'), 'changes' in conf2, 'cannot withdraw' in conf2.get('message', '')),
+          ('Offer to these tenants', False, True))
+    al = tpl(form, s2, 'actions.rest[0].confirmation.alert')
+    check('Stage 2 confirm names who is already on the list, no JSON', [i['label'] for i in al['items']], ['a'])
+    check('Stage 2 confirm with nobody on the list', 'items' in tpl(form, state(rollout=PASSED), 'actions.rest[0].confirmation.alert'), False)
+    check('Stage 2 names the picked tenants in its message, from the Form\'s values', (conf2.get('messageKey'), conf2.get('messageParams')), ('app.blueprint-onboarding.expose.stage-2-confirm-message-named', {'tenants': '${tenants}'}))
+    check('Stage 2 confirm is keyed', sorted(k for k in conf2 if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
+    check('the picker starts empty: the tenants already on the list are plain words above it, not chips', ('initialValues' in form['spec']['widgetData'], 'notice' in form['spec']['widgetData']), (False, False))
+    cur = DOCS[('Paragraph', 'blueprint-expose-stage-2-current')]
+    check('the tenants on the list read as a line', (tpl(cur, s2, 'text'), tpl(cur, s2, 'textParams')), ('Already on the list: a. They stay on it.', {'tenants': 'a'}))
     check('button writes stage all, only', tpl(btn, s2, 'actions.rest[0].payload'), {'data': {f'{NAME}.stage': 'all'}})
     sel2 = lambda n: state(rollout={**PASSED, f'{NAME}.stage': 'selected'}, tenants=n)  # noqa: E731
     check('stage 3 confirm names the count', tpl(btn, sel2(14), 'actions.rest[0].confirmation.title'), f'Offer {NAME} to all 14 tenants?')

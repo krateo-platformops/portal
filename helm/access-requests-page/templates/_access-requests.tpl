@@ -78,7 +78,7 @@ def row:
 {{- define "accessrequests.filter" -}}
 {{ include "accessrequests.rowDefs" . }}
 def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
-def attention: .phase == "Conflict";
+def inConflict: .phase == "Conflict";
 ((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
 | ($pqRaw | ascii_downcase) as $pq
 | ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
@@ -86,7 +86,7 @@ def attention: .phase == "Conflict";
 | ($every | map(select($pq == "" or (needle | contains($pq))))) as $all
 | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
 | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decidedAll
-| ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and attention)))) as $decided
+| ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and inConflict)))) as $decided
 | ("Access requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
 | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
     filtered: ($pq != "" or $status != "all"),
@@ -94,7 +94,7 @@ def attention: .phase == "Conflict";
     searchQuery: $pqRaw,
     statusFilter: $status,
     statusCounts: { all: ($decidedAll | length), approved: ($decidedAll | map(select(.decision == "Approved")) | length),
-                    rejected: ($decidedAll | map(select(.decision == "Rejected")) | length), attention: ($decidedAll | map(select(attention)) | length) },
+                    rejected: ($decidedAll | map(select(.decision == "Rejected")) | length), attention: ($decidedAll | map(select(inConflict)) | length) },
     askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
 {{- end -}}
 {{/*
@@ -163,7 +163,7 @@ def row:
       phase: $phase,
       status: $st.label,
       statusColor: $st.color,
-      statusKey: (if ($st.labelKey // "") == "" then "" else "app.access-requests.clients.status-" + $st.labelKey end),
+      statusKey: ({ "client-deleted": "app.access-requests.clients.status-client-deleted", "enabled": "app.access-requests.clients.status-enabled", "enablement-failed": "app.access-requests.clients.status-enablement-failed", "enabling": "app.access-requests.clients.status-enabling", "not-applied": "app.access-requests.clients.status-not-applied", "rejected": "app.access-requests.clients.status-rejected" }[$st.labelKey // ""] // ""),
       statusTooltip: $st.tooltip,
       statusTooltipKey: ($st.tipKey // ""),
       neverEnabled: (.status.cleanupCandidate == true),

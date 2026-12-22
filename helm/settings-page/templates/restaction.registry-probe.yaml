@@ -1,0 +1,23 @@
+{{/* Settings → Marketplace → Add registry → Test result: the RegistryProbe the Add page created, as the page shows it. */}}
+{{/* */}}
+{{/* The probe is read AS THE CALLER (only the people who may add a registry may read one: rbac.registry-editors.yaml). The probe's */}}
+{{/* `status` is written by the fetcher Job, so there are four states and the page says which: */}}
+{{/*   waiting      the probe exists and nothing has written its status yet (the Job is starting, or is queued); */}}
+{{/*   succeeded    the registry's index was read: how many charts, how many the Marketplace would list, which names clash; */}}
+{{/*   failed       the registry's own refusal (401 Unauthorized, 404 Not Found, ...), Save stays off; */}}
+{{/*   unavailable  nothing will ever write it: the Kyverno policy that starts the Job is off on this installation, or the probe is not there. */}}
+{{/* `current` is false while the status describes an older version of the spec (a re-run is pending): Save only follows a current success. */}}
+{{- $ns := .Release.Namespace }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: registry-probe
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    {{- include "portal.registryProbeSteps" $ | nindent 4 }}
+  filter: >
+    {{- include "portal.registryProbeDefs" $ | nindent 4 }}
+    registryProbeView

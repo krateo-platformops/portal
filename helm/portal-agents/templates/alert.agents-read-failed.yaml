@@ -1,0 +1,29 @@
+{{/* SOME OF THIS PAGE'S READS FAILED, as an exception that stands out (AGT-3). It used to be the page subtitle's first sentence and a red
+     header pill, where it read as body copy: the subtitle is the page's one sentence of purpose, and this is not. Drawn only when a read failed
+     (agents-list `failedCount`), above the tabs, so it covers every tab. `reads` names each failed read with its own reason (the RESTAction's
+     `readsFailedText`); the sentence around it says what is wrong and what it means for the table, in the viewer's language. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-read-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Some of this page's reads failed
+    titleKey: app.agents.read-failed.title
+    {{/* The literal fallback cannot carry the reads (a keyed field is not computed); the catalog sentence does, through descriptionParams. */}}
+    description: What is missing from the page is missing because a read failed, not because it is not there.
+    descriptionKey: app.agents.read-failed.text
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+  - forPath: descriptionParams
+    expression: '${ { reads: (.readsFailedText // "") } }'
+  resourcesRefs:
+    items: []

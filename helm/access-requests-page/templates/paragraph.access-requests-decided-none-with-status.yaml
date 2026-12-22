@@ -1,0 +1,19 @@
+{{/* What the Decided card says under its status filter when the chosen status has no request (others have: the filter stays above it). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-with-status
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  apiRef:
+    name: access-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No decided request has this status.
+    textKey: app.access-requests.decided.none-with-status
+    type: secondary
+  resourcesRefs:
+    items: []

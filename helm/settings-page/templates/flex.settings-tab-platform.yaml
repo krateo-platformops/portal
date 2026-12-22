@@ -11,16 +11,12 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    - paragraphs
     vertical: true
     gap: middle
     items:
     - resourceRefId: settings-theme-card
     - resourceRefId: settings-language-card
-    - resourceRefId: settings-signin-card
-    - resourceRefId: settings-signinpage-card
-    - resourceRefId: settings-portal-card
-    - resourceRefId: settings-platform-footnote
+    - resourceRefId: settings-install-card
   resourcesRefs:
     items:
     - id: settings-theme-card
@@ -35,27 +31,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET
-    - id: settings-signin-card
+    - id: settings-install-card
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: settings-signin-card
+      name: settings-install-card
       namespace: {{ $.Values.namespace }}
       resource: cards
-      verb: GET
-    - id: settings-signinpage-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: settings-signinpage-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: settings-portal-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: settings-portal-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    - id: settings-platform-footnote
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: settings-platform-footnote
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
       verb: GET

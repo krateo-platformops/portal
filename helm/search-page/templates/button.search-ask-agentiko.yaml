@@ -1,0 +1,34 @@
+{{/* "Ask Agentiko →" under the no-results state: the assistant entry point of a search that found nothing. It
+     navigates to THIS page with an ?ask seed the rail consumes on mount (the term and what to do about it), so the
+     conversation starts on the page that shows the empty search. The label and `intent: agentiko` are fixed (A4): the
+     frontend draws the button filled with the Agentiko gradient, or outlined with a lock when the agent is not
+     licensed, and `type` and `icon` are ignored. The href is built server-side (global-search `.askHref`,
+     @uri-encoded), so the click is a plain literal navigate. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-ask-agentiko
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, type]
+  apiRef:
+    name: global-search
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko →
+    labelKey: app.search.no-results.ask
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /search
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/search" end) } ] } }'
+  resourcesRefs:
+    items: []

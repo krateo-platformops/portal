@@ -1,0 +1,34 @@
+{{/* card.blueprint-detail-conditions: the conditions that need no attention, folded behind one line. Closed by default.
+     The panel's title and count come from blueprint-detail's conditionsView (a catalog key with its number as a param). */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-conditions-rest
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    defaultActiveKey: []
+    ghost: true
+    headerVariant: link
+    itemTemplate:
+      iconVariant: dot
+      primaryText: '{type}'
+      secondaryText: '{status}'
+      secondaryTextAsTag: true
+      color:
+        value: '{tone}'
+        map:
+          healthy: green
+        default: gray
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { key: "rest", label: .conditionsView.fold, labelKey: .conditionsView.foldKey, labelParams: { count: .conditionsView.restCount }, dataSource: .conditionsView.rest } ] }'
+  resourcesRefs:
+    items: []

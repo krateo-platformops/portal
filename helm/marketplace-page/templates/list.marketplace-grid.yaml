@@ -18,7 +18,7 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   {{/* `spotlight` = a global-search catalog hit's hand-off (?spotlight=<name>): the */}}
   {{/* catalog RA sorts that card first + stamps its status glyph (orange star). */}}
-  keyExtras: [category, keyword, q, source, sort, spotlight]
+  keyExtras: [category, community, q, sort, spotlight]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
@@ -60,11 +60,17 @@ spec:
       {{/* with a category tag was 48 px and one without 32 px, and the rows did not line up. */}}
       subPrimaryText: 'v{version}'
       {{/* The footer names the type in words, Blueprint or Operator, which only the tint told. */}}
-      subSecondaryText: '{typeLabel}'
+      {{/* The installed version and, when the catalog has a newer one, the update on offer: "Installed here 1.3.0 · update 1.4.0" (frontend 1.8.225 cardInstalled). */}}
+      cardInstalled:
+        version: '{installedVersion}'
+        latest: '{version}'
+      subSecondaryText: '{certLabel}'
+      subSecondaryTextKeyField: certKey
       {{/* The category tag: the one rule the glyph, the chips and the detail page use */}}
       {{/* (portal.marketplaceCategoryDefs). A card with no category resolves empty → no tag. */}}
-      secondaryText: '{category}'
+      secondaryText: '{needLabel}'
       secondaryTextAsTag: true
+      secondaryTextKeyField: needKey
       description: '{description}'
       {{/* ONE NEUTRAL TINT for every tile, as the Blueprints list has (decided 2026-11-25): the footer */}}
       {{/* word and the category glyph tell the types apart, and colour stays for exceptions (the */}}
@@ -76,13 +82,12 @@ spec:
       color:
         value: '{categoryKey}'
         map:
-          network: blue
-          compute: orange
+          virtual-machine: orange
+          kubernetes-cluster: blue
           database: violet
-          application: magenta
-          security: olive
-          observability: cyan
           storage: slate
+          network: cyan
+          environment: magenta
         default: gray
       {{/* "Installed" badge (top-right of the tile) — a SUBTLE green check that appears ONLY when this */}}
       {{/* blueprint is actually installed (exception-only; empty -> no glyph, no noise on the common */}}
@@ -108,23 +113,28 @@ spec:
       {{/* prints "{actionLabel}" (marketplace-page's krateo.io/requires-frontend-crd floor). */}}
       rowActions:
         - actionId: install
-          label: '{actionLabel}'
-          icon: '{actionIcon}'
-        - actionId: details
-          label: Details
-          labelKey: app.marketplace.grid.details
-          icon: fa-circle-info
+          label: Install
+          labelKey: app.shared.action.install
+          icon: fa-download
+          type: primary
+          visibleWhenKey: installVisible
+        - actionId: open
+          label: Open
+          labelKey: app.marketplace.grid.action-open
+          icon: fa-arrow-up-right-from-square
+          type: default
+          visibleWhenKey: openVisible
     actions:
       navigate:
-        - id: details
-          type: navigate
-          path: /marketplace/${name}
         {{/* "/${actionPath}": the card's route without its slash; a path starting "${" is jq over the widget. */}}
         - id: install
           type: navigate
           path: /${actionPath}
+        - id: open
+          type: navigate
+          path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .cards[] | { name, version, typeLabel, category, categoryKey: (.categoryKey // ""), source, tags, installed, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { name, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

@@ -1,0 +1,34 @@
+{{/* Under the cards when the state holds more than the 48 drawn: how many are shown, and the link to the Full list that has them all (CMP-3). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-more-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  widgetData:
+    gap: small
+    align: center
+    wrap: true
+    allowedResources:
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: compositions-more
+      - resourceRefId: compositions-more-link
+  resourcesRefs:
+    items:
+      - id: compositions-more
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-more
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: compositions-more-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-more-link
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

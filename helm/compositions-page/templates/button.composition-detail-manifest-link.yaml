@@ -1,0 +1,32 @@
+{{/* The Details card's link to the rest of the object: its labels, annotations and the whole manifest, in a drawer (the canvas link "Labels, annotations and manifest"). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-manifest-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    label: Labels, annotations and manifest ›
+    labelKey: app.compositions.details.manifest-link
+    type: link
+    size: middle
+    clickActionId: open
+    actions:
+      openDrawer:
+        - id: open
+          type: openDrawer
+          resourceRefId: manifest
+          title: Manifest
+          titleKey: app.compositions.manifest.title
+          size: large
+  resourcesRefs:
+    items:
+      - id: manifest
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-manifest
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET

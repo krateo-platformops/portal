@@ -9,20 +9,25 @@ spec:
   keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
-    name: blueprint-onboard-state
+    name: blueprint-onboard-render
     namespace: {{ $.Values.namespace }}
   widgetData:
     type: info
     showIcon: true
     title: Validate
+    description: The result of validating the pinned chart.
   widgetDataTemplate:
   - forPath: type
     expression: '${ (.validation.state // "") as $s | if $s == "valid" or $s == "validated" then "success" else "error" end }'
-  - forPath: title
-    expression: '${ (.validation.state // "") as $s | (.validation.errors // []) as $e | if $s == "validated" then "Validated" elif $s == "valid" then "Valid" elif $s == "moved" then "The tag now points to another chart" else ("Not valid: " + ($e | length | tostring) + (if ($e | length) == 1 then " error" else " errors" end)) end }'
-  - forPath: description
-    expression: '${ (.validation.state // "") as $s | if $s == "valid" or $s == "validated" then (.name + " " + (.pin.version // "") + " renders and its values match its schema.") elif $s == "moved" then "The registered version no longer resolves to the pinned digest, so it is not the chart that was pinned. Nothing was validated. Register the chart again as a new version." else "The chart does not render, or its values break its own schema. The fix is in the chart''s source: change it, publish a new version, and register that version." end }'
+  - forPath: titleKey
+    expression: '${ (.validation.state // "") as $s | ((.validation.errors // []) | length) as $n | if $s == "validated" then "app.blueprint-onboarding.validate.validated" elif $s == "valid" then "app.blueprint-onboarding.validate.alert-valid-title" elif $s == "moved" then "app.blueprint-onboarding.validate.result-moved" elif $n == 1 then "app.blueprint-onboarding.validate.alert-invalid-title-one" else "app.blueprint-onboarding.validate.alert-invalid-title" end }'
+  - forPath: titleParams
+    expression: '${ { n: ((.validation.errors // []) | length | tostring) } }'
+  - forPath: descriptionKey
+    expression: '${ (.validation.state // "") as $s | if $s == "valid" or $s == "validated" then "app.blueprint-onboarding.validate.alert-valid" elif $s == "moved" then "app.blueprint-onboarding.validate.alert-moved" else "app.blueprint-onboarding.validate.alert-invalid" end }'
+  - forPath: descriptionParams
+    expression: '${ { name: (.name // ""), version: (.pin.version // "") } }'
   - forPath: rows
-    expression: '${ [ (.validation.errors // [])[] | { label: "Error", value: . } ] }'
+    expression: '${ [ (.validation.errors // [])[] ] }'
   resourcesRefs:
     items: []

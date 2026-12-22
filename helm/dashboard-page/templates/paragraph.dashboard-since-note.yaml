@@ -1,0 +1,22 @@
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-since-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: dashboard-since
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Your previous sign-in time could not be read, so there is no summary since then.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ if .state == "refused" then "app.dashboard.since.refused" else "app.dashboard.since.unreadable" end }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,50 @@
+{{/* "Update to <latest>" (BPD-2, approved board): the ONE update action of the blueprint page. It merge-patches the CompositionDefinition's
+     spec.chart.version to the newest version the catalog lists, so core-provider re-pulls it; each composition still upgrades on its own. It replaces
+     the version picker Form: the registry lists one version per chart, and choosing among versions is not what a person does here. Drawn only for
+     a caller who may patch the definition (blueprint-detail's `may.update`) while a newer version exists (the Versions card mounts it). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-update-latest
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, to]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Update to the latest version
+    labelKey: app.blueprints.update.to-latest
+    labelParams: {}
+    type: primary
+    size: middle
+    clickActionId: update
+    actions:
+      rest:
+        - id: update
+          type: rest
+          resourceRefId: update-compdef
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Blueprint version updated
+          successMessageKey: app.blueprints.update.updated
+          payload: {}
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: labelParams
+      expression: '${ { version: (.latestVersion // "") } }'
+    - forPath: actions.rest[0].payload
+      expression: '${ { spec: { chart: { version: (.latestVersion // "") } } } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: update-compdef
+        apiVersion: ${ .gvr.apiVersion }
+        resource: ${ .gvr.resource }
+        name: ${ .gvr.name }
+        namespace: ${ .gvr.namespace }
+        verb: PATCH

@@ -601,6 +601,7 @@ def check_reject_takes_an_optional_reason():
     expect(f, 'one optional text field, at most 500 characters (identity-lifecycle#89), drawn as a text area, named by catalog keys',
            (list(wd['schema']['properties']), field['maxLength'], 'required' in wd['schema'], [t['name'] for t in wd['textareas']], field['titleKey'], field['descriptionKey']),
            (['reason'], 500, False, ['reason'], 'app.access-requests.review.reject-reason-title', 'app.access-requests.review.reject-reason-description'))
+    expect(f, 'the submit is a danger button, so Reject is not drawn as the main action beside the approvals', (wd['buttonConfig']['primary'].get('danger'), wd['buttonConfig']['primary']['labelKey']), (True, 'app.access-requests.actions.reject'))
     expect(f, 'the field says who sees it and that nobody is emailed', 'not emailed' in field['description'], True)
     expect(f, 'the submit is the rest action, a PATCH on THIS request, merge-patch', (wd['submitActionId'], a['id'], target['verb'], target['name'], [h for h in a['headers'] if h.lower().startswith('content-type')]),
            ('reject', 'reject', 'PATCH', 'ar-01', ['Content-Type: application/merge-patch+json']))
@@ -1556,7 +1557,77 @@ AGENT_IL_VALUES = IL_VALUES + """agentClientRequests:
 """
 
 
-CHECKS = [check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
+def check_decided_words_are_keyed():
+    """Decision and Status of the Decided table are catalog messages for every value the API can return (spec.decision: Approved, Rejected; status.phase: the
+    identity-lifecycle phases), each as `stringValueKey` beside its English `stringValue`; a value the table does not know is shown as it is, with no key."""
+    f = []
+    PH = {'Pending': 'pending', 'Approved': 'approved', 'AwaitingPriorTrialChoice': 'awaiting-prior-trial-choice', 'Conflict': 'conflict', 'UserCreated': 'user-created',
+          'EmailQueued': 'email-queued', 'Onboarded': 'onboarded', 'Rejected': 'rejected'}
+    rows = [{'name': f'r{i}', 'username': f'u{i}', 'firstName': '', 'lastName': '', 'email': 'e@example.com', 'source': '', 'decision': d, 'phase': ph, 'phaseColor': 'gray', 'phaseTooltip': '',
+             'priorResolution': '', 'rejectReason': '', 'decidedBy': '', 'decidedAt': '', 'conflictMax': 0, 'conflictExhausted': False, 'conflictAttempts': 0, 'display': 'x'}
+            for i, (d, ph) in enumerate([('Approved', p) for p in PH] + [('Rejected', 'Rejected'), ('Maybe', 'Frozen')])]
+    got = cells('access-requests-decided', {'decided': rows})
+    pick = lambda row, k: next(c for c in row if c['valueKey'] == k)
+    expect(f, 'every phase is keyed', [pick(r, 'status').get('stringValueKey') for r in got[:len(PH)]], [f'app.access-requests.decided.phase-{v}' for v in PH.values()])
+    expect(f, 'both decisions are keyed', [pick(r, 'decision').get('stringValueKey') for r in got[:1] + got[len(PH):len(PH) + 1]],
+           ['app.access-requests.decided.decision-approved', 'app.access-requests.decided.decision-rejected'])
+    unknown = got[-1]
+    expect(f, 'an unknown decision and phase show as they are, with no key', [(pick(unknown, k)['stringValue'], 'stringValueKey' in pick(unknown, k)) for k in ('decision', 'status')],
+           [('Maybe', False), ('Frozen', False)])
+    return f
+
+
+def check_decided_optional_columns():
+    """Previous trial, Retry and Reason are columns only when some row has one to show: a column of dashes on every row takes the width the
+    names and emails need. Reason has a minimum width, not a fixed one: a long reason is cut and the cell's tooltip holds it (no `wrap`,
+    which the chart's frontend-crds floor does not declare)."""
+    f = []
+    base = t_out = out_of(ITEMS)['decided']
+
+    def cols(rows):
+        doc = tbi.resolved_widget(CHART, 'Table', 'access-requests-decided', {'waiting': [], 'decided': rows, 'waitingCount': 0, 'decidedCount': len(rows)}, {}, 'decided columns')
+        return [c['valueKey'] for c in doc['spec']['widgetData']['columns']], {c['valueKey']: c for c in doc['spec']['widgetData']['columns']}
+    every = ['username', 'person', 'email', 'source', 'decision', 'status', 'decidedBy', 'decided']
+    expect(f, 'no row has a previous trial, a retry or a reason: none of those columns', cols(base)[0], every)
+    with_reason = [dict(r, rejectReason='Duplicate of an existing request.') if r['username'] == 'spam-bot' else r for r in base]
+    keys, by = cols(with_reason)
+    expect(f, 'one rejected row with a reason: the Reason column, a minimum width and no fixed one, before Decided by',
+           (keys, by['reason'].get('minWidth'), 'width' in by['reason'], 'wrap' in by['reason']), (every[:6] + ['reason'] + every[6:], 160, False, False))
+    retrying = [dict(r, conflictMax=3, conflictAttempts=1) if r['username'] == 'admin2' else r for r in base]
+    expect(f, 'a Conflict row the controller retries: the Retry column', 'retry' in cols(retrying)[0], True)
+    exhausted = [dict(r, conflictExhausted=True) if r['username'] == 'admin2' else r for r in base]
+    expect(f, 'a Conflict row whose retries are exhausted: the Retry column', 'retry' in cols(exhausted)[0], True)
+    prior = [dict(r, priorResolution='newTrial') if r['username'] == 't.ng' else r for r in base]
+    expect(f, 'a row resolved as a new trial: the Previous trial column', 'priorTrial' in cols(prior)[0], True)
+    del t_out
+    return f
+
+
+def check_empty_decided_is_one_line():
+    """An empty Decided list is one line, never an empty table: a search that leaves nothing decided says so; a status with no
+    request keeps the filter (so it can be changed back) above the line; nothing decided at all is its own line, with no filter of zeros."""
+    f = []
+    def items(extras):
+        ra = out_of(ITEMS, extras)
+        doc = tbi.resolved_widget(CHART, 'Card', 'access-requests-decided-card', ra, extras, 'decided card')
+        return [i['resourceRefId'] for i in doc['spec']['widgetData']['items']]
+    expect(f, 'rows: the filter and the table', items({}), ['access-requests-decided-filter', 'access-requests-decided'])
+    expect(f, 'a search that leaves rows, a status with none: the filter, then the line', items({'pq': 'taylor', 'status': 'rejected'}),
+           ['access-requests-decided-filter', 'access-requests-decided-none-with-status'])
+    expect(f, 'a search that leaves nothing decided: the line alone', items({'pq': 'zzz'}), ['access-requests-decided-none-matching'])
+    ra = tbi.resolve(CHART, RA, {'requests': {'items': [i for i in ITEMS if i['spec'].get('decision', 'Pending') == 'Pending']}}, {})
+    expect(f, 'nothing decided yet: its own line', [i['resourceRefId'] for i in tbi.resolved_widget(CHART, 'Card', 'access-requests-decided-card', ra, {}, 'decided card')['spec']['widgetData']['items']],
+           ['access-requests-decided-none-decided'])
+    words = {d['metadata']['name']: (d['spec']['widgetData']['text'], d['spec']['widgetData']['textKey']) for d in CHART.docs
+             if d['kind'] == 'Paragraph' and d['metadata']['name'].startswith('access-requests-decided-none-')}
+    expect(f, 'each line is a catalog message beside its English', words, {
+        'access-requests-decided-none-matching': ('No decided request matches your search.', 'app.access-requests.decided.none-matching'),
+        'access-requests-decided-none-with-status': ('No decided request has this status.', 'app.access-requests.decided.none-with-status'),
+        'access-requests-decided-none-decided': ('Nothing has been decided yet.', 'app.access-requests.decided.none-decided')})
+    return f
+
+
+CHECKS = [check_empty_decided_is_one_line, check_decided_optional_columns, check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,

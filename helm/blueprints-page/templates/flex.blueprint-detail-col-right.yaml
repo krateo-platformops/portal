@@ -24,33 +24,43 @@ spec:
     allowedResources:
       - cards
     items:
-      - resourceRefId: card-blueprint-detail-contents
-      - resourceRefId: card-blueprint-detail-update
-  {{/* "What it creates" leads the column, for every reader (UX review round 3); the update card and */}}
-  {{/* the impact picker follow only for one who may update the blueprint. */}}
+      - resourceRefId: card-blueprint-detail-evidence
+      - resourceRefId: card-blueprint-detail-info
+      - resourceRefId: card-blueprint-detail-conditions
+  {{/* The canvas's order: the conditions lead while some need attention (what to fix comes first); otherwise they follow the Versions card as one line.
+       Certification evidence, then Versions (About this blueprint sits under the compositions, in the wide column, so the two columns end together; a failed definition has no certification evidence, so About moves here to keep them level). A failed definition keeps the Conditions card: the notice says what is wrong, the card lists every condition, the failing ones first. */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "card-blueprint-detail-contents" } ] + if .may.update == false then []
-        else [ { resourceRefId: "card-blueprint-detail-update" } ]
-        + (if (((.availableVersions // []) - [(.currentVersion // "")]) | length) > 0 then [ { resourceRefId: "card-blueprint-impact-picker" } ] else [] end) end }
+        ${ (((.conditionsView.attentionCount // 0) > 0) as $condsFirst
+        | (if $condsFirst then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
+        + (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-info" } ]
+        + (if ($condsFirst | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
+        + (if (.about.show // false) and ((.definitionAlert // null) != null) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)) }
   resourcesRefs:
     items:
-      - id: card-blueprint-detail-contents
+      - id: card-blueprint-detail-about
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-contents
+        name: card-blueprint-detail-about
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-blueprint-detail-update
+      - id: card-blueprint-detail-conditions
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-update
+        name: card-blueprint-detail-conditions
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-blueprint-impact-picker
+      - id: card-blueprint-detail-info
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-impact-picker
+        name: card-blueprint-detail-info
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-evidence
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-evidence
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

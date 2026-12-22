@@ -323,12 +323,16 @@ spec:
     allowedResources:
     - segmenteds
     - tables
+    - paragraphs
     items:
     - resourceRefId: access-requests-decided-filter
     - resourceRefId: access-requests-decided
   widgetDataTemplate:
   - forPath: titleParams
     expression: '${ { count: (.decidedCount // 0) } }'
+  
+  - forPath: items
+    expression: '${ if (.decidedCount // 0) > 0 then [ { resourceRefId: "access-requests-decided-filter" }, { resourceRefId: "access-requests-decided" } ] elif (.statusCounts.all // 0) > 0 then [ { resourceRefId: "access-requests-decided-filter" }, { resourceRefId: "access-requests-decided-none-with-status" } ] elif (.searching // false) then [ { resourceRefId: "access-requests-decided-none-matching" } ] else [ { resourceRefId: "access-requests-decided-none-decided" } ] end }'
   resourcesRefs:
     items:
     - id: access-requests-decided-filter
@@ -342,6 +346,24 @@ spec:
       name: access-requests-decided
       namespace: krateo-access-requests
       resource: tables
+      verb: GET
+    - id: access-requests-decided-none-matching
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-matching
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-decided-none-with-status
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-with-status
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
+    - id: access-requests-decided-none-decided
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-decided-none-decided
+      namespace: krateo-access-requests
+      resource: paragraphs
       verb: GET
 ---
 # Source: access-requests-page/templates/card.access-requests-waiting.yaml
@@ -589,6 +611,7 @@ spec:
       primary:
         label: Reject
         labelKey: app.access-requests.actions.reject
+        danger: true
     actions:
       rest:
       - id: reject
@@ -770,6 +793,66 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ if (.useCase // "") == "" then "—" else .useCase end }'
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-decided-none-decided.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-decided
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    text: Nothing has been decided yet.
+    textKey: app.access-requests.decided.none-decided
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-decided-none-matching.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-matching
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    text: No decided request matches your search.
+    textKey: app.access-requests.decided.none-matching
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+# Source: access-requests-page/templates/paragraph.access-requests-decided-none-with-status.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-decided-none-with-status
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [pq, status]
+  apiRef:
+    name: access-requests
+    namespace: krateo-access-requests
+  widgetData:
+    text: No decided request has this status.
+    textKey: app.access-requests.decided.none-with-status
+    type: secondary
   resourcesRefs:
     items: []
 ---
@@ -1007,7 +1090,7 @@ spec:
           conflictMax: ((.status.conflict.maxAttempts // 0) | if type == "number" then . else 0 end),
           conflictExhausted: ((.status.conflict.exhaustedAt | s) != "") };
     def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
-    def attention: .phase == "Conflict";
+    def inConflict: .phase == "Conflict";
     ((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
     | ($pqRaw | ascii_downcase) as $pq
     | ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
@@ -1015,7 +1098,7 @@ spec:
     | ($every | map(select($pq == "" or (needle | contains($pq))))) as $all
     | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
     | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decidedAll
-    | ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and attention)))) as $decided
+    | ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and inConflict)))) as $decided
     | ("Access requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
     | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
         filtered: ($pq != "" or $status != "all"),
@@ -1023,7 +1106,7 @@ spec:
         searchQuery: $pqRaw,
         statusFilter: $status,
         statusCounts: { all: ($decidedAll | length), approved: ($decidedAll | map(select(.decision == "Approved")) | length),
-                        rejected: ($decidedAll | map(select(.decision == "Rejected")) | length), attention: ($decidedAll | map(select(attention)) | length) },
+                        rejected: ($decidedAll | map(select(.decision == "Rejected")) | length), attention: ($decidedAll | map(select(inConflict)) | length) },
         askHref: ("/access-requests?ask=" + ($prompt | @uri)) }
 ---
 # Source: access-requests-page/templates/segmented.access-requests-decided-filter.yaml
@@ -1137,7 +1220,7 @@ spec:
     - valueKey: reason
       title: Reason
       titleKey: app.access-requests.table.column-reason
-      width: 220
+      minWidth: 160
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -1182,6 +1265,21 @@ spec:
         loading:
           display: true
   widgetDataTemplate:
+  
+  - forPath: columns
+    expression: >
+      ${ (.decided // []) as $d
+         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username"},
+             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name"},
+             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email"},
+             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from"},
+             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision"},
+             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status"},
+             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial"} else empty end),
+             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry"} else empty end),
+             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160} else empty end),
+             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by"},
+             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided"} ] }
   - forPath: dataSource
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
@@ -1189,13 +1287,14 @@ spec:
          def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
                          elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
                          else null end;
-         def phaseKey: { Onboarded: "onboarded", Approved: "approved", UserCreated: "user-created", EmailQueued: "email-queued", Conflict: "conflict", Rejected: "rejected", Pending: "pending" }[.] as $k | if $k == null then null else "app.access-requests.decided.phase-" + $k end;
+         def phaseKey: { Onboarded: "app.access-requests.decided.phase-onboarded", Approved: "app.access-requests.decided.phase-approved", UserCreated: "app.access-requests.decided.phase-user-created", EmailQueued: "app.access-requests.decided.phase-email-queued", Conflict: "app.access-requests.decided.phase-conflict", Rejected: "app.access-requests.decided.phase-rejected", Pending: "app.access-requests.decided.phase-pending", AwaitingPriorTrialChoice: "app.access-requests.decided.phase-awaiting-prior-trial-choice" }[.];
+         def decisionKey: { Approved: "app.access-requests.decided.decision-approved", Rejected: "app.access-requests.decided.decision-rejected" }[.];
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("source"; .source | dash),
-            (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
+            (cell("decision"; .decision) + (.decision | decisionKey | if . == null then {} else { stringValueKey: . } end)),
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (.phase | phaseKey | if . == null then {} else { stringValueKey: . } end) + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } + (if .phaseTooltipKey != "" then { tooltipKey: .phaseTooltipKey } else {} end) else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),

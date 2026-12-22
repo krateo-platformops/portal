@@ -73,7 +73,7 @@ spec:
     - valueKey: reason
       title: Reason
       titleKey: app.access-requests.table.column-reason
-      width: 220
+      minWidth: 160
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
@@ -118,6 +118,22 @@ spec:
         loading:
           display: true
   widgetDataTemplate:
+  {{/* THE COLUMNS, computed: Previous trial, Retry and Reason exist only when some row of the list has one to show (most rows have none, and a column of
+       dashes on every row takes the width the names and emails need). The static `columns` above are the full list, the fallback. */}}
+  - forPath: columns
+    expression: >
+      ${ (.decided // []) as $d
+         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username"},
+             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name"},
+             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email"},
+             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from"},
+             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision"},
+             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status"},
+             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial"} else empty end),
+             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry"} else empty end),
+             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160} else empty end),
+             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by"},
+             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided"} ] }
   - forPath: dataSource
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
@@ -125,13 +141,14 @@ spec:
          def resolution: if .priorResolution == "newTrial" then { label: "New trial", key: "app.access-requests.prior-trial.resolution-new-trial" }
                          elif .priorResolution == "standard" then { label: "Standard plan", key: "app.access-requests.prior-trial.resolution-standard" }
                          else null end;
-         def phaseKey: { Onboarded: "onboarded", Approved: "approved", UserCreated: "user-created", EmailQueued: "email-queued", Conflict: "conflict", Rejected: "rejected", Pending: "pending" }[.] as $k | if $k == null then null else "app.access-requests.decided.phase-" + $k end;
+         def phaseKey: { Onboarded: "app.access-requests.decided.phase-onboarded", Approved: "app.access-requests.decided.phase-approved", UserCreated: "app.access-requests.decided.phase-user-created", EmailQueued: "app.access-requests.decided.phase-email-queued", Conflict: "app.access-requests.decided.phase-conflict", Rejected: "app.access-requests.decided.phase-rejected", Pending: "app.access-requests.decided.phase-pending", AwaitingPriorTrialChoice: "app.access-requests.decided.phase-awaiting-prior-trial-choice" }[.];
+         def decisionKey: { Approved: "app.access-requests.decided.decision-approved", Rejected: "app.access-requests.decided.decision-rejected" }[.];
          [ (.decided // [])[] | [
             cell("username"; .username),
             cell("person"; ([ .firstName, .lastName ] | map(select(. != "")) | join(" ") | dash)),
             cell("email"; .email),
             cell("source"; .source | dash),
-            (cell("decision"; .decision) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
+            (cell("decision"; .decision) + (.decision | decisionKey | if . == null then {} else { stringValueKey: . } end)),
             ({ valueKey: "status", kind: "tag", stringValue: .phase, color: .phaseColor } + (.phase | phaseKey | if . == null then {} else { stringValueKey: . } end) + (if .phaseTooltip != "" then { tooltip: .phaseTooltip } + (if .phaseTooltipKey != "" then { tooltipKey: .phaseTooltipKey } else {} end) else {} end)),
             (resolution as $r | if $r == null then (cell("priorTrial"; "—") + { color: "faint" })
                                 else { valueKey: "priorTrial", kind: "tag", stringValue: $r.label, stringValueKey: $r.key, color: "blue" } end),

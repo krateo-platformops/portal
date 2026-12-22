@@ -1,0 +1,23 @@
+{{/* "Clear search" under the no-results state: back to /search with no term, which asks for one. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-clear
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, type]
+  widgetData:
+    label: Clear search
+    labelKey: app.search.no-results.clear
+    type: default
+    size: middle
+    clickActionId: clear
+    actions:
+      navigate:
+        - id: clear
+          type: navigate
+          path: /search
+  resourcesRefs:
+    items: []

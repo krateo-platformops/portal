@@ -1,0 +1,16 @@
+{{/* card.blueprint-detail-evidence: the caption of the blueprint contract block, which is not a criterion of any badge. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-evidence-contract-head
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: Blueprint contract · separate from certification
+    textKey: app.blueprints.detail.evidence-contract-head
+    variant: eyebrow
+  resourcesRefs:
+    items: []

@@ -48,6 +48,7 @@ import re
 import shutil
 import subprocess
 import sys
+import _chart_values
 import tempfile
 
 import yaml
@@ -126,13 +127,15 @@ def scan(program):
 
 AGO = re.compile(r'\bago\b', re.I)
 JUST_NOW = re.compile(r'\bjust now\b', re.I)
+# A catalog key is a name, not text a person reads: app.incidents.cards.opened-ago is not a formatted age.
+CATALOG_KEY = re.compile(r'^app(\.[a-z0-9][a-z0-9-]*)+$')
 TOKEN = re.compile(r'\{(?:ago|age|moment|date|until|from|count):[^}]*(?:\}|$)')
 
 
 def age_literals(literals):
     bad = []
     for lit in literals:
-        if lit == 'ago':
+        if lit == 'ago' or CATALOG_KEY.match(lit):
             continue
         text = TOKEN.sub('', lit)
         if AGO.search(text) or JUST_NOW.search(text):
@@ -147,7 +150,7 @@ def render(chart_dir, extra):
         meta = os.path.join(staged, 'Chart.yaml')
         text = open(meta, encoding='utf-8').read()
         open(meta, 'w', encoding='utf-8').write(text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
-        cmd = ['helm', 'template', 'lint', staged, '--namespace', NS]
+        cmd = ['helm', 'template', 'lint', staged, '--namespace', NS] + _chart_values.ci_values_args(staged)
         for kv in extra:
             cmd += ['--set', kv]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)

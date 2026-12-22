@@ -1,8 +1,58 @@
 {
+  "emitted": {
+    "RESTAction/global-search": [
+      "app.search.chip.all",
+      "app.search.chip.blueprint",
+      "app.search.chip.cluster",
+      "app.search.chip.composition",
+      "app.search.chip.incident",
+      "app.search.row.ask-install",
+      "app.search.row.category",
+      "app.search.row.installed",
+      "app.search.row.installed-version",
+      "app.search.row.no-access",
+      "app.search.row.place",
+      "app.search.type.blueprint",
+      "app.search.type.cluster",
+      "app.search.type.composition",
+      "app.search.type.incident",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ]
+  },
   "fields": {
+    "Button/search-ask-agentiko": {
+      "label": "app.search.no-results.ask"
+    },
+    "Button/search-clear": {
+      "label": "app.search.no-results.clear"
+    },
+    "Listy/search-results": {
+      "itemTemplate.linkText": "app.search.row.open-marketplace"
+    },
     "PageHeader/search-page-header": {
+      "subtitle": [
+        "app.search.header.subtitle-empty",
+        "app.search.header.subtitle-term"
+      ],
       "title": "app.search.header.title"
+    },
+    "Result/search-empty": {
+      "subTitle": "app.search.empty.subtitle",
+      "title": "app.search.empty.title"
+    },
+    "Result/search-no-results": {
+      "subTitle": "app.search.no-results.subtitle-descriptions",
+      "title": "app.search.no-results.title"
     }
   },
-  "keyPrefix": "app.search."
+  "keyPrefix": "app.search.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
