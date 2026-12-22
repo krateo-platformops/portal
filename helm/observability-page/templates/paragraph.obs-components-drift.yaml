@@ -1,0 +1,25 @@
+{{/* The drift sentence under "Declared by the Installer": how many of the Deployments run a version other than the one the Installer
+     declares (`driftCount` of obs-components, the same rows the Drift column shows). Said only when the declared versions were read
+     (`pinsRead`): without them nothing is known to drift, and nothing is claimed. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-components-drift
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-components
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Every component runs the version the Installer declares.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ if (.driftCount // 0) > 0 then "app.observability.declared.drift" else "app.observability.declared.in-sync" end }'
+  - forPath: textParams
+    expression: '${ { drift: (.driftCount // 0), total: (.total // 0) } }'
+  resourcesRefs:
+    items: []
