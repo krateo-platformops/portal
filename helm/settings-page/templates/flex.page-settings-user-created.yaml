@@ -245,7 +245,7 @@ spec:
     title: ""
     actions: []
   widgetDataTemplate:
-    {{/* An alert with no title and no description draws nothing; the type is still one of the four the CRD admits. */}}
+    {{/* The page lists this alert only when there is an alertKey (the items of this page); the type is still one of the four the CRD admits for the states that have none. */}}
     - forPath: type
       expression: '${ if (.alertType // "") == "" then "info" else .alertType end }'
     - forPath: title
