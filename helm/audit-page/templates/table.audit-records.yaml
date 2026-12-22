@@ -1,6 +1,6 @@
 {{/* The audit table: one row per record, newest first as audit-records orders them, at most 200,
-     25 a page. Columns as approved on installer#415: Time (UTC) · User · Action · Resource · Name ·
-     Namespace · Outcome · Trace. The CSV export is the Table's own control (frontend 1.8.34,
+     25 a page. Columns as approved on installer#415, Resource and Name made one by the design: Time (UTC) · User · Action · Object ·
+     Namespace · Outcome · Trace, with Resource and Name as one Object column (the name, the resource muted beneath it; the resource alone when the record names no object). The resource and name cells stay as data the record drawer reads. The CSV export is the Table's own control (frontend 1.8.34,
      TableExportControl over snowplow /export): it re-dispatches this widget's read as the viewer, so
      an export holds exactly the rows the viewer may see.
      THE TRACE COLUMN. "Trace linked" where the record's TraceId is in otel_traces (a trace was
@@ -52,15 +52,10 @@ spec:
       title: Action
       titleKey: app.audit.table.column-action
       sizeToContent: true
-    - valueKey: resource
-      title: Resource
-      titleKey: app.audit.table.column-resource
-      minWidth: 170
-      wrap: true
-    - valueKey: name
-      title: Name
-      titleKey: app.audit.table.column-name
-      minWidth: 150
+    - valueKey: object
+      title: Object
+      titleKey: app.audit.table.column-object
+      minWidth: 190
       wrap: true
     - valueKey: namespace
       title: Namespace
@@ -78,10 +73,10 @@ spec:
     dataSource: []
     actions:
       openDrawer:
-      {{- include "audit.record.action" . | nindent 6 }}
+      {{- include "audit.record.action.titled" . | nindent 6 }}
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.user" . }} {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditIso),format:"moment"}, ({valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | auditUserText | dash)} + (.user as $u | if ($u | auditUserPam) then {stringValueKey:($u | auditUserKey),stringValueParams:($u | auditUserParams)} else {} end)), ({valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction} + (auditActionKey as $ak | if $ak == "" then {} else {stringValueKey:$ak} end)), ({valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)), ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)} + (if (.mgroup // "") != "" and auditTarget == "" then {stringValue:("Group " + .mgroup), stringValueKey:"app.audit.table.name-group-only", stringValueParams:{group:.mgroup}} elif (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end)), {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, ({valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color} + (auditOutcomeKey as $ok | if $ok == "" then {} else {stringValueKey:$ok,stringValueParams:auditOutcomeParams} end)), {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey} ] + (auditRecordFields | del(.action, .resource, .namespace) | to_entries | map({valueKey: .key, kind: "jsonSchemaType", type: "string", stringValue: .value})) ] }'
+    expression: '${ {{ include "audit.user" . }} {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditIso),format:"moment"}, ({valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | auditUserText | dash)} + (.user as $u | if ($u | auditUserPam) then {stringValueKey:($u | auditUserKey),stringValueParams:($u | auditUserParams)} else {} end)), ({valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction} + (auditActionKey as $ak | if $ak == "" then {} else {stringValueKey:$ak} end)), ({valueKey:"object",kind:"jsonSchemaType",type:"string"} + (if auditTarget != "" then ({stringValue:(auditTarget | dash)} + (if (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end) + {secondaryText:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {secondaryTextKey:$rk,secondaryTextParams:auditResParams} end)) else ({stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)) end)), ({valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)), ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)} + (if (.mgroup // "") != "" and auditTarget == "" then {stringValue:("Group " + .mgroup), stringValueKey:"app.audit.table.name-group-only", stringValueParams:{group:.mgroup}} elif (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end)), {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, ({valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color} + (auditOutcomeKey as $ok | if $ok == "" then {} else {stringValueKey:$ok,stringValueParams:auditOutcomeParams} end)), {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey} ] + (auditRecordFields | del(.action, .resource, .namespace) | to_entries | map({valueKey: .key, kind: "jsonSchemaType", type: "string", stringValue: .value})) ] }'
   resourcesRefs:
     items:
     - id: audit-record

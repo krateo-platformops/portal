@@ -1,0 +1,25 @@
+{{/* "Close" in the record drawer (frame 7), beside Open trace and Copy record: closes the drawer, writes nothing (the `dismiss` action,
+     frontend 1.8.233). Unsaved input would ask first; this drawer holds none. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-close
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, as every widget of the drawer declares them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  widgetData:
+    label: Close
+    labelKey: app.audit.drawer.close
+    type: default
+    intent: dismiss
+    size: middle
+    clickActionId: close-record
+    actions:
+      dismiss:
+        - id: close-record
+          type: dismiss
+  resourcesRefs:
+    items: []

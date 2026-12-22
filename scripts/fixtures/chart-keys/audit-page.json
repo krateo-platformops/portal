@@ -277,6 +277,9 @@
     "Button/audit-ask-agentiko": {
       "label": "app.audit.header.ask-agentiko"
     },
+    "Button/audit-record-close": {
+      "label": "app.audit.drawer.close"
+    },
     "Button/audit-record-copy": {
       "actions.copy[0].successMessage": "app.audit.drawer.copied",
       "label": "app.audit.drawer.copy"
@@ -313,7 +316,6 @@
       "placeholder": "app.audit.toolbar.search-placeholder"
     },
     "Listy/audit-cards": {
-      "actions.openDrawer[0].title": "app.audit.drawer.title",
       "itemTemplate.cardCta": "app.audit.records.open-trace",
       "itemTemplate.rowActions[0].label": "app.audit.drawer.view-record"
     },
@@ -444,15 +446,13 @@
       "columns[2].title": "app.audit.drawer.people-column-at"
     },
     "Table/audit-records": {
-      "actions.openDrawer[0].title": "app.audit.drawer.title",
       "columns[0].title": "app.audit.table.column-time-zoned",
       "columns[1].title": "app.audit.table.column-user",
       "columns[2].title": "app.audit.table.column-action",
-      "columns[3].title": "app.audit.table.column-resource",
-      "columns[4].title": "app.audit.table.column-name",
-      "columns[5].title": "app.audit.table.column-namespace",
-      "columns[6].title": "app.audit.table.column-outcome",
-      "columns[7].title": "app.audit.table.column-trace"
+      "columns[3].title": "app.audit.table.column-object",
+      "columns[4].title": "app.audit.table.column-namespace",
+      "columns[5].title": "app.audit.table.column-outcome",
+      "columns[6].title": "app.audit.table.column-trace"
     },
     "Tag/audit-scope-pill": {
       "label": [

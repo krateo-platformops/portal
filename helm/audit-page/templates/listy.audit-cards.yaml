@@ -61,7 +61,7 @@ spec:
         default: gray
     actions:
       openDrawer:
-      {{- include "audit.record.action" . | nindent 8 }}
+      {{- include "audit.record.action.titled" . | nindent 8 }}
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

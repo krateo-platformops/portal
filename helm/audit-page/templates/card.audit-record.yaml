@@ -24,7 +24,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" } ] else [ { resourceRefId: "audit-record-facts" } ] + (if (.peopleCount // 0) > 0 then [ { resourceRefId: "audit-record-people" } ] else [] end) + (if .reason.key != "" then [ { resourceRefId: "audit-record-reason" } ] else [] end) + (if .trace == "open" then [ { resourceRefId: "audit-record-actions" } ] else [ (if .trace == "restricted" then { resourceRefId: "audit-record-trace-restricted" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" } ] end) end }'
+    expression: '${ if .found != true then [ { resourceRefId: "audit-record-gone" }, { resourceRefId: "audit-record-close" } ] else [ { resourceRefId: "audit-record-facts" } ] + (if (.peopleCount // 0) > 0 then [ { resourceRefId: "audit-record-people" } ] else [] end) + (if .reason.key != "" then [ { resourceRefId: "audit-record-reason" } ] else [] end) + (if .trace == "open" then [ { resourceRefId: "audit-record-actions" } ] else [ (if .trace == "restricted" then { resourceRefId: "audit-record-trace-restricted" } else { resourceRefId: "audit-record-trace" } end), { resourceRefId: "audit-record-copy" }, { resourceRefId: "audit-record-close" } ] end) end }'
   resourcesRefs:
     items:
     - id: audit-record-gone
@@ -63,6 +63,12 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
+    - id: audit-record-close
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-record-close
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: audit-record-trace-restricted
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-record-trace-restricted
@@ -76,7 +82,7 @@ spec:
       resource: paragraphs
       verb: GET
 ---
-{{/* "Open trace" and "Copy record" side by side: the two actions the drawer offers a caller who may open the trace. */}}
+{{/* "Open trace", "Copy record" and "Close" side by side: the actions the drawer offers; the trace one only to a caller who may open it. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -94,7 +100,9 @@ spec:
     items:
       - resourceRefId: audit-record-open-trace
       - resourceRefId: audit-record-copy
+      - resourceRefId: audit-record-close
   resourcesRefs:
     items:
       - { id: audit-record-open-trace, apiVersion: widgets.templates.krateo.io/v1beta1, name: audit-record-open-trace, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
       - { id: audit-record-copy, apiVersion: widgets.templates.krateo.io/v1beta1, name: audit-record-copy, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }
+      - { id: audit-record-close, apiVersion: widgets.templates.krateo.io/v1beta1, name: audit-record-close, namespace: {{ $.Values.namespace }}, resource: buttons, verb: GET }

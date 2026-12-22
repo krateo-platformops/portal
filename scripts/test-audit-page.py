@@ -922,6 +922,14 @@ def check_identity_lifecycle_scope(c):
     expect(p, 'revoke.binding names the person and the binding it removed, in its namespace',
            (by['revoke.binding']['name']['stringValue'], by['revoke.binding']['resource']['stringValue'], by['revoke.binding']['namespace']['stringValue']),
            ('leaver · leaver-edit', 'rolebindings · rbac.authorization.k8s.io', 'team-a'))
+    # ONE Object column (frame 7): the name, the resource muted beneath it. The resource and name cells stay as data the drawer reads.
+    cols = [x['valueKey'] for x in tbi.resolved_widget(c, 'Table', 'audit-records', out, {}, 'audit-records (columns)')['spec']['widgetData']['columns']]
+    expect(p, 'the table has one Object column and no Resource or Name column', ('object' in cols, 'resource' in cols, 'name' in cols), (True, False, False))
+    obj = lambda a: by[a]['object']
+    expect(p, 'the Object cell: the name, with the resource under it', (obj('revoke.binding')['stringValue'], obj('revoke.binding')['secondaryText']),
+           ('leaver · leaver-edit', 'rolebindings · rbac.authorization.k8s.io'))
+    expect(p, 'the drawer still gets the resource and the name', (by['revoke.binding']['resource']['stringValue'], by['revoke.binding']['name']['stringValue']),
+           ('rolebindings · rbac.authorization.k8s.io', 'leaver · leaver-edit'))
     # A caller who is not cluster-wide never sees the cluster-scoped events (their namespace-less rows fall
     # outside `namespace IN (...)`), and sees a namespaced one only in a namespace they may read.
     for who, ns_rows in ((TEAM_A, ['revoke.binding']), (TEAM_AB, ['revoke.binding'])):
@@ -1174,7 +1182,7 @@ def check_columns_map_to_the_record(c):
     _, out, _ = records(c, {}, ADMIN)
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
     expect(p, 'columns', [x['title'] for x in tbl['columns']],
-           ['Time', 'User', 'Action', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
+           ['Time', 'User', 'Action', 'Object', 'Namespace', 'Outcome', 'Trace'])
     expect(p, 'pages of 25', tbl['pagination'], {'pageSize': 25, 'hideOnSinglePage': True})
     rows = table(c, out, {}, 'audit-records (mapping)')
     by = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: cells(r) for r in rows}
@@ -1478,8 +1486,10 @@ def check_record_drawer(c):
     expect(p, 'a click on the row opens the record (no row action, no row navigation)', (tbl.get('rowClickActionId'), 'rowActions' in tbl),
            ('view-record', False))
     od = tbl['actions']['openDrawer'][0]
-    expect(p, 'the row click opens the record card', (od['id'], od['type'], od['resourceRefId'], od['titleKey']),
-           ('view-record', 'openDrawer', 'audit-record', 'app.audit.drawer.title'))
+    # The drawer's head names the record (frame 7): the row's own words, filled when it opens (frontend, a title from the row).
+    expect(p, 'the row click opens the record card, headed by the record', (od['id'], od['type'], od['resourceRefId'], od['title'], od.get('titleKey')),
+           ('view-record', 'openDrawer', 'audit-record', '${action} ${resource} · ${nameBase}', None))
+    expect(p, 'the Summary cards open it with the same head', c.get('Listy', 'audit-cards')['spec']['widgetData']['actions']['openDrawer'][0]['title'], od['title'])
     _, out, _ = records(c, {}, ADMIN)
     cell_keys = {x['valueKey'] for x in table(c, out, {}, 'audit-records (drawer)')[0]}
     expect(p, 'the drawer is given the UTC text', od['extras']['recTime'], 'timeUtc')
@@ -1518,9 +1528,13 @@ def check_record_drawer(c):
     expect(p, 'the card: facts and the Open trace + Copy row for admin, facts and the note for the rest',
            (card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)),
             card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), TEAM_A)), card(drawer(c, {}, ADMIN))),
-           (['audit-record-facts', 'audit-record-actions'], ['audit-record-facts', 'audit-record-trace-restricted', 'audit-record-copy'], ['audit-record-gone']))
+           (['audit-record-facts', 'audit-record-actions'], ['audit-record-facts', 'audit-record-trace-restricted', 'audit-record-copy', 'audit-record-close'], ['audit-record-gone', 'audit-record-close']))
     acts = tbi.resolved_widget(c, 'Flex', 'audit-record-actions', {}, {}, 'record actions')['spec']['widgetData']
-    expect(p, 'Open trace and Copy record sit in one horizontal row', (acts['items'], acts.get('vertical', False)), ([{'resourceRefId': 'audit-record-open-trace'}, {'resourceRefId': 'audit-record-copy'}], False))
+    expect(p, 'Open trace and Copy record sit in one horizontal row', (acts['items'], acts.get('vertical', False)), ([{'resourceRefId': 'audit-record-open-trace'}, {'resourceRefId': 'audit-record-copy'}, {'resourceRefId': 'audit-record-close'}], False))
+    cl = tbi.resolved_widget(c, 'Button', 'audit-record-close', {}, {}, 'close record')['spec']['widgetData']
+    expect(p, 'Close dismisses the drawer: the dismiss action, a neutral dismiss button, nothing sent',
+           (cl['clickActionId'], cl['actions'], cl['intent'], cl['labelKey']),
+           ('close-record', {'dismiss': [{'id': 'close-record', 'type': 'dismiss'}]}, 'dismiss', 'app.audit.drawer.close'))
     withg = drawer(c, dict(row, recGroup='github.krateo.io'), ADMIN)
     expect(p, 'the API group is a fact when the record has one', [f['value'] for f in withg['facts'] if f['labelKey'] == 'app.audit.drawer.field-group'], ['github.krateo.io'])
     PAM = ['app.audit.drawer.field-method', 'app.audit.drawer.field-grant', 'app.audit.drawer.field-approver']
@@ -1564,7 +1578,7 @@ def check_record_drawer(c):
     expect(p, 'the reason rides in Copy record', 'Reason: Your permissions do not allow this.' in drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)['copyText'], True)
     expect(p, 'the card draws the reason between the facts and the trace',
            card(drawer(c, dict(row, recDenial='rbac_not_allowed'), ADMIN)),
-           ['audit-record-facts', 'audit-record-reason', 'audit-record-trace', 'audit-record-copy'])
+           ['audit-record-facts', 'audit-record-reason', 'audit-record-trace', 'audit-record-copy', 'audit-record-close'])
     note = c.get('Paragraph', 'audit-record-trace-restricted')['spec']['widgetData']
     expect(p, 'the restricted note', (note['text'], note['textKey']),
            ('A trace is kept. Traces are limited to platform admins.', 'app.audit.drawer.trace-restricted'))
