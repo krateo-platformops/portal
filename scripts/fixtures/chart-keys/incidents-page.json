@@ -82,6 +82,26 @@
       "app.incidents.summary.why-none",
       "app.incidents.summary.why-pending"
     ],
+    "RESTAction/incident-tickets": [
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label"
+    ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
       "app.incidents.awaiting.detail-maintenance",
@@ -371,5 +391,8 @@
       "items[0].label": "app.incidents.detail.reasoning-trace"
     }
   },
-  "keyPrefix": "app.incidents."
+  "keyPrefix": "app.incidents.",
+  "sharedPrefixes": [
+    "app.service-desk."
+  ]
 }
