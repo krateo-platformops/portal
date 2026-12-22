@@ -928,7 +928,8 @@
       "columns[4].title": "app.dashboard.tenants.column-unknown",
       "columns[5].title": "app.dashboard.tenants.column-paused",
       "columns[6].title": "app.dashboard.tenants.column-cpu",
-      "columns[7].title": "app.dashboard.tenants.column-memory"
+      "columns[7].title": "app.dashboard.tenants.column-memory",
+      "rowActions[0].label": "app.dashboard.tenants.open"
     }
   },
   "keyPrefix": "app.dashboard."
