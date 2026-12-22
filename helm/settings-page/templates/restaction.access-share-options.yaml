@@ -1,0 +1,46 @@
+{{/* THE COMPOSITIONS A PERSON CAN SHARE, as options of the Grant access form's "Compositions" field:
+     `[{ label, value, description }]`. Only what the caller may list (userAccessFilter, the same two stages
+     as the compositions list, copied under a COPIED FROM header), at most 500, by name.
+     `value` is `<apiVersion>|<Kind>|<plural>|<namespace>|<name>|<uid>`: everything the form needs to name the
+     composition in a Role (its plural, under resourceNames) and to tie the Role to it (an ownerReference needs
+     the apiVersion, kind, name and uid), so the form never guesses a plural from a kind. The plural of a kind
+     comes from the API server's own discovery of the composition group, read as the caller (the group's
+     discovery is open to every signed-in person), joined to the item on kind and version. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-share-options
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/form-options": "true"
+spec:
+  api:
+  {{- include "portal.crdsStage" . | nindent 2 }}
+  {{- include "portal.allCompositionsStage" . | nindent 2 }}
+  - name: versions
+    path: /apis/composition.krateo.io
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: '[.versions.versions[]? | {version: .version}]'
+    continueOnError: true
+    errorKey: versionsError
+  - name: kinds
+    dependsOn:
+      name: versions
+      iterator: ".versions"
+    path: ${ "/apis/composition.krateo.io/" + .version }
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: '(.kinds // .) as $r | [ $r.resources[]? | select((.name | test("/")) | not) | {kind: .kind, plural: .name, version: ($r.groupVersion | split("/")[1])} ]'
+    continueOnError: true
+    errorKey: kindsError
+  filter: >
+    (((.kinds // []) | flatten)) as $k
+    | [ (.allCompositions // [])[] | . as $c
+        | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
+        | select($m != null)
+        | { label: $c.name, value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns + "|" + $c.name + "|" + $c.uid), description: ($c.kind + " · " + $c.ns) } ]
+    | sort_by(.label) | .[0:500]
