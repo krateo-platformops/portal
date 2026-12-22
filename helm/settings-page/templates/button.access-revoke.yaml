@@ -6,7 +6,7 @@
 {{/* */}}
 {{/* The confirmation names WHO loses access, WHERE and WHAT they lose (the grant's own rules, the */}}
 {{/* same summary the grants table prints), filled from `.current` (the live grant) so the words */}}
-{{/* cannot drift from what is deleted. The literals beside the keys are the same sentences. */}}
+{{/* cannot drift from what is deleted. It says what is removed (the grant), never that the person loses the right: a group or another grant can still give it. With no readable rules it says so, and has no list. The literals beside the keys are the same sentences. */}}
 {{/* */}}
 {{/* The two DELETE targets resolve SERVER-SIDE from the LIVE objects: access-grants */}}
 {{/* emits `.current` (the managed pair in the active namespace) and the */}}
@@ -55,12 +55,14 @@ spec:
       expression: >-
         ${ (.current // {}) as $c | ((.username // "") | tostring) as $u | (($c.namespace // .ns // "") | tostring) as $n
         | ($c.rulesSummary // "") as $r
+        | (($r != "role missing or empty") and (($r | split(" · ") | map(select(. != "" and . != " on ")) | length) > 0)) as $known
         | { title: ("Revoke " + $u + "’s access in " + $n + "?"),
             titleKey: "app.settings.access-revoke.confirm-title",
             titleParams: { user: $u, namespace: $n },
-            message: ($u + " will no longer be able to do this in " + $n + ": " + $r + ". Their access in other namespaces is not changed."),
-            messageKey: "app.settings.access-revoke.confirm-message",
-            messageParams: { user: $u, namespace: $n, permissions: $r },
+            message: (if $known then ("This removes the grant that lets " + $u + " do this in " + $n + ": " + $r + ". They keep what they have through a group or another grant.")
+                      else ("This removes " + $u + "’s grant in " + $n + ". What it allows couldn’t be read.") end),
+            messageKey: (if $known then "app.settings.access-revoke.confirm-message" else "app.settings.access-revoke.confirm-message-unread" end),
+            messageParams: (if $known then { user: $u, namespace: $n, permissions: $r } else { user: $u, namespace: $n } end),
             okLabel: "Revoke access",
             okLabelKey: "app.settings.access-revoke.confirm-ok" } }
     - forPath: label

@@ -436,6 +436,13 @@ def check_revoke_names_who_where_and_what():
     expect(f, 'the message names them and what the grant allowed', conf.get('messageParams'),
            {'user': 'x', 'namespace': 'team-a', 'permissions': 'get/list on * (composition.krateo.io)'})
     expect(f, 'the English beside the keys says the same', (conf.get('title'), conf.get('okLabel')), ('Revoke x’s access in team-a?', 'Revoke access'))
+    expect(f, 'it says the GRANT is removed, and that a group or another grant may still give the right',
+           conf.get('message'), 'This removes the grant that lets x do this in team-a: get/list on * (composition.krateo.io). They keep what they have through a group or another grant.')
+    for label, rules in (('no rules', []), ('empty verbs and resources', [{'apiGroups': [], 'resources': [], 'verbs': []}])):
+        out0 = tbi.resolve(CHART, 'access-grants', grant_responses({'name': role['name'], 'namespace': 'team-a', 'rules': rules}), {'username': 'x', 'ns': 'team-a'})
+        c0 = widget_doc('Button', 'access-revoke', out0, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
+        expect(f, f'{label}: no list, no ": ." and the other key', (c0.get('message'), c0.get('messageKey'), c0.get('messageParams')),
+               ('This removes x’s grant in team-a. What it allows couldn’t be read.', 'app.settings.access-revoke.confirm-message-unread', {'user': 'x', 'namespace': 'team-a'}))
     return f
 
 

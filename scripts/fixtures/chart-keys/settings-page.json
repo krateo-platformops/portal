@@ -18,6 +18,7 @@
   "emitted": {
     "Button/access-revoke actions.rest[0].confirmation": [
       "app.settings.access-revoke.confirm-message",
+      "app.settings.access-revoke.confirm-message-unread",
       "app.settings.access-revoke.confirm-ok",
       "app.settings.access-revoke.confirm-title"
     ],
