@@ -116,7 +116,9 @@ import urllib.request
 # Then moved to 83964c781bfc94161b7b8ba82318fd5ad18594bf, core-provider's final commit for 2.13.183 (the tag follows 12-23): sinceVersion is 2.13.183 there; the
 # generated .tpl files do not carry it and are byte-identical to those at 38cdfd01.
 # Then moved to the release tag 2.13.183 (24736cb4): only go.mod and go.sum differ from that commit, the reasons are unchanged.
-CORE_PROVIDER_REF = '2.13.183'
+# Then moved to eeb26c7d166ed8af3ca01e76e7eef8b40632ab4a (core-provider main, merged 22 Dec 17:35; NOT tagged yet): the condition KindFromOneChart and
+# the `display` field (none, info, warning, error) on every reason, in one commit. 2.13.185 is the planned release: re-pin to the tag 2.13.185 when it's cut.
+CORE_PROVIDER_REF = 'eeb26c7d166ed8af3ca01e76e7eef8b40632ab4a'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))

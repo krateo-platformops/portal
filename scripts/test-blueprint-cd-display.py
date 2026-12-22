@@ -8,8 +8,8 @@ those into `cdDisplay` in portal.cdReadyDefs. blueprint-detail reads it by "Cond
   info     shown after the counted ones in gray, NOT counted (conditionsView.hints, hintCount; `shown` is both)
   none     the closed fold, with the True ones
   absent   (the field missing, or a reason the portal does not list) read as before the field existed: a True one or an informational type is none, any other is error.
-This runs the page's filter and the widgets' templates as the chart renders them, on a copy of the chart whose cdDisplay holds the map below (the generated one is
-empty until core-provider publishes the field). CONTROL: the same checks on a copy whose filter ignores the map fail. Uses `helm` and `jq`. Exit code = failures.
+This runs the page's filter and the widgets' templates as the chart renders them, with the chart's own generated cdDisplay and action table (no map of this test's own:
+a row core-provider does not publish fails here). CONTROL: the same checks on a copy whose filter ignores the map fail. Uses `helm` and `jq`. Exit code = failures.
 """
 if __name__ == '__main__':
     import _args
@@ -29,24 +29,12 @@ _spec.loader.exec_module(V)
 CHART = os.path.join(ROOT, 'helm', 'blueprints-page')
 TPL = os.path.join('templates', '_cd-ready-reasons.tpl')
 RA = os.path.join('templates', 'restaction.blueprint-detail.yaml')
-# The rows of core-provider's table, as it will publish the field: a representative few of each weight, for the page to read.
-DISPLAY = {
-    'KindFromOneChart/False/DifferentChart': 'warning',
-    'KindFromOneChart/Unknown/SourcesDiffer': 'info',
-    'KindFromOneChart/Unknown/ChartsNotComparable': 'none',
-    'KindFromOneChart/True/SameChart': 'none',
-    'KindFromOneChart/True/NoEarlierDefinition': 'none',
-    'ControllerActive/False/Unavailable': 'error',
-    'AuthnMappingApplied/False/AuthnNotInstalled': 'info',
-    'ChartImagesRecorded/False/TooManyImages': 'warning',
-}
 
-
-def variant(tmp, display=None, mutate=None):
-    """A copy of the chart whose cdDisplay is `display` (the stock one when None), and whose filter is changed by `mutate` ((old, new))."""
+def variant(tmp, mutate=None):
+    """A copy of the chart (its generated tables as they are), whose filter is changed by `mutate` ((old, new))."""
     dst = os.path.join(tmp, 'chart')
     shutil.copytree(CHART, dst)
-    for rel, old, new in ([(TPL, 'def cdDisplay: {};', 'def cdDisplay: {' + ', '.join(f'"{k}": "{v}"' for k, v in display.items()) + '};')] if display is not None else []) + ([(RA,) + mutate] if mutate else []):
+    for rel, old, new in ([(RA,) + mutate] if mutate else []):
         path = os.path.join(dst, rel)
         text = open(path, encoding='utf-8').read()
         assert text.count(old) == 1, (rel, old, text.count(old))
@@ -82,7 +70,7 @@ def run_checks(chart):
     cv = w['conditionsView']
     check('DifferentChart: one counted row, a warning with the exclamation mark', [(a['type'], a['tone'], a['icon']) for a in cv['attention']], [('KindFromOneChart', 'warning', 'fa-triangle-exclamation')])
     check('DifferentChart: the platform message is in the row', 'shop and shop-b both produce Shop' in first(cv['attention']).get('desc', ''), True)
-    # the generated next step comes with the action table at core-provider's pin; KindFromOneChart is not in it until the pin moves, so a row that is shows it
+    check('DifferentChart: the generated next step is in the row', 'Two different charts share one Kind' in first(cv['attention']).get('desc', ''), True)
     t = run(base + [c('ChartImagesRecorded', 'False', 'TooManyImages', 'm')])
     check('a warning carries the generated next step', ('The chart renders more distinct images' in first(t['conditionsView']['attention']).get('desc', ''), first(t['conditionsView']['attention']).get('tone')), (True, 'warning'))
     i = run(base + [c('AuthnMappingApplied', 'False', 'AuthnNotInstalled', 'm')])
@@ -108,7 +96,7 @@ def run_checks(chart):
     check('an error and a warning: "needs attention", red, the hint is not in the count', (cv['attentionCount'], cv['hintCount'], cv['summaryKey'], tile(e, 'Conditions')['color']),
           (2, 1, 'app.blueprints.detail.conditions-summary-attention', 'red'))
     # a row the map does not list reads as before the field existed
-    u = run(base + [c('KindFromOneChart', 'False', 'AReasonFrom2030', 'm'), c('SchemaFullyEnforced', 'False', 'ConstraintsNotEnforced')])
+    u = run(base + [c('KindFromOneChart', 'False', 'AReasonFrom2030', 'm'), c('AuthnMappingApplied', 'False', 'AReasonFrom2030')])
     cv = u['conditionsView']
     check('a reason the map does not list: a problem as before; an informational type stays quiet', ([(a['type'], a['tone']) for a in cv['attention']], cv['hintCount'], cv['restCount']),
           ([('KindFromOneChart', 'failed')], 0, 4))
@@ -131,26 +119,25 @@ def cv_shown(out):
 def main():
     fails = 0
     with tempfile.TemporaryDirectory() as tmp:
-        print('the page with the map')
-        fails += len(run_checks(variant(tmp, DISPLAY)))
+        print('the page with the chart\'s own generated map')
+        fails += len(run_checks(variant(tmp)))
     with tempfile.TemporaryDirectory() as tmp:
         print('CONTROL: a filter that ignores the map must fail the same checks')
-        ignored = run_checks(variant(tmp, DISPLAY, ('if $d != null then $d elif', 'if false then $d elif')))
+        ignored = run_checks(variant(tmp, ('if $d != null then $d elif', 'if false then $d elif')))
         if not ignored:
             print('  FAIL control: a filter that ignores cdDisplay passed')
             fails += 1
         else:
             print(f'  control ok: {len(ignored)} check(s) fail without the map')
     with tempfile.TemporaryDirectory() as tmp:
-        print('the stock chart (no field published yet): DifferentChart is read as before')
-        stock = V.render(variant(tmp))
-        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': V.cd([V.c('Ready', 'True', 'Available'), V.c('Synced', 'True', 'ReconcileSuccess'), V.c('KindFromOneChart', 'False', 'DifferentChart', 'x')]),
-                'catalog': {'entries': {'shop': [{'version': '1.3.0'}]}}, 'comps': {'items': []}}
-        out = V.jq(stock[('RESTAction', 'blueprint-detail')]['spec']['filter'], data)
-        got = [(a['tone'], out['conditionsView']['hintCount']) for a in out['conditionsView']['attention']]
-        if got != [('failed', 0)]:
-            print(f'  FAIL the field missing is read as before: {got!r}')
-            fails += 1
+        print('the generated map lists every KindFromOneChart row core-provider publishes')
+        text = open(os.path.join(CHART, TPL), encoding='utf-8').read()
+        want = {'KindFromOneChart/True/NoEarlierDefinition': 'none', 'KindFromOneChart/True/SameChart': 'none', 'KindFromOneChart/False/DifferentChart': 'warning',
+                'KindFromOneChart/Unknown/SourcesDiffer': 'info', 'KindFromOneChart/Unknown/ChartsNotComparable': 'none'}
+        for k, v in want.items():
+            if f'"{k}": "{v}"' not in text:
+                print(f'  FAIL cdDisplay has no {k}: {v}')
+                fails += 1
     # the generator writes the map from the rows that carry the field, and refuses a value it does not know
     gspec = importlib.util.spec_from_file_location('gen', os.path.join(HERE, 'gen-reason-defs.py'))
     gen = importlib.util.module_from_spec(gspec)
