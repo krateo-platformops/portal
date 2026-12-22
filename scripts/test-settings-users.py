@@ -183,6 +183,8 @@ def check_admins_group_asks_a_second_confirmation():
     conf = acts['submit-admin'].get('confirmation') or {}
     expect(f, 'the admin one is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     expect(f, 'it states the consequence', 'cluster-admin' in conf.get('message', ''), True)
+    expect(f, 'it asks for the new account\'s username typed, filled from the form at submit', conf.get('typeToConfirm'), {'value': '${username}'})
+    expect(f, 'the ordinary create does not', 'typeToConfirm' in (acts['submit'].get('confirmation') or {}), False)
     expect(f, 'both write the same things', acts['submit']['ops'], acts['submit-admin']['ops'])
     expect(f, 'and both refs exist', sorted(o['resourceRefId'] for o in acts['submit-admin']['ops']), ['create-secret', 'create-user'])
     return f
@@ -420,6 +422,23 @@ def grant_responses(role):
     return {'bindings': {'items': [binding]}, 'roles': {'items': [raw_role]}}
 
 
+def check_revoke_names_who_where_and_what():
+    """Revoking a grant is confirmed in words that name the person, the namespace and what they lose (the grant's own rules),
+    read from the live grant, so the sentence cannot say something other than what is deleted."""
+    f = []
+    role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list']}]}
+    out = tbi.resolve(CHART, 'access-grants', grant_responses(role), {'username': 'x', 'ns': 'team-a'})
+    conf = widget_doc('Button', 'access-revoke', out, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
+    expect(f, 'the dialog is keyed, title, message and the OK label',
+           (conf.get('titleKey'), conf.get('messageKey'), conf.get('okLabelKey')),
+           ('app.settings.access-revoke.confirm-title', 'app.settings.access-revoke.confirm-message', 'app.settings.access-revoke.confirm-ok'))
+    expect(f, 'the title names the person and the namespace', conf.get('titleParams'), {'user': 'x', 'namespace': 'team-a'})
+    expect(f, 'the message names them and what the grant allowed', conf.get('messageParams'),
+           {'user': 'x', 'namespace': 'team-a', 'permissions': 'get/list on * (composition.krateo.io)'})
+    expect(f, 'the English beside the keys says the same', (conf.get('title'), conf.get('okLabel')), ('Revoke x’s access in team-a?', 'Revoke access'))
+    return f
+
+
 def check_access_page_is_navigable():
     """SET-3: the Access page has a way back to Users, a title that names the person, the capability preview in keyed plain
     words, a Change action for the grant in the active namespace, and a page that patches that grant's Role."""
@@ -654,7 +673,7 @@ CHECKS = [check_columns_have_floors_not_fixed_widths, check_who_is_listed, check
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
           check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_result_page_after_add_user,
           check_last_signin,
-          check_unread_lists_are_said, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
+          check_unread_lists_are_said, check_revoke_names_who_where_and_what, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 
 
 def main():
