@@ -144,7 +144,7 @@ spec:
     {{/* ?projects= is a scope on the data, not only a parameter of the links: the incidents (and the alerts awaiting one) of the namespaces it names, nothing else. No selection is every namespace the caller may read. */}}
     | ($projects | split(",") | map(select(. != ""))) as $projSel
     | def inScope($ns): ($projSel | length) == 0 or any($projSel[]; . == $ns);
-    | (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
+      (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
     | def href($status; $rng; $view):
