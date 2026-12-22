@@ -21,8 +21,10 @@ annotations:
   # The first frontend-crds that admits what this chart ships: the `<field>Key` fields of the widgets that carry the page's text (frontend 1.8.133).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.215"
+  krateo.io/requires-snowplow-crd: ">= 1.9.0"
+  krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py)"
   # And, from 1.8.133, the `<field>Key` siblings that name the page's static text by catalog key: the first frontend-crds that declares
   # the Key field of every widget this chart keys (checked tag by tag against the published CRDs).
   # The frontend release that carries the app.resources.* catalog entries this chart names (the header subtitle and the owners link are first in 1.8.216).
-  krateo.io/requires-frontend: ">= 1.8.216"
+  krateo.io/requires-frontend: ">= 1.8.218"
   krateo.io/requires-frontend-reason: "the header subtitle is a catalog message with the namespace as a link (PageHeader subtitleLinks, subtitleKey and subtitleParams) and the owners row has a link (Listy linkText), both first in frontend 1.8.215; the failure states and the disabled Ask button use Result subTitleParams and Button disabledReason (frontend 1.8.214); the confirmation dialogs of this page are worded by catalog key (frontend 1.8.213 carries their entries); the static on-screen text of this page is named by catalog key (app.resources.*); the catalog entries, which show it in the language the person picked (the header subtitle and the owners link among them), come with frontend 1.8.216; below it the page shows the English text"

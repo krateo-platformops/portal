@@ -29,12 +29,12 @@ spec:
           type: navigate
           path: /blueprints
   widgetDataTemplate:
-    {{/* Disabled while the blueprint's controller is not running (BPD-1): the verdict card says why, in the page. */}}
+    {{/* Disabled while the blueprint's controller is not running or the platform is still setting it up (BPD-1): the verdict card says why, in the page. */}}
     - forPath: disabled
       expression: '${ .verdict.createBlocked // false }'
-    {{/* The reason follows the verdict: the controller is down, or the platform could not serve the blueprint. */}}
+    {{/* The reason follows the verdict: the controller is down, the platform could not serve the blueprint, or it is still setting it up (core-provider's Ready=False/Creating covers "the CRD does not exist yet or is not Established", so a create could be refused for want of the resource type). */}}
     - forPath: disabledReasonKey
-      expression: '${ if .verdict.state == "failed" then "app.blueprints.detail.create-blocked-failed" else "app.blueprints.detail.create-blocked-controller" end }'
+      expression: '${ if (.verdict.controllerDown // false) then "app.blueprints.detail.create-blocked-controller" elif .verdict.state == "failed" then "app.blueprints.detail.create-blocked-failed" elif .verdict.state == "installing" then "app.blueprints.detail.create-blocked-installing" else "app.blueprints.detail.create-blocked-controller" end }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "create", type: "navigate", path: ("/blueprints/" + (.namespace) + "/" + (.name) + "/new?from=" + (("/blueprints/" + (.namespace) + "/" + (.name)) | @uri)) } ] } }'
   resourcesRefs:

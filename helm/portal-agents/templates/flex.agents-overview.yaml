@@ -28,9 +28,10 @@ spec:
     - resourceRefId: agents-toolbar
     - resourceRefId: agents-stats
     - resourceRefId: agents-overview-main
+    - resourceRefId: agents-side
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if (.gatewayNotice // "") != "" then [ { resourceRefId: "agents-gateway-notice" } ] else [] end) + [ { resourceRefId: "agents-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "agents-active-filters" } ] else [] end) + [ { resourceRefId: "agents-stats" }, { resourceRefId: "agents-overview-main" } ] }'
+    expression: '${ (if (.gatewayNotice // "") != "" then [ { resourceRefId: "agents-gateway-notice" } ] else [] end) + [ { resourceRefId: "agents-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "agents-active-filters" } ] else [] end) + [ { resourceRefId: "agents-stats" }, { resourceRefId: "agents-overview-main" }, { resourceRefId: "agents-side" } ] }'
   resourcesRefs:
     items:
     - id: agents-gateway-notice
@@ -60,6 +61,12 @@ spec:
     - id: agents-overview-main
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-overview-main
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET
+    - id: agents-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-side
       namespace: {{ $.Values.namespace }}
       resource: rows
       verb: GET

@@ -1,5 +1,16 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Button/incident-alert-link label",
+    "Markdown/incident-rem-step-md-0 markdown",
+    "Markdown/incident-rem-step-md-1 markdown",
+    "Markdown/incident-rem-step-md-2 markdown",
+    "Markdown/incident-rem-step-md-3 markdown",
+    "Paragraph/incident-alert-oksince text",
+    "Paragraph/incident-alert-ordinal text",
+    "Paragraph/incident-alert-text text",
+    "Paragraph/incident-started text"
+  ],
   "emitted": {
     "Button/incident-detail-discard actions.rest[0].confirmation.alert": [
       "app.incidents.delete.confirm-alert"
@@ -7,12 +18,91 @@
     "Button/incident-rem-apply actions": [
       "app.incidents.apply.refused"
     ],
+    "LineChart/incidents-ttr axis": [
+      "app.incidents.chart.days",
+      "app.incidents.chart.hours",
+      "app.incidents.chart.minutes"
+    ],
+    "PieChart/incidents-by-state legendLabels": [
+      "app.incidents.state.analyzing",
+      "app.incidents.state.closed",
+      "app.incidents.state.open",
+      "app.incidents.state.resolved",
+      "app.incidents.state.verifying"
+    ],
+    "RESTAction/incident-detail": [
+      "app.incidents.detail.alert-gone",
+      "app.incidents.detail.alert-label",
+      "app.incidents.detail.alert-ok-since",
+      "app.incidents.detail.ordinal-first",
+      "app.incidents.detail.ordinal-nth",
+      "app.incidents.detail.started",
+      "app.incidents.evidence.column-name",
+      "app.incidents.evidence.column-namespace",
+      "app.incidents.evidence.column-type",
+      "app.incidents.fix-step.body",
+      "app.incidents.fix-step.eyebrow-optional",
+      "app.incidents.fix-step.eyebrow-step",
+      "app.incidents.fix-step.title-apply",
+      "app.incidents.fix-step.title-precondition",
+      "app.incidents.fix-step.title-rollback",
+      "app.incidents.fix-step.title-verify",
+      "app.incidents.meta.analyzed",
+      "app.incidents.meta.reanalysing",
+      "app.incidents.meta.reanalysis",
+      "app.incidents.meta.reanalysis-count",
+      "app.incidents.meta.reanalysis-note",
+      "app.incidents.meta.reanalysis-pending",
+      "app.incidents.meta.reanalysis-stale",
+      "app.incidents.meta.resolved-alert-gone",
+      "app.incidents.meta.resolved-analysis-failed",
+      "app.incidents.meta.resolved-other",
+      "app.incidents.meta.resolved-unknown",
+      "app.incidents.meta.resolved-user",
+      "app.incidents.meta.resolved-verify",
+      "app.incidents.severity.critical",
+      "app.incidents.severity.high",
+      "app.incidents.severity.low",
+      "app.incidents.severity.medium",
+      "app.incidents.state-word.analyzing",
+      "app.incidents.state-word.closed",
+      "app.incidents.state-word.open",
+      "app.incidents.state-word.resolved",
+      "app.incidents.state-word.verifying",
+      "app.incidents.summary.fix",
+      "app.incidents.summary.fix-failed",
+      "app.incidents.summary.fix-none",
+      "app.incidents.summary.fix-see-script",
+      "app.incidents.summary.owner",
+      "app.incidents.summary.owner-customer",
+      "app.incidents.summary.owner-krateo",
+      "app.incidents.summary.owner-unknown",
+      "app.incidents.summary.why",
+      "app.incidents.summary.why-failed",
+      "app.incidents.summary.why-none",
+      "app.incidents.summary.why-pending"
+    ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
+      "app.incidents.awaiting.detail-maintenance",
+      "app.incidents.awaiting.detail-maintenance-until",
       "app.incidents.awaiting.detail-metric-no-incidents",
       "app.incidents.awaiting.detail-no-incidents",
       "app.incidents.awaiting.detail-not-opened",
       "app.incidents.awaiting.detail-value-no-incidents",
+      "app.incidents.awaiting.firing-since",
+      "app.incidents.cards.opened-ago",
+      "app.incidents.cards.opened-number",
+      "app.incidents.severity.critical",
+      "app.incidents.severity.high",
+      "app.incidents.severity.low",
+      "app.incidents.severity.medium",
+      "app.incidents.severity.unset",
+      "app.incidents.state-word.analyzing",
+      "app.incidents.state-word.closed",
+      "app.incidents.state-word.open",
+      "app.incidents.state-word.resolved",
+      "app.incidents.state-word.verifying",
       "app.incidents.state.all",
       "app.incidents.state.analyzing",
       "app.incidents.state.closed",
@@ -26,6 +116,7 @@
       "app.incidents.stats.detail-none-24h",
       "app.incidents.stats.detail-none-30d",
       "app.incidents.stats.detail-none-7d",
+      "app.incidents.stats.detail-opened-n",
       "app.incidents.stats.detail-resolved-24h",
       "app.incidents.stats.detail-resolved-30d",
       "app.incidents.stats.detail-resolved-7d",
@@ -33,11 +124,44 @@
       "app.incidents.stats.detail-verifying",
       "app.incidents.stats.detail-verifying-no-verdict",
       "app.incidents.stats.title-time-to-resolve"
+    ],
+    "Table/incidents-table columns": [
+      "app.incidents.table.column-age",
+      "app.incidents.table.column-category",
+      "app.incidents.table.column-incident",
+      "app.incidents.table.column-root-cause",
+      "app.incidents.table.column-severity",
+      "app.incidents.table.column-state",
+      "app.incidents.table.column-target"
+    ],
+    "Table/incidents-table dataSource": [
+      "app.incidents.severity.unset"
+    ],
+    "Tabs/incident-detail-tabs items": [
+      "app.incidents.detail.tab-alert",
+      "app.incidents.detail.tab-apply-runs",
+      "app.incidents.detail.tab-incident",
+      "app.incidents.detail.tab-similar"
+    ],
+    "Tabs/incident-why-tabs items": [
+      "app.incidents.detail.reasoning-trace",
+      "app.incidents.detail.tab-evidence",
+      "app.incidents.detail.tab-gaps"
     ]
   },
   "fields": {
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
+    },
+    "BarChart/incidents-trend": {
+      "axis.y.title": "app.incidents.chart.incidents",
+      "legendLabels[0].label": "app.incidents.chart.opened",
+      "legendLabels[1].label": "app.incidents.chart.resolved"
+    },
+    "Button/incident-alert-link": {
+      "label": [
+        "app.incidents.detail.alert-label"
+      ]
     },
     "Button/incident-detail-close": {
       "actions.rest[0].successMessage": "app.incidents.detail.closed",
@@ -66,6 +190,10 @@
     },
     "Button/incident-rem-apply": {
       "label": "app.incidents.remediation.apply"
+    },
+    "Button/incident-rem-copy-fix": {
+      "actions.copy[0].successMessage": "app.incidents.remediation.copied",
+      "label": "app.incidents.remediation.copy-fix"
     },
     "Button/incident-rem-run-apply": {
       "label": "app.incidents.remediation.run-apply"
@@ -107,6 +235,9 @@
     "Card/incidents-ttr-card": {
       "title": "app.incidents.cards.time-to-resolve"
     },
+    "Collapse/incident-manifests": {
+      "items[0].label": "app.incidents.detail.raw-objects"
+    },
     "Dropdown/incident-detail-more": {
       "ariaLabel": "app.incidents.detail.more-aria"
     },
@@ -118,9 +249,11 @@
     "Input/incidents-search": {
       "placeholder": "app.incidents.toolbar.search-placeholder"
     },
+    "LineChart/incidents-ttr": {
+      "axis.y.title": "app.incidents.chart.minutes"
+    },
     "Listy/incidents-awaiting": {
-      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
-      "itemTemplate.rowActions[1].label": "app.incidents.awaiting.action-investigate"
+      "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-investigate"
     },
     "Listy/incidents-cards": {
       "itemTemplate.cardCta": "app.incidents.cards.open"
@@ -152,6 +285,18 @@
     "Markdown/incident-next-step-verifying": {
       "markdown": "app.incidents.next.verifying"
     },
+    "Markdown/incident-rem-step-md-0": {
+      "markdown": []
+    },
+    "Markdown/incident-rem-step-md-1": {
+      "markdown": []
+    },
+    "Markdown/incident-rem-step-md-2": {
+      "markdown": []
+    },
+    "Markdown/incident-rem-step-md-3": {
+      "markdown": []
+    },
     "Markdown/incident-ticket-proposal-text": {
       "markdown": [
         "app.incidents.tickets.proposal-customer",
@@ -161,11 +306,31 @@
     "PageHeader/incidents-page-header": {
       "title": "app.incidents.header.title"
     },
+    "Paragraph/incident-alert-oksince": {
+      "text": [
+        "app.incidents.detail.alert-ok-since"
+      ]
+    },
+    "Paragraph/incident-alert-ordinal": {
+      "text": [
+        "app.incidents.detail.ordinal-first"
+      ]
+    },
+    "Paragraph/incident-alert-text": {
+      "text": [
+        "app.incidents.detail.alert-label"
+      ]
+    },
     "Paragraph/incident-evidence-logs-title": {
       "text": "app.incidents.evidence.logs-title"
     },
     "Paragraph/incident-evidence-resources-title": {
       "text": "app.incidents.evidence.resources-title"
+    },
+    "Paragraph/incident-started": {
+      "text": [
+        "app.incidents.detail.started"
+      ]
     },
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
@@ -186,12 +351,13 @@
       "columns[4].title": "app.incidents.apply-runs.column-message"
     },
     "Table/incident-evidence-resources": {
-      "columns[1].title": "app.incidents.evidence.column-type",
-      "columns[2].title": "app.incidents.evidence.column-name",
+      "columns[1].title": "app.incidents.evidence.column-name",
+      "columns[2].title": "app.incidents.evidence.column-type",
       "columns[3].title": "app.incidents.evidence.column-namespace"
     },
     "Table/incidents-table": {
-      "columns[1].title": "app.incidents.table.column-incident",
+      "columns[0].title": "app.incidents.table.column-incident",
+      "columns[1].title": "app.incidents.table.column-severity",
       "columns[2].title": "app.incidents.table.column-root-cause",
       "columns[3].title": "app.incidents.table.column-category",
       "columns[4].title": "app.incidents.table.column-target",

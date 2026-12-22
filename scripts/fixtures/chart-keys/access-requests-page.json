@@ -13,11 +13,6 @@
           "app.access-requests.review.new-trial-message",
           "app.access-requests.review.new-trial-title"
         ],
-        "Button/access-request-review-reject actions.rest[0].confirmation": [
-          "app.access-requests.actions.reject",
-          "app.access-requests.review.reject-message",
-          "app.access-requests.review.reject-title"
-        ],
         "Button/access-request-review-standard actions.rest[0].confirmation": [
           "app.access-requests.prior-trial.standard-ok",
           "app.access-requests.review.standard-message",
@@ -30,7 +25,37 @@
           "app.access-requests.review.field-prior-expired",
           "app.access-requests.review.field-username"
         ],
+        "Form/access-request-review-reject actions.rest[0].confirmation": [
+          "app.access-requests.actions.reject",
+          "app.access-requests.review.reject-reopen-message",
+          "app.access-requests.review.reject-title"
+        ],
+        "Table/access-requests-decided columns": [
+          "app.access-requests.table.column-decided",
+          "app.access-requests.table.column-decided-by",
+          "app.access-requests.table.column-decision",
+          "app.access-requests.table.column-email",
+          "app.access-requests.table.column-from",
+          "app.access-requests.table.column-name",
+          "app.access-requests.table.column-prior-trial",
+          "app.access-requests.table.column-reason",
+          "app.access-requests.table.column-retry",
+          "app.access-requests.table.column-status",
+          "app.access-requests.table.column-username"
+        ],
         "Table/access-requests-decided dataSource": [
+          "app.access-requests.decided.conflict-exhausted",
+          "app.access-requests.decided.conflict-retrying",
+          "app.access-requests.decided.decision-approved",
+          "app.access-requests.decided.decision-rejected",
+          "app.access-requests.decided.phase-approved",
+          "app.access-requests.decided.phase-awaiting-prior-trial-choice",
+          "app.access-requests.decided.phase-conflict",
+          "app.access-requests.decided.phase-email-queued",
+          "app.access-requests.decided.phase-onboarded",
+          "app.access-requests.decided.phase-pending",
+          "app.access-requests.decided.phase-rejected",
+          "app.access-requests.decided.phase-user-created",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ]
@@ -46,10 +71,6 @@
         "Button/access-request-review-new-trial": {
           "actions.rest[0].successMessage": "app.access-requests.prior-trial.new-trial-done",
           "label": "app.access-requests.actions.new-trial"
-        },
-        "Button/access-request-review-reject": {
-          "actions.rest[0].successMessage": "app.access-requests.people.rejected",
-          "label": "app.access-requests.actions.reject"
         },
         "Button/access-request-review-standard": {
           "actions.rest[0].successMessage": "app.access-requests.prior-trial.standard-done",
@@ -72,6 +93,15 @@
         "Flex/access-request-review-choices": {
           "ariaLabel": "app.access-requests.review.actions-label"
         },
+        "Form/access-request-review-reject": {
+          "actions.rest[0].successMessage": "app.access-requests.people.rejected",
+          "buttonConfig.primary.label": "app.access-requests.actions.reject",
+          "schema.properties.reason.description": "app.access-requests.review.reject-reason-description",
+          "schema.properties.reason.title": "app.access-requests.review.reject-reason-title"
+        },
+        "Input/access-requests-people-search": {
+          "placeholder": "app.access-requests.people.search-placeholder"
+        },
         "PageHeader/access-requests-page-header": {
           "subtitle": "app.access-requests.header.subtitle",
           "title": "app.access-requests.header.title"
@@ -82,19 +112,47 @@
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
+        },
+        "Paragraph/access-requests-none-matching": {
+          "text": "app.access-requests.people.none-matching"
+        },
         "Paragraph/access-requests-none-waiting": {
-          "text": "app.access-requests.people.none-waiting"
+          "text": "app.access-requests.empty.next-step"
+        },
+        "Segmented/access-requests-decided-filter": {
+          "ariaLabel": "app.access-requests.decided.filter-aria",
+          "options[0].label": "app.access-requests.decided.filter-all",
+          "options[1].label": "app.access-requests.decided.filter-approved",
+          "options[2].label": "app.access-requests.decided.filter-rejected",
+          "options[3].label": "app.access-requests.decided.filter-attention"
         },
         "Table/access-requests-decided": {
+          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.reopen.action",
+          "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
+          "actions.rest[0].successMessage": "app.access-requests.reopen.done",
           "columns[0].title": "app.access-requests.table.column-username",
+          "columns[10].title": "app.access-requests.table.column-decided",
           "columns[1].title": "app.access-requests.table.column-name",
           "columns[2].title": "app.access-requests.table.column-email",
           "columns[3].title": "app.access-requests.table.column-from",
           "columns[4].title": "app.access-requests.table.column-decision",
           "columns[5].title": "app.access-requests.table.column-status",
           "columns[6].title": "app.access-requests.table.column-prior-trial",
-          "columns[7].title": "app.access-requests.table.column-decided-by",
-          "columns[8].title": "app.access-requests.table.column-decided"
+          "columns[7].title": "app.access-requests.table.column-retry",
+          "columns[8].title": "app.access-requests.table.column-reason",
+          "columns[9].title": "app.access-requests.table.column-decided-by",
+          "rowActions[0].label": "app.access-requests.decided.open-user",
+          "rowActions[1].label": "app.access-requests.decided.open-existing",
+          "rowActions[2].label": "app.access-requests.reopen.action"
         },
         "Table/access-requests-waiting": {
           "actions.openDrawer[0].title": "app.access-requests.review.drawer-title",
@@ -120,11 +178,6 @@
           "app.access-requests.review.new-trial-message",
           "app.access-requests.review.new-trial-title"
         ],
-        "Button/access-request-review-reject actions.rest[0].confirmation": [
-          "app.access-requests.actions.reject",
-          "app.access-requests.review.reject-message",
-          "app.access-requests.review.reject-title"
-        ],
         "Button/access-request-review-standard actions.rest[0].confirmation": [
           "app.access-requests.prior-trial.standard-ok",
           "app.access-requests.review.standard-message",
@@ -137,9 +190,44 @@
           "app.access-requests.review.field-prior-expired",
           "app.access-requests.review.field-username"
         ],
+        "Form/access-request-review-reject actions.rest[0].confirmation": [
+          "app.access-requests.actions.reject",
+          "app.access-requests.review.reject-reopen-message",
+          "app.access-requests.review.reject-title"
+        ],
+        "Table/access-requests-decided columns": [
+          "app.access-requests.table.column-decided",
+          "app.access-requests.table.column-decided-by",
+          "app.access-requests.table.column-decision",
+          "app.access-requests.table.column-email",
+          "app.access-requests.table.column-from",
+          "app.access-requests.table.column-name",
+          "app.access-requests.table.column-prior-trial",
+          "app.access-requests.table.column-reason",
+          "app.access-requests.table.column-retry",
+          "app.access-requests.table.column-status",
+          "app.access-requests.table.column-username"
+        ],
         "Table/access-requests-decided dataSource": [
+          "app.access-requests.decided.conflict-exhausted",
+          "app.access-requests.decided.conflict-retrying",
+          "app.access-requests.decided.decision-approved",
+          "app.access-requests.decided.decision-rejected",
+          "app.access-requests.decided.phase-approved",
+          "app.access-requests.decided.phase-awaiting-prior-trial-choice",
+          "app.access-requests.decided.phase-conflict",
+          "app.access-requests.decided.phase-email-queued",
+          "app.access-requests.decided.phase-onboarded",
+          "app.access-requests.decided.phase-pending",
+          "app.access-requests.decided.phase-rejected",
+          "app.access-requests.decided.phase-user-created",
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
+        ],
+        "Table/agent-clients-decided dataSource": [
+          "app.access-requests.clients.never-enabled",
+          "app.access-requests.decided.decision-approved",
+          "app.access-requests.decided.decision-rejected"
         ]
       },
       "fields": {
@@ -153,10 +241,6 @@
         "Button/access-request-review-new-trial": {
           "actions.rest[0].successMessage": "app.access-requests.prior-trial.new-trial-done",
           "label": "app.access-requests.actions.new-trial"
-        },
-        "Button/access-request-review-reject": {
-          "actions.rest[0].successMessage": "app.access-requests.people.rejected",
-          "label": "app.access-requests.actions.reject"
         },
         "Button/access-request-review-standard": {
           "actions.rest[0].successMessage": "app.access-requests.prior-trial.standard-done",
@@ -187,6 +271,15 @@
         "Flex/access-request-review-choices": {
           "ariaLabel": "app.access-requests.review.actions-label"
         },
+        "Form/access-request-review-reject": {
+          "actions.rest[0].successMessage": "app.access-requests.people.rejected",
+          "buttonConfig.primary.label": "app.access-requests.actions.reject",
+          "schema.properties.reason.description": "app.access-requests.review.reject-reason-description",
+          "schema.properties.reason.title": "app.access-requests.review.reject-reason-title"
+        },
+        "Input/access-requests-people-search": {
+          "placeholder": "app.access-requests.people.search-placeholder"
+        },
         "Input/agent-clients-search": {
           "placeholder": "app.access-requests.clients.search-placeholder"
         },
@@ -200,19 +293,47 @@
         "Paragraph/access-request-review-use-case-title": {
           "text": "app.access-requests.review.use-case-title"
         },
+        "Paragraph/access-requests-decided-none-decided": {
+          "text": "app.access-requests.decided.none-decided"
+        },
+        "Paragraph/access-requests-decided-none-matching": {
+          "text": "app.access-requests.decided.none-matching"
+        },
+        "Paragraph/access-requests-decided-none-with-status": {
+          "text": "app.access-requests.decided.none-with-status"
+        },
+        "Paragraph/access-requests-none-matching": {
+          "text": "app.access-requests.people.none-matching"
+        },
         "Paragraph/access-requests-none-waiting": {
-          "text": "app.access-requests.people.none-waiting"
+          "text": "app.access-requests.empty.next-step"
+        },
+        "Segmented/access-requests-decided-filter": {
+          "ariaLabel": "app.access-requests.decided.filter-aria",
+          "options[0].label": "app.access-requests.decided.filter-all",
+          "options[1].label": "app.access-requests.decided.filter-approved",
+          "options[2].label": "app.access-requests.decided.filter-rejected",
+          "options[3].label": "app.access-requests.decided.filter-attention"
         },
         "Table/access-requests-decided": {
+          "actions.rest[0].confirmation.message": "app.access-requests.reopen.message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.reopen.action",
+          "actions.rest[0].confirmation.title": "app.access-requests.reopen.title",
+          "actions.rest[0].successMessage": "app.access-requests.reopen.done",
           "columns[0].title": "app.access-requests.table.column-username",
+          "columns[10].title": "app.access-requests.table.column-decided",
           "columns[1].title": "app.access-requests.table.column-name",
           "columns[2].title": "app.access-requests.table.column-email",
           "columns[3].title": "app.access-requests.table.column-from",
           "columns[4].title": "app.access-requests.table.column-decision",
           "columns[5].title": "app.access-requests.table.column-status",
           "columns[6].title": "app.access-requests.table.column-prior-trial",
-          "columns[7].title": "app.access-requests.table.column-decided-by",
-          "columns[8].title": "app.access-requests.table.column-decided"
+          "columns[7].title": "app.access-requests.table.column-retry",
+          "columns[8].title": "app.access-requests.table.column-reason",
+          "columns[9].title": "app.access-requests.table.column-decided-by",
+          "rowActions[0].label": "app.access-requests.decided.open-user",
+          "rowActions[1].label": "app.access-requests.decided.open-existing",
+          "rowActions[2].label": "app.access-requests.reopen.action"
         },
         "Table/access-requests-waiting": {
           "actions.openDrawer[0].title": "app.access-requests.review.drawer-title",
@@ -222,14 +343,23 @@
           "columns[3].title": "app.access-requests.table.column-asked",
           "rowActions[0].label": "app.access-requests.review.action"
         },
+        "Table/agent-clients-decided": {
+          "columns[0].title": "app.access-requests.clients.column-client-id",
+          "columns[1].title": "app.access-requests.clients.column-name",
+          "columns[2].title": "app.access-requests.table.column-decision",
+          "columns[3].title": "app.access-requests.table.column-status",
+          "columns[4].title": "app.access-requests.table.column-decided-by",
+          "columns[5].title": "app.access-requests.table.column-decided",
+          "columns[6].title": "app.access-requests.clients.column-note"
+        },
         "Table/agent-clients-waiting": {
-          "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-message",
+          "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-named-message",
           "actions.rest[0].confirmation.okLabel": "app.access-requests.actions.approve",
-          "actions.rest[0].confirmation.title": "app.access-requests.clients.approve-title",
+          "actions.rest[0].confirmation.title": "app.access-requests.clients.approve-named-title",
           "actions.rest[0].successMessage": "app.access-requests.clients.approved",
-          "actions.rest[1].confirmation.message": "app.access-requests.clients.reject-message",
+          "actions.rest[1].confirmation.message": "app.access-requests.clients.reject-named-message",
           "actions.rest[1].confirmation.okLabel": "app.access-requests.actions.reject",
-          "actions.rest[1].confirmation.title": "app.access-requests.clients.reject-title",
+          "actions.rest[1].confirmation.title": "app.access-requests.clients.reject-named-title",
           "actions.rest[1].successMessage": "app.access-requests.clients.rejected",
           "columns[0].title": "app.access-requests.clients.column-client-id",
           "columns[1].title": "app.access-requests.clients.column-name",
@@ -237,12 +367,13 @@
           "columns[3].title": "app.access-requests.clients.column-scopes",
           "columns[4].title": "app.access-requests.clients.column-registered",
           "columns[5].title": "app.access-requests.clients.column-note",
-          "rowActions[0].label": "app.access-requests.actions.approve",
-          "rowActions[1].label": "app.access-requests.actions.reject"
+          "rowActions[0].label": "app.access-requests.clients.copy-client-id",
+          "rowActions[1].label": "app.access-requests.actions.approve",
+          "rowActions[2].label": "app.access-requests.actions.reject"
         },
         "Tabs/access-requests-tabs": {
-          "items[0].label": "app.access-requests.tabs.people",
-          "items[1].label": "app.access-requests.tabs.agent-clients"
+          "items[0].label": "app.access-requests.tabs.people-count",
+          "items[1].label": "app.access-requests.tabs.agent-clients-count"
         }
       },
       "name": "agent-clients",

@@ -1,0 +1,30 @@
+{{/* Holds the unread-list line (paragraph.settings-users-unread) only while a read failed, so a fully
+     readable list has no empty row above the table. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-users-unread-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext: [username, groups]
+  apiRef:
+    name: settings-users
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - paragraphs
+    vertical: true
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.unreadUsers // false) or (.unreadGrants // false) then [ { resourceRefId: "settings-users-unread" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: settings-users-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-users-unread
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

@@ -19,6 +19,7 @@ spec:
       - cards
       - alerts
     items:
+      - resourceRefId: card-blueprint-detail-inputs
       - resourceRefId: card-blueprint-detail-contents
       - resourceRefId: card-blueprint-detail-compositions
   apiRef:
@@ -28,7 +29,10 @@ spec:
     - forPath: items
       expression: >-
         ${ (if (.migratedValues.alert // null) != null then [ { resourceRefId: "alert-blueprint-detail-migrated" } ] else [] end)
-        + [ { resourceRefId: "card-blueprint-detail-contents" }, { resourceRefId: "card-blueprint-detail-compositions" } ]
+        + (if (.inputsView.count // 0) > 0 then [ { resourceRefId: "card-blueprint-detail-inputs" } ] else [] end)
+        + (if (.contents.state // "none") != "none" then [ { resourceRefId: "card-blueprint-detail-contents" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-compositions" } ]
+        + (if (.about.show // false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)
         + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end) }
   resourcesRefs:
     items:
@@ -37,6 +41,12 @@ spec:
         name: alert-blueprint-detail-migrated
         namespace: {{ $.Values.namespace }}
         resource: alerts
+        verb: GET
+      - id: card-blueprint-detail-inputs
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-inputs
+        namespace: {{ $.Values.namespace }}
+        resource: cards
         verb: GET
       - id: card-blueprint-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -47,6 +57,12 @@ spec:
       - id: card-blueprint-detail-deployed-on
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-deployed-on
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-about
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-about
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

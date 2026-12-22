@@ -1,0 +1,42 @@
+{{/* The Telemetry charts (none while the read FAILED: the charts read the same store, and an empty chart beside a failure reads as "no data", not as "could not be read"), one third of the row, top to bottom: the errors by service (only while there
+     are some), the cluster resource-usage trend, and the pods with the most memory. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-tel-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-error-log-digest
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    - rows
+    alignment: stretch
+    items:
+    - resourceRefId: obs-tel-usage
+      size: 8
+      xs: 24
+      lg: 8
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .failed then [] else ( (if ((.byService // []) | length) > 0 then [ { resourceRefId: "obs-errors-by-service-card" } ] else [] end) + [ { resourceRefId: "obs-tel-usage" } ] ) | map(. + { size: (if .resourceRefId == "obs-tel-usage" then 16 else 8 end), xs: 24, lg: (if .resourceRefId == "obs-tel-usage" then 16 else 8 end) }) end }'
+  resourcesRefs:
+    items:
+    - id: obs-errors-by-service-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-errors-by-service-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-tel-usage
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-tel-usage
+      namespace: {{ $.Values.namespace }}
+      resource: rows
+      verb: GET

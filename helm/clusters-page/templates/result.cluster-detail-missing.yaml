@@ -16,12 +16,19 @@ spec:
   widgetData:
     status: info
     title: No such cluster
+    titleKey: app.clusters.missing.title
+    subTitle: ''
+    subTitleKey: app.clusters.missing.not-found
   widgetDataTemplate:
     - forPath: status
       expression: '${ .missing.status // "info" }'
-    - forPath: title
-      expression: '${ if (.missing.title // "") != "" then .missing.title else "No such cluster" end }'
-    - forPath: subTitle
-      expression: '${ .missing.subTitle // "" }'
+    - forPath: titleKey
+      expression: '${ if (.missing.titleKey // "") != "" then .missing.titleKey else "app.clusters.missing.title" end }'
+    - forPath: titleParams
+      expression: '${ .missing.titleParams // {} }'
+    - forPath: subTitleKey
+      expression: '${ if (.missing.subTitleKey // "") != "" then .missing.subTitleKey else "app.clusters.missing.not-found" end }'
+    - forPath: subTitleParams
+      expression: '${ .missing.subTitleParams // {} }'
   resourcesRefs:
     items: []

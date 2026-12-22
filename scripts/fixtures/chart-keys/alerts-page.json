@@ -1,14 +1,114 @@
 {
+  "dataKeys": [
+    "Alert/alert-detail-analysis-warning title",
+    "Alert/alert-detail-signal-note description",
+    "Alert/alert-detail-signal-note title",
+    "Card/alerts-list-card title",
+    "Paragraph/alert-detail-signal-failed-text text",
+    "Paragraph/alert-detail-signal-failed-title text",
+    "Paragraph/alerts-empty text"
+  ],
   "emitted": {
+    "PageHeader/alert-detail-page-header tags": [
+      "app.alerts.detail.tag-paused",
+      "app.alerts.state.firing",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending"
+    ],
+    "PieChart/alerts-by-signal legendLabels": [
+      "app.alerts.signal.log-value",
+      "app.alerts.signal.logs",
+      "app.alerts.signal.metric",
+      "app.alerts.signal.trace-value",
+      "app.alerts.signal.traces",
+      "app.alerts.signal.unknown"
+    ],
+    "PieChart/alerts-by-state legendLabels": [
+      "app.alerts.state.firing-plural",
+      "app.alerts.state.not-evaluated",
+      "app.alerts.state.ok",
+      "app.alerts.state.pending"
+    ],
+    "RESTAction/alert-detail": [
+      "app.alerts.detail.analysis-empty",
+      "app.alerts.detail.analysis-failed",
+      "app.alerts.detail.every",
+      "app.alerts.detail.fact-checked",
+      "app.alerts.detail.fact-fires-when",
+      "app.alerts.detail.fact-firing-since",
+      "app.alerts.detail.fact-last-checked",
+      "app.alerts.detail.fact-ok-since",
+      "app.alerts.detail.fact-opens-incidents",
+      "app.alerts.detail.fact-pending-since",
+      "app.alerts.detail.fact-severity",
+      "app.alerts.detail.fact-watches",
+      "app.alerts.detail.fires-when",
+      "app.alerts.detail.watches",
+      "app.alerts.incidents.no",
+      "app.alerts.incidents.no-until",
+      "app.alerts.incidents.yes",
+      "app.incidents.state-word.analyzing",
+      "app.incidents.state-word.closed",
+      "app.incidents.state-word.open",
+      "app.incidents.state-word.resolved",
+      "app.incidents.state-word.verifying"
+    ],
+    "RESTAction/alert-formdef": [
+      "app.alerts.create.aggregation-help",
+      "app.alerts.create.aggregation-title",
+      "app.alerts.create.condition-help",
+      "app.alerts.create.condition-title",
+      "app.alerts.create.description-help",
+      "app.alerts.create.description-title",
+      "app.alerts.create.display-name-help",
+      "app.alerts.create.display-name-title",
+      "app.alerts.create.interval-help",
+      "app.alerts.create.interval-title",
+      "app.alerts.create.metric-help",
+      "app.alerts.create.metric-title",
+      "app.alerts.create.name-help",
+      "app.alerts.create.name-title",
+      "app.alerts.create.namespace-help",
+      "app.alerts.create.namespace-title",
+      "app.alerts.create.runbook-help",
+      "app.alerts.create.runbook-title",
+      "app.alerts.create.severity-help",
+      "app.alerts.create.severity-title",
+      "app.alerts.create.threshold-help",
+      "app.alerts.create.threshold-title",
+      "app.alerts.create.watch-help",
+      "app.alerts.create.watch-title",
+      "app.alerts.create.where-help",
+      "app.alerts.create.where-title",
+      "app.alerts.create.windows-help",
+      "app.alerts.create.windows-title"
+    ],
+    "RESTAction/alert-signal": [
+      "app.alerts.detail.signal-note-failed-text",
+      "app.alerts.detail.signal-note-failed-title",
+      "app.alerts.detail.signal-note-interval",
+      "app.alerts.detail.signal-note-metric",
+      "app.alerts.detail.signal-note-title",
+      "app.alerts.detail.signal-note-where"
+    ],
     "RESTAction/obs-alerts": [
       "app.alerts.cards.foot",
+      "app.alerts.cards.list",
       "app.alerts.cards.range-24h",
       "app.alerts.cards.range-30d",
       "app.alerts.cards.range-7d",
       "app.alerts.cards.state",
       "app.alerts.cards.unresolved",
+      "app.alerts.detail.every",
+      "app.alerts.detail.fires-when",
+      "app.alerts.empty.read-denied",
+      "app.alerts.empty.read-failed",
+      "app.alerts.incidents.no",
+      "app.alerts.incidents.no-until",
+      "app.alerts.incidents.yes",
       "app.alerts.state.all",
-      "app.alerts.state.firing",
+      "app.alerts.state.firing-plural",
       "app.alerts.state.not-evaluated",
       "app.alerts.state.ok",
       "app.alerts.state.pending",
@@ -18,10 +118,28 @@
       "app.alerts.stats.detail-of-total",
       "app.alerts.stats.detail-pending",
       "app.alerts.stats.detail-unread",
-      "app.alerts.stats.title-open-incidents"
+      "app.alerts.stats.title-firing",
+      "app.alerts.stats.title-not-evaluated",
+      "app.alerts.stats.title-open-incidents",
+      "app.alerts.stats.title-pending"
+    ],
+    "Tabs/alert-detail-tabs items": [
+      "app.alerts.detail.tab-incidents",
+      "app.alerts.detail.tab-incidents-open",
+      "app.alerts.detail.tab-manifest"
     ]
   },
+  "emittedPrefixes": [
+    "app.incidents."
+  ],
   "fields": {
+    "Alert/alert-detail-analysis-warning": {
+      "title": []
+    },
+    "Alert/alert-detail-signal-note": {
+      "description": [],
+      "title": []
+    },
     "BarChart/alerts-incident-trend": {
       "axis.y.title": "app.alerts.cards.incident-trend-axis"
     },
@@ -47,6 +165,9 @@
     "Button/alert-detail-investigate": {
       "label": "app.alerts.detail.ask-agentiko"
     },
+    "Button/alert-detail-open-incident": {
+      "label": "app.alerts.detail.open-incident"
+    },
     "Button/alert-detail-pause": {
       "actions.rest[0].successMessage": "app.alerts.detail.paused",
       "disabledReason": "app.alerts.detail.edit-denied",
@@ -57,8 +178,14 @@
       "disabledReason": "app.alerts.detail.edit-denied",
       "label": "app.alerts.detail.resume"
     },
+    "Button/alert-detail-signal-retry": {
+      "label": "app.alerts.detail.retry"
+    },
     "Button/alerts-ask-agentiko": {
       "label": "app.alerts.header.ask-agentiko"
+    },
+    "Button/alerts-drafts": {
+      "drafts.catalogKey": "app.alerts.header.drafts"
     },
     "Button/alerts-empty-ask": {
       "label": "app.alerts.empty.ask"
@@ -70,9 +197,6 @@
     "Button/alerts-new": {
       "disabledReason": "app.alerts.header.new-denied",
       "label": "app.alerts.header.new"
-    },
-    "Card/alert-create-form-card": {
-      "title": "app.alerts.create.configuration-title"
     },
     "Card/alert-detail-details-card": {
       "title": "app.alerts.detail.details-title"
@@ -90,7 +214,9 @@
       "title": "app.alerts.cards.incident-trend"
     },
     "Card/alerts-list-card": {
-      "title": "app.alerts.cards.list"
+      "title": [
+        "app.alerts.cards.list"
+      ]
     },
     "Card/alerts-top-incidents-card": {
       "extra": [
@@ -101,6 +227,9 @@
     "Card/card-alert-detail-console": {
       "title": "app.alerts.detail.console-title"
     },
+    "Card/card-alert-detail-signal": {
+      "title": "app.alerts.detail.signal-title"
+    },
     "Dropdown/alert-detail-more": {
       "ariaLabel": "app.alerts.detail.more-aria"
     },
@@ -108,7 +237,26 @@
       "actions.rest[0].successMessage": "app.alerts.create.created",
       "buttonConfig.draft.label": "app.alerts.create.save-draft",
       "buttonConfig.primary.label": "app.alerts.create.submit",
-      "buttonConfig.secondary.label": "app.alerts.create.cancel"
+      "buttonConfig.secondary.label": "app.alerts.create.cancel",
+      "optionLabels[0].options[0].label": "app.alerts.create.watch-logs",
+      "optionLabels[0].options[1].label": "app.alerts.create.watch-metric",
+      "optionLabels[1].options[0].label": "app.alerts.create.cmp-above",
+      "optionLabels[1].options[1].label": "app.alerts.create.cmp-above-exclusive",
+      "optionLabels[1].options[2].label": "app.alerts.create.cmp-below",
+      "optionLabels[1].options[3].label": "app.alerts.create.cmp-below-or-equal",
+      "optionLabels[1].options[4].label": "app.alerts.create.cmp-equal",
+      "optionLabels[1].options[5].label": "app.alerts.create.cmp-not-equal",
+      "optionLabels[2].options[0].label": "app.alerts.create.agg-avg",
+      "optionLabels[2].options[1].label": "app.alerts.create.agg-max",
+      "optionLabels[2].options[2].label": "app.alerts.create.agg-min",
+      "optionLabels[2].options[3].label": "app.alerts.create.agg-sum",
+      "optionLabels[2].options[4].label": "app.alerts.create.agg-p95",
+      "optionLabels[2].options[5].label": "app.alerts.create.agg-increase",
+      "optionLabels[3].options[0].label": "app.alerts.create.sev-critical",
+      "optionLabels[3].options[1].label": "app.alerts.create.sev-high",
+      "optionLabels[3].options[2].label": "app.alerts.create.sev-medium",
+      "optionLabels[3].options[3].label": "app.alerts.create.sev-low",
+      "preview.catalogKey": "app.alerts.create.preview"
     },
     "Form/alert-edit": {
       "actions.rest[0].successMessage": "app.alerts.edit.saved",
@@ -126,6 +274,21 @@
     },
     "PageHeader/alerts-page-header": {
       "title": "app.alerts.header.title"
+    },
+    "Paragraph/alert-detail-console-no-id": {
+      "text": "app.alerts.detail.console-no-id"
+    },
+    "Paragraph/alert-detail-console-no-url": {
+      "text": "app.alerts.detail.console-no-url"
+    },
+    "Paragraph/alert-detail-signal-failed-text": {
+      "text": []
+    },
+    "Paragraph/alert-detail-signal-failed-title": {
+      "text": []
+    },
+    "Paragraph/alerts-empty": {
+      "text": []
     },
     "Paragraph/alerts-empty-intro": {
       "text": "app.alerts.empty.intro"
@@ -151,8 +314,8 @@
     },
     "Table/obs-alerts": {
       "columns[0].title": "app.alerts.table.column-alert",
-      "columns[1].title": "app.alerts.table.column-description",
-      "columns[2].title": "app.alerts.table.column-threshold",
+      "columns[1].title": "app.alerts.table.column-fires-when",
+      "columns[2].title": "app.alerts.table.column-severity",
       "columns[3].title": "app.alerts.table.column-every",
       "columns[4].title": "app.alerts.table.column-state",
       "columns[5].title": "app.alerts.table.column-incidents"

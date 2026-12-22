@@ -1,0 +1,32 @@
+{{/* "Open onboarding" under the certification evidence (ONB-2; the canvas puts it with what is missing, not in the header): the way to Approved here, one click from the blueprint. Drawn only for a caller who may install
+     (their own access review) on a blueprint that has no onboarding record yet and an OCI chart (the onboarding page pins by digest), and it
+     opens the onboarding page with this blueprint's name, chart and version already filled in. Secondary: Create stays the page's one primary. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-onboard
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open onboarding
+    labelKey: app.blueprints.detail.open-onboarding
+    type: default
+    size: middle
+    icon: fa-clipboard-check
+    clickActionId: onboard
+    actions:
+      navigate:
+        - id: onboard
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "onboard", type: "navigate", path: (.onboard.href // "/blueprints/onboard") } ] } }'
+  resourcesRefs:
+    items: []

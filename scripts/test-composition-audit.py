@@ -155,9 +155,16 @@ def main():
     _, c = view({'namespaces': [NS], 'allNamespaces': False, 'records': ch([{}, {}], 2)})
     check('all of the month shown: no See all', c['footer'][0], '')
 
-    tab = docs[('Flex', 'composition-detail-tab-activity')]['spec']['widgetData']['items']
-    check('the Activity tab: Reconcile activity, then Events, then Audit', [i['resourceRefId'] for i in tab],
-          ['card-composition-detail-reconcile', 'card-composition-detail-events', 'card-composition-detail-audit'])
+    tab = docs[('Flex', 'composition-detail-activity')]['spec']['widgetData']['items']
+    check('the activity drawer: Reconcile activity, then Audit (the events are the page\'s Recent events card)', [i['resourceRefId'] for i in tab],
+          ['card-composition-detail-reconcile', 'card-composition-detail-audit'])
+    link = docs[('Button', 'composition-detail-history-link')]['spec']
+    ev = docs[('Listy', 'list-composition-detail-events')]['spec']
+    evrows = jq(ev['widgetDataTemplate'][0]['expression'].replace('${', '', 1).rsplit('}', 1)[0], {'list': [{'reason': 'Created', 'type': 'Normal', 'message': 'm', 'involvedObject': {'kind': 'Deployment', 'name': 'web'}, 'lastTimestamp': '2026-12-03T10:00:00Z'}]})
+    check('Recent events: the time is on the right of the row as a browser-written token, not a line beneath', (ev['widgetData']['itemTemplate']['secondaryText'], 'subSecondaryText' in ev['widgetData']['itemTemplate'], evrows[0]['when'], evrows[0]['detail']), ('{when}', False, '{ago:2026-12-03T10:00:00Z}', 'm'))
+    check('Resources card has no help icon in its title', 'tooltip' in docs[('Card', 'card-composition-detail-relations')]['spec']['widgetData'], False)
+    check('Recent events links to the activity drawer', ([i['resourceRefId'] for i in docs[('Card', 'card-composition-detail-events')]['spec']['widgetData']['footer']], link['widgetData']['actions']['openDrawer'][0]['resourceRefId']),
+          (['composition-detail-history-link'], 'history'))
 
     print(f'composition audit: {bad} failure(s)')
     return 1 if bad else 0

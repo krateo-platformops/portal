@@ -34,6 +34,9 @@ spec:
     allowedResources:
       - rows
     submitActionId: save-update
+    {{/* The save model (SET-6): once a value differs from what the form opened with, a bar pinned to the bottom of the window says how many
+         values changed and which, with Discard and Save. */}}
+    unsavedChangesBar: true
     submitDisabledWhenPristine: true
     initialValues: {}
     buttonConfig:

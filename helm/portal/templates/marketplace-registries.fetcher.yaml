@@ -1,0 +1,457 @@
+{{/* The Marketplace registry fetcher: what reads each registry's Helm index and records the result. */}}
+{{/* */}}
+{{/* WHY A JOB. A RESTAction may not read a Secret (lint-ra-secrets.py), and snowplow cannot write or record that a fetch */}}
+{{/* failed, so a registry that needs credentials, and the "last fetch" the Settings page shows, need something that can. A */}}
+{{/* Job is that, without a new long-running component and a new repo: */}}
+{{/*   - a CronJob runs the script over every enabled registry. It is a backstop, not what makes a change show up; */}}
+{{/*   - Kyverno generates a Job when a MarketplaceRegistry is created or updated, so an Add or an edit is fetched at once, and */}}
+{{/*     a Job when a RegistryProbe is created or updated, which is the Add page's "Test fetch". */}}
+{{/* A person is never given `create jobs`: that would let an editor run any pod. They create a registry or a probe, and the */}}
+{{/* policy turns it into the one Job this chart defines. */}}
+{{/* */}}
+{{/* WHO WRITES WHAT. People (through /call, as themselves): MarketplaceRegistry spec, RegistryProbe spec. The fetcher's */}}
+{{/* ServiceAccount: both kinds' status, and the aggregated index ConfigMap. The catalog RESTActions read the CRs and that */}}
+{{/* ConfigMap as the caller. Nothing but the fetcher reads the credentials Secret. */}}
+{{- if include "registries.enabled" . }}
+{{- $r := include "registries.values" . | fromYaml }}
+{{- $ns := .Release.Namespace }}
+{{- $credNs := include "registries.credentialsNamespace" . }}
+{{- $image := $r.fetcherImage }}
+{{- $builtin := (.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: marketplace-registry-fetcher-script
+  namespace: {{ $ns }}
+data:
+  registry-fetch.sh: |
+{{ .Files.Get "files/registries/registry-fetch.sh" | indent 4 }}
+---
+{{/* The aggregated index. Created empty and owned by the fetcher: helm's three-way merge leaves keys the chart never set. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $r.indexConfigMapName }}
+  namespace: {{ $ns }}
+  annotations:
+    helm.sh/resource-policy: keep
+data: {}
+---
+{{/* The names of the credential Secrets an admin may pick on the Add page: written by the fetcher, only names. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $r.credentialsListConfigMapName }}
+  namespace: {{ $ns }}
+  annotations:
+    helm.sh/resource-policy: keep
+data: {}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries, registryprobes]
+  verbs: [get, list]
+{{/* `kubectl patch --subresource=status` reads the object through the same subresource first, so it needs get as well as patch */}}
+{{/* (proved on kind: without get the Job fails with `cannot get resource marketplaceregistries/status`). */}}
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries/status, registryprobes/status]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $r.indexConfigMapName | quote }}]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $r.credentialsListConfigMapName | quote }}]
+  verbs: [get, patch]
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $builtin | quote }}]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: marketplace-registry-fetcher
+subjects:
+- kind: ServiceAccount
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+{{- if $credNs }}
+---
+{{/* The credentials namespace holds registry Secrets and nothing else, so `get secrets` there reads only those. The */}}
+{{/* fetcher names the Secret a registry's credentialsRef gives, and LISTS the namespace once a run to publish the NAMES of the */}}
+{{/* Secrets labelled krateo.io/registry-credentials=true (jsonpath on metadata.name: no data leaves the Job). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: marketplace-registry-fetcher-credentials
+  namespace: {{ $credNs }}
+rules:
+- apiGroups: [""]
+  resources: [secrets]
+  verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: marketplace-registry-fetcher-credentials
+  namespace: {{ $credNs }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: marketplace-registry-fetcher-credentials
+subjects:
+- kind: ServiceAccount
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: marketplace-registry-fetch
+  namespace: {{ $ns }}
+spec:
+  schedule: {{ $r.fetchSchedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      {{- /* A hung run must end: with concurrencyPolicy Forbid it would otherwise block every later one. */}}
+      activeDeadlineSeconds: {{ $r.jobDeadlineSeconds | default 600 }}
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: marketplace-registry-fetch
+        spec:
+          serviceAccountName: marketplace-registry-fetcher
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+          - name: fetch
+            image: {{ $image | quote }}
+            command: [/bin/sh, /scripts/registry-fetch.sh]
+            env:
+            - {name: MODE, value: all}
+            {{- include "registries.env" . | nindent 12 }}
+            resources:
+              {{- toYaml ($r.resources | default dict) | nindent 14 }}
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+          volumes:
+          - name: scripts
+            configMap: {name: marketplace-registry-fetcher-script}
+          - name: tmp
+            emptyDir: {medium: Memory, sizeLimit: {{ $r.tmpSizeLimit | default "256Mi" | quote }}}   # the credentials' curl config is written here: never to the node's disk
+---
+{{/* The fetcher fetches an address a person typed. Its pods may not reach the cloud metadata addresses (always blocked: 169.254.0.0/16, */}}
+{{/* Alibaba 100.100.100.200, Azure 168.63.129.16, AWS IPv6 fd00:ec2::254, link-local fe80::/10), nor any range the install lists in blockedCidrs. */}}
+{{/* The first rule lets DNS reach the cluster DNS pods and the node-local DNS pods (marketplace.registries.dns) and dns.cidrs (169.254.20.10/32, the */}}
+{{/* node-local cache's address, by default), on one port. That is the ONLY way into a blocked address: the last rule opens EVERY port (53 included) */}}
+{{/* to every address outside the blocked ranges, and the blocked ranges are excluded from it whatever the port. apiServerCidrs are allowed whatever blockedCidrs says (the fetcher writes its results */}}
+{{/* to the API server). On a cluster whose network treats the API server's address as the node itself, no address rule matches it: there, */}}
+{{/* apiServerEgress: port allows apiServerPorts to any address instead (registries.apiServerEgress). Everything else is open: a registry may run inside the cluster. Both the CronJob's pods and the */}}
+{{/* Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
+{{/* Each blockedCidrs entry goes in the ipBlock of ITS OWN address family: an IPv6 range under 0.0.0.0/0 (or the reverse) is refused */}}
+{{/* by the apiserver. */}}
+{{- $dns := $r.dns | default dict }}
+{{- $v4 := list "169.254.0.0/16" "100.100.100.200/32" "168.63.129.16/32" }}
+{{- $v6 := list "fe80::/10" "fd00:ec2::254/128" }}
+{{- range ($r.blockedCidrs | default list) }}
+{{- if contains ":" . }}{{ $v6 = append $v6 . }}{{ else }}{{ $v4 = append $v4 . }}{{ end }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: marketplace-registry-fetcher
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: marketplace-registry-fetch
+  policyTypes: [Egress]
+  egress:
+  - to:
+    {{- range $sel := (list ($dns.podLabels | default (dict "k8s-app" "kube-dns")) ($dns.nodeLocalPodLabels | default (dict "k8s-app" "node-local-dns"))) }}
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $dns.namespace | default "kube-system" | quote }}
+      podSelector:
+        matchLabels:
+          {{- range $k, $v := $sel }}
+          {{ $k | quote }}: {{ $v | quote }}
+          {{- end }}
+    {{- end }}
+    {{- range ($dns.cidrs | default list) }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+    ports:
+    - {port: {{ $dns.port | default 53 }}, protocol: UDP}
+    - {port: {{ $dns.port | default 53 }}, protocol: TCP}
+  {{- $api := include "registries.apiServerEgress" . | fromYaml }}
+  {{- if $api.cidrs }}
+  - to:
+    {{- range $api.cidrs }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  {{- if $api.ports }}
+  - ports:
+    {{- range $api.ports }}
+    - {port: {{ . | int }}, protocol: TCP}
+    {{- end }}
+  {{- end }}
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        {{- range $v4 | uniq }}
+        - {{ . | quote }}
+        {{- end }}
+    - ipBlock:
+        cidr: ::/0
+        except:
+        {{- range $v6 | uniq }}
+        - {{ . | quote }}
+        {{- end }}
+{{- if (($r.kyverno | default dict).enabled) }}
+---
+{{/* Kyverno's background controller creates the Jobs. It gets get, list, create and patch on Jobs in THIS namespace only, by a Role and a */}}
+{{/* RoleBinding to its ServiceAccount (marketplace.registries.kyverno.serviceAccount), not by the cluster-wide aggregated ClusterRole. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: marketplace-registries-kyverno-jobs
+  namespace: {{ $ns }}
+rules:
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, list, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: marketplace-registries-kyverno-jobs
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: marketplace-registries-kyverno-jobs
+subjects:
+- kind: ServiceAccount
+  name: {{ (($r.kyverno).serviceAccount).name | default "kyverno-background-controller" | quote }}
+  namespace: {{ (($r.kyverno).serviceAccount).namespace | default "kyverno" | quote }}
+---
+{{/* Kyverno's informers read the two kinds, which only the aggregated ClusterRole can grant (read verbs, nothing on Jobs). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: marketplace-registries-kyverno-background
+  labels:
+    rbac.kyverno.io/aggregate-to-background-controller: "true"
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries, registryprobes]
+  verbs: [get, list, watch]
+---
+{{/* The admission controller must read the kinds a MutatingPolicy matches, or the policy is not ready and does not stamp (proved on kind). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: marketplace-registries-kyverno-admission
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries, registryprobes]
+  verbs: [get, list, watch]
+---
+{{/* Kyverno's reports controller must read the kinds a policy matches, or the policy is "not ready for reporting" (proved on kind). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: marketplace-registries-kyverno-reports
+  labels:
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [marketplaceregistries, registryprobes]
+  verbs: [get, list, watch]
+---
+{{/* The cleanup controller deletes a probe after the time on its cleanup.kyverno.io/ttl label. */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: marketplace-registries-kyverno-cleanup
+  labels:
+    rbac.kyverno.io/aggregate-to-cleanup-controller: "true"
+rules:
+- apiGroups: [marketplace.krateo.io]
+  resources: [registryprobes]
+  verbs: [get, list, watch, delete]
+---
+{{/* Who added a registry, stamped from the admission request and never typed: the Settings list says "Added here by <name>". */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: marketplace-registry-created-by
+  annotations:
+    policies.kyverno.io/title: Stamp who added a Marketplace registry
+    policies.kyverno.io/description: >-
+      Sets the annotation marketplace.krateo.io/created-by on a new MarketplaceRegistry to the authenticated user of the request,
+      replacing any value the object carried. On an UPDATE it puts back the value the stored object had, and removes one that was typed
+      when the stored object had none, so an edit can neither take over, change nor erase who added the registry.
+spec:
+  {{/* failurePolicy Fail, on purpose, for both policies below: the webhook covers MarketplaceRegistry only. With Kyverno down the apiserver refuses to create or change a registry (it */}}
+  {{/* says so), instead of admitting one nobody stamped. Nothing else is affected: status writes (the fetcher) and every other kind do not match. */}}
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [marketplace.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [marketplaceregistries]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: request.operation == "CREATE"
+                ? {"marketplace.krateo.io/created-by": request.userInfo.username}
+                : (has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations
+                    ? {"marketplace.krateo.io/created-by": oldObject.metadata.annotations["marketplace.krateo.io/created-by"]}
+                    : {})
+            }
+          }
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          request.operation == "UPDATE"
+          && !(has(oldObject.metadata.annotations) && "marketplace.krateo.io/created-by" in oldObject.metadata.annotations)
+          && has(object.metadata.annotations) && "marketplace.krateo.io/created-by" in object.metadata.annotations
+            ? [JSONPatch{op: "remove", path: "/metadata/annotations/marketplace.krateo.io~1created-by"}]
+            : []
+---
+---
+{{- range $kind := list "registry" "probe" }}
+---
+{{- $isReg := eq $kind "registry" }}
+{{/* A Job per create or UPDATE of the spec: the Job's name carries the object's generation, which only a spec change moves (the */}}
+{{/* fetcher writes status, which does not), and the first 8 characters of its uid, so a registry deleted and added again within the */}}
+{{/* Job's hour is fetched at once. The Job is applied only if none of that name exists: an UPDATE that does not change the spec (an */}}
+{{/* annotation, or a new image after an upgrade) must not patch a Job whose pod template is immutable. synchronize is OFF: a */}}
+{{/* finished Job must not be put back. */}}
+apiVersion: policies.kyverno.io/v1
+kind: GeneratingPolicy
+metadata:
+  name: marketplace-{{ $kind }}-fetch
+  annotations:
+    policies.kyverno.io/title: {{ if $isReg }}Fetch a Marketplace registry when it is created or changed{{ else }}Test fetch of a Marketplace registry{{ end }}
+    policies.kyverno.io/description: >-
+      {{ if $isReg }}Creates a Job that runs the registry fetcher for one MarketplaceRegistry as soon as it is created or its spec changes,
+      so the Marketplace does not wait for the schedule.{{ else }}Creates a Job that fetches the index a RegistryProbe names and writes the result into the probe's status. Nothing is stored in the catalog.{{ end }}
+spec:
+  evaluation:
+    skipBackgroundRequests: false
+    generateExisting:
+      enabled: false
+    synchronize:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [marketplace.krateo.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [{{ if $isReg }}marketplaceregistries{{ else }}registryprobes{{ end }}]
+  matchConditions:
+    - name: in-release-namespace
+      expression: 'object.metadata.namespace == "{{ $ns }}"'
+  variables:
+    - name: jobname
+      expression: >-
+        "registry-{{ $kind }}-" + string(object.metadata.name) + "-" + string(object.metadata.generation) + "-" + string(object.metadata.uid).substring(0, 8)
+    - name: exists
+      expression: >-
+        dyn(resource.List("batch/v1", "jobs", "{{ $ns }}").items).exists(j, j.metadata.name == variables.jobname)
+    - name: job
+      expression: >-
+        variables.exists ? [] : [
+          {
+            "apiVersion": dyn("batch/v1"),
+            "kind": dyn("Job"),
+            "metadata": dyn({
+              "name": dyn(variables.jobname),
+              "namespace": dyn("{{ $ns }}"),
+              "labels": dyn({"app.kubernetes.io/name": dyn("marketplace-registry-fetch")})
+            }),
+            "spec": dyn({
+              "backoffLimit": dyn(1),
+              "activeDeadlineSeconds": dyn({{ $r.jobDeadlineSeconds | default 600 }}),
+              "ttlSecondsAfterFinished": dyn(3600),
+              "template": dyn({
+                "metadata": dyn({"labels": dyn({"app.kubernetes.io/name": dyn("marketplace-registry-fetch")})}),
+                "spec": dyn({
+                  "serviceAccountName": dyn("marketplace-registry-fetcher"),
+                  "restartPolicy": dyn("Never"),
+                  "securityContext": dyn({"runAsNonRoot": dyn(true), "runAsUser": dyn(65532), "seccompProfile": dyn({"type": dyn("RuntimeDefault")})}),
+                  "containers": dyn([{
+                    "name": dyn("fetch"),
+                    "image": dyn({{ $image | quote }}),
+                    "command": dyn(["/bin/sh", "/scripts/registry-fetch.sh"]),
+                    "env": dyn([
+                      {"name": dyn("MODE"), "value": dyn("{{ if $isReg }}one{{ else }}probe{{ end }}")},
+                      {"name": dyn("NAME"), "value": dyn(string(object.metadata.name))},
+                      {{- include "registries.envCel" $ | nindent 22 }}
+                    ]),
+                    "resources": dyn({{ $r.resources | default dict | toJson }}),
+                    "securityContext": dyn({"allowPrivilegeEscalation": dyn(false), "readOnlyRootFilesystem": dyn(true), "capabilities": dyn({"drop": dyn(["ALL"])})}),
+                    "volumeMounts": dyn([
+                      {"name": dyn("scripts"), "mountPath": dyn("/scripts"), "readOnly": dyn(true)},
+                      {"name": dyn("tmp"), "mountPath": dyn("/tmp")}
+                    ])
+                  }]),
+                  "volumes": dyn([
+                    {"name": dyn("scripts"), "configMap": dyn({"name": dyn("marketplace-registry-fetcher-script")})},
+                    {"name": dyn("tmp"), "emptyDir": dyn({"medium": dyn("Memory"), "sizeLimit": dyn({{ $r.tmpSizeLimit | default "256Mi" | quote }})})}
+                  ])
+                })
+              })
+            })
+          }
+        ]
+  generate:
+    - expression: generator.Apply("{{ $ns }}", variables.job)
+{{- end }}
+{{- end }}
+{{- end }}

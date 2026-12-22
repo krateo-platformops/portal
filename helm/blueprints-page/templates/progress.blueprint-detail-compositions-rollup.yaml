@@ -14,19 +14,13 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    percent: 0
+    {{/* One bar in parts, each state its own colour, with the legend under it left-aligned ("6 Ready · 1 Converging"). */}}
+    segments: []
     type: line
     size: small
     showInfo: false
-    strokeColor: green
-    label: Ready compositions
-    labelKey: app.blueprints.detail.rollup-label
   widgetDataTemplate:
-    - forPath: percent
-      expression: '${ .rollup.percent // 0 }'
-    - forPath: strokeColor
-      expression: '${ .rollup.color // "green" }'
-    - forPath: labelParams
-      expression: '${ .rollup.labelParams // {} }'
+    - forPath: segments
+      expression: '${ .rollup.segments // [] }'
   resourcesRefs:
     items: []

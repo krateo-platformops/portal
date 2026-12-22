@@ -1,0 +1,33 @@
+{{/* The drawer behind "Events and audit history": how often and how fast the composition reconciles, and who changed it (the audit trail). The events themselves are the
+     page's Recent events card. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-activity
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - cards
+    items:
+      - resourceRefId: card-composition-detail-reconcile
+      - resourceRefId: card-composition-detail-audit
+  resourcesRefs:
+    items:
+      - id: card-composition-detail-reconcile
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-reconcile
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-audit
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-audit
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET

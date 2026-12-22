@@ -121,6 +121,7 @@ def main():
     check('the form is keyed by ?from', 'from' in form['spec']['keyExtras'], True)
     check('Cancel navigates to cancelTo, falling back to the list', (jq(expr(form, 'buttonConfig.secondary.navigateTo'), {'cancelTo': '/compositions'}), jq(expr(form, 'buttonConfig.secondary.navigateTo'), {})), ('/compositions', '/blueprints'))
     check('Cancel is still a Cancel with a static fallback', form['spec']['widgetData']['buttonConfig']['secondary']['navigateTo'], '/blueprints')
+    check('Cancel goes back to where the person started (navigateBack), the ?from path being the fallback for a deep link', form['spec']['widgetData']['buttonConfig']['secondary']['navigateBack'], True)
     create = docs[('Button', 'blueprint-detail-create')]
     path = jq(expr(create, 'actions'), {'namespace': 'krateo-system', 'name': 'shop'})['navigate'][0]['path']
     check('the blueprint page Create names itself', path, '/blueprints/krateo-system/shop/new?from=%2Fblueprints%2Fkrateo-system%2Fshop')

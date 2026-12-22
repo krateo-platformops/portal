@@ -26,12 +26,13 @@ spec:
     - tables
     - listies
     - results
+    - markdowns
     - segmenteds
     items:
     - resourceRefId: clusters-table
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (.matched // 0) == 0 then [ { resourceRefId: "clusters-empty" } ] elif .view == "table" then [ { resourceRefId: "clusters-table" } ] else [ { resourceRefId: "clusters-cards" } ] end }'
+    expression: '${ (if (.matched // 0) == 0 then [ { resourceRefId: "clusters-empty" } ] elif .view == "table" then [ { resourceRefId: "clusters-table" } ] else [ { resourceRefId: "clusters-cards" } ] end) + (if (.hidden // 0) > 0 then [ { resourceRefId: "clusters-show-all" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: clusters-view
@@ -57,4 +58,10 @@ spec:
       name: clusters-empty
       namespace: {{ $.Values.namespace }}
       resource: results
+      verb: GET
+    - id: clusters-show-all
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-show-all
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
       verb: GET

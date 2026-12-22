@@ -3,9 +3,9 @@
      It used to hold two summary panels beside it, Resources ("2 of 3 healthy", "0 need attention",
      "0 converging") and Reconcile ("182 reconciles", "p95 811 ms"). Both repeated a fact the page
      already says: the resource ratio is the Status card's verdict, its bar and its problem list, and
-     the reconcile figures are the large statistics at the top of the Activity tab. Said four times
-     and twice, they pushed the tabs down (audit #73, #74). The verdict, the bar and the exceptions
-     are the Status card; the reconcile rate is on the Activity tab, once. */}}
+     the reconcile figures are the large statistics in the activity drawer. Said four times
+     and twice, they pushed everything below down (audit #73, #74). The verdict, the bar and the exceptions
+     are the Status card; the reconcile rate is in the activity drawer, once. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,17 +18,17 @@ spec:
   keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     allowedResources:
-      - cards
+      - flexes
     items:
-      - resourceRefId: card-composition-detail-status
+      - resourceRefId: composition-detail-status-slot
         size: 24
         xs: 24
         lg: 24
   resourcesRefs:
     items:
-      - id: card-composition-detail-status
+      - id: composition-detail-status-slot
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-composition-detail-status
+        name: composition-detail-status-slot
         namespace: {{ $.Values.namespace }}
-        resource: cards
+        resource: flexes
         verb: GET

@@ -26,7 +26,7 @@ WHAT IT GUARDS:
   - the page keeps one agent entry point, "Ask Agentiko →": the proposal is not a second one.
 
 HOW. As test-incident-reanalyze: the chart is rendered, incident-detail is resolved over fixtures
-shaped like krateo-057's Incidents by the model in test-platform-review.py — extended so a failed
+shaped like the demo cluster's Incidents by the model in test-platform-review.py — extended so a failed
 step's errorKey entry can be a Status object as well as a string — and the widgets are evaluated over
 its output. service-desk-page is rendered too, for the raise form the links open.
 
@@ -133,7 +133,7 @@ def resolve(chart, responses, extras=EX):
 
 
 def incident(state='Open', owner=None, evidence=None, annotations=None, missing=None, statement=True):
-    """Shaped like krateo-057's krateo-composition-reconcile-error-20261002-194519, plus the owner
+    """Shaped like the demo cluster's krateo-composition-reconcile-error-20261002-194519, plus the owner
     fields incident-provider 0.10.0 adds (docs/api.md, examples/incident)."""
     rc = {'category': 'config', 'confidence': '0.6'}
     if statement:
@@ -235,11 +235,11 @@ def base_chart():
 
 def check_owner_absent_is_todays_page(chart, base):
     f = []
-    # krateo-057 today: incident-provider 0.9.0 (no owner), and ZendeskRequest not served (a 404).
+    # The demo cluster today: incident-provider 0.9.0 (no owner), and ZendeskRequest not served (a 404).
     out, _, w = page(chart, incident(), Err(NO_CRD), 'absent')
     root = root_ids(w)
     expect(f, 'no owner, no desk: nothing new on the page', sorted(NEW_IDS & set(root)), [])
-    expect(f, 'no owner: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
+    expect(f, 'no owner: the why card holds the one tab\'s content, no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
     expect(f, 'no owner: no Summary row, no proposal', (owner_row(w), out['sections']['proposal']), (None, False))
     # With the kind served, the only addition is the requests card, right after "Why did it happen".
     out, _, w = page(chart, incident(), EMPTY, 'absent, desk')
@@ -266,9 +266,9 @@ def check_owner_krateo_and_customer(chart):
     for owner, line in (('krateo', 'Krateo: the fix belongs in a component Krateo ships'),
                         ('customer', 'Your organization: the fix belongs in your own configuration or services')):
         out, _, w = page(chart, incident(owner=owner, evidence=EVIDENCE), EMPTY, owner)
-        expect(f, f'{owner}: the Summary rows', [i['label'] for i in w['incident-summary-desc']['items']], ['Why', 'Fix', OWNER_LABEL])
+        expect(f, f'{owner}: the Summary rows', [i['label'] for i in w['incident-summary-desc']['items']], ['Fix', OWNER_LABEL])  # no Why: with no display name the title IS the root cause
         expect(f, f'{owner}: who fixes it', owner_row(w), line)
-        expect(f, f'{owner}: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
+        expect(f, f'{owner}: the why card holds the one tab\'s content, no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
         expect(f, f'{owner}: no category, confidence or evidence notes on the page',
                [x for x in ('0.6', 'The CRD generator is the only writer') if x in str(w)], [])
     # A value outside the enum (a newer writer, a typo) is not an owner.
@@ -277,7 +277,8 @@ def check_owner_krateo_and_customer(chart):
     # The owner shows even when the analysis left nothing else structured.
     out, _, w = page(chart, incident(owner='krateo', evidence=EVIDENCE, statement=False, missing=[]), EMPTY, 'no statement')
     expect(f, 'no statement: the Summary still renders for the owner', 'incident-summary-card' in root_ids(w), True)
-    expect(f, 'no statement, analysis done: Why says so', w['incident-summary-desc']['items'][0], {'label': 'Why', 'value': 'Not determined.'})
+    expect(f, 'no statement, analysis done: Why says so', w['incident-summary-desc']['items'][0],
+           {'label': 'Why', 'labelKey': 'app.incidents.summary.why', 'value': 'Not determined.', 'valueKey': 'app.incidents.summary.why-none'})
     return f
 
 
@@ -285,7 +286,7 @@ def check_owner_unknown(chart):
     f = []
     out, _, w = page(chart, incident(owner='unknown', missing=['gateway access logs for 11:14 to 11:20 UTC']), EMPTY, 'unknown')
     expect(f, 'unknown: Not determined', owner_row(w), 'Not determined')
-    expect(f, 'unknown: the why card holds only its tabs', ids(w['incident-why-card']['items']), ['incident-why-tabs'])
+    expect(f, 'unknown: the why card holds the one tab\'s content, no tab bar', ids(w['incident-why-card']['items']), ['incident-gaps'])
     expect(f, 'unknown: never a proposal', out['sections']['proposal'], False)
     expect(f, 'unknown: the manual raise stays', ('incident-tickets-card' in root_ids(w)), True)
     return f

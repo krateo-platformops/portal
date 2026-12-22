@@ -16,7 +16,7 @@ snowplow /call as the signed-in user, then marks the incident applied (spec.appl
   - only the ref the verb names is emitted, so a widget never carries a target it will not write;
   - the step's text names the verb, the object and, for a patch, each field it sets;
   - a composition (composition.krateo.io) and a Deployment both work, and so does the delete
-    krateo-057 carries today;
+    The demo cluster carries today;
   - a fix that is only a script offers Run apply beside "I applied it" when incidentapplies can be
     listed and no run of this incident is unfinished: one POST of an IncidentApply naming only the
     incident, to `<incident>-apply-<unix seconds>` in its namespace, that waits for its ApplyFinished
@@ -29,7 +29,7 @@ snowplow /call as the signed-in user, then marks the incident applied (spec.appl
     condition's message and "A new analysis has been requested automatically." under it; and while
     the re-analysis the provider requested for it runs, the header says so instead of "Re-analysis".
 
-HOW. helm/portal is rendered, incident-detail is resolved over fixtures shaped like krateo-057's
+HOW. helm/portal is rendered, incident-detail is resolved over fixtures shaped like the demo cluster's
 Incidents by test-platform-review's model of snowplow's resolver, and the remediation widgets are
 evaluated over its output. A resourcesRefsTemplate entry runs its iterator, then its template over
 each element, as snowplow's resourcesrefstemplate.Resolve does.
@@ -62,7 +62,7 @@ NS = tbi.NS
 expr, expect = tpr.expr, tpr.expect
 WIDGETS = (('Flex', 'incident-rem-step-1'), ('Markdown', 'incident-rem-step-md-1'),
            ('Button', 'incident-rem-apply'), ('Markdown', 'incident-rem-apply-stale'), ('Button', 'incident-rem-applied'),
-           ('Flex', 'incident-rem-script-actions'), ('Button', 'incident-rem-run-apply'),
+           ('Flex', 'incident-rem-script-actions'), ('Flex', 'incident-rem-apply-actions'), ('Button', 'incident-rem-copy-fix'), ('Button', 'incident-rem-run-apply'),
            ('Tabs', 'incident-detail-tabs'),
            ('Table', 'incident-apply-runs'), ('Markdown', 'incident-apply-runs-output'))
 
@@ -94,7 +94,7 @@ COMPOSITION = {'verb': 'patch', 'apiVersion': 'composition.krateo.io/v1-2-0', 'r
                'namespace': 'demo-system', 'name': 'demo-app', 'payload': {'spec': {'app': {'replicaCount': 2}}}}
 DEPLOYMENT = {'verb': 'patch', 'apiVersion': 'apps/v1', 'resource': 'deployments', 'namespace': 'demo-system',
               'name': 'web', 'payload': {'spec': {'template': {'spec': {'containers': [{'name': 'web', 'image': 'nginx:1.27'}]}}}}}
-# As krateo-057 carries it (krateo-platform-crashloop-20261004-214557).
+# As the demo cluster carries it (krateo-platform-crashloop-20261004-214557).
 POD_DELETE = {'verb': 'delete', 'apiVersion': 'v1', 'resource': 'pods', 'namespace': NS,
               'name': 'otel-collector-daemonset-opentelemetry-collector-agent-hmsp4'}
 
@@ -150,7 +150,7 @@ def items(w, flex='incident-rem-step-1'):
 def check_apply_patches_a_composition(chart):
     f = []
     out, w = resolve(chart, incident('comp-1', apply_action=COMPOSITION), 'composition')
-    expect(f, 'Apply, not "I applied it"', items(w), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'Apply, not "I applied it"', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     act = w['incident-rem-apply']['actions']['rest'][0]
     expect(f, 'ops', act['ops'], [{'resourceRefId': 'apply-target-patch', 'payload': COMPOSITION['payload']},
                                    {'resourceRefId': 'apply-mark-incident', 'payload': {'spec': {'applied': True}}}])
@@ -184,7 +184,7 @@ def check_apply_patches_a_composition(chart):
 def check_apply_patches_a_deployment(chart):
     f = []
     out, w = resolve(chart, incident('dep-1', apply_action=DEPLOYMENT), 'deployment')
-    expect(f, 'Apply', items(w), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'Apply', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     ops = w['incident-rem-apply']['actions']['rest'][0]['ops']
     expect(f, 'payload unchanged', ops[0]['payload'], DEPLOYMENT['payload'])
     r = [x for x in refs(chart, 'Button', 'incident-rem-apply', out) if x['id'] == 'apply-target-patch']
@@ -220,7 +220,7 @@ def check_script_only_keeps_i_applied_it(chart):
     f = []
     out, w = resolve(chart, incident('scr-1'), 'script-only')
     expect(f, 'script buttons', items(w), ['incident-rem-step-md-1', 'incident-rem-script-actions'])
-    expect(f, 'no incidentapplies CRD: "I applied it" only', items(w, 'incident-rem-script-actions'), ['incident-rem-applied'])
+    expect(f, 'no incidentapplies CRD: "I applied it" only', items(w, 'incident-rem-script-actions'), ['incident-rem-applied', 'incident-rem-copy-fix'])
     expect(f, 'no target ref', [x['id'] for x in refs(chart, 'Button', 'incident-rem-apply', out)], ['apply-mark-incident'])
     for bad, why in ((dict(COMPOSITION, verb='scale'), 'unknown verb'), (dict(COMPOSITION, name=''), 'no name'),
                      ({k: v for k, v in COMPOSITION.items() if k != 'payload'}, 'patch without a payload')):
@@ -241,7 +241,7 @@ def check_no_button_once_applied_or_closed(chart):
     # applyAction without an apply script still renders the fix section and offers Apply.
     out, w = resolve(chart, incident('na-1', apply_action=COMPOSITION, apply_script=False), 'no-script')
     expect(f, 'no script: fix section', out['sections']['fix'], True)
-    expect(f, 'no script: Apply', items(w), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'no script: Apply', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     return f
 
 
@@ -264,7 +264,7 @@ def check_run_apply_posts_an_incidentapply(chart):
     f = []
     out, w = resolve(chart, incident('scr-2'), 'run-apply', runs_list())
     expect(f, 'Run apply beside "I applied it"', items(w, 'incident-rem-script-actions'),
-           ['incident-rem-run-apply', 'incident-rem-applied'])
+           ['incident-rem-run-apply', 'incident-rem-applied', 'incident-rem-copy-fix'])
     acts = w['incident-rem-run-apply']['actions']['rest']
     expect(f, 'one rest action', len(acts), 1)
     act = acts[0]
@@ -291,20 +291,20 @@ def check_run_apply_posts_an_incidentapply(chart):
 
     # Another incident's unfinished run does not hide it; this incident's does, and the step says so.
     out, w = resolve(chart, incident('scr-2'), 'other run', runs_list(run('scr-9', 'scr-9-apply-1', 'Running')))
-    expect(f, "another incident's run", items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-applied'])
+    expect(f, "another incident's run", items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-applied', 'incident-rem-copy-fix'])
     for label, r in (('running', run('scr-2', 'scr-2-apply-1', 'Running')), ('not started', run('scr-2', 'scr-2-apply-1'))):
         out, w = resolve(chart, incident('scr-2'), label, runs_list(r))
-        expect(f, f'{label}: no Run apply', items(w, 'incident-rem-script-actions'), ['incident-rem-applied'])
+        expect(f, f'{label}: no Run apply', items(w, 'incident-rem-script-actions'), ['incident-rem-applied', 'incident-rem-copy-fix'])
         if 'Run apply in progress, as admin' not in w['incident-rem-step-md-1']['markdown']:
             f.append(f'{label}: the apply step does not say a run is in progress')
     out, w = resolve(chart, incident('scr-2'), 'finished', runs_list(run('scr-2', 'scr-2-apply-1', 'Failed', 1)))
-    expect(f, 'a finished run does not hide it', items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-applied'])
+    expect(f, 'a finished run does not hide it', items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-applied', 'incident-rem-copy-fix'])
     if 'Run apply failed · exit 1' not in w['incident-rem-step-md-1']['markdown']:
         f.append('the apply step does not name the failed run')
     out, w = resolve(chart, incident('scr-2'), '403', 'ERROR:incidentapplies is forbidden')
-    expect(f, 'a 403 hides it', items(w, 'incident-rem-script-actions'), ['incident-rem-applied'])
+    expect(f, 'a 403 hides it', items(w, 'incident-rem-script-actions'), ['incident-rem-applied', 'incident-rem-copy-fix'])
     out, w = resolve(chart, incident('scr-2', apply_action=COMPOSITION), 'applyAction', runs_list())
-    expect(f, 'an applyAction offers Apply, not Run apply', items(w), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'an applyAction offers Apply, not Run apply', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     return f
 
 
@@ -366,7 +366,7 @@ def check_apply_step_shows_its_last_result(chart):
     out, w = resolve(chart, inc, 'hand-run apply')
     expect(f, 'hand-run apply', w['incident-rem-step-md-1']['markdown'].split('**Last run:** ')[1].split('\n')[0],
            'applied by hand · at 2026-10-05 09:00 UTC')
-    expect(f, 'meta items', out['metaItems'], [{'label': 'Started', 'value': '2026-10-05 07:00 UTC'}])
+    expect(f, 'meta items: Started is a chip in the line under the title, not a row', out['metaItems'], [])
     tabs = [t['resourceRefId'] for t in w['incident-detail-tabs']['items']]
     if 'incident-checks' in tabs:
         f.append(f'the Check history tab is still offered: {tabs}')
@@ -384,15 +384,15 @@ def stale(inc, status='True', reason='VersionNotServed', message=STALE_MESSAGE):
 def check_stale_apply_is_disabled_with_its_reason(chart):
     f = []
     out, w = resolve(chart, incident('fresh-1', apply_action=COMPOSITION), 'fresh')
-    expect(f, 'fresh: Apply alone', items(w), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'fresh: Apply alone', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     expect(f, 'fresh: enabled', w['incident-rem-apply'].get('disabled'), False)
     out, w = resolve(chart, stale(incident('cleared-1', apply_action=COMPOSITION), status='False', reason='Served',
                                   message=''), 'cleared')
     expect(f, 'cleared (False): enabled', w['incident-rem-apply'].get('disabled'), False)
-    expect(f, 'cleared (False): no reason', items(w), ['incident-rem-step-md-1', 'incident-rem-apply'])
+    expect(f, 'cleared (False): no reason', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     out, w = resolve(chart, stale(incident('stale-1', apply_action=COMPOSITION)), 'stale')
     expect(f, 'stale: Apply stays, the reason under it', items(w),
-           ['incident-rem-step-md-1', 'incident-rem-apply', 'incident-rem-apply-stale'])
+           ['incident-rem-step-md-1', 'incident-rem-apply-actions', 'incident-rem-apply-stale'])
     expect(f, 'stale: disabled', w['incident-rem-apply'].get('disabled'), True)
     expect(f, 'stale: the message, then the automatic re-analysis', w['incident-rem-apply-stale']['markdown'],
            STALE_MESSAGE + '. A new analysis has been requested automatically.')
@@ -417,7 +417,7 @@ def check_reanalysing_a_stale_fix_says_so(chart):
         return inc
     out, w = resolve(chart, reanalysing('ra-stale', 'ApplyActionStale'), 'provider re-analysis')
     expect(f, 'provider re-analysis', out['metaItems'][-1],
-           {'label': 'Re-analysing', 'value': 'previous fix targeted an unserved version'})
+           {'label': 'Re-analysing', 'labelKey': 'app.incidents.meta.reanalysing', 'value': 'The previous fix targeted a version the cluster does not serve', 'valueKey': 'app.incidents.meta.reanalysis-stale'})
     expect(f, 'Analyzing: no Apply', items(w), ['incident-rem-step-md-1'])
     for cause in ('Person', None):
         out, w = resolve(chart, reanalysing(f'ra-{cause}', cause), f'cause {cause}')
@@ -425,8 +425,78 @@ def check_reanalysing_a_stale_fix_says_so(chart):
     return f
 
 
+def check_step_text_is_one_catalog_message_with_params(chart):
+    """A step's markdown is the catalog message app.incidents.fix-step.body filled with params, so the viewer's language writes the
+    words; the times are tokens the browser writes (never UTC text); a script and what it printed pass as params."""
+    f = []
+    inc = incident('key-1', state='Verifying', apply_action=COMPOSITION)
+    inc['status']['lastChecks']['apply'] = {'since': '2026-10-05T09:00:00Z', 'exit': 0}
+    out, w = resolve(chart, inc, 'step keys', runs_list(run('key-1', 'key-1-apply-1', 'Failed', 1, '2026-10-05T08:30:00Z')))
+    steps = out['fixSteps']
+    expect(f, 'every step names the one message', {st['mdKey'] for st in steps}, {'app.incidents.fix-step.body'})
+    expect(f, 'each step names its title and eyebrow by key',
+           [(st['titleKey'], st['eyebrowKey'], st['eyebrowParams']) for st in out['fixStepsForWidget']],
+           [('app.incidents.fix-step.title-precondition', 'app.incidents.fix-step.eyebrow-step', {'n': 1}),
+            ('app.incidents.fix-step.title-apply', 'app.incidents.fix-step.eyebrow-step', {'n': 2}),
+            ('app.incidents.fix-step.title-verify', 'app.incidents.fix-step.eyebrow-step', {'n': 3})])
+    pre, app, ver = (st['mdParams'] for st in steps)
+    expect(f, 'precondition: a result, its time a token',
+           (pre['last'], pre['outcome'], pre['join'], pre['when'], pre['lead']), ('result', 'holds', 'since', '{moment:2026-10-05T08:32:08Z}', 'none'))
+    expect(f, 'apply: the sentence is params, the last run is the apply result at a token time',
+           (app['lead'], app['word'], app['obj'], app['scope'], app['nsName'], app['hasSets'], app['sets'], app['last'], app['outcome'], app['join'], app['when'], app['hasScript']),
+           ('write', 'update', '`githubscaffoldingwithcompositionpages/demo-app`', 'namespaced', '`demo-system`', 'yes', '`spec.app.replicaCount` = `2`',
+            'result', 'applied', 'at', '{moment:2026-10-05T09:00:00Z}', 'yes'))
+    expect(f, 'verify: never run', (ver['last'], ver['step']), ('never', 'verify'))
+    expect(f, 'no param carries a UTC text time', [k for st in steps for k, v in st['mdParams'].items() if isinstance(v, str) and ' UTC' in v], [])
+    inc4 = incident('key-4', apply_action={'verb': 'patch', 'apiVersion': 'apps/v1', 'resource': 'deployments', 'namespace': 'demo-system', 'name': 'web',
+                                            'payload': {'spec': {'paused': None, 'replicas': 2}}})
+    out4, _ = resolve(chart, inc4, 'removal')
+    p4 = out4['fixSteps'][1]['mdParams']
+    expect(f, 'a removed field is its own param, not a value', (p4['hasSets'], p4['sets'], p4['hasRemoved'], p4['removed']),
+           ('yes', '`spec.replicas` = `2`', 'yes', '`spec.paused`'))
+    # A refused run names its phase and exit, not an English sentence.
+    inc2 = incident('key-2', apply_action=COMPOSITION)
+    out2, _ = resolve(chart, inc2, 'missed run', runs_list(run('key-2', 'key-2-apply-1', 'Rejected', None, '2026-10-05T09:30:00Z')))
+    p2 = out2['fixSteps'][1]['mdParams']
+    expect(f, 'a run missed', (p2['last'], p2['phase'], p2['hasExit'], p2['when']), ('missed', 'rejected', 'no', '{moment:2026-10-05T09:30:00Z}'))
+    # A cluster-scoped write and a delete have no namespace and no set fields.
+    inc3 = incident('key-3', apply_action={'verb': 'delete', 'apiVersion': 'v1', 'resource': 'namespaces', 'name': 'old'})
+    out3, _ = resolve(chart, inc3, 'cluster delete')
+    p3 = out3['fixSteps'][1]['mdParams']
+    expect(f, 'cluster-scoped delete', (p3['word'], p3['scope'], p3['hasSets']), ('delete', 'cluster', 'no'))
+    return f
+
+
+def check_copy_fix_is_secondary_and_carries_the_fix(chart):
+    """INC-3: Copy fix sits beside Apply (and beside Run apply / "I applied it"), a default button that copies the
+    apply script, or the one proposed write as JSON, and only while the fix is still to be applied."""
+    import json
+    f = []
+    out, w = resolve(chart, incident('copy-1', apply_action=DEPLOYMENT), 'copy apply')
+    expect(f, 'with Apply: Apply, then Copy fix', items(w, 'incident-rem-apply-actions'), ['incident-rem-apply', 'incident-rem-copy-fix'])
+    btn = w['incident-rem-copy-fix']
+    expect(f, 'a default button, so Apply stays the step\'s one primary', (btn['type'], btn['label'], btn['labelKey']),
+           ('default', 'Copy fix', 'app.incidents.remediation.copy-fix'))
+    expect(f, 'it is a copy action', btn['actions']['copy'][0]['type'], 'copy')
+    expect(f, 'with a script too, the script is what is copied', out['copyFixText'].startswith('#!'), True)
+    out, w = resolve(chart, incident('copy-1b', apply_action=DEPLOYMENT, apply_script=False), 'copy write')
+    expect(f, 'with only the write, it copies that write as JSON', sorted(json.loads(w['incident-rem-copy-fix']['actions']['copy'][0]['text'])),
+           ['apiVersion', 'name', 'namespace', 'payload', 'resource', 'verb'])
+    expect(f, 'a proposed write above Apply: no "No apply script." line', 'No apply script' in json.dumps(out), False)
+    out_ns, _ = resolve(chart, incident('copy-1c', apply_script=False), 'no write, no script')
+    expect(f, 'with neither a write nor a script the step says there is no script', 'No apply script' in json.dumps(out_ns), True)
+    out, w = resolve(chart, incident('copy-2'), 'copy script')
+    expect(f, 'script only: it copies the script', w['incident-rem-copy-fix']['actions']['copy'][0]['text'], out['copyFixText'])
+    expect(f, 'and that is the apply script', out['copyFixText'].startswith('#!'), True)
+    out, w = resolve(chart, incident('copy-3', state='Resolved'), 'copy resolved')
+    expect(f, 'resolved: nothing left to copy', (out['canCopyFix'], 'incident-rem-copy-fix' in items(w, 'incident-rem-script-actions')), (False, False))
+    return f
+
+
 CHECKS = [
     check_apply_patches_a_composition,
+    check_copy_fix_is_secondary_and_carries_the_fix,
+    check_step_text_is_one_catalog_message_with_params,
     check_apply_patches_a_deployment,
     check_apply_deletes_without_a_body,
     check_script_only_keeps_i_applied_it,

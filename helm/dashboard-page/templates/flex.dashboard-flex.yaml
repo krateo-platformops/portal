@@ -4,12 +4,12 @@
        - the trial banner and the "Get started" guide (never to a platform admin). While the caller owns NO composition the
          whole page below the root is the first visit instead (flex.dashboard-first-visit.yaml), not the inbox with its zeros;
        - Pinned, when the person pinned something;
-       - the toolbar: the Source filter and the active-filter chips (dashboard-controls);
-       - the stat cards, one per source in view (dashboard-strip);
-       - Tenants, to a platform admin only (dashboard-tenants: the table is wide, so full width, not in the side column);
-       - the main row (row.dashboard-main.yaml): "Open issues" on the left two thirds, with the state chips and
+       - the stat cards, one per source in view (dashboard-strip): a card FILTERS Open issues to its source in place;
+       - the active-filter chip a card leaves (dashboard-controls), when a filter is applied;
+       - the main row (row.dashboard-main.yaml): "Open issues", the list first, on the left two thirds, with the state chips and
          Summary | Full list as on every overview page; on the right third, the items by source, the
          health of compositions, capacity in use and the recent changes;
+       - Tenants, to a platform admin only (dashboard-tenants: the table is wide, so full width, below the issues);
        - the calm line, and how many sections the person hid.
 
      WHAT A PERSON CHOOSES is which sections show (Customize; _layout.tpl lists them), never where: a section
@@ -71,22 +71,25 @@ spec:
     - resourceRefId: dashboard-page-header
     - resourceRefId: dashboard-trial
     - resourceRefId: dashboard-guide
-    - resourceRefId: dashboard-controls
+    - resourceRefId: dashboard-first-composition
     - resourceRefId: dashboard-strip
-    - resourceRefId: dashboard-tenants
+    - resourceRefId: dashboard-controls
     - resourceRefId: dashboard-main
+    - resourceRefId: dashboard-tenants
     - resourceRefId: dashboard-footer
     {{/* The person's default Namespace, put in the address on the first landing of the session when it
          carries none (the Namespace switcher then shows it, and clearing it stays cleared). */}}
     queryDefaults: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" } ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + [ { resourceRefId: "dashboard-controls" } ] + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden-note" } ] else [] end) end }'
+    expression: '${ ({{ include "dashboard.visible" . }}) as $v | if (.firstVisit // false) then [ { resourceRefId: "dashboard-first-visit" } ] elif ((.isAdmin // false) | not) and ((.owned // 0) > 0) then [ { resourceRefId: "dashboard-returning" } ] else [ { resourceRefId: "dashboard-page-header" }, { resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-since" }{{ if include "announcements.on" . }}, { resourceRefId: "dashboard-announcements" }{{ end }} ] + (if $v.guide then [ { resourceRefId: "dashboard-guide" }, { resourceRefId: "dashboard-first-composition" } ] else [] end) + (if (.available // false) and ((.pinned // []) | length) > 0 then [ { resourceRefId: "dashboard-pinned" } ] else [] end) + (if $v.stats then [ { resourceRefId: "dashboard-strip" } ] else [] end) + [ { resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants then [ { resourceRefId: "dashboard-tenants" } ] else [] end) + [ { resourceRefId: "dashboard-footer" } ] + (if (.available // false) and (.hidden // 0) > 0 then [ { resourceRefId: "dashboard-hidden" } ] else [] end) end }'
   - forPath: queryDefaults
     expression: '${ [ { name: "projects", value: (.scope.projects // "") } ] }'
   resourcesRefs:
     items:
-{{- range $id := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-guide:flexes" "dashboard-first-visit:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden-note:paragraphs" }}
+{{- $ids := list "dashboard-page-header:pageheaders" "dashboard-trial:listies" "dashboard-since:flexes" "dashboard-guide:flexes" "dashboard-first-composition:flexes" "dashboard-first-visit:flexes" "dashboard-returning:flexes" "dashboard-pinned:cards" "dashboard-controls:flexes" "dashboard-strip:listies" "dashboard-tenants:flexes" "dashboard-main:rows" "dashboard-footer:flexes" "dashboard-hidden:flexes" }}
+{{- if include "announcements.on" . }}{{- $ids = append $ids "dashboard-announcements:flexes" }}{{- end }}
+{{- range $id := $ids }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

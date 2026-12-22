@@ -11,12 +11,10 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    - markdowns
     vertical: true
     gap: middle
     items:
     - resourceRefId: settings-users-card
-    - resourceRefId: settings-audit-trail-link
   resourcesRefs:
     items:
     - id: settings-users-card
@@ -24,10 +22,4 @@ spec:
       name: settings-users-card
       namespace: {{ $.Values.namespace }}
       resource: cards
-      verb: GET
-    - id: settings-audit-trail-link
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: settings-audit-trail-link
-      namespace: {{ $.Values.namespace }}
-      resource: markdowns
       verb: GET

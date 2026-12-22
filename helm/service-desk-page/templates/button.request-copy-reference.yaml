@@ -1,0 +1,33 @@
+{{/* Copy reference: the portal reference of this request (spec.krateo_reference, else its name) on the clipboard,
+     so it can be quoted to an administrator or in Zendesk. The copy action is frontend FE-D5 (actions.copy). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-copy-reference
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy reference
+    labelKey: app.service-desk.request.copy-reference
+    icon: fa-copy
+    type: default
+    size: middle
+    clickActionId: copy-reference
+    actions:
+      copy:
+        - id: copy-reference
+          type: copy
+          text: ""
+          successMessage: Reference copied
+          successMessageKey: app.service-desk.request.reference-copied
+  widgetDataTemplate:
+    - forPath: actions.copy[0].text
+      expression: '${ .reference // "" }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,46 @@
+{{/* The pod resource usage on the Telemetry tab: the trend and the top pods when the usage was read, else
+     one card with one line (card.obs-resource-none). */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-tel-usage
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-resource-usage
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    alignment: stretch
+    items:
+    - resourceRefId: obs-resource-none-card
+      size: 24
+      xs: 24
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if ((.pods // 0) > 0) or ((.rows // []) | length) > 0 then [ { resourceRefId: "obs-resource-trend-card", size: 12, xs: 24, lg: 12 }, { resourceRefId: "obs-resource-card", size: 12, xs: 24, lg: 12 } ] else [ { resourceRefId: "obs-resource-none-card", size: 24, xs: 24 } ] end }'
+  resourcesRefs:
+    items:
+    - id: obs-resource-none-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-resource-none-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-resource-trend-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-resource-trend-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-resource-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-resource-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

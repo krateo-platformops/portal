@@ -9,8 +9,9 @@
 {{/* byte-identical to before (exception-only). Every widget reads the shared blueprint-detail */}}
 {{/* RA (installed CompositionDefinition + helm index versions, resolved from ?extras); the */}}
 {{/* impact card reads the upgrade-impact RA (helm-render-service /diff). */}}
-{{/* Between the header and the grid, ONLY while the definition cannot be served (Ready False with a */}}
-{{/* failed reason, blueprint-detail's definitionAlert): the red Alert for that reason (portal#542). */}}
+{{/* Between the header and the Status card, ONLY while the definition cannot be served (Ready False with a */}}
+{{/* failed reason, blueprint-detail's definitionAlert): the red Alert for that reason (portal#542). The Status */}}
+{{/* card (its four facts) and the Conditions card stay: what a failing blueprint most needs to see. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -34,11 +35,18 @@ spec:
     gap: middle
     allowedResources:
       - pageheaders
+{{- if include "announcements.on" . }}
+      - flexes
+{{- end }}
       - alerts
+      - paragraphs
       - rows
       - cards
     items:
       - resourceRefId: blueprint-detail-page-header
+{{- if include "announcements.on" . }}
+      - resourceRefId: blueprint-detail-announcements
+{{- end }}
       - resourceRefId: card-blueprint-detail-verdict
       - resourceRefId: blueprint-detail-grid
   {{/* Between them, only when core-provider reports status.schemaDefaults (portal#576), the neutral notice */}}
@@ -50,11 +58,13 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "blueprint-detail-page-header" } ]
+        {{ if include "announcements.on" . }}+ [ { resourceRefId: "blueprint-detail-announcements" } ]{{ end }}
         + (if (.definitionAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-definition-failed" } ] else [] end)
         + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
         + (if (.chartImagesAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-chart-images" } ] else [] end)
         + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
-        + [ { resourceRefId: "card-blueprint-detail-verdict" }, { resourceRefId: "blueprint-detail-grid" } ]
+        + [ { resourceRefId: "card-blueprint-detail-verdict" } ]
+        + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) }
   resourcesRefs:
     items:
@@ -64,6 +74,14 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
+{{- if include "announcements.on" . }}
+      - id: blueprint-detail-announcements
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-announcements
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+{{- end }}
       - id: alert-blueprint-detail-definition-failed
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-blueprint-detail-definition-failed

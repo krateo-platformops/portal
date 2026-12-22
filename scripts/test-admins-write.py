@@ -78,6 +78,11 @@ def check(docs, derived, nsderived):
     if nr != aw.rules(nsderived.get('krateo-system', {})):
         f.append('Role rules differ from the derived rules (stale or hand-edited): run '
                  'scripts/derive-admin-writes.py --write')
+    for v in ('create', 'patch', 'delete'):
+        if not aw.allows(cr, 'marketplace.krateo.io', 'marketplaceregistries', v):
+            f.append(f'the registries page needs {v} on marketplaceregistries')
+    if any(r['resources'] == ['marketplaceregistries'] and r.get('resourceNames') for r in cr):
+        f.append('marketplaceregistries rule must not be limited by resourceNames (a new registry has no name yet)')
     if not aw.allows(cr, 'authorization.k8s.io', 'subjectaccessreviews', 'create'):
         f.append('the access preview needs create on subjectaccessreviews')
     if not any('secrets' in r['resources'] for r in cr):
@@ -119,7 +124,8 @@ def check_exemptions(writes):
     for kind, table, item, plural in (('Button', 'access-request-review-approve', 'decide-access-request', 'accessrequests'),
                                       ('Button', 'access-request-review-new-trial', 'decide-access-request', 'accessrequests'),
                                       ('Button', 'access-request-review-standard', 'decide-access-request', 'accessrequests'),
-                                      ('Button', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
+                                      ('Form', 'access-request-review-reject', 'decide-access-request', 'accessrequests'),
+                                      ('Table', 'access-requests-decided', 'reopen-access-request', 'accessrequests'),
                                       ('Table', 'agent-clients-waiting', 'decide-agent-client-request', 'agentclientrequests')):
         label = f'{table}: '
         if ('identity.krateo.io', plural) in writes:

@@ -15,7 +15,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     itemTemplate:
-      iconVariant: dot
+      iconVariant: inline
+      icon: '{icon}'
       primaryText: '{type}'
       secondaryText: '{status}'
       secondaryTextAsTag: true
