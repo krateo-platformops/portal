@@ -24,9 +24,6 @@ spec:
     type: default
     size: middle
     clickActionId: open-give-access
-    disabled: false
-    disabledReason: Giving access needs the right to create role bindings. Ask a platform administrator.
-    disabledReasonKey: app.groups.group-access.disabled-no-right
     actions:
       openDrawer:
         - id: open-give-access
@@ -35,9 +32,6 @@ spec:
           title: Give access to this group
           titleKey: app.groups.group-access.drawer-title
           size: large
-  widgetDataTemplate:
-    - forPath: disabled
-      expression: '${ .giveAccessOff // false }'
   resourcesRefs:
     items:
       - id: give-access-form

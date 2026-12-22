@@ -57,19 +57,29 @@ spec:
             - status: "403"
               when: '${ (.response.message // "") | test("\"rolebindings\"") }'
               key: app.groups.group-access.denied-rolebindings
+              params:
+                namespace: '${ .json.namespace // "" }'
               fallback: You may not create role bindings in that namespace. The role was created but is not bound to the group yet.
             - status: "403"
               when: '${ (.response.message // "") | test("\"roles\"") }'
               key: app.groups.group-access.denied-roles
+              params:
+                namespace: '${ .json.namespace // "" }'
               fallback: You may not create roles in that namespace. Nothing was changed.
             - status: "403"
               key: app.groups.group-access.denied
+              params:
+                namespace: '${ .json.namespace // "" }'
               fallback: You are not allowed to give access in that namespace. Nothing was changed.
             - status: "404"
               key: app.groups.group-access.no-namespace
+              params:
+                namespace: '${ .json.namespace // "" }'
               fallback: That namespace does not exist. Nothing was changed.
             - status: "409"
               key: app.groups.group-access.exists
+              params:
+                namespace: '${ .json.namespace // "" }'
               fallback: This group already has access given this way in that namespace. Remove it first to give a different one.
           loading:
             display: true

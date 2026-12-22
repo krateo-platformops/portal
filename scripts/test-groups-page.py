@@ -281,7 +281,7 @@ def check_detail_reads_and_shape(chart):
         {'username': 'bo', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True},
         {'username': 'cy', 'displayName': 'Cy', 'atNextSignIn': 'stays', 'removable': False}], 'next': 'n', 'total': 14},
         all=listing(GROUPS))
-    expect(f, 'three reads, the group first', [d[0] for d in dialled], ['group', 'people', 'all', 'mayBind'])
+    expect(f, 'three reads, the group first', [d[0] for d in dialled], ['group', 'people', 'all'])
     expect(f, 'the group path is its id', dialled[0][1], '/identity/v1/groups/g-orders')
     expect(f, 'the people path', dialled[1][1], '/identity/v1/groups/g-orders/people?limit=100')
     expect(f, 'the name is the real name', out['group']['name'], '/projects/orders-team')
@@ -385,7 +385,7 @@ def check_detail_malformed_id_dials_nothing(chart):
         out, dialled = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': bad})
         expect(f, f'id {bad!r:.20} dials nothing', dialled, [])
     _, ok = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': 'a1B2_c3.d~4-e'})
-    expect(f, 'control: a well-formed id dials the three reads and the authorizer', len(ok), 4)
+    expect(f, 'control: a well-formed id dials the three reads', len(ok), 3)
     _, none = resolve(chart, 'groups-detail', {}, {})
     expect(f, 'no id at all dials nothing', none, [])
     return f
@@ -721,21 +721,13 @@ def check_give_access_per_row(chart):
     ra = w['rowActions'][0]
     expect(f, 'it is a row action that opens the give-access form for that row', (ra['actionId'], ra['visibleWhenKey'], w['actions']['openDrawer'][0]['resourceRefId'], w['actions']['openDrawer'][0]['extras']), ('give-access', 'noBinding', 'give-access-form', {'id': 'id'}))
     expect(f, 'the form it opens is the one the group page opens', [i['name'] for i in tbi.resolved_widget(chart, 'Table', 'groups-table', out, {}, 'groups-table-ga2')['spec']['resourcesRefs']['items']], ['group-give-access'])
-    expect(f, 'with no answer from the authorizer it is on', {c['giveOff'] for c in cells}, {'false'})
-    def mb(allowed, evaluated=True):
-        return {'apiVersion': 'authorization.k8s.io/v1', 'kind': 'SelfSubjectAccessReview', 'status': ({'allowed': allowed} if evaluated else {})} if evaluated is not None else None
-    for label, ans, off in [('allowed', mb(True), 'false'), ('explicit no', mb(False), 'true'), ('not evaluated', mb(False, True) and {'status': {}}, 'false')]:
-        o, _ = resolve(chart, 'groups-list', {'groups': listing(items=[g0]), 'mayBind': ans}, {})
-        wr = wd(chart, 'Table', 'groups-table', o, {}, 'groups-table-ga-' + label.replace(' ', '-'))
-        expect(f, f'authorizer says {label}: Give access off={off}', {[c for c in r if c['valueKey'] == 'giveOff'][0]['stringValue'] for r in wr['dataSource']}, {off})
-    o, _ = resolve(chart, 'groups-list', {'groups': listing(items=[g0], change=False), 'mayBind': mb(True)}, {})
-    wr = wd(chart, 'Table', 'groups-table', o, {}, 'groups-table-ga-readonly-but-may-bind')
-    expect(f, 'it does not depend on the groups service\'s can.change: a read-only list with the right to bind is on', {[c for c in r if c['valueKey'] == 'giveOff'][0]['stringValue'] for r in wr['dataSource']}, {'false'})
-    expect(f, 'off, it says what it needs (giving access is not changing the group)', (wr['rowActions'][0]['disabledWhenKey'], wr['rowActions'][0]['disabledReasonKey'], 'Giving access needs' in wr['rowActions'][0]['disabledReason']), ('giveOff', 'app.groups.group-access.disabled-no-right', True))
-    d, _ = resolve(chart, 'groups-detail', {'group': full_group(), 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600), 'mayBind': mb(False)}, {'id': 'g-orders'})
-    expect(f, 'the group page button follows the same answer', wd(chart, 'Button', 'group-give-access', d, ID, 'group-give-access-no')['disabled'], True)
-    d2, _ = resolve(chart, 'groups-detail', {'group': full_group(change=False), 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600), 'mayBind': mb(True)}, {'id': 'g-orders'})
-    expect(f, 'and does not follow can.change', wd(chart, 'Button', 'group-give-access', d2, ID, 'group-give-access-yes')['disabled'], False)
+    expect(f, 'the row action is on for every row it is drawn on (a no for all namespaces is not a no for the one chosen): no probe, no disabled key', ([c['noBinding'] for c in cells], 'disabledWhenKey' in ra), (['true', 'false'], False))
+    expect(f, 'no authorizer review in the reads (a POSTed review would make the whole read uncacheable)', [st['name'] for n in ('groups-list', 'groups-detail') for st in chart.get('RESTAction', n)['spec']['api'] if st.get('verb') == 'POST'], [])
+    d, _ = detail(chart, group=full_group(change=False))
+    expect(f, 'the group page button stays on, whatever can.change says', wd(chart, 'Button', 'group-give-access', d, ID, 'group-give-access-ro').get('disabled', False), False)
+    form = chart.get('Form', 'group-give-access')['spec']['widgetData']['actions']['rest'][0]['errorMessageCases']
+    denied = [c for c in form if c['key'].startswith('app.groups.group-access.denied') or c['key'].endswith('no-namespace') or c['key'].endswith('exists')]
+    expect(f, 'the refusal sentences are given the namespace, so a 403 names the missing right and the namespace', all(c.get('params', {}).get('namespace') for c in denied) and len(denied) == 5, True)
     return f
 
 
@@ -782,10 +774,6 @@ def check_reads_are_as_the_caller_and_only_the_service(chart):
     f = []
     for name in ('groups-list', 'groups-detail'):
         for step in chart.get('RESTAction', name)['spec']['api']:
-            if step['name'] == 'mayBind':
-                expect(f, f'{name}/mayBind asks the authorizer as the caller, not the service', (step['verb'], step['path'], 'endpointRef' in step, 'exportJwt' in step, step.get('continueOnError')), ('POST', '/apis/authorization.k8s.io/v1/selfsubjectaccessreviews', False, False, True))
-                expect(f, f'{name}/mayBind asks to create role bindings', ('"rolebindings"' in step['payload'], '"create"' in step['payload']), (True, True))
-                continue
             expect(f, f'{name}/{step["name"]} forwards the token', step.get('exportJwt'), True)
             expect(f, f'{name}/{step["name"]} names the service endpoint', step.get('endpointRef'), {'name': 'groups-service', 'namespace': 'krateo-groups'})
             expect(f, f'{name}/{step["name"]} is under the service prefix', step['path'].lstrip('${ "').startswith('/identity/v1/groups'), True)
