@@ -207,6 +207,8 @@ spec:
         - id: remove-invitation
           type: rest
           resourceRefId: delete-invitation
+          headers:
+            - 'Accept: application/json'
           payloadToOverride:
             - { name: metadata.name,      value: '${ .json.user }' }
             - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }
@@ -228,6 +230,8 @@ spec:
         - id: withdraw-invitation
           type: rest
           resourceRefId: delete-invitation
+          headers:
+            - 'Accept: application/json'
           payloadToOverride:
             - { name: metadata.name,      value: '${ .json.user }' }
             - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }
@@ -249,6 +253,8 @@ spec:
         - id: withdraw-invitation-noaccount
           type: rest
           resourceRefId: delete-invitation
+          headers:
+            - 'Accept: application/json'
           payloadToOverride:
             - { name: metadata.name,      value: '${ .json.user }' }
             - { name: metadata.namespace, value: {{ $.Values.users.invitationNamespace | quote }} }

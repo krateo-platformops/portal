@@ -243,12 +243,11 @@ spec:
     type: error
     showIcon: true
     title: ""
-    allowedResources:
-      - buttons
     actions: []
   widgetDataTemplate:
+    {{/* An alert with no title and no description draws nothing; the type is still one of the four the CRD admits. */}}
     - forPath: type
-      expression: '${ .alertType }'
+      expression: '${ if (.alertType // "") == "" then "info" else .alertType end }'
     - forPath: title
       expression: >
         ${ { "app.settings.invite.reason-usernametaken": "That username is taken", "app.settings.invite.reason-invalidusername": "That username can’t be used", "app.settings.invite.reason-emailalreadyused": "That email address is already used", "app.settings.invite.reason-groupnotfound": "A group was not found", "app.settings.invite.reason-groupnotallowed": "A group is not allowed", "app.settings.invite.reason-mailfailed": "The email could not be sent", "app.settings.invite.reason-namecheckunavailable": "The username could not be checked", "app.settings.invite.reason-notattributed": "The invitation was not sent", "app.settings.invite.reason-identityproviderunavailable": "The sign-in system isn’t responding", "app.settings.invite.reason-namereservationrefused": "This invitation is waiting for a platform setting", "app.settings.invite.reason-withdrawing": "Withdrawing the invitation", "app.settings.invite.reason-unknown": "The invitation needs attention" } as $t | ($t[.alertKey] // "") }
@@ -332,7 +331,9 @@ spec:
             apiVersion: identity.krateo.io/v1alpha1
             kind: AccountInvitation
           payloadToOverride:
+            - { name: metadata.name, value: '' }
             - { name: metadata.namespace, value: '{{ $.Values.users.invitationNamespace }}' }
+            - { name: metadata.annotations, value: '${ { "access.krateo.io/resend": (now | floor | tostring) } }' }
           successMessage: The email was sent again.
           successMessageKey: app.settings.invite.resend-success
           errorMessage: The email could not be sent again. Wait a minute and try again.
@@ -347,10 +348,8 @@ spec:
       expression: '${ if (.resendDenied // false) then "You need permission to edit invitations to do this. Ask an admin for access." else "" end }'
     - forPath: disabledReasonKey
       expression: '${ if (.resendDenied // false) then "app.settings.invite.cannot-resend" else "" end }'
-    - forPath: actions.rest[0].payloadToOverride
-      expression: >
-        ${ [ { name: "metadata.name", value: .username }, { name: "metadata.namespace", value: "{{ $.Values.users.invitationNamespace }}" },
-             { name: "metadata.annotations", value: { "access.krateo.io/resend": (now | floor | tostring) } } ] }
+    - forPath: actions.rest[0].payloadToOverride[0].value
+      expression: '${ .username }'
   resourcesRefs:
     items:
       - id: resend-invitation

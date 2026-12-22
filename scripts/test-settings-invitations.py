@@ -244,11 +244,12 @@ def check_fix_button_carries_only_the_name():
     expect(f, 'its label is the way forward', btn['label'], 'Use another address')
     resend = IDP.get('Button', 'settings-user-created-resend')['spec']['widgetData']
     expect(f, 'Send again patches the resend annotation with a new value', resend['actions']['rest'][0]['headers'], ['Content-Type: application/merge-patch+json'])
-    acts = IDP.expression('Button', 'settings-user-created-resend', 'actions.rest[0].payloadToOverride')
-    expect(f, 'the value is the time, so each press is a new value', 'now' in acts and 'access.krateo.io/resend' in acts, True)
-    ov = tbi.jq(acts, {})
+    resolved_btn = widget('Button', 'settings-user-created-resend', tbi.jq(ra_filter('settings-user-invitation'), {'username': 'ada', 'invitation': invitation('ada')}), {'username': 'ada'}, 'resend')
+    ov = resolved_btn['actions']['rest'][0]['payloadToOverride']
+    expect(f, 'every override value is a string (the frontend CRD admits no other), and the name is the username', ([type(o['value']).__name__ for o in ov], ov[0]['value']), (['str', 'str', 'str'], 'ada'))
     ann = [o['value'] for o in ov if o['name'] == 'metadata.annotations'][0]
-    expect(f, 'the page patch sets exactly the one annotation, at most 64 characters', (sorted(ann), all(len(str(v)) <= 64 for v in ann.values())), (['access.krateo.io/resend'], True))
+    expect(f, 'the value is the time, worked out when the button is pressed, so each press is a new value', ('now' in ann and 'access.krateo.io/resend' in ann), True)
+    expect(f, 'the page patch sets exactly the one annotation, at most 64 characters', (sorted(tbi.jq(ann[2:-1], {})), all(len(str(v)) <= 64 for v in tbi.jq(ann[2:-1], {}).values())), (['access.krateo.io/resend'], True))
     expect(f, 'and no other path is overridden but the target (name, namespace) and that annotation', sorted(o['name'] for o in ov), ['metadata.annotations', 'metadata.name', 'metadata.namespace'])
     again = [a for a in IDP.get('Table', 'settings-users')['spec']['widgetData']['actions']['rest'] if a['id'] == 'send-again'][0]
     tann = tbi.jq([o['value'] for o in again['payloadToOverride'] if o['name'] == 'metadata.annotations'][0][2:-1], {})
