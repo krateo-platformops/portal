@@ -1,0 +1,29 @@
+{{/* "Full list", the link beside "Showing 6 of 7": the same state as a table with every item (the Summary | Full list switch, ?view=table). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-more-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Full list
+    labelKey: app.dashboard.needs.view-full-list
+    type: link
+    size: small
+    clickActionId: open-full-list
+    actions:
+      navigate:
+        - id: open-full-list
+          type: navigate
+          path: /dashboard?view=table
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "open-full-list", type: "navigate", path: ((.needs.fullRoute // "") | if . == "" then "/dashboard?view=table" else . end) } ] } }'
+  resourcesRefs:
+    items: []

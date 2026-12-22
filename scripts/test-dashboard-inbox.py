@@ -633,6 +633,27 @@ def _():
     card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
     check('drift: it is in Open issues, the shared attention set', (card['primaryText'], card['subPrimaryText']), ('1 composition drifted', 'drifted'))
     check('drift: the prompt names it drifted', '; 1 drifted composition (drifted).' in got['ask'][1], True)
+    raw = next(r for r in out['needs']['rows'] if r['source'] == 'compositions')
+    check('drift only: no Ask Agentiko why (nothing is Not ready)', (raw.get('canAsk'), raw.get('askHref')), (None, None))
+
+
+@case('a Not ready composition card offers Ask Agentiko why, seeded with the names behind it')
+def _():
+    import urllib.parse as up
+    out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': QUIET_RAW['allCompositions']['items'] + [unknown('broken', 'ApplyFailed', 'False'), unknown('creating', 'Creating', 'False')]}))
+    raw = next(r for r in out['needs']['rows'] if r['source'] == 'compositions')
+    check('the label by key, and the action shown', (raw['label'], raw['labelKey'], raw['canAsk']), ('Ask Agentiko why', 'app.dashboard.returning.ask-why', 'true'))
+    href, _, q = raw['askHref'].partition('?')
+    prompt = dict(up.parse_qsl(q))['ask']
+    check('it asks on the dashboard, about these compositions by name', (href, prompt.startswith('Why are these compositions not Ready'), all(p['name'] in prompt for p in out['compositions']['problems'][:5])), ('/dashboard', True, True))
+    tpl = named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['widgetData']
+    acts = {a['actionId']: a for a in tpl['itemTemplate']['rowActions']}
+    check('the action is the Agentiko entry point and has its own visibility; Edit credentials keeps its own',
+          (acts['ask-why'].get('intent'), acts['ask-why'].get('visibleWhenKey'), acts['edit-credentials'].get('visibleWhenKey'), [n['path'] for n in tpl['actions']['navigate']]),
+          ('agentiko', 'canAsk', 'canEdit', ['${askHref}']))
+    cl = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable')], [])
+    crow = next(r for r in cl['needs']['rows'] if r['source'] == 'clusters')
+    check('a Down cluster card shows Edit credentials and not Ask', (crow.get('canEdit'), crow.get('canAsk')), ('true', None))
 
 
 # --- 2d. the not Ready tile's colour, computed by dashboard-inbox (decided 2026-11-25) --------------
@@ -1405,7 +1426,9 @@ def remote(targets, comps, **kw):
 
 
 def cluster_cards(out):
-    return [c for c in page(out)['cards'] if c['subSecondaryText'] == 'Clusters']
+    # Over every card the inbox holds: the Summary draws only the first 6 (the Full list has them all).
+    w = resolved('dashboard-needs-cards', 'Listy', out)
+    return [c for c in rows(w['itemTemplate'], out['needs']['rows']) if c['subSecondaryText'] == 'Clusters']
 
 
 @case('remote deploy: a Down cluster is one row, with the compositions on it folded in')
@@ -1602,6 +1625,21 @@ def _():
     out = with_defs(defs, targets=[target('cluster-a'), target('cluster-b')], comps=[labelled('comp-a', 'def-a'), labelled('comp-b', 'def-b')])
     tiles = {t['key']: t['value'] for t in out['health']['tiles']}
     check('both clusters Healthy: both OK', (tiles['ok'], tiles['unknown']), ('2', '0'))
+
+
+@case('the Summary draws six cards and says how many there are; the Full list has them all')
+def _():
+    seven = remote([target(f'c{i}', conn='Down', ready='False', reason='Unreachable') for i in range(7)], [])
+    kids = lambda o: [i['resourceRefId'] for i in resolved('dashboard-needs-list', 'Card', o)['items']]
+    n = len(seven['needs']['rows'])
+    check('more than six items: the cards, then "Showing 6 of N" with the Full list link', (n > 6, kids(seven)[-2:]), (True, ['dashboard-needs-cards', 'dashboard-needs-more-row']))
+    check('the Summary holds six cards, not all', len(page(seven)['cards']), 6)
+    more = resolved('dashboard-needs-more', 'Paragraph', seven)
+    check('the count line, by key, with the real numbers', (more['textKey'], more['textParams']), ('app.dashboard.needs.showing', {'shown': 6, 'total': n}))
+    link = resolved('dashboard-needs-more-link', 'Button', seven)
+    check('the link opens this state as a table', (link['labelKey'], link['actions']['navigate'][0]['path']), ('app.dashboard.needs.view-full-list', seven['needs']['chips'][0]['route'].split('?')[0] + '?view=table'))
+    one = remote([target('c0', conn='Down', ready='False', reason='Unreachable')], [])
+    check('six or fewer: no count line', 'dashboard-needs-more-row' in kids(one), False)
 
 
 @case('remote deploy: the cap, and the cards stay bounded')

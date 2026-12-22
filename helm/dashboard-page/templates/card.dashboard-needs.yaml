@@ -26,12 +26,13 @@ spec:
     - tables
     - paragraphs
     - segmenteds
+    - flexes
     items:
     - resourceRefId: dashboard-needs-state-chips
     - resourceRefId: dashboard-needs-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "dashboard-needs-state-chips" } ] + (if ((.needs.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-needs-empty" } ] elif (.needs.table // false) then [ { resourceRefId: "dashboard-needs-table" } ] else [ { resourceRefId: "dashboard-needs-cards" } ] end) }'
+    expression: '${ [ { resourceRefId: "dashboard-needs-state-chips" } ] + (if ((.needs.rows // []) | length) == 0 then [ { resourceRefId: "dashboard-needs-empty" } ] elif (.needs.table // false) then [ { resourceRefId: "dashboard-needs-table" } ] else [ { resourceRefId: "dashboard-needs-cards" } ] + (if ((.needs.rows // []) | length) > 6 then [ { resourceRefId: "dashboard-needs-more-row" } ] else [] end) end) }'
   resourcesRefs:
     items:
     - id: dashboard-needs-view
@@ -57,6 +58,12 @@ spec:
       name: dashboard-needs-cards
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: dashboard-needs-more-row
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-needs-more-row
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
     - id: dashboard-needs-table
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -174,12 +181,23 @@ spec:
       - actionId: edit-credentials
         label: '{label}'
         type: default
+        visibleWhenKey: canEdit
+      {{/* "Ask Agentiko why" on a card with something Not ready: the Agentiko entry point (locked, with its reason, where Agentiko is not usable). */}}
+      - actionId: ask-why
+        label: '{label}'
+        type: default
+        intent: agentiko
+        visibleWhenKey: canAsk
       color:
         value: '{state}'
         map:
           fault: red
           warning: orange
     actions:
+      navigate:
+      - id: ask-why
+        type: navigate
+        path: ${askHref}
       openDrawer:
       - id: edit-credentials
         type: openDrawer
@@ -192,7 +210,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ .needs.rows // [] }'
+    expression: '${ (.needs.rows // [])[0:6] }'
   resourcesRefs:
     items:
     - id: edit-credentials-form
