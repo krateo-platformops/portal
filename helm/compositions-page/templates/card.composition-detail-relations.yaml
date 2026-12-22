@@ -1,4 +1,4 @@
-{{/* "Relations" card → the composition's related resources, as a List. */}}
+{{/* The composition's resources (canvas: "Resources"): a count line, then each resource with its state. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,20 +9,55 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Relations
+    title: Resources
     titleKey: app.compositions.relations.title
     titleVariant: eyebrow
     variant: outlined
-    tooltip: This warning appears only for some resource kinds; when it's absent, that doesn't confirm the edit reached the provider.
-    tooltipKey: app.compositions.relations.tooltip
+    allowedResources:
+      - tables
+      - paragraphs
+      - buttons
     items:
-      - resourceRefId: list-composition-detail-relations
+      - resourceRefId: composition-detail-relations-count
+      - resourceRefId: table-composition-detail-relations
+  widgetDataTemplate:
+    {{/* Nothing to list says why, in one sentence, instead of a bare "No data" (a composition whose install has not finished records no resources yet; one that
+         counts some but has no record of them says so; one whose own read failed says that, with Retry unless access was refused). */}}
+    - forPath: items
+      expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "composition-detail-relations-count" }, { resourceRefId: "table-composition-detail-relations" } ] + (if (((.rollout.phase // "") == "failed") or ((.rollout.phase // "") == "installing")) then [ { resourceRefId: "composition-detail-relations-note" } ] else [] end) elif (.readFailed // "") == "failed" then [ { resourceRefId: "composition-detail-relations-empty" }, { resourceRefId: "composition-detail-relations-retry" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
   resourcesRefs:
     items:
-      - id: list-composition-detail-relations
+      - id: composition-detail-relations-note
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: list-composition-detail-relations
+        name: composition-detail-relations-note
         namespace: {{ $.Values.namespace }}
-        resource: listies
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-relations-count
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-relations-count
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-relations-empty
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-relations-empty
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-relations-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-relations-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: table-composition-detail-relations
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: table-composition-detail-relations
+        namespace: {{ $.Values.namespace }}
+        resource: tables
         verb: GET

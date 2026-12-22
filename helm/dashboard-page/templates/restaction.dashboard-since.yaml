@@ -1,0 +1,73 @@
+{{/* SINCE YOUR PREVIOUS SIGN-IN, read-only. authn stamps `previousLogin` and `lastLogin` (RFC 3339, UTC) in the person's own ConfigMap `login-times-<h>` in
+     `loginTimes.namespace` (NO default, authn#204: empty skips the read, so no line), `h` the first 16 hex characters of the SHA-256 of their username (the layout ConfigMap's hash); the person may only get it. Nothing is
+     written here and nothing is read from a clock: what happened after `previousLogin` is counted from the timestamps the records carry, as the caller:
+       incidents  new      spec.triggeredAt (else creationTimestamp) after it
+                  cleared  status.resolution.at of a Resolved or Closed incident after it
+       proposals  new      creationTimestamp after it
+                  decided  spec.decision.decidedAt (else status.decidedAt) after it
+     A record type the caller cannot read (403, or its API absent) is not counted and not guessed (its `read` is false). `previousLogin` empty (a first login) or no
+     ConfigMap (404) says nothing; a refused or failed read of the ConfigMap says so (state `refused` / `unreadable`) and no line is drawn.
+     Read by widgets that declare `identityContext: [username]`, and only by them. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-since
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: loginCm
+    dependsOn:
+      name: ""
+      iterator: '{{ if .Values.loginTimes.namespace }}[ select((.username // "") != "") | { username: .username } ]{{ else }}[]{{ end }}'
+    path: '${ "/api/v1/namespaces/{{ .Values.loginTimes.namespace | default "unset" }}/configmaps/login-times-\(.username | sha256 | .[0:16])" }'
+    verb: GET
+    continueOnError: true
+    errorKey: loginError
+  - name: incidents
+    dependsOn:
+      name: ""
+      iterator: '[ select((.username // "") != "") | true ]'
+    path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/incidents
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: '[.incidents.items[]? | {at: (.spec.triggeredAt // .metadata.creationTimestamp // ""), cleared: (if ((.status.state // "") | IN("Resolved", "Closed")) then (.status.resolution.at // "") else "" end)}]'
+    continueOnError: true
+    errorKey: incidentsError
+  - name: proposals
+    dependsOn:
+      name: ""
+      iterator: '[ select((.username // "") != "") | true ]'
+    path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: review.krateo.io
+      resource: proposals
+      namespaceFrom: .metadata.namespace
+    filter: '[.proposals.items[]? | {created: (.metadata.creationTimestamp // ""), decided: (.spec.decision.decidedAt // .status.decidedAt // "")}]'
+    continueOnError: true
+    errorKey: proposalsError
+  filter: |
+    def epoch: if type == "string" and . != "" then (fromdateiso8601? // null) else null end;
+    def after($t): [ .[] | select((epoch) as $e | $e != null and $e > $t) ] | length;
+    (.loginCm // null) as $cm
+    | ((.loginError // []) | if type == "array" then . else [.] end | map(select(type == "object") | .code) | .[0]) as $code
+    | (if (.username // "") == "" then "anonymous"
+       elif ($cm | type) == "object" and (($cm.metadata.name // "") != "") then "ready"
+       elif $code == 403 then "refused"
+       elif $code == 404 or $code == null then "absent"
+       else "unreadable" end) as $state
+    | ((($cm.data // {}).previousLogin // "") | if epoch != null then . else "" end) as $prev
+    | ($prev | epoch) as $t
+    | (.incidents // null) as $inc
+    | (.proposals // null) as $prop
+    | { state: $state,
+        previousLogin: $prev,
+        since: (if $t == null or $state != "ready" then null
+                else { incidents: (if ($inc | type) == "array" then { new: ([ $inc[] | .at ] | after($t)), cleared: ([ $inc[] | .cleared ] | after($t)) } else null end),
+                       proposals: (if ($prop | type) == "array" then { new: ([ $prop[] | .created ] | after($t)), decided: ([ $prop[] | .decided ] | after($t)) } else null end) } end) }

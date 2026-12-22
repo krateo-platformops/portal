@@ -51,6 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PAGEHEADER = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'pageheader.composition-detail.yaml')
 RESOURCES = os.path.join(REPO, 'helm', 'compositions-page', 'templates', 'restaction.composition-resources.yaml')
+RESOURCES_SHARED = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-resources.tpl')
 DEFS = os.path.join(REPO, 'helm', 'portal', 'templates', '_ready-reasons.tpl')
 STATE = os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-state.tpl')
 JQ = os.environ.get('JQ', 'jq')
@@ -204,20 +205,23 @@ def run_jq(program, data):
     return json.loads(proc.stdout)
 
 
-def step(e):
-    return {'action': e.get('action', ''), **{k: e[k] for k in ('control', 'annotation', 'actors') if e.get(k) is not None}}
+def step(e, kind):
+    # a step with an action carries its shared catalog key (actionKey) beside it
+    key = {'actionKey': gen.reason_key(kind, e['condition'], e['status'], e.get('reason'))} if e.get('action') else {}
+    return {'action': e.get('action', ''), **key, **{k: e[k] for k in ('control', 'annotation', 'actors') if e.get(k) is not None}}
 
 
 def check_actions(defs, tables):
     out, cases = [], []
     for fn, name in (('compositionReasonAction', gen.COMPOSITION), ('cdReasonAction', gen.CD)):
         for e in tables[name]['reasons']:
+            kind = gen.KINDS[name]
             if e['reason'] is not None:
                 cases.append((fn, f'{name} {e["condition"]}={e["status"]}/{e["reason"]}',
-                              {'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, step(e)))
+                              {'type': e['condition'], 'status': e['status'], 'reason': e['reason']}, step(e, kind)))
             else:
                 cases.append((fn, f'{name} {e["condition"]}={e["status"]} with a reason {e["reasonFrom"]} sent',
-                              {'type': e['condition'], 'status': e['status'], 'reason': 'SomethingAuthnSent'}, step(e)))
+                              {'type': e['condition'], 'status': e['status'], 'reason': 'SomethingAuthnSent'}, step(e, kind)))
         cases.append((fn, f'{name}: a condition the table does not list', {'type': 'NoSuchCondition2028', 'status': 'False', 'reason': 'X'}, None))
     if not any(e['reason'] is None for e in tables[gen.COMPOSITION]['reasons']):
         out.append('ready-reasons.json has no reasonFrom entry, so the fallback is untested')
@@ -328,7 +332,8 @@ def main():
           'named reason, an empty table, a missing converging key and a reason action that differs are caught')
     failures = (check(doc, defs, named) + check_unevaluated(doc, unevaluated_list(read(DEFS))) + check_unknown(doc, unknown_lists(read(DEFS))) + check_pinned(doc, read(DEFS))
                 + check_consumers_name_no_class(doc, {'_composition-state.tpl': read(STATE), 'pageheader.composition-detail.yaml': read(PAGEHEADER),
-                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, '')})
+                                                      'restaction.composition-resources.yaml': read(RESOURCES).replace(RUNTIME_ARM, ''),
+                                                      '_composition-resources.tpl': read(RESOURCES_SHARED).replace(RUNTIME_ARM, '')})
                 + check_actions(actions_defs, tables))
     for f in failures:
         print(f'[FAIL] {f}')

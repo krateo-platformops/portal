@@ -179,7 +179,7 @@ def main():
 
     row, labels = inputs_row(CM_UNTYPED, COND_INFERRED)
     check('details, untyped: the Inputs line', row, ['Inferred from the chart’s default values · 6 fields accept any value'])
-    check('details, the Inputs line follows the versions', labels[:4], ['Chart', 'Installed version', 'Latest version', 'Inputs'])
+    check('details, the Inputs line follows the versions', [l for l in labels if l not in ('Created', 'Served versions')][:3], ['Installed', 'Latest in registry', 'Inputs'])
     check('details, inferred, typed: the line without a count', inputs_row(CM_INFERRED, COND_INFERRED)[0],
           ['Inferred from the chart’s default values'])
     check('details, authored: no Inputs row', inputs_row(CM_AUTHORED, COND_AUTHORED)[0], [])

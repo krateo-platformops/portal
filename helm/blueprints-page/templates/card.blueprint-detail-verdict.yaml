@@ -15,22 +15,31 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Status
-    titleKey: app.blueprints.detail.status-title
-    titleVariant: eyebrow
     variant: outlined
     allowedResources:
+      - paragraphs
       - listies
     items:
-      - resourceRefId: listy-blueprint-detail-verdict
+      - resourceRefId: paragraph-blueprint-detail-verdict-title
       - resourceRefId: listy-blueprint-detail-facts
+  {{/* The verdict is the card's first line (no eyebrow above it): the sentence in its colour, what it means under it, then the four facts. A failed definition has its
+       red notice, with the reason and what to do: the sentence would say the same a second time, so the card keeps only the facts then. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "paragraph-blueprint-detail-verdict-title" } ] + (if ((.verdict.descriptionKey // "") != "") then [ { resourceRefId: "paragraph-blueprint-detail-verdict-meaning" } ] else [] end) end) + [ { resourceRefId: "listy-blueprint-detail-facts" } ] }'
   resourcesRefs:
     items:
-      - id: listy-blueprint-detail-verdict
+      - id: paragraph-blueprint-detail-verdict-title
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-verdict
+        name: blueprint-detail-verdict-title
         namespace: {{ $.Values.namespace }}
-        resource: listies
+        resource: paragraphs
+        verb: GET
+      - id: paragraph-blueprint-detail-verdict-meaning
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-verdict-meaning
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET
       - id: listy-blueprint-detail-facts
         apiVersion: widgets.templates.krateo.io/v1beta1

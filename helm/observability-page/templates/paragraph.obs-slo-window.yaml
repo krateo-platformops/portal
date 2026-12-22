@@ -13,6 +13,10 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .window.label // "" }'
+  - forPath: textKey
+    expression: '${ .window.labelKey }'
+  - forPath: textParams
+    expression: '${ .window.labelParams }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

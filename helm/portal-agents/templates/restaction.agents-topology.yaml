@@ -486,6 +486,27 @@ spec:
         # only: `secondary` is the healthy default, `danger` for a failed read, an unrouted agent, or
         # a reachability answer this page had to withhold. NOT for "no gateway is visible to you": that
         # is an absence the reader's grants can cause, informational, and was painted as an error.
+        # THE SAME SENTENCES, as keyed lines (listy.agents-topology-notes): one note per fact, each a catalog key plus its own params, so the page reads in the
+        # viewer's language (a Paragraph with one computed sentence cannot be keyed). `subtitle` above stays the English whole, for the Ask prompt and the tests.
+        notes: (
+          if ($failed | length) > 0 and ($hubs | length) == 0 then
+            [ { text: ("This diagram cannot be drawn — " + ($failed | join("; ")) + ". Nothing is shown rather than a partial graph that would read as the whole topology."),
+                textKey: "app.agents.topology-note.cannot-draw", textParams: { reads: ($failed | join("; ")) } } ]
+          elif ($hubs | length) == 0 then
+            [ { text: "No agent gateway is visible to you, so there is nothing to draw. That does not mean the cluster has none.", textKey: "app.agents.topology-note.no-gateway" } ]
+          else
+            ( [ { text: ("One gateway carries a route for every agent and every tool server the agents dial. " + $hubName + " has " + ( [ $hubs[] | . as $k | [ $routes[] | select((.gws | index($k)) != null) ] | length ] | add | tostring ) + " routes attached."),
+                  textKey: "app.agents.topology-note.base", textParams: { gateway: $hubName, routes: ( [ $hubs[] | . as $k | [ $routes[] | select((.gws | index($k)) != null) ] | length ] | add ) } } ]
+              + ( if ($benchEntries | length) > 0 then [ { text: (($benchAgents | length | tostring) + " bench agents are collapsed into one node. Drag to pan, scroll to zoom."), textKey: "app.agents.topology-note.bench", textParams: { count: ($benchAgents | length) } } ] else [] end )
+              + ( if ($restToolEntries | length) > 0 then [ { text: (($srvRest | length | tostring) + " smaller tool servers are collapsed into one node. Drag to pan, scroll to zoom."), textKey: "app.agents.topology-note.smaller-servers", textParams: { count: ($srvRest | length) } } ] else [] end )
+              + ( ( [ $agentEntries[] | select(.n.statusIcon.color == "orange") | .n.name ] ) as $unrouted
+                  | if ($unrouted | length) == 0 then [] else [ { text: (($unrouted | length | tostring) + " agent(s) have no route on this gateway: " + ($unrouted | join(", ")) + "."), textKey: "app.agents.topology-note.unrouted", textParams: { count: ($unrouted | length), names: ($unrouted | join(", ")) } } ] end )
+              + ( if ($routesComplete | not) then [ { text: ("Reachability is shown as unknown on every node because " + $whyUnsure + "."), textKey: "app.agents.topology-note.reachability-unknown", textParams: { why: $whyUnsure } } ] else [] end )
+              + ( ( [ $srvOffHub[] | .s.metadata.name ] ) as $off
+                  | if ($off | length) == 0 then [] else [ { text: ("Not drawn: " + ($off | length | tostring) + " tool server(s) with no route on this gateway (" + ($off | join(", ")) + ") — their endpoint is not one this gateway fronts."), textKey: "app.agents.topology-note.not-drawn", textParams: { count: ($off | length), names: ($off | join(", ")) } } ] end )
+              + ( if ($failed | length) > 0 then [ { text: ("Some reads FAILED — " + ($failed | join("; ")) + " — so the graph is incomplete."), textKey: "app.agents.topology-note.reads-failed", textParams: { reads: ($failed | join("; ")) } } ] else [] end )
+              + ( if ($hubsUnread | length) > 0 then [ { text: (($hubsUnread | length | tostring) + " further gateway(s) carry agent routes but their Gateway object was not readable, so they are not drawn."), textKey: "app.agents.topology-note.gateways-unread", textParams: { count: ($hubsUnread | length) } } ] else [] end ) )
+          end ),
         subtitleType: ( if (($failed | length) > 0)
                           or (($agentEntries | map(select(.n.statusIcon.color == "orange")) | length) > 0)
                           or (($routesComplete | not) and (($hubs | length) > 0))

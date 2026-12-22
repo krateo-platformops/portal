@@ -20,15 +20,22 @@ spec:
     titleKey: app.blueprints.detail.compositions-title
     titleVariant: eyebrow
     variant: outlined
+    extra: ""
     allowedResources:
       - listies
       - progresses
+      - paragraphs
     items:
       - resourceRefId: blueprint-detail-compositions
-  {{/* The roll-up bar leads the list while the compositions were read and there is at least one (BPD-1). */}}
+  {{/* The roll-up bar leads the list while the compositions were read and there is at least one (the canvas's Running compositions card): the share that is Ready,
+       with its words, before the rows each link to their composition. The count of compositions sits on the card's right. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.rollup.show // false) then [ { resourceRefId: "progress-blueprint-detail-compositions-rollup" } ] else [] end) + [ { resourceRefId: "blueprint-detail-compositions" } ] }'
+      expression: '${ (.rollup.state // "list") as $s | if $s == "none" then [ { resourceRefId: "blueprint-detail-compositions-none" } ] elif $s == "denied" then [ { resourceRefId: "blueprint-detail-compositions-denied" } ] elif $s == "unread" then [ { resourceRefId: "blueprint-detail-compositions-unread" } ] else (if (.rollup.show // false) then [ { resourceRefId: "progress-blueprint-detail-compositions-rollup" } ] else [] end) + [ { resourceRefId: "blueprint-detail-compositions" } ] end }'
+    - forPath: extraKey
+      expression: '${ if (.rollup.show // false) then "app.blueprints.detail.fact-compositions-count" else "" end }'
+    - forPath: extraParams
+      expression: '${ { count: (.compositionsCount // 0) } }'
   resourcesRefs:
     items:
       - id: progress-blueprint-detail-compositions-rollup
@@ -36,6 +43,24 @@ spec:
         name: blueprint-detail-compositions-rollup
         namespace: {{ $.Values.namespace }}
         resource: progresses
+        verb: GET
+      - id: blueprint-detail-compositions-none
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-compositions-none
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: blueprint-detail-compositions-denied
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-compositions-denied
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: blueprint-detail-compositions-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-compositions-unread
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET
       - id: blueprint-detail-compositions
         apiVersion: widgets.templates.krateo.io/v1beta1

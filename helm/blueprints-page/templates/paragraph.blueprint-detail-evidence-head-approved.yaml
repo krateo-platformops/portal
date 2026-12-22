@@ -1,0 +1,27 @@
+{{/* card.blueprint-detail-evidence: the head of the approved group: the badge and how many of its criteria are met ("Approved here · 3 of 3 criteria met").
+     Its sentence is the key blueprint-detail emits in evidence.groups.approved.head. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-evidence-head-approved
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    textKey: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .evidence.groups.approved.head.titleKey // "" }'
+    - forPath: textParams
+      expression: '${ .evidence.groups.approved.head.params // {} }'
+    - forPath: type
+      expression: '${ if (.evidence.groups.approved.head.color // "") == "green" then "success" else "secondary" end }'
+  resourcesRefs:
+    items: []

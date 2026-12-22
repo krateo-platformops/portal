@@ -1,0 +1,38 @@
+{{/* The left column of the detail's body: what was asked, then the replies under it. The timeline (short) takes the right column, so
+     the area under the short "What you asked" card is the replies' own, not blank space. Replies only when the request shows them. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-detail-main
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: zendesk-request
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+    - cards
+    items:
+    - resourceRefId: request-asked-card
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "request-asked-card" } ] + (if (.showReplies // false) then [ { resourceRefId: "request-replies-card" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: request-asked-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-asked-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: request-replies-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: request-replies-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

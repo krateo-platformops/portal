@@ -11,7 +11,8 @@
      keyExtras as every widget below, so none can disagree about which clusters there are:
        read failed        -> header, result.clusters-unavailable. No chips and no figures: their zeros
                              would describe a registry nobody read.
-       registry is empty  -> header, [warning], result.clusters-empty, which says what to do next.
+       registry is empty  -> header, [warning], card.clusters-empty-checklist: what the registry is for, the
+                             checklist with the exact command, and the Register button.
        otherwise          -> header, [warning], toolbar, figures, the row; inside the clusters card
                              the table, the cards, or result.clusters-empty when the chip or search
                              holds none.
@@ -49,6 +50,7 @@ spec:
     - pageheaders
     - alerts
     - results
+    - cards
     - rows
     - listies
     vertical: true
@@ -66,7 +68,7 @@ spec:
       + (if (.failed // false) then [ { resourceRefId: "clusters-unavailable" } ]
          else
            (if (.partial.show // false) then [ { resourceRefId: "clusters-partial" } ] else [] end)
-           + (if (.registry // 0) == 0 then [ { resourceRefId: "clusters-empty" } ]
+           + (if (.registry // 0) == 0 then [ { resourceRefId: "clusters-empty-checklist" } ]
               else [ { resourceRefId: "clusters-toolbar" }, { resourceRefId: "clusters-active-search" }, { resourceRefId: "clusters-stats" }, { resourceRefId: "clusters-main" } ] end)
          end) }
   resourcesRefs:
@@ -89,11 +91,11 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: results
       verb: GET
-    - id: clusters-empty
+    - id: clusters-empty-checklist
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: clusters-empty
+      name: clusters-empty-checklist
       namespace: {{ $.Values.namespace }}
-      resource: results
+      resource: cards
       verb: GET
     - id: clusters-toolbar
       apiVersion: widgets.templates.krateo.io/v1beta1

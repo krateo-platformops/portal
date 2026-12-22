@@ -13,6 +13,8 @@ spec:
     titleKey: app.observability.errors-by-service.title
     titleVariant: eyebrow
     variant: outlined
+    extra: 'the problems listed here'
+    extraKey: app.observability.errors-by-service.extra
     allowedResources:
     - listies
     items:

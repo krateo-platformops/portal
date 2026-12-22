@@ -11,7 +11,7 @@ False on a healthy definition, so they must never make the pill read NotReady:
 
   AuthnMappingApplied  False/AuthnNotInstalled: no authn CRD on the controller's cluster (core-provider#504)
   ControllerActive     False/ScaledToZero: an idle opted-in controller; Ready reads True/ScaledToZero
-  SchemaFullyEnforced  False/ConstraintsNotEnforced: informational (krateo-057's installer CD carries it)
+  SchemaFullyEnforced  False/ConstraintsNotEnforced: informational (the demo cluster's installer CD carries it)
   AuthnDelegation      False/DelegationUnsupported: informational
   ApiRefRBACComplete   False only explains a Synced=False, which Ready/Synced already carry
 
@@ -75,9 +75,9 @@ CASES = [
     ('no conditions', [], 'Unknown', 'gray'),
     ('ready', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess')], 'Ready', 'green'),
     ('drift', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError')], 'NotSynced', 'violet'),
-    ('ready false', [c('Ready', 'False', 'Unavailable'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
+    ('ready false', [c('Ready', 'False', 'Unavailable'), c('Synced', 'True', 'ReconcileSuccess')], 'Not ready', 'red'),
     ('ready false, synced false', [c('Ready', 'False', 'Unavailable'), c('Synced', 'False', 'ReconcileError'),
-                                   c('ApiRefRBACComplete', 'False', 'Missing')], 'NotReady', 'red'),
+                                   c('ApiRefRBACComplete', 'False', 'Missing')], 'Not ready', 'red'),
     ('ready unknown', [c('Ready', 'Unknown', 'NotObserved')], 'NotObserved', 'orange'),
     ('healthy + authn not installed', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'),
                                        c('AuthnMappingApplied', 'False', 'AuthnNotInstalled')], 'Ready', 'green'),
@@ -93,31 +93,31 @@ CASES = [
     ('INFORMATIONAL no Ready yet + delegation unsupported', [c('AuthnDelegation', 'False', 'DelegationUnsupported')], 'Pending', 'orange'),
     # --- core-provider's verdicts (docs/cd-ready-reasons.md) ---
     ('schema default contradiction', [c('Ready', 'False', 'SchemaDefaultContradiction'),
-                                      c('Synced', 'False', 'ReconcileError')], 'NotReady', 'red'),
+                                      c('Synced', 'False', 'ReconcileError')], 'Not ready', 'red'),
     ('remote chart unreachable', [c('Ready', 'False', 'RemoteChartUnreachable'), c('Synced', 'True', 'ReconcileSuccess')],
-     'NotReady', 'red'),
+     'Not ready', 'red'),
     ('values schema missing', [c('Ready', 'False', 'ValuesSchemaMissing'), c('Synced', 'True', 'ReconcileSuccess')],
-     'NotReady', 'red'),
+     'Not ready', 'red'),
     ('derived name too long', [c('Ready', 'False', 'DerivedNameTooLong'), c('Synced', 'True', 'ReconcileSuccess')],
-     'NotReady', 'red'),
+     'Not ready', 'red'),
     ('paused', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
     # core-provider 2.13.164 (portal#728): Ready=Unknown/ReconcilePaused, written with Synced=False/ReconcilePaused when a paused definition has a pending edit.
     ('paused, both rows', [c('Ready', 'Unknown', 'ReconcilePaused'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
     ('paused, Ready row alone', [c('Ready', 'Unknown', 'ReconcilePaused')], 'Paused', 'gray'),
     ('paused over a failed Ready', [c('Ready', 'False', 'Unavailable'), c('Synced', 'False', 'ReconcilePaused')], 'Paused', 'gray'),
-    ('chart digest not enforceable', [c('Ready', 'False', 'ChartDigestNotEnforceable'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
-    ('management policy invalid on Ready', [c('Ready', 'False', 'ManagementPolicyInvalid'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'NotReady', 'red'),
-    ('deletion policy invalid on Ready', [c('Ready', 'False', 'DeletionPolicyInvalid'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'NotReady', 'red'),
+    ('chart digest not enforceable', [c('Ready', 'False', 'ChartDigestNotEnforceable'), c('Synced', 'True', 'ReconcileSuccess')], 'Not ready', 'red'),
+    ('management policy invalid on Ready', [c('Ready', 'False', 'ManagementPolicyInvalid'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'Not ready', 'red'),
+    ('deletion policy invalid on Ready', [c('Ready', 'False', 'DeletionPolicyInvalid'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'Not ready', 'red'),
     # The management-policy reasons (core-provider cd-ready-reasons.md, provider-runtime): a create the
     # policy withholds will not happen by itself (failed); an update it withholds leaves a working
     # definition (healthy); an unparseable policy or deletion policy is a Synced=False like any other.
-    ('create withheld by policy', [c('Ready', 'False', 'CreateWithheldByPolicy'), c('Synced', 'True', 'ReconcileSuccess')], 'NotReady', 'red'),
+    ('create withheld by policy', [c('Ready', 'False', 'CreateWithheldByPolicy'), c('Synced', 'True', 'ReconcileSuccess')], 'Not ready', 'red'),
     ('update withheld by policy', [c('Ready', 'True', 'UpdateWithheldByPolicy'), c('Synced', 'True', 'ReconcileSuccess')], 'Ready', 'green'),
     ('management policy invalid', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ManagementPolicyInvalid')], 'NotSynced', 'violet'),
     ('deletion policy invalid', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'DeletionPolicyInvalid')], 'NotSynced', 'violet'),
     ('not observed, error on Synced', [c('Ready', 'Unknown', 'NotObserved'), c('Synced', 'False', 'ReconcileError')],
      'NotSynced', 'red'),
-    ('a reason this portal does not know, False', [c('Ready', 'False', 'SomethingNew2028')], 'NotReady', 'red'),
+    ('a reason this portal does not know, False', [c('Ready', 'False', 'SomethingNew2028')], 'Not ready', 'red'),
     ('CONVERGING creating', [c('Ready', 'False', 'Creating'), c('Synced', 'True', 'ReconcileSuccess')], 'Creating', 'orange'),
     ('CONVERGING deleting', [c('Ready', 'False', 'Deleting')], 'Deleting', 'orange'),
     # A converging Ready=False whose pass failed is failed by Synced, and says so (portal#543).
@@ -183,7 +183,7 @@ def failures(program, verbose):
 
 ALERT = 'alert-blueprint-detail-definition-failed'
 HEADER, GRID = 'blueprint-detail-page-header', 'blueprint-detail-grid'
-GENERIC = "This blueprint can't be offered"
+GENERIC = "This blueprint can’t be offered"
 TITLES = re.compile(r'def cdReadyFailedTitles: \{[^}]*\};')
 PAUSED_GATE = 'if ($conds | cdState | .state) != "paused" then'
 GUARD = ' or ((cdReasonActions.Ready.False[$why] // null) != null and (cdReadyFailedTitles[$why] // null) == null)'
@@ -219,36 +219,36 @@ def cm(type_, status, reason='', message=''):
     return {'type': type_, 'status': status, 'reason': reason, 'message': message}
 
 
-# (name, conditions, the Alert drawn or None for no Alert). A drawn Alert is {title, description, tag, details}.
+# (name, conditions, the Alert drawn or None for no Alert). A drawn Alert is {title, description, details}; the reason code is inside the details, no chip.
 ALERT_CASES = [
     ('derived name too long', [cm('Ready', 'False', 'DerivedNameTooLong', DERIVED_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
-     {'title': "This blueprint can't be offered: a name derived from it is too long",
+     {'title': "This blueprint can’t be offered: a name derived from it is too long",
       'description': "Shorten the chart's name or its version, then publish it again.",
-      'tag': 'DerivedNameTooLong', 'details': DERIVED_MESSAGE}),
+      'details': 'DerivedNameTooLong: ' + DERIVED_MESSAGE}),
     # core-provider 2.13.164's failed reasons: the portal's title, core-provider's action and the condition's message, verbatim.
     ('chart digest not enforceable', [cm('Ready', 'False', 'ChartDigestNotEnforceable', DIGEST_MESSAGE), cm('Synced', 'True', 'ReconcileSuccess')],
-     {'title': "This blueprint can't be offered: its chart pin can't be enforced",
-      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': DIGEST_MESSAGE}),
+     {'title': "This blueprint can’t be offered: its chart pin can’t be enforced",
+      'description': DIGEST_ACTION, 'details': 'ChartDigestNotEnforceable: ' + DIGEST_MESSAGE}),
     # A FOLLOWER (shares an older owner's controller; its pin differs from the owner's). The message is core-provider's real format
     # (followerDigestMessage, core-provider 2.13.165) rendered with made-up values; same title, tag and action as the owner case.
     ('chart digest not enforceable, follower, owner pinned', [cm('Ready', 'False', 'ChartDigestNotEnforceable', FOLLOWER_OWNER_PINNED), cm('Synced', 'True', 'ReconcileSuccess')],
-     {'title': "This blueprint can't be offered: its chart pin can't be enforced",
-      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': FOLLOWER_OWNER_PINNED}),
+     {'title': "This blueprint can’t be offered: its chart pin can’t be enforced",
+      'description': DIGEST_ACTION, 'details': 'ChartDigestNotEnforceable: ' + FOLLOWER_OWNER_PINNED}),
     ('chart digest not enforceable, follower, owner unpinned', [cm('Ready', 'False', 'ChartDigestNotEnforceable', FOLLOWER_OWNER_UNPINNED), cm('Synced', 'True', 'ReconcileSuccess')],
-     {'title': "This blueprint can't be offered: its chart pin can't be enforced",
-      'description': DIGEST_ACTION, 'tag': 'ChartDigestNotEnforceable', 'details': FOLLOWER_OWNER_UNPINNED}),
+     {'title': "This blueprint can’t be offered: its chart pin can’t be enforced",
+      'description': DIGEST_ACTION, 'details': 'ChartDigestNotEnforceable: ' + FOLLOWER_OWNER_UNPINNED}),
     ('management policy invalid', [cm('Ready', 'False', 'ManagementPolicyInvalid', 'krateo.io/management-policy "Observe,Banana" does not parse')],
-     {'title': "Changes to this blueprint aren't applied: its management policy can't be read",
+     {'title': "Changes to this blueprint aren’t applied: its management policy can’t be read",
       'description': "An admin fixes its management policy: the message names the value that can't be read.",
-      'tag': 'ManagementPolicyInvalid', 'details': 'krateo.io/management-policy "Observe,Banana" does not parse'}),
+      'details': 'ManagementPolicyInvalid: ' + 'krateo.io/management-policy "Observe,Banana" does not parse'}),
     ('deletion policy invalid', [cm('Ready', 'False', 'DeletionPolicyInvalid', 'krateo.io/deletion-policy "keep" is neither delete nor orphan'),
                                  cm('Synced', 'False', 'DeletionPolicyInvalid')],
-     {'title': "This blueprint's deletion policy is not valid", 'description': 'An admin sets its deletion policy to delete or orphan.',
-      'tag': 'DeletionPolicyInvalid', 'details': 'krateo.io/deletion-policy "keep" is neither delete nor orphan'}),
+     {'title': "This blueprint’s deletion policy is not valid", 'description': 'An admin sets its deletion policy to delete or orphan.',
+      'details': 'DeletionPolicyInvalid: ' + 'krateo.io/deletion-policy "keep" is neither delete nor orphan'}),
     ('NONE paused, Ready=Unknown/ReconcilePaused alone', [cm('Ready', 'Unknown', 'ReconcilePaused')], None),
     ('NONE paused, both rows', [cm('Ready', 'Unknown', 'ReconcilePaused'), cm('Synced', 'False', 'ReconcilePaused')], None),
     ('a failed reason the JSON does not list', [cm('Ready', 'False', 'SomethingNew2028', 'the new reason says why')],
-     {'title': GENERIC, 'description': '', 'tag': 'SomethingNew2028', 'details': 'the new reason says why'}),
+     {'title': GENERIC, 'description': '', 'details': 'SomethingNew2028: ' + 'the new reason says why'}),
     ('NONE ready', [cm('Ready', 'True', 'Available'), cm('Synced', 'True', 'ReconcileSuccess')], None),
     ('NONE update withheld (Ready=True)', [cm('Ready', 'True', 'UpdateWithheldByPolicy')], None),
     ('NONE CONVERGING creating', [cm('Ready', 'False', 'Creating', 'waiting for the CRD')], None),
@@ -295,7 +295,7 @@ def alert_failures(docs, filter_program, verbose):
     titles = set()
     for name, conditions, want in ALERT_CASES:
         ids, got = drawn_page(docs, filter_program, conditions)
-        ids = [i for i in ids if i != 'card-blueprint-detail-verdict']  # BPD-1: the verdict card sits between the alerts and the grid
+        ids = [i for i in ids if i not in ('card-blueprint-detail-verdict', 'blueprint-detail-failed-line')]  # BPD-1: the verdict card sits between the alerts and the grid
         problem = None
         if want is None:
             if got is not None or ids.count(ALERT):
@@ -309,7 +309,7 @@ def alert_failures(docs, filter_program, verbose):
         elif want == 'own':
             reason = conditions[0]['reason']
             if (not got['title'].startswith(GENERIC + ': ') or got['title'] in titles or not got['description']
-                    or got['tag'] != reason or got['details'] != f'{reason} message'):
+                    or 'tag' in got or got['details'] != f'{reason}: {reason} message'):
                 problem = f'not its own title, a non-empty action, its tag and its message: {got}'
             titles.add(got['title'])
         else:

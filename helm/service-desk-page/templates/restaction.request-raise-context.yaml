@@ -137,7 +137,7 @@ spec:
     | (($inc.spec.triggeredAt // $inc.metadata.creationTimestamp // "") | str) as $opened
     | ("/incidents/" + $ins + "/" + $in) as $incidentPath
     # Subject: the root cause's first sentence. Not capped: the served ZendeskRequest schema sets no
-    # maxLength on subject (krateo-057, zendesk-kog 0.2.2), so a number here would be invented.
+    # maxLength on subject (the demo cluster, zendesk-kog 0.2.2), so a number here would be invented.
     | (if $statement != "" then ($statement | (capture("^(?<s>.*?[.!?])(\\s|$)").s // .) | sub("[.]$"; ""))
        else ("Incident " + $in) end) as $subject
     | ("Incident: " + $ins + "/" + $in + "." + (if $opened != "" then (" Started " + ($opened | stamp) + ".") else "" end)
@@ -201,6 +201,7 @@ spec:
         fromIncident: $fromIncident,
         # The incident decides these; the person reads and may edit them before raising.
         initialValues: (if $fromIncident then { subject: $subject, description: $description, kind: "Bug" } else {} end),
+        incidentRef: (if $fromIncident then ($ins + "/" + $in) else "" end),
         incidentUid: (if $fromIncident then ($inc.metadata.uid | str) else "" end),
         # One line above the form's standing notice, only when raised from an incident.
         incidentNotice: (if $fromIncident then ("From incident " + $in + " in " + $ins + ". The request goes to your organisation’s Zendesk.")

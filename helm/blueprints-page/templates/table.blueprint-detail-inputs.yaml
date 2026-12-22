@@ -1,0 +1,45 @@
+{{/* card.blueprint-detail-inputs: one row per top-level input of the values schema (blueprint-detail's inputsView.rows). */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-inputs
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* Not fitted: a narrow container scrolls sideways and the description is read in full, instead of every column being cut to its first letters. */}}
+    fitContent: false
+    allowedResources: []
+    bordered: false
+    {{/* No download: the table is a reading of the version's schema, not a list to take away. */}}
+    exportable: false
+    size: small
+    columns:
+      - valueKey: name
+        title: Input
+        titleKey: app.blueprints.detail.inputs-column-input
+        sortable: false
+      - valueKey: type
+        title: Type
+        titleKey: app.blueprints.detail.inputs-column-type
+        sortable: false
+      - valueKey: default
+        title: Default
+        titleKey: app.blueprints.detail.inputs-column-default
+        sortable: false
+      - valueKey: description
+        title: What it does
+        titleKey: app.blueprints.detail.inputs-column-description
+        sortable: false
+        minWidth: 280
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.inputsView.rows // [])[] | [ ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")} + (if (.required // "") != "" then {secondaryText:"required",secondaryTextKey:"app.blueprints.detail.inputs-required-flag",secondaryColor:"red"} else {} end)), {valueKey:"type",kind:"jsonSchemaType",type:"string",stringValue:(.type // "")}, {valueKey:"default",kind:"jsonSchemaType",type:"string",stringValue:(.default // "")}, {valueKey:"description",kind:"jsonSchemaType",type:"string",stringValue:(.description // "")} ] ] }'
+  resourcesRefs:
+    items: []

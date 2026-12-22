@@ -170,13 +170,94 @@ for reason in ('InstallFailing', 'HooksMayNotHaveRun', 'CreateWithheldByPolicy')
           ('failed', False, ['done', 'failed', 'pending', 'pending'], 'Installation failed'))
     r = rollout(comp([cond('Ready', 'False', reason, 'm')], managed=[]))
     check(f'upgrade failing via {reason} shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
-          ('failed', True, ['done', 'failed', 'done', 'pending'], 'Upgrade failed'))
+          ('failed', True, ['done', 'failed', 'pending', 'pending'], 'Upgrade failed'))
 r = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
 check('another failed reason on a running composition marks Ready failed, not Installing', (r['phase'], stage_states(r), r['headline']),
       ('failed', ['done', 'done', 'done', 'failed'], 'Not ready'))
 r = rollout(comp([cond('Ready', 'False', 'HelmOperationInProgress')], managed=[]))
 check('upgrade in progress shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
-      ('installing', True, ['done', 'current', 'done', 'pending'], 'Upgrading'))
+      ('installing', True, ['done', 'current', 'pending', 'pending'], 'Upgrading'))
+r = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm')], managed=[]))
+r1 = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm')]))
+r2 = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
+check('the second stage reads Upgrading only on an upgrade (in progress or failed); a first install and a failure at Ready keep Installing',
+      [(x['stages'][1]['label'], x['stages'][1]['labelKey']) for x in (r, r1, r2)],
+      [('Upgrading', 'app.compositions.rollout.stage-upgrading'), ('Installing', 'app.compositions.rollout.stage-installing'), ('Installing', 'app.compositions.rollout.stage-installing')])
+check('the last stage is named as work in progress (Getting ready), not as the state the headline denies, and has its own key',
+      [(x['label'], x['labelKey']) for x in rollout(comp(READY))['stages'][3:]],
+      [('Getting ready', 'app.compositions.rollout.stage-getting-ready')])
+r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
+check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
+
+# A failed UPGRADE (core-provider 2.13.176): the runtime writes Synced=False/ReconcileError and does not write Ready, which keeps its last value. So Ready=True with that Synced is a real case,
+# and the page says the last change failed (never "upgrade", never from the message text).
+UPD = cond('Synced', 'False', 'ReconcileError', 'update failed: upgrading helm chart: cannot patch x')
+for label, conds, st in [('Ready=True', [cond('Ready', 'True', 'Available'), UPD], {'managed': [{'a': 1}]}),
+                         ('Ready=True, no status.managed', [cond('Ready', 'True', 'Available'), UPD], {}),
+                         ('a converging Ready', [cond('Ready', 'False', 'Degraded', 'a child is not ready'), UPD], {'managed': [{'a': 1}]}),
+                         ('a message that is not an Update', [cond('Ready', 'True', 'Available'), cond('Synced', 'False', 'ReconcileError', 'observe failed: boom')], {'managed': [{'a': 1}]})]:
+    r = rollout(comp(conds, **st))
+    check(f'{label} with Synced=False/ReconcileError: the last change failed, the stages stay as the conditions give them',
+          (r['headline'], r['headlineKey'], r['upgrade'], r['syncFailed']), ('The last change failed', 'app.compositions.rollout.last-change-failed', False, True))
+check('control: a Ready composition with Synced=True is not syncFailed', rollout(comp([cond('Ready', 'True', 'Available'), cond('Synced', 'True', 'ReconcileSuccess')], managed=[{'a': 1}]))['syncFailed'], False)
+r = rollout(comp([cond('Ready', 'True', 'Available'), UPD], managed=[{'a': 1}]))
+check('the stages of a Ready composition stay done', stage_states(r), ['done', 'done', 'done', 'done'])
+r = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm'), cond('Synced', 'False', 'ReconcileError', 'create failed: x')]))
+check('a failing first install keeps its own words when Synced fails too', (r['phase'], r['headline']), ('failed', 'Installation failed'))
+r = rollout(comp([cond('Ready', 'True', 'ReconcilePaused'), UPD]))
+check('paused wins over a reconcile error', r['phase'], 'paused')
+r = rollout(comp([cond('Ready', 'True', 'Available'), cond('Synced', 'True', 'ReconcileSuccess')], managed=[{'a': 1}]))
+check('control: a healthy Ready and Synced composition says Ready', (r['headline'], r['upgrade']), ('Ready', False))
+f = failure(comp([cond('Ready', 'True', 'Available'), UPD], managed=[{'a': 1}]))
+check('failure: Ready=True with a failed reconcile names the Synced condition, its table sentence and its message verbatim',
+      (f['condition'], bool(f['sentence']), f['message']), ({'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'}, True, 'update failed: upgrading helm chart: cannot patch x'))
+check('failure: the sentence carries its shared catalog key, so the Italian page shows the Italian sentence', f['sentenceKey'], 'app.shared.reason-composition.synced-false-reconcile-error')
+check('control: Ready=True and Synced=True has no failure', failure(comp(READY, managed=[{'a': 1}])), None)
+f = failure(comp([cond('Ready', 'False', 'InstallFailing', 'Install failed 3 times'), UPD]))
+check('failure: a Ready that is failing is the condition, not Synced', f['condition']['type'], 'Ready')
+
+r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], healthyChildrenCount=3, managedChildrenCount=5))
+check('converging N of M from the list-side fields', (r['phase'], r['resources'], r['percent'], r['headline']),
+      ('converging', {'ready': 3, 'total': 5}, 60, 'Installed, 3 of 5 resources ready'))
+r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], managedChildrenCount=5))
+check('only one of the two counts: no count is made up', (r['resources'], r['percent'], r['headline']),
+      (None, None, 'Installed, waiting for its resources to be ready'))
+r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], healthyChildrenCount=1, managedChildrenCount=5), {'ready': 4, 'total': 8, 'lagging': {'kind': 'Deployment', 'name': 'web', 'ready': 1, 'desired': 3, 'x': 1}})
+check('the detail page resources win, and lagging is passed through', (r['resources'], r['percent'], r['lagging']),
+      ({'ready': 4, 'total': 8}, 50, {'kind': 'Deployment', 'name': 'web', 'ready': 1, 'desired': 3}))
+
+r = rollout(comp(READY, managed=[{'a': 1}]))
+check('ready', (r['phase'], r['state'], stage_states(r), r['percent'], r['headline']), ('ready', 'healthy', ['done'] * 4, 100, 'Ready'))
+check('Ready=True with no managed key is still installed (Ready is proof)', rollout(comp(READY))['stages'][2]['state'], 'done')
+r = rollout(comp(READY, workloadHealthy=False))
+check('ready but a workload is unhealthy: phase stays ready, state says degraded', (r['phase'], r['state'], r['headline']), ('ready', 'degraded', 'Ready, but a workload is not healthy'))
+r = rollout(comp([cond('Ready', 'True', 'Available'), cond('Synced', 'False', 'ReconcileError')]))
+check('ready but drifted', (r['phase'], r['state']), ('ready', 'drift'))
+r = rollout(comp([cond('Ready', 'True', 'ReconcilePaused')]))
+check('paused wins', (r['phase'], r['state'], r['headline']), ('paused', 'paused', 'Paused'))
+r = rollout(comp([cond('Ready', 'Unknown', 'ZeroEvidence')], managed=[{'a': 1}]))
+check('ZeroEvidence is unknown, never converging', (r['phase'], r['state']), ('unknown', 'unknown'))
+
+# failure overrides
+for reason in ('InstallFailing', 'HooksMayNotHaveRun', 'CreateWithheldByPolicy'):
+    r = rollout(comp([cond('Ready', 'False', reason, 'm')]))
+    check(f'first install failing via {reason}', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
+          ('failed', False, ['done', 'failed', 'pending', 'pending'], 'Installation failed'))
+    r = rollout(comp([cond('Ready', 'False', reason, 'm')], managed=[]))
+    check(f'upgrade failing via {reason} shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
+          ('failed', True, ['done', 'failed', 'pending', 'pending'], 'Upgrade failed'))
+r = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
+check('another failed reason on a running composition marks Ready failed, not Installing', (r['phase'], stage_states(r), r['headline']),
+      ('failed', ['done', 'done', 'done', 'failed'], 'Not ready'))
+r = rollout(comp([cond('Ready', 'False', 'HelmOperationInProgress')], managed=[]))
+check('upgrade in progress shows over Installed', (r['phase'], r['upgrade'], stage_states(r), r['headline']),
+      ('installing', True, ['done', 'current', 'pending', 'pending'], 'Upgrading'))
+r = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm')], managed=[]))
+r1 = rollout(comp([cond('Ready', 'False', 'InstallFailing', 'm')]))
+r2 = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed')], managed=[{'a': 1}]))
+check('the second stage reads Upgrading only on an upgrade (in progress or failed); a first install and a failure at Ready keep Installing',
+      [(x['stages'][1]['label'], x['stages'][1]['labelKey']) for x in (r, r1, r2)],
+      [('Upgrading', 'app.compositions.rollout.stage-upgrading'), ('Installing', 'app.compositions.rollout.stage-installing'), ('Installing', 'app.compositions.rollout.stage-installing')])
 r = rollout(comp(READY, managed=[], helmOperation={'phase': 'upgrade', 'startedAt': 'x'}))
 check('a helmOperation record alone does not make a Ready composition installing', r['phase'], 'ready')
 

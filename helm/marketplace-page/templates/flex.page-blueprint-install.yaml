@@ -29,6 +29,7 @@ spec:
     allowedResources:
       - pageheaders
       - paragraphs
+      - flexes
       - forms
     vertical: true
     {{/* P9: one section step across every nav-declared page root — see G10, the gap between
@@ -42,6 +43,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "blueprint-install-page-header" } ]
         + (if ((.note // "") != "") then [ { resourceRefId: "blueprint-install-origin" } ] else [] end)
+        + [ { resourceRefId: "blueprint-install-prereq-block" } ]
         + [ { resourceRefId: "blueprint-install-form" } ] }
   resourcesRefs:
     items:
@@ -56,6 +58,12 @@ spec:
         name: blueprint-install-origin
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
+        verb: GET
+      - id: blueprint-install-prereq-block
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-prereq-block
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
         verb: GET
       - id: blueprint-install-form
         apiVersion: widgets.templates.krateo.io/v1beta1

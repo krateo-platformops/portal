@@ -1,0 +1,60 @@
+{{/* Right column of the composition page (canvas CompositionDetailReady): what it is built from, its conditions, its recent events, its details.
+     The Access card (only for a composition that publishes an address) and the upgrade approval (only while the composition is behind its
+     blueprint) are mounted by the data, as they were above the tabs. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-side
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - cards
+    items:
+      - resourceRefId: card-composition-detail-built-from
+      - resourceRefId: card-composition-detail-health
+      - resourceRefId: card-composition-detail-events
+      - resourceRefId: card-composition-detail-details
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end) + [ { resourceRefId: "card-composition-detail-built-from" }, { resourceRefId: "card-composition-detail-health" }, { resourceRefId: "card-composition-detail-events" }, { resourceRefId: "card-composition-detail-details" } ] }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-access
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-access
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-built-from
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-built-from
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-health
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-health
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-events
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-events
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-composition-detail-details
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-details
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET

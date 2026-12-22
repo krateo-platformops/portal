@@ -1,0 +1,47 @@
+{{/* THE UPDATE NOTICE (canvas CompositionDetailReady): a warning box inside Built from, titled "Update available: <version>", one sentence by the blueprint's upgrade
+     policy, and the two buttons inside it: "Review the update" (secondary, when the caller may open the blueprint) and the primary approval, which only a Manual
+     policy that is not yet approved, with a blueprint definition that is ready, carries. The sentences are the paragraph's (composition-detail-upgrade-text) moved here as the
+     Alert's own catalog message and params. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-upgrade-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Update available
+    titleKey: app.compositions.upgrade.title
+    description: ""
+    actions: []
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
+    - forPath: descriptionKey
+      expression: '${ if (.upgrade.approved // false) then (if (.upgrade.total // 0) > 0 then "app.compositions.upgrade.approved-progress" else "app.compositions.upgrade.approved" end) elif (.upgrade.policy // "") == "Manual" then (if (.upgrade.moves // 0) > 0 then "app.compositions.upgrade.manual-counted" else "app.compositions.upgrade.manual" end) elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
+    - forPath: descriptionParams
+      expression: '${ { installed: (.upgrade.installed // ""), target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end), count: (.upgrade.moves // 0), done: (.upgrade.onNew // 0), total: (.upgrade.total // 0) } }'
+    {{/* The approval is for a Manual policy not yet given and a definition that is ready; the review button goes with it, as the canvas draws the pair. */}}
+    - forPath: actions
+      expression: '${ if ((.upgrade.approved // false) | not) and (.upgrade.policy // "") == "Manual" and (.upgrade.definition // "") == "ready" then (if (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-upgrade-review" } ] else [] end) + [ { resourceRefId: "composition-detail-upgrade-button" } ] else [] end }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-upgrade-review
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-review
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-upgrade-button
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-upgrade-button
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

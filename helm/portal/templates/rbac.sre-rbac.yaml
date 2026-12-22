@@ -36,9 +36,11 @@ roleRef:
   kind: ClusterRole
   name: krateo-incident-responder
 subjects:
+{{- range $.Values.groups.sre }}
 - kind: Group
-  name: sre
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}
 ---
 {{/* THE SRE PERSONA CARRIES NO CLUSTER-SCOPED PORTAL READ EITHER (#261).
@@ -100,9 +102,11 @@ roleRef:
   kind: Role
   name: sre-get-list-portal-and-alerts-in-krateo-namespace
 subjects:
+{{- range $.Values.groups.sre }}
 - kind: Group
-  name: sre
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{/* demo-system: compositions (read and patch), the blueprints installed there, and the portal */}}
 {{/* objects and ConfigMaps the composition pages read, as devs have them. */}}
@@ -160,9 +164,11 @@ roleRef:
   kind: Role
   name: sre-get-list-patch-any-composition-in-demo-namespace
 subjects:
+{{- range $.Values.groups.sre }}
 - kind: Group
-  name: sre
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 ---
 {{/* What the compositions in demo-system run (Deployments, Pods, Events, ConfigMaps…): the built-in */}}
 {{/* read-only `view`, which excludes Secrets. */}}
@@ -176,7 +182,9 @@ roleRef:
   kind: ClusterRole
   name: view
 subjects:
+{{- range $.Values.groups.sre }}
 - kind: Group
-  name: sre
+  name: {{ . }}
   apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}

@@ -75,6 +75,11 @@ spec:
         version: $version,
         stage: $stage,
         tenants: $tenants,
+        # the catalog key of the line that names them (Stage 2's plain-words list of who is already on it)
+        stage1BadgeKey: (if $stage >= 1 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
+        stage2BadgeKey: (if $stage >= 2 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
+        stage3BadgeKey: (if $stage >= 3 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
+        tenantsLineKey: "app.blueprint-onboarding.expose.stage-2-current",
         # tenants on the Stage 2 list whose namespace is gone (the trial reaper deleted it): kept on the list and in what is written back, because
         # dropping one would be a removal and the guard refuses that; the page says they are no longer present.
         gone: ($tenants - [ (.tenantNamespaces // [])[] | .user ] | unique),
@@ -86,6 +91,7 @@ spec:
         canStage2: ($known and $tested and $stage == 1),
         canStage3: ($known and $tested and $stage == 2),
         approved: ($ad != ""),
+        approvedBy: (if $ad != "" then (($rd["approved.by"] // "") | str) else "" end),
         why: (if ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
               elif $ad == "" then "Approve it first."
               elif ($tested | not) then "Pass a sandbox test of the approved version first (step 3)."

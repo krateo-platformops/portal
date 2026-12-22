@@ -1,7 +1,7 @@
 {{/* One row per environment variable the CR declares at declarative.deployment.env, each checked */}}
 {{/* against the container that is actually running. */}}
 {{/* */}}
-{{/* WHY IT IS DECLARED-vs-RUNNING AND NOT JUST THE POD'S ENV. The running container on krateo-057 */}}
+{{/* WHY IT IS DECLARED-vs-RUNNING AND NOT JUST THE POD'S ENV. The running container on the demo cluster */}}
 {{/* carries 43 variables where the CR declares 5: the kubelet injects a service link for every Service */}}
 {{/* in the namespace (38 OTEL_COLLECTOR_… entries today), and dumping all of them would bury the five */}}
 {{/* that a human chose — KAGENT_PROPAGATE_TOKEN, which decides whether the caller's JWT rides along on */}}

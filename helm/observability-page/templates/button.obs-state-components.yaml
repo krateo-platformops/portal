@@ -1,0 +1,24 @@
+{{/* "Open Components" in a failed or empty tab's state: the tab that reads the control-plane Deployments from the
+     cluster, not from the telemetry store. Left out of the Components tab's own states. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-state-components
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  widgetData:
+    label: Open Components
+    labelKey: app.observability.state.open-components
+    type: default
+    size: middle
+    clickActionId: open-components
+    actions:
+      navigate:
+        - id: open-components
+          type: navigate
+          path: /observability?tab=Components
+  resourcesRefs:
+    items: []
