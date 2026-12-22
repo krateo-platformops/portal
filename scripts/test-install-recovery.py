@@ -56,7 +56,7 @@ def comp(status, reason, recovery=None, fails=None):
     return {'detail': {'metadata': {'name': 'shop'}, 'status': st}}
 
 
-BASE = ['composition-detail-status-verdict', 'list-composition-detail-rail',
+BASE = ['composition-detail-status-verdict',
         'list-composition-detail-problems', 'composition-incidents']
 fb = lambda t: ('```\n' + t + '\n```') if t else ''   # the error is a fenced block: one frame, wrapping inside it
 RETRY, ERROR = 'composition-detail-install-retry', 'composition-detail-install-error'

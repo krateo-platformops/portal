@@ -43,7 +43,8 @@
       "app.compositions.built-from.cluster",
       "app.compositions.built-from.last-mirrored",
       "app.compositions.built-from.marketplace",
-      "app.compositions.built-from.version"
+      "app.compositions.built-from.version",
+      "app.compositions.cluster.this-platform"
     ],
     "Descriptions/descriptions-composition-detail-details items": [
       "app.compositions.details.chart",
@@ -57,6 +58,10 @@
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
+    ],
+    "Listy/list-composition-detail-events dataSource": [
+      "app.compositions.events.none",
+      "app.compositions.events.not-correlated"
     ],
     "Listy/list-composition-detail-problems dataSource": [
       "app.compositions.status.why-drift",
@@ -84,6 +89,7 @@
     "Paragraph/composition-detail-status-verdict textParams": [
       "app.compositions.status.verdict-attention",
       "app.compositions.status.verdict-converged",
+      "app.compositions.status.verdict-converged-one",
       "app.compositions.status.verdict-missing",
       "app.compositions.status.verdict-moving",
       "app.compositions.status.verdict-moving-rest",
@@ -125,9 +131,9 @@
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
-      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
@@ -314,6 +320,7 @@
     ],
     "RESTAction/composition-resources": [
       "app.compositions.failure.retried",
+      "app.compositions.resources.state-healthy",
       "app.compositions.resources.state-unread",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -334,9 +341,9 @@
       "app.compositions.rollout.ready-degraded",
       "app.compositions.rollout.ready-drift",
       "app.compositions.rollout.stage-accepted",
-      "app.compositions.rollout.stage-getting-ready",
       "app.compositions.rollout.stage-installed",
       "app.compositions.rollout.stage-installing",
+      "app.compositions.rollout.stage-ready",
       "app.compositions.rollout.stage-upgrading",
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
@@ -636,6 +643,9 @@
       "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
       "label": "app.compositions.detail.edit-values"
     },
+    "Button/composition-detail-gone-back": {
+      "label": "app.compositions.gone.back"
+    },
     "Button/composition-detail-history-link": {
       "actions.openDrawer[0].title": "app.compositions.activity.title",
       "label": "app.compositions.events.history-link"
@@ -841,7 +851,9 @@
     },
     "Paragraph/composition-detail-relations-count": {
       "text": [
-        "app.compositions.relations.count"
+        "app.compositions.relations.count",
+        "app.compositions.relations.count-all-unread",
+        "app.compositions.relations.count-some-unread"
       ]
     },
     "Paragraph/composition-detail-relations-empty": {
@@ -905,6 +917,7 @@
       "text": [
         "app.compositions.status.verdict-attention",
         "app.compositions.status.verdict-converged",
+        "app.compositions.status.verdict-converged-one",
         "app.compositions.status.verdict-missing",
         "app.compositions.status.verdict-moving",
         "app.compositions.status.verdict-moving-rest",
@@ -1030,7 +1043,7 @@
       "columns[0].title": "app.compositions.values.column-value",
       "columns[1].title": "app.compositions.values.column-type",
       "columns[2].title": "app.compositions.values.column-current",
-      "columns[3].title": "app.compositions.values.column-default"
+      "columns[3].title": "app.compositions.values.column-default-short"
     },
     "Tag/composition-detail-access-plan": {
       "label": "app.compositions.access-plan.active"

@@ -253,7 +253,7 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
     check(f'{label}: state', rows[0]['state'], want_state)
     check(f'{label}: stateLabel', rows[0]['stateLabel'], want_label)
     # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
-    check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else None)
+    check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else ('app.compositions.resources.state-healthy' if want_label == 'Healthy' else None))
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -900,8 +900,9 @@ for _lbl, _e, _want in (('a Status with reason Forbidden and no code', {'kind': 
     _o = jq(prog, {**forb_in, 'resErr': [_e]})
     _r = [r for r in _o['resources'] if r['name'] == 'redi' and r['kind'] in ('Deployment', 'deployments')][0]
     check(f'403 by code/reason only: {_lbl}', _r['state'], _want)
-check('a row carries a catalog key only where the label is this chart\'s own word (unread)',
-      sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['unread'])
+# "Healthy" is this chart's word too (a Healthy tag read English in Italian): the keyed states are exactly healthy and unread.
+check('a row carries a catalog key only where the label is this chart\'s own word (healthy, unread)',
+      sorted({r['state'] for r in jq(prog, forb_in)['resources'] if 'labelKey' in r}), ['healthy', 'unread'])
 check('the relations table opens a row by the RA row\'s own navHref', relations['spec']['widgetData']['rowNavigateTo'], '{route}')
 check('and carries the label and, where the word is this chart\'s own, its labelKey', '.stateLabel' in expr and '.labelKey' in expr and '.navHref' in expr, True)
 

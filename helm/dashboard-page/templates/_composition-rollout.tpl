@@ -90,7 +90,7 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
       { key: "installing", label: (if $upgrading then "Upgrading" else "Installing" end), labelKey: (if $upgrading then "app.compositions.rollout.stage-upgrading" else "app.compositions.rollout.stage-installing" end),
         state: (if $installing and ($failedAt != "installing") then "current" elif $failedAt == "installing" then "failed" elif $installed then "done" else "pending" end) },
       { key: "installed", label: "Installed", labelKey: "app.compositions.rollout.stage-installed", state: (if $installed and ($upgrading | not) then "done" else "pending" end) },
-      { key: "ready", label: "Getting ready", labelKey: "app.compositions.rollout.stage-getting-ready",
+      { key: "ready", label: "Ready", labelKey: "app.compositions.rollout.stage-ready",
         state: (if $v.ready and ($failedAt != "ready") then "done" elif $failedAt == "ready" then "failed"
                 elif $installed and ($installing | not) and ($failed | not) and ($paused | not) then "current" else "pending" end) } ] as $stages
   | (if $phase == "paused" then ["app.compositions.rollout.paused", "Paused", {}]

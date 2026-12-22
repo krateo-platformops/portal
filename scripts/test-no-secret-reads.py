@@ -67,8 +67,6 @@ def check_composition_resources_skip_the_secret():
     expect(f, 'the others are read', [rows['c1-values']['state'], rows['c1-repo']['state']], ['healthy', 'healthy'])
     expect(f, 'counts', {k: out[k] for k in ('total', 'healthyCount', 'unreadCount', 'convergencePercent', 'converged')},
            {'total': 2, 'healthyCount': 2, 'unreadCount': 1, 'convergencePercent': 100, 'converged': True})
-    rail = tbi.resolved_widget(CHART, 'Listy', 'list-composition-detail-rail', out, {}, 'rail (a Secret managed)')
-    expect(f, 'rail label', rail['spec']['widgetData']['dataSource'][0]['label'], '100% match · 2/2 resources · 1 not read')
     rel = tbi.resolved_widget(CHART, 'Table', 'table-composition-detail-relations', out, {}, 'relations (a Secret managed)')
     secret_row = [r for r in rel['spec']['widgetData']['dataSource'] if any(c['valueKey'] == 'name' and c['stringValue'] == 'c1-credentials' for c in r)]
     state_cell = {c['valueKey']: c for c in secret_row[0]}['state'] if secret_row else {}

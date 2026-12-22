@@ -1,0 +1,23 @@
+{{/* "Back to Compositions" under the sentence that says the composition is gone or not readable: a person who followed a stale link
+     (a bookmark, a notification, a deleted composition) had only the breadcrumb to go on. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-gone-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Back to Compositions
+    labelKey: app.compositions.gone.back
+    type: default
+    size: middle
+    clickActionId: back
+    actions:
+      navigate:
+        - id: back
+          type: navigate
+          path: /compositions
+  resourcesRefs:
+    items: []
