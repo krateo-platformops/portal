@@ -760,14 +760,14 @@ def check_scope_is_the_explicit_audit_grant(c):
     bar = lambda o, label: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', o, {}, label)['spec']['widgetData']['items']]
     expect(p, 'no grant, Raise a request not in the menu: the pill alone, no button to nowhere', bar(out, 'scope bar (no grant)'), ['audit-scope-pill'])
     reqs, out_sd, _ = records(c, {}, NOBODY_SD)
-    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out_sd, {}, 'request access (no grant)')['spec']['widgetData']
-    expect(p, 'no grant, Raise a request in the menu: Request access, to the service desk form',
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out_sd, {}, 'ask for another namespace (no grant)')['spec']['widgetData']
+    expect(p, 'no grant, Raise a request in the menu: Ask for another namespace, to the service desk form',
            (bar(out_sd, 'scope bar (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
-           (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
+           (['audit-scope-pill', 'audit-scope-request'], 'Ask for another namespace', 'app.audit.scope.ask-namespace', '/service-desk/new'))
     expect(p, 'no grant: the records card says why once (the empty line), without the scope line, and no button to nowhere',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-completeness'])
-    expect(p, 'no grant, Raise a request in the menu: the empty state carries Request access too',
+    expect(p, 'no grant, Raise a request in the menu: the empty state carries Ask for another namespace too',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out_sd, {}, 'records card (no grant, menu)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-scope-request', 'audit-completeness'])
     expect(p, 'no grant: the empty line is the note', tbi.widget(c, 'Paragraph', 'audit-empty', 'text', out, {}), NO_GRANT_NOTE)
@@ -1727,22 +1727,25 @@ def check_filter_chips(c):
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_admin, ex, 'scope pill (admin)')['spec']['widgetData']
     expect(p, 'admin scope pill', (pill['label'], pill['labelKey'], pill['color']),
            ('Your scope', 'app.audit.scope.all', 'gray'))
-    expect(p, 'admin: no Request access, nothing to ask for',
+    expect(p, 'admin: no Ask for another namespace, nothing to ask for',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_admin, ex, 'scope bar (admin)')['spec']['widgetData']['items']],
            ['audit-scope-pill'])
     _, rec_ab, _ = records(c, {}, TEAM_AB)
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_ab, {}, 'scope pill (member)')['spec']['widgetData']
     expect(p, 'member scope pill names their namespaces', (pill['label'], pill['labelKey'], pill['labelParams']),
            ('Your scope', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
-    expect(p, 'member without Raise a request in the menu: the pill alone',
+    expect(p, 'member without Raise a request in the menu: the pill and the sentence that an administrator can grant another namespace, no button to nowhere',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']],
-           ['audit-scope-pill'])
+           ['audit-scope-pill', 'audit-scope-ask-administrator'])
+    sentence = tbi.resolved_widget(c, 'Paragraph', 'audit-scope-ask-administrator', rec_ab, {}, 'ask the administrator (member)')['spec']['widgetData']
+    expect(p, 'the sentence and its key', (sentence['text'], sentence['textKey']),
+           ('An administrator can grant you another namespace.', 'app.audit.scope.ask-administrator'))
     _, rec_sd, _ = records(c, {}, TEAM_A_SD)
-    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_sd, {}, 'request access (member, menu)')['spec']['widgetData']
-    expect(p, 'member with Raise a request in the menu: Request access to another namespace, to the service desk form',
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_sd, {}, 'ask for another namespace (member, menu)')['spec']['widgetData']
+    expect(p, 'member with Raise a request in the menu: Ask for another namespace, the same words as the empty state, to the service desk form',
            (req['label'], req['labelKey'], req['actions']['navigate'][0]['path'],
             [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_sd, {}, 'scope bar (member, menu)')['spec']['widgetData']['items']]),
-           ('Request access', 'app.audit.scope.request-more', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
+           ('Ask for another namespace', 'app.audit.scope.ask-namespace', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
     many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
     expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),

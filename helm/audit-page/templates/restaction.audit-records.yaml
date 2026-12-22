@@ -155,7 +155,7 @@ spec:
       filter: '((.tracePage // {}) | (.metadata.name // "")) == "page-trace-detail"'
       continueOnError: true
       errorKey: tracePageError
-    {{/* Whether Raise a request is in the caller's menu (AUD-1): the scope pill offers Request access, which opens it, only
+    {{/* Whether Raise a request is in the caller's menu (AUD-1): the scope pill offers Ask for another namespace, which opens it, only
          for a caller who may `get` that page root, as `tracePage` does for the trace page. Only the button reads it; no row does. */}}
     - name: raisePage
       path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.serviceDeskNamespace" . }}/flexes/page-request-new

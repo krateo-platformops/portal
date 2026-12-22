@@ -332,10 +332,7 @@
       "label": "app.audit.records.open-trace"
     },
     "Button/audit-scope-request": {
-      "label": [
-        "app.audit.scope.request",
-        "app.audit.scope.request-more"
-      ]
+      "label": "app.audit.scope.ask-namespace"
     },
     "Card/audit-activity-card": {
       "extra": [],
@@ -462,6 +459,9 @@
     },
     "Paragraph/audit-record-trace-restricted": {
       "text": "app.audit.drawer.trace-restricted"
+    },
+    "Paragraph/audit-scope-ask-administrator": {
+      "text": "app.audit.scope.ask-administrator"
     },
     "Paragraph/audit-table-caption": {
       "text": "app.audit.records.table-caption"

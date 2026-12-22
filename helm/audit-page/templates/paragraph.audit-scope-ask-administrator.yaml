@@ -1,0 +1,19 @@
+{{/* The sentence in place of "Ask for another namespace" when there is no way to ask from here (no service desk, or Raise a
+     request is not in the person's menu): somebody whose scope is narrowed is told who can widen it. Drawn by flex.audit-scope-bar
+     for a narrowed scope only. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-ask-administrator
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  widgetData:
+    text: An administrator can grant you another namespace.
+    textKey: app.audit.scope.ask-administrator
+    type: secondary
+  resourcesRefs:
+    items: []

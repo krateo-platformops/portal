@@ -1,4 +1,4 @@
-{{/* "Request access" beside the scope pill (AUD-1): to the service desk's Raise a request form, for a
+{{/* "Ask for another namespace" beside the scope pill (AUD-1): to the service desk's Raise a request form, for a
      caller whose scope is narrowed ("... to another namespace") or empty. A cluster-wide reader has
      nothing to ask for, and a caller without that page in their menu has nowhere to go, so the flex
      leaves the button out for both (audit-records' canRaiseRequest). */}}
@@ -16,8 +16,8 @@ spec:
     name: audit-records
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Request access
-    labelKey: app.audit.scope.request
+    label: Ask for another namespace
+    labelKey: app.audit.scope.ask-namespace
     size: middle
     clickActionId: request-access
     actions:
@@ -25,8 +25,5 @@ spec:
         - id: request-access
           type: navigate
           path: /service-desk/new
-  widgetDataTemplate:
-  - forPath: labelKey
-    expression: '${ if .scope == "namespaces" then "app.audit.scope.request-more" else "app.audit.scope.request" end }'
   resourcesRefs:
     items: []
