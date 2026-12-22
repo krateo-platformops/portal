@@ -1833,8 +1833,7 @@ def check_dashboard_layout(c):
            [('audit-activity-card', 24, 24, 24)])
     expect(p, 'three charts share the row, a third each', [i['lg'] for i in wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']], [8, 8, 8])
     hdr = wd(c, 'PageHeader', 'audit-page-header', {})
-    expect(p, 'header: the sentence under the title (a literal and its key, the same for everyone) and the button alone', (hdr.get('subtitle'), hdr.get('subtitleKey'), ids(hdr['items'])),
-           ('Every change made through the portal and the platform API: who, which object, and the outcome.', 'app.audit.header.subtitle', ['audit-ask-agentiko']))
+    expect(p, 'header: no subtitle, the button alone', ('subtitle' in hdr, ids(hdr['items'])), (False, ['audit-ask-agentiko']))
     # Every container accepts the kinds it holds (a Row takes no inputs: hence the search wrap).
     for d in c.docs:
         if not d.get('apiVersion', '').startswith('widgets.templates.krateo.io/'):

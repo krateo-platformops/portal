@@ -1,7 +1,7 @@
-{{/* The /audit page header: the title, the line under it and "Ask Agentiko →" (button.audit-ask-agentiko), which carries
-     its own apiRef, so the header itself reads nothing. The line says what the records are, as the approved canvas draws it; it is the
-     same for every caller, so it is a literal and a catalog key. (The "no subtitle" of the earlier mockup A4 was an implementer's choice,
-     not a ruling.) Whose records these are is said under the records (tag.audit-scope-pill). */}}
+{{/* The /audit page header: the title and "Ask Agentiko →" (button.audit-ask-agentiko), which carries
+     its own apiRef, so the header itself reads nothing. No subtitle (mockup A4): the shell's
+     breadcrumb (Observability / Audit) sits above the title, and whose records these are is said
+     under the records (tag.audit-scope-pill). */}}
 kind: PageHeader
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -15,8 +15,6 @@ spec:
   widgetData:
     title: Audit
     titleKey: app.audit.header.title
-    subtitle: Every change made through the portal and the platform API: who, which object, and the outcome.
-    subtitleKey: app.audit.header.subtitle
     allowedResources:
     - buttons
     items:

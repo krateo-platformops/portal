@@ -328,8 +328,7 @@ spec:
              askHref: ("/incidents?ask=" + (("Investigate the \"" + (.spec.displayName // .metadata.name // "this alert") + "\" observability alert — it is firing but has no open incident."
                + (if $never and ($c.message // "") != "" then " It never opens one: " + $c.message else "" end)
                + " Run a root-cause analysis and give me the concrete next steps.") | @uri)) } | if .detailKey == null then del(.detailKey) else . end)
-       ] | sort_by(.never)) as $awaitingAll
-    | ($awaitingAll | .[0:8]) as $awaiting
+       ] | sort_by(.never) | .[0:8]) as $awaiting
     | def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
       def cap($k): if length > $k then (.[0:($k - 1)] + "…") else . end;
       # One incident in a prompt: its title, its root cause when there is one, and the DAY it was
@@ -427,15 +426,6 @@ spec:
         projects: $projects,
         awaiting: $awaiting,
         awaitingCount: ($awaiting | length),
-        # The line under the page title ("4 in the last 7 days · 1 open · 1 alert firing without an incident"): every incident the person may see, never the
-        # rows a search or a state chip leaves, so it cannot disagree with the page the moment a filter is applied. `total` is what was triggered in the range, `open`
-        # what is Open now (whenever it began), `awaiting` the alerts firing with no incident (the whole count: the card lists at most eight). A part that is 0 is
-        # left out by the message; a failed read has no line (the page says why).
-        headerLine: (if $failed then null
-                     else { total: ([ $allRows[] | select((.triggeredAt | epoch) as $a | $a != null and $a >= $now - $window) ] | length),
-                            open: ([ $allRows[] | select(.stateKey == "open") ] | length),
-                            awaiting: ($awaitingAll | length),
-                            range: $range } end),
         alertsFailed: $alertsFailed,
         failed: $failed,
         readError: $err,

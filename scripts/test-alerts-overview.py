@@ -356,13 +356,8 @@ def check_cards():
 def check_header_and_asks():
     f = []
     hdr = w('PageHeader', 'alerts-page-header', resolve({}))
-    expect(f, 'header: Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', [i['resourceRefId'] for i in hdr['items']],
-           ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
-    base = resolve({})
-    hl = base.get('headerLine')
-    expect(f, 'header: the line is the catalog message with the total and the firing count', (hdr.get('subtitleKey', ''), hdr.get('subtitleParams', {})),
-           ('', {}) if hl is None or hl['total'] == 0 else ('app.alerts.header.line', {'total': hl['total'], 'firing': hl['firing']}))
-    expect(f, 'header: a search or a state chip does not change it', resolve({'q': 'zzz-no-such-alert', 'status': 'ok'}).get('headerLine'), hl)
+    expect(f, 'header: no subtitle; Ask, Your drafts (ALR-3) and New (one Agentiko button, decided 2026-11-14)', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
+           (False, ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new']))
     ex = {'projects': 'krateo-system', 'status': 'ok', 'range': '30d', 'view': 'table'}
     out = resolve(ex)
     path = w('Button', 'alerts-ask-agentiko', out, ex)['actions']['navigate'][0]['path']
