@@ -821,13 +821,13 @@ AUDIT = {'theme': ('settings-theme-audit', 'settings-theme-audit-link', 'app-the
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', "
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', "
        "'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
 _RID = "LogAttributes['krateo.audit.request_id']"
 _PH = "LogAttributes['krateo.audit.record_phase']"
 _AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # Which records count (portal#1058), written out here independently of the chart's define.
-POP = POP + (f" AND ({_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
+POP = POP + (f" AND (ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
 _DK = f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), ''), if({_RID} != '', 0, _part_index), if({_RID} != '', 0, _part_offset)"
 WHEN = '2026-12-03 10:00:00 UTC'
 

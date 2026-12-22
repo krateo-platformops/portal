@@ -244,6 +244,7 @@ SNOW = 'github.com/krateo-platformops/snowplow/audit'
 RDC = 'rest-dynamic-controller/audit'
 RDC_FULL = 'github.com/krateo-platformops/rest-dynamic-controller/audit'      # demo's spelling
 IDENT = 'github.com/krateo-platformops/identity-lifecycle/audit'
+ACTION = 'github.com/krateo-platformops/identity-lifecycle/audit/action'   # the group service's scope: the only one that pairs
 ACCESS_REVIEW = 'github.com/krateo-platformops/access-review/audit'
 AUTHN = 'github.com/krateo-platformops/authn/audit'      # audit v0.22.0 schema_gen.go:1387 (schemaPopulations); TODO(acmp): confirm
 PAM_HOP = 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit'      # audit v0.22.0 schema_gen.go:1400; TODO(acmp): confirm against agentgateway-policies 0.8.25
@@ -461,6 +462,7 @@ class FakeClickHouse:
 
             def finalize(self):
                 return self.v or 0
+        self.db.create_function('toUInt64OrZero', 1, lambda v: int(v) if isinstance(v, str) and v.isdigit() else (v if isinstance(v, int) and v >= 0 else 0))
         self.db.create_aggregate('minIf', 2, type('MinIf', (ExtremeIf,), {'pick': staticmethod(min)}))
         self.db.create_aggregate('maxIf', 2, type('MaxIf', (ExtremeIf,), {'pick': staticmethod(max)}))
         self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT)')
@@ -556,14 +558,14 @@ OUTCOME = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started',
 # The SQL this page sends, written out independently of the chart's defines.
 SCOPES = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
-PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit'"  # the scopes that write intent/result pairs (audit.scopes.paired)
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')")
+PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit/action'"  # the scopes that write intent/result pairs (audit.scopes.paired)
 RID = "LogAttributes['krateo.audit.request_id']"
 PHASE = "LogAttributes['krateo.audit.record_phase']"
 AFFECTED_KEY = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # WHICH RECORDS COUNT (portal#1058), written out here independently of the chart: not an intent, or an intent without an id, or an intent whose id has no
 # result anywhere (a bounded lookup that no chip filter reaches) and that is the group.* one of its id (or whose id has no group.* intent).
-COUNTED = (f"({RID} = '' OR {PHASE} != 'intent' OR ({RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'result' AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}) "
+COUNTED = (f"(ScopeName NOT IN ({PAIRED}) OR {RID} = '' OR {PHASE} != 'intent' OR ({RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'result' AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}) "
            f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}))))")
 POP = SCOPES + ' AND ' + COUNTED
 DEDUPE_KEY = f"concat({RID}, '|', {PHASE}, '|', LogAttributes['krateo.action'], '|', {AFFECTED_KEY})"
@@ -584,7 +586,7 @@ KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Ti
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
-          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
           "LogAttributes['server.address'] = '') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied', 'unknown', 'started'))")
 ROWS_SQL = ("SELECT *, count() OVER () AS matched FROM (SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
@@ -623,7 +625,7 @@ def facets_sql(window='24 HOUR', access=''):
 # THE SEARCH: what a record shows, each field searched case-insensitively for the bound parameter. The
 # action is searched as the page names it, too (POST is "Create").
 SEARCHED = ["LogAttributes['user.name']",
-            "CASE WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') AND LogAttributes['krateo.action'] != '' "
+            "CASE WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') AND LogAttributes['krateo.action'] != '' "
             "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
@@ -943,7 +945,9 @@ def check_identity_lifecycle_scope(c):
            [r for r in o['rows'] if r['scope'] == IDENT], [])
     # The kept subquery admits the same scopes, so an identity record's own trace can be linked.
     # the population, the kept subquery and the two pairing lookups (audit.scopes.paired) name the identity scope
-    expect(p, 'the kept subquery names all three scopes', sql_of(records(c, {}, ADMIN, ch)[0][0][1]).count(IDENT), 4)
+    _q = sql_of(records(c, {}, ADMIN, ch)[0][0][1])
+    expect(p, 'the controllers\' scope is in the population and the kept subquery', _q.count("'" + IDENT + "'"), 2)
+    expect(p, 'the group service\'s scope: population, kept, the not-paired test and the two pairing lookups', _q.count("'" + ACTION + "'"), 5)
     return p
 
 # access-review's records, as its source writes them (internal/controllers/campaign/audit.go, audit library schema
@@ -1087,12 +1091,12 @@ def undecided_scopes(population, excluded, vendored):
 
 
 def check_scopes_follow_the_library(c):
-    """Every scope of the audit library's populations (v0.22.0, vendored) is in the page's population or in the chart's
+    """Every scope of the audit library's populations (v0.25.0, vendored) is in the page's population or in the chart's
     exclusions; the control: drop one from either and the check names it."""
     import re
     p = []
     here = os.path.dirname(os.path.abspath(__file__))
-    vend = open(os.path.join(here, 'fixtures', 'audit-populations.v0.22.0.yaml')).read()
+    vend = open(os.path.join(here, 'fixtures', 'audit-populations.v0.25.0.yaml')).read()
     vend = vend.split('populations:', 1)[1].split('legacy_controls:', 1)[0]
     vendored = re.findall(r'^\s*- scope: (\S+)', vend, re.M)
     tpl = open(os.path.join(here, '..', 'helm', 'audit-page', 'templates', '_audit.tpl')).read()
@@ -1125,13 +1129,13 @@ def check_reasons_follow_the_library(c):
     import re
     p = []
     here = os.path.dirname(os.path.abspath(__file__))
-    pops = open(os.path.join(here, 'fixtures', 'audit-populations.v0.22.0.yaml')).read().split('populations:', 1)[1].split('legacy_controls:', 1)[0]
+    pops = open(os.path.join(here, 'fixtures', 'audit-populations.v0.25.0.yaml')).read().split('populations:', 1)[1].split('legacy_controls:', 1)[0]
     writer_of = dict(re.findall(r'- scope: (\S+)\n\s+writer: (\w+)', pops))
     reqs, _, _ = records(c, {}, ADMIN)
     population = re.findall(r"'([^']+)'", re.search(r'ScopeName IN \(([^)]*)\)', sql_of(reqs[0][1])).group(1))
     writers = sorted({writer_of.get(sc, 'controller') for sc in population})      # rdc's long spelling is not in the library: a controller
-    expect(p, 'the page reads the request, controller and pam writers', writers, ['controller', 'pam', 'request'])
-    lines = open(os.path.join(here, 'fixtures', 'audit-denial-reasons.v0.22.0.yaml')).read().splitlines()
+    expect(p, 'the page reads the request, action, controller and pam writers', writers, ['action', 'controller', 'pam', 'request'])
+    lines = open(os.path.join(here, 'fixtures', 'audit-denial-reasons.v0.25.0.yaml')).read().splitlines()
     reasons = set()
     for w in writers:
         line = next(l for l in lines if l.strip().startswith(w + ':'))
@@ -2367,7 +2371,7 @@ def pair_rec(ago_ms, action, phase, rid, outcome='', user='admin', uid='', affec
         at['krateo.audit.membership.group'] = group
     at.update(extra or {})
     return rec(ago_ms, ns, user, 'POST', '', 'team' if action.startswith('group.') else 'kim', outcome, 0,
-               kind='Group' if action.startswith('group.') else 'KeycloakUserGroupMembership', scope=IDENT, action=action, extra=at)
+               kind='Group' if action.startswith('group.') else 'KeycloakUserGroupMembership', scope=ACTION, action=action, extra=at)
 
 
 def paired_ch(*rows):
@@ -2413,6 +2417,75 @@ def check_group_refusal_words(c):
         _, out, _ = records(c, {}, ADMIN, paired_ch(pair_rec(20 * M, act, 'result', 'e1', 'denied', affected='kim', uid='u-kim', group='', extra={'krateo.audit.object_ref.name': ''})))
         cs = cells(table(c, out, {}, 'no group named')[0])
         expect(p, f'{act} with no group named: the word alone, and no dangling "group"', (cs['action']['stringValue'], 'group ' in cs['name']['stringValue'] + ' ', cs['name']['stringValue'].strip().endswith('group')), (want, False, False))
+    return p
+
+
+def otlp_rows(path, end_ago_ms=30 * 60 * 1000, scope=None):
+    """The rows an OTLP export request (audit's own examples) becomes in krateo_audit: the scope each file carries itself (or `scope`, to prove a
+    control), the attributes flattened as the collector flattens them (booleans as 'true'/'false'), one second apart, the last record the newest."""
+    d = json.load(open(path))
+    recs = []
+    for rl in d['resourceLogs']:
+        for sl in rl['scopeLogs']:
+            for r in sl['logRecords']:
+                at = {}
+                for a in r['attributes']:
+                    v = a['value']
+                    at[a['key']] = str(v['boolValue']).lower() if 'boolValue' in v else str(list(v.values())[0])
+                recs.append({'ScopeName': scope or sl['scope']['name'], 'LogAttributes': at, 'TraceId': ''})
+    for i, r in enumerate(recs):
+        r['Timestamp'] = NOW_MS - end_ago_ms - (len(recs) - 1 - i) * 1000
+    return recs
+
+
+GROUP_EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'group-records-v0.25.0')
+
+
+def check_group_records_as_the_service_writes_them(c):
+    """audit v0.25.0's own example files (examples/group-records, copied with their version), loaded under the scope each file carries itself,
+    never one this page chooses: the page shows each case, a file delivered twice shows the same, and the control proves the scope is what lets the
+    records in (the same files under a scope the page does not read show nothing)."""
+    p = []
+    names = ('pair', 'lone-intent', 'unknown', 'refusal', 'deletion-three-people', 'self-join')
+    want = {'pair': [('group.create', 'result', 'success')], 'lone-intent': [('membership.join', 'intent', 'started')],
+            'unknown': [('membership.leave', 'result', 'unknown')], 'refusal': None, 'deletion-three-people': [('group.delete', 'result', 'success')],
+            'self-join': None}
+    got = {}
+    for n in names:
+        rows = otlp_rows(os.path.join(GROUP_EXAMPLES, n + '.json'))
+        scopes = sorted({r['ScopeName'] for r in rows})
+        expect(p, f'{n}: the file carries the group service\'s own scope', scopes, [ACTION])
+        _, out, _ = records_all(c, {}, ADMIN, ch=paired_ch(*rows))
+        once = [(x['action'], x['phase'], x['outcome']) for x in out['rows']]
+        _, out2, _ = records_all(c, {}, ADMIN, ch=paired_ch(*(rows + [dict(r) for r in rows])))
+        twice = [(x['action'], x['phase'], x['outcome']) for x in out2['rows']]
+        expect(p, f'{n}: delivered twice shows the same rows and counts', (twice, out2['counts']['total']), (once, out['counts']['total']))
+        expect(p, f'{n}: one row, counted once, nothing unread', (len(once), out['counts']['total'], out['counts']['unread'], out['check']), (1, 1, 0, True))
+        if want[n]:
+            expect(p, f'{n}: its row', once, want[n])
+        got[n] = out
+        _, none, _ = records_all(c, {}, ADMIN, ch=paired_ch(*otlp_rows(os.path.join(GROUP_EXAMPLES, n + '.json'), scope=ACTION + 'x')))
+        expect(p, f'{n}: CONTROL, under a scope the page does not read the same records show nothing', none['rows'], [])
+    r = got['refusal']['rows'][0]
+    expect(p, 'refusal: denied, with the reason the writer gave, and no person and no group named', (r['outcome'], r['denial'], r.get('affected', ''), r.get('mgroup', '')), ('denied', 'not_administrator', '', ''))
+    # a deletion's row names the group, with no dangling dash for the person that is not named
+    cs = cells(table(c, got['deletion-three-people'], {}, 'deletion')[0])
+    expect(p, 'deletion: the name cell is the group alone, keyed', (cs['name']['stringValue'], cs['name'].get('stringValueKey'), cs['name'].get('stringValueParams')),
+           ('Group /tenants/test', 'app.audit.table.name-group-only', {'group': '/tenants/test'}))
+    # the drawer of the deletion says how many people were in the group (member_count), as a plural key; another record says nothing of it
+    rows = otlp_rows(os.path.join(GROUP_EXAMPLES, 'deletion-three-people.json'))
+    rid = rows[0]['LogAttributes']['krateo.audit.request_id']
+    responses, _chs = served(paired_ch(*rows))
+    responses.update({'moments': _chs, 'people': _chs})
+    d = resolve(c.get('RESTAction', 'audit-record'), {'recRid': rid, 'recAction': 'Group deleted', 'recName': '—', 'recMemberGroup': '/tenants/test'}, responses, ADMIN)[2]
+    f = [x for x in d['facts'] if x.get('labelKey') == 'app.audit.drawer.field-members']
+    expect(p, 'deletion drawer: how many people were in the group', [(x['value'], x['valueKey'], x['valueParams']) for x in f], [('3 people', 'app.audit.drawer.members-count', {'count': 3})])
+    expect(p, 'deletion drawer: and the name is the group alone', [x['value'] for x in d['facts'] if x['label'] == 'Name'], ['Group /tenants/test'])
+    rows = otlp_rows(os.path.join(GROUP_EXAMPLES, 'pair.json'))
+    responses, _chs = served(paired_ch(*rows))
+    responses.update({'moments': _chs, 'people': _chs})
+    d = resolve(c.get('RESTAction', 'audit-record'), {'recRid': rows[0]['LogAttributes']['krateo.audit.request_id'], 'recAction': 'Group created'}, responses, ADMIN)[2]
+    expect(p, 'control: a record with no member count says nothing of one', [x for x in d['facts'] if x.get('labelKey') == 'app.audit.drawer.field-members'], [])
     return p
 
 
@@ -2886,6 +2959,7 @@ def main():
         ('Summary cards open the record drawer with the table row\'s extras', lambda: check_view_record_on_cards(c)),
         ('A4 activity: buckets per range, consecutive, ending now, summing to the figures', lambda: check_trend(c)),
         ('refusals of the groups service and an unknown one in words (portal#1058)', lambda: check_group_refusal_words(c)),
+        ('the group service\'s own example records (audit v0.25.0), under the scope they carry', lambda: check_group_records_as_the_service_writes_them(c)),
         ('paired records (portal#1058): one change is one row; intent, result, unknown, a deletion with people', lambda: check_paired_records(c)),
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),

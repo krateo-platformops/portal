@@ -1,4 +1,4 @@
-# VENDORED, byte-exact from github.com/krateo-platformops/audit v0.22.0, schema/v1.yaml, the `populations` section (lines 625-679):
+# VENDORED, byte-exact from github.com/krateo-platformops/audit v0.25.0 (commit 4b412542c5e284b38ff5e94a480fc8c83198dce8), schema/v1.yaml, the `populations` section (lines 699-762):
 # the instrumentation scopes that write audit records. scripts/test-audit-page.py (check_scopes_follow_the_library) fails when a
 # scope listed here is neither in the audit page's population (audit.scopes) nor in the chart's explicit exclusions
 # (audit.scopes.excluded in helm/audit-page/templates/_audit.tpl). To bump: copy the section of the new tag, then decide each new scope.
@@ -53,7 +53,16 @@ populations:
   - scope: github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
     writer: pam
     who: pam-hop
+  # v0.25.0: the group service, a person's or an agent's action on the
+  # identity provider's groups. A scope of its own, beside the same module's
+  # controller scope, as authn's (authn/audit/controller) are.
+  - scope: github.com/krateo-platformops/identity-lifecycle/audit/action
+    writer: action
+    who: identity-lifecycle's group service (group.create, group.describe, group.delete, membership.join, membership.leave)
   # v0.14.0 (oasgen-provider#543).
   - scope: github.com/krateo-platformops/oasgen-provider/audit
     writer: controller
     who: oasgen-provider's RBAC (rbac.apply, rbac.delete) and admission-policy (admissionpolicy.apply) writes
+
+# Rows written before this schema, kept as the positive control of the live
+# query: they carry no krateo.audit.schema_version and no event.name attribute.

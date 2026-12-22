@@ -27,7 +27,7 @@
                   AND LogAttributes['k8s.resource.resource'] = 'auditrecords')
          AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews',
                   'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews')
-         AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')
+         AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit')
        (the offboarding and access-review trails are on /audit. This strip has no affected-user column yet, so such a
        row would show the controller's service account as its target; showing the person here is a later decision.)
        ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON
