@@ -29,9 +29,11 @@ ROOT = os.path.dirname(HERE)
 CHART = os.path.join(ROOT, 'helm', 'compositions-page')
 JQ = os.environ.get('JQ', 'jq')
 NS, NAME = 'krateo-system', 'publish-cb-v2-20261002-1'
-POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
+POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') OR "
+       "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
+       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc')))")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 
 
