@@ -78,6 +78,18 @@ spec:
     rowNavigateTo: '{route}'
     {{/* The row whose `selected` cell reads "true" is the picked tenant (frontend 1.8.181). */}}
     rowSelectedKey: selected
+    {{/* The link the canvas draws on each row ("Tenants keeps its table, with a link on each row"): the same scoped dashboard the row's click opens, as a
+         visible text link beside the row (`inline`), so the row does not rely on a click nobody is told about. */}}
+    rowActions:
+    - actionId: open-tenant
+      label: Open
+      labelKey: app.dashboard.tenants.open
+      inline: true
+    actions:
+      navigate:
+      - id: open-tenant
+        type: navigate
+        path: ${route}
     columns:
     - valueKey: tenant
       title: Tenant
