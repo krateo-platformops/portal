@@ -3,10 +3,12 @@
   checks it). Called with a dict: `root` (the chart's root context), `prefix` (the widgets' name prefix, so two charts never collide), `keyExtras` (the page's
   extras that partition the cache cell: whatever the announcements RESTAction reads from the request, here the page's own identity and `blueprint`).
 
-  Bound to the RESTAction values `announcements.apiRef` names, never to one by name: its answer is {count, items[], announcementsError}, already ordered by
+  Bound to the portal's own RESTAction "announcements-slot" (announcements.restaction below), which is always there while the slot is on and reads the
+  RESTAction values `announcements.apiRef` names, never one by name. The slot's answer is that source's {count, items[], announcementsError}, already ordered by
   severity then start, and each item has severity (info|warning|error), title, text, optionally titleKey/titleParams and textKey/textParams. The first three are Alerts
   (severity is the type; the key replaces the literal when the item names one); the rest fold under "Show N more" in one more Alert. A failed read has no items
-  and draws nothing: an announcement that could not be read is not one to invent, and it never blocks the page. `identityContext: [username]` because the
+  and draws nothing: an announcement that could not be read is not one to invent, and it never blocks the page. That includes a source that does not exist or
+  that the caller may not read: the widgets never point at it, so no widget can fail to resolve; the slot RESTAction records the failure in announcementsError. `identityContext: [username]` because the
   RESTAction filters by what the caller may see.
 */}}
 {{- define "announcements.widgets" -}}
@@ -14,7 +16,6 @@
 {{- $p := .prefix -}}
 {{- $ke := .keyExtras -}}
 {{- $ns := $r.Values.namespace -}}
-{{- $ra := $r.Values.announcements.apiRef -}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -26,8 +27,8 @@ spec:
   keyExtras: {{ $ke }}
   identityContext: [username]
   apiRef:
-    name: {{ $ra.name }}
-    namespace: {{ $ra.namespace }}
+    name: announcements-slot
+    namespace: {{ $ns }}
   widgetData:
     allowedResources:
     - alerts
@@ -66,8 +67,8 @@ spec:
   keyExtras: {{ $ke }}
   identityContext: [username]
   apiRef:
-    name: {{ $ra.name }}
-    namespace: {{ $ra.namespace }}
+    name: announcements-slot
+    namespace: {{ $ns }}
   widgetData:
     type: info
     showIcon: true
@@ -104,8 +105,8 @@ spec:
   keyExtras: {{ $ke }}
   identityContext: [username]
   apiRef:
-    name: {{ $ra.name }}
-    namespace: {{ $ra.namespace }}
+    name: announcements-slot
+    namespace: {{ $ns }}
   widgetData:
     type: info
     showIcon: true
@@ -132,4 +133,40 @@ spec:
 {{/* announcements.on: "true" when this install names the RESTAction that serves announcements (values `announcements.apiRef`, no default), else "". */}}
 {{- define "announcements.on" -}}
 {{- if and .Values.announcements .Values.announcements.apiRef .Values.announcements.apiRef.name .Values.announcements.apiRef.namespace }}true{{ end -}}
+{{- end -}}
+
+{{/*
+  announcements.restaction: the slot's own RESTAction, rendered by every chart that has the slot (this file is byte-identical in each), only while the slot is on.
+  Its one stage reads the RESTAction values `announcements.apiRef` names, by its literal apiserver path, and runs it IN-PROCESS as the caller (`resolve: true`: snowplow
+  fetches the RESTAction CR and substitutes its resolved ENVELOPE, the whole {kind, apiVersion, metadata, spec, status} exactly as an HTTP /call returns it
+  (dispatchers/nested_call.go: "the WHOLE RESTAction envelope, NOT the bare Status.Raw"), so the source's answer is under `.source.status`, the caller's own RBAC applying; resolve is opt-in, resolvers/restactions/api/resolve.go `ptr.Deref(apiCall.Resolve, false)`).
+  `continueOnError` + `errorKey: announcementsError`: a source that does not exist (404), that the caller may not read (403) or that fails to resolve is recorded there
+  as one more entry of the list and the answer is {count: 0, items: [], announcementsError: [...]}, which the strip draws as nothing. The widgets read THIS RESTAction,
+  which always exists, so the frontend never meets a dangling apiRef (its "Data source unavailable" card). The source's own announcementsError is carried through.
+  The page's request extras reach the source unchanged (the nested resolve keeps them), so what the source reads from them is as before.
+*/}}
+{{- define "announcements.restaction" -}}
+{{- $ra := .Values.announcements.apiRef -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: announcements-slot
+  namespace: {{ .Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: source
+    path: /apis/templates.krateo.io/v1/namespaces/{{ $ra.namespace }}/restactions/{{ $ra.name }}
+    verb: GET
+    resolve: true
+    continueOnError: true
+    errorKey: announcementsError
+  filter: |
+    def aslist: if type == "array" then . elif . == null then [] else [.] end;
+    ((.source // {}) | if type == "object" then (.status // {}) else {} end) as $s
+    | ($s | if type == "object" then . else {} end) as $s
+    | { count: (($s.count // 0) | if type == "number" then . else 0 end),
+        items: (($s.items // []) | if type == "array" then . else [] end),
+        announcementsError: ((.announcementsError | aslist) + ($s.announcementsError | aslist)) }
 {{- end -}}

@@ -423,6 +423,8 @@ def check_search():
     expect(f, 'the active search is a removable chip, then Clear all',
            [(c['label'], c['href'], c.get('removable', False)) for c in out['chips']],
            [('Search: HELM', '/agents', True), ('Clear all', '/agents', False)])
+    expect(f, 'the chips are catalog messages with their parts',
+           [(c['labelKey'], c.get('labelParams')) for c in out['chips']], [('app.shared.filters.search', {'q': 'HELM'}), ('app.shared.filters.clear-all', None)])
     expect(f, 'the page draws the chips row under the toolbar', items('Flex', 'agents-overview', out, ex)[:2], ['agents-toolbar', 'agents-active-filters'])
     expect(f, 'the charts follow it', (out['byHealth'], [(p['name'], p['count']) for p in out['byPattern']]),
            ([{'state': 'Healthy', 'count': 1}], [('Specialists', 1), ('Bench (no composition)', 1)]))
@@ -472,7 +474,7 @@ def check_page_and_table():
     params = parse_qs(path.partition('?')[2])
     expect(f, 'Ask keeps every filter', [k for k in params], ['status', 'view', 'ask'])
     expect(f, 'Ask names the view and what is wrong in it', params['ask'][0].startswith(
-        'Review the part of my agent control plane on screen (Status: Awaiting registration, NotAccepted): 1 agent and 1 tool server. '
+        'Review the part of my agent control plane on screen (Status: Awaiting registration, Not accepted): 1 agent and 1 tool server. '
         '1. nightly-review-agent cannot be reached through the gateway (not routed · no Allow rule) 2. cujbench-evidence is not Accepted (ReconcileFailed).'), True)
     expect(f, 'unfiltered Ask is unchanged', parse_qs(resolve({})['askHref'].partition('?')[2])['ask'][0].startswith('Review my agent control plane: 6 agents, 2 orchestrators.'), True)
     return f

@@ -116,12 +116,12 @@ BASE = ([{'f': {'kind': 'Alert', 'repo': 'org/x'}}] * 5 + [{'f': {'kind': 'Alert
 KEYS = ['projects', 'kind', 'repo', 'q', 'view']
 
 
-def facets(defs, extras, base=BASE, names=None):
+def facets(defs, extras, base=BASE, names=None, chip_key=None):
     """Run the helper the way a page RA does: filters from extras, then a facet per key, the hrefs."""
     program = defs + '''
     . as $x | $x.extras | fx_filters(["kind", "repo"]) as $flt
     | ($x.extras | fx_params(''' + json.dumps(KEYS) + ''')) as $p
-    | [ fx_facet($x.base; $flt; "kind"; "Kind"; $x.names), fx_facet($x.base; $flt; "repo"; "Repo"; {}) ] as $fc
+    | [ fx_facet($x.base; $flt; "kind"; "Kind"; $x.names''' + ('; ' + json.dumps(chip_key) if chip_key else '') + '''), fx_facet($x.base; $flt; "repo"; "Repo"; {}) ] as $fc
     | { filters: $flt, facets: $fc, matched: ($x.base | fx_apply($flt) | length),
         chips: fx_chips("/reviews"; $p; $fc), table: fx_href("/reviews"; fx_set($p; "view"; "table")),
         cards: fx_href("/reviews"; fx_set($p; "view"; "")),
@@ -206,6 +206,14 @@ for chart, ra in LIFT_FROM.items():
         check(f'{chart}: one removable chip per active value, then Clear all',
               [(c['label'], c.get('removable', False)) for c in out['chips']],
               [('Kind: Alert', True), ('Kind: Prompt', True), ('Repo: org/x', True), ('Clear all', False)])
+        check(f'{chart}: every chip names its catalog message, with the facet and value as parameters',
+              [(c['labelKey'], c.get('labelParams')) for c in out['chips']],
+              [('app.shared.filters.chip', {'facet': 'Kind', 'value': 'Alert', 'raw': 'Alert'}),
+               ('app.shared.filters.chip', {'facet': 'Kind', 'value': 'Prompt', 'raw': 'Prompt'}),
+               ('app.shared.filters.chip', {'facet': 'Repo', 'value': 'org/x', 'raw': 'org/x'}),
+               ('app.shared.filters.clear-all', None)])
+        ck = facets(defs, ext, chip_key='app.page.facet.kind')
+        check(f'{chart}: a facet may name its own chip message', [c['labelKey'] for c in ck['chips']][:2], ['app.page.facet.kind'] * 2)
         check(f'{chart}: a chip removes exactly its value', out['chips'][0]['href'],
               '/reviews?projects=team-a%2Cteam-b&kind=Prompt&repo=org%2Fx&q=cpu%20load')
         check(f'{chart}: the last value of a facet removes the param', out['chips'][2]['href'],
