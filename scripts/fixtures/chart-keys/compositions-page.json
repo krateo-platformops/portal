@@ -805,6 +805,10 @@
       "itemTemplate.linkText": "app.compositions.status.view"
     },
     "PageHeader/compositions-page-header": {
+      "subtitle": [
+        "app.compositions.header.line",
+        "app.compositions.header.line-in"
+      ],
       "title": "app.compositions.header.title"
     },
     "Paragraph/composition-detail-access-ended": {

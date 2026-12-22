@@ -318,6 +318,35 @@ def check_cards():
     return f
 
 
+def check_header_line():
+    """The line under the title counts everything the person may see in the chosen namespace and scope (never the rows a status,
+    kind, cluster or search filter leaves), says the namespace only when exactly one is chosen, and leaves a part that is 0 out."""
+    f = []
+    def line(extras, items=None):
+        out = resolve(extras, items)
+        wd = w('PageHeader', 'compositions-page-header', out, extras)
+        return out['headerLine'], wd.get('subtitle'), wd.get('subtitleKey'), wd.get('subtitleParams')
+    h, text, key, params = line({})
+    expect(f, 'the Workloads scope: 25 compositions, one creating, four need attention (the paused one is not among them)',
+           h, {'total': 25, 'creating': 1, 'needs': 4, 'namespace': ''})
+    expect(f, 'no namespace chosen: the plural sentence by key, the English beside it',
+           (text, key, params), ('25 compositions · 1 creating · 4 need you', 'app.compositions.header.line', h))
+    h, text, key, params = line({'projects': 'team-a'})
+    expect(f, 'one namespace chosen: it is named', (text, key, params['namespace']), ('25 in team-a · 1 creating · 4 need you', 'app.compositions.header.line-in', 'team-a'))
+    expect(f, 'two namespaces chosen: none is named', line({'projects': 'team-a,team-b'})[0]['namespace'], '')
+    base = line({})[0]
+    for label, extras in (('a status filter', {'status': 'failed'}), ('a kind', {'kind': 'WebApp'}), ('a search, which widens the table to every scope', {'q': 'zzz'}),
+                          ('a cluster', {'cluster': 'none'})):
+        expect(f, f'{label} does not change the line', line(extras)[0], base)
+    expect(f, 'the Platform scope is another scope: its own count', line({'scope': 'platform'})[0]['total'], 2)
+    quiet = [c for c in WORK if c['name'].startswith('pub-')]
+    h, text, key, params = line({}, quiet)
+    expect(f, 'a part that would be 0 is left out of the sentence, and the counts carry it as 0', (text, (h['creating'], h['needs'])), ('17 compositions', (0, 0)))
+    expect(f, 'one composition', line({}, quiet[:1])[1], '1 composition')
+    expect(f, 'nothing to count: no line at all', line({}, [])[1:3], ('', ''))
+    return f
+
+
 def check_charts():
     f = []
     ex = {'projects': 'team-a'}
@@ -845,7 +874,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_row_pin, check_failed_card_says_the_reason_in_words, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_row_pin, check_failed_card_says_the_reason_in_words, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_header_line, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 
