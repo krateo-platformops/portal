@@ -22,6 +22,8 @@ spec:
     label: Ask Agentiko to explain this trace
     labelKey: app.observability.ask-agentiko.explain-trace
     intent: agentiko
+    {{/* Beside the page's main action, which is always drawn (disabled with its reason, never removed), it is the outlined one: one filled button per header (P6). */}}
+    type: default
     size: middle
     clickActionId: ask
     actions:

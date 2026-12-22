@@ -654,6 +654,8 @@ spec:
     label: Ask Agentiko →
     labelKey: app.marketplace.action.ask-agentiko
     intent: agentiko
+    {{/* Beside the Install / Open button, which is always drawn, it is the outlined one: one filled button per row (P6). */}}
+    type: default
     size: middle
     clickActionId: ask
     actions:
