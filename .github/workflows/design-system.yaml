@@ -6,10 +6,10 @@
 # arrive as a failing check with a link, at the moment they matter, rather than as a document in
 # another repo that nobody here reads.
 #
-# The script is VENDORED into hack/design-lint/ rather than fetched. This repo already vendors its
-# scripts (hack/preflight-refs.py), CI here should not break because another repo landed a new
-# rule, and a lint that needs the network is a lint that fails on a bad morning. The trade is that
-# it can drift — re-copy the script, fixtures and self-test together when the rules change.
+# The script is VENDORED into hack/design-lint/ rather than fetched: CI here should not break
+# because another repo landed a new rule, and a lint that needs the network is a lint that fails
+# on a bad morning. The trade is that it can drift — re-copy the script, fixtures and self-test
+# together when the rules change.
 #
 # The chart is RENDERED with helm rather than text-substituted: replacing {{ … }} inline silently
 # loses every file using a control block — measured at 36 of 618 files, 6% of the tree, including

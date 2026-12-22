@@ -5,10 +5,10 @@ lint-portal-consistency — static checks for the design system's composition ru
 VENDORED from krateo-platformops/frontend `design/lint/`, which is the canonical source and where
 the rules themselves live (`design/03-composition.md`, `design/04-silent-failures.md`).
 
-Why a copy rather than a fetch: this repo already vendors its scripts (`hack/preflight-refs.py`),
-CI here should not break because another repo landed a new rule, and a lint that needs the network
-is a lint that fails on a bad morning. The cost is that this file can drift from upstream — if the
-rules change there, re-copy the script, its fixtures and its self-test together.
+Why a copy rather than a fetch: CI here should not break because another repo landed a new rule,
+and a lint that needs the network is a lint that fails on a bad morning. The cost is that this file
+can drift from upstream — if the rules change there, re-copy the script, its fixtures and its
+self-test together.
 
 VENDORED AT: krateo-platformops/frontend main @ a4f3e75 (design/lint/), re-copied 2026-11-09;
 `hex-colour` (T1) added 2026-11-10 from frontend#663.
