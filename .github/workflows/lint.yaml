@@ -148,6 +148,9 @@ jobs:
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
         run: python3 scripts/lint-extras-read.py --set observability.reconcileTracing=true,observability.snowplowSli=true
+      # A page root that says it ignores the header's scope (krateo.io/scope-ignored) really reads no `projects`; the control proves the check.
+      - name: pages that ignore the scope
+        run: python3 scripts/lint-scope-ignored.py --control
 
   # The chart declares its configuration surface twice — `# @schema` blocks in values.yaml and the
   # checked-in values.schema.json the installer actually enforces (it applies the SCHEMA's
