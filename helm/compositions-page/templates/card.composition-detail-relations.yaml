@@ -8,7 +8,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, apiVersion, kind, show]
+  keyExtras: [name, namespace, apiVersion, kind, show, resview]
   apiRef:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
@@ -21,16 +21,26 @@ spec:
       - tables
       - paragraphs
       - buttons
+      - segmenteds
     items:
       - resourceRefId: composition-detail-relations-count
       - resourceRefId: table-composition-detail-relations
   widgetDataTemplate:
+    {{/* Graph | List beside the heading, only while there is a graph to switch to (R4: no topology, no switch). */}}
+    - forPath: extraRefId
+      expression: '${ if (.graph != null) and ((.graph.nodes // []) | length) > 0 then "composition-detail-resources-view" else "" end }'
     {{/* Nothing to list says why, in one sentence, instead of a bare "No data" (a composition whose install has not finished records no resources yet; one that
          counts some but has no record of them says so; one whose own read failed says that, with Retry unless access was refused). */}}
     - forPath: items
       expression: '${ if ((.resources // []) | length) > 0 then [ { resourceRefId: "composition-detail-relations-count" } ] + (if (.show // "") == "no-signal" then [ { resourceRefId: "composition-detail-relations-show-all" } ] else [] end) + [ { resourceRefId: "table-composition-detail-relations" } ] + (if (((.rollout.phase // "") == "failed") or ((.rollout.phase // "") == "installing")) then [ { resourceRefId: "composition-detail-relations-note" } ] else [] end) elif (.readFailed // "") == "failed" then [ { resourceRefId: "composition-detail-relations-empty" }, { resourceRefId: "composition-detail-relations-retry" } ] else [ { resourceRefId: "composition-detail-relations-empty" } ] end }'
   resourcesRefs:
     items:
+      - id: composition-detail-resources-view
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-resources-view
+        namespace: {{ $.Values.namespace }}
+        resource: segmenteds
+        verb: GET
       - id: composition-detail-relations-note
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-relations-note

@@ -18,7 +18,7 @@ spec:
     size: small
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ "app.compositions.resources-graph.legend" }'
+      expression: '${ "app.compositions.resources-graph.legend-dashed" }'
     - forPath: textParams
       expression: '${ { noSignal: (.noSignal.count // 0), evaluated: ((.total // 0) - (.noSignal.count // 0)) } }'
   resourcesRefs:

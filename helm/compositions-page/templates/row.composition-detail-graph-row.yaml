@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, resview]
   apiRef:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
@@ -18,7 +18,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.graph != null) and ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "card-composition-detail-resources-graph", size: 24 } ] elif (.graph.notice // "") == "invalid" then [ { resourceRefId: "card-composition-detail-resources-graph", size: 24 } ] else [] end }'
+      expression: '${ if (.resview // "") == "list" and (.graph != null) and ((.graph.nodes // []) | length) > 0 then [] elif (.graph != null) and ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "card-composition-detail-resources-graph", size: 24 } ] elif (.graph.notice // "") == "invalid" then [ { resourceRefId: "card-composition-detail-resources-graph", size: 24 } ] else [] end }'
   resourcesRefs:
     items:
       - id: card-composition-detail-resources-graph

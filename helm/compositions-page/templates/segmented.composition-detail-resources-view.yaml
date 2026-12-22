@@ -1,0 +1,27 @@
+{{/* "Graph | List", top right of the Resources card (canvas CompositionDetailReady): the resource graph or the same resources as a list (?resview=list). Graph is the default,
+     so picking it removes ?resview; every other param stays on the URL. The card shows this switch only while the blueprint provides a topology to draw (ruling R4):
+     with none there is one view, the list, and nothing to switch. */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-resources-view
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, resview]
+  widgetData:
+    queryParam: resview
+    ariaLabel: Resources view
+    ariaLabelKey: app.compositions.resources.view-aria
+    defaultValue: graph
+    size: small
+    options:
+    - value: graph
+      label: Graph
+      labelKey: app.compositions.resources.view-graph
+    - value: list
+      label: List
+      labelKey: app.compositions.resources.view-list
+  resourcesRefs:
+    items: []

@@ -886,7 +886,7 @@
     },
     "Paragraph/composition-detail-resources-graph-legend": {
       "text": [
-        "app.compositions.resources-graph.legend"
+        "app.compositions.resources-graph.legend-dashed"
       ]
     },
     "Paragraph/composition-detail-resources-graph-note": {
@@ -1027,6 +1027,11 @@
     "Result/compositions-empty-state": {
       "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
+    },
+    "Segmented/composition-detail-resources-view": {
+      "ariaLabel": "app.compositions.resources.view-aria",
+      "options[0].label": "app.compositions.resources.view-graph",
+      "options[1].label": "app.compositions.resources.view-list"
     },
     "Segmented/compositions-view": {
       "ariaLabel": "app.compositions.view.aria",

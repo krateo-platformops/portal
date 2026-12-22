@@ -146,6 +146,7 @@ def main():
           (['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-legend', 'composition-detail-resources-graph-note'], ['composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note']))
     legend = doc('Paragraph', 'composition-detail-resources-graph-legend')
     check('the legend carries the same numbers as the list', jq(tpl(legend, 'textParams'), {'total': 10, 'noSignal': {'count': 1}}), {'noSignal': 1, 'evaluated': 9})
+    check('the legend names solid and dashed, as the graph draws a node without a signal (the key the frontend ships with the dashed outline)', jq(tpl(legend, 'textKey'), {}), 'app.compositions.resources-graph.legend-dashed')
     rel = tpl(doc('Card', 'card-composition-detail-relations'), 'items')
     check('a way back to all resources is there only while the list is narrowed', ['composition-detail-relations-show-all' in [i['resourceRefId'] for i in jq(rel, {'resources': [1], 'show': sh})] for sh in ('no-signal', '')], [True, False])
     SHOWRE = r'(?<![\w.-])\.show(?![\w-])'
@@ -157,6 +158,19 @@ def main():
     check('CONTROL: each declares the extra it reads, and no other widget does', declares, want)
     check('the query itself does not read ?show=', any(re.search(SHOWRE, json.dumps(d.get('spec', {}))) for d in docs if d['kind'] == 'RESTAction'), False)
     check('the headline keeps a non-empty English literal beside its keys, and does not compute one', (bool(head['spec']['widgetData']['text'].strip()), any(t['forPath'] == 'text' for t in head['spec']['widgetDataTemplate'])), (True, False))
+    # 6. Graph | List: the switch exists only while a topology is drawn (R4), and List hides the graph
+    NODES, NONE = {'graph': {'nodes': [1]}}, {'graph': {'nodes': []}}
+    rel_card = doc('Card', 'card-composition-detail-relations')
+    extra = tpl(rel_card, 'extraRefId')
+    check('the Graph | List switch sits beside the Resources heading only when a graph is drawn', [jq(extra, d) for d in (NODES, NONE, {}, {'graph': None})], ['composition-detail-resources-view', '', '', ''])
+    check('the switch is one of the card\'s own references, and the card allows its kind', ('composition-detail-resources-view' in [r['id'] for r in rel_card['spec']['resourcesRefs']['items']], 'segmenteds' in rel_card['spec']['widgetData']['allowedResources']), (True, True))
+    seg = doc('Segmented', 'composition-detail-resources-view')['spec']['widgetData']
+    check('the switch reads ?resview, Graph first and the default', (seg['queryParam'], seg['defaultValue'], [o['value'] for o in seg['options']]), ('resview', 'graph', ['graph', 'list']))
+    grow = tpl(doc('Row', 'composition-detail-graph-row'), 'items')
+    check('the graph shows by default and with ?resview=graph, and steps aside for ?resview=list', [len(jq(grow, dict(NODES, **x))) for x in ({}, {'resview': 'graph'}, {'resview': 'list'})], [1, 1, 0])
+    check('CONTROL: with no topology ?resview changes nothing (no graph either way)', [len(jq(grow, dict(NONE, **x))) for x in ({}, {'resview': 'list'})], [0, 0])
+    check('the list is mounted in every view (the switch never removes the resources)', ['table-composition-detail-relations' in [i['resourceRefId'] for i in jq(tpl(rel_card, 'items'), dict(NODES, resources=[1], **x))] for x in ({}, {'resview': 'list'})], [True, True])
+    check('the switch partitions the cells that read it', [sorted(set(['resview']) & set((doc(k, n)['spec'].get('keyExtras') or []))) for k, n in (('Row', 'composition-detail-graph-row'), ('Card', 'card-composition-detail-relations'), ('Segmented', 'composition-detail-resources-view'))], [['resview']] * 3)
     print(f'composition detail notes: {len(bad)} failure(s)')
     return 1 if bad else 0
 
