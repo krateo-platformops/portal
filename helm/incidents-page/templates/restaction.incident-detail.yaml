@@ -115,6 +115,20 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: compgroupError
+    {{/* compversions: the document of EACH version the group lists (/apis/<group>/<version>), so the link names a version in which the
+         composition's resource is really served and not just the group's preferred one (portal.compositionLinkDefs). Same gate as compgroup:
+         no call when that made none. */}}
+    - name: compversions
+      dependsOn:
+        name: compgroup
+        iterator: >-
+          [ (.compgroup // empty) | [ . ] | flatten | .[] | objects | select(.kind == "APIGroup")
+            | .name as $g | (.versions // [])[] | { group: $g, version: .version } ]
+          | unique_by([.group, .version])
+      path: ${ "/apis/" + .group + "/" + .version }
+      verb: GET
+      continueOnError: true
+      errorKey: compversionsError
     {{/* compaccess: whether the CALLER may GET that composition (an `access` stage: their own RBAC). FAILS CLOSED, as the alert page does:
          only an explicit yes draws the link, so a caller who can read the incident but not the service it is about is never sent to a page
          that refuses them. Asked of the same five labels the link is built from: the incident's own when all five are set, else the alert's,
@@ -216,7 +230,7 @@ spec:
     # own namespace (portal.compositionLinkDefs: no cross-namespace link is built, and none unless all five labels are set).
     | (compLabels($r) // (if $alert != null then compLabels($alert) else null end)) as $cl0
     | allowed("compaccess") as $mayReadComp
-    | (if $mayReadComp then compLink($cl0; $ns; compVersion(.compgroup)) else compLink(null; $ns; "") end) as $clink
+    | (if $mayReadComp then compLink($cl0; $ns; compVersion(.compgroup; .compversions; ($cl0.resource // ""))) else compLink(null; $ns; "") end) as $clink
     | ($st.state // "Analyzing") as $state
     | ([ ($st.conditions // [])[] | select(.type == "Reproduced" and .status == "False") ] | length > 0) as $flagged
     # Who resolved it, in the header's words: the verify script proves the fix (incident-controller),
