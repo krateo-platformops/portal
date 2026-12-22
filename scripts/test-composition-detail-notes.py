@@ -67,31 +67,7 @@ def main():
     check('CONTROL: a resource that reports its state has no second line, whatever its kind', [('secondaryText' in cell(k, s)) for k, s in (('Secret', 'healthy'), ('Deployment', 'healthy'), ('Deployment', 'converging'), ('Secret', 'unread'))], [False] * 4)
     check('a failed or stopped resource points at the error in Status, in the catalog\'s words', [(cell('Deployment', s).get('secondaryText'), cell('Deployment', s).get('secondaryTextKey')) for s in ('failed', 'terminal')], [('See the error in Status.', 'app.compositions.resources.failed-note')] * 2)
 
-    # 2. the Version row
-    ra = next(d for d in docs if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'composition-detail-catalog')['spec']['filter']
-    start = ra.index('| ([ $vers[] | select(type == "object") | ((.version')
-    end = ra.index('as $ix', start) + len('as $ix')
-    snippet = re.sub(r'\s+', ' ', ra[start:end])
-    prog = '. as $in | $in.vers as $vers | $in.st as $st ' + snippet + ' | { latest: ($rel | last // ""), behind: (if $ix == null then null else (($rel | length) - 1 - $ix) end) }'
-
-    def versions(installed, *vs):
-        return jq(prog, {'vers': [{'version': v} for v in vs], 'st': {'helmChartVersion': installed}})
-    check('one version behind', versions('1.3.0', '1.4.0', '1.3.0', '1.2.0'), {'latest': '1.4.0', 'behind': 1})
-    check('Latest is zero behind', versions('1.4.0', '1.4.0', '1.3.0'), {'latest': '1.4.0', 'behind': 0})
-    check('numeric order, not text order (1.10.0 is newer than 1.9.0)', versions('1.9.0', '1.9.0', '1.10.0', '1.2.0'), {'latest': '1.10.0', 'behind': 1})
-    check('only versions between the two count, however the entry is ordered', versions('1.0.0', '1.3.0', '1.1.0', '1.0.0', '1.2.0'), {'latest': '1.3.0', 'behind': 3})
-    check('a pre-release is not released: it neither counts nor is the latest', versions('1.3.0', '1.4.0-rc1', '1.3.0'), {'latest': '1.3.0', 'behind': 0})
-    check('CONTROL: no count when the running version is not in the entry, and none without a running version', (versions('9.9.9', '1.4.0', '1.3.0')['behind'], versions('', '1.4.0')['behind']), (None, None))
-    check('CONTROL: an entry with no versions has no latest and no count', versions('1.3.0'), {'latest': '', 'behind': None})
-    row = next(d for d in docs if d['kind'] == 'Descriptions' and d['metadata']['name'] == 'descriptions-composition-detail-built-from')
-    items = next(t['expression'] for t in row['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip()[2:-1]
-
-    def version_row(behind):
-        out = jq(items, {'detail': {'metadata': {'labels': {}}}, 'builtFrom': {'installed': '1.3.0', 'versionsBehind': behind}})
-        return next(i for i in out if i['label'] == 'Version')
-    check('the row says Latest', (version_row(0)['note'], version_row(0)['noteKey']), ('Latest', 'app.compositions.built-from.latest'))
-    check('the row says how many behind, with the count for the plural', (version_row(2)['noteKey'], version_row(2)['noteParams']), ('app.compositions.built-from.versions-behind', {'count': 2}))
-    check('CONTROL: no count known, no note', 'note' in version_row(None), False)
+    # 2. the Version row (how far behind, and Latest) is the built-from card's: pinned in test-composition-gone.py, where the catalog stage that counts it is read
     # 3. A failed creation or upgrade: ONE headline with the controller's reason, said once
     def doc(kind, name):
         return next(d for d in docs if d['kind'] == kind and d['metadata']['name'] == name)

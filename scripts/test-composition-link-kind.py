@@ -190,7 +190,8 @@ det = named(docs, 'composition-detail', 'RESTAction')['spec']
 
 
 def detail(extra):
-    out = jq(det['filter'], {'crds': CRDS, 'found': ITEMS, 'name': 'redi', 'namespace': 'ns', **extra})
+    # mayGet: the access stage's answer (the caller may list the kinds searched), which `gone` needs: nothing found is gone only for a caller who may read it
+    out = jq(det['filter'], {'crds': CRDS, 'found': ITEMS, 'name': 'redi', 'namespace': 'ns', 'mayGet': [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': 'x', 'namespace': 'ns', 'allowed': True}], **extra})
     return out['detail'].get('kind'), out['gone']
 
 
