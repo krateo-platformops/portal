@@ -110,7 +110,13 @@ import urllib.request
 # Text only: diffed against 2.13.172, ready-reasons.json is identical and cd-ready-reasons.json changes only those two meaning strings; no reason, class, clears-by or sinceVersion changed.
 # Then moved to the release tag 2.13.176 (4fcd92bf), which carries the `action` of the KubernetesTarget table. No new reason row against 0c6bd78d: review what the regenerated maps change.
 # Then moved to the release tag 2.13.178 (47de8ed8): three ReconcileError/backoff texts reworded without "pass" (Synced=False ReconcileError, its deferred variant, and the CompositionDefinition one), and one new CompositionDefinition row, Ready=False CompositionCRDTooLarge (failed). Review what the regenerated maps change.
-CORE_PROVIDER_REF = '2.13.178'
+# Then moved to 38cdfd012ccba23bdbb72075452bab1bb348382d (core-provider PR 975, issue 974; NOT tagged yet): adds Ready=False/CredentialsNotExplicit
+# (connectionStatus Down), with the plain action text; the other rows are unchanged against 2.13.178. 2.13.183 is the planned release: re-pin to
+# that tag once it exists and regenerate (only sinceVersion should change).
+# Then moved to 83964c781bfc94161b7b8ba82318fd5ad18594bf, core-provider's final commit for 2.13.183 (the tag follows 12-23): sinceVersion is 2.13.183 there; the
+# generated .tpl files do not carry it and are byte-identical to those at 38cdfd01.
+# Then moved to the release tag 2.13.183 (24736cb4): only go.mod and go.sum differ from that commit, the reasons are unchanged.
+CORE_PROVIDER_REF = '2.13.183'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
