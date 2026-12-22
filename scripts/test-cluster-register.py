@@ -262,10 +262,14 @@ def check_the_notices_say_what_the_person_needs(chart):
     expect(f, 'ONE notice, not three stacked above the first field (G9: about 450px before any field)', titles, ['Before you register'])
     [n] = w['notices']
     body = ' '.join(x['text'] for x in n['paragraphs'])
-    expect(f, 'the notice text is keyed paragraphs (frontend: notices[].paragraphs), so Italian has it', [x['textKey'] for x in n['paragraphs']], ['app.clusters.register-note.credential', 'app.clusters.register-note.cluster-needs'])
+    expect(f, 'the notice text is keyed paragraphs (frontend: notices[].paragraphs), so Italian has it', [x['textKey'] for x in n['paragraphs']], ['app.clusters.register-note.credential', 'app.clusters.register-note.credential-inline', 'app.clusters.register-note.cluster-needs'])
     expect(f, 'it says what the person needs: the credential (its two shapes, typed, never read), 1.36, the API reachable, the identity\'s rights, a registry',
            [s in body for s in ('full kubeconfig', 'token and a server', 'never reads', 'Kubernetes 1.36 or later', 'can reach', 'install CRDs', 'registry the cluster can reach')],
            [True] * 7)
+    expect(f, 'the kubeconfig must hold the credential itself: the sign-in command is named and refused, in a paragraph of its own (2.13.183)',
+           ['signs in through a command' in n['paragraphs'][1]['text'], 'is refused' in n['paragraphs'][1]['text']], [True, True])
+    expect(f, 'read in a row, the three paragraphs do not say a thing twice: each opens differently and the refusal is said once',
+           (len({x['text'].split()[0:3].__str__() for x in n['paragraphs']}), body.count('is refused')), (3, 1))
     expect(f, 'the detail is behind the fold, and the link is there as text to copy, not in the body', (
            [s in n['details'] for s in ('External Secrets', 'remote-target-credentials.md', 'bind and escalate', 'remote-target-rbac.yaml', 'authorized networks')],
            'https://' in body), ([True] * 5, False))
