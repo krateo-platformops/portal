@@ -1081,7 +1081,6 @@ jobs:
       - name: The small calls to action (CTA audit), each against the charts of 1.8.313
         run: |
           set -euo pipefail
-          git fetch --quiet --depth=1 origin refs/tags/1.8.313:refs/tags/1.8.313
           python3 scripts/test-cta-small.py
 
   # The register-cluster wizard (the namespace the body names, the namespaces offered, the reserved name `hub`,
