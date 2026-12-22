@@ -359,7 +359,7 @@ def check_proposal_actions(chart, desk_chart):
              and ((d.get('metadata') or {}).get('annotations') or {}).get('krateo.io/nav-path') == path]
     expect(f, 'the link lands on a route service-desk-page serves', len(roots), 1)
     form_doc = desk_chart.get('Form', 'request-new')
-    expect(f, 'its form keys its cell on the link\'s parameters', sorted(form_doc['spec'].get('keyExtras') or []), sorted(params))
+    expect(f, 'its form keys its cell on the link\'s parameters (and on the generic prefill\'s subject and body)', sorted(form_doc['spec'].get('keyExtras') or []), sorted(set(params) | {'subject', 'body'}))
     raise_ex = dict({k: v[0] for k, v in params.items()}, username='maria.rossi@acme.example')
     inc = incident(owner='customer', evidence=EVIDENCE)
     ctx, dialled = tsd.resolve(desk_chart, 'request-raise-context',

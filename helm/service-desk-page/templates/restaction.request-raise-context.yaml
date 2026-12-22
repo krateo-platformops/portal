@@ -124,6 +124,11 @@ spec:
     | ((.incident // null) | if type == "array" then (.[0] // null) else . end
        | if type == "object" and ((.metadata.name // "") == $askedName) and $askedName != ""
             and ((.metadata.uid // "") | str) != "" then . else null end) as $inc
+    # A GENERIC prefill: `?subject=` and `?body=`, from any page that links here (an incident link keeps its own).
+    # Plain text only: the Form takes them as the field values and nothing renders them as markup; control characters
+    # are dropped, the subject is one line of at most 200 characters, the body at most 4000.
+    | ((.subject | str | gsub("[\\x00-\\x1f\\x7f]+"; " ") | oneline | cap(200))) as $askedSubject
+    | ((.body | str | gsub("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]"; "") | cap(4000))) as $askedBody
     | ($inc != null) as $fromIncident
     | ($askedName != "" and ($fromIncident | not)) as $incidentUnread
     | (if $fromIncident then ($inc.metadata.namespace // $askedNs) else "" end) as $ins
@@ -200,7 +205,8 @@ spec:
         configs: $configs,
         fromIncident: $fromIncident,
         # The incident decides these; the person reads and may edit them before raising.
-        initialValues: (if $fromIncident then { subject: $subject, description: $description, kind: "Bug" } else {} end),
+        initialValues: (if $fromIncident then { subject: $subject, description: $description, kind: "Bug" }
+                        else ((if $askedSubject != "" then { subject: $askedSubject } else {} end) + (if $askedBody != "" then { description: $askedBody } else {} end)) end),
         incidentRef: (if $fromIncident then ($ins + "/" + $in) else "" end),
         incidentUid: (if $fromIncident then ($inc.metadata.uid | str) else "" end),
         # One line above the form's standing notice, only when raised from an incident.

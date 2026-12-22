@@ -789,6 +789,30 @@ def check_empty_keys(chart):
     return f
 
 
+def check_generic_prefill(chart):
+    f = []
+    cfg = configs(('acme-retail', 'zendesk-acme'))
+    def ctx(**extras):
+        ex = dict({'username': 'claude-user1@krateo.io'}, **extras)
+        return resolve(chart, 'request-raise-context', {'configs': cfg}, ex)[0], ex
+    out, ex = ctx(subject='Request audit read access', body='I need audit read in namespace team-a.\nThanks')
+    form = widget(chart, 'Form', 'request-new', out, ex, 'form (prefilled)')
+    expect(f, '?subject= and ?body= pre-fill the form as plain text', form['initialValues'],
+           {'subject': 'Request audit read access', 'description': 'I need audit read in namespace team-a.\nThanks'})
+    out, ex = ctx(subject='  a\n<b>b</b>\t' + 'x' * 400, body='y' * 5000 + '\x07')
+    iv = widget(chart, 'Form', 'request-new', out, ex, 'form (long)')['initialValues']
+    expect(f, 'the subject is one line of at most 200 characters, markup left as text; the body at most 4000, no control characters',
+           (len(iv['subject']), '\n' in iv['subject'], iv['subject'].startswith('a <b>b</b> x'), len(iv['description']), '\x07' in iv['description']), (200, False, True, 4000, False))
+    out, ex = ctx(subject='only a subject')
+    expect(f, 'a subject alone', widget(chart, 'Form', 'request-new', out, ex, 'form (subject)')['initialValues'], {'subject': 'only a subject'})
+    out, ex = ctx(subject=' ', body='')
+    expect(f, 'blank values pre-fill nothing', widget(chart, 'Form', 'request-new', out, ex, 'form (blank)')['initialValues'], {})
+    for d in chart.docs:
+        if d.get('metadata', {}).get('name') in ('request-new', 'request-new-unavailable', 'page-request-new') and d['kind'] in ('Form', 'Result', 'Flex', 'PageHeader'):
+            expect(f, f'{d["kind"]} {d["metadata"]["name"]} declares the new params', {'subject', 'body'} <= set(d['spec'].get('keyExtras') or []), True)
+    return f
+
+
 def check_form_submit(chart):
     f = []
     values = {'subject': 'Raise the CPU quota in payments-staging to 24 cores', 'description': 'The quota caps requests.cpu at 16.',
@@ -1079,7 +1103,7 @@ def check_raised_from_an_incident(chart):
            ('acme-retail', {'name': 'zendesk-acme', 'namespace': 'acme-retail'}))
     expect(f, 'every label value fits', all(len(v) <= 63 for v in body['metadata']['labels'].values()), True)
     keyed = chart.get('Form', 'request-new')['spec'].get('keyExtras')
-    expect(f, 'each incident\'s form is its own cache cell', sorted(keyed or []), ['incidentName', 'incidentNamespace'])
+    expect(f, 'each incident\'s form is its own cache cell', sorted(keyed or []), ['body', 'incidentName', 'incidentNamespace', 'subject'])
     # Several configurations: the select, as on the plain form.
     out, _ = resolve(chart, 'request-raise-context', {'configs': configs(('a', 'za'), ('b', 'zb')), 'incident': incident_obj()}, ex)
     expect(f, 'several: the Organisation select comes first', list(json.loads(out['stringSchema'])['properties'])[0], 'organisation')
@@ -1190,6 +1214,9 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
           check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
+
+
+          check_empty_queue, check_raise_context, check_generic_prefill, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

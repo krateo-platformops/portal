@@ -12,7 +12,7 @@ metadata:
 spec:
   {{/* The incident a request is raised from rides in the query string (form.request-new.yaml) and
        reaches every widget on this screen. Declared so the screen stays cacheable. */}}
-  keyExtras: [incidentName, incidentNamespace]
+  keyExtras: [incidentName, incidentNamespace, subject, body]
   widgetData:
     title: Raise a request
     titleKey: app.service-desk.header.raise
