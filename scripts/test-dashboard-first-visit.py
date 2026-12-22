@@ -125,7 +125,7 @@ g = guide([comp('web', CREATING, '2026-12-14T10:00:00Z', managed=[])])
 check('a composition being created: 1 and 2 done, Krateo creating it', (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['done']), ('creating', ['finish', 'finish', 'process', 'wait'], 2))
 g = guide([comp('web', FAILING, '2026-12-14T10:00:00Z')])
 check('a failed one: step 3 is an error, and the guide says it needs attention', (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['titleKey']),
-      ('failed', ['finish', 'finish', 'error', 'wait'], 'app.dashboard.guide-default.title-failed'))
+      ('failed', ['finish', 'finish', 'error', 'wait'], 'app.dashboard.guide-default.title-failed-named'))
 g = guide([comp('web', READY, '2026-12-14T10:00:00Z', managed=[])])
 check('ready: "You are set up", step 4 (the person\'s own act) is still the one to do, never ticked without an address that opens',
       (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['titleKey'], g['defaultGuide']['done']), ('ready', ['finish', 'finish', 'finish', 'process'], 'app.dashboard.guide-default.title-ready', 3))
@@ -237,6 +237,33 @@ check('the scope card names the namespace they may create in, as it is, and says
       ('app.dashboard.first-visit.scope-create-ns', 'alex', 'app.dashboard.first-visit.scope-create'))
 
 
+# --- 3b. THE STEPS SAY WHERE THE PERSON REALLY IS -----------------------------------------------------------------
+def versioned(c, version='v1-4-0'):
+    return {**c, 'kind': 'WebApp', 'av': 'composition.krateo.io/' + version}
+
+
+def descs(g):
+    return [(i['descriptionKey'].rsplit('.', 1)[1], i['descriptionParams']) for i in g['defaultGuide']['items']]
+
+
+g = guide([versioned(comp('my-web-app', CREATING, '2026-12-14T10:00:00Z', managed=[]))])
+check('creating: the blueprint and its version, when it was sent, how long, and what comes after',
+      descs(g), [('step1-done', {'kind': 'WebApp', 'version': '1.4.0'}), ('step2-done', {'ago': '{ago:2026-12-14T10:00:00Z}'}), ('step3-desc', {}), ('step4-creating', {})])
+check('creating: the English beside each key says it', [i['description'] for i in g['defaultGuide']['items']],
+      ['WebApp 1.4.0', 'Sent {ago:2026-12-14T10:00:00Z}', 'Usually 1–3 minutes. You can watch it here.', 'When it is ready'])
+check('creating: the heading names the composition', (g['defaultGuide']['titleKey'], g['defaultGuide']['titleParams'], g['defaultGuide']['title']),
+      ('app.dashboard.guide-default.title-creating-named', {'name': 'my-web-app'}, 'Krateo is creating my-web-app'))
+SCHEMA_MSG = "values don't meet the specifications of the schema(s) in the following chart(s):\nwebapp:\n- replicas: Must be greater than or equal to 1\n- (root): Additional property global is not allowed"
+g = guide([versioned(comp('my-web-app', [cond('Ready', 'False', 'InstallFailing', SCHEMA_MSG)], '2026-12-14T10:00:00Z'))])
+check('failed on a value the schema refused: it says so, and the heading names what failed',
+      (descs(g)[2:], g['defaultGuide']['title'], g['defaultGuide']['titleKey']),
+      ([('step3-failed-value', {}), ('step4-failed', {})], 'Krateo could not create my-web-app', 'app.dashboard.guide-default.title-failed-named'))
+g = guide([versioned(comp('my-web-app', FAILING, '2026-12-14T10:00:00Z'))])
+check('failed for any other reason: stopped, with no claim about a value', descs(g)[2:], [('step3-failed', {}), ('step4-failed', {})])
+g = guide([])
+check('no composition yet: the plain steps, no data in them', descs(g), [('step1-desc', {}), ('step2-desc', {}), ('step3-desc', {}), ('step4-desc', {})])
+
+
 # --- 4. THE FIRST COMPOSITION'S CARD (P1, P2) --------------------------------------------------------------------
 def compx(name, conds, ts, kind='WebApp', **status):
     return {**comp(name, conds, ts, **status), 'kind': kind, 'av': 'composition.krateo.io/v1'}
@@ -250,6 +277,12 @@ check('creating: the card is the creating one, about the composition, with its r
 check('no composition: no card', guide([])['first'], None)
 g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'values do not match the schema'})])
 check('failed: the card, with the platform\'s own words (P2) and its retries', (g['first']['card'], g['first']['failure']['lastError'], g['first']['failure']['retries']['count']), ('failed', 'values do not match the schema', 3))
+g = guide([compx('web', [cond('Ready', 'False', 'InstallFailing', SCHEMA_MSG)], '2026-12-14T10:00:00Z')])
+check('failed on the schema: each refused value as the controller worded it, the root one with no field of the person\'s',
+      g['first']['failure']['fields'], [{'field': '', 'message': 'Additional property global is not allowed'}, {'field': 'replicas', 'message': 'Must be greater than or equal to 1'}])
+g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z')])
+check('failed for another reason: no field is made up', g['first']['failure']['fields'], [])
+g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'values do not match the schema'})])
 check('failed: the sentence has its catalog key (Ready False InstallFailing)', (g['first']['failure']['sentence'] != '', g['first']['failure']['sentenceKey']), (True, 'app.shared.reason-composition.ready-false-install-failing'))
 g = guide([compx('old', READY, '2026-12-01T10:00:00Z', managed=[], url='https://old.example.com'), compx('new', FAILING, '2026-12-14T10:00:00Z')])
 check('once any composition is Ready the card is about it, not the newest failure', (g['first']['name'], g['first']['card']), ('old', 'ready'))

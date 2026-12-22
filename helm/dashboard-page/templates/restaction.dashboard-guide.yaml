@@ -179,6 +179,14 @@ spec:
     {{- include "portal.installRecoveryDefs" . | nindent 4 }}
     {{- include "portal.readyFailureDefs" . | nindent 4 }}
     {{- include "dashboard.reasonKeyDefs" . | nindent 4 }}
+    {{/* THE VALUES THE SCHEMA REFUSED, field by field, from the controller's own message. helm lists them as "- <path>: <message>" lines under "values don't meet the
+         specifications of the schema(s) in the following chart(s):" (core-provider's chart-inspector passes that text through unchanged). Each is kept as the controller
+         worded it: the path as its own field (blank for "(root)", which names no field of the person's) and the message verbatim; nothing is reworded or guessed. Any
+         other failure text gives none. */}}
+    def schemaFields($t): ($t // "" | tostring) as $x
+      | if ($x | test("values don.t meet the specifications of the schema")) then
+          [ $x | split("\n")[] | select(startswith("- ")) | ltrimstr("- ") | capture("^(?<f>[^:]+): (?<m>.*)$")? | { field: (if .f == "(root)" then "" else .f end), message: .m } ]
+        else [] end;
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     {{- include "portal.guideStepsDefs" . | nindent 4 }}
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
@@ -260,7 +268,8 @@ spec:
     | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
          | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
-             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end) } ]
+             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end), fields: (([ schemaFields($f.message), schemaFields($f.lastError) ] | add) | unique) } end),
+             version: ((.av // "") | split("/") | .[1] // "" | ltrimstr("v") | gsub("-"; ".")) } ]
        | sort_by(.ts) | reverse) as $rolls
     {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
     | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus

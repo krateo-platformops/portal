@@ -21,9 +21,9 @@
   Defs only, no single quote and no hash, so it can open a jq program in a folded block or a single-quoted YAML string.
 */}}
 {{- define "portal.guideStepsDefs" -}}
-def guideStep($n; $who; $now; $title; $titleKey; $desc; $descKey; $status): { who: (if $who == "you" then "You" else "The platform" end),
+def guideStep($n; $who; $now; $title; $titleKey; $desc; $descKey; $status; $params): { who: (if $who == "you" then "You" else "The platform" end),
     whoKey: ({"you": "app.shared.steps.who-you", "platform": "app.shared.steps.who-platform"}[$who]),
-    title: $title, titleKey: $titleKey, description: $desc, descriptionKey: $descKey, status: $status };
+    title: $title, titleKey: $titleKey, description: $desc, descriptionKey: $descKey, descriptionParams: $params, status: $status };
 def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as $newest
   | (any($rolls[]?; .ro.phase == "ready")) as $anyReady
   | (if $owned == 0 then "first" elif $anyReady then "ready" elif ($newest.phase == "failed") then "failed" else "creating" end) as $phase
@@ -31,17 +31,30 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
   | (if $phase == "ready" then (if (any($rolls[]?; .ro.address.open == true)) then "finish" else "process" end) else "wait" end) as $s4
   | (if $owned == 0 then "process" else "finish" end) as $s1
   | (if $owned == 0 then "wait" else "finish" end) as $s2
-  | [ guideStep(1; "you"; ($s1 == "process"); "Choose a blueprint"; "app.dashboard.guide-default.step1-title"; "Pick a blueprint shared with you."; "app.dashboard.guide-default.step1-desc"; $s1),
-      guideStep(2; "you"; ($s2 == "process"); "Fill in its values"; "app.dashboard.guide-default.step2-title"; "A short form. Every field says what it does."; "app.dashboard.guide-default.step2-desc"; $s2),
-      guideStep(3; "platform"; ($s3 == "process"); "Krateo creates it"; "app.dashboard.guide-default.step3-title"; "Usually 1–3 minutes. You can watch it here."; "app.dashboard.guide-default.step3-desc"; $s3),
-      guideStep(4; "you"; ($s4 == "process"); "Open it"; "app.dashboard.guide-default.step4-title"; "Its address and details appear when it is ready."; "app.dashboard.guide-default.step4-desc"; $s4) ] as $items
+  | ($rolls[0] // {}) as $nw
+  | (($nw.name // "") | tostring) as $nm
+  | ((($nw.failure // {}).fields // []) | length > 0) as $onValue
+  | (if $owned > 0 and ($nw.kind // "") != "" and ($nw.version // "") != "" then { d: (($nw.kind | tostring) + " " + ($nw.version | tostring)), k: "app.dashboard.guide-default.step1-done", p: { kind: ($nw.kind | tostring), version: ($nw.version | tostring) } }
+     else { d: "Pick a blueprint shared with you.", k: "app.dashboard.guide-default.step1-desc", p: {} } end) as $d1
+  | (if $owned > 0 and ($nw.ts // "") != "" then { d: ("Sent {ago:" + ($nw.ts | tostring) + "}"), k: "app.dashboard.guide-default.step2-done", p: { ago: ("{ago:" + ($nw.ts | tostring) + "}") } }
+     else { d: "A short form. Every field says what it does.", k: "app.dashboard.guide-default.step2-desc", p: {} } end) as $d2
+  | (if $phase == "failed" and $onValue then { d: "Stopped on a value", k: "app.dashboard.guide-default.step3-failed-value", p: {} }
+     elif $phase == "failed" then { d: "Creation stopped", k: "app.dashboard.guide-default.step3-failed", p: {} }
+     else { d: "Usually 1–3 minutes. You can watch it here.", k: "app.dashboard.guide-default.step3-desc", p: {} } end) as $d3
+  | (if $phase == "failed" then { d: "After the fix", k: "app.dashboard.guide-default.step4-failed", p: {} }
+     elif $phase == "creating" then { d: "When it is ready", k: "app.dashboard.guide-default.step4-creating", p: {} }
+     else { d: "Its address and details appear when it is ready.", k: "app.dashboard.guide-default.step4-desc", p: {} } end) as $d4
+  | [ guideStep(1; "you"; ($s1 == "process"); "Choose a blueprint"; "app.dashboard.guide-default.step1-title"; $d1.d; $d1.k; $s1; $d1.p),
+      guideStep(2; "you"; ($s2 == "process"); "Fill in its values"; "app.dashboard.guide-default.step2-title"; $d2.d; $d2.k; $s2; $d2.p),
+      guideStep(3; "platform"; ($s3 == "process"); "Krateo creates it"; "app.dashboard.guide-default.step3-title"; $d3.d; $d3.k; $s3; $d3.p),
+      guideStep(4; "you"; ($s4 == "process"); "Open it"; "app.dashboard.guide-default.step4-title"; $d4.d; $d4.k; $s4; $d4.p) ] as $items
   | { phase: $phase, total: 4, done: ([ $items[] | select(.status == "finish") ] | length), items: $items }
     + (if $phase == "first" then { title: "Create your first composition", titleKey: "app.dashboard.guide-default.title-first",
           intro: "A composition is one running service, such as a database or a web app, made from a blueprint your platform team shares with you. It takes four steps and about five minutes.", introKey: "app.dashboard.guide-default.intro-first" }
-       elif $phase == "creating" then { title: "Krateo is creating your composition", titleKey: "app.dashboard.guide-default.title-creating",
-          intro: "", introKey: "" }
-       elif $phase == "failed" then { title: "Your composition needs attention", titleKey: "app.dashboard.guide-default.title-failed",
-          intro: "Creation keeps failing. The reason is below.", introKey: "app.dashboard.guide-default.intro-failed" }
+       elif $phase == "creating" then (if $nm != "" then { title: ("Krateo is creating " + $nm), titleKey: "app.dashboard.guide-default.title-creating-named", titleParams: { name: $nm } }
+                                       else { title: "Krateo is creating your composition", titleKey: "app.dashboard.guide-default.title-creating" } end) + { intro: "", introKey: "" }
+       elif $phase == "failed" then (if $nm != "" then { title: ("Krateo could not create " + $nm), titleKey: "app.dashboard.guide-default.title-failed-named", titleParams: { name: $nm } }
+                                     else { title: "Your composition needs attention", titleKey: "app.dashboard.guide-default.title-failed" } end) + { intro: "Creation keeps failing. The reason is below.", introKey: "app.dashboard.guide-default.intro-failed" }
        else { title: "You’re set up", titleKey: "app.dashboard.guide-default.title-ready",
           intro: "Your first composition is ready. Hide this guide whenever you like.", introKey: "app.dashboard.guide-default.intro-ready" } end);
 {{- end -}}
