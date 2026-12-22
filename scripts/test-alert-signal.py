@@ -51,8 +51,16 @@ def get(docs, kind, name):
     return next(d for d in docs if d.get('kind') == kind and d['metadata']['name'] == name)
 
 
+# ONE clock for the fixtures, the expectations and the filter's jq `now`: read once here and given to jq as its `now`, so no hour or day boundary
+# falls between two readings. ALERT_SIGNAL_NOW (ISO 8601, e.g. 2026-12-22T23:59:59Z) pins it to test a boundary.
+if os.environ.get('ALERT_SIGNAL_NOW'):
+    CLOCK = int(__import__('datetime').datetime.fromisoformat(os.environ['ALERT_SIGNAL_NOW'].replace('Z', '+00:00')).timestamp())
+else:
+    CLOCK = int(time.time())
+
+
 def jq(program, data):
-    proc = subprocess.run(['jq', '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    proc = subprocess.run(['jq', '-c', f'def now: {CLOCK};\n' + program], input=json.dumps(data), capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)
@@ -130,7 +138,7 @@ def main():
 
     prog = ra['filter']
     al = {'metadata': {'name': 'a1', 'namespace': 'team-a'}, 'spec': {'threshold': 5, 'interval': '5m'}, 'status': {}}
-    now = int(time.time())
+    now = CLOCK
     last = now // 300 * 300
     out = jq(prog, {'alert': al, 'series': {'data': [{'t': str(last - 600), 'n': '7'}, {'t': str(last), 'n': '2'}]}})
     d = out['data']
