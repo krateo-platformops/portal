@@ -966,7 +966,7 @@ def check_alert_about_card(charts):
         'not accepted, no error': ({'description': desc}, {'state': 'PENDING'}, [], None,
                                    ('Not running', "HyperDX hasn't accepted this alert, so nothing checks it."), None),
         'firing, no incident': ({'description': desc}, {**synced, 'state': 'ALERT'}, [], None,
-                                ('Firing, but no incident has opened', "One normally opens within a minute; if none does, check the alert-provider's logs."), None),
+                                None, None),
         'firing, an open incident': ({'description': desc}, {**synced, 'state': 'ALERT'},
                                      [incident('Open', rootCause={'statement': 'r'})], None, None, None),
         'metric alert firing, no incident': ({'description': desc, 'metricRef': {'name': 'm'}, 'aggregation': 'max'},
@@ -1017,6 +1017,7 @@ def check_alert_about_card(charts):
         if got != (run, analysis):
             problems.append(f'{name}: the warnings are {got!r}, want {(run, analysis)!r}')
         sections = out.get('sections') or {}
+        # Firing with no incident opened is its own section (noIncident: logs for a creator, ask for anyone else), pinned in test-alert-detail-facts.
         if (sections.get('runWarning'), sections.get('analysisWarning')) != (run is not None, analysis is not None):
             problems.append(f'{name}: sections {sections!r} do not match the warnings')
     alert = {'metadata': {'name': 'a1', 'annotations': {'krateo.io/paused': 'true'}},

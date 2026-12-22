@@ -106,7 +106,7 @@ spec:
     titleKey: app.alerts.detail.no-incident-title
     type: warning
     showIcon: true
-    description: One normally opens within a minute; if none does, check the alert-provider's logs.
+    description: One normally opens within a minute; if none does, check the alert-provider’s logs.
     descriptionKey: app.alerts.detail.no-incident-check-logs
   resourcesRefs:
     items: []
