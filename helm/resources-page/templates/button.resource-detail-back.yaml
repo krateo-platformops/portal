@@ -1,0 +1,31 @@
+{{/* "Back to Compositions" on a failed read (canvas 4c: not found, forbidden, not read): the way out when no owning composition is */}}
+{{/* offered, and the quieter second action when it is. The catalog key was in the frontend and used by no chart. It goes to the */}}
+{{/* Compositions of the route's namespace when it has one (the header's namespace link), else to the list. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Back to Compositions
+    labelKey: app.resources.state.back
+    type: default
+    size: middle
+    clickActionId: back
+    actions:
+      navigate:
+        - id: back
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "back", type: "navigate", path: (if (.namespaceHref // "") != "" then .namespaceHref else "/compositions" end) } ] } }'
+  resourcesRefs:
+    items: []
