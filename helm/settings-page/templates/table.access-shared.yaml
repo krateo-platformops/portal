@@ -23,18 +23,23 @@ spec:
     size: small
     columns:
     - valueKey: composition
+      sizeToContent: true
       title: Composition
       titleKey: app.settings.shared-columns.composition
     - valueKey: namespace
+      sizeToContent: true
       title: Namespace
       titleKey: app.settings.grants-columns.namespace
     - valueKey: subject
+      sizeToContent: true
       title: Shared with
       titleKey: app.settings.shared-columns.subject
     - valueKey: rights
+      sizeToContent: true
       title: Access
       titleKey: app.settings.shared-columns.rights
     - valueKey: state
+      sizeToContent: true
       title: State
       titleKey: app.settings.shared-columns.state
     - valueKey: created
