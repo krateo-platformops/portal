@@ -54,7 +54,7 @@ def tmpl(docs, kind, name):
 # each: chart, what to read, the wanted value; the control reads the same from the old chart and must NOT equal it
 CASES = [
     ('settings-page', '155 the Reset note exists and is the footer\'s first child',
-     lambda d: (('Paragraph', 'settings-theme-reset-note') in d and ('Flex', 'settings-theme-reset-row') in d and [i['resourceRefId'] for i in d[('Flex', 'settings-theme-reset-row')]['spec']['widgetData']['items']] == ['settings-theme-reset-note', 'settings-theme-reset'] and 'settings-theme-reset-row' in tmpl(d, 'Card', 'settings-theme-card')['footer']), True),
+     lambda d: (('Paragraph', 'settings-theme-reset-note') in d and ('Flex', 'settings-theme-reset-row') in d and [i['resourceRefId'] for i in d[('Flex', 'settings-theme-reset-row')]['spec']['widgetData']['items']] == ['settings-theme-reset-note', 'settings-theme-reset'] and 'settings-theme-reset-row' in tmpl(d, 'Card', 'settings-theme-card')['items']), True),
     ('settings-page', '155 the note is keyed', lambda d: wd(d, 'Paragraph', 'settings-theme-reset-note').get('textKey') if ('Paragraph', 'settings-theme-reset-note') in d else None, 'app.settings.theme-reset.note'),
     ('settings-page', '160 the placeholder is keyed with the namespace as its parameter',
      lambda d: (wd(d, 'Select', 'access-ns-select').get('placeholderKey'), wd(d, 'Select', 'access-ns-select').get('placeholderParams')),

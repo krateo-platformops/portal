@@ -1,6 +1,6 @@
 {{/* Settings → Platform → Theme: the white-label panel. WHAT IT HOLDS DEPENDS ON THE READ of the */}}
 {{/* Theme (restaction.platform-settings `.theme.state`), so the children are chosen by data: */}}
-{{/*   present / absent  the intro and the form; "Reset to the default theme" in the footer once there */}}
+{{/*   present / absent  the intro and the form; "Reset to the default theme" (with its note, in a wrapping row under the form, not in the footer: the footer lays its children in one row and the sentence ran off the edge on a phone) once there */}}
 {{/*                     is a Theme to reset (absent: Save creates it, and there is nothing to reset). */}}
 {{/*   failed            ONE error Alert with Try again, and NO form: a form opened on a Theme that */}}
 {{/*                     could not be read would save over it. */}}
@@ -33,9 +33,7 @@ spec:
     footer: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if .theme.state == "failed" then [ { resourceRefId: "settings-theme-failed" } ] else [ { resourceRefId: "settings-theme-intro" }, { resourceRefId: "settings-theme-form" } ] end }'
-    - forPath: footer
-      expression: '${ if .theme.state == "present" then [ { resourceRefId: "settings-theme-reset-row" } ] else [] end }'
+      expression: '${ if .theme.state == "failed" then [ { resourceRefId: "settings-theme-failed" } ] else [ { resourceRefId: "settings-theme-intro" }, { resourceRefId: "settings-theme-form" } ] + (if .theme.state == "present" then [ { resourceRefId: "settings-theme-reset-row" } ] else [] end) end }'
   resourcesRefs:
     items:
     - id: settings-theme-audit-link

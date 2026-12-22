@@ -293,8 +293,8 @@ def card_children(state, data):
 
 def check_the_theme_card_follows_the_read():
     f = []
-    expect(f, 'a Theme exists: intro, form, and the footer row (the Reset note and Reset, wrapping)', card_children('present', ALL),
-           (['settings-theme-intro', 'settings-theme-form'], ['settings-theme-reset-row']))
+    expect(f, 'a Theme exists: intro, form, then the row (the Reset note and Reset, wrapping); nothing in the footer', card_children('present', ALL),
+           (['settings-theme-intro', 'settings-theme-form', 'settings-theme-reset-row'], []))
     row = CHART.get('Flex', 'settings-theme-reset-row')['spec']['widgetData']
     expect(f, 'the row wraps, so on a phone the button drops under the sentence; the note first, then Reset', (row['wrap'], [i['resourceRefId'] for i in row['items']]), (True, ['settings-theme-reset-note', 'settings-theme-reset']))
     expect(f, 'no Theme yet: intro and form, nothing to reset', card_children('absent', {'themeError': [STATUS_404]}),
