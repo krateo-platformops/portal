@@ -143,6 +143,33 @@ def main():
     check('button disabled from .sync', jq(template(docs[('Button', 'composition-detail-sync-now')], 'disabled'), {'sync': {'disabled': True}}), True)
     check('button disabled: no sync object, enabled', jq(template(docs[('Button', 'composition-detail-sync-now')], 'disabled'), {}), False)
 
+    # The dialogs speak in words, not in the generic "Confirm write / Update <name> in <ns> / change to send": Sync now, Resume and Delete carry their own
+    # confirmation (title, sentence, button), and the request itself stays under the engine's "What will be sent". The computed action (the title names
+    # the composition) must not drift from the static one: same write, same override, only the title's params added.
+    conf = act.get('confirmation') or {}
+    check('Sync now carries its words', (conf.get('titleKey'), conf.get('messageKey'), conf.get('okLabelKey')),
+          ('app.compositions.detail.sync-confirm-title', 'app.compositions.detail.sync-confirm-message', 'app.compositions.detail.sync-confirm-ok'))
+    comp_act = jq(template(docs[('Button', 'composition-detail-sync-now')], 'actions'), {'detail': {'metadata': {'name': 'sync-ok', 'namespace': 'sync-demo'}}})['rest'][0]
+    check('the title names the composition', comp_act['confirmation'].get('titleParams'), {'name': 'sync-ok'})
+    check('computed action writes exactly what the static one writes', {k: comp_act[k] for k in ('id', 'resourceRefId', 'headers', 'payload', 'payloadToOverride')},
+          {k: act[k] for k in ('id', 'resourceRefId', 'headers', 'payload', 'payloadToOverride')})
+    check('computed action: same words as the static one', {k: comp_act['confirmation'][k] for k in ('titleKey', 'messageKey', 'okLabelKey')},
+          {k: conf[k] for k in ('titleKey', 'messageKey', 'okLabelKey')})
+    pause = docs[('Button', 'composition-detail-pause')]
+    pact = lambda paused: jq(template(pause, 'actions'), {'detail': {'metadata': {'name': 'c', 'namespace': 'n', 'annotations': {'krateo.io/paused': 'true' if paused else 'false'}}}})['rest'][0]
+    check('Resume carries its own words', {k: pact(True)['confirmation'].get(k) for k in ('titleKey', 'messageKey', 'okLabelKey')},
+          {'titleKey': 'app.compositions.detail.resume-confirm-title', 'messageKey': 'app.compositions.detail.resume-confirm-message', 'okLabelKey': 'app.compositions.detail.resume-confirm-ok'})
+    check('Pause still carries its own', pact(False)['confirmation'].get('titleKey'), 'app.compositions.detail.pause-confirm-title')
+    dconf = docs[('Button', 'composition-detail-delete')]['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
+    check('Delete carries its words', (dconf.get('titleKey'), dconf.get('messageKey'), dconf.get('okLabelKey')),
+          ('app.compositions.detail.delete-confirm-title', 'app.compositions.detail.delete-confirm-message', 'app.compositions.detail.delete-confirm-ok'))
+    # Edit values: greyed out, with the reason, exactly when the caller may not change the composition (the same review as Sync now)
+    edit = docs[('Button', 'composition-detail-edit')]
+    for state, want in (('denied', True), ('idle', False), ('synced', False), ('paused', False)):
+        check(f'Edit values disabled, {state}', jq(template(edit, 'disabled'), {'sync': {'state': state}}), want)
+        check(f'Edit values reason key, {state}', jq(template(edit, 'disabledReasonKey'), {'sync': {'state': state}}), 'app.compositions.edit.denied' if want else '')
+    check('Edit values: no sync object (not evaluated), stays enabled', jq(template(edit, 'disabled'), {}), False)
+
     # The header row.
     flex = docs[('Flex', 'composition-detail-actions')]['spec']
     row = template(docs[('Flex', 'composition-detail-actions')], 'items')

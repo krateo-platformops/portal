@@ -9,7 +9,10 @@
       "app.compositions.detail.pause-confirm-alert",
       "app.compositions.detail.pause-confirm-message",
       "app.compositions.detail.pause-confirm-ok",
-      "app.compositions.detail.pause-confirm-title"
+      "app.compositions.detail.pause-confirm-title",
+      "app.compositions.detail.resume-confirm-message",
+      "app.compositions.detail.resume-confirm-ok",
+      "app.compositions.detail.resume-confirm-title"
     ],
     "Button/composition-detail-pin actions": [
       "app.compositions.detail.pin-confirm-message",
@@ -19,6 +22,12 @@
       "app.compositions.detail.unpin-confirm-message",
       "app.compositions.detail.unpin-confirm-title",
       "app.compositions.detail.unpin-done"
+    ],
+    "Button/composition-detail-sync-now actions": [
+      "app.compositions.detail.sync-confirm-message",
+      "app.compositions.detail.sync-confirm-ok",
+      "app.compositions.detail.sync-confirm-title",
+      "app.compositions.detail.sync-done"
     ],
     "Button/composition-detail-upgrade-button actions": [
       "app.compositions.upgrade.approved-done",
@@ -626,6 +635,9 @@
       "label": "app.compositions.detail.view-cluster"
     },
     "Button/composition-detail-delete": {
+      "actions.rest[0].confirmation.message": "app.compositions.detail.delete-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.compositions.detail.delete-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.compositions.detail.delete-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.deleted",
       "label": "app.compositions.detail.delete"
     },
@@ -634,6 +646,9 @@
     },
     "Button/composition-detail-edit": {
       "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
+      "disabledReason": [
+        "app.compositions.edit.denied"
+      ],
       "label": "app.compositions.detail.edit-values"
     },
     "Button/composition-detail-history-link": {
@@ -671,6 +686,9 @@
       "label": "app.compositions.relations.retry"
     },
     "Button/composition-detail-sync-now": {
+      "actions.rest[0].confirmation.message": "app.compositions.detail.sync-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.compositions.detail.sync-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.compositions.detail.sync-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.sync-done",
       "label": "app.compositions.detail.sync-now",
       "tooltip": [

@@ -106,7 +106,10 @@ def main():
     check('Pause names the composition', conf.get('alert', {}).get('items'), [{'label': 'orders-api \u00b7 team-alpha'}])
     check('Pause still sets the annotation', pausing['payload']['metadata']['annotations'], {'krateo.io/paused': 'true'})
     resuming = action_for({'krateo.io/paused': 'true'})
-    check('Resume does not ask', 'confirmation' in resuming, False)
+    # Resume is the safe direction, so it has no warning list; but the engine's gate asks for every write, so its dialog says in words what resuming does
+    # (a Resume without words read "Confirm write / Update <name> in <ns>").
+    check('Resume says what it does, without a warning list', (sorted(k for k in resuming.get('confirmation', {}) if k.endswith('Key')), 'alert' in resuming.get('confirmation', {})),
+          (['messageKey', 'okLabelKey', 'titleKey'], False))
     check('Resume still clears the annotation', resuming['payload']['metadata']['annotations'], {'krateo.io/paused': 'false'})
     check('static fallback asks too', 'confirmation' in pause['widgetData']['actions']['rest'][0], True)
 

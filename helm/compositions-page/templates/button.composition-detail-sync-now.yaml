@@ -41,9 +41,28 @@ spec:
               value: '{now}'
           successMessage: Sync requested
           successMessageKey: app.compositions.detail.sync-done
+          {{/* The person pressed "Sync now": the dialog says that, in words. The change itself (the annotation, as YAML) stays one click away under "What will be sent". */}}
+          confirmation:
+            title: Sync this composition now?
+            titleKey: app.compositions.detail.sync-confirm-title
+            message: Krateo checks this composition against its blueprint and values right away and corrects any difference it finds. Its values are not changed.
+            messageKey: app.compositions.detail.sync-confirm-message
+            okLabel: Sync now
+            okLabelKey: app.compositions.detail.sync-confirm-ok
           loading:
             display: true
   widgetDataTemplate:
+    {{/* The same action with the composition's name in the title ("Sync sync-ok now?"): a keyed field's params cannot be written in the static list. */}}
+    - forPath: actions
+      expression: >-
+        ${ { rest: [ { id: "sync-now", type: "rest", resourceRefId: "sync-composition", headers: ["Content-Type: application/merge-patch+json"],
+        payload: { metadata: { annotations: { "krateo.io/reconcile-requested-at": "" } } },
+        payloadToOverride: [ { name: "metadata.annotations[\"krateo.io/reconcile-requested-at\"]", value: "{now}" } ],
+        successMessage: "Sync requested", successMessageKey: "app.compositions.detail.sync-done",
+        confirmation: { title: "Sync this composition now?", titleKey: "app.compositions.detail.sync-confirm-title", titleParams: { name: (.detail.metadata.name // "") },
+        message: "Krateo checks this composition against its blueprint and values right away and corrects any difference it finds. Its values are not changed.", messageKey: "app.compositions.detail.sync-confirm-message",
+        okLabel: "Sync now", okLabelKey: "app.compositions.detail.sync-confirm-ok" },
+        loading: { display: true } } ] } }
     - forPath: disabled
       expression: '${ .sync.disabled // false }'
     - forPath: tooltipKey
