@@ -1,0 +1,32 @@
+{{/* ACCESS REQUESTS BADGE: how many requests wait for a decision, as ONE number, for the sidebar entry (the page's `krateo.io/nav-badge` names this RESTAction; the
+     navigation read turns its `count` into the entry's badge, frontend FE-D6). People waiting (Pending, or Approved and awaiting the prior-trial choice) plus, when the Agent
+     clients tab is on, the agent clients whose decision AND phase are Pending. Read as the CALLER, so a person who may not decide sees no badge (the People read is not
+     continueOnError: a refused read fails this RESTAction, and the entry shows no count); the Agent clients step is continueOnError, so where that kind is not served the People count
+     still draws. Counts only: no row, name or email leaves this read. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests-badge
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: requests
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/accessrequests
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+{{- if include "accessrequests.agentClients" $ }}
+  - name: clients
+    path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.namespace }}/agentclientrequests
+    verb: GET
+    continueOnError: true
+    headers:
+    - 'Accept: application/json'
+{{- end }}
+  filter: |
+    {{- include "accessrequests.rowDefs" $ | nindent 4 }}
+    ([ (.requests.items // [])[] | row | select(.decision == "Pending" or .awaitingChoice) ] | length) as $people
+    | {{ if include "accessrequests.agentClients" $ }}([ ((.clients | if type == "object" then .items else null end) // [])[] | select(((.spec.decision | s) | if . == "" then "Pending" else . end) == "Pending" and ((.status.phase | s) == "Pending")) ] | length){{ else }}0{{ end }} as $clients
+    | { count: ($people + $clients) }

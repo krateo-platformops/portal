@@ -1,0 +1,25 @@
+{{/* card.blueprint-detail-inputs: the footer under the table: how many inputs and where they come from, authored in the blueprint or inferred from the
+     chart's values. Mounted only when the platform says which (blueprint-detail's inputsView.foot). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-inputs-foot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    textKey: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.inputsView.foot // "") == "inferred" then "app.blueprints.detail.inputs-foot-inferred" else "app.blueprints.detail.inputs-foot-authored" end }'
+    - forPath: textParams
+      expression: '${ { count: (.inputsView.count // 0) } }'
+  resourcesRefs:
+    items: []

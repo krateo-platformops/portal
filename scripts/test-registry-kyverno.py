@@ -140,6 +140,22 @@ def main():
     expect(all('169.254.20.10' not in json.dumps(e['to']) for e in np_of('marketplace.registries.dns.cidrs=null')[1:]), '5. the node-local address is allowed for DNS only: not in the open rule')
     ea = np_of('marketplace.registries.blockedCidrs={10.0.0.0/8}', 'marketplace.registries.apiServerCidrs={10.0.0.1/32}')
     expect(len(ea) == 3 and ea[1] == {'to': [{'ipBlock': {'cidr': '10.0.0.1/32'}}]} and 'ports' not in ea[1], '5. apiServerCidrs are allowed by their own rule, whatever blockedCidrs lists')
+    # 5a: a cluster whose network treats the API server's address as the node itself: only a rule by port reaches it
+    PORT = ('marketplace.registries.apiServerEgress=port', 'marketplace.registries.apiServerPorts={6443}')
+    ep = np_of('marketplace.registries.blockedCidrs={10.0.0.0/8}', *PORT)
+    expect(len(ep) == 3 and ep[1] == {'ports': [{'port': 6443, 'protocol': 'TCP'}]}, '5a. apiServerEgress port: one rule with the port and no `to`')
+    expect(ep[0] == dns and blocks(ep) == {'0.0.0.0/0': ALWAYS4 + ['10.0.0.0/8'], '::/0': ALWAYS6}, '5a. DNS and the blocked ranges are what they are by address')
+    expect(np_of('marketplace.registries.apiServerEgress=address') == eg, '5a. address, said or not, is the same policy')
+
+    refused = lambda needle, *sets: needle in (render_fail(*sets) or '')
+    R = 'marketplace.registries.'
+    expect(refused('apiServerPorts is empty', R + 'apiServerEgress=port'), '5a. port without a port is refused')
+    expect(refused('apiServerCidrs is set too', *PORT, R + 'apiServerCidrs={10.0.0.1/32}'), '5a. port with addresses is refused')
+    expect(refused('the ports would be ignored', R + 'apiServerPorts={6443}'), '5a. ports with address (the default) are refused')
+    for bad in ('443', '80', '53', '0', '70000'):
+        expect(refused('only ports from 1024 to 65535', R + 'apiServerEgress=port', R + 'apiServerPorts={6443,%s}' % bad), f'5a. port {bad} is refused, also beside a good one: it would open every address, metadata included')
+    expect(refused('apiServerEgress', R + 'apiServerEgress=both', R + 'apiServerPorts={6443}'), '5a. any other choice is refused')
+    expect(render_fail(*PORT) is None, '5a. control: the good pair renders')
     # 5b: the credentials' curl config never reaches the node's disk
     for what, pod in (('the CronJob', cron['spec']['jobTemplate']['spec']['template']['spec']),):
         tmpv = next(v for v in pod['volumes'] if v['name'] == 'tmp')

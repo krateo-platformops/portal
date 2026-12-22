@@ -13,6 +13,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - buttons
@@ -23,13 +26,26 @@ spec:
     gap: small
     items:
       - resourceRefId: blueprint-detail-ask-agentiko
+      - resourceRefId: blueprint-detail-update-header
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
+  {{/* Update to the newest version sits before Create while the catalog lists one and the caller may patch. Onboarding is not here: its button is in the certification
+       evidence, under what is missing (card-blueprint-detail-evidence). Create is always drawn: a gated action is shown disabled with its reason (blueprint-detail-create: the controller is not running,
+       the platform could not serve the blueprint, or it is still setting it up). */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-header" } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" } ] + [ { resourceRefId: "blueprint-detail-more" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-ask-agentiko
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: blueprint-detail-update-header
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-update-header
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

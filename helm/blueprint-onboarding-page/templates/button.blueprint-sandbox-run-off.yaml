@@ -15,6 +15,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Run in sandbox
+    labelKey: app.blueprint-onboarding.sandbox.run
     type: primary
     disabled: true
     clickActionId: none
@@ -24,8 +25,8 @@ spec:
           type: navigate
           path: /blueprints/onboard
   widgetDataTemplate:
-  - forPath: label
-    expression: '${ .sandbox.run.label // "Run in sandbox" }'
+  - forPath: labelKey
+    expression: '${ if .sandbox.run.labelId == "run-again" then "app.blueprint-onboarding.sandbox.run-again" else "app.blueprint-onboarding.sandbox.run" end }'
   - forPath: type
     expression: '${ if .sandbox.run.primary == false then "default" else "primary" end }'
   resourcesRefs:

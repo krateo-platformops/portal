@@ -1,0 +1,39 @@
+{{/* The page body, as the canvas draws it: ONE scrolling page of two columns, the Status, Values and Resources on the left, and on the right
+     what the composition is built from, its conditions, its recent events and its details. 15 : 9 of the 24-grid, as the blueprint page's
+     grid; one column below `lg`. The four tabs this page had are gone (the canvas draws no tabs and no later ruling keeps them). */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-body
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    allowedResources:
+      - flexes
+    alignment: top
+    items:
+      - resourceRefId: composition-detail-main
+        size: 15
+        xs: 24
+        lg: 15
+      - resourceRefId: composition-detail-side
+        size: 9
+        xs: 24
+        lg: 9
+  resourcesRefs:
+    items:
+      - id: composition-detail-main
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-main
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+      - id: composition-detail-side
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-side
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

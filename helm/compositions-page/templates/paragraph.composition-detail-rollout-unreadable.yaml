@@ -1,0 +1,17 @@
+{{/* The Status card's head when composition-resources could not read the composition (readFailed): one sentence, no frame, no state word beside it. The pill
+     beside the name stays, since the page's own read worked. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-unreadable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: The progress can’t be read right now.
+    textKey: app.compositions.status.unreadable
+    type: secondary
+  resourcesRefs:
+    items: []

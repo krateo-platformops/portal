@@ -1,0 +1,29 @@
+{{/* The resource graph's row in the Resources section: the card only when composition-resources has a graph to draw (a declared topology, or references among the
+     resources; _graph.tpl), else nothing. When a declared topology was refused, one sentence says so instead (paragraph.composition-detail-graph-notice). */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-graph-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - cards
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.graph != null) and ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "card-composition-detail-resources-graph", size: 24 } ] elif (.graph.notice // "") == "invalid" then [ { resourceRefId: "card-composition-detail-resources-graph", size: 24 } ] else [] end }'
+  resourcesRefs:
+    items:
+      - id: card-composition-detail-resources-graph
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-resources-graph
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET

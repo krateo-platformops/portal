@@ -136,7 +136,7 @@ def main():
     check('all pass: the approve view, enabled, nothing to say', view(s), ('approve', True, ''))
     check('all pass: the three checks the mockup draws, all met', [(r['label'], r['ok']) for r in s['approval']['rows']], [(t, True) for t in LONG])
     check('all pass: what is being approved', (s['approval']['version'], s['approval']['digest'], s['approval']['meteringText'], s['approval']['test']),
-          ('1.4.2', D1, 'Host: Krateo meters its containers', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}'))
+          ('1.4.2', D1, 'Krateo meters its containers', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}'))
 
     s = state(username=SUBMITTER)
     check('viewer = chart.by: disabled, "You submitted this version."', view(s), ('approve', False, 'You submitted this version. A second admin approves it.'))
@@ -189,29 +189,32 @@ def main():
     # --- the widgets per view
     card = DOCS[('Card', 'blueprint-onboard-approve')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(card, st, 'items')]  # noqa: E731
-    check('card, all met: the gate (A1), facts, checks, the form, Check again', ids(state()), ['blueprint-approve-gate', 'blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form', 'blueprint-approve-again'])
-    check('card, a check unmet but the gate open: no "Approve is available"; the disabled button, with that check\'s reason under it', ids(state(username=SUBMITTER)),
-          ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-disabled', 'blueprint-approve-beside', 'blueprint-approve-again'])
+    check('card, all met: facts, the ticks and the form; no success banner (the ticks say it)', ids(state()), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form'])
+    fbar = DOCS[('Form', 'blueprint-approve-form')]['spec']
+    check('Check again is a referenced Button in the form bar, declared on the form', (fbar['widgetData']['buttonConfig'].get('extraRefIds'), [r['id'] for r in fbar['resourcesRefs']['items']]), (['blueprint-approve-again'], ['blueprint-approve-again']))
+    check('card, a check unmet but the gate open: no "Approve is available"; the same form, Approve disabled in it, and no second line (the unmet check\'s line says it)', ids(state(username=SUBMITTER)),
+          ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-form'])
+    fw = DOCS[('Form', 'blueprint-approve-form')]
+    check('the form disables Approve when a check fails and enables it when all hold', (tpl(fw, state(username=SUBMITTER), 'submitDisabled'), tpl(fw, state(), 'submitDisabled')), (True, False))
     check('card, not an approver: the one line, no button of any kind', ids(state(groups=())), ['blueprint-approve-waiting'])
     check('card, groups unreadable: the one line', ids(state(settings=None, errors={'approverSettingsError': [{'code': 404}]})), ['blueprint-approve-waiting'])
-    check('card titles', [tpl(card, st, 'title') for st in (state(), state(groups=()), state(settings=None))], ['Step 4 · Approve', 'Approval', 'Approval'])
+    check('the card carries no title of its own (the step rail above says Step 4 · Approve)', ('title' in card['spec']['widgetData'], [w for w in (card['spec'].get('widgetDataTemplate') or []) if w['forPath'] == 'title']), (False, []))
     wait = DOCS[('Alert', 'blueprint-approve-waiting')]
     check('the line, as the mockup says it', (tpl(wait, state(groups=('devs',)), 'description'), tpl(wait, state(groups=('devs',), settings={'approverGroups': '["admins","platform"]'}), 'description')),
           ('Version 1.4.2 is waiting for a rollout approver. Only members of admins can approve it.', 'Version 1.4.2 is waiting for a rollout approver. Only members of admins, platform can approve it.'))
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     check('the facts: blueprint, version, digest as the mockup writes it, metering, who submitted and validated, the last sandbox test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
-    chk = DOCS[('Descriptions', 'blueprint-approve-checks')]
-    check('the checks draw a mark per row, and say what stays approved', [(i['label'], i['value']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'items')],
-          [("You didn't submit this version", '✓'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", '✕'), ('Until then', '1.4.2 stays approved until 1.4.3 is.')])
+    chk = DOCS[('Listy', 'blueprint-approve-checks')]
+    check('the checks draw a mark per row, and say what stays approved', [(i['text'], i['icon']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'dataSource')],
+          [("You didn't submit this version", 'fa-check'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", 'fa-xmark'), ('1.4.2 stays approved until 1.4.3 is.', '')])
     again = DOCS[('Button', 'blueprint-approve-again')]
     aref = again['spec']['resourcesRefs']['items'][0]
     check('Check again re-reads the state and writes nothing', (aref['verb'], aref['name'], aref['resource']), ('GET', 'blueprint-onboard-state', 'restactions'))
-    dis = DOCS[('Button', 'blueprint-approve-disabled')]
-    check('the disabled button is labelled Approve, as drawn, and is disabled', (dis['spec']['widgetData']['label'], dis['spec']['widgetData']['disabled']), ('Approve', True))
+    check('the approve form has no Reset (it has no field)', DOCS[('Form', 'blueprint-approve-form')]['spec']['widgetData']['buttonConfig'].get('secondary'), {'hidden': True})
 
     # --- the payload: exactly five keys, the right values
     form = DOCS[('Form', 'blueprint-approve-form')]
@@ -226,6 +229,8 @@ def main():
     # --- the press asks first, in the action's own words, and lists what is approved
     conf = act.get('confirmation', {})
     check('approve confirms: what happens, that it cannot be withdrawn', (conf.get('okLabel'), 'cannot be withdrawn' in conf.get('message', ''), 'confirmAgentOnly' in act), ('Approve', True, False))
+    texpr = tpl(form, state(record=rec(metering='adapter')), 'actions.rest[0].confirmation.typeToConfirm')
+    check('approve asks for the blueprint name to be typed', texpr, {'value': NAME})
     check('approve confirm is keyed', sorted(k for k in conf if k.endswith('Key')), ['messageKey', 'okLabelKey', 'titleKey'])
     alert = tpl(form, state(record=rec(metering='adapter')), 'actions.rest[0].confirmation.alert')
     check('approve confirm lists the blueprint and version, the digest, the name', [i['label'] for i in alert['items']], [f'{NAME} 1.4.2', D1[:19] + '…' + D1[-4:], f'recorded as {VIEWER}'])
@@ -281,10 +286,10 @@ def main():
            [i for i in ('blueprint-approve-continue-expose', 'blueprint-approve-done', 'blueprint-approve-summary') if any(r['id'] == i for r in card['spec']['resourcesRefs']['items'])]),
           (['primary'], []))
     done = DOCS[('Alert', 'blueprint-approve-done')]
-    check('  the sentence', (tpl(done, s, 'description'), done['spec']['widgetData']['title']), (f'Approved by grace: version 1.4.2, {D1}, metering: host. Next: expose it to tenants.', 'Approved'))
+    check('  the sentence: its key and the values it names, and the level tag', (tpl(done, s, 'descriptionParams'), done['spec']['widgetData']['descriptionKey'], done['spec']['widgetData']['tagKey'], done['spec']['widgetData']['title']), ({'by': 'grace', 'version': '1.4.2', 'digest': D1, 'metering': 'host'}, 'app.blueprint-onboarding.approve.done-description', 'app.blueprint-onboarding.approve.level', 'Approved'))
     summ = DOCS[('Descriptions', 'blueprint-approve-summary')]
     check('  by, at, version, digest, metering', [(i['label'], i['value']) for i in tpl(summ, s, 'items')],
-          [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1), ('Metering', 'host'), ('Contract', 'Not opted in · no contract.version key on the record'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
+          [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1), ('Metering', 'host'), ('Contract', 'Not opted in'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('  Continue to Expose opens step 5', tpl(DOCS[('Button', 'blueprint-approve-continue-expose')], s, 'actions.navigate[0].path'), '/blueprints/onboard?name=openstack-vm&step=expose')
     check('approved at another version: this version is a new approval, and the old one stays', (lambda a: (a['view'], a['stays']))(state(record=rec(version='1.4.3', digest=D2, validated=('1.4.3', D2), approved=ok))['approval']), ('approve', '1.4.2 stays approved until 1.4.3 is.'))
     check('approved at this version but another digest: not approved', state(record=rec(approved={**ok, 'approved.digest': D2}))['approval']['approved'], False)

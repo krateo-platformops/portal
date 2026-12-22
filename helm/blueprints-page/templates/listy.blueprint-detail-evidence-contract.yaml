@@ -1,0 +1,32 @@
+{{/* card.blueprint-detail-evidence: the contract group: each criterion with its name, Met / Not met / No evidence and the value found
+     (blueprint-detail's evidence.groups.contract). The words are catalog keys with params. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-evidence-contract
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      iconVariant: inline
+      icon: '{icon}'
+      primaryText: '{label}'
+      subPrimaryText: '{detail}'
+      color:
+        value: '{color}'
+        map:
+          green: green
+          red: red
+        default: gray
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ .evidence.groups.contract ] }'
+  resourcesRefs:
+    items: []

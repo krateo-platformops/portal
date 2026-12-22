@@ -8,7 +8,7 @@
                alerts, in any state, with an unresolved incident; nothing when the incidents could not be
                read). Absent, it is alert: the page opens on what is firing. Read case-insensitively;
                a value that is no state matches nothing, and the chips are still drawn so the reader
-               can pick another. An alert with no HyperDX alert behind it is not-evaluated, whatever
+               can pick another. An alert with no HyperDX alert linked is not-evaluated, whatever
                .status.state says;
        range   24h, 7d (absent) or 30d: the window of the incidents-opened chart and of "Most
                incidents";
@@ -83,6 +83,7 @@ spec:
       filter: "[ (.createNamespaces.items // [])[] | .metadata.name ]"
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
@@ -100,6 +101,8 @@ spec:
             else ($local - (if ($m.sg // "") == "" then 0
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end))
                  | strftime("%Y-%m-%d %H:%M UTC") end end end;
+    # The same time as an ISO time the browser writes as the other pages do ("16 Dec, 11:00", the viewer's zone): the card's `{moment:<ISO>}`.
+    def isoof: if . == "" then "" else (sub(" UTC$"; "") | sub(" "; "T") + ":00Z") end;
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
     . as $in
     # Triage order: the order of the chips, the donut, the figures and the cards.
@@ -129,19 +132,28 @@ spec:
     | ((.incidents // []) | if type == "array" then . else [] end) as $incidents
     | ([ $incidents[] | select(.state != "Resolved" and .state != "Closed") | .alert ]
        | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $openBy
-    | now as $now
+    | def opensWhy($oc; $type; $ss): ($oc.reason // "") as $r
+        | if $r == "AggregatedValue" then (if $type == "Metric" then "metric" else "value" end)
+          elif $r == "Paused" then "paused" elif $r == "OutsideHomeNamespace" then "namespace" elif $r == "MaintenanceWindow" then (if ($ss.window // "") != "" then "maintenance" else "none" end)
+          elif ($oc.message // "") != "" then "message" else "none" end;
+      {{/* status.suppressedBy {window, until} (alert-provider 0.2.99) is the CURRENT suppression, present only while OpensIncidents is False with reason MaintenanceWindow; the condition's message is never parsed. */}}
+      now as $now
     | ([ ((.alerts.items) // [])[] | {
         name: (.spec.displayName // .metadata.name // ""),
         # A namespace-scoped list omits .metadata.namespace per item and snowplow does not
         # backfill it, so the release namespace just listed stands in.
         routeName: (.metadata.name // ""),
+        # The rule in words, the detail page's "Fires when" (alerts.firesWhenDefs): the list's Fires when column.
+        firesWhen: firesWhenOf,
+        # The alert's severity (Critical, High, Medium, Low), as alert-provider mirrors it in status.severity, else the spec's; "" when none.
+        severity: ((.status.severity // .spec.severity // "") | tostring),
         routeNs: (.metadata.namespace // "{{ $.Release.Namespace }}"),
         description: .spec.description,
         threshold: ((.spec.threshold // 0) | tostring),
         interval: (.spec.interval // ""),
         thresholdType: (.spec.thresholdType // ""),
         state: (.status.state // "PENDING"),
-        # An Alert with no HyperDX alert behind it is evaluated by nothing, whatever .status.state
+        # An Alert with no HyperDX alert linked is evaluated by nothing, whatever .status.state
         # last said: it was just created, HyperDX refused it, or the provider released a shared one.
         evaluated: (((.status.hyperdxAlertId) // "") != ""),
         paused: (((.metadata.annotations // {})["krateo.io/paused"] // "") == "true"),
@@ -150,31 +162,35 @@ spec:
         stateSince: (.status.stateSince // ""),
         stateSinceUtc: ((.status.stateSince // "") | utcstamp),
         openIncidents: (if $incidentsFailed then null else ($openBy[.metadata.name // ""] // 0) end),
-        opens: ([ (.status.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {})
+        opens: ([ (.status.conditions // [])[] | select(.type == "OpensIncidents") ] | .[0] // {}),
+        suppressedBy: (.status.suppressedBy // {})
       } | .stateKey = (if .evaluated then (.state | ascii_downcase) else "not-evaluated" end)
         | .stateLabel = (($stateNames[.stateKey] // .state) + (if .paused then " · paused" else "" end))
         # The card's colour: the state's, gray while paused.
         | .tone = (if .paused then "paused" else .stateKey end)
         | .opensNone = (.opens.status == "False")
         # The reason in a word: an aggregated Alert is a metric or a value read from rows.
+        | .opensWhy = (if .opens.status == "False" then opensWhy(.opens; .type; .suppressedBy) else "" end)
+        | .incidentsUntil = (if .opensWhy == "maintenance" then (.suppressedBy.until // "") else "" end)
+        | .incidentsKey = (if .opens.status == "True" then "app.alerts.incidents.yes" elif .opens.status == "False" then (if .incidentsUntil != "" then "app.alerts.incidents.no-until" else "app.alerts.incidents.no" end) else "" end)
+        | .incidentsParams = { why: .opensWhy, window: (if .opensWhy == "maintenance" then .suppressedBy.window else "" end), until: (if .incidentsUntil != "" then "{moment:" + .incidentsUntil + "}" else "" end), message: (.opens.message // "") }
         | .incidents = (if .opens.status == "True" then "Yes"
-            elif .opens.status == "False" then "No" + ({ AggregatedValue: (if .type == "Metric" then " · metric" else " · value" end),
-                                                         Paused: " · paused",
-                                                         OutsideHomeNamespace: " · other namespace" }[.opens.reason // ""] // "")
+            elif .opens.status == "False" then "No" + ({ metric: " · metric", value: " · value", paused: " · paused", namespace: " · other namespace",
+                                                         maintenance: (" · maintenance: " + .incidentsParams.window + (if .incidentsUntil != "" then ", suppressed until " + .incidentsUntil else "" end)), message: (" · " + .incidentsParams.message) }[.opensWhy] // "")
             else "—" end)
-        | del(.opens)
-        | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since " + .stateSinceUtc else "since: unknown" end)
-                    elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since " + (.okSince | utcstamp)
+        | del(.opens) | del(.suppressedBy) | del(.opensWhy) | del(.incidentsUntil)
+        # The check window is already in the card's text line ("above 5 in 5 minutes"), so the footer is the state and its date only: it fits a phone.
+        | .foot = ((if .stateKey == "alert" then (if .stateSinceUtc != "" then "Firing since {moment:" + (.stateSinceUtc | isoof) + "}" else "since: unknown" end)
+                    elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "OK since {moment:" + (.okSince | utcstamp | isoof) + "}"
                     else "" end) as $s
-                   | ([ $s, (if .interval != "" then "every " + .interval else empty end) ] | map(select(. != "")) | join(" · ")))
+                   | $s)
         # The card's words as catalog messages (the literal is the English fallback beside each): the state, the footer, the mark's tooltip.
         | .tag = .stateLabel | .tagKey = "app.alerts.cards.state" | .tagParams = { state: (.stateKey | gsub("-"; "_")), paused: (.paused | tostring) }
         | .detail = .foot | .detailKey = "app.alerts.cards.foot"
         | .detailParams = { since_kind: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "alert" else "unknown" end)
                                          elif .stateKey == "ok" and ((.okSince | utcstamp) != "") then "ok" else "none" end),
-                            since: (if .stateKey == "alert" then .stateSinceUtc elif .stateKey == "ok" then (.okSince | utcstamp) else "" end),
-                            sep: (if .foot != "" and .interval != "" and (.foot | startswith("every") | not) then "yes" else "no" end),
-                            interval: (if .interval == "" then "none" else .interval end) }
+                            since: (if .stateKey == "alert" then (if .stateSinceUtc != "" then "{moment:" + (.stateSinceUtc | isoof) + "}" else "" end) elif .stateKey == "ok" then (if (.okSince | utcstamp) != "" then "{moment:" + (.okSince | utcstamp | isoof) + "}" else "" end) else "" end),
+                            sep: "no", interval: "none" }
         | .tooltip = (if (.openIncidents // 0) == 1 then "1 unresolved incident" elif (.openIncidents // 0) > 1 then (.openIncidents | tostring) + " unresolved incidents" else "" end)
         | (if (.openIncidents // 0) > 0 then (.tooltipKey = "app.alerts.cards.unresolved" | .tooltipParams = { count: .openIncidents }) else . end)
         | .incidentIcon = (if (.openIncidents // 0) > 0 then "fa-triangle-exclamation" else "" end)
@@ -186,16 +202,17 @@ spec:
     | ((.alertsError // null) | errCause) as $err
     | ($err != "") as $failed
     | ((.alertsError // null) | errCause) as $readCause
+    | ((.alertsError // null) | readCauseSlug) as $readSlug
     | ($keys | map(. as $k | { key: $k, value: ([ $rows[] | select(.stateKey == $k) ] | length) }) | from_entries + { all: ($rows | length) }) as $counts
     | ([ $rows[] | select((.openIncidents // 0) > 0) ]) as $withOpen
     # Each tile routes as its chip does (href, every other param kept).
-    | [ { title: "Firing", titleKey: "app.alerts.state.firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.alert > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "alert", route: href("alert"; $range; $tableView) },
-        { title: "Not evaluated", titleKey: "app.alerts.state.not-evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), detail: (if $counts["not-evaluated"] > 0 then "no HyperDX alert behind it" else "" end), detailKey: (if $counts["not-evaluated"] > 0 then "app.alerts.stats.detail-not-evaluated" else null end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
-        { title: "Pending", titleKey: "app.alerts.state.pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), detail: (if $counts.pending > 0 then "not decided yet" else "" end), detailKey: (if $counts.pending > 0 then "app.alerts.stats.detail-pending" else null end), tone: "pending", route: href("pending"; $range; $tableView) },
-        { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: "", detail: "", tone: "ok", route: href("ok"; $range; $tableView) },
+    | [ { title: "Firing", titleKey: "app.alerts.stats.title-firing", value: ($counts.alert | tostring), caption: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.alert > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.alert > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "alert", route: href("alert"; $range; $tableView) },
+        { title: "Not evaluated", titleKey: "app.alerts.stats.title-not-evaluated", value: ($counts["not-evaluated"] | tostring), caption: (if $counts["not-evaluated"] > 0 then "no HyperDX alert linked" else "" end), detail: (if $counts["not-evaluated"] > 0 then "no HyperDX alert linked" else "" end), detailKey: (if $counts["not-evaluated"] > 0 then "app.alerts.stats.detail-not-evaluated" else null end), tone: "not-evaluated", route: href("not-evaluated"; $range; $tableView) },
+        { title: "Pending", titleKey: "app.alerts.stats.title-pending", value: ($counts.pending | tostring), caption: (if $counts.pending > 0 then "not decided yet" else "" end), detail: (if $counts.pending > 0 then "not decided yet" else "" end), detailKey: (if $counts.pending > 0 then "app.alerts.stats.detail-pending" else null end), tone: "pending", route: href("pending"; $range; $tableView) },
+        { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.ok > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "ok", route: href("ok"; $range; $tableView) },
         (if $incidentsFailed then { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: "", caption: "the incidents could not be read", detail: "the incidents could not be read", detailKey: "app.alerts.stats.detail-incidents-unread", tone: "unread", route: "" }
          else (([ $withOpen[] | .openIncidents ] | add // 0) as $n | { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: ($withOpen | length | tostring),
-                caption: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
+                caption: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 or $n == ($withOpen | length) then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
                 route: href("open-incidents"; $range; $tableView) }) end) ]
       | map(if $failed then { title, titleKey, value: "", caption: "could not be read", detail: "could not be read", detailKey: "app.alerts.stats.detail-unread", tone: "unread", route: "" } else (if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Firing, Not evaluated, Pending and With unresolved
@@ -254,7 +271,7 @@ spec:
         view: (if $tableView then "table" else "" end),
         counts: $counts,
         stats: $stats,
-        chips: (([ ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }), { key: "all", label: "All", labelKey: "app.alerts.state.all" } ]
+        chips: (([ { key: "all", label: "All", labelKey: "app.alerts.state.all" }, ($keys[] | { key: ., label: $stateNames[.], labelKey: ({ alert: "app.alerts.state.firing-plural", "not-evaluated": "app.alerts.state.not-evaluated", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok" }[.]) }) ]
                  | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) }))
                 + (if $incidentsFailed then []
                    else [ { label: "With unresolved incidents", labelKey: "app.alerts.stats.title-open-incidents", count: ($withOpen | length), active: ($sel == "open-incidents"), route: href("open-incidents"; $range; $tableView) } ] end)),
@@ -267,8 +284,12 @@ spec:
         topIncidents: (if $incidentsFailed then [] else $topIncidents end),
         incidentsFailed: $incidentsFailed,
         failed: $failed,
+        cardTitle: (if $failed then "" else "Alerts" end),
+        cardTitleKey: (if $failed then "" else "app.alerts.cards.list" end),
+        emptyKey: (if $failed then (if $readSlug == "denied" then "app.alerts.empty.read-denied" else "app.alerts.empty.read-failed" end) else "" end),
         readError: $err,
         readCause: $readCause,
+        readSlug: $readSlug,
         projects: $projects,
         # False only when the namespaces the caller may create alerts in were read and there are none.
         canCreate: (($in.createNamespacesError // null) != null or (($in.createNamespaces // []) | length) > 0),

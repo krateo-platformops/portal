@@ -1,0 +1,32 @@
+{{/* The stages of the Status card (portal.compositionRollout): Accepted, Installing (Upgrading on an upgrade), Installed, Ready, across the full width, after what
+     failed, the platform's message and what to do. A flex of its own, bound to composition-resources, so that a composition whose progress could not be read draws
+     no steps at all (and no empty frame): without a rollout it has no items. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-stages
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-resources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - steps
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .rollout != null and (.readFailed // "") == "" then [ { resourceRefId: "composition-detail-rollout-steps" } ] else [] end }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-rollout-steps
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-rollout-steps
+        namespace: {{ $.Values.namespace }}
+        resource: steps
+        verb: GET

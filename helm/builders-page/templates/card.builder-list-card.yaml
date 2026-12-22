@@ -26,6 +26,9 @@ spec:
   {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
   widgetData:
     title: {{ $b.cardTitle }}
+    {{- if eq $key "blueprint" }}
+    titleKey: app.builders.list.blueprints-title
+    {{- end }}
     titleVariant: eyebrow
     variant: outlined
     extraRefId: {{ $key }}-builder-view-chips
@@ -33,6 +36,9 @@ spec:
     - listies
     - tables
     - paragraphs
+    {{- if eq $key "blueprint" }}
+    - cards
+    {{- end }}
     items:
     - resourceRefId: {{ $key }}-builder-state-chips
   widgetDataTemplate:
@@ -42,7 +48,12 @@ spec:
       if .view == {{ .key | quote }} then [ { resourceRefId: {{ include "builders.viewWidget" .key | quote }} } ] else
       {{- end }}
       [ { resourceRefId: "{{ $key }}-builder-state-chips" } ]
-      + (if (.matched // 0) == 0 then [ { resourceRefId: "{{ $key }}-builder-empty" } ]
+      + (if (.matched // 0) == 0 then
+          {{- if eq $key "blueprint" }}
+          (if (.counts.all // 0) == 0 and (.q // "") == "" and (.readError // "") == "" and (.stateValid // true) then [ { resourceRefId: "blueprint-builder-first-use" } ] else [ { resourceRefId: "{{ $key }}-builder-empty" } ] end)
+          {{- else }}
+          [ { resourceRefId: "{{ $key }}-builder-empty" } ]
+          {{- end }}
          elif .view == "table" then [ { resourceRefId: "{{ $key }}-builder-table" } ]
          else
            (if ((.cardsHead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-head" } ] else [] end)
@@ -63,6 +74,9 @@ spec:
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-cards-tail" $key) "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-table" $key) "resource" "tables") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-empty" $key) "resource" "paragraphs") | nindent 4 }}
+    {{- if eq $key "blueprint" }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-first-use" "resource" "cards") | nindent 4 }}
+    {{- end }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-more" $key) "resource" "paragraphs") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-published-label" $key) "resource" "paragraphs") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "my-drafts-%s-published" $b.draftKind) "resource" "listies") | nindent 4 }}

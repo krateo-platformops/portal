@@ -44,7 +44,7 @@ _spec.loader.exec_module(tbi)
 NS = 'krateo-system'
 HOUR = 3600
 # A bucket well inside the default 24h window, on the hourly bucket the filter draws.
-T = (int(time.time()) // HOUR - 2) * HOUR
+T = (int(tbi.one_clock('AGENTS_COST_NOW').timestamp()) // HOUR - 2) * HOUR
 
 CATALOG = {'providers': {'gcp.gemini': {'models': {
     'gemini-4-hydrogen': {'rates': {'input': '1.5', 'output': '7.5', 'cacheRead': '0.075'}},
@@ -250,7 +250,7 @@ def check_widgets():
     ex = {'range': '3d', 'kind': 'Agent', 'q': 'a b', 'group': 'all', 'from': '1', 'to': '2'}
     chips = resolve(responses([row('a')]), ex)['rangeChips']
     expect(f, 'a range chip keeps the filters and the tab, and drops a picked range', [(c['label'], c['active'], c['route']) for c in chips if c['label'] in ('1h', '3d')],
-           [('1h', False, '/agents?kind=Agent&q=a%20b&group=all&tab=Token+usage&range=1h'), ('3d', True, '/agents?kind=Agent&q=a%20b&group=all&tab=Token+usage&range=3d')])
+           [('1h', False, '/agents?kind=Agent&q=a%20b&group=all&tab=spend&range=1h'), ('3d', True, '/agents?kind=Agent&q=a%20b&group=all&tab=spend&range=3d')])
     return f
 
 

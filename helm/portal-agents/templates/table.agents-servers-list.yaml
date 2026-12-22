@@ -83,12 +83,36 @@ spec:
     - valueKey: status
       title: Status
       titleKey: app.agents.column.status
+    {{/* A row opens the tool server drawer (flex.agents-server-detail); the drawer widgets read the row's name and
+         namespace as the extras rowServer and rowNamespace, taken from the two cells that no column shows. */}}
+    actions:
+      openDrawer:
+        - id: open-server
+          type: openDrawer
+          resourceRefId: agents-server-detail
+          title: Tool server
+          titleKey: app.agents.server.drawer-title
+          size: large
+          extras:
+            rowServer: serverName
+            rowNamespace: serverNs
+    rowActions:
+    - label: Details
+      labelKey: app.agents.server.details-action
+      actionId: open-server
+      icon: fa-circle-info
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.tableRows // .servers // [])[] | [ {valueKey:"server",kind:"jsonSchemaType",type:"string",stringValue:(.name // "—")}, {valueKey:"endpoint",kind:"jsonSchemaType",type:"string",stringValue:(.endpoint // "—"),color:"gray"}, {valueKey:"protocol",kind:"jsonSchemaType",type:"string",stringValue:(.protocol // "—"),color:"gray"}, {valueKey:"timeout",kind:"jsonSchemaType",type:"string",stringValue:(.timeout // "—"),color:"gray"}, {valueKey:"discovered",kind:"jsonSchemaType",type:"string",stringValue:(.discovered // "—")}, {valueKey:"inUse",kind:"jsonSchemaType",type:"string",stringValue:(.inUse // "—")}, {valueKey:"agents",kind:"jsonSchemaType",type:"string",stringValue:(.agents // "—")}, (if (.statusLabel // "") == "" then {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"status",kind:"tag",stringValue:.statusLabel,color:(.statusColor // "orange")} end) ] ] }'
+    expression: '${ [ (.tableRows // .servers // [])[] | [ {valueKey:"server",kind:"jsonSchemaType",type:"string",stringValue:(.name // "—")}, {valueKey:"serverName",kind:"jsonSchemaType",type:"string",stringValue:(.rawName // "")}, {valueKey:"serverNs",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"endpoint",kind:"jsonSchemaType",type:"string",stringValue:(.endpoint // "—"),color:"gray"}, {valueKey:"protocol",kind:"jsonSchemaType",type:"string",stringValue:(.protocol // "—"),color:"gray"}, {valueKey:"timeout",kind:"jsonSchemaType",type:"string",stringValue:(.timeout // "—"),color:"gray"}, {valueKey:"discovered",kind:"jsonSchemaType",type:"string",stringValue:(.discovered // "—")}, {valueKey:"inUse",kind:"jsonSchemaType",type:"string",stringValue:(.inUse // "—")}, {valueKey:"agents",kind:"jsonSchemaType",type:"string",stringValue:(.agents // "—")}, (if (.statusLabel // "") == "" then {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:""} else {valueKey:"status",kind:"tag",stringValue:.statusLabel,color:(.statusColor // "orange")} end) ] ] }'
   apiRef:
     name: agents-servers
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
-    items: []
+    items:
+    - id: agents-server-detail
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-server-detail
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

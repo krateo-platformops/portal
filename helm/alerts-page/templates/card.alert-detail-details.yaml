@@ -71,7 +71,7 @@ spec:
     name: alert-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    column: 3
+    column: 4
     variant: default
     bordered: false
     size: small

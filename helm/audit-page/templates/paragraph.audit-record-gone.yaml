@@ -1,0 +1,17 @@
+{{/* The drawer opened with no record (a stale link): said, not blank. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recTraceKept, recTraceId]
+  widgetData:
+    text: This record is not available. Close this panel and pick it again from the table.
+    textKey: app.audit.drawer.gone
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -10,7 +10,7 @@ Every other check in this repo validates widgets against `frontend-crds` pulled 
 differ, CI is green on a chart the live apiserver will refuse.
 
 On 2026-10-20 portal#313 added `ellipsis: true` to three Listy row templates. `ellipsis` exists in
-frontend-crds 1.8.9, which was published, so CI validated against it and passed. krateo-057 was
+frontend-crds 1.8.9, which was published, so CI validated against it and passed. The demo cluster was
 pinned at 1.8.8, which does not declare the field. The next portal tag would have delivered those
 widgets to a CRD that refuses them, and nothing in CI could have said so.
 
@@ -103,8 +103,12 @@ CHARTS = tuple(sorted(os.path.basename(os.path.dirname(p))
 # observability-page reads these two flags; `portal` no longer does (the page split, #261), yet this
 # map still set one of them on `portal` — so the ~70 widgets they gate (the Performance section and
 # the snowplow SLI tab) were never checked against the pinned CRDs. Both flags, on the chart that reads them.
+# The announcements slot (dashboard-page, compositions-page) is off unless an install names its RESTAction, so a default render leaves
+# its Flex and Alerts out; its widgets (Alert titleKey/descriptionKey/rowItems/rowsFold, ...) must still be admitted by the floor's CRDs.
 EXTRA_VALUES = {'observability-page': ['observability.snowplowSli=true',
-                                       'observability.reconcileTracing=true']}
+                                       'observability.reconcileTracing=true'],
+                'dashboard-page': ['announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system'],
+                'compositions-page': ['announcements.apiRef.name=announcements', 'announcements.apiRef.namespace=krateo-system']}
 INSTALLER_GIT = 'https://github.com/krateo-platformops/installer'
 PINS_URL = ('https://raw.githubusercontent.com/krateo-platformops/installer/{ref}/'
             'chart/files/component-pins.yaml')

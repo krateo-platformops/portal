@@ -3,7 +3,7 @@
 {{/* */}}
 {{/* WHAT THIS FORM DELIBERATELY DOES NOT DO. The mockup's Add-policy drawer opens with an Ownership */}}
 {{/* choice: "Add to composition values" or "Standalone policy". Only the second is built. All 31 */}}
-{{/* policies live on krateo-057 carry app.kubernetes.io/managed-by=Helm — every one is rendered by the */}}
+{{/* policies live on the demo cluster carry app.kubernetes.io/managed-by=Helm — every one is rendered by the */}}
 {{/* agentgateway-policies composition from its values, so "add to composition values" is not a create */}}
 {{/* at all, it is a PATCH of a different CR (the AgentgatewayPolicies composition) whose values schema */}}
 {{/* this page does not own. Offering it as a half-working second radio would produce policies that */}}

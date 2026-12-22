@@ -9,15 +9,16 @@ spec:
   keyExtras: [name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
-    name: blueprint-onboard-state
+    name: blueprint-onboard-render
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Checks
     titleKey: app.blueprint-onboarding.validate.checks-title
     variant: form
+    column: 4
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.validation.checks // [])[] | { label: .check, value: .result } ] + [ { label: "Validated against", value: "the pinned digest, so the same chart gives the same answer" } ] }'
+    expression: '${ [ (.validation.checks // [])[] | { label: .check, labelKey: .checkKey, value: .result, valueKey: .resultKey, valueParams: .resultParams, valueStyle: "text" } ] + (if ((.validation.placeholders // []) | length) > 0 and (.validation.state // "") != "moved" then [ { label: "Required inputs", labelKey: "app.blueprint-onboarding.validate.check-required-inputs", value: ("Rendered with " + (if ((.validation.placeholders | length) == 1) then "a placeholder" else "placeholders" end) + " for " + (.validation.placeholders | length | tostring) + " required " + (if ((.validation.placeholders | length) == 1) then "input" else "inputs" end) + ": " + (.validation.placeholders | join(", "))), valueKey: (if ((.validation.placeholders | length) == 1) then "app.blueprint-onboarding.validate.value-placeholders-one" else "app.blueprint-onboarding.validate.value-placeholders" end), valueParams: { n: (.validation.placeholders | length | tostring), paths: (.validation.placeholders | join(", ")) }, valueStyle: "text" } ] else [] end) + (if (.validation.state // "") == "moved" then [] else [ { label: "Validated against", labelKey: "app.blueprint-onboarding.label.validated-against", value: "the pinned digest, so the same chart gives the same answer", valueKey: "app.blueprint-onboarding.validate.value-pinned-digest", valueStyle: "text" } ] end) }'
   resourcesRefs:
     items: []

@@ -15,12 +15,11 @@ spec:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    column: 1
-    {{/* The detail pages' one description-list look (audit #90): form-style, no cell borders, as the
-         composition, cluster, observability and incident pages draw theirs. */}}
+    {{/* The one detail-page look (audit #90): the form variant, one column, the label on its value's row as the canvas draws these lists (labelLayout: inline). */}}
     variant: form
+    column: 1
+    labelLayout: inline
     bordered: false
-    size: small
     items: []
   {{/* No Ready or Synced row: the header's pill already reads both (UX audit BP-4). No Created row: the page header says */}}
   {{/* "created 49d ago" already, and this row and the Metadata card's said it twice more, past ~60 */}}
@@ -30,6 +29,6 @@ spec:
 {{/* linked to them; no upgradePolicy (an older core-provider), no row. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { label: "Chart", value: (.chart // "") }, { label: "Installed version", value: (.currentVersion // "") }, { label: "Latest version", value: (.latestLabel // .latestVersion // "") } ] + (if ((.upgrades.line // "") | tostring) != "" then [ { label: "Upgrades", value: (.upgrades.line | tostring) } + (if ((.upgrades.href // "") | tostring) != "" then { href: (.upgrades.href | tostring) } else {} end) ] else [] end) + (if ((.inputs // "") | tostring) != "" then [ { label: "Inputs", value: (.inputs | tostring) } + (if ((.inputsHref // "") | tostring) != "" then { href: (.inputsHref | tostring) } else {} end) ] else [] end) + (if ((.migratedValues.line // "") | tostring) != "" then [ { label: "Values check", value: (.migratedValues.line | tostring) } ] else [] end) }'
+      expression: '${ (if ((.currentVersion // "") != "") and ((.currentVersion // "") == (.latestVersion // "")) then [ { label: "Installed", labelKey: "app.blueprints.detail.versions-installed", value: .currentVersion } ] else [ { label: "Installed", labelKey: "app.blueprints.detail.versions-installed", value: (.currentVersion // "") } ] end) + (if (.digest // "") != "" then [ { label: "Digest", labelKey: "app.blueprints.detail.versions-digest", value: (.digest | tostring | if length > 16 then .[0:11] + "…" + .[-4:] else . end) } ] else [] end) + [ { label: "Latest in registry", labelKey: "app.blueprints.detail.versions-latest", value: (.latestLabel // .latestVersion // "") } ] + (if ((.servedVersions.current // "") != "") then [ { label: "Served versions", labelKey: "app.blueprints.detail.versions-served-title" } + (if ((.servedVersions.others // "") != "") then { value: (.servedVersions.current + " stored · " + .servedVersions.others + " served"), valueKey: "app.blueprints.detail.versions-served-line", valueParams: { stored: .servedVersions.current, served: .servedVersions.others } } else { value: (.servedVersions.current + " stored and served"), valueKey: "app.blueprints.detail.versions-served-only", valueParams: { stored: .servedVersions.current } } end) ] else [] end) + (if ((.servedVersions.held // "") != "") then [ { label: "Kept while in use", labelKey: "app.blueprints.detail.versions-held", value: .servedVersions.held } ] else [] end) + (if ((.servedVersions.pending // "") != "") then [ { label: "Waiting to be removed", labelKey: "app.blueprints.detail.versions-pending", value: .servedVersions.pending } ] else [] end) + (if ((.upgrades.line // "") | tostring) != "" then [ { label: "Upgrade policy", labelKey: "app.blueprints.detail.versions-upgrade-policy", value: (.upgrades.line | tostring), valueStyle: "text" } + (if ((.upgrades.href // "") | tostring) != "" then { href: (.upgrades.href | tostring) } else {} end) ] else [] end) + (if ((.inputs // "") | tostring) != "" then [ { label: "Inputs", labelKey: "app.blueprints.detail.inputs-title", value: (.inputs | tostring), valueStyle: "text" } + (if ((.inputsHref // "") | tostring) != "" then { href: (.inputsHref | tostring) } else {} end) ] else [] end) + (if ((.migratedValues.line // "") | tostring) != "" then [ { label: "Values check", value: (.migratedValues.line | tostring), valueStyle: "text" } ] else [] end) }'
   resourcesRefs:
     items: []

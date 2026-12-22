@@ -9,6 +9,30 @@
        - missing resources (the apiserver's NotFound) are missing, never converging;
        - a resource with no readiness to check is said to have none, never counted as converging or
          healthy ("5 of 59 resources healthy; 54 have no readiness to check"). */}}
+{{- define "compositions.statusVerdictDefs" -}}
+def verdictFigures: (.composition // {}) as $c
+        | (.total // 0) as $total
+        | (.healthyCount // 0) as $healthy
+        | (.notFoundCount // 0) as $missing
+        | ((.failedCount // 0) + (.terminalCount // 0) + (.driftCount // 0)) as $bad
+        | ((.pendingCount // 0) + (.convergingCount // 0)) as $moving
+        | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $unjudged
+        | ($c.state == "paused") as $paused
+        | (if $paused then "paused" elif $c.state == "unknown" then "unknown" else "none" end) as $lead
+        | { total: $total, healthy: $healthy, missing: $missing, bad: $bad, moving: $moving, unjudged: $unjudged, lead: $lead,
+            hasSince: (if $paused and (($c.pausedAt // "") != "") then "yes" else "no" end),
+            since: (if $paused and (($c.pausedAt // "") != "") then ("{moment:" + ($c.pausedAt | tostring) + "}") else "" end),
+            converged: (.converged // false) };
+      def verdictKey: verdictFigures as $f
+        | if $f.total == 0 then "app.compositions.status.verdict-none"
+          elif $f.missing > 0 then "app.compositions.status.verdict-missing"
+          elif $f.bad > 0 then "app.compositions.status.verdict-attention"
+          elif $f.converged then "app.compositions.status.verdict-converged"
+          elif $f.moving > 0 and $f.lead != "paused" then (if $f.unjudged > 0 then "app.compositions.status.verdict-moving" else "app.compositions.status.verdict-moving-rest" end)
+          elif $f.unjudged > 0 then "app.compositions.status.verdict-unjudged"
+          else "app.compositions.status.verdict-ready" end;
+      def verdictParams: verdictFigures | del(.converged);
+{{- end -}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -25,29 +49,12 @@ spec:
     text: ""
     strong: true
   widgetDataTemplate:
-    - forPath: text
-      expression: >-
-        ${ def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
-        (.composition // {}) as $c
-        | (.total // 0) as $total
-        | (.healthyCount // 0) as $healthy
-        | (.notFoundCount // 0) as $missing
-        | ((.failedCount // 0) + (.terminalCount // 0) + (.driftCount // 0)) as $bad
-        | ((.pendingCount // 0) + (.convergingCount // 0)) as $moving
-        | ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $unjudged
-        | ($c.state == "paused") as $paused
-        | (if $missing > 0 then (($missing | tostring) + " of " + n($total; "resource is"; "resources are") + " missing")
-           elif $bad > 0 then (($bad | tostring) + " of " + ($total | tostring) + " resources need attention")
-           elif (.converged // false) then ("All " + ($total | tostring) + " resources match the desired state")
-           elif $moving > 0 and ($paused | not) then (($healthy | tostring) + " of " + ($total | tostring) + " resources ready, "
-             + (if $unjudged > 0 then ($moving | tostring) + " still converging, " + n($unjudged; "has"; "have") + " no readiness to check" else "the rest still converging" end))
-           elif $unjudged > 0 then (($healthy | tostring) + " of " + ($total | tostring) + " resources healthy; " + n($unjudged; "has"; "have") + " no readiness to check")
-           else (($healthy | tostring) + " of " + ($total | tostring) + " resources ready") end) as $body
-        | (if $paused then ("Paused" + (if ($c.pausedSince // "") != "" then " since " + $c.pausedSince else "" end))
-           elif $c.state == "unknown" then ("Health Unknown" + (if ($c.readyReason // "") != "" then " (" + $c.readyReason + ")" else "" end))
-           else "" end) as $lead
-        | if $total == 0 then (if $lead != "" then $lead + "; it manages no resources it can read yet" else "This composition manages no resources it can read yet" end)
-          elif $lead != "" then $lead + "; " + ($body | if startswith("All ") then "all " + .[4:] else . end)
-          else $body end }
+    {{/* The sentence is the catalog's, one ICU key per variant with the figures as parameters (the plurals, "all"/"All" after a lead and the
+         lead itself are in the message), so the Italian page never shows an English sentence. `text` stays empty: there is no English literal
+         to fall back to, and the page's frontend floor is the release whose catalog holds these keys. */}}
+    - forPath: textKey
+      expression: '${ {{ include "compositions.statusVerdictDefs" . }} verdictKey }'
+    - forPath: textParams
+      expression: '${ {{ include "compositions.statusVerdictDefs" . }} verdictParams }'
   resourcesRefs:
     items: []

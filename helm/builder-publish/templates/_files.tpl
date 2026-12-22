@@ -23,9 +23,7 @@
   parse step here, so a malformed bundle is rejected by the form before it is ever submitted.
 
   PRECEDENCE: filesBundle wins when set. A hard either/or would be better, and is not expressible
-  here — values.yaml ships a placeholder `files` entry so a bare `helm template` renders, which
-  means "files is set" cannot distinguish a caller from the chart's own default. Rather than guess
-  at that, the rule is stated: if you send a bundle, the bundle is what publishes.
+  in the schema (see below), so the rule is stated: if you send a bundle, the bundle is what publishes.
 
   NOR IS IT EXPRESSIBLE IN THE SCHEMA, which is where it used to live and what broke this chart.
   values.schema.json carried `anyOf: [{required:[files]},{required:[filesBundle]}]` — correct JSON
@@ -41,11 +39,12 @@
   PRUNED it off every claim that sent one. The human authoring form submits exactly that field, so
   its publishes committed nothing and opened empty change requests.
 
-  The either/or is now unenforced by construction, and that is survivable because neither real
+  The either/or is unenforced by construction, and that is survivable because neither real
   caller can hit it: the rail always sends `files` (buildClaimPublish), the form always sends
   `filesBundle`, and `files` carries `minItems: 1` so an explicitly-empty array is already refused.
-  A claim setting NEITHER inherits the placeholder above and opens a one-README change request —
-  visible and harmless, where the alternative was a chart that cannot generate a CRD at all.
+  values.yaml carries NO default for either, so a claim setting NEITHER fails the render below
+  rather than committing a placeholder to a real repository. (`files` cannot be `required` in the
+  schema: a claim that sends only `filesBundle` is valid.)
 
   Order is deterministic (sortAlpha), so re-publishing the same bundle produces the same
   LocalResource indices instead of reshuffling them into a confusing diff.
@@ -67,6 +66,9 @@
 {{- end -}}
 {{- toYaml $out -}}
 {{- else -}}
-{{- toYaml ($files | default list) -}}
+{{- if not $files -}}
+{{- fail "builder-publish: the claim carries no files — set `files` ([{path, content}]) or `filesBundle` ({path: content}); a publish with no files would open an empty change request" -}}
+{{- end -}}
+{{- toYaml $files -}}
 {{- end -}}
 {{- end -}}

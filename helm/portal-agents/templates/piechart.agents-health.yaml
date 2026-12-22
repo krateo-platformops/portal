@@ -18,11 +18,17 @@ spec:
     colorField: state
     colorMap:
       Healthy: green
+      Awaiting registration: gray
       Needs attention: red
+    {{/* The legend names, translated: the data and colorMap keep the raw state value (frontend PieChart legendLabels). */}}
+    legendLabels:
+      - { value: Healthy, label: Healthy, labelKey: app.agents.health.healthy }
+      - { value: Awaiting registration, label: Awaiting registration, labelKey: app.agents.health.awaiting }
+      - { value: Needs attention, label: Needs attention, labelKey: app.agents.health.attention }
     innerRadius: 60
     legend: true
     legendPosition: right
-    height: 180
+    height: 110
     data: []
   widgetDataTemplate:
   - forPath: data

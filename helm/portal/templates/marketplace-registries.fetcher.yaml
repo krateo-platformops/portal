@@ -177,7 +177,8 @@ spec:
 {{/* The first rule lets DNS reach the cluster DNS pods and the node-local DNS pods (marketplace.registries.dns) and dns.cidrs (169.254.20.10/32, the */}}
 {{/* node-local cache's address, by default), on one port. That is the ONLY way into a blocked address: the last rule opens EVERY port (53 included) */}}
 {{/* to every address outside the blocked ranges, and the blocked ranges are excluded from it whatever the port. apiServerCidrs are allowed whatever blockedCidrs says (the fetcher writes its results */}}
-{{/* to the API server). Everything else is open: a registry may run inside the cluster. Both the CronJob's pods and the */}}
+{{/* to the API server). On a cluster whose network treats the API server's address as the node itself, no address rule matches it: there, */}}
+{{/* apiServerEgress: port allows apiServerPorts to any address instead (registries.apiServerEgress). Everything else is open: a registry may run inside the cluster. Both the CronJob's pods and the */}}
 {{/* Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
 {{/* Each blockedCidrs entry goes in the ipBlock of ITS OWN address family: an IPv6 range under 0.0.0.0/0 (or the reverse) is refused */}}
 {{/* by the apiserver. */}}
@@ -216,11 +217,18 @@ spec:
     ports:
     - {port: {{ $dns.port | default 53 }}, protocol: UDP}
     - {port: {{ $dns.port | default 53 }}, protocol: TCP}
-  {{- if $r.apiServerCidrs }}
+  {{- $api := include "registries.apiServerEgress" . | fromYaml }}
+  {{- if $api.cidrs }}
   - to:
-    {{- range $r.apiServerCidrs }}
+    {{- range $api.cidrs }}
     - ipBlock:
         cidr: {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  {{- if $api.ports }}
+  - ports:
+    {{- range $api.ports }}
+    - {port: {{ . | int }}, protocol: TCP}
     {{- end }}
   {{- end }}
   - to:

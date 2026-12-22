@@ -16,17 +16,30 @@ spec:
   widgetData:
     angleField: count
     colorField: status
-    colorMap:
-      Error: red
-      OK: green
-      Unset: gray
+    colorMap: {}
     innerRadius: 60
     legend: true
     legendPosition: right
+    legendLabels:
+    - value: Error
+      label: Error
+      labelKey: app.observability.traces-state-tag.error
+    - value: OK
+      label: OK
+      labelKey: app.observability.traces-state-tag.ok
+    - value: Unset
+      label: No status
+      labelKey: app.observability.traces-state-tag.unset
     height: 180
     data: []
   widgetDataTemplate:
   - forPath: data
     expression: '${ .byStatus // [] }'
+  {{/* The legend lists every colour it is given, a slice or not, so the map is cut to the statuss that have a slice (ten entries beside a one-slice donut said nothing but the vocabulary). */}}
+  - forPath: colorMap
+    expression: >
+      ${ ((.byStatus // []) | map(.status)) as $present
+         | { "Error": "red", "OK": "green", "Unset": "gray" }
+         | with_entries(select(.key as $k | $present | index($k) != null)) }
   resourcesRefs:
     items: []

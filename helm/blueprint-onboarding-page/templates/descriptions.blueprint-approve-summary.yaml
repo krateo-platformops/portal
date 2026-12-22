@@ -18,6 +18,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval.approvedRecord // {}) as $r | [ { label: "Approved by", value: ($r.by // "") }, { label: "Approved at", value: (if ($r.at // "") != "" then "{moment:" + $r.at + "}" else "" end) }, { label: "Version", value: ($r.version // "") }, { label: "Digest", value: ($r.digest // "") }, { label: "Metering", value: ($r.metering // "") }, { label: "Contract", value: (.approval.contract // "") }, { label: "Last sandbox test", value: (.approval.test // "") } ] }'
+    expression: '${ (.approval.approvedRecord // {}) as $r | [ { label: "Approved by", labelKey: "app.blueprint-onboarding.label.approved-by", value: ($r.by // "") }, { label: "Approved at", labelKey: "app.blueprint-onboarding.label.approved-at", value: (if ($r.at // "") != "" then "{moment:" + $r.at + "}" else "" end) }, { label: "Version", labelKey: "app.blueprint-onboarding.label.version", value: ($r.version // "") }, { label: "Digest", labelKey: "app.blueprint-onboarding.label.digest", value: ($r.digest // "") }, { label: "Metering", labelKey: "app.blueprint-onboarding.label.metering", value: ($r.metering // "") }, { label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", value: (.approval.contract // "") }, { label: "Last sandbox test", labelKey: "app.blueprint-onboarding.label.last-sandbox-test", value: (.approval.test // "") } ] }'
   resourcesRefs:
     items: []

@@ -128,7 +128,7 @@ spec:
     - forPath: buttonConfig.secondary.navigateTo
       expression: '${ .cancelTo // "/service-desk" }'
     - forPath: actions.rest[0].payload.metadata.annotations
-      expression: '${ if ((.username // "") | type) == "string" and (.username // "") != "" then { "krateo.io/raised-by": .username } else {} end }'
+      expression: '${ (if ((.username // "") | type) == "string" and (.username // "") != "" then { "krateo.io/raised-by": .username } else {} end) + (if (.incidentRef // "") != "" then { "krateo.io/incident": .incidentRef } else {} end) }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

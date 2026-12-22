@@ -190,20 +190,22 @@ spec:
             {{/* "true" only for a target that is not an owner/name repository: Open change request is then disabled on the card, as on the proposal's page. */}}
             targetBlocked: (if (rv_target | .state) == "invalid" then "true" else "false" end),
             checkText: (rv_pills($served; $kinds) | map(.type) | join(" · ")),
-            body: ([ (if (.spec.subject // "") != "" then .spec.subject else empty end),
-                     (if (.metadata.creationTimestamp // "") != "" then "proposed {ago:" + .metadata.creationTimestamp + "}" else empty end),
+            body: ([ (if (.metadata.creationTimestamp // "") != "" then "proposed {ago:" + .metadata.creationTimestamp + "}" else empty end),
                      (((.spec.evidence // []) | length) as $n | if $n == 1 then "1 evidence source" else ($n | tostring) + " evidence sources" end),
-                     (rv_pills($served; $kinds) | map(.type) | join(" · ") | if . == "" then empty else . end),
-                     (if $sup != "—" then "replaces " + $sup else empty end) ] | join(" · ")),
+                     (if $sup != "—" then "replaces " + $sup else empty end),
+                     (if (.spec.subject // "") != "" then .spec.subject else empty end) ] | join(" · ")),
             {{/* The card's two buttons (Open change request, Reject) are drawn on a row that can still be decided: "true", */}}
             {{/* the string the Listy reads, only while Proposed. A change request that is open has no second one to open. */}}
-            bodyKey: "app.reviews.card.body-checks",
+            bodyKey: "app.reviews.card.body-figures",
             bodyParams: { hasSubject: (if (.spec.subject // "") != "" then "yes" else "no" end), subject: (.spec.subject // ""),
                           ago: (if (.metadata.creationTimestamp // "") != "" then "{ago:" + .metadata.creationTimestamp + "}" else "—" end),
                           count: ((.spec.evidence // []) | length),
-                          kindCheck: (rv_pills($served; $kinds) | map(.type) | if rv_has("Kind not served") then "notServed" elif rv_has("Kind check n/a") then "na" else "none" end),
-                          targetCheck: (rv_pills($served; $kinds) | map(.type) | if rv_has("Target unverified") then "unverified" elif rv_has("Target invalid") then "invalid" else "none" end),
                           hasReplaces: (if $sup != "—" then "yes" else "no" end), replaces: ($under[.metadata.name] // 0) },
+            {{/* The card's check pill: the words in the check message's own params (a param cannot be translated), its tone, and the literal beside the key. */}}
+            checkKey: (if (rv_pills($served; $kinds) | length) > 0 then "app.reviews.card.checks" else "" end),
+            checkParams: { kindCheck: (rv_pills($served; $kinds) | map(.type) | if rv_has("Kind not served") then "notServed" elif rv_has("Kind check n/a") then "na" else "none" end),
+                           targetCheck: (rv_pills($served; $kinds) | map(.type) | if rv_has("Target unverified") then "unverified" elif rv_has("Target invalid") then "invalid" else "none" end) },
+            checkColor: (rv_pills($served; $kinds) | if any(.[]; .color == "orange") then "orange" else "gray" end),
             canDecide: (if $ph == "Proposed" then "true" else "false" end),
             cta: "Open proposal",
             oldestAt: (.metadata.creationTimestamp // ""),
@@ -225,9 +227,9 @@ spec:
     | ([ $allRows[] | select(inState($selState)) ]) as $inState
     | ([ $matchedAll[] | select(inState($selState)) ]) as $shown
     | ([ $all[] | select((.status.phase // "") == "Superseded") | { f: rowf } ] | fx_apply($flt) | length) as $supersededInView
-    | [ fx_facet($inState; $flt; "kind"; "Kind"; {}),
-        fx_facet($inState; $flt; "repo"; "Target repo"; {}),
-        fx_facet($inState; $flt; "today"; "New today"; { "1": "yes", "0": "no" }) ] as $facets
+    | [ fx_facet($inState; $flt; "kind"; "Kind"; {}; "app.reviews.filters.chip-kind"),
+        fx_facet($inState; $flt; "repo"; "Target repo"; {}; "app.reviews.filters.chip-repo"),
+        fx_facet($inState; $flt; "today"; "New today"; { "1": "yes", "0": "no" }; "app.reviews.filters.chip-today") ] as $facets
     | ($states | map(. as $s | { key: $s.key, value: ([ $matchedAll[] | select(inState($s)) ] | length) }) | from_entries) as $counts
     | ([ ((.runs.items) // [])[] ] | sort_by(.status.startedAt // .metadata.creationTimestamp // "") | reverse) as $runs
     | ($runs[0] // null) as $last
@@ -354,7 +356,7 @@ spec:
         filtered: ([ $flt[] | select(length > 0) ] | length > 0),
         counts: $counts,
         stats: $stats,
-        chips: ((fx_chips("/reviews"; $p; $facets)) as $fc | (if $q != "" then [ { label: ("Search: " + ($qraw | if length > 40 then .[0:39] + "…" else . end)), href: fx_href("/reviews"; fx_set($p; "q"; "")), removable: true } ] else [] end) as $sc | (if ($sc | length) == 0 then $fc elif ($fc | length) == 0 then $sc + [ { label: "Clear all", href: fx_href("/reviews"; [ $p[] | select(.[0] == "projects") ]) } ] else $fc[0:-1] + $sc + [ $fc[-1] ] end)),
+        chips: ((fx_chips("/reviews"; $p; $facets)) as $fc | (if $q != "" then [ { label: ("Search: " + ($qraw | if length > 40 then .[0:39] + "…" else . end)), labelKey: "app.shared.filters.search", labelParams: {q: ($qraw | if length > 40 then .[0:39] + "…" else . end)}, href: fx_href("/reviews"; fx_set($p; "q"; "")), removable: true } ] else [] end) as $sc | (if ($sc | length) == 0 then $fc elif ($fc | length) == 0 then $sc + [ { label: "Clear all", labelKey: "app.shared.filters.clear-all", href: fx_href("/reviews"; [ $p[] | select(.[0] == "projects") ]) } ] else $fc[0:-1] + $sc + [ $fc[-1] ] end)),
         stateChips: [ $states[] | select(.key != "open") | { label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel),
                                     route: stateHref(.key) } ],
         todayToggle: ([ $facets[] | select(.key == "today") ][0] as $t

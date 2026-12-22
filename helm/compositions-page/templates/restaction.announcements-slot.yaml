@@ -1,0 +1,3 @@
+{{- if include "announcements.on" . }}
+{{ include "announcements.restaction" . }}
+{{- end }}

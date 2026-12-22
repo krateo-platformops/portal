@@ -1,0 +1,18 @@
+{{/* Start state, the read succeeded and no installed blueprint is left to onboard: one line with the small severity icon, not the large Result sign, and no count (the card heading carries none). The way on is the Register form below. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: info
+    showIcon: true
+    title: Every installed blueprint is onboarded
+    titleKey: app.blueprint-onboarding.start.none-title
+
+  resourcesRefs:
+    items: []

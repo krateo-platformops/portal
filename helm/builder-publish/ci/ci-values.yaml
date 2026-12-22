@@ -1,0 +1,12 @@
+# Example per-publish values, used ONLY by CI (helm lint / helm template / the render scripts).
+# Not part of the packaged chart (see ../.helmignore). A real claim supplies these.
+name: example
+builder: controller
+branch: builder/example
+target:
+  namespace: example
+  repo: example
+files:
+  - path: README.md
+    content: |
+      # example

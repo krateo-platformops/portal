@@ -1,0 +1,22 @@
+{{/* flex.blueprints-onboard-banner: the way to the onboarding start page (BP-2). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-onboard-review
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Review them
+    labelKey: app.blueprints.onboard.review
+    type: default
+    size: middle
+    clickActionId: review
+    actions:
+      navigate:
+        - id: review
+          type: navigate
+          path: /blueprints/onboard
+  resourcesRefs:
+    items: []
