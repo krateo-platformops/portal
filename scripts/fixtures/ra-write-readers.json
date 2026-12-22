@@ -72,6 +72,7 @@
   },
   "krateo-blueprints/blueprints-list-state": {
     "readers": [
+      "Button/krateo-blueprints/blueprints-refused-reload",
       "Flex/krateo-blueprints/page-blueprints",
       "Result/krateo-blueprints/blueprints-empty-state",
       "Result/krateo-blueprints/blueprints-refused-state"
