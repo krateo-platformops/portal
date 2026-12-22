@@ -71,6 +71,9 @@
       "app.agents.chip.ready-reachable",
       "app.agents.chip.specialists",
       "app.agents.chip.summary",
+      "app.agents.filters.chip-kind",
+      "app.agents.filters.chip-owner",
+      "app.agents.filters.chip-status",
       "app.agents.gateway.foot",
       "app.agents.pattern.bench",
       "app.agents.pattern.orchestrators",
@@ -88,7 +91,10 @@
       "app.agents.status.accepted-unknown",
       "app.agents.status.not-accepted",
       "app.agents.status.not-ready",
-      "app.agents.status.ready-unknown"
+      "app.agents.status.ready-unknown",
+      "app.shared.filters.chip",
+      "app.shared.filters.clear-all",
+      "app.shared.filters.search"
     ],
     "RESTAction/agents-policies": [
       "app.agents.policy-chip.all",
@@ -534,5 +540,8 @@
       "items[4].label": "app.agents.tab.spend"
     }
   },
-  "keyPrefix": "app.agents."
+  "keyPrefix": "app.agents.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }
