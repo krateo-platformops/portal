@@ -1490,6 +1490,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-unique-path.py
+          python3 scripts/test-nav-order-observability.py
 
       # A sidebar entry's name (krateo.io/nav-label) is a catalog key (krateo.io/nav-label-key), and the key is in the
       # frontend catalog (the frontend's main: the catalog change merges first, which is also the roll order).
