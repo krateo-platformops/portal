@@ -323,6 +323,8 @@ spec:
         rows: $shown,
         matched: ($shown | length),
         total: ($rows | length),
+        # The line under the page title ("5 alerts · 2 firing"): every alert the person may see, never the rows a search or a chip leaves; a failed read has no line.
+        headerLine: (if $failed then null else { total: ($allRows | length), firing: ([ $allRows[] | select(.stateKey == "alert") ] | length) } end),
         status: $sel,
         q: $qRaw,
         range: $range,

@@ -209,6 +209,7 @@
       "itemTemplate.cardCta": "app.audit.records.open-trace"
     },
     "PageHeader/audit-page-header": {
+      "subtitle": "app.audit.header.subtitle",
       "title": "app.audit.header.title"
     },
     "Paragraph/audit-completeness": {
