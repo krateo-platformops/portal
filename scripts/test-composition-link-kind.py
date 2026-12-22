@@ -198,6 +198,15 @@ def detail(extra):
 check('detail, no extras: the outermost (SelfserviceKrateo), whichever is listed first', detail({}), (OUTER[1], False))
 check('detail, kind extras: the nested Vcluster', detail(Q_INNER), (INNER[1], False))
 check('detail, a kind that matches none: gone, not another composition', detail(BOGUS), (None, True))
+# NO ANSWER from the access stage (an older snowplow, a failed stage): only a clear no locks anything. The composition that IS there still resolves and nothing
+# claims it is gone; one that is not found says "doesn't exist, or you can't read it" (not known), never "gone".
+def detail_no_answer(extra):
+    out = jq(det['filter'], {'crds': CRDS, 'found': ITEMS, 'name': 'redi', 'namespace': 'ns', **extra})
+    return out['detail'].get('kind'), out['gone'], out['unreadable'], out['notKnown']
+
+
+check('detail, no access answer: the composition that is there still resolves, not gone', detail_no_answer(Q_INNER), (INNER[1], False, False, False))
+check('detail, no access answer, a kind that matches none: not known, never gone', detail_no_answer(BOGUS), (None, False, False, True))
 out = jq(det['filter'], {'crds': CRDS, 'found': ITEMS, 'name': 'redi', 'namespace': 'ns', **Q_INNER})
 check('detail: the diagnose link carries apiVersion and kind', out['diagnoseHref'].startswith('/compositions/ns/redi?apiVersion=composition.krateo.io%2Fv0-2-0&kind=Vcluster&ask='), True)
 
