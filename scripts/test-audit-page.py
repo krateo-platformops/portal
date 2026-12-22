@@ -244,6 +244,10 @@ SNOW = 'github.com/krateo-platformops/snowplow/audit'
 RDC = 'rest-dynamic-controller/audit'
 RDC_FULL = 'github.com/krateo-platformops/rest-dynamic-controller/audit'      # demo's spelling
 IDENT = 'github.com/krateo-platformops/identity-lifecycle/audit'
+# The words the table shows for the krateo.action of the scopes read (app.audit.action.*); a test reads a row by its raw action through RAWACT.
+ACTW = {'login': 'Sign-in', 'session.logout': 'Sign-out', 'deactivate.user': 'User deactivated', 'revoke.binding': 'Access revoked', 'grant.exchange': 'Privileged access used',
+        'pam.request': 'Privileged request', 'pam.stream': 'Privileged stream', 'pam.replay': 'Privileged replay'}
+RAWACT = {v: k for k, v in ACTW.items()}
 ACTION = 'github.com/krateo-platformops/identity-lifecycle/audit/action'   # the group service's scope: the only one that pairs
 ACCESS_REVIEW = 'github.com/krateo-platformops/access-review/audit'
 AUTHN = 'github.com/krateo-platformops/authn/audit'      # audit v0.22.0 schema_gen.go:1387 (schemaPopulations); TODO(acmp): confirm
@@ -910,7 +914,7 @@ def check_identity_lifecycle_scope(c):
     expect(p, 'identity rows add nothing to the unread count', out['counts']['unread'], base)
     expect(p, 'the shown count grows by exactly the three rows', out['counts']['shown'], records(c, {}, ADMIN)[1]['counts']['shown'] + 3)
     rows = table(c, out, {}, 'audit-records (identity)')
-    by = {cells(r)['action']['stringValue']: cells(r) for r in rows if cells(r)['action']['stringValue'] in got}
+    by = {RAWACT.get(cells(r)['action']['stringValue'], cells(r)['action']['stringValue']): cells(r) for r in rows if RAWACT.get(cells(r)['action']['stringValue'], cells(r)['action']['stringValue']) in got}
     expect(p, 'Action is the krateo.action, never "Update"/"Create" from the IdP method',
            sorted(by), ['deactivate.user', 'revoke.binding', 'session.logout'])
     expect(p, 'the actor is the controller, the target the person offboarded and the host',
@@ -983,9 +987,9 @@ def check_access_review_scope(c):
     base = records(c, {}, ADMIN)[1]['counts']['unread']
     expect(p, 'access-review rows add nothing to the unread count', out['counts']['unread'], base)
     rows = table(c, out, {}, 'audit-records (access-review)')
-    by = {cells(r)['name']['stringValue']: cells(r) for r in rows if cells(r)['action']['stringValue'] == 'revoke.binding'}
+    by = {cells(r)['name']['stringValue']: cells(r) for r in rows if RAWACT.get(cells(r)['action']['stringValue'], cells(r)['action']['stringValue']) == 'revoke.binding'}
     expect(p, 'Action is the krateo.action, never Delete, nor the dash of a denied one',
-           sorted(cells(r)['action']['stringValue'] for r in rows if cells(r)['user']['stringValue'] == AR_CTRL), ['revoke.binding'] * 3)
+           sorted(RAWACT.get(cells(r)['action']['stringValue'], cells(r)['action']['stringValue']) for r in rows if cells(r)['user']['stringValue'] == AR_CTRL), ['revoke.binding'] * 3)
     expect(p, 'the target is the person and the binding, the actor the controller',
            (sorted(by), by['leaver · leaver-admin']['user']['stringValue'], by['leaver · leaver-admin']['namespace']['stringValue']),
            (['leaver · leaver-admin', 'leaver · leaver-edit', 'leaver · leaver-view'], AR_CTRL, '—'))
@@ -1012,7 +1016,7 @@ def check_pam_scopes(c):
     expect(p, 'both new scopes reach the population', sorted(got), ['grant.exchange', 'pam.stream'])
     expect(p, 'they conform without a namespace', [got[k]['conforming'] for k in sorted(got)], [True, True])
     shown = table(c, out, {}, 'audit-records (pam)')
-    expect(p, 'the Action is the krateo.action', sorted(cells(r)['action']['stringValue'] for r in shown if cells(r)['user']['stringValue'] == 'ana'),
+    expect(p, 'the Action is the krateo.action', sorted(RAWACT.get(cells(r)['action']['stringValue'], cells(r)['action']['stringValue']) for r in shown if cells(r)['user']['stringValue'] == 'ana'),
            ['grant.exchange', 'pam.stream'])
     # Rows as the two writers write them (audit v0.22.0): pam writes NO legacy `outcome` or k8s.resource.*; authn's grant.exchange
     # names the Grant as object_ref.name (resource grants, api_group breakglass.krateo.io) and has no pam.grant_id.
@@ -1031,7 +1035,7 @@ def check_pam_scopes(c):
     by2 = {r['action']: r for r in o2['rows']}
     expect(p, 'a record that has only krateo.audit.outcome shows it',
            (by2['grant.exchange']['outcome'], by2['pam.stream']['outcome']), ('success', 'denied'))
-    t2 = {cells(r)['action']['stringValue']: cells(r) for r in table(c, o2, {}, 'audit-records (pam raw)')}
+    t2 = {RAWACT.get(cells(r)['action']['stringValue'], cells(r)['action']['stringValue']): cells(r) for r in table(c, o2, {}, 'audit-records (pam raw)')}
     expect(p, 'the Grant is object_ref.name on a grants/breakglass.krateo.io record, pam.grant_id on a hop row',
            (t2['grant.exchange']['grantId']['stringValue'], t2['pam.stream']['grantId']['stringValue']), ('g-7', 'g-7'))
     expect(p, 'a denied hop row names its subresource in the resource and the proxy\'s person as such, not as a plain user of the same name',
@@ -2166,15 +2170,16 @@ def check_cards(c):
     tpl = cards['itemTemplate']
     expect(p, 'card template', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText'],
                                 tpl['subSecondaryText'], tpl['description'], tpl['navigateTo'], tpl['cardCta']),
-           ('card', '{title}', '{outcome}', '{user}', '{ns} · {moment:{iso}}', '{resource}', '{href}', 'Open trace'))
+           ('card', '{title}', '{outcome}', '{user}', '{when}', '{resource}', '{href}', 'Open trace'))
     expect(p, 'the card\'s words are catalog messages by item field (title, outcome, resource)',
            [tpl[k] for k in ('primaryTextKeyField', 'primaryTextParamsField', 'secondaryTextKeyField', 'secondaryTextParamsField', 'descriptionKeyField', 'descriptionParamsField')],
            ['titleKey', 'titleParams', 'outcomeKey', 'outcomeParams', 'resourceKey', 'resourceParams'])
     ds = cards['dataSource']
     expect(p, 'one card per record, newest first', len(ds), 11)
-    want0 = {'title': 'Update acmp-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'acmp-new-alert-check'},
+    expect(p, 'a card leaves out what is not there: no dash in any text it draws', [(x['title'], k) for x in ds for k in ('title', 'user', 'when', 'resource') if x[k] == '—' or x[k].startswith('— ') or x[k].endswith(' —') or ' — ' in x[k]], [])
+    want0 = {'title': 'Update acmp-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'acmp-new-alert-check', 'code': 'update'},
             'outcome': 'success · 200', 'outcomeKey': 'app.audit.table.outcome-success', 'outcomeParams': {'suffix': ' · 200'},
-            'tone': 'success', 'user': 'admin', 'userKey': '', 'userParams': {}, 'ns': 'krateo-system', 'iso': '2026-11-09T10:04:12Z',
+            'tone': 'success', 'user': 'admin', 'userKey': '', 'userParams': {}, 'when': 'krateo-system · {moment:2026-11-09T10:04:12Z}',
             'resource': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
             'href': f'/observability/traces/{TRACE_KEPT_SYS}'}
     expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace',
@@ -2184,10 +2189,10 @@ def check_cards(c):
     expect(p, 'a failure is red; its trace was not kept: no link', (fail.get('tone'), fail.get('href')), ('failure', ''))
     rdc = [x for x in ds if x['resource'].endswith('on api.github.com')]
     expect(p, 'the rest-dynamic-controller write', [(x['title'], x['user'], x['resource']) for x in rdc],
-           [('Create storefront-web', '—', 'Repo · github.krateo.io, on api.github.com')])
+           [('Create storefront-web', '', 'Repo · github.krateo.io, on api.github.com')])
     den = by.get(('storefront-web', 'denied'), {})
     expect(p, 'denied is orange; no method, no verb guessed', den.get('tone'), 'denied')
-    expect(p, 'a cluster-scoped record', [by.get(('Create audit-reader', 'success · 201'), {}).get(k) for k in ('ns', 'iso')], ['—', '2026-11-09T05:04:12Z'])
+    expect(p, 'a cluster-scoped record: no namespace and no dash, only the time', [by.get(('Create audit-reader', 'success · 201'), {}).get('when')], ['{moment:2026-11-09T05:04:12Z}'])
     expect(p, 'the rest-dynamic-controller write is worded by message, resource and server as params',
            [(x['resourceKey'], x['resourceParams']) for x in rdc], [('app.audit.table.resource-on-server', {'server': 'api.github.com', 'resource': 'Repo · github.krateo.io'})])
     expect(p, 'a word the page does not know stays as the record has it: no key', by.get(('storefront-web', 'denied'), {}).get('titleKey'), '')
@@ -2324,7 +2329,7 @@ def check_view_record_on_cards(c):
     crd = wd(c, 'Listy', 'audit-cards', out)
     expect(p, 'the cards\' action is the table\'s, id, drawer and extras', crd['actions']['openDrawer'], tbl['actions']['openDrawer'])
     expect(p, 'each card has the View record row action, by key', crd['itemTemplate']['rowActions'],
-           [{'actionId': 'view-record', 'label': 'View record', 'labelKey': 'app.audit.drawer.view-record', 'icon': 'fa-eye'}])
+           [{'actionId': 'view-record', 'label': 'View record', 'labelKey': 'app.audit.drawer.view-record', 'icon': 'fa-eye', 'type': 'default'}])
     refs = [r['id'] for r in c.get('Listy', 'audit-cards')['spec']['resourcesRefs']['items']]
     expect(p, 'the drawer the action opens is a resource of the cards', (crd['actions']['openDrawer'][0]['resourceRefId'] in refs), True)
     extras = tbl['actions']['openDrawer'][0]['extras']

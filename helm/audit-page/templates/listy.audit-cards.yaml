@@ -38,7 +38,7 @@ spec:
       subPrimaryText: '{user}'
       subPrimaryTextKeyField: userKey
       subPrimaryTextParamsField: userParams
-      subSecondaryText: '{ns} · {moment:{iso}}'
+      subSecondaryText: '{when}'
       description: '{resource}'
       descriptionKeyField: resourceKey
       descriptionParamsField: resourceParams
@@ -50,6 +50,7 @@ spec:
           label: View record
           labelKey: app.audit.drawer.view-record
           icon: fa-eye
+          type: default
       color:
         value: '{tone}'
         map:
@@ -65,7 +66,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.user" . }} {{ include "audit.format" . }} [ (.rows // [])[0:48][] | auditOutcomeTag as $oc | auditAction as $act | (if auditTarget != "" then auditTarget elif .resource != "" then .resource else .kind end | dash) as $obj | { title: (if $act == "—" then $obj else $act + " " + $obj end), outcome: $oc.label, tone: (if .outcome == "success" or .outcome == "failure" or .outcome == "denied" or .outcome == "unknown" or .outcome == "started" then .outcome else "other" end), user: (.user | auditUserText | dash), userKey: (.user | auditUserKey), userParams: (.user | auditUserParams), ns: (.namespace | dash), iso: (.tsMs | auditIso), resource: auditResource, resourceKey: auditResKey, resourceParams: auditResParams, outcomeKey: auditOutcomeKey, outcomeParams: auditOutcomeParams, titleKey: ({ "Create": "app.audit.cards.title-create", "Update": "app.audit.cards.title-update", "Delete": "app.audit.cards.title-delete", "Export": "app.audit.cards.title-export" }[$act] // ""), titleParams: { target: $obj }, href: (if .link != "" then "/observability/traces/" + .link else "" end) } + auditRecordFields ] }'
+    expression: '${ {{ include "audit.user" . }} {{ include "audit.format" . }} [ (.rows // [])[0:48][] | auditOutcomeTag as $oc | auditAction as $act | (if auditTarget != "" then auditTarget elif .resource != "" then .resource else .kind end) as $obj | (auditActionKey | sub("^app\\.audit\\.action\\."; "")) as $code | { title: (if $act == "—" then ($obj | dash) elif $obj == "" then $act else $act + " " + $obj end), outcome: $oc.label, tone: (if .outcome == "success" or .outcome == "failure" or .outcome == "denied" or .outcome == "unknown" or .outcome == "started" then .outcome else "other" end), user: (.user | auditUserText), userKey: (.user | auditUserKey), userParams: (.user | auditUserParams), when: ((if (.namespace // "") != "" then .namespace + " · " else "" end) + "{moment:" + (.tsMs | auditIso) + "}"), resource: (auditResource | if . == "—" then "" else . end), resourceKey: auditResKey, resourceParams: auditResParams, outcomeKey: auditOutcomeKey, outcomeParams: auditOutcomeParams, titleKey: (if $obj == "" then auditActionKey else ({ "Create": "app.audit.cards.title-create", "Update": "app.audit.cards.title-update", "Delete": "app.audit.cards.title-delete", "Export": "app.audit.cards.title-export" }[$act] // ({"login": "app.audit.cards.title-login", "session-logout": "app.audit.cards.title-session-logout", "deactivate-user": "app.audit.cards.title-deactivate-user", "revoke-binding": "app.audit.cards.title-revoke-binding", "grant-exchange": "app.audit.cards.title-grant-exchange", "pam-request": "app.audit.cards.title-pam-request", "pam-stream": "app.audit.cards.title-pam-stream", "pam-replay": "app.audit.cards.title-pam-replay", "group-create": "app.audit.cards.title-group-create", "group-describe": "app.audit.cards.title-group-describe", "group-delete": "app.audit.cards.title-group-delete", "membership-join": "app.audit.cards.title-membership-join", "membership-leave": "app.audit.cards.title-membership-leave", "membership-join-self": "app.audit.cards.title-membership-join-self", "membership-leave-self": "app.audit.cards.title-membership-leave-self"}[$code] // "")) end), titleParams: { target: $obj, code: $code }, href: (if .link != "" then "/observability/traces/" + .link else "" end) } + auditRecordFields ] }'
   resourcesRefs:
     items:
     - id: audit-record
