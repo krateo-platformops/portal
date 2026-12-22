@@ -321,6 +321,9 @@
         "Card/obs-components-by-state-card": {
           "title": "app.observability.by-state.title"
         },
+        "Card/obs-components-declared-card": {
+          "title": "app.observability.declared.title"
+        },
         "Card/obs-components-list-card": {
           "title": "app.observability.components.title",
           "tooltip": "app.observability.pins.how-to-change"
@@ -491,6 +494,12 @@
         },
         "PageHeader/observability-page-header": {
           "title": "app.observability.header.title"
+        },
+        "Paragraph/obs-components-drift": {
+          "text": [
+            "app.observability.declared.drift",
+            "app.observability.declared.in-sync"
+          ]
         },
         "Paragraph/obs-components-empty": {
           "text": [
@@ -1072,6 +1081,9 @@
         "Card/obs-components-by-state-card": {
           "title": "app.observability.by-state.title"
         },
+        "Card/obs-components-declared-card": {
+          "title": "app.observability.declared.title"
+        },
         "Card/obs-components-list-card": {
           "title": "app.observability.components.title",
           "tooltip": "app.observability.pins.how-to-change"
@@ -1377,6 +1389,12 @@
         },
         "PageHeader/observability-page-header": {
           "title": "app.observability.header.title"
+        },
+        "Paragraph/obs-components-drift": {
+          "text": [
+            "app.observability.declared.drift",
+            "app.observability.declared.in-sync"
+          ]
         },
         "Paragraph/obs-components-empty": {
           "text": [

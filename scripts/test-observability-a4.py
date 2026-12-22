@@ -697,8 +697,16 @@ def check_components(c):
            {'snowplow': ('core · portal', '', ''), 'frontend': ('core · portal', 'Custom values', 'app.observability.columns.custom-values'), 'core-provider': ('core · platform', '', '')})
     nopin_side = items(c, 'Flex', 'obs-components-side', comps(c, {}))
     expect(f, 'no pins read: no pins card', 'obs-components-pins-card' in nopin_side, False)
-    expect(f, 'pins read: the side holds the pins card', items(c, 'Flex', 'obs-components-side', withpins),
-           ['obs-components-by-state-card', 'obs-components-readiness-card', 'obs-components-pins-card'])
+    # "Declared by the Installer": the drift sentence says how many Deployments run another version than declared, only when the pins were read.
+    expect(f, 'pins read: the side also holds "Declared by the Installer" and the pins card', items(c, 'Flex', 'obs-components-side', withpins),
+           ['obs-components-by-state-card', 'obs-components-readiness-card', 'obs-components-declared-card', 'obs-components-pins-card'])
+    dp = wd(c, 'Paragraph', 'obs-components-drift', withpins)
+    expect(f, 'the drift sentence: the count of the Drift column, as one catalog message with its numbers',
+           (dp['textKey'], dp['textParams']), ('app.observability.declared.drift', {'drift': withpins['driftCount'], 'total': withpins['total']}))
+    expect(f, 'a drift is there to be said', withpins['driftCount'] > 0, True)
+    expect(f, 'Open is drawn as a visible link beside the menu, the other verbs stay in it',
+           [(a['actionId'], a.get('inline', False)) for a in c.get('Table', 'obs-components')['spec']['widgetData']['rowActions'] if a['actionId'] in ('open-component', 'restart-component')][:2],
+           [('open-component', True), ('restart-component', False)])
     nopins = comps(c, {})  # no Installer claim read
     expect(f, 'pins not read: said once, and the columns dash', (nopins['pinsRead'], [x['tier'] for x in nopins['rows']]), (False, [''] * len(nopins['rows'])))
     expect(f, 'the unread sentence names what it leaves out, by its own key', wd(c, 'Paragraph', 'obs-pins-unread', nopins)['textKey'], 'app.observability.pins.unread-card')
