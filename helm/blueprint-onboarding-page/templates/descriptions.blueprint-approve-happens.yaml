@@ -1,4 +1,4 @@
-{{/* "What happens when you approve" (canvas A3), beside the confirmation: the four things a person agrees to, said before the click. Nothing here
+{{/* "What happens when you approve", beside the confirmation: the four things a person agrees to, said before the click. Nothing here
      is read: it states what Approve does and does not do (the record, the badge, step 5, no way back), all of which is the same for every blueprint. */}}
 kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1

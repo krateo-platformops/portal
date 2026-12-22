@@ -180,7 +180,7 @@ def main():
           ('/blueprints/onboard?name=${name}&url=${url}&version=${version}', 'onboardable'))
     check('the rows show Onboard as a button, not a kebab', lst['itemTemplate'].get('rowActionsDisplay'), 'buttons')
 
-    # THE EVIDENCE SHOWN BEFORE ANYTHING IS ONBOARDED (canvas A2): a verdict line and a "No evidence" mark per criterion
+    # THE EVIDENCE SHOWN BEFORE ANYTHING IS ONBOARDED: a verdict line and a "No evidence" mark per criterion
     crit = docs[('Listy', 'blueprint-start-criteria')]['spec']
     marked = jq(expr({'spec': crit}, 'dataSource'), {'start': {'criteria': [{'titleKey': 'a'}, {'titleKey': 'b'}, {'titleKey': 'c'}]}})
     check('every criterion carries the "No evidence" mark and its key', [(c['evidence'], c['evidenceKey']) for c in marked], [('No evidence', 'app.blueprint-onboarding.start.crit-no-evidence')] * 3)
@@ -191,7 +191,7 @@ def main():
     check('the card lists the verdict before the criteria', [i['resourceRefId'] for i in docs[('Card', 'blueprint-start-gives')]['spec']['widgetData']['items']], ['blueprint-start-verdict', 'blueprint-start-criteria', 'blueprint-start-gives-note'])
     rform = docs[('Form', 'blueprint-resolve-form')]['spec']['widgetData']['stringSchema']
     check('the chart version says it is pinned with its digest', (json.loads(rform)['properties']['version']['description'], json.loads(rform)['properties']['version']['descriptionKey']), ('Pinned with its digest.', 'app.blueprint-onboarding.resolve-fields.version-description'))
-    # THE HEADER NAMES THE BLUEPRINT once one is chosen (canvas A3)
+    # THE HEADER NAMES THE BLUEPRINT once one is chosen
     hd = docs[('PageHeader', 'blueprint-onboard-header')]['spec']
     hk = lambda o: (jq(expr({'spec': hd}, 'subtitleKey'), o), jq(expr({'spec': hd}, 'subtitleParams'), o))
     check('a blueprint is chosen: the named subtitle with its name and version', hk({'state': 'registered', 'name': 'pg', 'version': '1.4.0'}), ('app.blueprint-onboarding.header.subtitle-named', {'name': 'pg', 'version': '1.4.0'}))
