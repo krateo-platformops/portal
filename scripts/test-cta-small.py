@@ -35,6 +35,8 @@ def render(chart_dir, name):
 
 
 def old_chart(chart):
+    if os.environ.get('OLD_TREE'):  # a tree of the control (a machine that has no git history): OLD_TREE=/path with helm/ in it
+        return os.path.join(os.environ['OLD_TREE'], 'helm', chart)
     tmp = tempfile.mkdtemp()
     arc = subprocess.run(['git', '-C', ROOT, 'archive', OLD_REF, f'helm/{chart}'], capture_output=True, check=True).stdout
     subprocess.run(['tar', 'x', '-C', tmp], input=arc, check=True)
