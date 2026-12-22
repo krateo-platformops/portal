@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id]
+  keyExtras: [id, n]
   identityContext:
     - username
   apiRef:
@@ -23,7 +23,8 @@ spec:
       expression: >-
         ${ [ { label: "Name", labelKey: "app.groups.group-details.name", value: (.group.name // "") } ]
         + (if (.group.hasDescription // false) then [ { label: "Description", labelKey: "app.groups.group-details.description", value: (if (.group.description // "") != "" then .group.description else "—" end) } ] else [] end)
-        + [ { label: "People", labelKey: "app.groups.group-details.people", value: (if (.group.people // "") != "" then .group.people else "—" end) },
+        + [ { label: "People", labelKey: "app.groups.group-details.people", value: (if (.group.people // "") != "" and (.group.peopleMore // false) then ("more than " + .group.people) elif (.group.people // "") != "" then .group.people else "—" end)
+              } + (if (.group.people // "") != "" and (.group.peopleMore // false) then { valueKey: "app.groups.table.people-more", valueParams: { count: ((.group.people | tonumber?) // 0) } } else {} end),
             { label: "Role bindings", labelKey: "app.groups.group-details.bindings", value: ((.group.bindings // 0) | tostring) } ] }
   resourcesRefs:
     items: []

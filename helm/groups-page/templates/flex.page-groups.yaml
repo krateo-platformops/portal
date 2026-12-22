@@ -40,6 +40,7 @@ spec:
     - alerts
     - tables
     - results
+    - paragraphs
     vertical: true
     gap: middle
     items:
@@ -52,7 +53,7 @@ spec:
            else
              (if (.readOnly // false) then [ { resourceRefId: "groups-read-only" } ] else [] end)
              + (if (.more // false) then [ { resourceRefId: "groups-first-page" } ] else [] end)
-             + [ { resourceRefId: "groups-table" } ]
+             + [ { resourceRefId: "groups-table" }, { resourceRefId: "groups-effect" } ]
            end) }
   resourcesRefs:
     items:
@@ -79,6 +80,12 @@ spec:
       name: groups-table
       namespace: {{ $.Values.namespace }}
       resource: tables
+      verb: GET
+    - id: groups-effect
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-effect
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: groups-unavailable
       apiVersion: widgets.templates.krateo.io/v1beta1

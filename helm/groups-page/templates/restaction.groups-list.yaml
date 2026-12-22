@@ -7,6 +7,8 @@
                   service says so (`protected`, `fromInstallation`). The buttons are NEVER drawn from
                   `note`: the service's `allows` and `can` decide that, and `note` only explains.
      readOnly   : true when the service says this person may look, not change (`can.change` false).
+     effect     : {text, key, params} built from the service's own `effectiveWithinSeconds` (no number, no time named): how long a change to who is in
+                  a group may take to reach what a person can do. The page never writes a fixed number.
      more       : true when the service has more groups than one page holds (`next` is not empty): the
                   list is then a first page, and the page says so rather than looking complete.
      failed / unavailable : what the page says INSTEAD of the table when the read did not work.
@@ -48,6 +50,13 @@ spec:
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     # THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a message
     # string or, for an HTTP failure, the service's Status object.
+    # When a change reaches what a person may do: the service's own number (`effectiveWithinSeconds`), never a fixed one. Hours when it is
+    # whole hours, else minutes (rounded up); no number, no time named.
+    def effect($sec): (if $sec >= 3600 and ($sec % 3600) == 0 then {u: "hours", n: ($sec / 3600)}
+        elif $sec > 0 then {u: "minutes", n: (($sec / 60) | ceil)} else {u: "", n: 0} end) as $e
+      | if $e.u == "hours" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " hour" else " hours" end) + " at the latest."), key: "app.groups.effect.hours", params: { count: $e.n } }
+        elif $e.u == "minutes" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " minute" else " minutes" end) + " at the latest."), key: "app.groups.effect.minutes", params: { count: $e.n } }
+        else { text: "Takes effect the next time this person signs in.", key: "app.groups.effect.unknown", params: {} } end;
     def codes: [ . | if type == "array" then .[] else . end | objects | (.code // empty) | tonumber? ];
     def says($w): [ . | if type == "array" then .[] else . end | objects | (.message // "") | tostring | select(startswith($w + ":")) ] | length > 0;
     ((.groups // {}) | if type == "object" then . else {} end) as $g
@@ -72,12 +81,14 @@ spec:
         nested: ($g.nested // false),
         nameRule: ($g.nameRule // ""),
         more: ((($g.next // "") | tostring) != ""),
+        effect: effect(if (($g.effectiveWithinSeconds // null) | type) == "number" then $g.effectiveWithinSeconds else 0 end),
         count: ($items | length),
         rows: [ $items[]? | {
           id: (.id // ""),
           name: (.name // ""),
           depth: (((.name // "") | [match("/"; "g")] | length) - 1),
           people: (if has("people") then (.people | tostring) else "" end),
+          peopleMore: (.peopleMore // false),
           bindings: (.bindings // 0),
           note: (if (.protected // false) then "protected" elif (.fromInstallation // false) then "settings" else "" end),
           allows: (.allows // [])

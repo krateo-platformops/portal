@@ -1,0 +1,26 @@
+{{/* When a change to who is in the groups reaches what a person may do. The group changes at once; what a person may DO changes when
+     they sign in again, so the page says it before the click, from the service's own number (effectiveWithinSeconds), never a fixed one. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-effect
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Takes effect the next time this person signs in.
+    textKey: app.groups.effect.unknown
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if .effect.key == "app.groups.effect.hours" then "app.groups.effect.hours" elif .effect.key == "app.groups.effect.minutes" then "app.groups.effect.minutes" else "app.groups.effect.unknown" end }'
+    - forPath: textParams
+      expression: '${ .effect.params }'
+  resourcesRefs:
+    items: []

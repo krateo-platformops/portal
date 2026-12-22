@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id]
+  keyExtras: [id, n]
   identityContext:
     - username
   apiRef:
@@ -24,6 +24,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rules // [])[] | { primary: .text, secondary: (if .decides then "Applied at every sign-in" else "Applied at the first sign-in" end), secondaryKey: (if .decides then "app.groups.group-rules.every-sign-in" else "app.groups.group-rules.first-sign-in" end) } ] }'
+    expression: '${ [ (.rules // [])[] | { primary: .text, primaryKey: .key, primaryParams: .params, secondary: (if .decides then "Applied at every sign-in" else "Applied at the first sign-in" end), secondaryKey: (if .decides then "app.groups.group-rules.every-sign-in" else "app.groups.group-rules.first-sign-in" end) } ] }'
   resourcesRefs:
     items: []

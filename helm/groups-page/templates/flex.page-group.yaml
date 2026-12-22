@@ -14,9 +14,10 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/nav-path": "/groups/{id}"
+    "krateo.io/filter-keys": "n"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id]
+  keyExtras: [id, n]
   identityContext:
     - username
   apiRef:

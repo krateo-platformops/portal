@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id]
+  keyExtras: [id, n]
   identityContext:
     - username
   apiRef:
@@ -21,8 +21,8 @@ spec:
     showIcon: true
   widgetDataTemplate:
     - forPath: descriptionKey
-      expression: '${ if (.group.people // "") != "" then "app.groups.group-people.more-body-count" else "app.groups.group-people.more-body" end }'
+      expression: '${ if (.peopleMore // false) then "app.groups.group-people.more-body-capped" elif (.peopleTotal // "") != "" then "app.groups.group-people.more-body-count" else "app.groups.group-people.more-body" end }'
     - forPath: descriptionParams
-      expression: '${ { count: (.group.people // "") } }'
+      expression: '${ { shown: (.peopleShown // 0), count: (((.peopleTotal // "") | tonumber?) // 0) } }'
   resourcesRefs:
     items: []

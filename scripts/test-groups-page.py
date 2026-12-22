@@ -164,8 +164,8 @@ def detail(chart, gid='g-orders', **resp):
 def full_group(**kw):
     g = group('g-orders', '/projects/orders-team', parent='g-projects', people=14, bindings=2, description='Orders', **kw)
     g['can'] = {'change': kw.pop('change', True)}
-    g['rules'] = [{'provider': {'name': 'corporate', 'displayName': 'Corporate sign-in'}, 'attribute': 'department', 'value': 'orders', 'match': 'exact', 'decides': True},
-                  {'provider': {'name': 'partners', 'displayName': 'Partners'}, 'attribute': '', 'value': '', 'match': 'everyone', 'decides': False}]
+    g['rules'] = [{'provider': {'name': 'corporate', 'displayName': 'Corporate sign-in'}, 'conditions': [{'attribute': 'department', 'value': 'orders'}, {'attribute': 'cost-centre', 'value': 'cc-4410'}], 'match': 'exact', 'decides': True},
+                  {'provider': {'name': 'partners', 'displayName': 'Partners'}, 'conditions': [], 'match': 'everyone', 'decides': False}]
     g['boundTo'] = [{'kind': 'ClusterRoleBinding', 'name': 'orders-viewers', 'namespace': ''}, {'kind': 'RoleBinding', 'name': 'orders-readers', 'namespace': 'orders'}]
     return g
 
@@ -216,7 +216,7 @@ def check_list_read_only_and_banner(chart):
     expect(f, 'read-only comes from can.change', (rw['readOnly'], ro['readOnly']), (False, True))
     expect(f, 'no banner when the person may change', 'groups-read-only' in ids(wd(chart, 'Flex', 'page-groups', rw, {}, 'page-groups-rw')['items']), False)
     expect(f, 'one banner when read-only', ids(wd(chart, 'Flex', 'page-groups', ro, {}, 'page-groups-ro')['items']),
-           ['groups-header', 'groups-read-only', 'groups-table'])
+           ['groups-header', 'groups-read-only', 'groups-table', 'groups-effect'])
     expect(f, 'create button reason says read-only', wd(chart, 'Button', 'groups-create', ro, {}, 'groups-create-ro')['disabledReasonKey'], 'app.groups.create.disabled-read-only')
     expect(f, 'create button is never hidden', 'groups-create' in ids(wd(chart, 'PageHeader', 'groups-header', ro, {}, 'groups-header')['items']), True)
     expect(f, 'canCreate needs both top.create and can.change', (listed(chart, create=False)['canCreate'], listed(chart, change=False)['canCreate'], rw['canCreate']), (False, False, True))
@@ -282,8 +282,11 @@ def check_detail_reads_and_shape(chart):
     expect(f, 'the people path', dialled[1][1], '/identity/v1/groups/g-orders/people?limit=100')
     expect(f, 'the name is the real name', out['group']['name'], '/projects/orders-team')
     expect(f, 'people: rule decides, removable', [(p['username'], p['ruleDecides'], p['removable']) for p in out['people']], [('ana', True, True), ('bo', False, True), ('cy', False, False)])
-    expect(f, 'more people than a page is said', (out['peopleMore'], out['group']['people']), (True, '14'))
-    expect(f, 'rules are sentences', [r['text'] for r in out['rules']], ['department = orders (Corporate sign-in)', 'Everyone who signs in through Partners'])
+    expect(f, 'a cut people list is said, and the count is the group\'s own', (out['peopleCut'], out['peopleMore'], out['group']['people'], out['peopleShown']), (True, False, '14', 3))
+    expect(f, 'the next page size doubles', out['peopleNext'], 6)
+    expect(f, 'rules are sentences', [r['text'] for r in out['rules']], ['Everyone who signs in through Corporate sign-in with department = orders and cost-centre = cc-4410', 'Everyone who signs in through Partners'])
+    expect(f, 'a rule is one sentence key with its parts as params, never glued', [(r['key'], r['params']) for r in out['rules']],
+           [('app.groups.group-rules.exact-two', {'provider': 'Corporate sign-in', 'first': 'department = orders', 'second': 'cost-centre = cc-4410'}), ('app.groups.group-rules.everyone', {'provider': 'Partners'})])
     expect(f, 'a rule that decides says so', [r['decides'] for r in out['rules']], [True, False])
     expect(f, 'role bindings come before cluster role bindings, as the service lists them', [b['kind'] for b in out['boundTo']], ['RoleBinding', 'ClusterRoleBinding'])
     expect(f, 'the group inside is listed, nothing else', [g['name'] for g in out['inside']], ['/projects/orders-team/ops'])
@@ -374,6 +377,85 @@ def check_detail_malformed_id_dials_nothing(chart):
     return f
 
 
+def check_contract_1_6_shapes(chart):
+    f = []
+    # people in the list: exact up to 100, then 100 with peopleMore
+    big = group('g-big', '/everyone', people=100, peopleMore=True)
+    out = listed(chart, items=[big, group('g-s', '/small', people=7)])
+    expect(f, 'list: peopleMore comes from the service', [(r['people'], r['peopleMore']) for r in out['rows']], [('100', True), ('7', False)])
+    w = wd(chart, 'Table', 'groups-table', out, {}, 'groups-table-more')
+    c = [x for x in w['dataSource'][0] if x['valueKey'] == 'people'][0]
+    expect(f, 'list: more than 100, keyed with the count', (c['stringValue'], c['stringValueKey'], c['stringValueParams']), ('more than 100', 'app.groups.table.people-more', {'count': 100}))
+    c2 = [x for x in w['dataSource'][1] if x['valueKey'] == 'people'][0]
+    expect(f, 'control: an exact count is plain', (c2['stringValue'], 'stringValueKey' in c2), ('7', False))
+    # a group's own page: exact up to 10,000, then 10000 with peopleMore
+    g = full_group()
+    g['people'] = 10000
+    g['peopleMore'] = True
+    o, _ = detail(chart, group=g, people={'items': [], 'next': 'n', 'total': 10000, 'peopleMore': True})
+    d = wd(chart, 'Descriptions', 'group-details', o, {'id': 'g-orders'}, 'group-details-capped')
+    pv = [i for i in d['items'] if i['label'] == 'People'][0]
+    expect(f, 'group page: more than 10,000, keyed', (pv['value'], pv['valueKey'], pv['valueParams']), ('more than 10000', 'app.groups.table.people-more', {'count': 10000}))
+    al = wd(chart, 'Alert', 'group-people-more', o, {'id': 'g-orders'}, 'group-people-more-capped')
+    expect(f, 'the cut list says how many it shows of how many', al['descriptionKey'], 'app.groups.group-people.more-body-capped')
+    # rules: every shape and count is one sentence key
+    def rl(match, conds):
+        gg = full_group()
+        gg['rules'] = [{'provider': {'name': 'c', 'displayName': 'Corp'}, 'conditions': [{'attribute': a, 'value': v} for a, v in conds], 'match': match, 'decides': False}]
+        return detail(chart, group=gg)[0]['rules'][0]
+    expect(f, 'exact, one', rl('exact', [('a', '1')])['key'], 'app.groups.group-rules.exact-one')
+    expect(f, 'pattern, one', rl('pattern', [('a', 'x.*')])['key'], 'app.groups.group-rules.pattern-one')
+    expect(f, 'pattern, two', rl('pattern', [('a', 'x.*'), ('b', 'y')])['key'], 'app.groups.group-rules.pattern-two')
+    many = rl('exact', [('a', '1'), ('b', '2'), ('c', '3')])
+    expect(f, 'three conditions are listed in one param, not glued into a sentence', (many['key'], many['params']['count'], many['params']['conditions']), ('app.groups.group-rules.many-exact', 3, 'a: 1; b: 2; c: 3'))
+    expect(f, 'everyone has no conditions in it', rl('everyone', [])['key'], 'app.groups.group-rules.everyone')
+    expect(f, 'a rule with no condition at all reads as everyone, not as an empty sentence', rl('exact', [])['key'], 'app.groups.group-rules.everyone')
+    return f
+
+
+def check_when_a_change_takes_effect(chart):
+    f = []
+    for sec, key, count in [(3600, 'app.groups.effect.hours', 1), (7200, 'app.groups.effect.hours', 2), (90, 'app.groups.effect.minutes', 2), (0, 'app.groups.effect.unknown', None)]:
+        raw = listing()
+        if sec:
+            raw['effectiveWithinSeconds'] = sec
+        out = listed_raw(chart, raw)
+        expect(f, f'list {sec}s: key', out['effect']['key'], key)
+        expect(f, f'list {sec}s: count comes from the service', out['effect']['params'].get('count'), count)
+        w = wd(chart, 'Paragraph', 'groups-effect', out, {}, f'groups-effect-{sec}')
+        expect(f, f'list {sec}s: the paragraph carries the computed key', w['textKey'], key)
+        d, _ = detail(chart, group=full_group(), all=raw)
+        expect(f, f'group {sec}s: same', d['effect']['key'], key)
+    # the number is never a constant: 3600 and 7200 differ, and the sentence says the hour(s) from the answer
+    one = listed_raw(chart, dict(listing(), effectiveWithinSeconds=3600))['effect']['text']
+    two = listed_raw(chart, dict(listing(), effectiveWithinSeconds=7200))['effect']['text']
+    expect(f, 'text 1 hour', one, 'Takes effect the next time this person signs in, and within 1 hour at the latest.')
+    expect(f, 'text 2 hours', two, 'Takes effect the next time this person signs in, and within 2 hours at the latest.')
+    expect(f, 'no number, no time named', listed_raw(chart, listing())['effect']['text'], 'Takes effect the next time this person signs in.')
+    return f
+
+
+def check_more_people_asks_for_a_bigger_page(chart):
+    f = []
+    people = {'items': [{'id': f'p{i}', 'username': f'u{i}'} for i in range(100)], 'next': 'x', 'total': 450}
+    out, dialled = detail(chart, group=full_group(), people=people)
+    expect(f, 'default page size is 100', dialled[1][1], '/identity/v1/groups/g-orders/people?limit=100')
+    expect(f, 'the next size doubles', (out['peopleCut'], out['peopleNext']), (True, 200))
+    b = wd(chart, 'Button', 'group-people-show-more', out, {'id': 'g-orders'}, 'group-people-show-more')
+    expect(f, 'the button reopens the page with the bigger size', b['actions']['navigate'][0]['path'], '/groups/g-orders?n=200')
+    _, d2 = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': 'g-orders', 'n': '200'})
+    expect(f, 'n=200 is asked of the service', d2[1][1], '/identity/v1/groups/g-orders/people?limit=200')
+    for bad, want in [('5000', 500), ('0', 100), ('abc', 100), ('-1', 100), ('9999999', 100)]:
+        _, dd = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': 'g-orders', 'n': bad})
+        expect(f, f'n={bad} is clamped', dd[1][1], f'/identity/v1/groups/g-orders/people?limit={want}')
+    full = {'items': [{'id': f'p{i}', 'username': f'u{i}'} for i in range(500)], 'next': 'x', 'total': 900}
+    o2, _ = detail(chart, group=full_group(), people=full)
+    expect(f, 'at 500 there is no bigger page, and the page still says it is cut', (o2['peopleCut'], o2['peopleNext']), (True, 0))
+    o3, _ = detail(chart, group=full_group(), people={'items': [{'id': 'p', 'username': 'u'}], 'next': '', 'total': 1})
+    expect(f, 'control: a complete list is not cut', (o3['peopleCut'], o3['peopleNext']), (False, 0))
+    return f
+
+
 # ---------------------------------------------------------------------------------------------
 # The chart
 
@@ -441,7 +523,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_the_page_is_its_own_chart_with_readers]
 
 

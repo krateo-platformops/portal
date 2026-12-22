@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id]
+  keyExtras: [id, n]
   identityContext:
     - username
   apiRef:
@@ -23,11 +23,13 @@ spec:
     - tables
     - results
     - alerts
+    - buttons
+    - paragraphs
     items:
     - resourceRefId: group-people
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if ((.people // []) | length) == 0 then [ { resourceRefId: "group-people-empty" } ] else [ { resourceRefId: "group-people" } ] end) + (if (.peopleMore // false) then [ { resourceRefId: "group-people-more" } ] else [] end) }'
+      expression: '${ (if ((.people // []) | length) == 0 then [ { resourceRefId: "group-people-empty" } ] else [ { resourceRefId: "group-people" } ] end) + (if (.peopleCut // false) then [ { resourceRefId: "group-people-more" } ] + (if (.peopleNext // 0) > 0 then [ { resourceRefId: "group-people-show-more" } ] else [] end) else [] end) + [ { resourceRefId: "group-effect" } ] }'
   resourcesRefs:
     items:
     - id: group-people
@@ -47,4 +49,16 @@ spec:
       name: group-people-more
       namespace: {{ $.Values.namespace }}
       resource: alerts
+      verb: GET
+    - id: group-people-show-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-show-more
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: group-effect
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-effect
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET

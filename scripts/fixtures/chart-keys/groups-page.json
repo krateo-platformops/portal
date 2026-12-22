@@ -4,11 +4,29 @@
       "app.groups.group-details.bindings",
       "app.groups.group-details.description",
       "app.groups.group-details.name",
-      "app.groups.group-details.people"
+      "app.groups.group-details.people",
+      "app.groups.table.people-more"
     ],
     "Listy/group-rules dataSource": [
       "app.groups.group-rules.every-sign-in",
       "app.groups.group-rules.first-sign-in"
+    ],
+    "RESTAction/groups-detail": [
+      "app.groups.effect.hours",
+      "app.groups.effect.minutes",
+      "app.groups.effect.unknown",
+      "app.groups.group-rules.everyone",
+      "app.groups.group-rules.exact-one",
+      "app.groups.group-rules.exact-two",
+      "app.groups.group-rules.many-exact",
+      "app.groups.group-rules.many-pattern",
+      "app.groups.group-rules.pattern-one",
+      "app.groups.group-rules.pattern-two"
+    ],
+    "RESTAction/groups-list": [
+      "app.groups.effect.hours",
+      "app.groups.effect.minutes",
+      "app.groups.effect.unknown"
     ],
     "Table/group-people dataSource": [
       "app.groups.group-people.rule-decides",
@@ -16,7 +34,8 @@
     ],
     "Table/groups-table dataSource": [
       "app.groups.note.protected",
-      "app.groups.note.settings"
+      "app.groups.note.settings",
+      "app.groups.table.people-more"
     ]
   },
   "fields": {
@@ -35,6 +54,7 @@
     "Alert/group-people-more": {
       "description": [
         "app.groups.group-people.more-body",
+        "app.groups.group-people.more-body-capped",
         "app.groups.group-people.more-body-count"
       ],
       "title": "app.groups.group-people.more-title"
@@ -58,6 +78,9 @@
         "app.groups.group-delete.disabled-settings"
       ],
       "label": "app.groups.group-delete.label"
+    },
+    "Button/group-people-show-more": {
+      "label": "app.groups.group-people.show-more"
     },
     "Button/groups-create": {
       "disabledReason": [
@@ -85,6 +108,20 @@
     "PageHeader/groups-header": {
       "subtitle": "app.groups.header.subtitle",
       "title": "app.groups.header.title"
+    },
+    "Paragraph/group-effect": {
+      "text": [
+        "app.groups.effect.hours",
+        "app.groups.effect.minutes",
+        "app.groups.effect.unknown"
+      ]
+    },
+    "Paragraph/groups-effect": {
+      "text": [
+        "app.groups.effect.hours",
+        "app.groups.effect.minutes",
+        "app.groups.effect.unknown"
+      ]
     },
     "Result/group-people-empty": {
       "subTitle": "app.groups.group-people.empty-body",

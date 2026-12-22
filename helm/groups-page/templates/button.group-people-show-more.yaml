@@ -1,0 +1,33 @@
+{{/* "Show more people": the people are a separate, paged read, so a group with more people than the first page says so
+     and offers more. It reopens the same page with a larger page size (?n=, at most 500, the service's own limit):
+     the page never stops silently at the first page. Beyond 500 the page says how many it shows of how many. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people-show-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, n]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Show more people
+    labelKey: app.groups.group-people.show-more
+    type: default
+    size: middle
+    clickActionId: more
+    actions:
+      navigate:
+        - id: more
+          type: navigate
+          path: /groups
+  widgetDataTemplate:
+    - forPath: actions.navigate[0].path
+      expression: '${ "/groups/" + (.group.id // "") + "?n=" + ((.peopleNext // 0) | tostring) }'
+  resourcesRefs:
+    items: []

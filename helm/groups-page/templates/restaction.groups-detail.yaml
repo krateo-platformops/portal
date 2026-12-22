@@ -5,7 +5,7 @@
                   none and the page then drops that part), people, bindings, `allows` (what can be done to
                   this group at all) and `note`, the reason when it can't be changed (`protected`,
                   `settings`). Buttons come from allows and can, never from `note`.
-     people     : username, displayName, `ruleDecides` (a rule decides at the next sign-in: said before a
+     people     : id (the provider's own, used in the remove address), username, displayName, `ruleDecides` (a rule decides at the next sign-in: said before a
                   removal, because the person comes back), `removable` (false: the installation's settings
                   put the membership back). The first page only; `peopleMore` says there are more.
      rules      : one sentence each, which provider and what it matches, and whether it applies at EVERY
@@ -37,7 +37,7 @@ spec:
         namespace: {{ .Values.service.endpointNamespace }}
       dependsOn:
         name: ""
-        iterator: '[ { id: (.id // "") } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
+        iterator: '[ { id: (.id // ""), n: ((((.n // "100") | tostring) | if test("^[0-9]{1,4}$") then tonumber else 100 end) | if . < 100 then 100 elif . > 500 then 500 else . end) } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
       path: ${ "/identity/v1/groups/" + .id }
       verb: GET
       headers:
@@ -51,8 +51,8 @@ spec:
         namespace: {{ .Values.service.endpointNamespace }}
       dependsOn:
         name: ""
-        iterator: '[ { id: (.id // "") } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
-      path: ${ "/identity/v1/groups/" + .id + "/people?limit=100" }
+        iterator: '[ { id: (.id // ""), n: ((((.n // "100") | tostring) | if test("^[0-9]{1,4}$") then tonumber else 100 end) | if . < 100 then 100 elif . > 500 then 500 else . end) } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
+      path: ${ "/identity/v1/groups/" + .id + "/people?limit=" + (.n | tostring) }
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -65,7 +65,7 @@ spec:
         namespace: {{ .Values.service.endpointNamespace }}
       dependsOn:
         name: ""
-        iterator: '[ { id: (.id // "") } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
+        iterator: '[ { id: (.id // ""), n: ((((.n // "100") | tostring) | if test("^[0-9]{1,4}$") then tonumber else 100 end) | if . < 100 then 100 elif . > 500 then 500 else . end) } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9._~-]{1,200}$"))) ]'
       path: /identity/v1/groups?limit=500
       verb: GET
       headers:
@@ -78,12 +78,39 @@ spec:
 {{- end }}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    # When a change reaches what a person may do: the service's own number (`effectiveWithinSeconds`), never a fixed one. Hours when it is
+    # whole hours, else minutes (rounded up); no number, no time named.
+    def effect($sec): (if $sec >= 3600 and ($sec % 3600) == 0 then {u: "hours", n: ($sec / 3600)}
+        elif $sec > 0 then {u: "minutes", n: (($sec / 60) | ceil)} else {u: "", n: 0} end) as $e
+      | if $e.u == "hours" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " hour" else " hours" end) + " at the latest."), key: "app.groups.effect.hours", params: { count: $e.n } }
+        elif $e.u == "minutes" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " minute" else " minutes" end) + " at the latest."), key: "app.groups.effect.minutes", params: { count: $e.n } }
+        else { text: "Takes effect the next time this person signs in.", key: "app.groups.effect.unknown", params: {} } end;
     def codes: [ . | if type == "array" then .[] else . end | objects | (.code // empty) | tonumber? ];
     def says($w): [ . | if type == "array" then .[] else . end | objects | (.message // "") | tostring | select(startswith($w + ":")) ] | length > 0;
     def one(k): (.[k] // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end;
-    def ruleText: if .match == "everyone" then "Everyone who signs in through " + (.provider.displayName // .provider.name // "this provider")
-      elif .match == "pattern" then (.attribute // "") + " matches " + (.value // "") + " (" + (.provider.displayName // .provider.name // "") + ")"
-      else (.attribute // "") + " = " + (.value // "") + " (" + (.provider.displayName // .provider.name // "") + ")" end;
+    # A rule is ONE sentence per shape and per number of conditions, each its own catalog key, so a language that joins differently (Italian "e")
+    # reads well: no sentence is glued from parts here. ALL conditions must be true. Three or more are listed in one parameter.
+    def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
+    def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
+    def ruleLine:
+      ((.provider.displayName // .provider.name // "") | tostring) as $p
+      | ((.conditions // []) | map(select(type == "object"))) as $c
+      | (if (.match // "exact") == "pattern" then "pattern" else "exact" end) as $m
+      | if .match == "everyone" or ($c | length) == 0 then
+          { text: ("Everyone who signs in through " + $p), key: "app.groups.group-rules.everyone", params: { provider: $p } }
+        elif ($c | length) == 1 and $m == "exact" then
+          { text: ("Everyone who signs in through " + $p + " with " + cond($c[0])), key: "app.groups.group-rules.exact-one", params: { provider: $p, condition: cond($c[0]) } }
+        elif ($c | length) == 2 and $m == "exact" then
+          { text: ("Everyone who signs in through " + $p + " with " + cond($c[0]) + " and " + cond($c[1])), key: "app.groups.group-rules.exact-two", params: { provider: $p, first: cond($c[0]), second: cond($c[1]) } }
+        elif ($c | length) == 1 then
+          { text: ("Everyone who signs in through " + $p + " with " + ($c[0].attribute // "") + " matching " + ($c[0].value // "")), key: "app.groups.group-rules.pattern-one", params: { provider: $p, attribute: ($c[0].attribute // ""), value: ($c[0].value // "") } }
+        elif ($c | length) == 2 then
+          { text: ("Everyone who signs in through " + $p + " with " + ($c[0].attribute // "") + " matching " + ($c[0].value // "") + " and " + ($c[1].attribute // "") + " matching " + ($c[1].value // "")),
+            key: "app.groups.group-rules.pattern-two", params: { provider: $p, firstAttribute: ($c[0].attribute // ""), firstValue: ($c[0].value // ""), secondAttribute: ($c[1].attribute // ""), secondValue: ($c[1].value // "") } }
+        else
+          { text: ("Everyone who signs in through " + $p + " and meets all " + ($c | length | tostring) + " conditions: " + ($c | map(condp(.)) | join("; "))),
+            key: (if $m == "pattern" then "app.groups.group-rules.many-pattern" else "app.groups.group-rules.many-exact" end), params: { provider: $p, count: ($c | length), conditions: ($c | map(condp(.)) | join("; ")) } }
+        end;
     ((.group // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $g
     | ((.people // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $p
     | ((.all // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $all
@@ -114,6 +141,7 @@ spec:
           hasDescription: ($g | has("description")),
           description: ($g.description // ""),
           people: (if ($g | has("people")) then ($g.people | tostring) else "" end),
+          peopleMore: (($g.peopleMore // $p.peopleMore // false)),
           bindings: ($g.bindings // 0),
           note: (if ($g.protected // false) then "protected" elif ($g.fromInstallation // false) then "settings" else "" end),
           allows: $allows,
@@ -122,14 +150,19 @@ spec:
           canDelete: (($g.can.change // false) and ($allows | index("delete")) != null)
         },
         people: [ ($p.items // [])[]? | {
+          id: (.id // ""),
           username: (.username // ""),
           displayName: (.displayName // ""),
           ruleDecides: ((.atNextSignIn // "stays") == "ruleDecides"),
           removable: (if has("removable") then .removable else true end)
         } ],
-        peopleMore: ((($p.next // "") | tostring) != ""),
+        peopleShown: (($p.items // []) | length),
+        peopleCut: ((($p.next // "") | tostring) != ""),
+        peopleMore: ((($g.peopleMore // $p.peopleMore // false))),
         peopleTotal: (if ($p | has("total")) then ($p.total | tostring) else "" end),
-        rules: [ ($g.rules // [])[]? | { text: ruleText, decides: (.decides // false) } ],
+        peopleNext: (if ((($p.next // "") | tostring) != "") then ((($p.items // []) | length) | if . >= 500 then 0 else ([. * 2, 500] | min) end) else 0 end),
+        effect: effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end),
+        rules: [ ($g.rules // [])[]? | ruleLine + { decides: (.decides // false) } ],
         boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } ]
                  | sort_by(if .kind == "RoleBinding" then 0 elif .kind == "ClusterRoleBinding" then 1 else 2 end),
         inside: [ ($all.items // [])[]? | select((.parentId // "") == ($g.id // "x")) | { id: (.id // ""), name: (.name // "") } ]
