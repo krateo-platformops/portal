@@ -1,0 +1,28 @@
+{{/* Step 3 · Sandbox test, the prerequisites the chart declares (krateo.io/requires-*), checked as the caller before Run: see _onboard-prereq.tpl. The sentence: the worst state, the same sentences as the install form's. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-prereq
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Prerequisites
+    titleKey: app.marketplace.install.prereq-title
+  widgetDataTemplate:
+    - forPath: titleKey
+      expression: '${ { "notmet": "app.marketplace.install.prereq-notmet", "notfound": "app.marketplace.install.prereq-notfound", "unreadable": "app.marketplace.install.prereq-unreadable", "unchecked": "app.marketplace.install.prereq-unchecked", "notunderstood": "app.marketplace.install.prereq-notunderstood", "declared": "app.marketplace.install.prereq-declared", "allmet": "app.marketplace.install.prereq-allmet" }[.prereq.state // ""] // "app.marketplace.install.prereq-title" }'
+    - forPath: titleParams
+      expression: '${ { count: (.prereq.count // 0) } }'
+    - forPath: type
+      expression: '${ .prereq.tone // "info" }'
+  resourcesRefs:
+    items: []

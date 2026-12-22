@@ -647,11 +647,13 @@ def main():
     check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     # --- two RESTActions from one definition: the GETs the page watches, and the same plus the render-service calls
-    non_get = lambda ra: sorted(s['name'] for s in ra['spec']['api'] if s.get('verb') != 'GET' or 'endpointRef' in s)  # noqa: E731
+    # an `access` stage (the caller's own access review, as the admin-access helpers declare it) has no verb and no endpoint: it is not a request at all
+    non_get = lambda ra: sorted(s['name'] for s in ra['spec']['api'] if 'access' not in s and (s.get('verb') != 'GET' or 'endpointRef' in s))  # noqa: E731
     check('blueprint-onboard-state declares no stage that is not a GET and no endpointRef (snowplow never stores a RESTAction that declares one)', non_get(RA), [])
-    check('blueprint-onboard-state declares the eight reads', sorted(s['name'] for s in RA['spec']['api']),
-          sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords']))
-    check('blueprint-onboard-render declares the three POSTs, each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if s.get('verb') != 'GET'],
+    check('blueprint-onboard-state declares its reads: the eight, and the ones that check the chart\'s requirements before Run', sorted(s['name'] for s in RA['spec']['api']),
+          sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords',
+                  'prCatalog', 'components', 'crds', 'providers', 'providerGroups', 'providerKinds', 'reqNamespaceAccess', 'reqNamespaces']))
+    check('blueprint-onboard-render declares the three POSTs, each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'],
           [('resolve', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])
     # blueprint-onboard-state's filter is the render one behind a prelude that deletes the keys the render stages leave in the dict (their names and their errorKeys), so a request extra
     # carrying one of those names is never read as a render answer there. The prelude is exactly those keys: no more, no fewer.

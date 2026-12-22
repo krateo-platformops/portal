@@ -427,6 +427,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ref-namespace.py
 
+      - name: The catalog ConfigMap's name is the same preset in every chart that reads it
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-catalog-configmap-name.py
+
       - name: A group a page chart presets in readerGroups is granted the shell by default too
         run: |
           set -euo pipefail
@@ -959,6 +965,7 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-onboard.py
           python3 scripts/test-blueprint-onboard-start.py
+          python3 scripts/test-onboard-prereq.py
 
   # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
   # declares none), the button is enabled only when the guard's checks hold (the first unmet one is said, in the guard's order), the approver groups

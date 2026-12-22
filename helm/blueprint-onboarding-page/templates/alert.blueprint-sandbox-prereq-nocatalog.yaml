@@ -1,0 +1,26 @@
+{{/* Step 3 · Sandbox test: the catalog ConfigMap this page reads the prerequisites from is not found or cannot be read. The page says that, with the ConfigMap's name in the details, instead of "can't be checked here" (the cause is the setting catalogConfigMapName, which must match the Marketplace page's). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-prereq-nocatalog
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "The catalog the prerequisites are read from can’t be read here."
+    titleKey: app.blueprint-onboarding.sandbox.prereq-nocatalog
+    description: "The catalog ConfigMap was not found or can’t be read. Its name is the value catalogConfigMapName of this page and must match the Marketplace page’s."
+    descriptionKey: app.blueprint-onboarding.sandbox.prereq-nocatalog-detail
+  widgetDataTemplate:
+    - forPath: descriptionParams
+      expression: '${ { name: (.prereq.configMap // "") } }'
+  resourcesRefs:
+    items: []
