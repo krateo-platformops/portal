@@ -356,8 +356,8 @@
     },
     "Button/audit-scope-request": {
       "label": [
-        "app.audit.scope.request",
-        "app.audit.scope.request-more"
+        "app.audit.scope.ask-namespace",
+        "app.audit.scope.request"
       ]
     },
     "Card/audit-activity-card": {
@@ -430,6 +430,9 @@
     },
     "Paragraph/audit-record-trace-restricted": {
       "text": "app.audit.drawer.trace-restricted"
+    },
+    "Paragraph/audit-scope-ask-administrator": {
+      "text": "app.audit.scope.ask-administrator"
     },
     "Paragraph/audit-table-caption": {
       "text": "app.audit.records.table-caption"

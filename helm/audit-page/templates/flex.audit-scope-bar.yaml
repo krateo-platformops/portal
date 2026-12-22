@@ -1,4 +1,4 @@
-{{/* The scope pill and, unless the caller reads every namespace or Raise a request is not in their menu, the way to ask for more (AUD-1). */}}
+{{/* The scope pill and, unless the caller reads every namespace, the way to ask for another one (AUD-1): the button when Raise a request is in their menu; when it is not (an install with no service desk, or a menu without it), no button to nowhere but the sentence that an administrator can grant it, for someone whose scope is narrowed. A caller with no namespace at all has the same words in the empty line of the records. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,6 +16,7 @@ spec:
     allowedResources:
     - tags
     - buttons
+    - paragraphs
     gap: small
     align: center
     wrap: true
@@ -23,7 +24,7 @@ spec:
     - resourceRefId: audit-scope-pill
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "all" or (.canRaiseRequest != true) then [] else [ { resourceRefId: "audit-scope-request" } ] end) }'
+    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "all" or (.canRaiseRequest != true) then [] else [ { resourceRefId: "audit-scope-request" } ] end) + (if .scope == "namespaces" and (.canRaiseRequest != true) then [ { resourceRefId: "audit-scope-ask-administrator" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: audit-scope-pill
@@ -37,4 +38,10 @@ spec:
       name: audit-scope-request
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: audit-scope-ask-administrator
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-ask-administrator
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
