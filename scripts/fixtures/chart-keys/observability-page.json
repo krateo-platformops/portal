@@ -513,7 +513,8 @@
         "Paragraph/obs-components-drift": {
           "text": [
             "app.observability.declared.drift",
-            "app.observability.declared.in-sync"
+            "app.observability.declared.in-sync",
+            "app.observability.pins.how-to-change"
           ]
         },
         "Paragraph/obs-components-empty": {
@@ -1430,7 +1431,8 @@
         "Paragraph/obs-components-drift": {
           "text": [
             "app.observability.declared.drift",
-            "app.observability.declared.in-sync"
+            "app.observability.declared.in-sync",
+            "app.observability.pins.how-to-change"
           ]
         },
         "Paragraph/obs-components-empty": {
