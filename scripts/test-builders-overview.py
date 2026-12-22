@@ -634,6 +634,23 @@ def check_onboarding_and_the_next_step():
 CHECKS.append(check_onboarding_and_the_next_step)
 
 
+def check_blueprint_hub_says_what_a_blueprint_is():
+    """The Blueprint Builder header carries the approved canvas line (an outcome, not a resource; published as a change request),
+    word for word, by catalog key. The other two hubs have no line in the canvas and keep none."""
+    f = []
+    wd = CH.get('PageHeader', 'blueprint-builder-page-header')['spec']['widgetData']
+    want = ('Build blueprints that deliver an outcome, a working result such as a database or a virtual machine, not a single resource. '
+            'Publish them as a change request; nothing merges without review.')
+    expect(f, 'the Blueprint Builder subtitle, word for word', wd.get('subtitle'), want)
+    expect(f, 'and its catalog key', wd.get('subtitleKey'), 'app.builders.blueprint.subtitle')
+    for name in ('portal-builder-page-header', 'controller-builder-page-header'):
+        expect(f, f'{name}: no line the canvas does not draw', CH.get('PageHeader', name)['spec']['widgetData'].get('subtitle'), None)
+    return f
+
+
+CHECKS.append(check_blueprint_hub_says_what_a_blueprint_is)
+
+
 def main():
     global CH
     args = sys.argv[1:]

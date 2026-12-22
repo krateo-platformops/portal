@@ -693,6 +693,16 @@ def check_components(c):
     cells = {r[0]['stringValue']: {x['valueKey']: x for x in r} for r in wd(c, 'Table', 'obs-components', withpins)['dataSource']}
     expect(f, 'tier, feature and custom values from the pin; a dash without one', {n: (v['tier']['stringValue'], v['feature']['stringValue'], v['tuned']['stringValue']) for n, v in cells.items()},
            {'snowplow': ('core', 'portal', 'no'), 'frontend': ('core', 'portal', 'yes'), 'core-provider': ('core', 'platform', 'no'), 'old-thing': ('—', '—', '—')})
+    # "Declared by the Installer": the drift sentence says how many Deployments run another version than declared, only when the pins were read.
+    expect(f, 'pins read: the side also holds "Declared by the Installer"', items(c, 'Flex', 'obs-components-side', withpins),
+           ['obs-components-by-state-card', 'obs-components-readiness-card', 'obs-components-declared-card'])
+    dp = wd(c, 'Paragraph', 'obs-components-drift', withpins)
+    expect(f, 'the drift sentence: the count of the Drift column, as one catalog message with its numbers',
+           (dp['textKey'], dp['textParams']), ('app.observability.declared.drift', {'drift': withpins['driftCount'], 'total': withpins['total']}))
+    expect(f, 'a drift is there to be said', withpins['driftCount'] > 0, True)
+    expect(f, 'Open is drawn as a visible link beside the menu, the other verbs stay in it',
+           [(a['actionId'], a.get('inline', False)) for a in c.get('Table', 'obs-components')['spec']['widgetData']['rowActions'] if a['actionId'] in ('open-component', 'restart-component')][:2],
+           [('open-component', True), ('restart-component', False)])
     nopins = comps(c, {})  # no Installer claim read
     expect(f, 'pins not read: said once, and the columns dash', (nopins['pinsRead'], [x['tier'] for x in nopins['rows']]), (False, [''] * len(nopins['rows'])))
     card = wd(c, 'Card', 'obs-components-list-card', dict(nopins, view='table'))
@@ -1052,10 +1062,10 @@ def check_row_menu_access(c):
 
 
 def check_unchanged_tabs(c, on):
-    """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py)."""
+    """SLOs and the SP tabs keep their layout: charts and cards, no list to summarise (the SLOs tab gains its trends: test-obs-slo-series.py). With no console URL it also holds the line that says so (test-obs-slo.py)."""
     f = []
     expect(f, 'SLOs', static_items(c, 'Col', 'obs-tab-slos'),
-           ['obs-slos-state', 'obs-slo-desc', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
+           ['obs-slos-state', 'obs-slo-desc', 'obs-slo-no-console', 'obs-slo-window', 'obs-slo-avail-card', 'obs-slo-latency-card', 'obs-slo-trend-head', 'obs-slo-trends', 'obs-slo-diagnostics'])
     for name in ('sp-tab-cache', 'sp-tab-invalidation', 'sp-tab-informers', 'sp-tab-http'):
         kinds = {r['resource'] for r in on.get('Col', name)['spec']['resourcesRefs']['items']}
         expect(f, f'{name}: cards only', kinds, {'cards'})

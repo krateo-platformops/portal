@@ -1,0 +1,23 @@
+{{/* "Showing 6 of 7", the count beside the Full list link (flex.dashboard-needs-more). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-needs-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-inbox
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ "app.dashboard.needs.showing" }'
+  - forPath: textParams
+    expression: '${ { shown: 6, total: ((.needs.rows // []) | length) } }'
+  resourcesRefs:
+    items: []

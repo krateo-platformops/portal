@@ -148,6 +148,9 @@ jobs:
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
         run: python3 scripts/lint-extras-read.py --set observability.reconcileTracing=true,observability.snowplowSli=true
+      # A page root that says it ignores the header's scope (krateo.io/scope-ignored) really reads no `projects`; the control proves the check.
+      - name: pages that ignore the scope
+        run: python3 scripts/lint-scope-ignored.py --control
 
   # The chart declares its configuration surface twice — `# @schema` blocks in values.yaml and the
   # checked-in values.schema.json the installer actually enforces (it applies the SCHEMA's
@@ -1694,6 +1697,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-target-picker.py
+
+      # portal-agents keeps its namespace when the release goes (the installer installs it only while the platform's agents are on), and can be
+      # installed again over the one that stayed: no ownership stamp of its own, the same manifest under any release name. With controls.
+      - name: portal-agents keeps its namespace and installs again over it
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-agents-namespace-keep.py
 
       # core-provider 2.13.183 writes Ready=False, reason CredentialsNotExplicit on a target whose kubeconfig carries no credential of its own.
       # Every page reads a cluster's reason through ONE jq (_target-health.tpl, copied into four page charts): this runs each copy over that reason,

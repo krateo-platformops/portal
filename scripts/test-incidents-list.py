@@ -537,8 +537,11 @@ def check_layout():
                        ('Listy', 'incidents-awaiting')):
         widget_data(kind, name, out)
     hdr = widget_data('PageHeader', 'incidents-page-header', out)
-    expect(f, 'header: no subtitle, the button alone', ('subtitle' in hdr, [i['resourceRefId'] for i in hdr['items']]),
-           (False, ['incidents-ask-agentiko']))
+    expect(f, 'header: the button alone, and the line from the list\'s own headerLine', [i['resourceRefId'] for i in hdr['items']], ['incidents-ask-agentiko'])
+    hl = out.get('headerLine')
+    quiet = hl is None or (hl['total'] + hl['open'] + hl['awaiting']) == 0
+    expect(f, 'header: the line is the catalog message with the three counts and the range', (hdr.get('subtitle'), hdr.get('subtitleKey', ''), hdr.get('subtitleParams', {})),
+           ('', '', {}) if quiet else ('', 'app.incidents.header.line', {'total': hl['total'], 'open': hl['open'], 'awaiting': hl['awaiting'], 'range': hl['range']}))
     btn = tbi.resolved_widget(CH, 'Button', 'incidents-ask-agentiko', out, {}, 'ask button')['spec']
     expect(f, 'button: the RA\'s link', btn['widgetData']['actions']['navigate'][0]['path'], out['askHref'])
     expect(f, 'button: label and intent', (btn['widgetData']['label'], btn['widgetData']['intent']), ('Ask Agentiko →', 'agentiko'))
