@@ -402,7 +402,8 @@ ALIGNED = [
      {'grid': 'the Blueprint Builder\'s cards sit two to a row from the medium width up (no useless empty space); the Controller Builder keeps one column'}),
     ('Table', 'blueprint-builder-table', 'controller-builder-table',
      {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
-    ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header', {}),
+    ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header',
+     {'subtitle': 'the Blueprint Builder header carries the canvas line (an outcome, a change request; test-builders-overview); the canvas draws no line for the Controller Builder'}),
     ('Button', 'blueprint-builder-ask', 'controller-builder-ask', {}),
     ('Button', 'blueprint-builder-compose', 'controller-builder-compose', {}),
     ('Card', 'blueprint-builder-drafts-card', 'controller-builder-drafts-card', {}),
@@ -429,6 +430,9 @@ def check_mirrors_the_blueprint_builder():
                 s_['widgetData'].pop('grid', None)
         if 'titleKey' in allowed:
             sa['widgetData'].pop('titleKey', None)
+        if 'subtitle' in allowed:
+            for k_ in ('subtitle', 'subtitleKey'):
+                sa['widgetData'].pop(k_, None)
         if 'allowedResources' in allowed:
             for s_ in (sa, sb):
                 s_['widgetData'].pop('allowedResources', None)

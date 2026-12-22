@@ -329,10 +329,10 @@ def check_header_line():
     h, text, key, params = line({})
     expect(f, 'the Workloads scope: 25 compositions, one creating, four need attention (the paused one is not among them)',
            h, {'total': 25, 'creating': 1, 'needs': 4, 'namespace': ''})
-    expect(f, 'no namespace chosen: the plural sentence by key, the English beside it',
-           (text, key, params), ('25 compositions · 1 creating · 4 need you', 'app.compositions.header.line', h))
+    expect(f, 'no namespace chosen: the line by key, its values beside it (no English literal: the counts are data)',
+           (text, key, params), ('', 'app.compositions.header.line', h))
     h, text, key, params = line({'projects': 'team-a'})
-    expect(f, 'one namespace chosen: it is named', (text, key, params['namespace']), ('25 in team-a · 1 creating · 4 need you', 'app.compositions.header.line-in', 'team-a'))
+    expect(f, 'one namespace chosen: it is named', (text, key, params['namespace']), ('', 'app.compositions.header.line-in', 'team-a'))
     expect(f, 'two namespaces chosen: none is named', line({'projects': 'team-a,team-b'})[0]['namespace'], '')
     base = line({})[0]
     for label, extras in (('a status filter', {'status': 'failed'}), ('a kind', {'kind': 'WebApp'}), ('a search, which widens the table to every scope', {'q': 'zzz'}),
@@ -341,9 +341,9 @@ def check_header_line():
     expect(f, 'the Platform scope is another scope: its own count', line({'scope': 'platform'})[0]['total'], 2)
     quiet = [c for c in WORK if c['name'].startswith('pub-')]
     h, text, key, params = line({}, quiet)
-    expect(f, 'a part that would be 0 is left out of the sentence, and the counts carry it as 0', (text, (h['creating'], h['needs'])), ('17 compositions', (0, 0)))
-    expect(f, 'one composition', line({}, quiet[:1])[1], '1 composition')
-    expect(f, 'nothing to count: no line at all', line({}, [])[1:3], ('', ''))
+    expect(f, 'a part that would be 0 is carried as 0 (the catalog message leaves it out of the sentence)', (h['total'], h['creating'], h['needs'], key), (17, 0, 0, 'app.compositions.header.line'))
+    expect(f, 'one composition', line({}, quiet[:1])[0]['total'], 1)
+    expect(f, 'nothing to count: no key, so no line at all', line({}, [])[2], '')
     return f
 
 
