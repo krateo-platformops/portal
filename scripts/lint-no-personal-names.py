@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-lint-no-personal-names — no tracked file names a person on the owner's list.
+lint-no-personal-names — no tracked file names a person or a customer on the owner's list.
 
 This repository is public, and people's names do not belong in it: not in a comment that records who decided
 something (write the date and the decision reference instead), not as a fixture identity (use a neutral one such as
@@ -33,6 +33,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HASHES = {
     '00e48a815525529ba9d33f8761a167588fe00c47bc82f515cf791c482ed99ecc': 5,
     'ef376b8f315b030ebdbe2a586de3d11052faa92b8a9c58c72c98324b2a54a6c6': 5,
+    'eea2b4be577127834ce30c5fecbee21878354f59d7d7713f2059945c127c6133': 8,
 }
 LENGTHS = sorted(set(HASHES.values()))
 RUN = re.compile(r'[A-Za-z0-9]+')
