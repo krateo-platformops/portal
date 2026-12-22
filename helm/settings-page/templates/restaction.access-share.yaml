@@ -8,9 +8,9 @@
                 (an ownerReference needs the apiVersion, kind, name and uid). Kinds come from the CompositionDefinitions
                 the caller may list UNIONED with the API server's own discovery of the composition group, so a customer's
                 administrator, who holds rights on their compositions but none on the blueprints, is offered them.
-     .groups    {mode, options}: `free` (no ConfigMap krateo-system/krateo-access-groups, or unreadable: a group is typed),
-                `empty` (the ConfigMap names none: sharing with a group is greyed out) or `set` (each group the list names:
-                `{id, label, names}`; ALL its names are written as subjects, and the list shows it once).
+     .groups    {mode, options}: `set` (the ConfigMap krateo-system/krateo-access-groups is readable and names groups: each
+                `{id, label, names}`, ALL its names written as subjects and shown once), `free` (the ConfigMap does not exist and the caller is a
+                cluster administrator: a group's name is typed, not checked) or `person` (everything else: sharing is with a person only).
      .shared    one row per Role labelled krateo.io/shared-composition the caller may list, with `state` shared (a
                 RoleBinding exists) or unfinished (the Role is there, the binding is not: a half-written share).
      .deniedCreateRole, .shared[].cannotRemove   what the caller may not do, from the caller's own RBAC (access stages). */}}
@@ -121,6 +121,26 @@ spec:
   {{/* May the caller create roles in the active namespace, and delete them in each namespace a shared pair lives in? Both are
        `access` stages (snowplow 1.12.92): answered from the caller's own RBAC, no POST, so the RESTAction stays stored and
        pushed. A stage that failed is an errorKey and no answer; the apiserver still refuses a write the caller may not make. */}}
+  {{/* Whether the caller may read the groups list, and whether they are a cluster administrator (create on clusterrolebindings:
+       through an access check, never through a group's name). With the list in hand the form offers its groups; with none, a
+       cluster administrator may type a group's name (not checked), and everybody else shares with a person only. */}}
+  - name: mayReadGroups
+    continueOnError: true
+    errorKey: mayReadGroupsError
+    access:
+      verb: get
+      group: ""
+      resource: configmaps
+      namespace: krateo-system
+      name: krateo-access-groups
+  - name: isClusterAdmin
+    continueOnError: true
+    errorKey: isClusterAdminError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: clusterrolebindings
+      namespace: ""
   - name: mayCreateRole
     dependsOn:
       name: ""
@@ -154,9 +174,13 @@ spec:
       username: (.username // ""),
       ns: $ns,
       deniedCreateRole: (([ (.mayCreateRole // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed != true)),
-      groups: (if ((.groupsCm.found // false) | not) or ($map | type) != "array" then {mode: "free", options: []}
-               elif ([ $map[] | select((.names // []) | length > 0) ] | length) == 0 then {mode: "empty", options: []}
-               else {mode: "set", options: [ $map[] | select((.names // []) | length > 0) | {id: (.id | tostring), label: ((.label // .id) | tostring), names: .names} ]} end),
+      groups: (def yes($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed == true);
+               ([ ($map | if type == "array" then . else [] end)[] | select((.names // []) | length > 0) ]) as $listed
+               | if (.groupsCm.found // false) and ($listed | length) > 0
+                   then {mode: "set", options: [ $listed[] | {id: (.id | tostring), label: ((.label // .id) | tostring), names: .names} ]}
+                 elif (.groupsCm.found // false) then {mode: "person", options: []}
+                 elif yes(.mayReadGroups) and yes(.isClusterAdmin) then {mode: "free", options: []}
+                 else {mode: "person", options: []} end),
       options: ([ ((.allCompositions // []) | flatten)[] | . as $c
                   | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
                   | select($m != null)
