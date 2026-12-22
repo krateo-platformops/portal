@@ -154,8 +154,8 @@ def main():
         check(f'{label}: one grey tag', plain(jq(template(header, 'tags'), out)), [{'label': tag, 'color': 'gray'}])
         check(f'{label}: no actions', jq(template(header, 'items'), out), [])
     check('present: title', jq(template(header, 'title'), present), 'demo-1125')
-    check('no subtitle: kind and age are in the Metadata card', ('subtitle' in header['spec']['widgetData'],
-          [t['forPath'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'subtitle']), (False, []))
+    check('no computed subtitle text: the line is the catalog key, the literal beside it empty', (header['spec']['widgetData'].get('subtitle'),
+          [t['forPath'] for t in header['spec']['widgetDataTemplate'] if t['forPath'] == 'subtitle']), ('', []))
     meta_items = jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-details'), 'items'), present)
     check('present: the Details card carries Kind and Created (moment)',
           [(i['label'], i.get('format')) for i in meta_items if i['label'] in ('Kind', 'Created')], [('Kind', None), ('Created', 'moment')])
