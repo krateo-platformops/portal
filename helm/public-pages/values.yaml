@@ -45,10 +45,10 @@ requestAccess:
     # @schema
     textI18n: {}
     # @schema
-    # description: The privacy policy's address, an http(s) URL. Opened in a new tab.
+    # description: The privacy policy's address, an http(s) URL. Opened in a new tab. Empty (the default): the consent sentence does not mention a privacy policy and there is no link, so set it to the address of your own policy.
     # type: string
     # @schema
-    url: https://agentiko.eu/privacy-policy/
+    url: ""
   # @schema
   # description: The label of the OPTIONAL newsletter checkbox, when it must be verbatim. Empty (the default) shows the generic sentence naming `operator`, in the visitor's language. A text set here is shown as written and is not translated. A single text for every language. Ignored while `newsletterConsentI18n` is set.
   # type: string

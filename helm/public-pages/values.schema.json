@@ -51,8 +51,8 @@
               "type": "object"
             },
             "url": {
-              "description": "The privacy policy's address, an http(s) URL. Opened in a new tab.",
-              "pattern": "^https?://[^\\s]+$",
+              "description": "The privacy policy's address, an http(s) URL. Opened in a new tab. Empty (the default): the consent sentence does not mention a privacy policy and there is no link, so set it to the address of your own policy.",
+              "pattern": "^(https?://[^\\s]+)?$",
               "title": "url",
               "type": "string"
             }

@@ -49,14 +49,17 @@
      English into another language. A name set (an operator, a service) is a parameter of the entry that has a slot for it. */}}
 {{- $operatorNamed := ne (toString $copy.operator) "" }}
 {{- $serviceNamed := ne (toString $copy.service) "" }}
-{{- $processingKey := "app.public.request-access-fields.consent-processing-default-title" }}
+{{/* WITHOUT A PRIVACY POLICY ADDRESS (values requestAccess.privacyPolicy.url empty, the default) the generic sentence does not say "See the privacy policy.", and there is no link: never a link to nowhere. An operator's own wording stays word for word. */}}
+{{- $hasPolicy := ne (toString $copy.privacyPolicy.url) "" }}
+{{- $pol := ternary "" "no-policy-" $hasPolicy }}
+{{- $processingKey := (printf "app.public.request-access-fields.consent-processing-%sdefault-title" $pol) }}
 {{- $processingParams := dict }}
-{{- if and $operatorNamed $serviceNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-title" }}{{ $processingParams = dict "operator" $copy.operator "service" $copy.service }}
-{{- else if $operatorNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-operator-title" }}{{ $processingParams = dict "operator" $copy.operator }}
-{{- else if $serviceNamed }}{{ $processingKey = "app.public.request-access-fields.consent-processing-service-title" }}{{ $processingParams = dict "service" $copy.service }}
+{{- if and $operatorNamed $serviceNamed }}{{ $processingKey = printf "app.public.request-access-fields.consent-processing-%stitle" $pol }}{{ $processingParams = dict "operator" $copy.operator "service" $copy.service }}
+{{- else if $operatorNamed }}{{ $processingKey = printf "app.public.request-access-fields.consent-processing-%soperator-title" $pol }}{{ $processingParams = dict "operator" $copy.operator }}
+{{- else if $serviceNamed }}{{ $processingKey = printf "app.public.request-access-fields.consent-processing-%sservice-title" $pol }}{{ $processingParams = dict "service" $copy.service }}
 {{- end }}
 {{- if $processingGeneric }}
-{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it. See the privacy policy." (default "the operator of this platform" $copy.operator) (default "this platform" $copy.service) }}
+{{- $processing = printf "I agree that %s processes the details in this form to review my request for access to %s, to create my account if it’s approved, and to contact me about it.%s" (default "the operator of this platform" $copy.operator) (default "this platform" $copy.service) (ternary " See the privacy policy." "" $hasPolicy) }}
 {{- end }}
 {{- $newsletterLocales := $copy.newsletterConsentI18n | default dict }}
 {{- $newsletter := or (index $newsletterLocales "en") $copy.newsletterConsent "" }}
@@ -76,6 +79,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
+    {{/* Goes with the form when the "Check your inbox" Result replaces it. */}}
+    allowedResources:
+      - forms
     {{/* The page heading lives in the Form, so it goes when the "Check your inbox" Result
          replaces the form (mockup 1.4). */}}
     title: "Request access"
@@ -115,6 +121,7 @@ spec:
         textKey: app.public.request-access.phone-help
     checkboxes:
       - name: consentProcessing
+        {{- if $hasPolicy }}
         link:
           {{/* The phrase of the label that becomes the link. A map of locale to phrase (the label's languages) is sent
                as `textLocales` with the English phrase as the literal: the frontend picks the visitor's, so the phrase
@@ -130,6 +137,7 @@ spec:
           {{- end }}
           {{- end }}
           href: {{ $copy.privacyPolicy.url | quote }}
+        {{- end }}
         requiredMessage: "Please agree to the processing of your details; we can’t review a request without it."
         requiredMessageKey: app.public.request-access.consent-required
       {{/* Optional, but the approved mockup draws it without "(optional)": frontend 1.8.44's
@@ -180,8 +188,11 @@ spec:
             icon: fa-envelope
             title: "Check your inbox"
             titleKey: app.public.request-access.sent-title
-            subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in."
-            subtitleKey: app.public.request-access.sent-text
+            subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in. Nothing arrived? Check your spam folder; the link works once and expires after a day. If the address was wrong, use a different email."
+            subtitleKey: app.public.request-access.sent-text-nothing-arrived
+            {{/* "Nothing arrived?" right here, where the person is looking: the spam folder, a new link, another address. */}}
+            items:
+              - resourceRefId: request-access-resend
             {{/* No dead end: back to sign in, or start again with another address (the form opens empty; a resend needs
                  a new intake endpoint, tracked separately). */}}
             extra:
@@ -220,4 +231,11 @@ spec:
           description: "Something went wrong on our side. Your details are still here, so try again later."
           descriptionKey: app.public.request-access.failed-text
   resourcesRefs:
-    items: []
+    items:
+      {{/* The resend form, drawn inside the "Check your inbox" Result (`items`), as in the expired-link Result of the confirm page. */}}
+      - id: request-access-resend
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: request-access-resend
+        namespace: {{ .Values.namespace }}
+        resource: forms
+        verb: GET

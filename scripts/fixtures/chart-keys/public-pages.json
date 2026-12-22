@@ -7,13 +7,12 @@
   "fields": {
     "Form/request-access": {
       "buttonConfig.primary.label": "app.public.request-access.button",
-      "checkboxes[0].link.text": "app.public.request-access.privacy-link",
       "checkboxes[0].requiredMessage": "app.public.request-access.consent-required",
       "fieldHelp[0].text": "app.public.request-access.phone-help",
       "footerNotice": "app.public.inbox.what-next",
       "stringSchema.properties.company.title": "app.public.request-access-fields.company-title",
       "stringSchema.properties.consentNewsletter.title": "app.public.request-access-fields.consent-newsletter-default-title",
-      "stringSchema.properties.consentProcessing.title": "app.public.request-access-fields.consent-processing-default-title",
+      "stringSchema.properties.consentProcessing.title": "app.public.request-access-fields.consent-processing-no-policy-default-title",
       "stringSchema.properties.country.title": "app.public.request-access-fields.country-title",
       "stringSchema.properties.email.title": "app.public.request-access-fields.email-title",
       "stringSchema.properties.firstName.title": "app.public.request-access-fields.first-name-title",
@@ -24,7 +23,7 @@
       "submitPost.otherwise.alert.title": "app.public.request-access.failed-title",
       "submitPost.responses[0].result.extra[0].label": "app.public.inbox.back-to-sign-in",
       "submitPost.responses[0].result.extra[1].label": "app.public.inbox.different-email-action",
-      "submitPost.responses[0].result.subtitle": "app.public.request-access.sent-text",
+      "submitPost.responses[0].result.subtitle": "app.public.request-access.sent-text-nothing-arrived",
       "submitPost.responses[0].result.title": "app.public.request-access.sent-title",
       "submitPost.responses[1].fieldErrors.message": "app.public.request-access.field-invalid",
       "submitPost.responses[2].alert.description": "app.public.request-access.rate-limited-text",
