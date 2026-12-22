@@ -1084,6 +1084,12 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-cta-small.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+      # Both compare with the charts of 1.8.313, the last release before the change; a tag (each test fetches it when the checkout has none), because main is the new chart once this is merged.
+      - name: Detail pages say refused, gone or not known, and keep the permission flags of 1.8.313
+        run: |
+          set -euo pipefail
+          python3 scripts/test-detail-access-stages.py
+          python3 scripts/test-detail-presence.py
 
   # The register-cluster wizard (the namespace the body names, the namespaces offered, the reserved name `hub`,
   # the Secret typed and never read), over the chart's own jq, widgets validated against frontend-crds at the floor

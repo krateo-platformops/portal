@@ -23,13 +23,15 @@
   they pick the same composition.
 */}}
 {{- define "compositions.pickComposition" -}}
+def compGrp($a): (($a // "") | split("/")[0]);
+def oneVersion($av): group_by([compGrp(.capi), .ckind]) | map(. as $g | (([ $g[] | select(.capi == $av) ] + [ ($g | sort_by(.capi) | last) ]) | .[0]));
 def pickComp($rows; $n; $ns; $av; $k):
   [ ($rows // [])[] | select(._cn == $n and ._cns == $ns) ] as $mine
   | ([ $mine[] | {capi: (._capi // ""), ckind: (._ckind // "")} ] | unique) as $comps0
-  | (if ($av // "") != "" and ($k // "") != "" then [ $comps0[] | select(.capi == $av and .ckind == $k) ] else $comps0 end) as $comps
+  | (if ($av // "") != "" and ($k // "") != "" then [ $comps0[] | select(compGrp(.capi) == compGrp($av) and .ckind == $k) ] else $comps0 end | oneVersion($av // "")) as $comps
   | ([ $comps[] | . as $c
-       | select(([ $mine[] | select(((._capi // "") != $c.capi or (._ckind // "") != $c.ckind)
-                                    and ((._grp // "") + "/" + (._ver // "")) == $c.capi and ._name == $n and ._rns == $ns) ] | length) == 0) ]) as $outer
+       | select(([ $mine[] | select(((compGrp(._capi) != compGrp($c.capi)) or (._ckind // "") != $c.ckind)
+                                    and (._grp // "") == compGrp($c.capi) and ._name == $n and ._rns == $ns) ] | length) == 0) ]) as $outer
   | (if ($av // "") != "" and ($k // "") != "" then $comps elif ($outer | length) > 0 then $outer else $comps end) | sort_by(.capi + "/" + .ckind) | .[0];
 def mineOf($rows; $n; $ns; $av; $k):
   pickComp($rows; $n; $ns; $av; $k) as $c
@@ -51,12 +53,16 @@ def metaOf($rows; $n; $ns; $av; $k):
 {{- define "compositions.pickItem" -}}
 def pickItem($rows; $av; $k):
   ($rows // []) as $mine
-  | if ($av // "") != "" and ($k // "") != "" then [ $mine[] | select(.av == $av and .k == $k) ]
+  | def grpOf($a): (($a // "") | split("/")[0]);
+    def oneVer($rs; $want): ([ $rs[] | select(.av == $want) ]) as $e
+      | if ($e | length) > 0 then $e else ($rs | sort_by(.av) | (last // {}) | .av) as $l | [ $rs[] | select(.av == $l) ] end;
+    def collapse($rs; $want): [ $rs | group_by([grpOf(.av), .k])[] | oneVer(.; $want)[] ];
+  if ($av // "") != "" and ($k // "") != "" then collapse([ $mine[] | select(.k == $k and grpOf(.av) == grpOf($av)) ]; $av)
     else ([ $mine[] | . as $h
-            | select(([ $mine[] | select(.av != $h.av or .k != $h.k) | (.paths // [])[] | tostring | . as $s | split("/") as $p
-                        | select(($p | length) >= 5 and $p[1] == "apis" and ($p[2] + "/" + $p[3]) == $h.av and $p[-1] == $h.n
+            | select(([ $mine[] | select(grpOf(.av) != grpOf($h.av) or .k != $h.k) | (.paths // [])[] | tostring | . as $s | split("/") as $p
+                        | select(($p | length) >= 5 and $p[1] == "apis" and $p[2] == grpOf($h.av) and $p[-1] == $h.n
                                  and (($s | contains("/namespaces/") | not) or $p[-3] == $h.ns)) ] | length) == 0) ]) as $outer
-         | (if ($outer | length) > 0 then $outer else $mine end) | sort_by(.av + "/" + .k) | .[0:1] end;
+         | collapse((if ($outer | length) > 0 then $outer else $mine end); "") | sort_by(.av + "/" + .k) | .[0:1] end;
 {{- end -}}
 
 {{/*

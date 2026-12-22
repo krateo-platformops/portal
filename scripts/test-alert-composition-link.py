@@ -31,7 +31,18 @@ JQ = os.environ.get('JQ', 'jq')
 TENANT = 'team-a'
 LABELS = {'krateo.io/composition-namespace': TENANT, 'krateo.io/composition-name': 'web-app', 'krateo.io/composition-kind': 'WebApp',
           'krateo.io/composition-group': 'composition.krateo.io', 'krateo.io/composition-resource': 'webapps'}
-DISCOVERY = {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/v1-2-3', 'version': 'v1-2-3'}}
+def group(pref, *versions):
+    return {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'preferredVersion': {'groupVersion': 'composition.krateo.io/' + pref, 'version': pref},
+            'versions': [{'groupVersion': 'composition.krateo.io/' + v, 'version': v} for v in versions]}
+
+
+def served(version, *plurals):
+    # /apis/<group>/<version>: the resources THAT version serves (each chart brings its own version into the same group)
+    return {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/' + version, 'resources': [{'name': n, 'kind': n} for n in plurals]}
+
+
+DISCOVERY = group('v1-2-3', 'v1-2-3')
+VERSIONS = [served('v1-2-3', 'webapps')]
 ROUTE = '/compositions/team-a/web-app?apiVersion=composition.krateo.io%2Fv1-2-3&kind=WebApp'
 YES = [{'allowed': True, 'evaluated': True}]
 NO = [{'allowed': False, 'evaluated': True}]
@@ -84,12 +95,13 @@ def alert(labels, ns=TENANT):
     return {'metadata': {'name': 'probe-failing', 'namespace': ns, 'labels': dict(labels)}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
 
 
-def page(a, access, discovery=DISCOVERY):
+def page(a, access, discovery=DISCOVERY, versions=VERSIONS):
     d = {'name': 'probe-failing', 'namespace': TENANT, 'alert': a, 'incidents': {'items': []}}
     if access is not None:
         d['compaccess'] = access
     if discovery is not None:
         d['compgroup'] = discovery
+        d['compversions'] = versions
     return d
 
 
@@ -105,6 +117,12 @@ def checks(docs):
     part = {k: v for k, v in LABELS.items() if k != 'krateo.io/composition-resource'}
     cases = (
         ('labels present, caller may read', page(alert(LABELS), YES), ROUTE),
+        ('the preferred version does not serve the kind: the last that does', page(alert(LABELS), YES, group('v0-1-1', 'v0-1-0', 'v0-1-1', 'v0-1-2'),
+                                                                                    [served('v0-1-0', 'webapps'), served('v0-1-1', 'selfservicekrateos'), served('v0-1-2', 'webapps')]), ROUTE.replace('v1-2-3', 'v0-1-2')),
+        ('the preferred version serves it among others: the preferred one', page(alert(LABELS), YES, group('v0-1-1', 'v0-1-0', 'v0-1-1', 'v0-1-2'),
+                                                                                  [served('v0-1-0', 'webapps'), served('v0-1-1', 'webapps'), served('v0-1-2', 'webapps')]), ROUTE.replace('v1-2-3', 'v0-1-1')),
+        ('no version serves it: none is named', page(alert(LABELS), YES, group('v0-1-1', 'v0-1-0', 'v0-1-1'), [served('v0-1-0', 'others'), served('v0-1-1', 'others')]), '/compositions/team-a/web-app'),
+        ('a version document that was not served is skipped', page(alert(LABELS), YES, group('v0-1-1', 'v0-1-0', 'v0-1-1'), ['ERROR:not found', served('v0-1-1', 'webapps')]), ROUTE.replace('v1-2-3', 'v0-1-1')),
         ('discovery not served: no version to name', page(alert(LABELS), YES, discovery=None), '/compositions/team-a/web-app'),
         ('labels partly present (four of five)', page(alert(part), YES), ''),
         ('labels absent', page(alert({}), YES), ''),
@@ -134,6 +152,13 @@ def checks(docs):
         for label, a, n in (('absent', alert({}), 0), ('partly present', alert(part), 0), ('another namespace', alert(dict(LABELS, **{'krateo.io/composition-namespace': 'team-b'})), 0),
                             ('present', alert(LABELS), 1)):
             check(f'[{stage}, labels {label}] calls', len(jq(it, {'name': 'probe-failing', 'namespace': TENANT, 'alert': a})), n)
+    cv = next(s for s in ra['spec']['api'] if s['name'] == 'compversions')
+    it = expr(cv['dependsOn']['iterator'].join(['${', '}']))
+    check('compversions reads each version the group lists', jq(it, {'compgroup': group('v0-1-1', 'v0-1-0', 'v0-1-1')}),
+          [{'group': 'composition.krateo.io', 'version': 'v0-1-0'}, {'group': 'composition.krateo.io', 'version': 'v0-1-1'}])
+    check('compversions makes no call when discovery gave nothing', (jq(it, {}), jq(it, {'compgroup': 'ERROR:not found'})), ([], []))
+    check('compversions is gated on compgroup', cv['dependsOn']['name'], 'compgroup')
+    check('compversions reads the version document', cv['path'], '${ "/apis/" + .group + "/" + .version }')
     acc = next(s for s in ra['spec']['api'] if s['name'] == 'compaccess')
     check('compaccess asks to GET the composition', acc['access']['verb'], 'get')
     it = expr(acc['dependsOn']['iterator'].join(['${', '}']))
