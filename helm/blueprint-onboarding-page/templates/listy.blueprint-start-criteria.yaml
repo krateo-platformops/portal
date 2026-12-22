@@ -19,6 +19,11 @@ spec:
       subPrimaryText: '{detail}'
       primaryTextKeyField: titleKey
       subPrimaryTextKeyField: detailKey
+      secondaryText: '{evidence}'
+      secondaryTextAsTag: true
+      secondaryTextKeyField: evidenceKey
+      color:
+        value: gray
     grid:
       column: 3
       gutter: 24
@@ -28,6 +33,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ .start.criteria // [] }'
+    expression: '${ [ (.start.criteria // [])[] | . + { evidence: "No evidence", evidenceKey: "app.blueprint-onboarding.start.crit-no-evidence" } ] }'
   resourcesRefs:
     items: []

@@ -65,6 +65,9 @@
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ],
+    "Listy/blueprint-start-criteria dataSource": [
+      "app.blueprint-onboarding.start.crit-no-evidence"
+    ],
     "RESTAction/blueprint-expose-state": [
       "app.blueprint-onboarding.expose.badge-live",
       "app.blueprint-onboarding.expose.badge-off",
@@ -436,6 +439,17 @@
     "Descriptions/blueprint-approve-facts": {
       "title": "app.blueprint-onboarding.approve.facts-title"
     },
+    "Descriptions/blueprint-approve-happens": {
+      "items[0].label": "app.blueprint-onboarding.approve.happens-badge-label",
+      "items[0].value": "app.blueprint-onboarding.approve.happens-badge",
+      "items[1].label": "app.blueprint-onboarding.approve.happens-recorded-label",
+      "items[1].value": "app.blueprint-onboarding.approve.happens-recorded",
+      "items[2].label": "app.blueprint-onboarding.approve.happens-next-label",
+      "items[2].value": "app.blueprint-onboarding.approve.happens-next",
+      "items[3].label": "app.blueprint-onboarding.approve.happens-reversible-label",
+      "items[3].value": "app.blueprint-onboarding.approve.happens-reversible",
+      "title": "app.blueprint-onboarding.approve.happens-title"
+    },
     "Descriptions/blueprint-approve-summary": {
       "title": "app.blueprint-onboarding.approve.summary-title"
     },
@@ -482,6 +496,7 @@
       "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
       "stringSchema.properties.url.description": "app.blueprint-onboarding.resolve-fields.url-description",
       "stringSchema.properties.url.title": "app.blueprint-onboarding.resolve-fields.url-title",
+      "stringSchema.properties.version.description": "app.blueprint-onboarding.resolve-fields.version-description",
       "stringSchema.properties.version.title": "app.blueprint-onboarding.resolve-fields.version-title"
     },
     "Form/blueprint-validate-form": {
@@ -495,7 +510,10 @@
       "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
     },
     "PageHeader/blueprint-onboard-header": {
-      "subtitle": "app.blueprint-onboarding.header.subtitle",
+      "subtitle": [
+        "app.blueprint-onboarding.header.subtitle",
+        "app.blueprint-onboarding.header.subtitle-named"
+      ],
       "title": "app.blueprint-onboarding.header.title"
     },
     "Paragraph/blueprint-contract-note": {
@@ -550,6 +568,9 @@
     },
     "Paragraph/blueprint-start-register-label": {
       "text": "app.blueprint-onboarding.start.register-title"
+    },
+    "Paragraph/blueprint-start-verdict": {
+      "text": "app.blueprint-onboarding.start.verdict"
     },
     "Steps/blueprint-onboard-rail": {
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",

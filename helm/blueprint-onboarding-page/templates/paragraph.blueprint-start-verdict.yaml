@@ -1,0 +1,25 @@
+{{/* card.blueprint-start-gives: the verdict a blueprint has before anything is onboarded. With no blueprint chosen there is no evidence for any
+     criterion, so the line is the truth for this page: not approved, none of the three met. The count comes from the criteria themselves. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-verdict
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Not approved here yet · 0 of 3 criteria met
+    textKey: app.blueprint-onboarding.start.verdict
+    type: default
+    strong: true
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { met: 0, total: ((.start.criteria // []) | length) } }'
+  resourcesRefs:
+    items: []

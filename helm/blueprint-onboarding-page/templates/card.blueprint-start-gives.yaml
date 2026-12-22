@@ -21,10 +21,17 @@ spec:
     - listies
     - paragraphs
     items:
+    - resourceRefId: blueprint-start-verdict
     - resourceRefId: blueprint-start-criteria
     - resourceRefId: blueprint-start-gives-note
   resourcesRefs:
     items:
+    - id: blueprint-start-verdict
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-start-verdict
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: blueprint-start-criteria
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-start-criteria

@@ -1,0 +1,34 @@
+{{/* "What happens when you approve" (canvas A3), beside the confirmation: the four things a person agrees to, said before the click. Nothing here
+     is read: it states what Approve does and does not do (the record, the badge, step 5, no way back), all of which is the same for every blueprint. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-happens
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    title: What happens when you approve
+    titleKey: app.blueprint-onboarding.approve.happens-title
+    variant: form
+    items:
+    - label: Approved here
+      labelKey: app.blueprint-onboarding.approve.happens-badge-label
+      value: is shown on this blueprint everywhere it appears
+      valueKey: app.blueprint-onboarding.approve.happens-badge
+    - label: Recorded
+      labelKey: app.blueprint-onboarding.approve.happens-recorded-label
+      value: Your name, the time, version and digest.
+      valueKey: app.blueprint-onboarding.approve.happens-recorded
+    - label: Next
+      labelKey: app.blueprint-onboarding.approve.happens-next-label
+      value: Step 5 raises it from Stage 1 to selected tenants, then to all.
+      valueKey: app.blueprint-onboarding.approve.happens-next
+    - label: Reversible
+      labelKey: app.blueprint-onboarding.approve.happens-reversible-label
+      value: Not yet. A stage can be raised, not lowered.
+      valueKey: app.blueprint-onboarding.approve.happens-reversible
+  resourcesRefs:
+    items: []
