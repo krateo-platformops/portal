@@ -17,6 +17,7 @@ metadata:
   annotations:
     "krateo.io/nav-order": "800"
     "krateo.io/nav-path": "/search"
+    "krateo.io/scope-ignored": "true"
     "krateo.io/filter-keys": "q,type"
     "krateo.io/verbose": "true"
 spec:
