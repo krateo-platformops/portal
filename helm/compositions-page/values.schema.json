@@ -66,6 +66,19 @@
           "description": "`name` and `namespace` of the announcements RESTAction. Both are needed to turn the slot on; leave it empty to leave it off."
         }
       }
+    },
+    "creatorStamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "title": "creatorStamp",
+      "description": "Stamp who created a composition. A Kyverno MutatingPolicy writes the annotation `krateo.io/created-by` (the request's own userInfo.username, written over anything the object brought) on every composition CREATE and puts it back on an UPDATE, so the composition page can say \"Created by\". A service account is shown as a controller. Needs Kyverno installed: the policy renders only when enabled. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "enabled",
+          "description": "Render the Kyverno MutatingPolicy."
+        }
+      }
     }
   },
   "type": "object"

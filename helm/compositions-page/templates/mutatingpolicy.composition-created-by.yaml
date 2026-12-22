@@ -1,0 +1,50 @@
+{{- if .Values.creatorStamp.enabled }}
+{{/* Who created a composition. The object records no creator, so the page could not say "Created by". This policy stamps the annotation
+     `krateo.io/created-by` from the authenticated user of the admission request, for every kind core-provider generates in the group
+     composition.krateo.io (apiVersions and resources are "*", so no kind is listed and a new blueprint needs no change here).
+     - CREATE: the value is the request's own username, written over whatever the object brought, so nobody can choose it.
+     - UPDATE: the stored value is put back, and a value typed where there was none is removed, so an edit can neither take over, change nor
+       erase it. The main resource only: status writes by controllers are a subresource and do not match.
+     failurePolicy Ignore, on purpose: unlike the registry policy this one sits on every composition, including the finalizer removal on delete. With
+     Kyverno down a Fail policy would stop every composition from being created, updated or deleted; with Ignore the cost is that a composition
+     created in that window carries no stamp (or, if the creator typed one, theirs), and the page then says nothing or shows what is there.
+     Rendered only when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: composition-created-by
+  annotations:
+    policies.kyverno.io/title: Stamp who created a composition
+    policies.kyverno.io/description: >-
+      Sets the annotation krateo.io/created-by on a new composition to the authenticated user of the request, replacing any value the object
+      carried. On an UPDATE it puts back the value the stored object had, and removes one that was typed when the stored object had none.
+spec:
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [composition.krateo.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: ["*"]
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: request.operation == "CREATE"
+                ? {"krateo.io/created-by": request.userInfo.username}
+                : (has(oldObject.metadata.annotations) && "krateo.io/created-by" in oldObject.metadata.annotations
+                    ? {"krateo.io/created-by": oldObject.metadata.annotations["krateo.io/created-by"]}
+                    : {})
+            }
+          }
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          request.operation == "UPDATE"
+          && !(has(oldObject.metadata.annotations) && "krateo.io/created-by" in oldObject.metadata.annotations)
+          && has(object.metadata.annotations) && "krateo.io/created-by" in object.metadata.annotations
+            ? [JSONPatch{op: "remove", path: "/metadata/annotations/krateo.io~1created-by"}]
+            : []
+{{- end }}
