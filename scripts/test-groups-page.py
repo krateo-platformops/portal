@@ -661,7 +661,7 @@ def check_every_refusal_has_its_sentence(chart):
          (403, 'protected_group: x', [], 'app.groups.refusal.protected'), (403, 'from_installation_settings: x', [], 'app.groups.refusal.from-settings'),
          (403, 'wrong_origin: x', [], 'app.groups.refusal.wrong-origin'), (403, 'not_an_administrator: x', [], 'app.groups.refusal.not-admin'),
          (404, 'person_not_found: x', [], 'app.groups.refusal.person-not-found'), (404, 'not_found: x', [], 'app.groups.refusal.not-found'),
-         (422, 'invalid_name: x', [], 'app.groups.refusal.invalid-name'), (400, 'bad_request: x', [], 'app.groups.refusal.bad-request'),
+         (422, 'invalid_name: x', [], 'app.groups.refusal.invalid-name-or-depth'), (400, 'bad_request: x', [], 'app.groups.refusal.bad-request'),
          (401, 'not_signed_in: x', [], 'app.groups.refusal.not-signed-in'), (429, 'too_many_requests: x', [], 'app.groups.refusal.too-many'),
          (503, 'provider_unavailable: x', [], 'app.groups.refusal.unavailable'),
          (503, 'provider_unavailable: x', [{'reason': 'OutcomeUnknown'}], 'app.groups.refusal.outcome-unknown'),
@@ -902,7 +902,7 @@ def check_the_services_own_answers_read_as_a_person_would(chart):
 def check_every_refusal_the_service_sent_has_its_sentence(chart):
     f = []
     want = {4: 'not-signed-in', 5: 'not-signed-in', 6: 'not-signed-in', 10: 'not-admin', 11: 'wrong-origin', 12: 'wrong-origin', 13: 'wrong-origin',
-            29: 'already-exists', 30: 'invalid-name', 36: 'invalid-name', 37: 'protected', 38: 'protected', 39: 'from-settings', 40: 'bad-request',
+            29: 'already-exists', 30: 'invalid-name-or-depth', 36: 'invalid-name-or-depth', 37: 'protected', 38: 'protected', 39: 'from-settings', 40: 'bad-request',
             43: 'not-found', 48: 'protected', 49: 'from-settings', 50: 'not-found', 53: 'person-not-found', 54: 'protected', 59: 'from-settings',
             60: 'protected', 63: 'person-not-found', 67: 'not-found', 68: 'in-use', 69: 'in-use', 71: 'people-changed', 72: 'bad-request', 74: 'protected',
             75: 'from-settings', 82: 'from-settings', 84: 'person-not-found', 86: 'from-settings', 92: 'in-use', 94: 'outcome-unknown', 96: 'unavailable', 99: 'too-many'}

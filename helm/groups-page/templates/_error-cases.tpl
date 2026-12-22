@@ -57,7 +57,7 @@
   key: app.groups.refusal.not-found
   fallback: This group no longer exists. Go back to the list of groups.
 - status: "422"
-  key: app.groups.refusal.invalid-name
+  key: app.groups.refusal.invalid-name-or-depth
   fallback: "This group can’t be created like this. A name uses lowercase letters, digits and hyphens, starts and ends with a letter or a digit and has at most 63 characters, for example orders-team. Groups go at most 5 levels deep."
 - status: "400"
   key: app.groups.refusal.bad-request
