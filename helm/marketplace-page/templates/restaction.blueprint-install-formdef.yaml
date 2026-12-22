@@ -179,7 +179,7 @@ spec:
     # the synthetic top-level `name` stays required (set below).
     | ($spec0 | .properties = ((.properties // {}) | walk(if (type == "object" and has("required")) then del(.required) else . end))) as $spec
     | (.name // "") as $id
-    | ($id | split("~")[0]) as $bp
+    | (($id | split("~")[0]) // "") as $bp
     | .namespaces as $namespaces
     # The clusters this install may deploy on: those registered in the namespace the form installs into
     # by default, that can take a deployment. A cluster in another namespace is not offered (its

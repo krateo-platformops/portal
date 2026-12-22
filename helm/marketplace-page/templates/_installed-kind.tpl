@@ -17,7 +17,7 @@
 def installedKinds:
   withLive
   | ((.name // "") | tostring) as $id
-  | ($id | split("~")[0]) as $n
+  | (($id | split("~")[0]) // "") as $n
   | (if $n == "" then [] else (((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ]) end) as $vers
   | (if $n == "" then null else installedOf($n; $vers; (.compdefs // [])) end) as $inst
   | [ $inst | objects | { apiVersion: (.apiVersion // ""), resource: (.resource // "") }

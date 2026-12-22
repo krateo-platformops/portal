@@ -38,7 +38,7 @@ def helmVersion: (.metadata.labels // {}) as $l
 def requiredComponents:
   withLive
   | ((.name // "") | tostring) as $id
-  | ($id | split("~")[0]) as $n
+  | (($id | split("~")[0]) // "") as $n
   | (if $n == "" then [] else (((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ]) end) as $vers
   | ($vers | sort_by(.version // "" | withLiveVer) | reverse | .[0] // {}) as $latest
   | [ (($latest.annotations // {}) | to_entries[]

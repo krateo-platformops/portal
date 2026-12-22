@@ -695,7 +695,7 @@ def filters_checks():
     check('filters: no category at all -> no what-you-need row', fx(catalog={'entries': {'x': fxentry('x')}}, community='1')['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))
-    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-count', 'marketplace-active-search', 'marketplace-grid'])
+    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-count', 'marketplace-registries', 'marketplace-active-search', 'marketplace-grid'])
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
     check('filters: the toolbar, filters left and search right',
           [(i['resourceRefId'], i['size'], i.get('xs')) for i in row], [('marketplace-facets', 18, 24), ('marketplace-search-wrap', 6, 24)])
@@ -714,7 +714,8 @@ def filters_checks():
     check('filters: the category chips read categoryFacets', jq(expr_of(named(mpage, 'Listy', 'marketplace-category-chips'), 'dataSource'), out), out['categoryFacets'])
     check('filters: every widget over the catalog partitions by every filter',
           {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
-           if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog'},
+           # marketplace-registries is "From N registries": it counts the registries that were read, which no filter changes, so it is not a view of the filtered catalog.
+           if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog' and d['metadata']['name'] != 'marketplace-registries'},
           {n: ['category', 'community', 'q', 'sort'] for n in ('marketplace-grid', 'marketplace-category-chips',
                                                                          'marketplace-community-toggle', 'marketplace-count', 'marketplace-page-header', 'marketplace-ask-agentiko')})
 
