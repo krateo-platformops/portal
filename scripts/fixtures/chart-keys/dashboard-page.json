@@ -661,6 +661,9 @@
     "Button/dashboard-fc-ask-failed": {
       "label": "app.dashboard.first-composition.ask-failed"
     },
+    "Button/dashboard-fc-create-another": {
+      "label": "app.dashboard.first-composition.create-another"
+    },
     "Button/dashboard-fc-open": {
       "label": "app.dashboard.first-composition.open"
     },
@@ -775,7 +778,12 @@
       "stringSchema.properties.sections.title": "app.dashboard.customize-fields.sections-title"
     },
     "Listy/dashboard-blueprints": {
-      "header": "app.dashboard.first-visit.blueprints-header",
+      "footer": [
+        "app.dashboard.first-visit.blueprints-see-all"
+      ],
+      "header": [
+        "app.dashboard.first-visit.blueprints-header-count"
+      ],
       "itemTemplate.cardCta": "app.dashboard.first-visit.blueprint-create"
     },
     "Listy/dashboard-needs-cards": {

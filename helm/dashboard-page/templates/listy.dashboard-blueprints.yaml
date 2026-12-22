@@ -18,7 +18,8 @@ spec:
   widgetData:
     bordered: false
     header: Blueprints you can use
-    headerKey: app.dashboard.first-visit.blueprints-header
+    footer: See all blueprints →
+    footerNavigateTo: /blueprints
     grid:
       gutter: 16
       column: 3
@@ -41,6 +42,15 @@ spec:
         value: '{color}'
         default: cyan
   widgetDataTemplate:
+  {{/* THE COUNT, said once in the header and again where "See all" leads: the blueprints this caller may create from, the same list the cards are. */}}
+  - forPath: headerKey
+    expression: '${ "app.dashboard.first-visit.blueprints-header-count" }'
+  - forPath: headerParams
+    expression: '${ { count: ((.blueprints // []) | length) } }'
+  - forPath: footerKey
+    expression: '${ "app.dashboard.first-visit.blueprints-see-all" }'
+  - forPath: footerParams
+    expression: '${ { count: ((.blueprints // []) | length) } }'
   - forPath: grid
     expression: '${ ((.blueprints // []) | length) as $n | { gutter: 16, column: ([$n, 3] | min | if . < 1 then 1 else . end), xs: 1, sm: ([$n, 2] | min | if . < 1 then 1 else . end), md: ([$n, 2] | min | if . < 1 then 1 else . end), lg: ([$n, 3] | min | if . < 1 then 1 else . end) } }'
   - forPath: dataSource

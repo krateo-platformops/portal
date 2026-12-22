@@ -21,7 +21,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-open" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-ask-creating" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-ask-failed" } ] else [] end) }'
+    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-open" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-ask-creating" }, { resourceRefId: "dashboard-fc-create-another" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-ask-failed" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: dashboard-fc-open
@@ -39,6 +39,12 @@ spec:
     - id: dashboard-fc-ask-failed
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-ask-failed
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-fc-create-another
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-create-another
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

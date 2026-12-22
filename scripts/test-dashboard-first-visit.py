@@ -199,6 +199,10 @@ check('the blueprints, the help card and the scope line are each a full-width ro
 rows = resolved('Listy', 'dashboard-blueprints', {'blueprints': BP})['dataSource']
 check('a card per blueprint: its name, its description when the catalog has one, kind and version, and its own create page', [(r['name'], r['description'], r['meta'], r['createHref']) for r in rows],
       [('web-app', 'A web application.', 'WebApp · 1.4.0', '/blueprints/bp/web-app/new'), ('db', '', 'PostgresDatabase · 2.1.0', '/blueprints/bp/db/new')])
+bl = resolved('Listy', 'dashboard-blueprints', {'blueprints': BP})
+check('the header and the way to all of them say how many: Blueprints you can use · 2 / See all 2 blueprints →',
+      (bl['headerKey'], bl['headerParams'], bl['footerKey'], bl['footerParams'], bl['footerNavigateTo']),
+      ('app.dashboard.first-visit.blueprints-header-count', {'count': 2}, 'app.dashboard.first-visit.blueprints-see-all', {'count': 2}, '/blueprints'))
 check('Create opens the blueprint, never the Marketplace', any('marketplace' in r['createHref'] for r in rows), False)
 tmpl = named('Listy', 'dashboard-blueprints')['spec']['widgetData']['itemTemplate']
 check('the card links to the row\'s own page and carries a catalog key for its call to action', (tmpl['navigateTo'], tmpl['cardCtaKey']), ('{createHref}', 'app.dashboard.first-visit.blueprint-create'))
@@ -336,14 +340,15 @@ check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-addr
 acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
 check('actions: the composition\'s page, Agentiko\'s question while creating or stopped',
       (acts('creating'), acts('failed'), acts('ready'), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open'})),
-      (['open', 'ask-creating'], ['open', 'ask-failed'], ['open'], ['open']))
+      (['open', 'ask-creating', 'create-another'], ['open', 'ask-failed'], ['open'], ['open']))
 btn = lambda name: resolved('Button', name, {'first': {**FIRST, 'ro': {'address': {'url': 'https://a.example.com', 'label': 'Open orders'}}}})  # noqa: E731
+check('Create another composition → is a link to the blueprints the person can create from', (btn('dashboard-fc-create-another')['type'], btn('dashboard-fc-create-another')['label'], btn('dashboard-fc-create-another')['actions']['navigate'][0]['path']), ('link', 'Create another composition →', '/blueprints'))
 check('Open composition goes to its page', btn('dashboard-fc-open')['actions']['navigate'][0]['path'], '/compositions/alex/web')
 for n in ('dashboard-fc-ask-creating', 'dashboard-fc-ask-failed'):
     w = btn(n)
     path = w['actions']['navigate'][0]['path']
     check(f'{n}: a SECONDARY Agentiko button (locked where Agentiko is off) whose question names the composition', (w['intent'], w['type'], urlparse(path).path, 'web' in parse_qs(urlparse(path).query)['ask'][0] and 'alex' in parse_qs(urlparse(path).query)['ask'][0]), ('agentiko', 'default', '/dashboard', True))
-check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default',)], [])
+check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])
 
 # the Welcome tiles are gone: no widget points at the Marketplace from here
 check('no first-visit widget sends a newcomer to the Marketplace', [d['metadata']['name'] for d in DOCS if 'spec' in d and d['metadata']['name'].startswith(('dashboard-first-visit', 'dashboard-help', 'dashboard-blueprints', 'dashboard-scope')) and '/marketplace' in json.dumps(d['spec'])], [])
