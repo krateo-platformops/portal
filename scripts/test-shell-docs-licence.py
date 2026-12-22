@@ -3,8 +3,8 @@
 
   portal-docs-links     the three docs keys come from values, empty by default; every signed-in person may `get` that one
                         ConfigMap by name and nothing else (Role + RoleBinding to system:authenticated, namespaced).
-  agentiko-licence-access  a SelfSubjectAccessReview as the caller: verb patch on configmaps, naming the frontend's config
-                        ConfigMap in the release namespace; output { allowed, evaluated }, allowed only when the review said yes.
+  agentiko-licence-access  an `access` stage (the caller's own RBAC, snowplow 1.12.92): verb patch on configmaps, naming the frontend's
+                        config ConfigMap in the release namespace; output { allowed, evaluated }, allowed only when it said yes.
 JQ=<gojq> runs the filters on the engine snowplow uses.
 """
 if __name__ == '__main__':
@@ -66,18 +66,16 @@ check('docs links: bound to system:authenticated in the release namespace', (rb[
 
 ra = named(docs, 'RESTAction', 'agentiko-licence-access')['spec']
 step = ra['api'][0]
-attrs = json.loads(step['payload'])['spec']['resourceAttributes']
-check('licence: asks to patch the frontend config ConfigMap, in the release namespace', attrs, {'group': '', 'resource': 'configmaps', 'verb': 'patch', 'namespace': 'krateo-system', 'name': 'frontend-config-vars'})
-check('licence: the review is made as the caller (no endpointRef)', 'endpointRef' in step, False)
-yes = jq(step['filter'], {'mayActivate': {'status': {'allowed': True}}})
-no = jq(step['filter'], {'mayActivate': {'status': {'allowed': False}}})
-none = jq(step['filter'], {'mayActivate': {}})
-check('licence: step output', (yes, no, none), ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}))
+check('licence: a bare access stage (no verb, path, headers or payload; the RESTAction stays stored and pushed)', [k for k in ('verb', 'path', 'headers', 'payload', 'endpointRef') if k in step], [])
+check('licence: asks to patch the frontend config ConfigMap, in the release namespace', step['access'],
+      {'verb': 'patch', 'group': '', 'resource': 'configmaps', 'namespace': 'krateo-system', 'name': 'frontend-config-vars'})
+ans = lambda allowed: [{'verb': 'patch', 'group': '', 'resource': 'configmaps', 'namespace': 'krateo-system', 'name': 'frontend-config-vars', 'allowed': allowed}]
 final = lambda d: jq(ra['filter'], d)
-check('licence: output allowed only on a yes', (final({'mayActivate': yes}), final({'mayActivate': no}), final({})),
+check('licence: output allowed only on a yes', (final({'mayActivate': ans(True)}), final({'mayActivate': ans(False)}), final({})),
       ({'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}))
-check('licence: an unevaluated review is distinguishable from a refusal (the rail hides the button only on evaluated true, allowed false)', (final({'mayActivate': no}), final({})), ({'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}))
-check('licence: a renamed config map is followed', json.loads(named(render('licence.frontendConfigMap=fe-config-vars'), 'RESTAction', 'agentiko-licence-access')['spec']['api'][0]['payload'])['spec']['resourceAttributes']['name'], 'fe-config-vars')
+check('licence: no answer (the stage failed) is distinguishable from a refusal (the rail hides the button only on evaluated true, allowed false)',
+      (final({'mayActivate': ans(False)}), final({}), final({'mayActivate': []})), ({'allowed': False, 'evaluated': True}, {'allowed': False, 'evaluated': False}, {'allowed': False, 'evaluated': False}))
+check('licence: a renamed config map is followed', named(render('licence.frontendConfigMap=fe-config-vars'), 'RESTAction', 'agentiko-licence-access')['spec']['api'][0]['access']['name'], 'fe-config-vars')
 
 if failures:
     print('FAIL: ' + str(len(failures)) + ' failure(s)')
