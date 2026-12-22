@@ -82,6 +82,11 @@ class Compiler:
         return None if res.get('ok') else res.get('error', 'unknown error')
 
 
+def _short(err):
+    """snowplow's error quotes the whole program before the reason: keep the start of the program and the reason, which comes last."""
+    return err if len(err) <= 400 else err[:120] + ' ... ' + err[-260:]
+
+
 def controls(comp):
     problems = []
     if comp.compile('{b: 1, a: 2} | keys_unsorted') is None:
@@ -116,7 +121,7 @@ def main():
                 total += 1
                 err = comp.compile(program)
                 if err is not None:
-                    findings.append(f'{ident} {where}: {err[:300]}')
+                    findings.append(f'{ident} {where}: {_short(err)}')
     for f in findings:
         print('FAIL:', f)
     print(f'{"FAIL" if findings else "ok"}: {total} jq programs in {charts} charts compiled by snowplow ({comp.source}), {len(findings)} finding(s)')
