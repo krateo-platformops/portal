@@ -18,8 +18,8 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.show // "") == "no-signal" then "app.compositions.relations.filtered" else "app.compositions.relations.count" end }'
+      expression: '${ if (.show // "") == "no-signal" then "app.compositions.relations.filtered" elif (.unreadCount // 0) > 0 and (.total // 0) == 0 then "app.compositions.relations.count-all-unread" elif (.unreadCount // 0) > 0 then "app.compositions.relations.count-some-unread" else "app.compositions.relations.count" end }'
     - forPath: textParams
-      expression: '${ if (.show // "") == "no-signal" then { count: (.noSignal.count // 0) } else ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | (.total // 0) as $t | { total: $t, evaluated: ($t - $nosig), healthy: (.healthyCount // 0), nosignal: $nosig, failed: ((.failedCount // 0) + (.terminalCount // 0) + (.notFoundCount // 0)) } end }'
+      expression: '${ if (.show // "") == "no-signal" then { count: (.noSignal.count // 0) } else ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) as $nosig | (.total // 0) as $t | { total: $t, evaluated: ($t - $nosig), healthy: (.healthyCount // 0), nosignal: $nosig, failed: ((.failedCount // 0) + (.terminalCount // 0) + (.notFoundCount // 0)), unread: (.unreadCount // 0), all: (($t) + (.unreadCount // 0)) } end }'
   resourcesRefs:
     items: []
