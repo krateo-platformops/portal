@@ -226,6 +226,20 @@ for chart, ra in LIFT_FROM.items():
         program = defs + ' fx_href("/x"; fx_set([["projects", ""]]; "view"; "table"))'
         check(f'{chart}: fx_set appends a key the page did not list', jq(program), '/x?view=table')
 
+        # A value with a comma or a backslash (the web UI writes "\\," and "\\\\" inside a value, see ui/src/utils/queryList.ts) stays ONE value.
+        program = defs + ' ({kind: "a\\\\,b,c"} | fx_sel("kind"))'
+        check(f'{chart}: a value with a comma is one value', jq(program), ['a,b', 'c'])
+        program = defs + ' (["a,b", "c\\\\", "", "d"] | csvJoin | [., csvSplit])'
+        check(f'{chart}: csvJoin escapes comma and backslash, csvSplit gives the list back', jq(program), ['a\\,b,c\\\\,d', ['a,b', 'c\\', 'd']])
+        program = defs + ' fx_without([["kind", "a\\\\,b,c,d"]]; "kind"; "c") | .[0][1]'
+        check(f'{chart}: removing one value keeps another that holds a comma', jq(program), 'a\\,b,d')
+        program = defs + ' ("a\\\\" | csvSplit)'
+        check(f'{chart}: a lone backslash at the end is a backslash', jq(program), ['a\\'])
+        program = defs + ' ("alpha,beta,,gamma" | csvSplit)'
+        check(f'{chart}: a list written before the escape existed splits as it did', jq(program), ['alpha', 'beta', 'gamma'])
+        program = defs + ' ([ ("a,b" | split(",")) ] | .[0])'
+        check(f'{chart}: CONTROL, the old split at commas breaks the value in two (the check above is sensitive)', jq(program), ['a', 'b'])
+
     run(f'{chart}: semantics', semantics)
 
 for line in failures:

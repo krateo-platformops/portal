@@ -55,8 +55,15 @@ extras into `[[key, value], …]` in the order the page lists them, and every hr
 def fx_list:
   (if type == "array" then . elif . == null then [] else [.] end)
   | map(tostring) | map(select(. != ""));
+# A list of values in one query parameter: a bare comma separates values; inside a value a backslash before a comma is that comma, and two
+# backslashes are one (the web UI writes it so). A value with neither character is the same string as before, so a list without them splits
+# exactly as it always did.
+def csvSplit:
+  [ (. // "") | tostring | scan("(?:[^,\\\\]|\\\\[\\s\\S]?)+") | gsub("\\\\(?<c>[\\s\\S])"; .c) ];
+def csvJoin:
+  map(select(. != "")) | map(gsub("(?<c>[\\\\,])"; "\\" + .c)) | join(",");
 def fx_sel($k):
-  ((.[$k] // "") | tostring | split(",") | map(select(. != "")) | unique);
+  ((.[$k] // "") | csvSplit | unique);
 def fx_filters($keys):
   . as $in | reduce $keys[] as $k ({}; . + {($k): ($in | fx_sel($k))});
 def fx_pass($filters; $except):
@@ -86,7 +93,7 @@ def fx_set($params; $k; $v):
   if any($params[]; .[0] == $k) then [ $params[] | if .[0] == $k then [$k, $v] else . end ]
   else $params + [[$k, $v]] end;
 def fx_without($params; $k; $v):
-  fx_set($params; $k; ([ $params[] | select(.[0] == $k) | .[1] | split(",")[] | select(. != "" and . != $v) ] | join(",")));
+  fx_set($params; $k; ([ $params[] | select(.[0] == $k) | .[1] | csvSplit[] | select(. != $v) ] | csvJoin));
 def fx_href($path; $params):
   ([ $params[] | select(.[1] != "") | .[0] + "=" + (.[1] | @uri) ] | join("&")) as $q
   | if $q == "" then $path else $path + "?" + $q end;
