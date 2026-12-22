@@ -294,6 +294,7 @@ metadata:
   annotations:
     "krateo.io/nav-order": "912"
     "krateo.io/nav-path": "/marketplace/{name}"
+    "krateo.io/scope-ignored": "true"
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
