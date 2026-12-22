@@ -14,8 +14,14 @@ metadata:
 spec:
   api:
     - name: incidents
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ .Release.Namespace }}/incidents
+      {{/* The incidents the caller may read, in whatever namespace the composition runs: the cluster-wide list under a userAccessFilter. */}}
+      path: /apis/observability.krateo.io/v1alpha1/incidents
       verb: GET
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
+        namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: incidentsError
   {{/* Literal `|` block: a jq `#` comment in a folded block would swallow the code after it. */}}

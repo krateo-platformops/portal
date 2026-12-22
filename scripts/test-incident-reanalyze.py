@@ -84,11 +84,15 @@ def incident(name, state='Open', flagged=False, last_checks=None, spec_reanalysi
             'spec': spec, 'status': status}
 
 
+# A caller who may change the incident: the three access reviews the page draws its buttons from.
+OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}, 'accessCreateAlert': {'allowed': True}}
+
+
 def resolve(chart, inc, label):
     ex = {'name': inc['metadata']['name'], 'namespace': NS}
     out = tpr.resolved(chart, 'incident-detail', {'incident': inc, 'incidents': {'items': [inc]},
                                                    'incidentApplies': 'ERROR:the server could not find the requested resource',
-                                                   'alert': 'ERROR:alerts "sre-probe-failing" not found'}, ex)
+                                                   'alert': 'ERROR:alerts "sre-probe-failing" not found'} | OWNER, ex)
     w = {n: tbi.resolved_widget(chart, k, n, out, ex, f'{label}: {k} {n}')['spec'].get('widgetData', {})
          for k, n in WIDGETS}
     return out, w
@@ -134,15 +138,26 @@ def check_no_analysis_agent(chart):
 
     out, w = resolve(chart, no_agent('na-1'), 'no agent')
     expect(f, 'no Re-run', (out['canReanalyze'], 'incident-detail-reanalyze' in actions(w)), (False, False))
-    expect(f, 'its own notice, in alert-provider\'s words; no failure and no empty-report sentence',
-           (out['sections']['noAnalysis'], out['noAnalysisText'], out['sections']['error'], out['sections']['prose']), (True, msg, False, False))
-    expect(f, 'the notice is information, titled as such', (w['incident-no-analysis']['type'], w['incident-no-analysis']['title']),
-           ('info', 'No analysis on this platform'))
+    expect(f, 'its own notice, a catalog sentence per known reason; no failure and no empty-report sentence',
+           (out['sections']['noAnalysis'], out['noAnalysisText'], out['sections']['error'], out['sections']['prose']), (True, 'No analysis agent is installed on this platform, so a person looks into this incident.', False, False))
+    expect(f, 'the notice is information, titled as such (the English title in the page data, the catalog key on the widget)',
+           (w['incident-no-analysis']['type'], out['noAnalysisTitle'], w['incident-no-analysis']['titleKey']),
+           ('info', 'No analysis on this platform', 'app.incidents.no-analysis.title-agent'))
     expect(f, 'completedAt is not an analysis: no "Analyzed"', [i['label'] for i in out['metaItems']], [])
     out, _ = resolve(chart, no_agent('na-2', error='old failure'), 'no agent, error')
     expect(f, 'the condition wins over a leftover status.error', (out['sections']['noAnalysis'], out['sections']['error']), (True, False))
-    out, _ = resolve(chart, no_agent('na-3', status='False'), 'agent arrived')
-    expect(f, 'False: an agent is there, Re-run is offered', (out['sections']['noAnalysis'], out['canReanalyze']), (False, True))
+    out, w3 = resolve(chart, no_agent('na-3', status='False'), 'agent arrived')
+    expect(f, 'False/AnalysisAgentAvailable: an agent is there now: Re-run is offered, beside an info notice that says so',
+           (out['canReanalyze'], out['sections']['noAnalysis'], w3['incident-no-analysis']['type'], out['noAnalysisTitle']), (True, True, 'info', 'Analysis can be requested'))
+    nc = no_agent('na-5')
+    for c in nc['status']['conditions']:
+        if c['type'] == 'AnalysisUnavailable':
+            c.update(reason='AnalysisNotConfined', message='The analysis could not be confined to your namespace, so none was run.')
+    out, wn = resolve(chart, nc, 'not confined')
+    expect(f, 'AnalysisNotConfined (every tenant incident today): info, the condition\'s own words, no Re-run, no failure, no empty-report sentence',
+           (wn['incident-no-analysis']['type'], out['noAnalysisTitle'], out['noAnalysisText'], out['canReanalyze'], out['sections']['error'], out['sections']['prose']),
+           ('info', 'No analysis for this incident', 'The analysis could not be confined to your namespace, so none was run.', False, False, False))
+    expect(f, 'and its title names a catalog message (the widget maps the kind to a literal key)', (out['noAnalysisTitleKind'], wn['incident-no-analysis'].get('titleKey')), ('not-confined', 'app.incidents.no-analysis.title-not-confined'))
     out, _ = resolve(chart, no_agent('na-4', state='Closed'), 'closed')
     expect(f, 'a closed incident keeps what it had: not read there', out['sections']['noAnalysis'], False)
     return f
@@ -169,7 +184,7 @@ def check_analysed_by_a_person(chart):
     out, w = resolve(chart, person('hp-1'), 'by a person')
     expect(f, 'no failure banner and no empty-report sentence', (out['sections']['error'], out['sections']['prose']), (False, False))
     expect(f, 'a notice, information, in the page\'s words',
-           (out['sections']['noAnalysis'], w['incident-no-analysis']['type'], w['incident-no-analysis']['title'], w['incident-no-analysis']['description']),
+           (out['sections']['noAnalysis'], w['incident-no-analysis']['type'], out['noAnalysisTitle'], out['noAnalysisText']),
            (True, 'info', 'Analyzed by a person',
             'This alert is analyzed by a person: no model reads what it matched, so no analysis or fix is proposed here.'))
     expect(f, 'no Re-run: alert-provider drops the request', (out['canReanalyze'], 'incident-detail-reanalyze' in actions(w)), (False, False))

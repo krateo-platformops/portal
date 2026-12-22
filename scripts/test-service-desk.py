@@ -363,7 +363,7 @@ def check_chips(chart):
 def check_dashboard(chart):
     """The /incidents layout: the range, the five figures, the cards or the table, the charts."""
     f = []
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = tbi.one_clock('SERVICE_DESK_NOW')
     ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
     items = [
         zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1), priority='urgent'),
@@ -472,7 +472,7 @@ def check_dashboard(chart):
 def check_full_list_shows_all(chart):
     """Full list is every request unless a state was picked; Summary keeps Active as its default."""
     f = []
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = tbi.one_clock('SERVICE_DESK_NOW')
     ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
     items = [zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1)),
              zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', created=ago(24 * 9), updated=ago(5)),
@@ -505,7 +505,7 @@ def check_full_list_shows_all(chart):
 
 def check_solved_in_range(chart):
     f = []
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = tbi.one_clock('SERVICE_DESK_NOW')
     ago = lambda h: (now - datetime.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%SZ')
     items = [
         zr('zr-s-new', conditions=FILED, zid=1, zstatus='solved', updated=ago(5)),
@@ -701,13 +701,13 @@ def check_raise_context(chart):
     return f
 
 
-def frontend_body(form, values):
+def frontend_body(form, values, served_kind='ZendeskRequest'):
     """The frontend's buildPayload: action payload < served ref payload < overrides, then {} pruned.
     The served create-ref payload carries an EMPTY metadata.name and namespace (snowplow Reference,
     no omitempty) — which is why name and namespace must be overrides."""
     action = form['actions']['rest'][0]
     body = copy.deepcopy(action.get('payload') or {})
-    served = {'apiVersion': ZAPI, 'kind': 'ZendeskRequest', 'metadata': {'name': '', 'namespace': ''}}
+    served = {'apiVersion': ZAPI if served_kind == 'ZendeskRequest' else GROUP + '/v1alpha1', 'kind': served_kind, 'metadata': {'name': '', 'namespace': ''}}
 
     def merge(a, b):
         for k, v in b.items():
@@ -816,10 +816,13 @@ def check_form_submit(chart):
     action = form['actions']['rest'][0]
     expect(f, 'on success, the new request\'s page',
            tbi.jq(expr(action['onSuccessNavigateTo']), {'json': body, 'response': {}}), f'/service-desk/acme-retail/{name}')
-    msg403 = tbi.jq(expr(action['errorMessage']), {'json': body, 'response': status(403, 'Forbidden', 'zendeskrequests is forbidden')})
-    expect(f, '403', msg403, 'You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form.')
-    msg409 = tbi.jq(expr(action['errorMessage']), {'json': body, 'response': status(409, 'AlreadyExists', 'exists')})
-    expect(f, '409 is told apart', 'already exists' in msg409, True)
+    _cn = action['confirmation']
+    expect(f, 'raise: a worded write confirmation, its OK label the form\'s own submit key', (_cn['title'], _cn['titleKey'], _cn['message'], _cn['messageKey'], _cn['okLabel'], _cn['okLabelKey'], form['buttonConfig']['primary']['labelKey'] == _cn['okLabelKey'] and form['buttonConfig']['primary']['label'] == _cn['okLabel']),
+           ('Raise this request in Zendesk?', 'app.service-desk.new.confirm-title', 'It can’t be edited or withdrawn from here.', 'app.service-desk.new.confirm-message', 'Raise a request', 'app.service-desk.header.raise', True))
+    _nc = {c['status']: c for c in action['errorMessageCases']}
+    expect(f, 'raise: 403 and 409 are keyed cases, the generic message is keyed too, none is a jq literal',
+           (_nc['403']['key'], _nc['403']['fallback'], _nc['409']['key'], 'already exists' in _nc['409']['fallback'], action['errorMessageKey'], action['errorMessage'].startswith('${')),
+           ('app.service-desk.new.error-forbidden', 'You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form.', 'app.service-desk.new.error-exists', True, 'app.service-desk.new.error-failed', False))
     # Several: the organisation the person chose decides namespace and configurationRef.
     out, ex = raise_ctx(chart, configs(('tern-logistics', 'zendesk-tern'), ('acme-retail', 'zendesk-acme')))
     form = widget(chart, 'Form', 'request-new', out, ex, 'form (several)')
@@ -860,9 +863,9 @@ def check_request_page(chart):
         ('Priority', 'High'), ('Kind', 'Bug'), ('Zendesk #', '#48213'),
         ('Created', '2026-11-13T09:32:00Z'), ('Updated', '2026-11-13T11:20:00Z'), ('Organisation', 'acme-retail'),
         ('Raised by', 'claude-user1@krateo.io'), ('Portal reference', 'zr-a')])
-    expect(f, 'the header\'s actions: Ask Agentiko and Copy reference', ids(head['items']), ['request-ask-agentiko', 'request-copy-reference', 'request-add-note'])
+    expect(f, 'the header\'s actions: Ask Agentiko and Copy reference', ids(head['items']), ['request-ask-agentiko', 'request-copy-reference'])
     replies = chart.get('Paragraph', 'request-replies-text')['spec']['widgetData']['text']
-    expect(f, 'replies are a later version, said once', replies, 'Replies cannot be read or sent from here yet. Agents answer in Zendesk.')
+    expect(f, 'the replies sentence names an installation without the kind', replies, 'Replies aren’t available on this installation. Agents answer in Zendesk.')
     txt = widget(chart, 'Paragraph', 'request-asked-text', d, ex, 'asked text')
     expect(f, 'the request text verbatim', txt['text'], obj['spec']['description'])
     expect(f, 'status.url and status.html_url are never read', ('api/v2/requests' in json.dumps(d), 'hc/requests' in json.dumps(d)), (False, False))
@@ -884,72 +887,201 @@ def check_request_page(chart):
     expect(f, 'filing: the status is the pill\'s alone, and a fact with no value is left out, not drawn as a dash',
            ('Status' in facts, [k for k, v in facts.items() if v in ('', '—')], 'Zendesk #' in facts, 'Updated' in facts), (False, [], False, False))
     expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
-    # Pending: Zendesk's word, who it waits for, and that replies cannot be sent from here.
-    d, ex, _ = detail(chart, zr('zr-p', conditions=FILED, zid=4821, zstatus='pending', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z',
-                                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')), name='zr-p')
-    al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending)')
-    expect(f, 'pending: who it waits for, replies cannot be sent', (d['alert']['title'], 'support account' in d['alert']['description'], 'cannot be read or sent' in d['alert']['description'], al['titleKey']),
+    # Pending: Zendesk's word, who it waits for, and whether replies can be sent from here.
+    P = dict(conditions=FILED, zid=4821, zstatus='pending')
+    d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'), **P), name='zr-p')
+    PX = {'name': 'zr-p', 'namespace': 'acme-retail'}
+    NS = status(404, 'NotFound', 'the server could not find the requested resource')
+    def conv(rid=4821, name='anything', comments=None, truncated=False, count=None):
+        o = {'metadata': {'name': name, 'creationTimestamp': '2026-11-14T10:00:00Z'}, 'spec': {'request_id': rid, 'configurationRef': {'name': 'zendesk-acme', 'namespace': 'acme-retail'}}}
+        if comments is not None:
+            o['status'] = {'comments': comments, 'comment_count': len(comments) if count is None else count, 'truncated': truncated}
+        return o
+    def listing(*items):
+        return {'kind': 'List', 'items': list(items)}
+    def rd(**kw):
+        resp = {'request': zr('zr-p', **P), 'conversations': listing(), 'histories': listing(), 'replyKind': listing(), 'mayOpen': True, 'mayReply': True}
+        resp.update(kw)
+        return resolve(chart, 'zendesk-request', resp, PX)[0]
+    # Replies, by state.
+    d, ex = resolve(chart, 'zendesk-request', {'request': zr('zr-p', **P), 'conversations': Err(NS), 'histories': Err(NS), 'replyKind': Err(NS)}, PX)[0], PX
+    al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (pending, unserved)')
+    expect(f, 'pending: who it waits for, replies cannot be sent where the kinds are not served', (d['alert']['title'], 'support account' in d['alert']['description'], 'cannot be read or sent' in d['alert']['description'], al['titleKey']),
            ('Zendesk is waiting for a reply', True, True, 'app.service-desk.request-pending.title'))
     expect(f, 'pending: the replies sentence is keyed and says unserved', (al['descriptionKey'], al['descriptionParams']), ('app.service-desk.request-pending.body-replies', {'replies': 'unserved'}))
-    served = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'),
-                                                'comments': Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found'))},
-                     {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
-    expect(f, 'pending where the replies kind is served: no claim that replies cannot be read', ('cannot be read or sent' in served['alert']['description'], served['alert']['params']), (False, {'replies': 'served'}))
+    pending = widget(chart, 'Alert', 'request-detail-alert', *[rd()] + [PX, 'alert (sendable)'])
+    expect(f, 'pending where a reply can be written: the sendable sentence, under its own key', (pending['descriptionKey'], pending['descriptionParams']), ('app.service-desk.request-pending.body-replies-send', {'replies': 'sendable'}))
+    out = rd(conversations=Err(NS))
+    expect(f, 'replies: conversation kind not served is its own state, not an error and not an empty thread', (out['replies']['state'], out['replies']['items'], out['canReply']), ('unserved', [], False))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (unserved)')
+    expect(f, 'replies: unserved says it in one sentence and offers nothing', [i['resourceRefId'] for i in card['items']], ['request-replies-text'])
+    expect(f, 'replies: unserved sentence is keyed', widget(chart, 'Paragraph', 'request-replies-text', out, PX, 'replies text (unserved)')['textKey'], 'app.service-desk.replies-unavailable.text')
+    out = rd(conversations=Err(status(404, 'NotFound', 'no matches for kind "ZendeskRequestConversation" in version "zendesk.ogen.krateo.io/v1alpha1"')))
+    expect(f, 'replies: the other 404 wording for an unserved kind', out['replies']['state'], 'unserved')
+    # A LIST of an installed kind answers 200, so a 404 on a list is proof the kind is not served, whatever its message says. The shape is snowplow's:
+    # the apiserver's Status (kind, apiVersion, status, code, reason, message; no details), as an object for one iterator element. An unknown GROUP answers
+    # "404 page not found", and a CRD removed from a served group answers "the server could not find the requested resource".
+    NOWORDS = status(404, 'NotFound', '404 page not found')
+    out = rd(conversations=Err(NOWORDS))
+    expect(f, 'replies: the conversation kind missing, a 404 whose message names no resource: unserved, not "could not be read"', (out['replies']['state'], out['canReply']), ('unserved', False))
+    out = rd(replyKind=Err(NOWORDS))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (reply kind missing, no wording)')
+    expect(f, 'replies: the reply kind missing, a 404 whose message names no resource: no Reply, and the page says replying happens in Zendesk',
+           (out['replyKindServed'], out['canReply'], out['replyForm'], [i['resourceRefId'] for i in card['items']],
+            widget(chart, 'Paragraph', 'request-replies-zendesk-only', out, PX, 'zendesk-only line (no wording)')['text']),
+           (False, False, None, ['request-replies-text', 'request-replies-start', 'request-replies-zendesk-only'], 'Replying happens in Zendesk on this installation.'))
+    out = rd(conversations=Err(DENIED))
+    expect(f, 'replies: a 403 on the conversation list is denied, never unserved', out['replies']['state'], 'denied')
+    out = rd(conversations=Err(status(503, 'ServiceUnavailable', 'the apiserver is not ready')))
+    expect(f, 'replies: a 503 on the conversation list is a failed read', out['replies']['state'], 'failed')
+    out = rd(conversations=Err(NOWORDS), replyKind=Err(DENIED))
+    expect(f, 'replies: the reply kind answering 403 is still served as far as the page can tell (the check is the caller\'s own RBAC)', out['replyKindServed'], True)
+    def raw(**kw):
+        """The filter over a dict built by hand: the errorKey as snowplow stores it, an object for one iterator element or a list for several."""
+        data = dict({'request': zr('zr-p', **P), 'histories': listing(), 'replyKind': listing(), 'mayOpen': True, 'mayReply': True}, **PX)
+        data.update(kw)
+        return tbi.jq(chart.get('RESTAction', 'zendesk-request')['spec']['filter'], data)
+    expect(f, 'replies: a 404 mixed with a 5xx is not proof of anything: a failed read', raw(conversationsError=[NOWORDS, BROKEN])['replies']['state'], 'failed')
+    expect(f, 'replies: a single 404 stored as the object itself is read the same as a list of one', raw(conversationsError=NOWORDS)['replies']['state'], 'unserved')
+    expect(f, 'replies: every entry a 404 (several iterator elements): unserved', raw(conversationsError=[NOWORDS, NOT_SERVED])['replies']['state'], 'unserved')
+    out = rd()
+    expect(f, 'replies: both kinds installed and no replies yet: the thread starts, Reply is offered', (out['replies']['state'], out['replyKindServed'], out['canReply']), ('start', True, True))
+    # The control: the old test (the wording alone) must fail the two cases above.
+    ra = chart.get('RESTAction', 'zendesk-request')
+    kept = ra['spec']['filter']
+    assert 'notServed($e) or ' in kept, 'the code test is not in the rendered filter'
+    ra['spec']['filter'] = kept.replace('notServed($e) or ', '')
+    try:
+        old_conv = rd(conversations=Err(NOWORDS))['replies']['state']
+        old_reply = rd(replyKind=Err(NOWORDS))['replyKindServed']
+        expect(f, 'control: with the wording alone, a missing conversation kind reads as a failed read (the defect)', old_conv, 'failed')
+        expect(f, 'control: with the wording alone, a missing reply kind still counts as served (the defect)', old_reply, True)
+    finally:
+        ra['spec']['filter'] = kept
+    out = rd(histories=Err(NS))
+    expect(f, 'replies: the history kind not served leaves the thread as it is (the timeline just has no Resolved step)', (out['replies']['state'], [t['titleKey'] for t in out['timeline']]),
+           ('start', ['app.service-desk.request-timeline.saved', 'app.service-desk.request-timeline.filed']))
+    out = rd(replyKind=Err(NS))
+    expect(f, 'replies: the reply kind not served: the thread starts, there is no reply form', (out['replies']['state'], out['canReply'], out['replyForm']), ('start', False, None))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (start, no reply kind)')
+    expect(f, 'combination 2 (conversation served, reply kind not): the thread, the muted Zendesk-only line, no Reply', (out['replyKindServed'], [i['resourceRefId'] for i in card['items']]), (False, ['request-replies-text', 'request-replies-start', 'request-replies-zendesk-only']))
+    expect(f, 'combination 2: the line is keyed and secondary', [(w['textKey'], w['type'], w['text']) for w in [widget(chart, 'Paragraph', 'request-replies-zendesk-only', out, PX, 'zendesk-only line')]], [('app.service-desk.replies-zendesk-only.text', 'secondary', 'Replying happens in Zendesk on this installation.')])
+    out = rd(replyKind=Err(NS), conversations=listing(conv(4821, 'x', [{'author_id': 1, 'author_role': 'other', 'body': 'Example agent reply.', 'created_at': '2026-11-14T10:00:00Z'}])))
+    expect(f, 'combination 2 with a filled thread: the list, the Zendesk-only line, no Reply', (out['replies']['state'], [i['resourceRefId'] for i in widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (ready, no reply kind)')['items']]), ('ready', ['request-replies-list', 'request-replies-zendesk-only']))
+    out = rd(conversations=listing(conv(4821, 'x', [{'author_id': 1, 'author_role': 'other', 'body': 'Example agent reply.', 'created_at': '2026-11-14T10:00:00Z'}])))
+    expect(f, 'combination 1 (both served): the thread and Reply, no Zendesk-only line', [i['resourceRefId'] for i in widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (ready)')['items']], ['request-replies-list', 'request-reply-open'])
+    out = rd(conversations=Err(NS), replyKind=Err(NS))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (both absent)')
+    expect(f, 'combination 4 (neither kind served): the unavailable sentence alone', (out['replies']['state'], out['canReply'], [i['resourceRefId'] for i in card['items']]), ('unserved', False, ['request-replies-text']))
+    out = rd(conversations=Err(NS))
+    expect(f, 'combination 3 (conversation absent, reply kind served): no Reply is offered, the unavailable sentence stands alone (a blind reply could not promise to show in the thread)', (out['replyKindServed'], out['canReply'], out['replyForm'], [i['resourceRefId'] for i in widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (combination 3)')['items']]), (True, False, None, ['request-replies-text']))
+    out = rd()
+    expect(f, 'replies: not opened yet, Show replies creates the conversation as the person', (out['replies']['state'], out['replyCreate']['name'], out['replyCreate']['requestId']), ('start', 'zr-p', 4821))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (start)')
+    expect(f, 'replies: start offers the button under the sentence, then Reply', [i['resourceRefId'] for i in card['items']], ['request-replies-text', 'request-replies-start', 'request-reply-open'])
+    btn = widget(chart, 'Button', 'request-replies-start', out, PX, 'replies start')
+    body = btn['actions']['rest'][0]['payload']
+    expect(f, 'replies: the POST body names the conversation kind, the configuration and the Zendesk number', (body['apiVersion'], body['kind'], body['spec']['request_id'], body['spec']['configurationRef']['name']),
+           ('zendesk.ogen.krateo.io/v1alpha1', 'ZendeskRequestConversation', 4821, 'zendesk-acme'))
+    # The access stages: as the caller, no verb, path, payload, headers or endpointRef, so the RESTAction stays stored and pushed; NO name (snowplow drops it for create).
+    api = {s['name']: s for s in chart.get('RESTAction', 'zendesk-request')['spec']['api']}
+    for stage, res, err in [('mayOpen', 'zendeskrequestconversations', 'mayOpenError'), ('mayReply', 'zendeskrequestreplies', 'mayReplyError')]:
+        probe = api[stage]
+        expect(f, f'{stage} is an access stage asking create on {res} in the request\'s namespace', (stage, [k for k in ('verb', 'path', 'payload', 'headers', 'endpointRef', 'userAccessFilter') if k in probe], probe['access'], probe.get('continueOnError'), probe.get('errorKey')),
+               (stage, [], {'verb': 'create', 'group': 'zendesk.ogen.krateo.io', 'resource': res, 'namespace': '${ .namespace }'}, True, err))
+    expect(f, 'every stage of zendesk-request is a GET or an access stage', [n for n, s in api.items() if 'access' not in s and s.get('verb') != 'GET'], [])
+    expect(f, 'the list reads are namespaced (no cluster-wide list) and name no object', [s['path'] for n, s in api.items() if n in ('conversations', 'histories', 'replyKind')],
+           [f'${{ "/apis/zendesk.ogen.krateo.io/v1alpha1/namespaces/" + .namespace + "/{r}" }}' for r in ('zendeskrequestconversations', 'zendeskrequesthistories', 'zendeskrequestreplies')])
+    for label, may, want in [('explicit no', False, 'noreply'), ('yes', True, 'start'), ('the check failed (an error entry, no result)', Err({'message': 'evaluation failed', 'code': 500}), 'start'), ('no answer', None, 'start')]:
+        resp = {'request': zr('zr-p', **P), 'conversations': listing(), 'histories': listing(), 'replyKind': listing()}
+        if may is not None:
+            resp['mayOpen'] = may
+        o = resolve(chart, 'zendesk-request', resp, PX)[0]
+        expect(f, f'replies: not opened yet, the caller may open them: {label}', (o['replies']['state'], o['replyCreate'] is not None), (want, want == 'start'))
+    card = widget(chart, 'Card', 'request-replies-card', rd(mayOpen=False, mayReply=False), PX, 'replies (noreply)')
+    expect(f, 'replies: a caller who may neither open nor reply gets the sentence and no button', [i['resourceRefId'] for i in card['items']], ['request-replies-text'])
+    o, dl = resolve(chart, 'zendesk-request', {'request': zr('zr-p', **P), 'conversations': listing(), 'mayOpen': True}, {'name': '', 'namespace': ''})
+    expect(f, 'replies: no request named is no read and no check (an empty iterator)', (dl, o['replies']['state'], o['replyCreate'], o['canReply']), ([], 'none', None, False))
+    expect(f, 'replies: refused', rd(conversations=Err(status(403, 'Forbidden', 'zendeskrequestconversations is forbidden')))['replies']['state'], 'denied')
+    expect(f, 'replies: another failure is said as a failure, not as unavailable', rd(conversations=Err(BROKEN))['replies']['state'], 'failed')
+    # Not filed: no Zendesk number, so nothing to read or reply to.
+    o = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=[]), 'conversations': listing(conv(4821)), 'replyKind': listing(), 'mayOpen': True, 'mayReply': True}, PX)[0]
+    expect(f, 'replies: not filed yet', (o['replies']['state'], o['canReply']), ('unfiled', False))
+    # Ready: the conversation is the one whose spec.request_id is the request's status.id, whatever its name; others are left alone.
+    cs = [{'id': 1, 'author_id': 111, 'author_role': 'requester', 'body': 'Please look.', 'created_at': '2026-11-14T09:03:00Z'},
+          {'id': 2, 'author_id': 222, 'author_role': 'other', 'body': 'We rotated the pull secret.', 'created_at': '2026-11-14T10:00:00Z'},
+          {'id': 3, 'author_id': 333, 'author_role': 'unknown', 'body': 'A third voice.', 'created_at': '2026-11-14T10:30:00Z'}]
+    others = [conv(9999, 'zr-p', [{'id': 7, 'author_id': 1, 'author_role': 'other', 'body': 'WRONG THREAD', 'created_at': '2026-11-14T10:00:00Z'}]),
+              conv('4821x', 'zr-p-x', [{'id': 8, 'author_id': 1, 'author_role': 'other', 'body': 'WRONG TOO', 'created_at': '2026-11-14T10:00:00Z'}])]
+    out = rd(conversations=listing(*others, conv(4821, 'a-name-nobody-would-guess', cs)))
+    expect(f, 'replies: ready, matched by spec.request_id, oldest first, each by its Zendesk role and author id, never as the signed-in person',
+           ([(i['whoKey'], i['authorId'], i['body']) for i in out['replies']['items']], out['replies']['truncated'], out['replies']['count']),
+           ([('app.service-desk.replies-role-requester.label', '111', 'Please look.'), ('app.service-desk.replies-role-other.label', '222', 'We rotated the pull secret.'),
+             ('app.service-desk.replies-role-unknown.label', '333', 'A third voice.')], False, 3))
+    expect(f, 'replies: no "You" anywhere in the thread', 'You' in json.dumps(out['replies']), False)
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (ready)')
+    expect(f, 'replies: ready shows the thread, then Reply', [i['resourceRefId'] for i in card['items']], ['request-replies-list', 'request-reply-open'])
     rl = chart.get('Listy', 'request-replies-list')['spec']['widgetData']['itemTemplate']
-    expect(f, 'replies: the author is named by key', rl.get('primaryTextKeyField'), 'whoKey')
+    expect(f, 'replies: the author is named by key, with the Zendesk id beside', (rl.get('primaryTextKeyField'), rl.get('secondaryText')), ('whoKey', 'Zendesk #{authorId} · {ago:{created}}'))
+    # Truncated: said.
+    out = rd(conversations=listing(conv(4821, 'x', cs, truncated=True)))
+    card = widget(chart, 'Card', 'request-replies-card', out, PX, 'replies (truncated)')
+    expect(f, 'replies: a truncated thread says so', (out['replies']['truncated'], [i['resourceRefId'] for i in card['items']]), (True, ['request-replies-list', 'request-replies-more', 'request-reply-open']))
+    out = rd(conversations=listing(conv(4821, 'x', [])))
+    expect(f, 'replies: an empty thread is "no replies", not an error', (out['replies']['state'], out['replies']['items']), ('ready', []))
+    out = rd(conversations=listing(conv(4821, 'x')))
+    expect(f, 'replies: created and not filled yet', out['replies']['state'], 'loading')
+    # History: the Resolved step.
+    hist = {'metadata': {'name': 'h', 'creationTimestamp': '2026-11-14T10:00:00Z'}, 'spec': {'request_id': 4821},
+            'status': {'status': 'solved', 'solved': True, 'created_at': '2026-11-14T09:03:00Z', 'updated_at': '2026-11-14T13:33:00Z', 'resolved_at': '2026-11-14T13:33:00Z', 'resolution_seconds': 16200}}
+    out = rd(histories=listing(hist, dict(hist, spec={'request_id': 1}, status={'status': 'solved', 'solved': True, 'resolved_at': '2020-01-01T00:00:00Z', 'resolution_seconds': 1})))
+    steps = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved)')['items']
+    expect(f, 'timeline: a solved History replaces the status step with Resolved, with the time and how long it took', ([x['titleKey'] for x in steps], steps[-1]['descriptionParams']),
+           (['app.service-desk.request-timeline.saved', 'app.service-desk.request-timeline.filed', 'app.service-desk.request-timeline.resolved'], {'when': '{moment:2026-11-14T13:33:00Z}', 'after': '4 h 30 min'}))
+    nohist = {'metadata': {'name': 'h', 'creationTimestamp': '2026-11-14T10:00:00Z'}, 'spec': {'request_id': 4821},
+              'status': {'status': 'solved', 'solved': True, 'resolved_at': '2026-11-14T13:33:00Z'}}
+    out = rd(histories=listing(nohist))
+    last = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved, no duration)')['items'][-1]
+    expect(f, 'timeline: resolved without a duration uses resolved-detail-at, one param, no dangling ", after it was filed"', (last['descriptionKey'], last['descriptionParams'], last['description'].startswith('Resolved ') and 'after it was filed' not in last['description']),
+           ('app.service-desk.request-timeline.resolved-detail-at', {'when': '{moment:2026-11-14T13:33:00Z}'}, True))
+    out = rd(histories=listing(hist))
+    last = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved, duration)')['items'][-1]
+    expect(f, 'timeline: resolved with a duration keeps resolved-detail, both params, and its literal says the same', (last['descriptionKey'], sorted(last['descriptionParams']), last['description'].endswith(', 4 h 30 min after it was filed')),
+           ('app.service-desk.request-timeline.resolved-detail', ['after', 'when'], True))
+    d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'), **P), name='zr-p')
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
-           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status')])
+           [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status-known')])
     expect(f, 'timeline: the status step names Zendesk\'s word', steps[2]['title'], 'Pending in Zendesk')
-    # Replies, by state: not enabled (kind absent), not opened yet, loading, ready with an agent and the person, refused.
-    def rep(**kw):
-        resp = {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': kw['comments']}
-        out, extras = resolve(chart, 'zendesk-request', resp, {'name': 'zr-p', 'namespace': 'acme-retail'})[0], {'name': 'zr-p', 'namespace': 'acme-retail'}
-        return out, extras
-    out, ex2 = rep(comments=Err(status(404, 'NotFound', 'the server could not find the requested resource')))
-    expect(f, 'replies: kind not served', out['replies']['state'], 'unserved')
-    out, ex2 = rep(comments=Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found')))
-    expect(f, 'replies: not opened yet, Show replies creates the object as the person', (out['replies']['state'], out['replyCreate']['name'], out['replyCreate']['requestId']), ('start', 'zr-p', 4821))
-    card = widget(chart, 'Card', 'request-replies-card', out, ex2, 'replies (start)')
-    expect(f, 'replies: start offers the button under the sentence', [i['resourceRefId'] for i in card['items']], ['request-replies-text', 'request-replies-start'])
-    btn = widget(chart, 'Button', 'request-replies-start', out, ex2, 'replies start')
-    body = btn['actions']['rest'][0]['payload']
-    expect(f, 'replies: the POST body names the configuration and the Zendesk number', (body['kind'], body['spec']['request_id'], body['spec']['configurationRef']['name']), ('ZendeskRequestComments', 4821, 'zendesk-acme'))
-    # May the caller open the replies? An access stage, as the caller; the button is withheld only on an explicit NO.
-    probe = chart.get('RESTAction', 'zendesk-request')['spec']['api'][2]
-    expect(f, 'the may-reply check is an access stage (no verb, path, payload, headers or endpointRef, so the RESTAction stays stored and pushed) asking create on zendeskrequestcomments in the request\'s namespace, with NO name (snowplow drops a name for create)',
-           (probe['name'], [k for k in ('verb', 'path', 'payload', 'headers', 'endpointRef', 'userAccessFilter') if k in probe], probe['access'], probe.get('continueOnError'), probe.get('errorKey')),
-           ('mayReply', [], {'verb': 'create', 'group': 'zendesk.ogen.krateo.io', 'resource': 'zendeskrequestcomments', 'namespace': '${ .namespace }'}, True, 'mayReplyError'))
-    expect(f, 'every stage of zendesk-request is a GET or an access stage', [s['name'] for s in chart.get('RESTAction', 'zendesk-request')['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'], [])
-    nf = Err(status(404, 'NotFound', 'zendeskrequestcomments.zendesk.ogen.krateo.io "zr-p" not found'))
-    for label, may, want_state in [('explicit no', False, 'noreply'), ('yes', True, 'start'), ('the check failed (an error entry, no result)', Err({'message': 'evaluation failed', 'code': 500}), 'start'),
-                                   ('no answer', None, 'start')]:
-        resp = {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf}
-        if may is not None:
-            resp['mayReply'] = may
-        o = resolve(chart, 'zendesk-request', resp, {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
-        expect(f, f'replies: not opened yet, the caller may open them: {label}', (o['replies']['state'], o['replyCreate'] is not None),
-               (want_state, want_state == 'start'))
-    o = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf, 'mayReply': False},
-                {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
-    card = widget(chart, 'Card', 'request-replies-card', o, {'name': 'zr-p', 'namespace': 'acme-retail'}, 'replies (noreply)')
-    expect(f, 'replies: a caller who may not open them gets the sentence and no button', [i['resourceRefId'] for i in card['items']], ['request-replies-text'])
-    o, dl = resolve(chart, 'zendesk-request', {'request': zr('zr-p', conditions=FILED, zid=4821, zstatus='pending'), 'comments': nf}, {'name': '', 'namespace': ''})
-    expect(f, 'replies: no request named is no check (an empty iterator answers an empty list) and nothing to open', ([d for d in dl if d.startswith('access:')], o['replies']['state'], o['replyCreate']), ([], 'none', None))
-    out, ex2 = rep(comments=Err(status(403, 'Forbidden', 'zendeskrequestcomments is forbidden')))
-    expect(f, 'replies: refused', out['replies']['state'], 'denied')
-    cobj = {'metadata': {'name': 'zr-p'}, 'status': {'has_more': True, 'comments': [
-        {'id': 3, 'author_id': 900, 'body': 'We rotated the pull secret.', 'public': True, 'created_at': '2026-11-14T10:00:00Z'},
-        {'id': 2, 'author_id': 5, 'body': 'internal note', 'public': False, 'created_at': '2026-11-14T09:30:00Z'},
-        {'id': 1, 'author_id': 800, 'body': 'Please look.', 'public': True, 'created_at': '2026-11-14T09:03:00Z'}]}}
-    reqo = zr('zr-p', conditions=FILED, zid=4821, zstatus='pending')
-    reqo['status']['requester_id'] = 800
-    out = resolve(chart, 'zendesk-request', {'request': reqo, 'comments': cobj}, {'name': 'zr-p', 'namespace': 'acme-retail'})[0]
-    expect(f, 'replies: ready, newest first, the requester is You, the rest Support, internal notes left out, more said',
-           ([(i['who'], i['body']) for i in out['replies']['items']], out['replies']['hasMore']),
-           ([('Support', 'We rotated the pull secret.'), ('You', 'Please look.')], True))
-    note = widget(chart, 'Button', 'request-add-note', d, ex, 'add note')
-    expect(f, 'Add a note: drawn, disabled, with its reason', (note['disabled'], note['disabledReasonKey']), (True, 'app.service-desk.request-note.disabled-here'))
+    # The reply form: one ZendeskRequestReply, AS THE CALLER, in the request's namespace, naming the request by its Zendesk number.
+    out = rd(conversations=listing(conv(4821, 'x', cs)))
+    expect(f, 'reply: the form data names the request, its namespace and the organisation\'s configuration', out['replyForm'], {'name': 'zr-p', 'namespace': 'acme-retail', 'configName': 'zendesk-acme', 'configNamespace': 'acme-retail', 'requestId': 4821})
+    form = widget(chart, 'Form', 'request-reply', out, PX, 'reply form')
+    fb = frontend_body(form, {'body': 'Thanks, that fixed it.'}, served_kind='ZendeskRequestReply')
+    expect(f, 'reply: the POST body', (fb['apiVersion'], fb['kind'], fb['metadata']['namespace'], fb['spec']['request_id'], fb['spec']['configurationRef'], fb['spec']['body']),
+           ('zendesk.ogen.krateo.io/v1alpha1', 'ZendeskRequestReply', 'acme-retail', 4821, {'name': 'zendesk-acme', 'namespace': 'acme-retail'}, 'Thanks, that fixed it.'))
+    expect(f, 'reply: the name is the request\'s and the reference is a legal correlation token, unique per reply', (fb['metadata']['name'].startswith('zr-p-reply-'), bool(re.fullmatch(r'[A-Za-z0-9._-]{1,64}', fb['spec']['reference'])), fb['spec']['reference'].startswith('rp-4821-')), (True, True, True))
+    rf = chart.get('Form', 'request-reply')['spec']
+    expect(f, 'reply: name and reference carry nothing of the person (no username, no digest): only the request, its number and the millisecond',
+           (bool(re.fullmatch(r'zr-p-reply-\d{13}', fb['metadata']['name'])), bool(re.fullmatch(r'rp-4821-\d{13}', fb['spec']['reference']))), (True, True))
+    expect(f, 'reply: no identityContext (nothing of the person is read)', rf.get('identityContext'), None)
+    expect(f, 'reply: a textarea that fills the drawer (fill, frontend 1.8.230) with 12 rows as the floor', rf['widgetData']['textareas'], [{'name': 'body', 'rows': 12, 'fill': True}])
+    _act = rf['widgetData']['actions']['rest'][0]
+    _cf = _act['confirmation']
+    expect(f, 'reply: a worded write confirmation, its OK label the drawer button\'s own key', (_cf['title'], _cf['titleKey'], _cf['message'], _cf['messageKey'], _cf['okLabel'], _cf['okLabelKey'], rf['widgetData']['buttonConfig']['primary']['labelKey'] == _cf['okLabelKey'] and rf['widgetData']['buttonConfig']['primary']['label'] == _cf['okLabel']),
+           ('Send this reply to Zendesk?', 'app.service-desk.request-reply.confirm-title', 'It can’t be edited or withdrawn from here.', 'app.service-desk.request-reply.confirm-message', 'Send reply', 'app.service-desk.request-reply.send', True))
+    _cases = {c['status']: c for c in _act['errorMessageCases']}
+    expect(f, 'reply: 409 and 403 are keyed cases (the engine adds the keep-and-retry sentence)', (_cases['409']['key'], _cases['409']['fallback'], _cases['403']['key'], _act['errorMessageKey']), ('app.service-desk.request-reply.conflict', 'Another reply was sent at the same moment.', 'app.service-desk.request-reply.error-forbidden', 'app.service-desk.request-reply.error-failed'))
+    expect(f, 'reply: the 409 says another reply took the moment, not that this one was sent', 'already sent' not in _cases['409']['fallback'] and 'Send yours again' not in _cases['409']['fallback'], True)
+    expect(f, 'reply: the form says who Zendesk records as the author', ('support account' in form['notice'], form['noticeKey']), (True, 'app.service-desk.request-reply.notice'))
+    rspec = chart.get('Form', 'request-reply')['spec']
+    refs = []
+    for t in rspec.get('resourcesRefsTemplate') or []:
+        for el in tbi.jq(expr(t['iterator']), dict(PX, **out)):
+            refs.append({k: (tbi.jq(expr(v), el) if isinstance(v, str) and expr(v) is not None else v) for k, v in t['template'].items()})
+    expect(f, 'reply: the POST collection is the reply kind in the request\'s namespace', [(r['resource'], r['verb'], r['namespace'], r['apiVersion']) for r in refs if r['id'] == 'create-reply'],
+           [('zendeskrequestreplies', 'POST', 'acme-retail', 'zendesk.ogen.krateo.io/v1alpha1')])
+    expect(f, 'reply: the reply button opens that form in a drawer', chart.get('Button', 'request-reply-open')['spec']['widgetData']['actions']['openDrawer'][0]['resourceRefId'], 'reply-form')
     cp = widget(chart, 'Button', 'request-copy-reference', d, ex, 'copy reference')
     expect(f, 'Copy reference copies the portal reference', (cp['actions']['copy'][0]['type'], cp['actions']['copy'][0]['text']), ('copy', 'zr-p'))
     # Token expired, with a number: last known.
@@ -985,6 +1117,26 @@ def check_request_page(chart):
         root = widget(chart, 'Flex', 'page-request-detail', d, ex, f'detail root ({label})')
         expect(f, f'{label}: one sentence', ids(root['items']), ['request-detail-header', 'request-detail-unavailable'])
         expect(f, f'{label}: title', widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['title'], title)
+    # What kube-apiserver really answers (snowplow's own unserved-API test server): a resource it does not serve is `404 page not found` in text/plain, with no
+    # Status; a served resource's missing object is a NotFound Status. Read by name, the words are the only thing that tells them apart.
+    PAGE = status(404, 'NotFound', '404 page not found')
+    GONE = status(404, 'NotFound', 'zendeskrequests.zendesk.ogen.krateo.io "zr-a" not found')
+    for label, err, title in [('not served: 404 page not found, as the Status snowplow stores', PAGE, 'Zendesk requests aren’t served on this cluster'),
+                              ('not served: 404 page not found, as text', '404 page not found', 'Zendesk requests aren’t served on this cluster'),
+                              ('deleted: the NotFound Status of a served kind', GONE, 'This request isn’t here')]:
+        d, ex, _ = detail(chart, err=err)
+        expect(f, f'{label}: one sentence', widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['title'], title)
+    # The control: with the old wording test, an installation without the provider tells people their request was deleted.
+    ra = chart.get('RESTAction', 'zendesk-request')
+    kept = ra['spec']['filter']
+    assert '|page not found"; "i"))) as $absent' in kept, 'the page-not-found wording is not in the rendered $absent'
+    ra['spec']['filter'] = kept.replace('|page not found"; "i"))) as $absent', '"; "i"))) as $absent')
+    try:
+        d, ex, _ = detail(chart, err=PAGE)
+        expect(f, 'control: with the old $absent wording, a kind that is not served reads as a deleted request (the defect)',
+               widget(chart, 'Result', 'request-detail-unavailable', d, ex, 'detail unavailable (control)')['title'], 'This request isn’t here')
+    finally:
+        ra['spec']['filter'] = kept
     return f
 
 
@@ -993,7 +1145,9 @@ def check_request_read_is_gated_and_as_the_caller(chart):
     _, _, dialled = detail(chart, obj=None, name='', ns='')
     expect(f, 'no route params, nothing dialled (prewarm)', dialled, [])
     _, _, dialled = detail(chart, obj=zr('zr-a'))
-    expect(f, 'the reads: the request, then its replies, both as the caller, then whether the caller may open the replies', dialled, [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a', '/apis/zendesk.ogen.krateo.io/v1/namespaces/acme-retail/zendeskrequestcomments/zr-a', 'access:create:zendeskrequestcomments:acme-retail'])
+    expect(f, 'the reads: the request, then the namespace\'s conversations, histories and replies (matched by request_id in the filter), all as the caller, then whether the caller may open the thread and reply', dialled,
+           [f'/apis/{ZAPI}/namespaces/acme-retail/zendeskrequests/zr-a'] + [f'/apis/{GROUP}/v1alpha1/namespaces/acme-retail/{r}' for r in ('zendeskrequestconversations', 'zendeskrequesthistories', 'zendeskrequestreplies')]
+           + ['access:create:zendeskrequestconversations:acme-retail', 'access:create:zendeskrequestreplies:acme-retail'])
     step = chart.get('RESTAction', 'zendesk-request')['spec']['api'][0]
     expect(f, 'a request is read with the caller\'s own credential', ('userAccessFilter' in step, 'endpointRef' in step), (False, False))
     for ra, res, ver in [('zendesk-requests', 'zendeskrequests', ZAPI), ('request-raise-context', 'zendeskrequestconfigurations', ZCFG)]:
@@ -1017,7 +1171,7 @@ def check_ticket_desk_is_gone(chart):
            [(d['metadata']['name'], d['metadata'].get('annotations', {}).get('helm.sh/resource-policy')) for d in nss],
            [('krateo-service-desk', 'keep')])
     seen = set(re.findall(GROUP.replace('.', r'\.') + r'/[a-z0-9]+', text))
-    expect(f, 'the Zendesk apiVersions across the chart are the defines\' three (request, configuration, comments)', seen, {ZAPI, ZCFG, GROUP + '/v1'})
+    expect(f, 'the Zendesk apiVersions across the chart are the defines\' two (request v2, configuration and the thread kinds v1alpha1)', seen, {ZAPI, ZCFG})
     expect(f, 'the configuration is read at its own version, never the request\'s',
            [x for x in re.findall(r'/apis/[^"\' ]*zendeskrequestconfigurations', text)], [f'/apis/{ZCFG}/zendeskrequestconfigurations'])
     expect(f, 'ZendeskRequest is v2 and its Configuration v1alpha1 (zendesk-kog 0.2.1 assets; confirm on the served CRDs)',
@@ -1188,8 +1342,80 @@ def check_against_the_served_crds(chart):
     return f
 
 
+# THE WORDS THE CATALOG NAMES (status, priority, kind) go by catalog key on every surface, so an Italian page does not show "Open", "High", "Bug". A value Zendesk
+# sends outside the known ones has no key and is shown as Zendesk says it. The catalog has them from 1.8.218; the page's floor is above that.
+def check_keyed_words(chart):
+    f = []
+    ST = 'app.service-desk.status-%s.label'
+    # --- the request page: pill, facts, timeline.
+    d, ex, _ = detail(chart, zr('zr-k', conditions=FILED, zid=4821, zstatus='open', priority='high', kind='Bug', updated='2026-11-14T11:40:00Z'), name='zr-k')
+    tag = widget(chart, 'Tag', 'request-status', d, ex, 'pill (open)')
+    expect(f, 'page: the pill is Open by its key, the literal beside it', (tag['label'], tag['labelKey']), ('Open', ST % 'open'))
+    facts = {i['label']: i for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (keyed)')['items']}
+    expect(f, 'page: priority and kind are keyed, the literal stays', [(facts[k]['value'], facts[k].get('valueKey')) for k in ('Priority', 'Kind')],
+           [('High', 'app.service-desk.priority-high.label'), ('Bug', 'app.service-desk.kind-bug.label')])
+    expect(f, 'page: a fact that is not a catalog word carries no value key', [k for k, i in facts.items() if 'valueKey' in i], ['Priority', 'Kind'])
+    last = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (open)')['items'][-1]
+    expect(f, 'page: the timeline step is the select over the code', (last['titleKey'], last['titleParams']['code'], last['title']), ('app.service-desk.request-timeline.status-known', 'open', 'Open in Zendesk'))
+    for code, word in [('new', 'New'), ('pending', 'Pending'), ('hold', 'On-hold'), ('solved', 'Solved'), ('closed', 'Closed')]:
+        d1, ex1, _ = detail(chart, zr('zr-k', conditions=FILED, zid=4821, zstatus=code), name='zr-k')
+        expect(f, f'page: {code} is keyed', (widget(chart, 'Tag', 'request-status', d1, ex1, 'pill')['labelKey'], widget(chart, 'Tag', 'request-status', d1, ex1, 'pill')['label']), (ST % code, word))
+    for state, key in [('filing', 'filing'), ('refused', 'refused'), ('held', 'held')]:
+        for label, conds, zid, st, pill, colour, alert in STATES:
+            if label == state:
+                o = zr('zr-k', conditions=conds, zid=zid, zstatus=st)
+                d1, ex1, _ = detail(chart, o, name='zr-k')
+                expect(f, f'page: the portal\'s own state {state} is keyed', widget(chart, 'Tag', 'request-status', d1, ex1, 'pill')['labelKey'], ST % key)
+    # --- a value Zendesk sends that the catalog does not word: shown as Zendesk says it, with no key (the control).
+    o = zr('zr-u', conditions=FILED, zid=4821, zstatus='awaiting-vendor', kind='Idea', updated='2026-11-14T11:40:00Z')
+    o['status']['priority'] = 'critical'
+    d, ex, _ = detail(chart, o, name='zr-u')
+    tag = widget(chart, 'Tag', 'request-status', d, ex, 'pill (unknown)')
+    expect(f, 'control, page: an unknown Zendesk status stays as Zendesk says it, with no key', (tag['label'], tag.get('labelKey') or ''), ('awaiting-vendor', ''))
+    facts = {i['label']: i for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (unknown)')['items']}
+    expect(f, 'control, page: an unknown priority and kind stay as they came, with no key', [(facts[k]['value'], 'valueKey' in facts[k]) for k in ('Priority', 'Kind')], [('critical', False), ('Idea', False)])
+    last = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (unknown)')['items'][-1]
+    expect(f, 'control, page: the timeline of an unknown status takes the generic key with Zendesk\'s word', (last['titleKey'], last['titleParams']['status']), ('app.service-desk.request-timeline.status', 'awaiting-vendor'))
+    # --- the queue: table cells, chips, cards, waiting, priorities, legend.
+    items = mixed() + [zr('zr-odd', conditions=FILED, zid=49000, zstatus='awaiting-vendor', priority='low', kind='Idea', updated='2026-11-13T09:55:00Z')]
+    items[1]['spec']['priority'] = 'urgent'
+    out, ex = queue(chart, items, state='all')
+    rows = widget(chart, 'Table', 'service-desk-requests', out, ex, 'queue table (keys)')['dataSource']
+    def cell(row, k):
+        return next(c for c in row if c['valueKey'] == k)
+    byname = {cell(r, 'name')['stringValue']: r for r in rows}
+    expect(f, 'queue table: status, priority and kind of a known request are keyed', [cell(byname['zr-open'], k).get('stringValueKey') for k in ('status', 'priority', 'kind')],
+           [ST % 'open', 'app.service-desk.priority-normal.label', 'app.service-desk.kind-bug.label'])
+    expect(f, 'control, queue table: the odd values carry no key and read as they came', [(cell(byname['zr-odd'], k)['stringValue'], 'stringValueKey' in cell(byname['zr-odd'], k)) for k in ('status', 'kind')],
+           [('awaiting-vendor', False), ('Idea', False)])
+    expect(f, 'queue table: the priority a request asked for is keyed too', cell(byname['zr-new'], 'priority').get('stringValueKey'), 'app.service-desk.priority-urgent.label')
+    chips = widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']
+    expect(f, 'chips: every chip has its key', [(c['label'], c['labelKey']) for c in chips],
+           [(l, 'app.service-desk.chip-%s.label' % k) for k, l in [('active', 'Active'), ('all', 'All'), ('new', 'New'), ('open', 'Open'), ('pending', 'Pending'), ('hold', 'On-hold'), ('solved', 'Solved'), ('closed', 'Closed'), ('attention', 'Need attention'), ('mine', 'Mine')]])
+    cards = widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')
+    tpl = cards['itemTemplate']
+    expect(f, 'cards: the template reads the status and the line by key fields', (tpl['secondaryTextKeyField'], tpl['subPrimaryTextKeyField'], tpl['subPrimaryTextParamsField']), ('labelKey', 'lineKey', 'lineParams'))
+    card = {c['name']: c for c in cards['dataSource']}
+    o1 = card['zr-open']
+    expect(f, 'cards: a request\'s line is the one catalog message with its values', (o1['labelKey'], o1['lineKey'], o1['lineParams']['kind'], o1['lineParams']['priority'], o1['lineParams']['hasNumber'], o1['lineParams']['number'], o1['lineParams']['hasBy']),
+           (ST % 'open', 'app.service-desk.cards.line-all', 'Bug', 'normal', 'yes', '48213', 'yes'))
+    expect(f, 'cards: a moment is a token the browser writes', o1['lineParams']['when'], '{moment:2026-11-13T09:40:00Z}')
+    expect(f, 'cards: a request not in Zendesk yet says so by the same message (hasNumber no)', (card['zr-filing']['lineParams']['hasNumber'], card['zr-filing']['lineParams']['hasWhen']), ('no', 'yes'))
+    expect(f, 'control, cards: an unknown status has no key, so the template shows its literal', card['zr-odd']['labelKey'], '')
+    expect(f, 'cards: the literal line is still there for a catalog that lacks the key', o1['line'].startswith('Bug · Normal priority · #48213'), True)
+    prio = widget(chart, 'Listy', 'service-desk-by-priority', out, ex, 'priorities')
+    expect(f, 'priorities: each by its key', (prio['itemTemplate']['primaryTextKeyField'], [(p['name'], p['nameKey']) for p in prio['dataSource']][:1]), ('nameKey', [('Urgent', 'app.service-desk.priority-urgent.label')]))
+    wt = widget(chart, 'Listy', 'service-desk-waiting', out, ex, 'waiting')
+    expect(f, 'waiting: the sentence by its key', (wt['itemTemplate']['subPrimaryTextKeyField'], wt['dataSource'][0]['whyKey'], wt['dataSource'][0]['whyParams']['number'], wt['dataSource'][0]['whyParams']['hasWhen']),
+           ('whyKey', 'app.service-desk.waiting.why', '48190', 'yes'))
+    pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'legend')
+    leg = {l['value']: l['labelKey'] for l in pie['legendLabels']}
+    expect(f, 'legend: the known statuses are worded by key, the unknown one is listed as it is', ('Open' in leg and leg['Open'] == ST % 'open', 'awaiting-vendor' in leg, [d_['status'] for d_ in pie['data']].count('awaiting-vendor')), (True, False, 1))
+    return f
+
+
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page,
+          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_request_page, check_keyed_words,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

@@ -202,10 +202,18 @@ def oasgen_floor(chart_dir):
     return f.group(1) if f else None
 
 
+def every_definition_on(chart_dir):
+    """['--set', 'restDefinitions.<name>.enabled=true', ...] for each definition of the chart's values that has a switch."""
+    defs = (yaml.safe_load(open(os.path.join(chart_dir, 'values.yaml'), encoding='utf-8')) or {}).get('restDefinitions') or {}
+    return [a for name, d in defs.items() if isinstance(d, dict) and 'enabled' in d for a in ('--set', f'restDefinitions.{name}.enabled=true')]
+
+
 def generating_defs(component, chart_dir, objects):
     """The RestDefinitions (and the ConfigMaps their OpenAPI documents come from) of the provider chart that generate a kind
-    `objects` use, and the (group, kind) pairs they generate."""
-    out = run(['helm', 'template', component, chart_dir, '--namespace', OASGEN_NS, '--kube-version', KUBE_VERSION])
+    `objects` use, and the (group, kind) pairs they generate. Rendered with the chart's own ci values (a provider may refuse to
+    render without its instance's address) and with every definition switched on: a page may use a kind that is off by default."""
+    out = run(['helm', 'template', component, chart_dir, '--namespace', OASGEN_NS, '--kube-version', KUBE_VERSION]
+              + _chart_values.ci_values_args(chart_dir) + every_definition_on(chart_dir))
     if out.returncode:
         raise SystemExit(f'helm template of provider {component} failed:\n{out.stderr[-600:]}')
     docs = [d for d in yaml.safe_load_all(out.stdout) if isinstance(d, dict)]
@@ -407,13 +415,18 @@ def main():
                 floor = max((oasgen_floor(d) for _, d in provs if oasgen_floor(d)), key=lambda v: tuple(map(int, v.split('.'))), default=None)
                 if floor is None:
                     raise SystemExit('a provider chart declares no krateo.io/requires-oasgen-provider floor: ' + ', '.join(c for c, _ in provs))
-                cluster.install_oasgen(floor)
                 docs, pairs = [], set()
                 for comp, d in provs:
                     got, p = generating_defs(comp, d, objs)
                     docs += got
                     pairs |= p
-                cluster.set_generated(docs, pairs)
+                if docs:
+                    cluster.install_oasgen(floor)
+                    cluster.set_generated(docs, pairs)
+                else:
+                    # A page can need a provider only for what its widgets read and write; then it renders no object of those kinds.
+                    print(f'  {", ".join(members)}: renders no object of a kind {", ".join(c for c, _ in provs)} generates: nothing to generate', flush=True)
+                    cluster.drop_generated()
             else:
                 cluster.drop_generated()
             jobs = [(c, o) for c in members for o in rendered[c]]

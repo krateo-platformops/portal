@@ -13,7 +13,26 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{/* TENANT MODE (fails closed): the telemetry store is read under the platform's credential, so only for a caller who may create
+         an alert in some namespace (the create form's own userAccessFilter, as the caller; never a group name). For anyone else the
+         read below makes no call: the list is empty, and the rbac.page-readers.yaml Roles do not let a reader-only group /call this. */}}
+    - name: createNamespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: createNamespacesError
+      userAccessFilter:
+        verb: create
+        group: observability.krateo.io
+        resourcesFrom: '["alerts"]'
+        namespaceFrom: .metadata.name
+      filter: "[ (.createNamespaces.items // [])[] | .metadata.name ]"
     - name: services
+      dependsOn:
+        name: createNamespaces
+        iterator: '[ select(((.createNamespaces // []) | length) > 0) | {} ]'
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}

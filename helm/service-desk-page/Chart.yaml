@@ -24,17 +24,23 @@ annotations:
   # literals (X2 step 3: frontend i18n keys); before it the strict CRDs refuse them. The earlier floor was 1.8.117.
   # Button `disabledReason` / `disabledReasonKey` (frontend PR 1119, FE-S2: a disabled control with its reason) are in no
   # published before 1.8.214, which carries them.
-  # Replies (request page) read ZendeskRequestComments, served by zendesk-kog once krateo-blueprints/zendesk-provider-kog#21 is released and
-  # restDefinitions.comments.enabled is on (per organisation: commentsConfiguration: true). Without it the page says replies cannot be read here yet.
+  # Replies (request page) read ZendeskRequestConversation, its times ZendeskRequestHistory, and a reply is written as a ZendeskRequestReply: three
+  # zendesk.ogen.krateo.io/v1alpha1 kinds that zendesk-kog serves from 0.5.0 (ZendeskRequest is v2). They are OFF by default in that chart
+  # (restDefinitions.conversation / history / reply .enabled, and per organisation conversation / history / reply: true in zendesk-organisations);
+  # where one is off the page says replies aren't available on this installation. Before 0.5.0 the kinds do not exist at all.
   # 1.12.92 has the `access` stage kind (snowplow #1730): the caller's own RBAC answers a permission with no POST, so the RESTAction that carries it is still stored and pushed.
   # It answers from RBAC ONLY: it can say no where the cluster would say yes (an authorizer other than RBAC, a rule written `*/subresource`), never the other way.
   # The `access` field of a RESTAction stage is in the snowplow-crd component from the version that goes with snowplow 1.12.92 (the pin `snowplow-crd`, chart snowplow-crds,
   # versioned in lockstep with snowplow). Applied before that CRD, the field is silently PRUNED and the stage never gets an answer: the Reply button stays drawn for everyone.
+  # The kinds are the same in 0.5.0. 0.5.1 is the first release that declares which oasgen-provider it needs (the version its end-to-end
+  # suite ran all four kinds on), so an install, and this repo's server dry run, can tell. Nothing else changes for this page.
+  krateo.io/requires-zendesk-kog: ">= 0.5.1"
+  krateo.io/requires-zendesk-kog-reason: "the request page reads a request's thread from ZendeskRequestConversation, its times from ZendeskRequestHistory, and writes a reply as a ZendeskRequestReply, linked to the request by spec.request_id (the Zendesk number, ZendeskRequest status.id): three zendesk.ogen.krateo.io/v1alpha1 kinds that zendesk-kog first serves in 0.5.0 (each is off until its restDefinitions entry is enabled); below it none exists, the thread cannot be read and the page can only say replies aren't available"
   krateo.io/requires-snowplow: ">= 1.12.92"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-snowplow-crd-reason: "zendesk-request declares an access stage (spec.api[].access, snowplow 1.12.92) for the may-reply check; a RESTAction CRD older than that prunes the field when the RESTAction is applied, so the stage never gets an answer: the replies are offered to callers who cannot create them"
-  krateo.io/requires-frontend-crd: ">= 1.8.218"
+  krateo.io/requires-frontend-crd: ">= 1.8.230"
   # 1.8.215 ships the app.service-desk.* catalog entries the `*Key` siblings name (a frontend without them shows the English literal), the Button
   # disabledReason and the copy action.
-  krateo.io/requires-frontend: ">= 1.8.218"
-  krateo.io/requires-frontend-reason: "the disabled Raise a request button names its reason (Button disabledReason, FE-S2), Copy reference uses the copy action (FE-D5, frontend PR 1130), the request alerts and timeline are keyed (frontend PRs 1155 and 1160) and the empty-queue and unavailable sentences are named by catalog key (app.service-desk.first.*, .unavailable.*, .raise.disabled, frontend PR 1131); the Italian text of the service desk pages' static labels (list, request and raise a request) comes with the app.service-desk.* catalog entries; a frontend without them shows the English literals; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"
+  krateo.io/requires-frontend: ">= 1.8.233"
+  krateo.io/requires-frontend-reason: "the reply form's textarea fills the drawer (Form textareas[].fill, 1.8.230; the Form CRD before it prunes the field, so the box stays 12 rows); the reply and new-request texts (app.service-desk.request-reply.*, new.confirm-*, new.error-*, replies-*, request-timeline.resolved*) are in the catalog from 1.8.231, and a frontend before it shows the English literals; the disabled Raise a request button names its reason (Button disabledReason, FE-S2), Copy reference uses the copy action (FE-D5, frontend PR 1130), the request alerts and timeline are keyed (frontend PRs 1155 and 1160) and the empty-queue and unavailable sentences are named by catalog key (app.service-desk.first.*, .unavailable.*, .raise.disabled, frontend PR 1131); the status, priority and kind words, the chips and the waiting list by catalog key (app.service-desk.status-*, priority-*, kind-*, chip-*, request-timeline.status-known, waiting.why: all in the catalog from 1.8.218); the queue cards' one line (app.service-desk.cards.line-all) comes with the next frontend version, and before it the card shows its English line; the Italian text of the service desk pages' static labels (list, request and raise a request) comes with the app.service-desk.* catalog entries; a frontend without them shows the English literals; the sidebar group heading this page declares (krateo.io/nav-group-key, app.portal.nav-group.*) is in the catalog from 1.8.199"

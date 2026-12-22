@@ -102,11 +102,11 @@ def check_counts_and_rows():
     f = []
     out = resolve({})
     expect(f, 'counts over the full set', out['counts'],
-           {'all': 7, 'alert': 2, 'ok': 3, 'pending': 1, 'not-evaluated': 1})
-    expect(f, 'no ?status: the firing ones', [r['routeName'] for r in out['rows']], ['disk', 'latency'])
+           {'all': 7, 'alert': 1, 'ok': 3, 'pending': 1, 'not-evaluated': 1, 'paused': 1})
+    expect(f, 'no ?status: the firing ones (a paused alert is Paused, not Firing)', [r['routeName'] for r in out['rows']], ['latency'])
     expect(f, 'no ?status: Firing', out['status'], 'alert')
-    for sel, want in (('alert', ['disk', 'latency']), ('OK', ['crashloop', 'oom', 'restarts']),
-                      ('pending', ['fresh']), ('not-evaluated', ['rejected'])):
+    for sel, want in (('alert', ['latency']), ('OK', ['crashloop', 'oom', 'restarts']),
+                      ('pending', ['fresh']), ('not-evaluated', ['rejected']), ('paused', ['disk'])):
         got = [r['routeName'] for r in resolve({'status': sel})['rows']]
         expect(f, f'{sel} chip: its rows', got, want)
     expect(f, 'counts do not follow the chip', resolve({'status': 'ok'})['counts'], out['counts'])
@@ -119,16 +119,16 @@ def check_counts_and_rows():
 
 def check_state_chips():
     f = []
-    ex = {'projects': 'team a'}
+    ex = {'projects': 'krateo-system,team a'}
     out = resolve(ex)
     expect(f, 'every state, in triage order, with its count, Firing active', states(out, ex),
-           [('All', 7, False), ('Firing', 2, True), ('Not evaluated', 1, False), ('Pending', 1, False), ('OK', 3, False),
+           [('All', 7, False), ('Firing', 1, True), ('Not evaluated', 1, False), ('Pending', 1, False), ('OK', 3, False), ('Paused', 1, False),
             ('With unresolved incidents', 0, False)])
     expect(f, 'the routes keep the scope and leave the default out', [c['route'] for c in out['chips']],
-           ['/alerts?projects=team%20a&status=all', '/alerts?projects=team%20a', '/alerts?projects=team%20a&status=not-evaluated', '/alerts?projects=team%20a&status=pending',
-            '/alerts?projects=team%20a&status=ok', '/alerts?projects=team%20a&status=open-incidents'])
+           ['/alerts?projects=krateo-system%2Cteam%20a&status=all', '/alerts?projects=krateo-system%2Cteam%20a', '/alerts?projects=krateo-system%2Cteam%20a&status=not-evaluated', '/alerts?projects=krateo-system%2Cteam%20a&status=pending',
+            '/alerts?projects=krateo-system%2Cteam%20a&status=ok', '/alerts?projects=krateo-system%2Cteam%20a&status=paused', '/alerts?projects=krateo-system%2Cteam%20a&status=open-incidents'])
     ex = {'status': 'firing'}
-    expect(f, 'not a state: no chip active', [a for _, _, a in states(resolve(ex), ex)], [False] * 6)
+    expect(f, 'not a state: no chip active', [a for _, _, a in states(resolve(ex), ex)], [False] * 7)
     return f
 
 
@@ -136,12 +136,12 @@ def check_table():
     f = []
     rows = {r['name'][0]: r['state'] for r in table(resolve({'status': 'all'}), {'status': 'all'})}
     expect(f, 'firing', rows['Latency'], ('Firing', 'red'))
-    expect(f, 'firing, paused', rows['Disk'], ('Firing · paused', 'gray'))
+    expect(f, 'a paused alert is Paused, whatever it last said', rows['Disk'], ('Paused', 'gray'))
     expect(f, 'quiet', rows['Crashloop'], ('OK', 'green'))
     expect(f, 'synced, undecided', rows['Fresh'], ('Pending', 'orange'))
     expect(f, 'no HyperDX alert', rows['Rejected'], ('Not evaluated', 'gray'))
     ex = {'status': 'alert'}
-    expect(f, 'filtered table', [r['name'][0] for r in table(resolve(ex), ex)], ['Disk', 'Latency'])
+    expect(f, 'filtered table', [r['name'][0] for r in table(resolve(ex), ex)], ['Latency'])
     return f
 
 
@@ -209,7 +209,7 @@ def check_detail_pill():
 
 def detail(a, incidents=(), ex=None):
     ex = ex or {'name': a['metadata']['name'], 'namespace': 'krateo-system'}
-    return tbi.jq(CH.get('RESTAction', 'alert-detail')['spec']['filter'], dict(ex, alert=a, incidents={'items': list(incidents)})), ex
+    return tbi.jq(CH.get('RESTAction', 'alert-detail')['spec']['filter'], dict(ex, alert=a, incidents={'items': list(incidents)}, mayCreate={'allowed': True})), ex   # a creator (tenant mode: test-alerts-tenant.py)
 
 
 def detail_widget(kind, name, out, ex, label):

@@ -31,30 +31,6 @@
     ],
     "reason": "Released access-review stage(s) (SelfSubjectAccessReview POST) that make this RESTAction uncacheable: not stored, not pushed, so the widgets that read it are not refreshed in place. Not yet converted to `access` stages (snowplow 1.12.92); remove this entry when it is."
   },
-  "krateo-alerts/alert-detail": {
-    "readers": [
-      "Alert/krateo-alerts/alert-detail-analysis-warning",
-      "Alert/krateo-alerts/alert-detail-run-warning",
-      "Button/krateo-alerts/alert-detail-delete",
-      "Button/krateo-alerts/alert-detail-edit",
-      "Button/krateo-alerts/alert-detail-hyperdx-alert",
-      "Button/krateo-alerts/alert-detail-hyperdx-dashboard",
-      "Button/krateo-alerts/alert-detail-investigate",
-      "Button/krateo-alerts/alert-detail-open-incident",
-      "Button/krateo-alerts/alert-detail-pause",
-      "Button/krateo-alerts/alert-detail-resume",
-      "Descriptions/krateo-alerts/alert-detail-facts",
-      "Dropdown/krateo-alerts/alert-detail-more",
-      "Flex/krateo-alerts/alert-detail-console",
-      "Flex/krateo-alerts/page-alert-detail",
-      "Markdown/krateo-alerts/alert-detail-about",
-      "PageHeader/krateo-alerts/alert-detail-page-header",
-      "Table/krateo-alerts/alert-detail-incidents-table",
-      "Tabs/krateo-alerts/alert-detail-tabs",
-      "YamlViewer/krateo-alerts/alert-detail-manifest"
-    ],
-    "reason": "Released access-review stage(s) (SelfSubjectAccessReview POST) that make this RESTAction uncacheable: not stored, not pushed, so the widgets that read it are not refreshed in place. Not yet converted to `access` stages (snowplow 1.12.92); remove this entry when it is."
-  },
   "krateo-blueprint-onboarding/blueprint-onboard-render": {
     "readers": [
       "Alert/krateo-blueprint-onboarding/blueprint-onboard-failed",

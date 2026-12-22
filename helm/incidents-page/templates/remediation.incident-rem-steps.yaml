@@ -292,6 +292,11 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.runAccess // "unchecked") != "yes" }'
+    - forPath: disabledReason
+      expression: >-
+        ${ if (.runAccess // "unchecked") == "yes" then "" elif (.runAccess // "unchecked") == "no" then "You need permission to run the apply for this incident. Ask an admin to grant it." else "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." end }
     - forPath: actions
       expression: >-
         ${ (.incidentGvr // {}) as $g
@@ -358,6 +363,11 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.patchAccess // "unchecked") != "yes" }'
+    - forPath: disabledReason
+      expression: >-
+        ${ if (.patchAccess // "unchecked") == "yes" then "" elif (.patchAccess // "unchecked") == "no" then "You need update access to this incident to mark it applied. Ask an admin to grant it." else "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." end }
     - forPath: type
       expression: '${ if (.canRunApply // false) then "default" else "primary" end }'
   resourcesRefs:
@@ -414,7 +424,11 @@ spec:
             display: true
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ .applyStale // false }'
+      expression: '${ (.applyStale // false) or ((.patchAccess // "unchecked") != "yes") }'
+    - forPath: disabledReason
+      expression: >-
+        ${ if (.patchAccess // "unchecked") == "no" then "You need update access to this incident to apply its fix. Ask an admin to grant it."
+           elif (.patchAccess // "unchecked") != "yes" then "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." else "" end }
     - forPath: actions
       expression: >-
         ${ (.applyAction // {}) as $a

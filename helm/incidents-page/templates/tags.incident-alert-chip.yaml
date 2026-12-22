@@ -14,11 +14,11 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: PENDING
+    label: '—'
     color: orange
   widgetDataTemplate:
-    - forPath: label
-      expression: '${ .alertStateLabel // "PENDING" }'
+    - forPath: labelKey
+      expression: '${ ({ alert: "app.alerts.state.firing", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok", "not-evaluated": "app.alerts.state.not-evaluated", paused: "app.alerts.detail.tag-paused" }[.alertStateWord // ""] // "") }'
     - forPath: color
       expression: '${ .alertStateColor // "gray" }'
   resourcesRefs:

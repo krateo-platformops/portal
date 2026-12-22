@@ -1,0 +1,17 @@
+{{/* "Replying happens in Zendesk on this installation": the thread is shown (the conversation kind is served) but the ZendeskRequestReply kind is not, so there is no Reply button.
+     The card draws this under the thread only then; where the thread itself is unavailable the unavailable sentence stands alone (a reply sent blind could not promise to show in it). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: request-replies-zendesk-only
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    text: Replying happens in Zendesk on this installation.
+    textKey: app.service-desk.replies-zendesk-only.text
+    type: secondary
+  resourcesRefs:
+    items: []

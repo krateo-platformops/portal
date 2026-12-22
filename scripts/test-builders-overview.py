@@ -49,7 +49,7 @@ _spec = importlib.util.spec_from_file_location('ctl', os.path.join(HERE, 'test-c
 ctl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ctl)
 
-NOW = datetime.datetime.now(datetime.timezone.utc)
+NOW = tbi.one_clock('BUILDERS_OVERVIEW_NOW')   # ONE clock for the fixtures, the expectations and the filter's jq `now` (tbi.one_clock; the variable pins it)
 KEYS = ['state', 'range', 'view', 'q']
 SANDBOX = 'krateo-preview'
 

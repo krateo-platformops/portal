@@ -40,7 +40,8 @@ spec:
         ${ (.sections // {}) as $s
         | [ { resourceRefId: "incident-detail-page-header" }, { resourceRefId: "incident-detail-header-block" } ]
         + (if ($s.error // false) then [ { resourceRefId: "incident-error" } ] else [] end)
-        + (if ($s.noAnalysis // false) then [ { resourceRefId: "incident-no-analysis" } ] else [] end)
+        + (if ($s.noAnalysis // false) and (($s.noAnalysisOther // false) | not) then [ { resourceRefId: "incident-no-analysis" } ] else [] end)
+        + (if ($s.noAnalysisOther // false) then [ { resourceRefId: "incident-no-analysis-other" } ] else [] end)
         + (if ($s.summary // false) then [ { resourceRefId: "incident-summary-card" } ] else [] end)
         + (if ($s.reasoning // false) then [ { resourceRefId: "incident-why-card" } ] else [] end)
         + [ { resourceRefId: "incident-tickets-slot" } ]
@@ -70,6 +71,12 @@ spec:
     - id: incident-no-analysis
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-no-analysis
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: incident-no-analysis-other
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-no-analysis-other
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET

@@ -31,9 +31,13 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
+    - paragraphs
     - flexes
     - listies
     - rows
@@ -42,12 +46,16 @@ spec:
     gap: middle
     items:
     - resourceRefId: incidents-page-header
+    - resourceRefId: incidents-scope
     - resourceRefId: incidents-toolbar
     - resourceRefId: incidents-active-search
     - resourceRefId: incidents-stats
     - resourceRefId: incidents-awaiting-row
     - resourceRefId: incidents-list-card
     - resourceRefId: incidents-charts
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "incidents-page-header" } ] + (if (.scope.kind // "none") != "none" then [ { resourceRefId: "incidents-scope" } ] else [] end) + [ { resourceRefId: "incidents-toolbar" }, { resourceRefId: "incidents-active-search" }, { resourceRefId: "incidents-stats" }, { resourceRefId: "incidents-awaiting-row" }, { resourceRefId: "incidents-list-card" }, { resourceRefId: "incidents-charts" } ] }'
   resourcesRefs:
     items:
     - id: incidents-page-header
@@ -55,6 +63,12 @@ spec:
       name: incidents-page-header
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
+      verb: GET
+    - id: incidents-scope
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-scope
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: incidents-toolbar
       apiVersion: widgets.templates.krateo.io/v1beta1

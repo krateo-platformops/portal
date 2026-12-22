@@ -11,9 +11,11 @@
      tenant get/list/watch on zendeskrequests in its own namespace; the raise form also needs `list`
      on zendeskrequestconfigurations and `create` on zendeskrequests there, and without them the
      form says so (no configuration) or the submit says so (403).
-     Opening a request's replies ("Show replies") needs `get` and `create` on zendeskrequestcomments in that same
-     namespace; the page asks the apiserver, as the caller, whether it may create them and draws the button only
-     when it may (or when that could not be asked). Granting any of it here would mean
+     Reading a request's thread needs `list` on zendeskrequestconversations (and zendeskrequesthistories) in that same
+     namespace, and opening it ("Show replies") `create` there; writing a reply needs `create` on zendeskrequestreplies.
+     zendesk-organisations' requesterGroups grants exactly these (get, list, watch, create) where the organisation turns each kind on.
+     The page asks the apiserver, as the caller, whether it may create them and draws each button only when it may (or when
+     that could not be asked). Granting any of it here would mean
      deciding, in a page chart, which organisation's requests a group may read — a decision this
      chart has no business making.
 

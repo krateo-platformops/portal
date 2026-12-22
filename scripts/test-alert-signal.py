@@ -31,6 +31,8 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHART = os.environ.get('ALERTS_CHART') or os.path.join(os.path.dirname(HERE), 'helm', 'alerts-page')
 RELEASE_NS = 'krateo-alerts-page'
+# The caller may create alerts here (the mayCreate stage's answer): a signal is read for no one else (scripts/test-alerts-tenant.py holds that).
+CREATOR = {'allowed': True}
 
 
 def render():
@@ -51,8 +53,16 @@ def get(docs, kind, name):
     return next(d for d in docs if d.get('kind') == kind and d['metadata']['name'] == name)
 
 
+# ONE clock for the fixtures, the expectations and the filter's jq `now`: read once here and given to jq as its `now`, so no hour or day boundary
+# falls between two readings. ALERT_SIGNAL_NOW (ISO 8601, e.g. 2026-12-22T23:59:59Z) pins it to test a boundary.
+if os.environ.get('ALERT_SIGNAL_NOW'):
+    CLOCK = int(__import__('datetime').datetime.fromisoformat(os.environ['ALERT_SIGNAL_NOW'].replace('Z', '+00:00')).timestamp())
+else:
+    CLOCK = int(time.time())
+
+
 def jq(program, data):
-    proc = subprocess.run(['jq', '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    proc = subprocess.run(['jq', '-c', f'def now: {CLOCK};\n' + program], input=json.dumps(data), capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)
@@ -100,7 +110,7 @@ def main():
 
     def plan_query(spec):
         al = {'metadata': {'name': 'a1', 'namespace': 'team-a'}, 'spec': spec, 'status': {}}
-        out = jq(it, {'name': 'a1', 'namespace': 'team-a', 'alert': al})
+        out = jq(it, {'name': 'a1', 'namespace': 'team-a', 'alert': al, 'mayCreate': CREATOR})
         return out[0]['q'] if out else None
 
     good = [({'threshold': 5, 'interval': '5m'}, 'otel_logs', 'TimestampTime', 300, None),
@@ -130,9 +140,9 @@ def main():
 
     prog = ra['filter']
     al = {'metadata': {'name': 'a1', 'namespace': 'team-a'}, 'spec': {'threshold': 5, 'interval': '5m'}, 'status': {}}
-    now = int(time.time())
+    now = CLOCK
     last = now // 300 * 300
-    out = jq(prog, {'alert': al, 'series': {'data': [{'t': str(last - 600), 'n': '7'}, {'t': str(last), 'n': '2'}]}})
+    out = jq(prog, {'mayCreate': CREATOR, 'alert': al, 'series': {'data': [{'t': str(last - 600), 'n': '7'}, {'t': str(last), 'n': '2'}]}})
     d = out['data']
     if not (out['available'] and len(d) == 288 and d[-1]['t'] == last and d[-1]['slot'] == 'partial' and d[0]['t'] == last - 287 * 300):
         f.append(f'the grid: available {out["available"]}, {len(d)} points, last {d[-1:]!r}')
@@ -140,16 +150,16 @@ def main():
         f.append(f'the values: {[x["v"] for x in d[-3:]]}')
     if out['threshold'] != 5 or out['max'] < 7:
         f.append(f'threshold {out["threshold"]}, max {out["max"]}')
-    quiet = jq(prog, {'alert': dict(al, spec={'threshold': 50, 'interval': '5m'}), 'series': {'data': []}})
+    quiet = jq(prog, {'mayCreate': CREATOR, 'alert': dict(al, spec={'threshold': 50, 'interval': '5m'}), 'series': {'data': []}})
     if not quiet['available'] or any(x['v'] for x in quiet['data']) or quiet['max'] < 50:
         f.append(f'a quiet alert: {quiet["available"]}, max {quiet["max"]}: the threshold line must be inside the axis')
-    failed = jq(prog, {'alert': al, 'seriesError': [{'code': 500}]})
+    failed = jq(prog, {'mayCreate': CREATOR, 'alert': al, 'seriesError': [{'code': 500}]})
     if failed['available'] or failed['reason'] != 'failed' or failed['data']:
         f.append(f'a failed read: {failed["reason"]!r}')
-    na = jq(prog, {'alert': dict(al, spec={'metricRef': {'name': 'cpu'}, 'interval': '5m'})})
+    na = jq(prog, {'mayCreate': CREATOR, 'alert': dict(al, spec={'metricRef': {'name': 'cpu'}, 'interval': '5m'})})
     if na['available'] or na['reason'] != 'metric':
         f.append(f'a metric alert: {na["reason"]!r}')
-    bad = jq(prog, {'alert': dict(al, spec={'threshold': 1, 'interval': '5m', 'where': '1=1'})})
+    bad = jq(prog, {'mayCreate': CREATOR, 'alert': dict(al, spec={'threshold': 1, 'interval': '5m', 'where': '1=1'})})
     if bad['available'] or bad['reason'] != 'where':
         f.append(f'an unreadable where: {bad["reason"]!r}')
 
@@ -161,7 +171,7 @@ def main():
     # The note's words come from the RESTAction by its reason, each with its key; a failed read says so (it is not "no chart for this alert").
     cases = {'metric': dict(al, spec={'metricRef': {'name': 'cpu'}, 'interval': '5m'}), 'interval': dict(al, spec={'threshold': 1, 'interval': '2d'}),
              'where': dict(al, spec={'threshold': 1, 'interval': '5m', 'where': '1=1'}), 'failed': al}
-    got = {r: jq(prog, dict({'alert': a}, **({'seriesError': [{'code': 500}]} if r == 'failed' else {}))) for r, a in cases.items()}
+    got = {r: jq(prog, dict({'alert': a, 'mayCreate': CREATOR}, **({'seriesError': [{'code': 500}]} if r == 'failed' else {}))) for r, a in cases.items()}
     keys = {r: (o['noteTitleKey'], o['noteTextKey']) for r, o in got.items()}
     if len({k[1] for k in keys.values()}) != 4 or not all(k[1].startswith('app.alerts.detail.signal-note-') for k in keys.values()):
         f.append(f'the note keys: {keys}')

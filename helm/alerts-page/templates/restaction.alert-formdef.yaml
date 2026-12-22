@@ -53,7 +53,12 @@ spec:
     {{/* ClickHouse down or unreadable leaves `where` a plain text field, never a broken form. */}}
     {{/* The time filters are the tables' partition keys (otel_logs TimestampTime, otel_traces */}}
     {{/* Timestamp), so an hour reads an hour; LIMIT bounds the list. */}}
+    {{/* The telemetry store is read under the platform's credential: only when `namespaces` (the namespaces the caller may create alerts
+         in, asked of the authorizer as the caller) is not empty. A caller who may not create gets no suggestions and no call. */}}
     - name: services
+      dependsOn:
+        name: namespaces
+        iterator: '[ select(((.namespaces // []) | length) > 0) | {} ]'
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}

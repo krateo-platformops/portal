@@ -15,6 +15,11 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  {{/* The link to the composition this alert is about is drawn only when alert-detail computed a route for it (the five labels, and
+       the caller may read the composition): never a broken link. */}}
+  apiRef:
+    name: alert-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     vertical: false
     {{/* Wraps on a narrow screen: a row that cannot wrap runs off the left edge at 390px and cuts its first button. */}}
@@ -28,8 +33,17 @@ spec:
       - resourceRefId: alert-detail-investigate
       - resourceRefId: alert-detail-edit
       - resourceRefId: alert-detail-more
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "alert-detail-investigate" } ] + (if (.compRoute // "") != "" then [ { resourceRefId: "alert-detail-composition-link" } ] else [] end) + [ { resourceRefId: "alert-detail-edit" }, { resourceRefId: "alert-detail-more" } ] }'
   resourcesRefs:
     items:
+      - id: alert-detail-composition-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-detail-composition-link
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: alert-detail-investigate
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-detail-investigate

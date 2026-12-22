@@ -215,13 +215,13 @@ def rows(template, data_source):
 
 
 # --- fixtures: raw objects as the apiserver returns them --------------------------------------------
-def incident(name, state, alert, at):
-    return {'metadata': {'name': name, 'labels': {'observability.krateo.io/alert': alert}},
+def incident(name, state, alert, at, ns=None):
+    return {'metadata': dict({'name': name, 'labels': {'observability.krateo.io/alert': alert}}, **({'namespace': ns} if ns else {})),
             'spec': {'triggeredAt': at}, 'status': {'state': state, 'rootCause': {'statement': 'x' * 400}}}
 
 
-def alert(name, state, display='', description=''):
-    return {'metadata': {'name': name}, 'spec': {'displayName': display, 'description': description}, 'status': {'state': state}}
+def alert(name, state, display='', description='', ns=None):
+    return {'metadata': dict({'name': name}, **({'namespace': ns} if ns else {})), 'spec': {'displayName': display, 'description': description}, 'status': {'state': state}}
 
 
 def proposal(name, phase=None, created='2026-11-01T10:00:00Z', decision=None):
@@ -917,7 +917,7 @@ def _():
     check('two sources: Ask keeps both params', got['ask'][2], {'projects': 'krateo-system', 'source': 'alerts,compositions'})
     out = inbox(extras={'projects': 'team-a'})
     check('?projects=team-a: the compositions narrow to it', (out['compositions']['total'], out['compositions']['blueprints']), (0, 0))
-    check('?projects=team-a: the incidents do not (they live in the platform namespace)', out['incidents']['open'], 5)
+    check('?projects=team-a: the incidents narrow to it too (the fixture ones live in the platform namespace)', out['incidents']['open'], 0)
     out = inbox(extras={'source': 'nonsense'})
     got = page(out)
     check('?source=nonsense: nothing in view, said', (got['body'], got['quiet']),
@@ -1073,9 +1073,10 @@ def _():
     got = needs_list(inbox(extras={'state': 'todo', 'projects': 'team-a'}))
     check('?state=todo: only the work, chip active, routes keep the scope', (got['titles'], got['chips']), (
         ['4 proposals waiting for a decision'],
-        [('All', 4, False, '/dashboard?projects=team-a'), ('Faults', 3, False, '/dashboard?projects=team-a&state=fault'),
+        # The incidents and the alerts of this fixture are in the platform's namespace, so team-a counts the agents and the reviews.
+        [('All', 2, False, '/dashboard?projects=team-a'), ('Faults', 1, False, '/dashboard?projects=team-a&state=fault'),
          ('To do', 1, True, '/dashboard?projects=team-a&state=todo')]))
-    check('?state= chooses how the list is drawn, not what is counted', got['count'], 4)
+    check('?state= chooses how the list is drawn, not what is counted', got['count'], 2)
     got = needs_list(inbox(extras={'state': 'fault', 'view': 'table'}))
     check('?view=table: the table, same items, a row opens the page', (got['kids'], [(r[0], r[1], r[2], r[4]) for r in got['table']]), (
         ['dashboard-needs-state-chips', 'dashboard-needs-table'],
@@ -1200,9 +1201,11 @@ def _():
 
 # --- 10b. the ClickHouse request, as snowplow dials it ---------------------------------------------
 # The SQL, written out independently of _audit.tpl's defines (test-audit-page.py's POP and DRY).
-POP = ("ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
+POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit')")
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') OR "
+       "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
+       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc')))")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
           "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
@@ -1228,7 +1231,7 @@ NOT_READS = " AND LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')"
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
     # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
-    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
+    tail = " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:
@@ -1650,6 +1653,58 @@ def _():
           [('Cluster c4 is Down: Unreachable', f'/clusters/{NS}/c4'), ('2 more remote-deploy problems', '/clusters')])
     check('seven Down clusters: the tile counts all seven', [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'],
           [('Clusters needing attention', '7', 'of 7 clusters', 'red')])
+
+
+TENANT_RAW = {
+    'incidents': {'items': [incident('probe-1', 'Open', 'probe', '2026-11-01T00:00:00Z', ns='team-a'),
+                            incident('probe-2', 'Open', 'probe', '2026-11-02T00:00:00Z', ns='team-a'),
+                            incident('probe-1', 'Open', 'latency', '2026-11-03T00:00:00Z', ns='team-b'),
+                            incident('old', 'Resolved', 'probe', '2026-09-01T00:00:00Z', ns='team-b'),
+                            incident('plat-1', 'Open', 'disk', '2026-11-04T00:00:00Z', ns=NS),
+                            incident('plat-2', 'Open', 'disk', '2026-11-05T00:00:00Z', ns=NS),
+                            incident('plat-3', 'Open', 'disk', '2026-11-06T00:00:00Z')]},
+    'alerts': {'items': [alert('probe', 'ALERT', 'Probe failing', ns='team-a'), alert('lat', 'OK', ns='team-a'),
+                         alert('probe', 'OK', ns='team-b'),
+                         alert('disk', 'ALERT', 'Disk full', ns=NS), alert('mem', 'ALERT', 'Memory', ns=NS)]},
+}
+
+
+def tenant_inbox(projects=None):
+    return inbox(extras={'projects': projects} if projects is not None else None, raw=TENANT_RAW)
+
+
+@case('?projects= narrows the open incidents and the alerts firing, as it narrows the compositions')
+def _():
+    def figures(out):
+        return (out['incidents']['open'], out['incidents']['alerts'], out['alerts']['firing'], out['alerts']['total'], out['alerts']['ok'])
+    check('no selection: everything the caller may read (a 2, b 1, platform 3 open; 3 of 5 alerts firing)', figures(tenant_inbox()), (6, 3, 3, 5, 2))
+    check('an empty selection is no selection', figures(tenant_inbox('')), (6, 3, 3, 5, 2))
+    check('team-a: its two incidents, one firing alert of its two', figures(tenant_inbox('team-a')), (2, 1, 1, 2, 1))
+    check('team-b: one open incident (the resolved one is not open), no alert firing', figures(tenant_inbox('team-b')), (1, 1, 0, 1, 1))
+    check('team-a,team-b: both tenants, never the platform namespace', figures(tenant_inbox('team-a,team-b')), (3, 2, 1, 3, 2))
+    check('the platform namespace chosen alone: its own', figures(tenant_inbox(NS)), (3, 1, 2, 2, 0))
+    check('a tenant with none of either reads 0, not the platform\'s', figures(tenant_inbox('team-c')), (0, 0, 0, 0, 0))
+    check('the same incident name in two namespaces counts once in each', (tenant_inbox('team-a')['incidents']['open'], tenant_inbox('team-b')['incidents']['open']), (2, 1))
+
+
+@case('?projects=: the strip, the cards, the facet counts and the calm lines say the narrowed figures, and every link carries ?projects')
+def _():
+    got = page(tenant_inbox('team-a'))
+    strip = {t[0]: t[1] for t in got['strip']}
+    check('team-a: the tiles', (strip['Open incidents'], strip['Alerts firing']), ('2', '1'))
+    check('team-a: the facet counts', dict((o[1], o[2]) for o in got['options'] if o[1] in ('incidents', 'alerts')), {'incidents': 2, 'alerts': 1})
+    check('team-a: the cards are the tenant\'s', [t for t in got['titles'] if 'incident' in t or 'alert' in t],
+          ['2 open incidents', '1 alert firing'])
+    hrefs = [c['navigateTo'] for c in got['cards'] if c['navigateTo'].startswith(('/incidents', '/alerts'))]
+    check('team-a: the incidents and alerts cards keep the selection, so the number and the list agree', sorted(hrefs),
+          ['/alerts?status=alert&projects=team-a', '/incidents?status=open&projects=team-a'])
+    check('team-a,team-b: the selection is carried whole', sorted(c['navigateTo'] for c in page(tenant_inbox('team-a,team-b'))['cards']
+                                                                  if c['navigateTo'].startswith(('/incidents', '/alerts'))),
+          ['/alerts?status=alert&projects=team-a%2Cteam-b', '/incidents?status=open&projects=team-a%2Cteam-b'])
+    quiet = page(tenant_inbox('team-c'))
+    check('a tenant with none: no incident card, no alert card', [t for t in quiet['titles'] if 'incident' in t or 'alert' in t], [])
+    check('a tenant with none: the tiles read 0', {t[0]: t[1] for t in quiet['strip']}['Open incidents'], '0')
+    check('no selection: the platform\'s whole figure, as before', {t[0]: t[1] for t in page(tenant_inbox())['strip']}['Open incidents'], '6')
 
 
 # --- 11. the widgets against the CRDs ------------------------------------------------------------------------

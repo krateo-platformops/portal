@@ -60,16 +60,52 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{/* EVERY NAMESPACE THE CALLER MAY READ, with no namespace written here: the cluster-wide list under a userAccessFilter (as compositions-list does for its CompositionDefinitions). snowplow lists as its own account, then keeps the items in the namespaces where the CALLER may list them, so a tenant sees its own namespace's incidents and an administrator every namespace. */}}
     - name: incidents
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/incidents
+      path: /apis/observability.krateo.io/v1alpha1/incidents
       verb: GET
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
+        namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: incidentsError
     - name: alerts
-      path: /apis/observability.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/alerts
+      path: /apis/observability.krateo.io/v1alpha1/alerts
       verb: GET
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resource: alerts
+        namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: alertsError
+    {{/* WHETHER THE CALLER MAY LIST INCIDENTS IN EVERY NAMESPACE (no namespace in the check: cluster-wide), so the scope line can say "every namespace" instead of counting them.
+         Only an explicit yes counts; a failed or unanswered check leaves the count.
+         A namespace left out of `access` asks at cluster scope (snowplow apis/templates/v1/core.go:174, AccessSpec.Namespace: "absent or \"\" asks at cluster scope"). */}}
+    - name: listAll
+      continueOnError: true
+      errorKey: listAllError
+      access:
+        verb: list
+        group: observability.krateo.io
+        resource: incidents
+    {{/* WHERE THE CALLER MAY READ INCIDENTS: the namespaces they may list incidents in. The scope line is drawn from this list, so a page with no incident still says whose
+         incidents it shows (or that no namespace has been shared). A failed read leaves the scope to the rows. */}}
+    - name: readNamespaces
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: readNamespacesError
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resourcesFrom: '["incidents"]'
+        namespaceFrom: .metadata.name
+      filter: "[ (.readNamespaces.items // [])[] | .metadata.name ]"
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
@@ -105,7 +141,10 @@ spec:
     | ({ "24h": "the last 24 hours", "7d": "the last 7 days", "30d": "the last 30 days" }[$range]) as $rangeText
     | ({ "24h": { resolved: "app.incidents.stats.detail-resolved-24h", median: "app.incidents.stats.detail-median-24h", none: "app.incidents.stats.detail-none-24h" }, "7d": { resolved: "app.incidents.stats.detail-resolved-7d", median: "app.incidents.stats.detail-median-7d", none: "app.incidents.stats.detail-none-7d" }, "30d": { resolved: "app.incidents.stats.detail-resolved-30d", median: "app.incidents.stats.detail-median-30d", none: "app.incidents.stats.detail-none-30d" } }[$range]) as $rangeKeys
     | ((.projects // "") | tostring) as $projects
-    | (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
+    {{/* ?projects= is a scope on the data, not only a parameter of the links: the incidents (and the alerts awaiting one) of the namespaces it names, nothing else. No selection is every namespace the caller may read. */}}
+    | ($projects | split(",") | map(select(. != ""))) as $projSel
+    | def inScope($ns): ($projSel | length) == 0 or any($projSel[]; . == $ns);
+      (($in.q // "") | tostring | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
     | ($qRaw | ascii_downcase) as $q
     # The params every link on the page carries, in the page's order; one is set by each link.
     | def href($status; $rng; $view):
@@ -115,28 +154,29 @@ spec:
           (if $view then "view=table" else empty end),
           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ]
         | if length == 0 then "/incidents" else "/incidents?" + join("&") end;
-      ((.incidents.items) // []) as $items
-    | ((.alerts.items) // []) as $alerts
+      ((.incidents.items) // [] | map(select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")))) as $items
+    | ((.alerts.items) // [] | map(select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")))) as $alerts
     | (.alertsError != null) as $alertsFailed
-    | ($alerts | map({ key: (.metadata.name // ""), value: ((.spec.displayName // "") | dispname) }) | from_entries) as $alertBy
+    | ($alerts | map({ key: ((.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")), value: ((.spec.displayName // "") | dispname) }) | from_entries) as $alertBy
     | now as $now
     # Each incident's place among its alert's incidents, counted over every incident read (not only
     # the state on screen), by the rule incident-detail's ordinalLabel uses (portal.incidentOrdinalDefs).
-    | ($items | incidentPlaces) as $places
+    {{/* The place among an alert's incidents is per namespace (an alert name is only unique within one), so the helper runs once per namespace and its keys carry it. */}}
+    | ($items | group_by(.metadata.namespace // "") | map(. as $g | ($g | incidentPlaces) | with_entries(.key = (($g[0].metadata.namespace // "{{ $.Release.Namespace }}") + "/" + .key))) | add // {}) as $places
     | ($items | map(
         (.status.state // "Analyzing") as $state
         | incidentAlert as $alert
-        | ($alertBy[$alert] // "") as $dn
+        | (.metadata.namespace // "{{ $.Release.Namespace }}") as $ns
+        | ($alertBy[$ns + "/" + $alert] // "") as $dn
         | incidentWhen as $at
-        | ($places[.metadata.name // ""] // null) as $place
+        | ($places[$ns + "/" + (.metadata.name // "")] // null) as $place
         | (.status.rootCause.statement // "") as $rc
         | (.status.analyzedResources // []) as $analyzed
         | (([ $analyzed[] | select((.gvr // "") | contains("composition")) ] | first) // $analyzed[0] // null) as $t
         | (.status.howToFix // {}) as $fix
         | {
             name: (.metadata.name // ""),
-            # A namespaced list omits .metadata.namespace per item; these incidents are in the namespace just listed.
-            namespace: "{{ $.Release.Namespace }}",
+            namespace: $ns,
             title: (if $dn != "" then $dn elif $alert != "" then $alert elif $rc != "" then ($rc | sub("\\.\\s*$"; "")) else (.metadata.name // "") end),
             # An incident no model analyses is not a failed analysis: its alert is analysed by a person
             # (label observability.krateo.io/analysis=human; alert-provider still writes its reason into
@@ -347,6 +387,18 @@ spec:
        end
        + (if $q != "" and ($rows | length) > 0 then " These are only the incidents matching the search \"" + ($qRaw | cap(80)) + "\"." else "" end)) as $prompt
     | {
+        {{/* The namespaces the list spans (what the caller may read), and the line the page says about them: one namespace is named, several are counted. A card names its namespace only when the list spans more than one. */}}
+        namespaces: ($allRows | map(.namespace) | unique),
+        scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
+                | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+                | if $failed then { kind: "none" }
+                  elif ($projSel | length) == 1 then { kind: "one", namespace: $projSel[0], count: 1 }
+                  elif ($projSel | length) > 1 then { kind: "many", namespace: "", count: ($projSel | length) }
+                  elif $all then { kind: "all", namespace: "", count: 0 }
+                  elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
+                  elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }
+                  elif (($in.readNamespacesError // null) == null) then { kind: "empty", namespace: "", count: 0 }
+                  else { kind: "none" } end),
         rows: $shown,
         hasSeverity: ([ $shown[] | select((.severityKey // "app.incidents.severity.unset") != "app.incidents.severity.unset") ] | length > 0),
         hasCategory: ([ $shown[] | select((.category // "") != "") ] | length > 0),
