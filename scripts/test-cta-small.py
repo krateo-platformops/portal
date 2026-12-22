@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seven small findings of the CTA audit, each checked on the rendered chart, each with a CONTROL on origin/main's chart (OLD_REF) that must fail:
+"""Seven small findings of the CTA audit, each checked on the rendered chart, each with a CONTROL on the chart of 1.8.313, the last release before the change (OLD_REF; a tag, since main is the new chart once this is merged) that must fail:
   155 Settings > Theme: a note above Reset says how it differs from Discard changes     160 the grant-scope placeholder names the namespace and says what it is
   163 the existing-grants card says a row click re-scopes the page                       179 the reviews' two caps (24, then 8 a page) are said once, with the numbers
   184 "Record as change request open" has a sentence saying what it does                 199 Save draft says the draft stays in this browser
@@ -15,7 +15,7 @@ import tempfile
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OLD_REF = os.environ.get('OLD_REF', 'origin/main')
+OLD_REF = os.environ.get('OLD_REF', '1.8.313')
 fails = []
 
 
