@@ -26,6 +26,14 @@ spec:
         apiVersions: ["*"]
         operations: [CREATE, UPDATE]
         resources: ["*"]
+  {{/* Kyverno is called only when it matters: on CREATE, or when the stamp differs between the object and the stored one (typed, changed or removed). Controllers
+       write compositions all the time and never touch the annotation; without this every one of those writes would make the trip. */}}
+  matchConditions:
+    - name: stamp-is-in-play
+      expression: >-
+        request.operation == "CREATE"
+        || (has(object.metadata.annotations) && "krateo.io/created-by" in object.metadata.annotations ? object.metadata.annotations["krateo.io/created-by"] : "")
+           != (has(oldObject.metadata.annotations) && "krateo.io/created-by" in oldObject.metadata.annotations ? oldObject.metadata.annotations["krateo.io/created-by"] : "")
   mutations:
     - patchType: ApplyConfiguration
       applyConfiguration:

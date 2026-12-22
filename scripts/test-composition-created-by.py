@@ -68,6 +68,7 @@ def main():
            (rule['apiGroups'], rule['apiVersions'], rule['resources'], sorted(rule['operations'])), (['composition.krateo.io'], ['*'], ['*'], ['CREATE', 'UPDATE']))
     expect('it does not fail closed: a Kyverno outage must not stop every composition', pol['spec']['failurePolicy'], 'Ignore')
     expr = pol['spec']['mutations'][0]['applyConfiguration']['expression']
+    expect('the policy is called only on a create or when the stamp differs from the stored one', ('matchConditions' in pol['spec'], 'oldObject' in pol['spec']['matchConditions'][0]['expression'] and 'CREATE' in pol['spec']['matchConditions'][0]['expression']), (True, True))
     expect('a create writes the request user over whatever the object brought (no "+(...)" keep-existing anchor)', ('request.userInfo.username' in expr, '+(' in expr), (True, False))
 
     # THE ROW
@@ -102,14 +103,22 @@ def main():
         cases = [('by-person', 'alex.rivera', None, 'CREATE', 'alex.rivera'),
                  ('by-sa', 'system:serviceaccount:krateo-system:flux-applier', None, 'CREATE', 'system:serviceaccount:krateo-system:flux-applier'),
                  ('brings-own', 'alex.rivera', {'krateo.io/created-by': 'someone.else'}, 'CREATE', 'alex.rivera'),
-                 ('update-keeps', 'other.person', {'krateo.io/created-by': 'alex.rivera'}, 'UPDATE', 'alex.rivera')]
-        for name, user, ann, op, want in cases:
+                 # The CLI gives an UPDATE the same object twice, so the stamp does not differ and Kyverno is not called: the condition skips it.
+                 ('update-skipped', 'other.person', {'krateo.io/created-by': 'alex.rivera'}, 'UPDATE', 'alex.rivera', 'skip', True),
+                 # CONTROL: the same update against the policy WITHOUT its condition does run, and keeps the stamp: it is the condition that skips it.
+                 ('update-runs-without-condition', 'other.person', {'krateo.io/created-by': 'alex.rivera'}, 'UPDATE', 'alex.rivera', 'pass', False)]
+        for name, user, ann, op, want, *more in cases:
+            expected, with_condition = (more + ['pass', True])[:2] if more else ('pass', True)
             case = os.path.join(tmp, name)
             os.makedirs(case)
             for fname, doc in (('resource.yaml', res(name, ann)), ('userinfo.yaml', {'apiVersion': 'cli.kyverno.io/v1alpha1', 'kind': 'UserInfo', 'metadata': {'name': 'u'}, 'userInfo': {'username': user, 'groups': ['system:authenticated']}})):
                 with open(os.path.join(case, fname), 'w', encoding='utf-8') as fh:
                     yaml.safe_dump(doc, fh)
-            shutil.copy(os.path.join(tmp, 'policy.yaml'), case)
+            variant = json.loads(json.dumps(pol))
+            if not with_condition:
+                variant['spec'].pop('matchConditions')
+            with open(os.path.join(case, 'policy.yaml'), 'w', encoding='utf-8') as fh:
+                yaml.safe_dump(variant, fh)
             os.makedirs(os.path.join(case, 'crds'))
             with open(os.path.join(case, 'crds', 'postgres.yaml'), 'w', encoding='utf-8') as fh:
                 yaml.safe_dump({'apiVersion': 'apiextensions.k8s.io/v1', 'kind': 'CustomResourceDefinition', 'metadata': {'name': 'postgreses.composition.krateo.io'},
@@ -121,11 +130,11 @@ def main():
             with open(os.path.join(case, 'patched.yaml'), 'w', encoding='utf-8') as fh:
                 yaml.safe_dump(patched, fh)
             test = {'apiVersion': 'cli.kyverno.io/v1alpha1', 'kind': 'Test', 'metadata': {'name': name}, 'policies': ['policy.yaml'], 'resources': ['resource.yaml'], 'clusterResources': ['cluster.yaml'], 'userinfo': 'userinfo.yaml',
-                    'results': [{'policy': 'composition-created-by', 'isMutatingPolicy': True, 'kind': 'Postgres', 'resources': [name], 'result': 'pass', 'patchedResources': 'patched.yaml', **({'operation': op} if op != 'CREATE' else {})}]}
+                    'results': [{'policy': 'composition-created-by', 'isMutatingPolicy': True, 'kind': 'Postgres', 'resources': [name], 'result': expected, **({'patchedResources': 'patched.yaml'} if expected == 'pass' else {}), **({'operation': op} if op != 'CREATE' else {})}]}
             with open(os.path.join(case, 'kyverno-test.yaml'), 'w', encoding='utf-8') as fh:
                 yaml.safe_dump(test, fh)
             done = subprocess.run([cli, 'test', case], capture_output=True, text=True)
-            expect(f'policy run, {name}: the stamp is {want!r}', (done.returncode, 'Fail' in done.stdout), (0, False))
+            expect(f'policy run, {name}: {expected}, the stamp is {want!r}', (done.returncode, 'Fail' in done.stdout), (0, False))
             if done.returncode != 0:
                 print(done.stdout[-800:], done.stderr[-400:])
         # CONTROL: the harness can fail. The same create with the wrong expected stamp must be refused by the CLI.
