@@ -1052,9 +1052,10 @@ def _():
     got = needs_list(inbox(extras={'state': 'todo', 'projects': 'team-a'}))
     check('?state=todo: only the work, chip active, routes keep the scope', (got['titles'], got['chips']), (
         ['4 proposals waiting for a decision'],
-        [('All', 4, False, '/dashboard?projects=team-a'), ('Faults', 3, False, '/dashboard?projects=team-a&state=fault'),
+        # The incidents and the alerts of this fixture are in the platform's namespace, so team-a counts the agents and the reviews.
+        [('All', 2, False, '/dashboard?projects=team-a'), ('Faults', 1, False, '/dashboard?projects=team-a&state=fault'),
          ('To do', 1, True, '/dashboard?projects=team-a&state=todo')]))
-    check('?state= chooses how the list is drawn, not what is counted', got['count'], 4)
+    check('?state= chooses how the list is drawn, not what is counted', got['count'], 2)
     got = needs_list(inbox(extras={'state': 'fault', 'view': 'table'}))
     check('?view=table: the table, same items, a row opens the page', (got['kids'], [(r[0], r[1], r[2], r[4]) for r in got['table']]), (
         ['dashboard-needs-state-chips', 'dashboard-needs-table'],
