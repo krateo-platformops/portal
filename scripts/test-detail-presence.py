@@ -42,7 +42,10 @@ def render(chart_dir, name):
         c = os.path.join(tmp, 'c')
         subprocess.run(['cp', '-r', chart_dir, c], check=True)
         meta = os.path.join(c, 'Chart.yaml')
-        open(meta, 'w').write(open(meta).read().replace('CHART_VERSION', '0.0.0-test').replace('APP_VERSION', '0.0.0-test').replace('SOURCE_REF', '0.0.0-test'))
+        with open(meta, encoding='utf-8') as fh:
+            text = fh.read()
+        with open(meta, 'w', encoding='utf-8') as fh:
+            fh.write(text.replace('CHART_VERSION', '0.0.0-test').replace('APP_VERSION', '0.0.0-test').replace('SOURCE_REF', '0.0.0-test'))
         proc = subprocess.run(['helm', 'template', 't', c, '--namespace', NS, '--set', f'namespace={NS}', '--set', 'readerGroups={admins}'], capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f'helm template failed for {name}:\n{proc.stderr.strip()}')
