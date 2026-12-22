@@ -1160,23 +1160,22 @@ def check_contract_1_9_and_1_10(chart):
     o3, _ = detail(chart, group=old, all=listing(GROUPS))
     b3 = wd(chart, 'Alert', 'group-banner', o3, ID, 'settings banner no object')
     expect(f, 'declared by nothing the service names: the older sentence', (b3['titleKey'], b3['descriptionKey'], b3.get('rowItems')), ('app.groups.group-banner-settings.title', 'app.groups.group-banner-settings.body', []))
-    # the refusal of a removal names the objects that declare the membership: shown in the page, read back from what the remove action carried
-    rm = chart.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0]['onErrorSetExtras']
+    # the refusal of a removal names the objects that declare the membership in its causes; the ACTION shows each as a link (causeLinks, frontend 1.8.232), from `declaredKinds`.
+    # Nothing goes through the page's address: no extra, no banner of the page.
     rec = BY_N[N_DECLARED_MEMBERSHIP()]['body']
     causes = rec['details']['causes']
-    carried = tbi.jq(rm['refusedBy'][2:-1], {'response': {'message': rec['message'], 'details': {'causes': causes}}})
-    expect(f, 'the remove action carries the refused objects (recorded: a GroupMembership, field namespace/name) in a page extra', carried, 'GroupMembership:' + causes[0]['field'])
     ns_, nm_ = causes[0]['field'].split('/')
-    o4 = resolve(tmp, 'groups-detail', {'group': served_answer(N_DECLARED2()), 'all': served_answer(N_LIST())}, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': carried})[0]
-    expect(f, 'read back, each part checked', (o4['refused'], [(o['kind'], o['namespace'], o['name'], o['href']) for o in o4['refusedBy']]), ('from_installation_settings', [('GroupMembership', ns_, nm_, f'/resources/{ns_}/identity.krateo.io/v1alpha1/groupmemberships/{nm_}')]))
-    bad = resolve(tmp, 'groups-detail', {'group': served_answer(N_DECLARED2()), 'all': served_answer(N_LIST())}, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': 'a b:c,<x>:y/z,K:../..,K:a/b/c,GroupMembership:ns/n:extra,K:-x'})[0]
-    expect(f, 'control: a part that is not a kind and a name is dropped, never echoed', bad['refusedBy'], [])
-    shown = ids(wd(tmp, 'Flex', 'page-group', o4, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': carried}, 'refused flex')['items'])
-    expect(f, 'the banner of the refused removal is drawn after the refusal', 'group-refused-installation' in shown, True)
-    none = ids(wd(tmp, 'Flex', 'page-group', resolve(tmp, 'groups-detail', {'group': served_answer(N_DECLARED2()), 'all': served_answer(N_LIST())}, {'id': 'x'})[0], {'id': 'x'}, 'plain flex')['items'])
-    expect(f, 'control: not before it', 'group-refused-installation' in none, False)
-    ab = wd(tmp, 'Alert', 'group-refused-installation', o4, {'id': 'x', 'refused': 'from_installation_settings@1', 'refusedBy': carried}, 'refused alert')
-    expect(f, 'it names the object as a link', [(i['text'], i['href']) for i in ab['rowItems']], [(f'Declared by {nm_} in {ns_}', f'/resources/{ns_}/identity.krateo.io/v1alpha1/groupmemberships/{nm_}')])
+    rm = tmp.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0]
+    expect(f, 'the remove action carries no page extra for a refusal', 'onErrorSetExtras' in rm, False)
+    link = {l['reason']: l for l in rm.get('causeLinks', [])}
+    expect(f, 'one causeLinks entry per declared kind, the field cut on / into namespace and name', sorted(link), sorted(k[0] for k in KINDS))
+    c0 = link[causes[0]['reason']]
+    expect(f, 'the recorded cause (a GroupMembership, field namespace/name) links to its resources page', (c0['split'], c0['parts'], c0['path'].replace('${namespace}', ns_).replace('${name}', nm_)),
+           ('/', ['namespace', 'name'], f'/resources/{ns_}/identity.krateo.io/v1alpha1/groupmemberships/{nm_}'))
+    expect(f, 'control: with no declaredKinds there is no causeLinks, so every cause is text', 'causeLinks' in chart.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0], False)
+    expect(f, 'the delete lists them beside the bindings', sorted(l['reason'] for l in tmp.get('Button', 'group-delete')['spec']['widgetData']['actions']['service'][0]['causeLinks']), sorted(['RoleBinding', 'ClusterRoleBinding'] + [k[0] for k in KINDS]))
+    expect(f, 'the sentence for the code stays', any(c.get('when', '').endswith('startswith("from_installation_settings:") }') for c in rm['errorMessageCases']), True)
+    expect(f, 'the banner of a refused removal and its extras are gone', ([d for d in tmp.docs if d.get('metadata', {}).get('name') == 'group-refused-installation'], 'refusedBy' in tmp.get('Flex', 'page-group')['spec']['keyExtras'] if 'keyExtras' in tmp.get('Flex', 'page-group')['spec'] else False), ([], False))
     # (the service actions have no payload any more: every field of a body is named in payloadToOverride)
     for kind, name in (('Form', 'group-add-person-form'), ('Form', 'group-describe-form'), ('Form', 'groups-create-form'), ('Form', 'group-create-inside-form')):
         a = chart.get(kind, name)['spec']['widgetData']['actions']['service'][0]

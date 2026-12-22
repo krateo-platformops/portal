@@ -72,3 +72,21 @@
   key: app.groups.refusal.unavailable
   fallback: The sign-in system didn’t answer. Nothing was changed. Try again in a moment.
 {{- end }}
+
+{{/* Where a refusal's causes link to when the cause is an object the installation declares (reason = the object's kind, field = namespace/name): one entry per
+     kind in `declaredKinds`, to the resources page. A kind with no entry is shown as text by the frontend. The items alone, and the same under `causeLinks:`
+     (nothing at all when no kind is listed). */}}
+{{- define "groups.declaredCauseLinkItems" -}}
+{{- range (.Values.declaredKinds | default list) }}
+- reason: {{ .kind | quote }}
+  split: /
+  parts: [namespace, name]
+  path: {{ printf "/resources/${namespace}/%s/%s/${name}" .apiVersion .plural | quote }}
+{{- end }}
+{{- end -}}
+{{- define "groups.declaredCauseLinks" -}}
+{{- if (.Values.declaredKinds | default list) }}
+causeLinks:
+  {{- include "groups.declaredCauseLinkItems" . | nindent 2 }}
+{{- end }}
+{{- end -}}

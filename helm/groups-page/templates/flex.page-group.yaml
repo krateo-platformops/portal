@@ -17,7 +17,7 @@ metadata:
     "krateo.io/filter-keys": "n"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [id, n, refused, refusedBy]
+  keyExtras: [id, n, refused]
   identityContext:
     - username
   apiRef:
@@ -40,7 +40,6 @@ spec:
         + (if (.failed // false) then [ { resourceRefId: "group-unavailable" } ]
            else
              (if ((.group.note // "") != "" or (.readOnly // false)) then [ { resourceRefId: "group-banner" } ] else [] end)
-             + (if ((.refused // "") == "from_installation_settings") and (((.refusedBy // []) | length) > 0) then [ { resourceRefId: "group-refused-installation" } ] else [] end)
              + (if ((.refused // "") == "in_use") and ((((.boundTo // []) | length) + ((.inside // []) | length) + ((.rules // []) | length)) > 0) then [ { resourceRefId: "group-delete-blocked" } ] else [] end)
              + [ { resourceRefId: "group-main" } ]
            end) }
@@ -55,12 +54,6 @@ spec:
     - id: group-banner
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: group-banner
-      namespace: {{ $.Values.namespace }}
-      resource: alerts
-      verb: GET
-    - id: group-refused-installation
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: group-refused-installation
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET

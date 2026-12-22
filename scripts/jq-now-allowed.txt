@@ -47,3 +47,4 @@ Form/blueprint-register-form	stamp	registered.at and chart.at written to the onb
 Form/blueprint-approve-form	stamp	approved.at written to the onboarding record when the person presses Approve (a jq now at click time); written, never read back as an age
 Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
 Form/blueprint-validate-form	stamp	validated.at written to the onboarding record when the person presses Validate (a jq now at click time); written, never read back as an age
+Button/group-delete	unique	a per-refusal value on the page extra `refused` so a second identical refusal rereads (what still uses the group, the new number of people); never shown as a time

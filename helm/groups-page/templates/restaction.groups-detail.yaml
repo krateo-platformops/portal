@@ -110,10 +110,6 @@ spec:
       | ([ {{ (.Values.declaredKinds | default list) | toJson }}[] | select(.kind == $k) ][0]) as $d
       | if ($d == null) or (.name // "") == "" or (.namespace // "") == "" then ""
         else "/resources/" + .namespace + "/" + $d.apiVersion + "/" + $d.plural + "/" + .name end;
-    # What a page extra carries of a refusal's causes ("Kind:namespace/name,..."): read back here, each part checked, at most ten.
-    def refusedObjects($raw): [ (($raw // "") | tostring | split(",")[0:10])[] | split(":")
-        | select(length == 2 and (.[0] | test("^[A-Za-z]{1,63}$")) and (.[1] | split("/") | (length == 1 or length == 2) and all(.[]; test("^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$"))))
-        | { kind: .[0], namespace: (.[1] | split("/") | if length == 2 then .[0] else "" end), name: (.[1] | split("/") | .[-1]) } | . + { href: objectHref } ];
     def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
     def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
     def ruleLine:
@@ -217,9 +213,7 @@ spec:
         },
         # What the last refused delete said, set by the page after the refusal ("in_use@<moment>"): only these two are kept, so nothing else a caller
         # sends comes back out. The page rereads with it, so what it lists and the number it asks to confirm are fresh.
-        refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" or . == "from_installation_settings" then . else "" end),
-        # The objects a refused removal named (a membership the installation declares): carried in a page extra by the remove action, parsed and checked here.
-        refusedBy: refusedObjects(.refusedBy),
+        refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" then . else "" end),
         effectAlert: { type: "info", message: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .text), messageKey: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .key), messageParams: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .params) },
         deleteConfirmation: (effectGroup(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
           | (($g.people // 0) | tonumber? // 0) as $n

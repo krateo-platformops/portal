@@ -7,9 +7,6 @@
       "app.groups.group-blocked.binding",
       "app.groups.group-blocked.inside"
     ],
-    "Alert/group-refused-installation rowItems": [
-      "app.groups.group-banner-declared.item"
-    ],
     "Descriptions/group-details items": [
       "app.groups.group-details.bindings",
       "app.groups.group-details.description",
@@ -101,10 +98,6 @@
         "app.groups.group-people.more-body-count"
       ],
       "title": "app.groups.group-people.more-title"
-    },
-    "Alert/group-refused-installation": {
-      "description": "app.groups.group-refused-installation.body",
-      "title": "app.groups.group-refused-installation.title"
     },
     "Alert/groups-first-page": {
       "description": "app.groups.first-page.body",

@@ -63,6 +63,7 @@ spec:
               path: /resources/${namespace}/rbac.authorization.k8s.io/v1/rolebindings/${name}
             - reason: ClusterRoleBinding
               path: /resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/${field}
+            {{- include "groups.declaredCauseLinkItems" . | nindent 12 }}
           errorMessageCases:
             {{- include "groups.errorCases" . | nindent 12 }}
   widgetDataTemplate:
