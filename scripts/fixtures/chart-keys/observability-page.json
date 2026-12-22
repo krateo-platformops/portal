@@ -557,6 +557,9 @@
         "Paragraph/obs-slo-desc": {
           "text": "app.observability.slo.description"
         },
+        "Paragraph/obs-slo-no-console": {
+          "text": "app.observability.slo.no-console"
+        },
         "Paragraph/obs-slo-trend-none": {
           "text": [
             "app.observability.slo-trend.none",

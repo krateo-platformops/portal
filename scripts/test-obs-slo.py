@@ -260,6 +260,19 @@ def check_health_tile(c):
     return p
 
 
+def check_console_link_or_the_line_that_says_why(c):
+    """With observabilityConsoleUrl the tab links the console; without it, one line says what to set (never a silently missing button)."""
+    problems = []
+    ids = lambda chart: [i['resourceRefId'] for i in chart.get('Col', 'obs-tab-slos')['spec']['widgetData']['items']]
+    refs = lambda chart: [r['id'] for r in chart.get('Col', 'obs-tab-slos')['spec']['resourcesRefs']['items']]
+    linked = traces.render(console='https://logs.example.org')
+    expect(problems, 'a console is set: the link, not the line', ('obs-slo-hyperdx-link' in ids(linked), 'obs-slo-no-console' in ids(linked)), (True, False))
+    expect(problems, 'no console: the line, not the link, and the ref is declared', ('obs-slo-hyperdx-link' in ids(c), 'obs-slo-no-console' in ids(c), 'obs-slo-no-console' in refs(c)), (False, True, True))
+    wd = c.get('Paragraph', 'obs-slo-no-console')['spec']['widgetData']
+    expect(problems, 'it names the value to set, by the released key', ('observabilityConsoleUrl' in wd['text'], wd['textKey']), (True, 'app.observability.slo.no-console'))
+    return problems
+
+
 def main():
     args = sys.argv[1:]
     crds_dir, source = None, ''
@@ -278,6 +291,7 @@ def main():
         ('the SQL file\'s rules: overflow, straddle, le, no samples, unreadable', lambda: check_rules(c)),
         ('board 3: 30 days and the error budget, or the range while the rollup table is missing', lambda: check_30d(c)),
         ('the widgets: explanation or table, exception-only colour, the tab', lambda: check_widgets(c)),
+        ('the console link, or the line that says why there is none', lambda: check_console_link_or_the_line_that_says_why(c)),
     ]
     if crds_dir:
         checks.append(('(authored widgets queued for validation)', lambda: check_authored(c)))
