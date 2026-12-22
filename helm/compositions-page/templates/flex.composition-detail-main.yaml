@@ -12,20 +12,19 @@ spec:
     vertical: true
     gap: middle
     allowedResources:
-      - rows
       - cards
       - flexes
     items:
-      - resourceRefId: composition-detail-status-row
+      - resourceRefId: composition-detail-status-slot
       - resourceRefId: card-composition-detail-spec
       - resourceRefId: composition-detail-resources
   resourcesRefs:
     items:
-      - id: composition-detail-status-row
+      - id: composition-detail-status-slot
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-status-row
+        name: composition-detail-status-slot
         namespace: {{ $.Values.namespace }}
-        resource: rows
+        resource: flexes
         verb: GET
       - id: card-composition-detail-spec
         apiVersion: widgets.templates.krateo.io/v1beta1

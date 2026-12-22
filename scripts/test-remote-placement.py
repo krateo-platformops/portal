@@ -307,7 +307,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
         got = ids('Card', 'card-composition-detail-status', out)
         expect(f, f'{label}: the Status card draws the figures derived from the resources read', [i for i in derived if i in got], local_derived if status_has else [])
         expect(f, f'{label}: the Status card keeps the incidents', 'composition-incidents' in got, True)
-        expect(f, f'{label}: the status slot is the whole row (no Resources or Reconcile panel repeating it)', [i['resourceRefId'] for i in chart.get('Row', 'composition-detail-status-row')['spec']['widgetData']['items']],
+        expect(f, f'{label}: the status slot heads the left column (no Resources or Reconcile panel repeating it)', [i['resourceRefId'] for i in chart.get('Flex', 'composition-detail-main')['spec']['widgetData']['items']][:1],
                ['composition-detail-status-slot'])
     out = detail_out(chart)
     alert = (tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'titleKey'), out), tbi.jq(chart.expression('Alert', 'composition-detail-remote-resources', 'titleParams'), out),
