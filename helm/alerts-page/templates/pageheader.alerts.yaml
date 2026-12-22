@@ -1,5 +1,5 @@
-{{/* The /alerts page header — the title, the line under it ("5 alerts · 2 firing", the approved canvas: every alert the person may */}}
-{{/* see, never the rows a search or a chip leaves, from the same read as the figures) and both create routes, in one CR. */}}
+{{/* The /alerts page header — the title and both create routes, in one CR. No subtitle: the */}}
+{{/* shell's breadcrumb (Observability / Alerts) sits above the title, and the figures say the rest. */}}
 {{/* */}}
 {{/* Replaces five: flex.alerts-header (a vertical Flex), paragraph.alerts-eyebrow, */}}
 {{/* paragraph.alerts-title, paragraph.alerts-subtitle, and flex.alerts-header-actions (a */}}
@@ -32,7 +32,6 @@ spec:
   widgetData:
     title: Alerts
     titleKey: app.alerts.header.title
-    subtitle: ""
     allowedResources:
     - buttons
     {{/* Right-aligned by the widget, so the page composition no longer needs a justify:flex-end */}}
@@ -46,10 +45,6 @@ spec:
     - resourceRefId: alerts-drafts
     - resourceRefId: alerts-new
   widgetDataTemplate:
-  - forPath: subtitleKey
-    expression: '${ if (.headerLine // null) == null or (.headerLine.total // 0) == 0 then "" else "app.alerts.header.line" end }'
-  - forPath: subtitleParams
-    expression: '${ (.headerLine // {}) | { total: (.total // 0), firing: (.firing // 0) } }'
   {{/* A list that could not be read: Ask Agentiko only. New alert and the drafts would lead into a form the person may not be able to use, and the read says nothing about that. */}}
   {{/* No alert at all: the empty card below carries New alert and Ask Agentiko to suggest alerts, so the header holds neither (a second New alert on the same screen). */}}
   - forPath: items

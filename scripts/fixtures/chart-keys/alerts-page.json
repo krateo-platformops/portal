@@ -298,7 +298,6 @@
       "title": "app.alerts.header.new"
     },
     "PageHeader/alerts-page-header": {
-      "subtitle": "app.alerts.header.line",
       "title": "app.alerts.header.title"
     },
     "Paragraph/alert-detail-console-no-id": {
