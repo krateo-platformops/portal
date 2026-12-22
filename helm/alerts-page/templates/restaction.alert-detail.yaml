@@ -122,6 +122,20 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: compgroupError
+    {{/* compversions: the document of EACH version the group lists (/apis/<group>/<version>), so the link names a version in which the
+         composition's resource is really served and not just the group's preferred one (portal.compositionLinkDefs). Same gate as compgroup:
+         no call when that made none. */}}
+    - name: compversions
+      dependsOn:
+        name: compgroup
+        iterator: >-
+          [ (.compgroup // empty) | [ . ] | flatten | .[] | objects | select(.kind == "APIGroup")
+            | .name as $g | (.versions // [])[] | { group: $g, version: .version } ]
+          | unique_by([.group, .version])
+      path: ${ "/apis/" + .group + "/" + .version }
+      verb: GET
+      continueOnError: true
+      errorKey: compversionsError
     - name: compaccess
       dependsOn:
         name: alert
@@ -167,7 +181,7 @@ spec:
     | (.alert.status // {}) as $st
     # The link to the composition this alert is about: none unless the labels are all there AND the caller may read it (fails closed).
     | ( creator(.compaccess) ) as $mayReadComp
-    | ( if $mayReadComp then compLink(compLabels(.alert); $ns; compVersion(.compgroup)) else compLink(null; $ns; "") end ) as $clink
+    | ( if $mayReadComp then compLink(compLabels(.alert); $ns; compVersion(.compgroup; .compversions; (compLabels(.alert).resource // ""))) else compLink(null; $ns; "") end ) as $clink
     | ($sp.displayName // .alert.metadata.name // $n) as $dn
     | ($st.state // "PENDING") as $state
     # Metric and value Alerts open no incidents; only counted rows do.
