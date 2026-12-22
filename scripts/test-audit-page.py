@@ -2374,6 +2374,48 @@ def paired_ch(*rows):
     return FakeClickHouse(rows=list(rows), traces=[])
 
 
+def check_group_refusal_words(c):
+    """The ten refusals of the groups service that an audit record can carry (the list is final) each read as one true sentence, the paragraph carries
+    the same key, and a reason this page does not know yet still reads well: the raw word beside a general sentence, never silence and never markup."""
+    p = []
+    WORDS = {
+        'group_protected': 'The group is protected by the installation, or its name is reserved for the platform.',
+        'group_declared': 'The group is set by the installation, so it cannot be changed here.',
+        'group_in_use': 'The group is still in use.',
+        'group_changed': 'The group has more people than were confirmed.',
+        'group_too_large': 'The group has more than 10,000 people, too many to delete in one step.',
+        'group_names_not_full': "Groups cannot be changed here yet: this installation's sign-in sends short group names.",
+        'not_administrator': 'Only an administrator may do this.',
+        'human_required': 'Only a person who has signed in themselves may change groups; a service or an agent asked.',
+        'step_up_required': 'This action needs a fresh, stronger sign-in.',  # the library's own sentence, an existing key
+        'origin_not_allowed': 'The request came from another site.',
+    }
+    row = {'recTime': '2026-12-14 09:30:11', 'recUser': 'ana', 'recAction': 'group.delete', 'recResource': 'Group', 'recName': 'team-a',
+           'recNamespace': '', 'recOutcome': 'denied'}
+    rp = lambda o: tbi.resolved_widget(c, 'Paragraph', 'audit-record-reason', o, {}, 'record reason')['spec']['widgetData']
+    for d, want in WORDS.items():
+        r = drawer(c, dict(row, recDenial=d), ADMIN)['reason']
+        expect(p, f'{d}: the sentence and the key', (r['text'], r['key']), (want, 'app.audit.drawer.reason-denial-' + d.replace('_', '-')))
+        expect(p, f'{d}: the paragraph carries the same key', rp(drawer(c, dict(row, recDenial=d), ADMIN))['textKey'], 'app.audit.drawer.reason-denial-' + d.replace('_', '-'))
+    # a reason nobody mapped yet: the raw word and a general sentence, with the word as the parameter of a keyed sentence
+    r = drawer(c, dict(row, recDenial='quota_exceeded'), ADMIN)['reason']
+    expect(p, 'an unknown reason reads as the raw word beside a general sentence', (r['text'], r['key'], r['params']),
+           ('The request was refused. Reason given: quota_exceeded.', 'app.audit.drawer.reason-denial-unknown', {'code': 'quota_exceeded'}))
+    w = rp(drawer(c, dict(row, recDenial='quota_exceeded'), ADMIN))
+    expect(p, 'and the paragraph shows that keyed sentence with the word', (w['textKey'], w['textParams']),
+           ('app.audit.drawer.reason-denial-unknown', {'code': 'quota_exceeded'}))
+    for bad in ('<b>x</b>', 'Quota Exceeded', 'a' * 80, "x'y"):
+        expect(p, f'a refusal word that is not a plain word is never echoed ({bad[:12]!r})', drawer(c, dict(row, recDenial=bad), ADMIN)['reason']['key'], '')
+    # the action words read well with no group named (a refused add with no name to show)
+    M = 60000
+    for act, want in (('membership.join', 'Added to group'), ('membership.leave', 'Removed from group'), ('group.create', 'Group created'),
+                      ('group.delete', 'Group deleted'), ('group.describe', 'Group described')):
+        _, out, _ = records(c, {}, ADMIN, paired_ch(pair_rec(20 * M, act, 'result', 'e1', 'denied', affected='kim', uid='u-kim', group='', extra={'krateo.audit.object_ref.name': ''})))
+        cs = cells(table(c, out, {}, 'no group named')[0])
+        expect(p, f'{act} with no group named: the word alone, and no dangling "group"', (cs['action']['stringValue'], 'group ' in cs['name']['stringValue'] + ' ', cs['name']['stringValue'].strip().endswith('group')), (want, False, False))
+    return p
+
+
 def check_paired_records(c):
     p = []
     M = 60 * 1000
@@ -2843,6 +2885,7 @@ def main():
          lambda: check_user_identities(c)),
         ('Summary cards open the record drawer with the table row\'s extras', lambda: check_view_record_on_cards(c)),
         ('A4 activity: buckets per range, consecutive, ending now, summing to the figures', lambda: check_trend(c)),
+        ('refusals of the groups service and an unknown one in words (portal#1058)', lambda: check_group_refusal_words(c)),
         ('paired records (portal#1058): one change is one row; intent, result, unknown, a deletion with people', lambda: check_paired_records(c)),
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),
