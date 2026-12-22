@@ -6,7 +6,7 @@
 namespace: krateo-observability
 
 # @schema
-# description: Groups granted read of these pages in `namespace`. A group listed here sees /observability in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261).
+# description: Groups granted read of these pages in `namespace`. WHOEVER IS LISTED HERE SEES THE TELEMETRY OF THE WHOLE PLATFORM, UNFILTERED: every trace and log line of every service and namespace, the user names in them, the SLOs and resource use, because the pages read ClickHouse with the platform's own credential and no figure is narrowed to the person. A group listed here sees /observability in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261). Do not list a group of customers or readers.
 # type: array
 # @schema
 readerGroups:
