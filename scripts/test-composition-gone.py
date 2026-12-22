@@ -352,6 +352,17 @@ def main():
           (built(both, url='https://charts.example/repo')['builtFrom']['chart'], built(both, url='')['builtFrom']['chart']), ('https://charts.example/repo', 'web-chart'))
     check('built from: an unreadable catalog says nothing (no description, not certified)', (built([])['builtFrom']['description'], built([])['builtFrom']['certified']), ('', False))
     rows = lambda d, name: {r['label']: r for r in jq(template(named(docs, 'Descriptions', name), 'items'), d)}  # noqa: E731
+    # HOW FAR BEHIND: listed versions newer than the one it runs, by number (10 is newer than 9); Latest only when versions are listed and none is newer.
+    three = [{'version': '1.0.0'}, {'version': '1.9.0'}, {'version': '1.10.0'}]
+    check('built from: behind counts the listed versions newer than the installed one, numerically', (built(three)['builtFrom']['behind'], built(three, installed='1.9.0')['builtFrom']['behind'], built(three, installed='1.10.0')['builtFrom']['behind']), (2, 1, 0))
+    check('built from: latest only when something is listed and nothing is newer', (built(three, installed='1.10.0')['builtFrom']['latest'], built(three)['builtFrom']['latest'], built([], installed='1.0.0')['builtFrom']['latest'], built(three, installed='')['builtFrom']['latest']), (True, False, False, False))
+    check('built from: no installed version or nothing listed is never behind', (built(three, installed='')['builtFrom']['behind'], built([])['builtFrom']['behind']), (0, 0))
+    vrow = lambda **kw: rows(built(three, **kw), 'descriptions-composition-detail-built-from')['Version']  # noqa: E731
+    check('Version row: behind says how many, with its catalog key and count', [(r.get('note'), r.get('noteKey'), r.get('noteParams')) for r in (vrow(), vrow(installed='1.9.0'))],
+          [('2 versions behind', 'app.compositions.built-from.versions-behind', {'count': 2}), ('1 version behind', 'app.compositions.built-from.versions-behind', {'count': 1})])
+    check('Version row: Latest at the newest', (vrow(installed='1.10.0').get('note'), vrow(installed='1.10.0').get('noteKey')), ('Latest', 'app.compositions.built-from.latest'))
+    unknown = rows(built([]), 'descriptions-composition-detail-built-from')['Version']
+    check('CONTROL Version row: nothing listed, no note (neither Latest nor behind is claimed)', ('note' in unknown, 'noteKey' in unknown), (False, False))
     bf = rows(built(both), 'descriptions-composition-detail-built-from')
     check('built from card: Blueprint with the catalog\'s description, Version, Certification (Krateo certified)', (bf['Blueprint']['note'], bf['Version']['value'], bf['Certification']['value']), ('A web app', '1.0.0', 'Krateo certified'))
     check('built from card: an uncertified blueprint has no Certification row (Community is not said here)', 'Certification' in rows(built([{'version': '1.0.0'}]), 'descriptions-composition-detail-built-from'), False)

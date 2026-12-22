@@ -42,8 +42,10 @@
       "app.compositions.built-from.certified",
       "app.compositions.built-from.cluster",
       "app.compositions.built-from.last-mirrored",
+      "app.compositions.built-from.latest",
       "app.compositions.built-from.marketplace",
-      "app.compositions.built-from.version"
+      "app.compositions.built-from.version",
+      "app.compositions.built-from.versions-behind"
     ],
     "Descriptions/descriptions-composition-detail-details items": [
       "app.compositions.details.chart",
