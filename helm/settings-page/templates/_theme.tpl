@@ -17,8 +17,8 @@
   title: Colours
   fields:
     - { name: token.colorPrimary, slug: colour-primary, label: Primary colour, kind: colour }
-    - { name: token.colorBgContainer, slug: colour-card, label: Card background, kind: colour }
-    - { name: token.colorBgLayout, slug: colour-page, label: Page background, kind: colour }
+    - { name: token.colorBgContainer, slug: colour-card, label: Card background, kind: colour, lg: 6 }
+    - { name: token.colorBgLayout, slug: colour-page, label: Page background, kind: colour, lg: 6 }
     - { name: token.colorBorder, slug: colour-border, label: Border, kind: colour }
     - { name: token.colorText, slug: colour-text, label: Text, kind: colour }
 - id: sidebar

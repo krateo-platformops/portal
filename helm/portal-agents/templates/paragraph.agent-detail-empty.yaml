@@ -17,9 +17,14 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: ""
+    textKey: ""
     type: secondary
   widgetDataTemplate:
     - forPath: text
       expression: '${ .emptyText // "" }'
+    - forPath: textKey
+      expression: '${ .emptyTextKey // "" }'
+    - forPath: textParams
+      expression: '${ .emptyTextParams // {} }'
   resourcesRefs:
     items: []
