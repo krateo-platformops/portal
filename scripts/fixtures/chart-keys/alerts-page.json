@@ -306,6 +306,13 @@
     "Paragraph/alert-detail-console-no-url": {
       "text": "app.alerts.detail.console-no-url"
     },
+    "Paragraph/alert-detail-gone": {
+      "text": [
+        "app.alerts.detail.gone",
+        "app.alerts.detail.not-known",
+        "app.alerts.detail.refused"
+      ]
+    },
     "Paragraph/alert-detail-signal-failed-text": {
       "text": []
     },

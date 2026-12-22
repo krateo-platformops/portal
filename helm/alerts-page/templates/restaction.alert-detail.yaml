@@ -50,7 +50,7 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: incidentsError
-    {{/* THE CALLER'S OWN ACCESS, asked of the authorizer (SelfSubjectAccessReview as the caller), so Edit,
+    {{/* THE CALLER'S OWN ACCESS (an `access` stage, snowplow 1.12.92: the caller's own RBAC, no POST, so this RESTAction is stored and pushed), so Edit,
          Pause, Resume and Delete are drawn disabled, with the reason, for a caller who may not use them
          (ALR-1) instead of refusing after the click. Each probe is the request its control makes, on the
          same alert:
@@ -60,6 +60,22 @@ spec:
          or failed leaves it enabled, and the apiserver still refuses a write the caller may not make: a
          failed probe must not lock an admin out. Both are `access` stages (snowplow 1.12.92: answered from the caller's own RBAC, no
          POST), so this RESTAction stays stored and pushed and the page refreshes live. Gated on the route like `alert`: no name, no probe. */}}
+    {{/* May the caller READ this alert? The `alert` read is a GET as the caller, so a caller who may not get it sees a refusal and one who may sees a 404 for an alert
+         that is gone, and both used to draw the same near-empty page. This asks what that read asks (get, in the alert's namespace, by name): allowed and nothing read
+         (a 404, or no error at all) is "no longer exists"; refused is a refusal, given by RBAC before anything is looked up, so it says nothing about whether the alert
+         exists; no answer, or allowed with a read that failed some other way, is "doesn't exist, or you can't read it". */}}
+    - name: mayGet
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: mayGetError
+      access:
+        verb: get
+        group: observability.krateo.io
+        resource: alerts
+        namespace: ${ .namespace }
+        name: ${ .name }
     - name: mayUpdate
       dependsOn:
         name: ""
@@ -152,6 +168,7 @@ spec:
           | if $local == null then ""
             else ($local - (if ($m.sg // "") == "" then 0
                             else (if $m.sg == "-" then -1 else 1 end) * (($m.oh | tonumber) * 3600 + ($m.om | tonumber) * 60) end)) | todate end end end;
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "alerts.firesWhenDefs" . | nindent 4 }}
     {{- include "alerts.signalDefs" . | nindent 4 }}
     {{- include "portal.compositionLinkDefs" . | nindent 4 }}
@@ -279,7 +296,13 @@ spec:
     # WHEN IT WAS LAST CHECKED: status.stateObservedAt, the provider's last read of HyperDX (moved by every read, unlike stateSince).
     # Left out like the state's time: no HyperDX alert, paused (frozen), absent or unparseable; nothing stands in for it.
     | (if $haid == "" or $paused then "" else (($st.stateObservedAt // "") | isoz) end) as $observed
+    | ([ (.alertError // empty) | [ . ] | flatten[] | objects | (.code // empty) ]) as $alertCodes
+    | (if $n == "" or ((.alert.metadata.name // "") != "") then "present"
+       elif accessVerdict(.mayGet) == false or ($alertCodes | index(403)) != null then "refused"
+       elif accessVerdict(.mayGet) == true and (($alertCodes | length) == 0 or ($alertCodes | index(404)) != null) then "gone"
+       else "notKnown" end) as $presence
     | {
+        presence: $presence,
         displayName: $dn,
         where: (if ($creator | not) then "" elif $where == "" then "all logs" else $where end),
         # "above 1" — thresholdType + threshold, empty-safe (never a bare " " or leading space).

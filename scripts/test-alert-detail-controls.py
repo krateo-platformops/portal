@@ -2,7 +2,7 @@
 """The alert page draws Edit, Pause, Resume and Delete disabled, with the reason, for a caller who may not use them (ALR-1).
 
 The Alerts audit found no gate on the detail's write controls: a caller without update rights met a raw refusal after the click.
-alert-detail now asks the authorizer (SelfSubjectAccessReview, as the caller) about each control's own request, and the Buttons
+alert-detail now asks the caller's own RBAC (an `access` stage, snowplow 1.12.92) about each control's own request, and the Buttons
 draw themselves disabled, with `disabledReason`, from its `canUpdate` and `canDelete`. Delete's confirmation says how many
 incidents stay.
 

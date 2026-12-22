@@ -367,6 +367,13 @@
         "app.incidents.detail.alert-label"
       ]
     },
+    "Paragraph/incident-detail-gone": {
+      "text": [
+        "app.incidents.detail.gone",
+        "app.incidents.detail.not-known",
+        "app.incidents.detail.refused"
+      ]
+    },
     "Paragraph/incident-evidence-logs-title": {
       "text": "app.incidents.evidence.logs-title"
     },
