@@ -643,9 +643,6 @@
       "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
       "label": "app.compositions.detail.edit-values"
     },
-    "Button/composition-detail-gone-back": {
-      "label": "app.compositions.gone.back"
-    },
     "Button/composition-detail-history-link": {
       "actions.openDrawer[0].title": "app.compositions.activity.title",
       "label": "app.compositions.events.history-link"

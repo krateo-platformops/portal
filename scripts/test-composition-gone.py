@@ -184,15 +184,11 @@ def main():
     check('deleted sentence', jq(sentence, deleted), 'This composition no longer exists.')
     check('refused sentence', jq(sentence, refused), 'You can’t read this composition with your access.')
     card = named(docs, 'Card', 'card-composition-detail-gone')
-    # Customers who followed a stale link had only the breadcrumb to go on (the earlier rule); the card now ends in one button back to the list,
-    # by its own catalog key.
-    check('the card holds the sentence and the way back',
-          [i['resourceRefId'] for i in card['spec']['widgetData']['items']], ['paragraph-composition-detail-gone', 'button-composition-detail-gone-back'])
-    check('the card allows paragraphs and buttons only', [r['resource'] for r in card['spec']['resourcesRefs']['items']], ['paragraphs', 'buttons'])
-    back = named(docs, 'Button', 'composition-detail-gone-back')['spec']['widgetData']
-    check('the button goes to the Compositions list, in the catalog\'s words',
-          (back['labelKey'], back['actions']['navigate'][0]['path'], back['actions']['navigate'][0]['type']), ('app.compositions.gone.back', '/compositions', 'navigate'))
-    check('the button is the card\'s only one', [d['metadata']['name'] for d in docs if d.get('kind') == 'Button' and 'gone' in d['metadata']['name']], ['composition-detail-gone-back'])
+    check('the card holds the sentence only: the breadcrumb is the one way back (rule P1)',
+          [i['resourceRefId'] for i in card['spec']['widgetData']['items']], ['paragraph-composition-detail-gone'])
+    check('no button anywhere in the gone card', [r['resource'] for r in card['spec']['resourcesRefs']['items']], ['paragraphs'])
+    check('no Button renders for the gone page', [d['metadata']['name'] for d in docs
+                                                   if d.get('kind') == 'Button' and 'gone' in d['metadata']['name']], [])
 
     # WHERE IT RUNS (remote-deploy frame 11). The cluster is the blueprint's targetRef, read in the CD's
     # namespace; only a Down cluster changes the page: the pill reads Unknown, one warning Alert appears
