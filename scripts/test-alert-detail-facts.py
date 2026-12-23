@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The alert detail and list say the rule in the same words, say when it was last checked, say why the Console has no link, and ask on the alert's page (ALR-3).
+"""The alert detail and list say the rule in the same words, say since when it is in its state, say why the Console has no link, and ask on the alert's page (ALR-3).
 
   1. ONE SENTENCE. The list's Fires when column and the detail's Fires when fact come from one definition (_fires-when.tpl): for
      every shape of alert here, the row's `firesWhen` equals the detail's fact, and the table has the column in place of Threshold.
-  2. THE FACTS carry their catalog keys (so the labels read in the person's language), and "Last checked" follows the provider's
-     stateObservedAt (an ago time), left out while paused, with no HyperDX alert, or when absent.
+  2. THE FACTS carry their catalog keys (so the labels read in the person's language), and "OK since" follows the provider's
+     stateSince. There is no "last checked": status.stateObservedAt moves only when the state changes, so it is not a check's time.
   3. THE CONSOLE CARD is always drawn: with a link its buttons, otherwise a sentence saying why (no console address, or no HyperDX
      alert), never an empty card or none.
   4. ASK AGENTIKO on the detail asks on the alert's own page (?ask= on /alerts/<ns>/<name>), not on /incidents.
@@ -131,14 +131,11 @@ def main():
     facts = page(ok).get('facts', [])
     if [x for x in facts if not x.get('labelKey', '').startswith('app.alerts.detail.fact-')]:
         f.append(f'a fact without its catalog key: {facts}')
-    lc = [x for x in facts if x['label'] == 'Last checked']
-    if len(lc) != 1 or lc[0].get('format') != 'ago' or not lc[0]['value'].startswith('2026-12-14T09:58:00'):
-        f.append(f'Last checked: {lc}')
-    for label, al in [('paused', alert(specs[0], {'stateObservedAt': '2026-12-14T09:58:00Z'}, annotations={'krateo.io/paused': 'true'})),
-                      ('no HyperDX alert', alert(specs[0], {'stateObservedAt': '2026-12-14T09:58:00Z', 'hyperdxAlertId': ''})),
-                      ('absent', alert(specs[0]))]:
-        if any(x['label'] == 'Last checked' for x in page(al).get('facts', [])):
-            f.append(f'Last checked is shown for an alert that is {label}')
+    since = [x for x in facts if x['label'] == 'OK since']
+    if len(since) != 1 or since[0].get('format') != 'ago' or not since[0]['value'].startswith('2026-12-01T10:00:00'):
+        f.append(f'OK since: {since}')
+    if any(str(x.get('value', '')).startswith('2026-12-14T09:58') or x['label'] == 'Last checked' for x in facts):
+        f.append(f'the last change of state is shown as a check: {facts}')
 
     # 3. The Console card.
     flex = get(docs, 'Flex', 'alert-detail-console')['spec']
@@ -222,7 +219,7 @@ def main():
 
     for x in f:
         print(f'FAIL  {x}')
-    print(f'{"PASS" if not f else "FAIL"}: one sentence in the list and the detail; last checked; the Console says why; Ask stays on the alert ({len(f)} failure(s))')
+    print(f'{"PASS" if not f else "FAIL"}: one sentence in the list and the detail; since when; the Console says why; Ask stays on the alert ({len(f)} failure(s))')
     return min(len(f), 125)
 
 

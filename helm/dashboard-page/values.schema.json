@@ -208,7 +208,7 @@
         },
         "tenantsBy": {"description": "What makes a Namespace a tenant's: namespace (every Namespace a person may read, outside platformNamespaces) or label (only a Namespace carrying `tenancy.label` (unset: krateo.io/tenant) is a tenant's; every other one a person may read is the platform's, and platformNamespaces is then optional: what it names is the platform's even when it carries the label, and its preset is not applied). It never switches by itself: a wrong value fails the render. With label, a person who may not list Namespaces cluster-wide gets from `~platform` only what platformNamespaces names. No schema default: unset means namespace.", "type": "string", "enum": ["namespace", "label"]},
         "label": {
-          "description": "A label key, or `key=value`. Empty or unset means `krateo.io/tenant`.",
+          "description": "A label key, or `key=value`. Empty or unset means `krateo.io/tenant=true` (a Namespace whose label is exactly true).",
           "type": "string",
           "pattern": "^$|^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?(=([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?)?$"
         },

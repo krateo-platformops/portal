@@ -38,6 +38,10 @@
       "app.compositions.upgrade.error-failed",
       "app.compositions.upgrade.error-forbidden"
     ],
+    "Card/card-composition-detail-status items": [
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade"
+    ],
     "Descriptions/descriptions-composition-detail-architecture-where items": [
       "app.compositions.detail.state-change-request-open",
       "app.compositions.detail.state-committing",
@@ -70,6 +74,10 @@
       "app.compositions.scope.chip-platform",
       "app.compositions.scope.chip-workloads"
     ],
+    "Listy/list-composition-detail-conditions dataSource": [
+      "app.compositions.conditions.workload-not-evaluated",
+      "app.compositions.conditions.workload-nothing-running"
+    ],
     "Listy/list-composition-detail-events dataSource": [
       "app.compositions.events.none",
       "app.compositions.events.not-correlated"
@@ -95,6 +103,8 @@
       "app.compositions.rollout.ready"
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [
+      "app.compositions.rollout.failed-install",
+      "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.ready"
     ],
     "Paragraph/composition-detail-status-verdict textParams": [
@@ -187,6 +197,11 @@
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-applicable-in-pool",
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-found",
       "app.shared.reason-blueprint.controller-profile-resolved-true-resolved",
+      "app.shared.reason-blueprint.kind-from-one-chart-false-different-chart",
+      "app.shared.reason-blueprint.kind-from-one-chart-true-no-earlier-definition",
+      "app.shared.reason-blueprint.kind-from-one-chart-true-same-chart",
+      "app.shared.reason-blueprint.kind-from-one-chart-unknown-charts-not-comparable",
+      "app.shared.reason-blueprint.kind-from-one-chart-unknown-sources-differ",
       "app.shared.reason-blueprint.migrated-values-valid-false-values-refused-by-new-version",
       "app.shared.reason-blueprint.migrated-values-valid-true-all-valid",
       "app.shared.reason-blueprint.migrated-values-valid-unknown-validation-incomplete",
@@ -398,6 +413,11 @@
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-applicable-in-pool",
       "app.shared.reason-blueprint.controller-profile-resolved-false-not-found",
       "app.shared.reason-blueprint.controller-profile-resolved-true-resolved",
+      "app.shared.reason-blueprint.kind-from-one-chart-false-different-chart",
+      "app.shared.reason-blueprint.kind-from-one-chart-true-no-earlier-definition",
+      "app.shared.reason-blueprint.kind-from-one-chart-true-same-chart",
+      "app.shared.reason-blueprint.kind-from-one-chart-unknown-charts-not-comparable",
+      "app.shared.reason-blueprint.kind-from-one-chart-unknown-sources-differ",
       "app.shared.reason-blueprint.migrated-values-valid-false-values-refused-by-new-version",
       "app.shared.reason-blueprint.migrated-values-valid-true-all-valid",
       "app.shared.reason-blueprint.migrated-values-valid-unknown-validation-incomplete",
@@ -587,6 +607,12 @@
       "app.compositions.table.column-kind",
       "app.compositions.table.column-name"
     ],
+    "Table/table-composition-detail-relations dataSource": [
+      "app.compositions.resources.failed-note",
+      "app.compositions.resources.no-signal",
+      "app.compositions.resources.no-signal-secret",
+      "app.compositions.resources.state-no-signal"
+    ],
     "Table/table-composition-detail-values dataSource": [
       "app.compositions.values.changed",
       "app.compositions.values.empty",
@@ -600,6 +626,20 @@
     "app.audit."
   ],
   "fields": {
+    "Alert/composition-detail-deleting": {
+      "description": [
+        "app.compositions.deleting.description",
+        "app.compositions.deleting.description-plain"
+      ],
+      "title": "app.compositions.deleting.title"
+    },
+    "Paragraph/composition-detail-gone": {
+      "text": [
+        "app.compositions.detail.gone",
+        "app.compositions.detail.not-known",
+        "app.compositions.detail.refused"
+      ]
+    },
     "Alert/composition-detail-access-alert": {
       "title": [
         "app.compositions.access-message.creating",
@@ -695,6 +735,12 @@
     "Button/composition-detail-relations-retry": {
       "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
       "label": "app.compositions.relations.retry"
+    },
+    "Button/composition-detail-relations-show-all": {
+      "label": "app.compositions.relations.show-all"
+    },
+    "Button/composition-detail-status-which": {
+      "label": "app.compositions.status.which"
     },
     "Button/composition-detail-sync-now": {
       "actions.rest[0].confirmation.message": "app.compositions.detail.sync-confirm-message",
@@ -885,7 +931,8 @@
       "text": [
         "app.compositions.relations.count",
         "app.compositions.relations.count-all-unread",
-        "app.compositions.relations.count-some-unread"
+        "app.compositions.relations.count-some-unread",
+        "app.compositions.relations.filtered"
       ]
     },
     "Paragraph/composition-detail-relations-empty": {
@@ -899,6 +946,11 @@
     },
     "Paragraph/composition-detail-relations-note": {
       "text": "app.compositions.relations.not-created-note"
+    },
+    "Paragraph/composition-detail-resources-graph-legend": {
+      "text": [
+        "app.compositions.resources-graph.legend-dashed"
+      ]
     },
     "Paragraph/composition-detail-resources-graph-note": {
       "text": [
@@ -915,8 +967,12 @@
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
         "app.compositions.rollout.converging-pending",
+        "app.compositions.rollout.creation-stopped",
+        "app.compositions.rollout.failed-install",
+        "app.compositions.rollout.failed-upgrade",
         "app.compositions.rollout.ready",
-        "app.compositions.rollout.ready-since"
+        "app.compositions.rollout.ready-since",
+        "app.compositions.rollout.upgrade-stopped"
       ]
     },
     "Paragraph/composition-detail-rollout-lagging": {
@@ -1040,6 +1096,11 @@
       "subTitle": "app.compositions.empty.subtitle-actions",
       "title": "app.compositions.empty.title"
     },
+    "Segmented/composition-detail-resources-view": {
+      "ariaLabel": "app.compositions.resources.view-aria",
+      "options[0].label": "app.compositions.resources.view-graph",
+      "options[1].label": "app.compositions.resources.view-list"
+    },
     "Segmented/compositions-view": {
       "ariaLabel": "app.compositions.view.aria",
       "options[0].label": "app.compositions.view.summary",
@@ -1095,6 +1156,11 @@
     },
     "Tag/composition-detail-access-plan-ended": {
       "label": "app.compositions.access-plan.ended"
+    },
+    "PageHeader/composition-detail-page-header": {
+      "subtitle": [
+        "app.compositions.header.created-by"
+      ]
     }
   },
   "keyPrefix": "app.compositions.",

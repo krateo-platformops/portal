@@ -100,6 +100,11 @@ jobs:
         run: python3 scripts/test-chart-keys-floor.py
       - name: Every pinned key exists in the chart's floor release
         run: python3 scripts/lint-chart-keys-floor.py
+      - name: No chart sets a picture, script or font address of an outside service as a default
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-no-outside-assets.py
 
   # F6 cache-key declaration gate (issues #26/#27): every widget reachable from a
   # parameterized nav route must declare that route's params in spec.keyExtras,
@@ -154,6 +159,9 @@ jobs:
       # The multi-registry catalog read (portal.registriesSteps / registriesDefs), rendered with helm and run with jq.
       - name: registries catalog read
         run: python3 scripts/test-registries-catalog.py
+      # The registries an admin adds in Settings reach the Marketplace grid, Details and Install, with controls.
+      - name: marketplace registries wired
+        run: python3 scripts/test-marketplace-registries.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -424,6 +432,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ref-namespace.py
 
+      - name: The catalog ConfigMap's name is the same preset in every chart that reads it
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-catalog-configmap-name.py
+
       - name: A group a page chart presets in readerGroups is granted the shell by default too
         run: |
           set -euo pipefail
@@ -523,6 +537,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/stems"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/stems/translatableFields.generated.ts" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/translatableFields.generated.ts"
           python3 scripts/lint-key-stems.py --catalog "$RUNNER_TEMP/stems"
+
+      # lint-chart-keys renders a chart with its defaults (and the renders a fixture lists): a key behind a switch no render turns on is never
+      # seen. This reads the TEXT of every template of every chart, switched on or not, and checks each key (and each stem a page completes
+      # itself) against the frontend main catalog and against the catalog of each chart's own floor release, in English and Italian.
+      - name: Every key a template names is in the catalog
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tplkeys"
+          for f in en.json it.json; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/tplkeys/$f" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/$f"
+          done
+          python3 scripts/lint-template-keys.py --catalog "$RUNNER_TEMP/tplkeys" --floors
 
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
@@ -719,6 +745,8 @@ jobs:
           helm pull oci://ghcr.io/krateo-platformops/charts/frontend-crds --untar -d "$RUNNER_TEMP/crds"
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-settings-users.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Users on a platform that invites people (users.accounts: identityProvider), and the same pages left at local accounts.
+          python3 scripts/test-settings-invitations.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
           # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
           python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
@@ -966,6 +994,7 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-onboard.py
           python3 scripts/test-blueprint-onboard-start.py
+          python3 scripts/test-onboard-prereq.py
 
   # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
   # declares none), the button is enabled only when the guard's checks hold (the first unmet one is said, in the guard's order), the approver groups
@@ -1458,6 +1487,9 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-values.py
           python3 scripts/test-composition-upgrade.py
+          python3 scripts/test-composition-detail-notes.py
+          python3 scripts/test-detail-presence.py
+          python3 scripts/test-composition-created-by.py
           python3 scripts/test-composition-graph.py
           python3 scripts/test-composition-resources-shared.py
       # The Compositions page's empty state actions and blueprint picker (CMP-2).
@@ -1689,6 +1721,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-verdict.py
           python3 scripts/test-blueprint-detail-header.py
+          python3 scripts/test-blueprint-cd-display.py
 
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
@@ -1878,6 +1911,16 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-agents-page.py
+
+      # A kind the platform does not serve is information, not a failed read: every kagent.dev list answers 404 where the agents
+      # are not installed. /agents, /agents/new, the agent's own page and the Add policy buttons say so; a 403, a 5xx or a mix stays a
+      # failed read. Runs the chart's own jq and widget templates per state, with a control for each check.
+      - name: Agents not installed is information, not a failure
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-agents-kind-absent.py
 
       # The agent pages' words and order (portal design-system audit): /agents/new puts the form first and
       # folds the registration procedure under it, /agents says each fact once, the agent page states a broken
@@ -2177,6 +2220,8 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-alert-detail-controls.py
+          # A person without rights is told they may not read an alert or incident, not that it is gone; a missing answer says neither.
+          python3 scripts/test-alert-incident-presence.py
           # The alert page links to the composition it is about, by the incident page's rule, only for a caller who may read it.
           python3 scripts/test-alert-composition-link.py
           python3 scripts/test-alerts-empty-state.py

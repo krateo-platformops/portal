@@ -21,7 +21,7 @@ spec:
   widgetDataTemplate:
     {{/* One sentence for the worst state. The messages carry the count as a plural and, where something is missing, what to do next. */}}
     - forPath: titleKey
-      expression: '${ { "notmet": "app.marketplace.install.prereq-notmet", "notfound": "app.marketplace.install.prereq-notfound", "unreadable": "app.marketplace.install.prereq-unreadable", "declared": "app.marketplace.install.prereq-declared", "allmet": "app.marketplace.install.prereq-allmet" }[.prereq.state // ""] // "app.marketplace.install.prereq-title" }'
+      expression: '${ { "notmet": "app.marketplace.install.prereq-notmet", "notfound": "app.marketplace.install.prereq-notfound", "unreadable": "app.marketplace.install.prereq-unreadable", "unchecked": "app.marketplace.install.prereq-unchecked", "notunderstood": "app.marketplace.install.prereq-notunderstood", "declared": "app.marketplace.install.prereq-declared", "allmet": "app.marketplace.install.prereq-allmet" }[.prereq.state // ""] // "app.marketplace.install.prereq-title" }'
     - forPath: titleParams
       expression: '${ { count: (.prereq.count // 0) } }'
     - forPath: type

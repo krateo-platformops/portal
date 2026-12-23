@@ -1,15 +1,15 @@
 {{- /*
   THE `cyberjoker` DEMO USER — a sample account for demos and walkthroughs, not a platform role.
 
-  This file creates a `basic.authn.krateo.io` User named `cyberjoker` ("Cyber Joker", avatar from
-  i.pravatar.cc) in group `devs` with a generated password, plus namespace-scoped Roles letting that
+  This file creates a `basic.authn.krateo.io` User named `cyberjoker` ("Cyber Joker", no picture
+  address: the portal draws the initials) in group `devs` with a generated password, plus namespace-scoped Roles letting that
   group read widgets and templates and self-serve the demo application kinds in `demo-system`.
 
   So `devs` is NOT a platform group. It is the group a sample user happens to belong to, and every
   grant below exists to make a demo work.
 
   `enableCyberjokerUser` defaults to FALSE. It used to default to true, which shipped this sample
-  user — pravatar avatar and all — on every install unless an operator knew to turn it off.
+  user on every install unless an operator knew to turn it off.
 
   Written down because its absence had a measurable cost: an RBAC investigation in one session and a
   false-negative probe in another, both spent establishing what this file is for.
@@ -51,7 +51,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   displayName: Cyber Joker
-  avatarURL: https://i.pravatar.cc/256?img=70
+  avatarURL: ""
   groups:
     {{- range $.Values.groups.devs }}
     - {{ . }}

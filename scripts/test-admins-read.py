@@ -49,6 +49,16 @@ import _admin_reads as ar
 ADMINS_GROUP = 'admins'
 REL = 'x'
 NAME = f'{REL}-admins-read'
+
+
+def reader(name):
+    """The read-only ClusterRole for Kyverno's admission and reports controllers (the APIService trigger)."""
+    return name.removesuffix('-admins-read') + '-kyverno-apiservice-reader'
+
+
+def writer(name):
+    """The ClusterRole that lets Kyverno's background controller write the generated roles (named for what it is, not as a right of the administrators)."""
+    return name.removesuffix('-admins-read') + '-kyverno-background-role-writer'
 AGG = 'portal.krateo.io/aggregate-to-admins-read'
 GL = 'portal.krateo.io/admins-read-group'
 READ = ['get', 'list', 'watch']
@@ -185,7 +195,7 @@ def simulate(docs, name, f):
 def check(docs, name, cluster_core=None):
     f = []
     agg, core, bind = get(docs, 'ClusterRole', name), get(docs, 'ClusterRole', name + '-core'), get(docs, 'ClusterRoleBinding', name)
-    pol, kyv, kread = get(docs, 'GeneratingPolicy', name), get(docs, 'ClusterRole', name + '-kyverno'), get(docs, 'ClusterRole', name + '-kyverno-read')
+    pol, kyv, kread = get(docs, 'GeneratingPolicy', name), get(docs, 'ClusterRole', writer(name)), get(docs, 'ClusterRole', reader(name))
     if agg is None:
         return [f'no ClusterRole {name} rendered with adminGroupReadAccess=true']
     if get(docs, 'ClusterPolicy') is not None:
@@ -273,7 +283,7 @@ def check(docs, name, cluster_core=None):
             f.append('the core APIService must be skipped: the static core role covers it')
     # (5) Kyverno's grants
     if kyv is None or kread is None:
-        f.append(f'ClusterRoles {name}-kyverno and {name}-kyverno-read must be rendered (Kyverno\'s grants)')
+        f.append(f'ClusterRoles {writer(name)} and {reader(name)} must be rendered (Kyverno\'s grants)')
     else:
         want_bg = {('apiregistration.k8s.io', 'apiservices'): {'get', 'list', 'watch'},
                    ('rbac.authorization.k8s.io', 'clusterroles'): {'get', 'list', 'watch', 'create', 'update', 'delete', 'escalate'}}
@@ -293,6 +303,15 @@ def check(docs, name, cluster_core=None):
             f.append(f'{kread["metadata"]["name"]} must be aggregated into the admission and reports controllers')
         if [(r['apiGroups'], r['resources'], r['verbs']) for r in kread.get('rules') or []] != [(['apiregistration.k8s.io'], ['apiservices'], READ)]:
             f.append(f'{kread["metadata"]["name"]} must only read apiservices, got {kread.get("rules")}')
+    if get(docs, 'ClusterRole', name + '-kyverno') is not None:
+        f.append(f'the old name {name}-kyverno is still rendered: it read like a right of the administrators')
+    if get(docs, 'ClusterRole', name + '-kyverno-read') is not None:
+        f.append(f'the old name {name}-kyverno-read is still rendered')
+    for r_ in (kyv, kread):
+        if r_ is not None and not (r_['metadata'].get('annotations') or {}).get('krateo.io/purpose'):
+            f.append(f'{r_["metadata"]["name"]} carries no krateo.io/purpose sentence (what for, bound to nobody)')
+    if any(d.get('kind') in ('ClusterRoleBinding', 'RoleBinding') and any(r.get('name') in (writer(name), reader(name)) for r in [d.get('roleRef') or {}]) for d in docs):
+        f.append(f'{writer(name)} must be bound to nobody, only aggregated into the background controller')
     simulate(docs, name, f)
     return f
 
@@ -379,7 +398,7 @@ def main():
             return fn
 
         def kyv(i):
-            return lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'][i]
+            return lambda d: get(d, 'ClusterRole', writer(NAME))['rules'][i]
 
         def pspec(d):
             return get(d, 'GeneratingPolicy', NAME)['spec']
@@ -417,16 +436,16 @@ def main():
             'group hash cut differently': lambda d: pspec(d)['variables'][0].update(expression='hash.sha256(object.spec.group).substring(0, 40)'),
             'group hash of another algorithm': lambda d: pspec(d)['variables'][0].update(expression='hash.md5(object.spec.group)'),
             'the legacy ClusterPolicy again': lambda d: d.append({'apiVersion': 'kyverno.io/v1', 'kind': 'ClusterPolicy', 'metadata': {'name': NAME}}),
-            'Kyverno may write secrets': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['rules'].append({'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['update']}),
+            'Kyverno may write secrets': lambda d: get(d, 'ClusterRole', writer(NAME))['rules'].append({'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['update']}),
             'Kyverno may write role bindings': lambda d: kyv(1)(d)['resources'].append('clusterrolebindings'),
             'Kyverno may write apiservices': lambda d: kyv(0)(d)['verbs'].append('delete'),
             'Kyverno loses delete (a role outlives its APIService)': lambda d: kyv(1)(d)['verbs'].remove('delete'),
             'Kyverno gains patch (unused)': lambda d: kyv(1)(d)['verbs'].append('patch'),
             'Kyverno loses update (drift is never healed)': lambda d: kyv(1)(d)['verbs'].remove('update'),
             'Kyverno loses escalate': lambda d: kyv(1)(d)['verbs'].remove('escalate'),
-            'Kyverno not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-kyverno')['metadata']['labels'].clear(),
-            'the read grant not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-kyverno-read')['metadata']['labels'].clear(),
-            'the read grant writes': lambda d: get(d, 'ClusterRole', NAME + '-kyverno-read')['rules'][0]['verbs'].append('create'),
+            'Kyverno not aggregated': lambda d: get(d, 'ClusterRole', writer(NAME))['metadata']['labels'].clear(),
+            'the read grant not aggregated': lambda d: get(d, 'ClusterRole', reader(NAME))['metadata']['labels'].clear(),
+            'the read grant writes': lambda d: get(d, 'ClusterRole', reader(NAME))['rules'][0]['verbs'].append('create'),
             'change the subject to another group': lambda d: get(d, 'ClusterRoleBinding', NAME)['subjects'][0].update(name='devs'),
             'change the subject to a user': lambda d: get(d, 'ClusterRoleBinding', NAME)['subjects'][0].update(kind='User'),
             'add a subject': lambda d: get(d, 'ClusterRoleBinding', NAME)['subjects'].append(

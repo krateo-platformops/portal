@@ -19,10 +19,16 @@ metadata:
     "krateo.io/nav-path": "/agents/policies/new"
     "krateo.io/verbose": "true"
 spec:
+  {{/* Asks which kind the platform serves: with the policy kind absent the form has nothing to read its schema from, so the page says
+       that instead (agents-kinds, alert.agents-policy-kind-absent). */}}
+  apiRef:
+    name: agents-kinds
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
     - cards
+    - alerts
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     {{/* This root previously declared its own value; see design/03-composition.md P9. */}}
@@ -31,8 +37,17 @@ spec:
     - resourceRefId: agents-policy-create-page-header
     - resourceRefId: agents-policy-ownership-card
     - resourceRefId: agents-policy-create-form-card
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.policyKindAbsent // false) then [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-kind-absent" } ] else [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-ownership-card" }, { resourceRefId: "agents-policy-create-form-card" } ] end }'
   resourcesRefs:
     items:
+    - id: agents-policy-kind-absent
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-policy-kind-absent
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agents-policy-create-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-policy-create-page-header

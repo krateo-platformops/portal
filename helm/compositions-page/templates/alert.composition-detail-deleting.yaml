@@ -1,0 +1,30 @@
+{{/* The warning under the header of a composition that is being deleted: its object is still there, with a deletionTimestamp, because a finalizer holds it until
+     the controller has cleaned up (a controller that is not running never does). Drawn only then (page-composition-detail adds it from `deleting.on`).
+     Says since when and what holds it. The time is a token the browser writes ({moment:<ISO>}), never a time formatted here: the page is cached until the
+     composition changes. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-deleting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Being deleted
+    titleKey: app.compositions.deleting.title
+    description: Deletion was requested. It is going away.
+    descriptionKey: app.compositions.deleting.description-plain
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: descriptionKey
+      expression: '${ if ((.deleting.finalizers // []) | length) > 0 then "app.compositions.deleting.description" else "app.compositions.deleting.description-plain" end }'
+    - forPath: descriptionParams
+      expression: '${ { since: ("{moment:" + (.deleting.since // "") + "}"), finalizers: ((.deleting.finalizers // []) | join(", ")) } }'
+  resourcesRefs:
+    items: []

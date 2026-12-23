@@ -141,8 +141,8 @@ def main():
         s = jq(expr(fm, 'actions.rest[0].payloadToOverride[0].value'), {'pin': pin, 'username': 'a'})
         return json.loads(s[len('${ '):s.index(' + (if .json.contractV2')])
     rep, oci = record_data({'url': URL, 'version': '1.0.0', 'digest': 'sha256:' + HEX}), record_data({'url': 'oci://x/y', 'version': '1', 'digest': 'sha256:' + HEX})
-    check('a repo record carries chart.archiveDigest and NEVER chart.digest, chart.repo or chart.name (acmp guard refuses the mixed shapes)', ([k for k in rep if k.startswith('chart.')], 'chart.digest' in rep, 'chart.repo' in rep, 'chart.name' in rep),
-          (['chart.url', 'chart.version', 'chart.archiveDigest', 'chart.by'], False, False, False))
+    check('a repo record carries chart.archiveDigest and NEVER chart.digest, chart.repo or chart.name (acmp guard refuses the mixed shapes)', (sorted(k for k in rep if k.startswith('chart.')), 'chart.digest' in rep, 'chart.repo' in rep, 'chart.name' in rep),
+          (['chart.archiveDigest', 'chart.by', 'chart.url', 'chart.version'], False, False, False))
     check('an OCI record carries chart.digest and never chart.archiveDigest', (oci.get('chart.digest'), 'chart.archiveDigest' in oci), ('sha256:' + HEX, False))
     check('all onboarded: no rows, not "unread"', (state([inst('a')], ['a'])['start']['count'], state([inst('a')], ['a'])['start']['unread']), (0, False))
     check('installed list unreadable: unread, no rows', (state(None, ['a'], startInstalledError=[{'code': 403}])['start']['unread'], state(None, [], startInstalledError=[{'code': 403}])['start']['rows']), (True, []))
@@ -179,6 +179,24 @@ def main():
     check('Onboard opens the page with the chart in the address', (lst['actions']['navigate'][0]['path'], lst['itemTemplate']['rowActions'][0]['visibleWhenKey']),
           ('/blueprints/onboard?name=${name}&url=${url}&version=${version}', 'onboardable'))
     check('the rows show Onboard as a button, not a kebab', lst['itemTemplate'].get('rowActionsDisplay'), 'buttons')
+
+    # THE EVIDENCE SHOWN BEFORE ANYTHING IS ONBOARDED: a verdict line and a "No evidence" mark per criterion
+    crit = docs[('Listy', 'blueprint-start-criteria')]['spec']
+    marked = jq(expr({'spec': crit}, 'dataSource'), {'start': {'criteria': [{'titleKey': 'a'}, {'titleKey': 'b'}, {'titleKey': 'c'}]}})
+    check('every criterion carries the "No evidence" mark and its key', [(c['evidence'], c['evidenceKey']) for c in marked], [('No evidence', 'app.blueprint-onboarding.start.crit-no-evidence')] * 3)
+    check('the Listy reads that mark as a tag from the key field', (crit['widgetData']['itemTemplate']['secondaryText'], crit['widgetData']['itemTemplate']['secondaryTextAsTag'], crit['widgetData']['itemTemplate']['secondaryTextKeyField']), ('{evidence}', True, 'evidenceKey'))
+    ver = docs[('Paragraph', 'blueprint-start-verdict')]['spec']
+    check('the verdict says none of the criteria is met, counted from the criteria themselves', (ver['widgetData']['textKey'], jq(expr({'spec': ver}, 'textParams'), {'start': {'criteria': [1, 2, 3]}})), ('app.blueprint-onboarding.start.verdict', {'met': 0, 'total': 3}))
+    check('CONTROL: the verdict total follows the criteria (it is not a typed 3)', jq(expr({'spec': ver}, 'textParams'), {'start': {'criteria': [1, 2]}})['total'], 2)
+    check('the card lists the verdict before the criteria', [i['resourceRefId'] for i in docs[('Card', 'blueprint-start-gives')]['spec']['widgetData']['items']], ['blueprint-start-verdict', 'blueprint-start-criteria', 'blueprint-start-gives-note'])
+    rform = docs[('Form', 'blueprint-resolve-form')]['spec']['widgetData']['stringSchema']
+    check('the chart version says it is pinned with its digest', (json.loads(rform)['properties']['version']['description'], json.loads(rform)['properties']['version']['descriptionKey']), ('Pinned with its digest.', 'app.blueprint-onboarding.resolve-fields.version-description'))
+    # THE HEADER NAMES THE BLUEPRINT once one is chosen
+    hd = docs[('PageHeader', 'blueprint-onboard-header')]['spec']
+    hk = lambda o: (jq(expr({'spec': hd}, 'subtitleKey'), o), jq(expr({'spec': hd}, 'subtitleParams'), o))
+    check('a blueprint is chosen: the named subtitle with its name and version', hk({'state': 'registered', 'name': 'pg', 'version': '1.4.0'}), ('app.blueprint-onboarding.header.subtitle-named', {'name': 'pg', 'version': '1.4.0'}))
+    check('CONTROL: the start page (no blueprint) keeps the plain subtitle', hk({'state': 'form', 'name': '', 'version': ''})[0], 'app.blueprint-onboarding.header.subtitle')
+    check('CONTROL: a name without a version, or still the form, is not named', (hk({'state': 'registered', 'name': 'pg', 'version': ''})[0], hk({'state': 'form', 'name': 'pg', 'version': '1.0.0'})[0]), ('app.blueprint-onboarding.header.subtitle',) * 2)
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

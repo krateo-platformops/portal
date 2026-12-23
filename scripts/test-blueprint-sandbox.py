@@ -313,16 +313,23 @@ def main():
     check('the buttons wrap: a Flex with wrap, last in the card body, and the card has no footer', (acts['spec']['widgetData'].get('vertical'), [i['resourceRefId'] for i in tpl(card, sstate(), 'items')][-1], 'footer' in card['spec']['widgetData'], 'footer' in [t['forPath'] for t in card['spec'].get('widgetDataTemplate', [])]), (True, 'blueprint-sandbox-actions', False, False))
     cbox = DOCS[('Flex', 'blueprint-sandbox-continue-box')]['spec']['widgetData']
     check('the run box starts at the left edge, Continue to Approve sits at the right under it', (acts['spec']['widgetData'].get('align'), cbox.get('justify'), [i['resourceRefId'] for i in cbox['items']]), ('stretch', 'flex-end', ['blueprint-onboard-continue-approve']))
-    check('S1', cid(sstate()), (['blueprint-sandbox-intro', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
-    check('S10', cid(sstate(**dev)), (['blueprint-sandbox-intro', 'blueprint-sandbox-notallowed', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
+    check('S1: the requirements block stands above Run', cid(sstate()), (['blueprint-sandbox-intro', 'blueprint-sandbox-sends', 'blueprint-sandbox-prereq-block'], ['blueprint-sandbox-run-box']))
+    check('S10: no requirements block (the person cannot run, so a requirement is nothing they can act on)', cid(sstate(**dev)), (['blueprint-sandbox-intro', 'blueprint-sandbox-notallowed', 'blueprint-sandbox-sends'], ['blueprint-sandbox-run-box']))
     check('S2 and S3', (cid(sstate(req=request())), cid(sstate(req=request(), jb=job()))), ((['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box']),) * 2)
     check('S4 and S5: the result, the facts; Run again and Continue to Approve', (cid(sstate(req=request(), rollout=result())), cid(sstate(req=request(), rollout=result('Passed (install-only)')))),
           ((['blueprint-sandbox-deleted', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box', 'blueprint-sandbox-continue-box']),
            (['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box', 'blueprint-sandbox-continue-box'])))
     check('S6: the failed alert with the reason, the gloss, the facts; Run again only', cid(sstate(req=request(), rollout=result('Failed', reason='install:helm-failed'))),
-          (['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box']))
-    check('a reason with no gloss: no gloss widget', cid(sstate(req=request(), rollout=result('Failed', reason='preflight:not-a-chart')))[0], ['blueprint-sandbox-failed', 'blueprint-sandbox-facts'])
-    check('S9', cid(sstate(run=RUN)), (['blueprint-sandbox-result', 'blueprint-sandbox-facts'], ['blueprint-sandbox-run-box']))
+          (['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts', 'blueprint-sandbox-prereq-block'], ['blueprint-sandbox-run-box']))
+    check('a reason with no gloss: no gloss widget', cid(sstate(req=request(), rollout=result('Failed', reason='preflight:not-a-chart')))[0], ['blueprint-sandbox-failed', 'blueprint-sandbox-facts', 'blueprint-sandbox-prereq-block'])
+    # THE REQUIREMENTS BLOCK belongs where a run can be started or repeated: before the first run, after a failure and after an expired result; NOT while a run is going on or unread,
+    # NOT for a person who cannot run, and after a pass ONLY when something is missing (a requirement that is met, or one that could not be checked, is nothing to act on then).
+    for nm, st in (('S2 queued', sstate(req=request())), ('S3 running', sstate(req=request(), jb=job())), ('S9 expired', sstate(run=RUN))):
+        check(f'{nm}: the block is there only where a run can be repeated', 'blueprint-sandbox-prereq-block' in cid(st)[0], nm == 'S9 expired')
+    passed = sstate(req=request(), rollout=result('Passed (install-only)'))
+    check('after a pass the block is left out when nothing is missing (could not be checked, all met)', [('blueprint-sandbox-prereq-block' in cid(dict(passed, prereq={'state': k, 'count': 1, 'tone': 'info', 'rows': [], 'retry': False}))[0]) for k in ('nocheck', 'unchecked', 'allmet')], [False, False, False])
+    check('after a pass the block comes back when a requirement is not met or not found', [('blueprint-sandbox-prereq-block' in cid(dict(passed, prereq={'state': k, 'count': 1, 'tone': 'warning', 'rows': [], 'retry': False}))[0]) for k in ('notmet', 'notfound')], [True, True])
+    check('S9: the result expired, a new run can be started, so the block stands there too', cid(sstate(run=RUN)), (['blueprint-sandbox-result', 'blueprint-sandbox-facts', 'blueprint-sandbox-prereq-block'], ['blueprint-sandbox-run-box']))
     check('unread: the sentence, and Check again', cid(sstate(rollout=None, errors={'rolloutError': [{'code': 500, 'message': 'x'}]})), (['blueprint-sandbox-result'], ['blueprint-approve-again']))
     check('the unread sentence is the one the Approve card already says', sb(sstate(rollout=None, errors={'rolloutError': [{'code': 500, 'message': 'x'}]}))['alert']['text'], 'The sandbox test result could not be read. Check again in a moment.')
     page = DOCS[('Flex', 'page-blueprint-onboard')]

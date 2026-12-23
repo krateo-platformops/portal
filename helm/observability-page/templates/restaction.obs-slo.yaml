@@ -15,6 +15,12 @@
      point is stamped with its flush time, so the second keeps the latest flush in. 7 days is the
      longest window until krateo-slo-rollup's daily table is enabled; the tab says so.
 
+     THE MAINTENANCE-AWARE TWINS. Availability, the burn rate (range and last hour) and the 30-day figure run the
+     twins from the same file (MAINTENANCE 4, 5 and 6, vendored as files/slo/maintenance-*.sql): the original's
+     columns, then window_seconds and maintenance_seconds (and maintenance_not_applied_seconds for the 30-day one).
+     A class whose every point fell in maintenance keeps its row with calls 0 and a NULL figure: "no samples", as
+     for no row. The latency and widget-fetch stages are the originals.
+
      RULES THE SQL FILE STATES, applied here, not re-derived:
      - a percentile is the bucket interval (lower, upper] that holds the rank, never a point in it;
        each bound reads as every duration in the portal does (durationLabel: "750 ms", "1.0 s"), and
@@ -25,7 +31,7 @@
      - no row, or a NULL availability / share / burn, is "no samples", never 0 or 100 %.
      ClickHouse quotes 64-bit integers in JSON by default, so counts arrive as strings: tonumber. */}}
 {{- $q := dict -}}
-{{- range $name := list "1-availability" "2-api-latency" "3-ui-latency" "4-widget-fetch" "5-burn" "30d-1-availability-budget" -}}
+{{- range $name := list "maintenance-4-availability" "2-api-latency" "3-ui-latency" "4-widget-fetch" "maintenance-5-burn" "maintenance-6-availability-budget-30d" -}}
 {{- $_ := set $q $name ($.Files.Get (printf "files/slo/%s.sql" $name) | urlquery | replace "+" "%20") -}}
 {{- end -}}
 {{- define "obs-slo.fixed30d" -}}(now | floor) as $t | "/?default_format=JSON&output_format_json_quote_denormals=1&param_start=" + (($t - 2592000) | strftime("%Y-%m-%d %H:%M:%S")) + "&param_end=" + (($t + 1) | strftime("%Y-%m-%d %H:%M:%S")) + "&query="{{- end }}
@@ -44,7 +50,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "1-availability" }}" }'
+      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "maintenance-4-availability" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -88,7 +94,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "5-burn" }}" }'
+      path: '${ {{ include "obs-slo.window" . }} + "{{ index $q "maintenance-5-burn" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -106,7 +112,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.fixed30d" . }} + "{{ index $q "30d-1-availability-budget" }}" }'
+      path: '${ {{ include "obs-slo.fixed30d" . }} + "{{ index $q "maintenance-6-availability-budget-30d" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -117,7 +123,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ include "obs-slo.fixed1h" . }} + "{{ index $q "5-burn" }}" }'
+      path: '${ {{ include "obs-slo.fixed1h" . }} + "{{ index $q "maintenance-5-burn" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -134,6 +140,13 @@ spec:
     def unknownTable($k): [ (.[$k] // []) | if type == "array" then .[] else . end
                             | (if type == "object" then (.message // "") elif type == "string" then . else "" end)
                             | test("^Code: 60\\.") ] | any;
+    # MAINTENANCE. A maintenance-aware statement returns, after the original's columns, the same
+    # maintenance_seconds on every row of the statement (and, for the 30-day one, maintenance_not_applied_seconds),
+    # so any row will do. A statement without the column (today's) yields null, and `opt` then leaves the field out.
+    # Whole minutes, rounded up: 1 to 59 s is 1 min, never 0.
+    def maintMinutes($rows; $col): ($rows[0] // {}) | if has($col) then (((.[$col] | num) // 0) / 60 | ceil) else null end;
+    def opt($k; $v): if $v == null then {} else {($k): $v} end;
+    def note($v; $key; $text): if $v != null and $v > 0 then {text: ($text | sub("\\{minutes\\}"; ($v | tostring))), textKey: $key, textParams: {minutes: $v}} else null end;
     def commas: tostring | (if test("^[0-9]+$") then (explode | reverse | [recurse(if length > 3 then .[3:] else empty end) | .[0:3]] | map(reverse | implode) | reverse | join(",")) else . end);
     def pct: (. * 1000000 | round) / 10000 | tostring;
     def when: strftime("%d %b %H:%M") | ltrimstr("0");
@@ -160,11 +173,17 @@ spec:
     | [ {key: "snowplow", label: "API · snowplow", unit: "calls"}, {key: "krateo-frontend", label: "UI · krateo-frontend", unit: "interactions"} ] as $classes
     | (if failed("avail30Error") then (if unknownTable("avail30Error") then "range" else "error" end) else "30d" end) as $mode
     | ([ (.burn1h // [])[] | {key: .sli_service, value: (.burn_rate | num)} ] | from_entries) as $burn1h
+    | maintMinutes(.avail // []; "maintenance_seconds") as $mRange
+    | maintMinutes(.avail30 // []; "maintenance_seconds") as $m30
+    | maintMinutes(.avail30 // []; "maintenance_not_applied_seconds") as $m30Pending
+    | maintMinutes(.burn // []; "maintenance_seconds") as $mBurn
+    | maintMinutes(.burn1h // []; "maintenance_seconds") as $mBurn1h
     | ([ (.avail30 // [])[] | .days_with_data | num // 0 ] | max // 0) as $days
     | [ $classes[] as $c
         | ([ (.avail30 // [])[] | select(.sli_service == $c.key) ][0] // null) as $row
         | ($row.availability | num) as $a
         | ($row.budget_remaining | num) as $left
+        | ($row != null and (($row.calls | num) // 0) == 0 and ($m30 // 0) > 0) as $allMaint30
         | {key: $c.key, title: $c.label,
            value: (if $mode != "30d" or $a == null then "—" else ($a | pct) + " %" end),
            below: ($mode == "30d" and $a != null and $a < 0.999),
@@ -178,35 +197,40 @@ spec:
                     elif $days < 30 then "Budget from 30 days of data: " + ($days | tostring) + " of 30 so far."
                     else "Error budget left " + (($left * 1000 | round) / 10 | tostring) + " %" end),
            detail: (if $mode == "error" then "Couldn’t read this from ClickHouse."
+                    elif $a == null and $allMaint30 then "No " + $c.unit + " outside maintenance in the last 30 days."
                     elif $a == null then "No " + $c.unit + " in the last 30 days."
                     else verdict($a) + (($row.sli_errors | num // 0) | commas) + " failed of " + (($row.calls | num // 0) | commas) + " " + $c.unit
                          + (if $burn1h[$c.key] != null then " · last hour burning " + (($burn1h[$c.key] * 10 | round) / 10 | tostring) + "× the budget rate"
                                 + (if $burn1h[$c.key] > 14.4 then ", above the 14.4× line the alerts page on" else "" end) else "" end)
                     end),
-           detailKey: (if $mode == "error" then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-30d" else "app.observability.slo-line.30d" end),
+           detailKey: (if $mode == "error" then "app.observability.slo-detail.error" elif $a == null and $allMaint30 then "app.observability.slo-maintenance.no-calls-30d" elif $a == null then "app.observability.slo-detail.none-30d" else "app.observability.slo-line.30d" end),
            detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end),
                            errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
                            burn: (if $burn1h[$c.key] != null then (($burn1h[$c.key] * 10 | round) / 10 | tostring) else "none" end),
                            hot: (if $burn1h[$c.key] != null and $burn1h[$c.key] > 14.4 then "yes" else "no" end) },
-           burning: ($burn1h[$c.key] != null and $burn1h[$c.key] > 14.4)} ] as $avail30
+           burning: ($burn1h[$c.key] != null and $burn1h[$c.key] > 14.4)}
+          + opt("maintenanceMinutes"; $m30) + opt("maintenanceNotAppliedMinutes"; $m30Pending) + opt("burnMaintenanceMinutes"; $mBurn1h) ] as $avail30
     | [ $classes[] as $c
         | (if failed("availError") then null else ([ (.avail // [])[] | select(.sli_service == $c.key) ][0] // null) end) as $row
         | ($row.availability | num) as $a
+        | ($row != null and (($row.calls | num) // 0) == 0 and ($mRange // 0) > 0) as $allMaintRange
         | {key: $c.key, title: $c.label,
            value: (if failed("availError") then "—" elif $a == null then "—" else ($a | pct) + " %" end),
            below: ($a != null and $a < 0.999),
            detail: (if failed("availError") then "Couldn’t read this from ClickHouse."
+                    elif $a == null and $allMaintRange then "No " + $c.unit + " outside maintenance in this window."
                     elif $a == null then "No " + $c.unit + " in this window."
                     else verdict($a) + (($row.sli_errors | num // 0) | commas) + " failed of " + (($row.calls | num // 0) | commas) + " " + $c.unit
                          + (if $burn[$c.key] != null then " · " + $adj + " burn " + (($burn[$c.key] * 100 | round) / 100 | tostring) + "×" else "" end)
                          + (if $c.key == "krateo-frontend" and (($f.fetches | num) // 0) > 0 then " · widget fetches: " + (($f.failed | num // 0) | commas) + " failed of " + (($f.fetches | num) | commas) else "" end)
                     end),
-           detailKey: (if failed("availError") then "app.observability.slo-detail.error" elif $a == null then "app.observability.slo-detail.none-range" else "app.observability.slo-line.range" end),
+           detailKey: (if failed("availError") then "app.observability.slo-detail.error" elif $a == null and $allMaintRange then "app.observability.slo-maintenance.no-calls-range" elif $a == null then "app.observability.slo-detail.none-range" else "app.observability.slo-line.range" end),
            detailParams: { unit: (if $c.unit == "calls" then "calls" else "interactions" end), verdict: (if $a != null and $a < 0.999 then "below" else "meets" end), range: $r,
                            errors: ($row.sli_errors | num // 0 | round), calls: ($row.calls | num // 0 | round),
                            burn: (if $burn[$c.key] != null then (($burn[$c.key] * 100 | round) / 100 | tostring) else "none" end),
                            fetch: (if $c.key == "krateo-frontend" and (($f.fetches | num) // 0) > 0 then "some" else "none" end),
-                           ffailed: ($f.failed | num // 0 | round), ftotal: ($f.fetches | num // 0 | round) }} ] as $availRange
+                           ffailed: ($f.failed | num // 0 | round), ftotal: ($f.fetches | num // 0 | round) }}
+          + opt("maintenanceMinutes"; (if failed("availError") then null else $mRange end)) + opt("burnMaintenanceMinutes"; $mBurn) ] as $availRange
     | (if $mode == "range" then $availRange else $avail30 end) as $avail
     | (if failed("apiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", n: 0} else latency(.apiLat // []; 500) end) as $api
     | [ {key: "krateo.page.load", label: "UI · page load"}, {key: "krateo.composition.open", label: "UI · open a composition"},
@@ -223,6 +247,11 @@ spec:
         note: (if $mode == "range" then ("Availability is judged over 30 days. Until the daily rollup is enabled the longest window is 7 days, so these are " + $adj + " figures and the error budget is not shown yet.")
                else ("Availability is judged over the 30 complete days before today" + (if $mode == "30d" and $days < 30 then " (" + ($days | tostring) + " of them have data so far)" else "" end) + "; latency follows the range, " + $span + ".") end),
         availability: $avail,
+        {{/* The maintenance excluded from the figures on show, once per window (not per card): the availability window, the 30-day figure's not-yet-applied part, and the burn window (the range's, or the last hour with the 30-day figure). Each is null unless its minutes are above 0. */}}
+        maintenance: (if $mode == "range" then {avail: $mRange, notApplied: null, burn: $mBurn} elif $mode == "30d" then {avail: $m30, notApplied: $m30Pending, burn: $mBurn1h} else {avail: null, notApplied: null, burn: null} end
+                      | {avail: note(.avail; "app.observability.slo-maintenance.excluded"; "Maintenance excluded: {minutes} min in this window"),
+                         notApplied: note(.notApplied; "app.observability.slo-maintenance.not-applied"; "{minutes} min of maintenance not yet applied to the 30-day figure"),
+                         burn: note(.burn; "app.observability.slo-maintenance.burn"; "Maintenance excluded from the budget burn: {minutes} min in its window")}),
         {{/* The page's health strip: the API's availability against its 99.9 % target, opening the SLOs tab. Orange only below it. */}}
         health: ({ title: "API availability", titleKey: "app.observability.health.availability-title", tone: "availability", route: "/observability?tab=SLOs" }
                  + (([ $avail[] | select(.key == "snowplow") ][0] // {}) as $a

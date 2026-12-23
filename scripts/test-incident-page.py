@@ -221,6 +221,33 @@ def check_summary(chart):
     return f
 
 
+def check_summary_fix(chart):
+    """The Fix line names the fix whatever form it has: a script, one API write, or both. "None" only for neither."""
+    f = []
+    patch = {'verb': 'patch', 'apiVersion': 'apps/v1', 'resource': 'deployments', 'namespace': 'alex', 'name': 'orders-api',
+             'payload': {'spec': {'replicas': 2}}}
+    node = {'verb': 'patch', 'apiVersion': 'v1', 'resource': 'nodes', 'name': NODE, 'payload': {'spec': {'unschedulable': False}}}
+    stale = [{'type': 'ApplyActionStale', 'status': 'True', 'message': 'not served'}]
+    K = 'app.incidents.summary.'
+    write = {'word': 'update', 'obj': 'deployments/orders-api', 'scope': 'namespaced', 'nsName': 'alex'}
+    for label, st, want in (
+            ('a write only', {'howToFix': {'applyAction': patch}}, ('Update deployments/orders-api in alex. See How to fix.', K + 'fix-write', write)),
+            ('a cluster-scoped write', {'howToFix': {'applyAction': node}},
+             (f'Update nodes/{NODE}. See How to fix.', K + 'fix-write', {'word': 'update', 'obj': f'nodes/{NODE}', 'scope': 'cluster', 'nsName': ''})),
+            ('a write that is out of date', {'howToFix': {'applyAction': patch}, 'conditions': stale},
+             ('A fix was proposed, but it’s out of date. See How to fix.', K + 'fix-stale', None)),
+            ('a script with a comment and a write', {'howToFix': {'apply': '#!/bin/sh\n# Scale it.\nx\n', 'applyAction': patch}}, ('Scale it.', None, None)),
+            ('a script without a comment and a write', {'howToFix': {'apply': 'x\n', 'applyAction': patch}},
+             ('Update deployments/orders-api in alex. See How to fix.', K + 'fix-write', write)),
+            ('a script without a comment', {'howToFix': {'apply': 'x\n'}}, ('See the apply script under How to fix.', K + 'fix-see-script', None)),
+            ('a write that cannot be sent (no payload)', {'howToFix': {'applyAction': {**patch, 'payload': None}}}, ('None proposed yet.', K + 'fix-none', None)),
+            ('no fix', {'howToFix': {}}, ('None proposed yet.', K + 'fix-none', None))):
+        _, w = page(incident(**st), f'summary fix: {label}', alert_obj=alert(), chart=chart)
+        row = [i for i in w['incident-summary-desc']['items'] if i.get('labelKey') == K + 'fix'][0]
+        expect(f, label, (row['value'], row.get('valueKey'), row.get('valueParams')), want)
+    return f
+
+
 def rows(w):
     return [{c['valueKey']: c['stringValue'] for c in r} for r in w['incident-evidence-resources']['dataSource']]
 
@@ -366,9 +393,17 @@ def check_how_to_fix(chart):
                   'verifying', alert_obj=alert(), chart=chart)
     expect(f, 'Verifying: the precondition\'s last "still holds" (from while Open) is no error; verify is the running check',
            [s['status'] for s in out['fixStepsForWidget']][:3], ['finish', 'finish', 'process'])
+    # No precondition script: nothing to check, so that step is not "now"; only Review & apply is.
+    out, _ = page(incident(howToFix=dict(fix, precondition=''), lastChecks={}), 'no precondition', alert_obj=alert(), chart=chart)
+    expect(f, 'Open, no precondition script: the apply step is the only one at hand',
+           [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait'])
     # A step with no script says so.
     out, w = page(incident(howToFix=dict(fix, verify='')), 'no verify', alert_obj=alert(), chart=chart)
-    expect(f, 'no script: said', w['incident-rem-step-md-2']['markdown'], '**Last run:** never\n\n_No verify script._')
+    expect(f, 'no script: said, and no "Last run" above it (there is nothing that ran)', w['incident-rem-step-md-2']['markdown'], '_No verify script._')
+    expect(f, 'no script: the localized body says no last run either', w['incident-rem-step-md-2']['markdownParams']['last'], 'none')
+    out, w = page(incident(howToFix=dict(fix, precondition=''), lastChecks={}), 'no precondition text', alert_obj=alert(), chart=chart)
+    expect(f, 'no precondition script: said, with no "Last run"', w['incident-rem-step-md-0']['markdown'], '_No precondition script._')
+    expect(f, 'CONTROL: a step with a script keeps its Last run', ('**Last run:**' in w['incident-rem-step-md-1']['markdown'], w['incident-rem-step-md-1']['markdownParams']['last']), (True, 'notapplied'))
     return f
 
 
@@ -396,7 +431,7 @@ def main():
         version, crds_dir = pinned.floor_crds('incidents-page')
         print(f'validating against frontend-crds {version}, the floor incidents-page declares')
     chart = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'incidents-page')))
-    runs = [check_chips, check_chips_in_the_viewers_language, check_display_name, check_ordinal_suffixes, check_summary, check_reasoning, check_evidence, check_object_refs,
+    runs = [check_chips, check_chips_in_the_viewers_language, check_display_name, check_ordinal_suffixes, check_summary, check_summary_fix, check_reasoning, check_evidence, check_object_refs,
             check_how_to_fix, check_bottom_tabs]
     failed = 0
     for check in runs:

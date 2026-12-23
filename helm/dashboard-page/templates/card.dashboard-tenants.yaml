@@ -175,7 +175,7 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: text
-    expression: '${ if .state == "unreadable" then "{{ include "portal.tenancyText" (list $ "The tenants could not be read: " "The organizations could not be read: ") }}" + ((.error // "") | rtrimstr(".")) + "." else "{{ include "portal.tenancyText" (list $ "No tenants yet." "No organizations yet.") }} No Namespace is labelled {{ include "tenancy.labelText" (dict "ctx" . "default" "krateo.io/tenant") }}. A Namespace joins this list when onboarding labels it." end }'
+    expression: '${ if .state == "unreadable" then "{{ include "portal.tenancyText" (list $ "The tenants could not be read: " "The organizations could not be read: ") }}" + ((.error // "") | rtrimstr(".")) + "." else "{{ include "portal.tenancyText" (list $ "No tenants yet." "No organizations yet.") }} No Namespace is labelled {{ include "tenancy.labelText" (dict "ctx" . "default" "krateo.io/tenant=true") }}. A Namespace joins this list when onboarding labels it." end }'
   - forPath: type
     expression: '${ if .state == "unreadable" then "warning" else "secondary" end }'
   resourcesRefs:

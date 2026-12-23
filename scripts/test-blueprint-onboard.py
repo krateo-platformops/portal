@@ -50,14 +50,14 @@ def check(label, got, want):
         failures.append(f'{label}: {got!r} != {want!r}')
 
 
-def render():
+def render(helm_args=()):
     with tempfile.TemporaryDirectory() as tmp:
         dst = os.path.join(tmp, 'c')
         shutil.copytree(os.path.join(REPO, 'helm', 'blueprint-onboarding-page'), dst)
         meta = os.path.join(dst, 'Chart.yaml')
         text = open(meta).read().replace('CHART_VERSION', '0.0.1')
         open(meta, 'w').write(text)
-        done = subprocess.run(['helm', 'template', 'rel', dst], capture_output=True, text=True)
+        done = subprocess.run(['helm', 'template', 'rel', dst, *helm_args], capture_output=True, text=True)
         if done.returncode != 0:
             raise SystemExit(f'helm template failed: {done.stderr.strip()[:500]}')
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(done.stdout) if d}
@@ -307,7 +307,23 @@ def every_widget_resolves(docs):
     return broken
 
 
+def check_header_subtitles_follow_the_tenancy_word():
+    """The header's two subtitles (the plain one and the one that names the blueprint and its version) both follow tenancy.word:
+    the key and the English literal beside it, with the -organization twin of each. Two branches changed this line, so it is pinned."""
+    for word, suffix, noun in (('tenant', '', 'tenants'), ('organization', '-organization', 'organizations')):
+        header = render(['--set', f'tenancy.word={word}'])[('PageHeader', 'blueprint-onboard-header')]
+        data = header['spec']['widgetData']
+        check(f'{word}: the plain subtitle key', data.get('subtitleKey'), f'app.blueprint-onboarding.header.subtitle{suffix}')
+        check(f'{word}: the plain subtitle says {noun}', noun in str(data.get('subtitle')), True)
+        for label, state, key in (('no name', {'name': '', 'version': '', 'state': 'form'}, f'app.blueprint-onboarding.header.subtitle{suffix}'),
+                                  ('a name but still the form', {'name': 'bp', 'version': '1.4.0', 'state': 'form'}, f'app.blueprint-onboarding.header.subtitle{suffix}'),
+                                  ('a name and a version', {'name': 'bp', 'version': '1.4.0', 'state': 'validate'}, f'app.blueprint-onboarding.header.subtitle-named{suffix}')):
+            check(f'{word}, {label}: the subtitle key', tpl(header, state, 'subtitleKey'), key)
+        check(f'{word}: the name and version are passed as parameters', tpl(header, {'name': 'bp', 'version': '1.4.0', 'state': 'validate'}, 'subtitleParams'), {'name': 'bp', 'version': '1.4.0'})
+
+
 def main():
+    check_header_subtitles_follow_the_tenancy_word()
     # --- every widget, also before a chart is named
     check('every widget resolves in every state', every_widget_resolves(DOCS), [])
     # --- the name, and the states
@@ -631,11 +647,13 @@ def main():
     check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     # --- two RESTActions from one definition: the GETs the page watches, and the same plus the render-service calls
-    non_get = lambda ra: sorted(s['name'] for s in ra['spec']['api'] if s.get('verb') != 'GET' or 'endpointRef' in s)  # noqa: E731
+    # an `access` stage (the caller's own access review, as the admin-access helpers declare it) has no verb and no endpoint: it is not a request at all
+    non_get = lambda ra: sorted(s['name'] for s in ra['spec']['api'] if 'access' not in s and (s.get('verb') != 'GET' or 'endpointRef' in s))  # noqa: E731
     check('blueprint-onboard-state declares no stage that is not a GET and no endpointRef (snowplow never stores a RESTAction that declares one)', non_get(RA), [])
-    check('blueprint-onboard-state declares the eight reads', sorted(s['name'] for s in RA['spec']['api']),
-          sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords']))
-    check('blueprint-onboard-render declares the three POSTs, each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if s.get('verb') != 'GET'],
+    check('blueprint-onboard-state declares its reads: the eight, and the ones that check the chart\'s requirements before Run', sorted(s['name'] for s in RA['spec']['api']),
+          sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords',
+                  'prCatalog', 'components', 'crds', 'providers', 'providerGroups', 'providerKinds', 'reqNamespaceAccess', 'reqNamespaces']))
+    check('blueprint-onboard-render declares the three POSTs, each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'],
           [('resolve', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])
     # blueprint-onboard-state's filter is the render one behind a prelude that deletes the keys the render stages leave in the dict (their names and their errorKeys), so a request extra
     # carrying one of those names is never read as a render answer there. The prelude is exactly those keys: no more, no fewer.

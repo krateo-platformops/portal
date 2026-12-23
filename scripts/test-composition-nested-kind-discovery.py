@@ -103,7 +103,7 @@ out = jq(det['filter'], {**Q, 'crds': [SS_CRD], 'namedkind': namedrows, 'found':
 check('tenant: the page resolves the nested Vcluster', (out['detail'].get('kind'), out['gone'], out['unreadable']), ('Vcluster', False, False))
 check('tenant: the generated kind\'s plural is known (the actions need it)', out['gvr']['resource'], 'vclusters')
 check('tenant: nothing about the unreadable definition reaches the page', any(s in json.dumps(out) for s in ('vcluster-cd', 'prod-eu', 'krateo-system')), False)
-out = jq(det['filter'], {**BOGUS, 'crds': [SS_CRD], 'namedkind': [], 'found': []})
+out = jq(det['filter'], {**BOGUS, 'crds': [SS_CRD], 'namedkind': [], 'found': [], 'mayGet': [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': 'selfservicekrateos', 'namespace': 'ns', 'allowed': True}]})
 check('tenant, a bogus kind: not found', (out['gone'], out['unreadable']), (True, False))
 out = jq(det['filter'], {**Q, 'crds': [SS_CRD, VC_CD], 'namedkind': namedrows, 'found': [vcluster]})
 check('admin: the page resolves it as before', (out['detail'].get('kind'), out['gone'], out['gvr']['resource']), ('Vcluster', False, 'vclusters'))

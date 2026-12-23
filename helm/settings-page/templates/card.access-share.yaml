@@ -1,4 +1,3 @@
-{{- if .Values.compositionSharing }}
 {{/* Access persona: "Share a composition" — the form that shares ONE composition with this person or a group. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -24,4 +23,3 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: forms
       verb: GET
-{{- end }}

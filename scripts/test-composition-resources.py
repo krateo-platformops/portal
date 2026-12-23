@@ -254,6 +254,8 @@ for label, conditions, want_state, want_label, kind, grp, getpath in ALL:
     check(f'{label}: stateLabel', rows[0]['stateLabel'], want_label)
     # The generic NotReady is this chart's own word, so it names the same key the title pill uses; a reason taken from the object stays verbatim.
     check(f'{label}: labelKey only on the generic NotReady', rows[0].get('labelKey'), 'app.compositions.rollout.not-ready' if want_label == 'NotReady' else ('app.compositions.resources.state-healthy' if want_label == 'Healthy' else None))
+    # A row with no health signal carries its CODE apart, so the table can say "No health signal" and keep the code for the tooltip.
+    check(f'{label}: noSignalCode is the code of a no-signal row, and only that', rows[0].get('noSignalCode'), 'Ready=Unknown' if want_state == 'unknown' else want_label if ((want_state == 'noReadiness' and want_label in ('NoReadyCondition', 'ZeroEvidence', 'GrantNotSettled', 'AssumedUpToDate')) or want_state in ('notObserved', 'readyNotSet')) else '')
     # THE PARTITION. Every checked row belongs to exactly one counted bucket; a state added later
     # must not land in an existing one silently, which is how Ready=Unknown became "pending".
     # healthyCount is core-provider's count and so INCLUDES the drifted rows; driftCount is the
@@ -384,14 +386,14 @@ check('one drifting child: counted healthy, its row reads Drift, not converged',
 # CONTROLS for the two assertions above, run on mutated copies of the chart's own program: drift
 # counted by its display state, and a Ready=Unknown counted healthy, must each be caught.
 DRIFT_ARM = '{s: "drift", l: "Drift", c: "healthy"}'
-UNKNOWN_ARM = '{s: "unknown", l: "Unknown"}'
+UNKNOWN_ARM = '{s: "unknown", l: "Unknown", code: true, t: "Ready=Unknown"}'
 check('the drift arm carries its count class (both CR arms)', prog.count(DRIFT_ARM), 2)
 check('the Ready=Unknown arm is there once', prog.count(UNKNOWN_ARM), 1)
 _drift_in = payload(conds(('Ready', 'True', 'Available'), ('Synced', 'False', 'ReconcileError')),
                     getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP)
 _ctl = jq(prog.replace(DRIFT_ARM, '{s: "drift", l: "Drift"}'), _drift_in)
 check('control: drift counted by its display state is caught', _ctl['healthyCount'] == 1, False)
-_ctl = jq(prog.replace(UNKNOWN_ARM, '{s: "unknown", l: "Unknown", c: "healthy"}'),
+_ctl = jq(prog.replace(UNKNOWN_ARM, '{s: "unknown", l: "Unknown", c: "healthy", code: true, t: "Ready=Unknown"}'),
           payload(conds(('Ready', 'Unknown', '')), getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP))
 check('control: a Ready=Unknown counted healthy is caught', (_ctl['healthyCount'], _ctl['resources'][0].get('countedAs')) == (0, 'unknown'), False)
 
@@ -517,6 +519,21 @@ def _cols(*states):
 check('Relations: the Status column is always drawn, so every row says its state', (_cols('healthy', 'healthy'), _cols()), (['kind', 'name', 'state'], ['kind', 'name', 'state']))
 check('control: one resource with something to say brings the Status column back', (_cols('healthy', 'failed'), _cols('unread'), _cols('converging', 'healthy')), (['kind', 'name', 'state'],) * 3)
 check('every column titled by a catalog key', all(c.get('titleKey', '').startswith('app.compositions.') for c in jq(_COL_PROG, {'resources': [{'state': 'failed'}]})), True)
+def _statecell(row):
+    return [c for c in jq(_REL_PROG, {'resources': [dict({'kind': 'K', 'name': 'n', 'navHref': ''}, **row)]})[0] if c['valueKey'] == 'state'][0]
+_nsc = _statecell({'state': 'noReadiness', 'stateLabel': 'NoReadyCondition', 'noSignalCode': 'NoReadyCondition'})
+check('Relations: a row with no health signal says so in words, by catalog key, the code in the tooltip', (_nsc.get('stringValue'), _nsc.get('stringValueKey'), _nsc.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', 'NoReadyCondition'))
+for _st, _code in (('notObserved', 'NotObserved'), ('notObserved', 'ObserveFailed'), ('readyNotSet', 'ReadyNotSetAfterObserve')):
+    _c = _statecell({'state': _st, 'stateLabel': _code, 'noSignalCode': _code})
+    check(f'Relations: {_st} ({_code}) says the same words as the other no-signal rows, the code in the tooltip', (_c.get('stringValue'), _c.get('stringValueKey'), _c.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', _code))
+_unk = _statecell({'state': 'unknown', 'stateLabel': 'Unknown', 'noSignalCode': 'Ready=Unknown'})
+check('Relations: a Ready=Unknown row counted without a health signal says the same words, "Ready=Unknown" in the tooltip', (_unk.get('stringValue'), _unk.get('stringValueKey'), _unk.get('tooltip')), ('No health signal', 'app.compositions.resources.state-no-signal', 'Ready=Unknown'))
+_unk0 = _statecell({'state': 'unknown', 'stateLabel': 'Unknown', 'noSignalCode': ''})
+check('control: a row that carries no code keeps its own label, no tooltip', (_unk0.get('stringValue'), _unk0.get('tooltip')), ('Unknown', None))
+_phase = _statecell({'state': 'noReadiness', 'stateLabel': 'Failed', 'noSignalCode': ''})
+check('control: a child\'s own status.phase stays as the object says it, no tooltip', (_phase.get('stringValue'), _phase.get('stringValueKey'), _phase.get('tooltip')), ('Failed', None, None))
+_zero = _statecell({'state': 'noReadiness', 'stateLabel': 'ZeroEvidence', 'noSignalCode': 'ZeroEvidence'})
+check('Relations: a recorded reason with no health signal reads the same, its code in the tooltip', (_zero.get('stringValue'), _zero.get('tooltip')), ('No health signal', 'ZeroEvidence'))
 import re as _re
 _tone_src = _re.search(r'\{([^{}]*)\} as \$tone', _REL_EXPR).group(1)
 colour_map = dict(_re.findall(r'(\w+): "(\w+)"', _tone_src))
@@ -978,6 +995,26 @@ check('readFailed: the composition WAS read: an error of another kind does not m
 # The classification moved to the shared define (_composition-resources.tpl); the comment travels with it.
 with open(os.path.join(CHART, 'templates', '_composition-resources.tpl'), encoding='utf-8') as fh:
     check('the deletion arm names core-provider#678 as the disagreement', 'core-provider#678' in fh.read(), True)
+
+# WHICH RESOURCES HAVE NO HEALTH SIGNAL: the count, the address "Which one?" leads to, and the per-row flag
+def _signal_case(n, ready=False, **extra):
+    c = conds(('Ready', 'True', 'Available'), ('Synced', 'True', 'ReconcileSuccess')) if ready else conds(('Available', 'True', ''),)
+    base = payload(c, getpath=KRATEO_PATH, kind=KRATEO_KIND, grp=KRATEO_GRP)
+    found, resources = [base['found'][0]], [base['resources'][0]]
+    for k in range(1, n):
+        found.append(dict(base['found'][0], _name=f'c{k}', _getpath=KRATEO_PATH.replace('/c', f'/c{k}')))
+        resources.append(dict(base['resources'][0], rname=f'c{k}'))
+    return jq(prog, {'found': [meta(conditions=READY_TRUE, managed=[{'path': 'x'}])] + found, 'resources': resources, 'name': 'comp', 'namespace': 'ns', **extra})
+
+
+_one, _sig, _many = _signal_case(1), _signal_case(1, ready=True), _signal_case(2)
+check('no health signal: exactly one is counted, and Which one? leads straight to its page', (_one['noSignal']['count'], _one['noSignal']['href'].startswith('/resources/')), (1, True))
+check('CONTROL: a resource that reports its health is not counted', _sig['noSignal']['count'], 0)
+check('several without a signal: the address is the composition page narrowed to them, and the unnarrowed address is the same without it',
+      (_many['noSignal']['count'], _many['noSignal']['href'].startswith('/compositions/ns/comp?'), _many['noSignal']['href'].endswith('&show=no-signal'), _many['noSignal']['allHref'] + '&show=no-signal' == _many['noSignal']['href']), (2, True, True, True))
+check('the query does not read ?show= (every widget on it would have to declare it): the rows carry the flag instead, and a ?show= given changes nothing',
+      (_signal_case(1, show='no-signal') == _signal_case(1), 'show' in _one, [r.get('unjudged') for r in _one['resources']]), (True, False, [True]))
+check('CONTROL: a resource that reports its health is not flagged', [r.get('unjudged') for r in _sig['resources']], [False])
 
 for f in failures:
     print(f'FAIL  {f}')

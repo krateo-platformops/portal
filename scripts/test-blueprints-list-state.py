@@ -101,8 +101,12 @@ def main():
             print(f'FAIL {label}:\n  got  {got!r}\n  want {want!r}')
 
     ra = docs[('RESTAction', 'blueprints-list-state')]['spec']['filter']
-    ALLOW = {'allowed': True, 'evaluated': True}
-    DENY = {'allowed': False, 'evaluated': True}
+    # An `access` stage answers a LIST, one entry per iterator element (here one): {verb, group, resource, namespace, name, allowed}. No entry = no answer.
+    def ans(verb, allowed):
+        return [{'verb': verb, 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': 'krateo-system', 'name': '', 'allowed': allowed}]
+    ALLOW = ans('create', True)
+    DENY = ans('create', False)
+    NOANSWER = []          # the stage failed or was pruned by an old RESTAction CRD: an errorKey entry and no result
 
     def state(names, err=None, may=ALLOW, mayList=None):
         data = {'compdefs': names, 'mayInstall': may}
@@ -117,14 +121,37 @@ def main():
     for code, slug in ((403, 'denied'), (401, 'denied'), (503, 'unreachable'), (500, 'unexpected')):
         s = state([], [{'code': code, 'message': 'x'}])
         check(f'a {code} is refused ({slug}), never "none installed"', (s['state'], s['cause']), ('refused', slug))
-    s = state([], mayList={'allowed': False, 'evaluated': True})
+    s = state([], mayList=ans('list', False))
     check('no list grant and an empty answer: refused (denied), not "none installed" (13)', (s['state'], s['cause']), ('refused', 'denied'))
-    check('a list grant and an empty answer: really empty', state([], mayList={'allowed': True, 'evaluated': True})['state'], 'empty')
-    check('an unevaluated review does not turn empty into refused', state([], mayList={'allowed': False, 'evaluated': False})['state'], 'empty')
-    check('some read and no review grant: still the list', state(['a'], mayList={'allowed': False, 'evaluated': True})['state'], 'list')
+    check('a list grant and an empty answer: really empty', state([], mayList=ans('list', True))['state'], 'empty')
+    check('a review with no answer does not turn empty into refused', (state([], mayList=NOANSWER)['state'], state([], mayList=None)['state'], state([], mayList=[None])['state']), ('empty', 'empty', 'empty'))
+    check('some read and no review grant: still the list', state(['a'], mayList=ans('list', False))['state'], 'list')
     check('some read, an error: still the list', state(['a'], [{'code': 500}])['state'], 'list')
     check('may install follows the caller\u0027s access review', (state([])['mayInstall'], state([], may=DENY)['mayInstall']), (True, False))
-    check('an unevaluated review does not offer the Marketplace', state([], may={'allowed': False, 'evaluated': False})['mayInstall'], False)
+    check('a review with no answer does not offer the Marketplace', (state([], may=NOANSWER)['mayInstall'], state([], may=None)['mayInstall'], state([], may=[None])['mayInstall']), (False, False, False))
+
+    # SIDE BY SIDE with the review this replaced (a POST of a SelfSubjectAccessReview, whose stage filter made {allowed, evaluated} and whose RESTAction filter read it):
+    # the same three callers, answered by the old filter and by the access stage, must reach the same state and the same may-install. OLD_* are the removed lines, verbatim.
+    OLD_STAGE = '{allowed: (.r.status.allowed == true), evaluated: ((.r.status // null) != null)}'
+    OLD_READ = ('(.mayInstall | if type == "array" then (.[0] // {}) else (. // {}) end) as $mi | (.mayList | if type == "array" then (.[0] // {}) else (. // {}) end) as $ml'
+                ' | (($ml.evaluated == true) and ($ml.allowed != true)) as $listDenied | {listDenied: $listDenied, mayInstall: (($mi.allowed // false) == true)}')
+    rev = lambda status: {'r': ({'status': status} if status is not None else {})}   # a review the apiserver did not answer has no status
+    old = lambda create, lst: jq(OLD_READ, {'mayInstall': jq(OLD_STAGE, rev(create)), 'mayList': jq(OLD_STAGE, rev(lst))})
+    new = lambda create, lst: (lambda s: {'listDenied': s['cause'] == 'denied' and s['state'] == 'refused', 'mayInstall': s['mayInstall']})(
+        state([], may=ans('create', create), mayList=ans('list', lst)))
+    for who, create, lst in (('an administrator', True, True), ('a tenant who may list but not install', False, True), ('somebody with no rights', False, False)):
+        check(f'{who}: the access stages reach the answer the review did',
+              new(create, lst), old({'allowed': create}, {'allowed': lst}))
+    # CONTROL: the old filter, fed an unreadable review (no status), does not allow either; the new one, fed no answer, does not allow and does not refuse.
+    check('control: an unreadable review (old) and an unanswered stage (new) both allow nothing and refuse nothing',
+          (old(None, None), (lambda s: {'listDenied': s['state'] == 'refused', 'mayInstall': s['mayInstall']})(state([], may=NOANSWER, mayList=NOANSWER))),
+          ({'listDenied': False, 'mayInstall': False}, {'listDenied': False, 'mayInstall': False}))
+    # the stage itself: no POST, no payload, an access block that asks the caller's own create and list on compositiondefinitions in the release namespace
+    stages = {a['name']: a for a in docs[('RESTAction', 'blueprints-list-state')]['spec']['api']}
+    check('the two reviews are access stages: no verb, path, payload or headers', [sorted(k for k in stages[n] if k in ('verb', 'path', 'payload', 'headers')) for n in ('mayInstall', 'mayList')], [[], []])
+    check('they ask create and list on compositiondefinitions in the release namespace', [(stages[n]['access']['verb'], stages[n]['access']['group'], stages[n]['access']['resource'], bool(stages[n]['access']['namespace'])) for n in ('mayInstall', 'mayList')],
+          [('create', 'core.krateo.io', 'compositiondefinitions', True), ('list', 'core.krateo.io', 'compositiondefinitions', True)])
+    check('no stage of this RESTAction is a POST (so snowplow stores it)', [n for n, a in stages.items() if a.get('verb') == 'POST'], [])
 
     page = docs[('Flex', 'page-blueprints')]
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]

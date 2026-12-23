@@ -255,10 +255,9 @@ def check_detail_page():
            [('Watches', 'logs where ' + WHERE, None),
             ('Fires when', 'the number of matching log lines over 1 hour is at least 1', None),
             ('Checked', 'every hour', None),
-            ('Last checked', '2026-11-25T18:46:12Z', 'ago'),
             ('OK since', '2026-11-25T18:31:07Z', 'ago'),
             ('Opens incidents', 'Yes', None)])
-    expect(f, '"Last checked" is a fact (from the status), and no raw stateObservedAt output', ('Last checked' in [i['label'] for i in out['facts']], 'stateObservedAt' in out), (True, False))
+    expect(f, 'no "Last checked" fact (the provider writes no time per check), and no raw stateObservedAt output', ('Last checked' in [i['label'] for i in out['facts']], 'stateObservedAt' in out), (False, False))
     expect(f, 'no duplicated facts in the header: it has no subtitle', 'subtitle' in detail_widget('PageHeader', 'alert-detail-page-header', out, ex, 'detail'), False)
     tabs = detail_widget('Tabs', 'alert-detail-tabs', out, ex, 'detail')
     expect(f, 'the tabs: incidents, then the manifest', [(t['label'], t['resourceRefId']) for t in tabs['items']],

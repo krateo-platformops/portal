@@ -1,4 +1,3 @@
-{{- if .Values.compositionSharing }}
 {{/* Access persona: the compositions shared with this person ONE BY ONE, one row per shared Role (access-share RA,
      `.shared`). state `shared`: the Role and its RoleBinding exist; row action "Stop sharing" deletes the RoleBinding and
      then the Role, named by the row, as one gated set. state `unfinished`: the Role is there and the binding is not (a share
@@ -214,4 +213,3 @@ spec:
         apiVersion: rbac.authorization.k8s.io/v1
         resource: rolebindings
         verb: POST
-{{- end }}

@@ -93,6 +93,20 @@ spec:
       payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"basic.authn.krateo.io","resource":"users","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
       filter: >
         {allowed: (.mayPatchUser.status.allowed == true), evaluated: ((.mayPatchUser.status // null) != null)}
+{{- if include "settings.identityProvider" $ }}
+    {{/* May the caller send an invitation again? (patch on accountinvitations, the one annotation): the row action is drawn disabled with its reason on an explicit NO. */}}
+    - name: mayPatchInvitation
+      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: mayPatchInvitationError
+      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"identity.krateo.io","resource":"accountinvitations","verb":"patch","namespace":"{{ $.Values.users.invitationNamespace }}"}}}'
+      filter: >
+        {allowed: (.mayPatchInvitation.status.allowed == true), evaluated: ((.mayPatchInvitation.status // null) != null)}
+{{- end }}
     - name: mayDeleteUser
       path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
       verb: POST
@@ -115,6 +129,27 @@ spec:
       payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"secrets","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
       filter: >
         {allowed: (.maySetPassword.status.allowed == true), evaluated: ((.maySetPassword.status // null) != null)}
+{{- if include "settings.identityProvider" $ }}
+    {{/* Invitations (Add user on a platform that invites people): a person invited and not yet signed in has no User and no grant, so this is the only place they
+         exist. Read as the caller; a refusal leaves the list without them and the page says the list may be incomplete (unreadUsers). */}}
+    - name: invitations
+      path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.users.invitationNamespace }}/accountinvitations
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: invitationsError
+      filter: >
+        [ .invitations.items[]?
+          | { name: (.metadata.name // ""),
+              who: ((((.spec.firstName // "") + " " + (.spec.lastName // "")) | sub("^ +| +$"; ""))),
+              phase: (.status.phase // "Creating"),
+              {{/* Being deleted (metadata.deletionTimestamp): the row says "Withdrawing…" and offers no action, whatever its phase says, until it is gone. Phase Withdrawn counts as being withdrawn (the object stays until the account is gone); a person who signed in keeps their own state. */}}
+              {{/* Whether an account was started (status.keycloakUserId): decides what the withdraw question says. */}}
+              account: ((((.status.keycloakUserId // "") | tostring) != "")),
+              deleting: ((.status.phase // "Creating") != "SignedIn" and (((.metadata.deletionTimestamp // "") | tostring) != "" or (.status.phase // "Creating") == "Withdrawn")),
+              reason: ([.status.conditions[]? | select(.type == "Ready" and .status == "False") | .reason] | .[0] // "") } ]
+{{- end }}
     {{/* The last successful sign-in per username, ADMIN ONLY (see the head of this file). */}}
     - name: lastSignin
       dependsOn:
@@ -142,21 +177,29 @@ spec:
     | ([ ((.lastSignin // {}).rows // [])[] | select(.user != "") ] | group_by(.user) | map({key: .[0].user, value: (map(.ms) | max)}) | from_entries) as $signins
     | ([ ((.lastSignin // {}).rows // [])[] | select(.user != "") ] | group_by(.user) | map({key: .[0].user, value: (max_by(.ms) | .action)}) | from_entries) as $actions
     | [ $grants[] | (.users // [])[] ] as $grantNames
+{{- if include "settings.identityProvider" $ }}
+    | ((if (.invitations // []) | type == "array" then .invitations else [] end) // []) as $invitations
+    | [ $invitations[] | .name ] as $invNames
+{{- end }}
     | (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); {
       deniedPatchUser: denied(.mayPatchUser // {}),
       deniedDeleteUser: denied(.mayDeleteUser // {}),
-      deniedSetPassword: denied(.maySetPassword // {})
+      deniedSetPassword: denied(.maySetPassword // {}){{ if include "settings.identityProvider" $ }},
+      deniedResend: denied(.mayPatchInvitation // {}){{ end }}
     }) as $may
     | {
-      unreadUsers: ((.basicUsersError // null) != null),
+      unreadUsers: ({{ if include "settings.identityProvider" $ }}((.basicUsersError // null) != null) or (((.invitationsError // null) != null) and (((.invitationsError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end)) != 404)){{ else }}(.basicUsersError // null) != null{{ end }}),
       unreadGrants: ((.grantBindingsError // null) != null),
-      deniedPatchUser: $may.deniedPatchUser, deniedDeleteUser: $may.deniedDeleteUser, deniedSetPassword: $may.deniedSetPassword,
+      deniedPatchUser: $may.deniedPatchUser, deniedDeleteUser: $may.deniedDeleteUser, deniedSetPassword: $may.deniedSetPassword,{{ if include "settings.identityProvider" $ }} deniedResend: $may.deniedResend,{{ end }}
       personas: (
-        ($crNames + $grantNames) | map(select(. != "")) | unique
+        ($crNames + $grantNames{{ if include "settings.identityProvider" $ }} + $invNames{{ end }}) | map(select(. != "")) | unique
         | map(. as $u
               | { username: $u,
                   groups: ((([ $users[] | select(.name == $u) ] | first) | .groups) // []),
-                  displayName: ((([ $users[] | select(.name == $u) ] | first) | .displayName) // ""),
+                  displayName: ((([ $users[] | select(.name == $u) ] | first) | .displayName){{ if include "settings.identityProvider" $ }} // (([ $invitations[] | select(.name == $u) ] | first) | .who){{ end }} // ""),
+{{- if include "settings.identityProvider" $ }}
+                  invitation: (([ $invitations[] | select(.name == $u) ] | first) // null),
+{{- end }}
                   secret: ((([ $users[] | select(.name == $u) ] | first) | .secret) // ""),
                   disabled: ((([ $users[] | select(.name == $u) ] | first) | .disabled) // false),
                   lastSignin: (if ($signinRead | not) then "hidden"

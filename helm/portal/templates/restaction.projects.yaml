@@ -65,7 +65,7 @@ spec:
        `~platform` anyway reads, in every RESTAction that takes ?projects=, only the rows that person's own reads returned (tenancy.platformDefs). */}}
   filter: >
     {{- if eq (include "tenancy.tenantsBy" .) "label" }}
-    (. + { platformNs: [ .namespaces.items[]? | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | not) | .metadata.name ] }) |
+    (. + { platformNs: [ .namespaces.items[]? | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) | .metadata.name ] }) |
     {{- end }}
     {{- include "tenancy.platformDefs" . | nindent 4 }}
     ([ .namespaces.items[]? | select((.metadata.name // "") != "")

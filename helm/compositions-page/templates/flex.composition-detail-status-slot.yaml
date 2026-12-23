@@ -1,4 +1,5 @@
 {{/* WHAT THE PAGE SAYS ABOUT THE COMPOSITION'S STATE, under the header: the Status card, or, for a composition that is simply fine, one sentence with no card around it.
+     The page's left column lists this Flex directly: it used to sit in a Row of one full-width column, a round of the page for nothing (a vertical Flex's items are the full width already).
      A card for one line is empty space, and the pill beside the name already says Ready. So when the composition is Ready, its last change did not fail, every managed resource was
      counted live (composition-resources reads each one) and all of them are healthy with none left unjudged, the slot is the headline ("Ready", running since the date) over the evidence line ("All 3 resources are healthy.") and the
      incidents strip (which hides itself when empty). Anything else - creating, failed, waiting, a resource that is not healthy or cannot be judged, a failed change, a read that

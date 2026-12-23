@@ -19,6 +19,12 @@ spec:
     ariaLabel: Time range
     ariaLabelKey: app.observability.range.label
     defaultValue: 24h
+    # Components shows what runs now (the Deployments and the Installer's pins), so a window means nothing there: the control stays in its place,
+    # disabled with the reason, and is enabled again on every other tab. Client-side: switching tabs refetches nothing.
+    disabledOnTabs:
+    - components
+    disabledOnTabsReason: The time range does not apply to Components, which shows the state now.
+    disabledOnTabsReasonKey: app.observability.range.not-components
     size: small
     options:
     - value: 1h

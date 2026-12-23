@@ -10,6 +10,12 @@
       "title": "approverGroups",
       "type": "array"
     },
+    "catalogConfigMapName": {
+      "description": "The ConfigMap, in the release namespace, that holds the marketplace catalog index (`blueprints-index.json`); the sandbox step reads the chart's own krateo.io/requires-* declarations from the entry of the registered name and version, as the caller. Must match the marketplace page's `marketplace.configMapName`. No schema default: the chart default lives in values.yaml.",
+      "minLength": 1,
+      "title": "catalogConfigMapName",
+      "type": "string"
+    },
     "namespace": {
       "default": "krateo-blueprint-onboarding",
       "description": "The namespace this chart CREATES and installs its page objects into. It is the RBAC boundary: the onboarding page is an admin page that calls the render service with a shared credential and writes the onboarding records, so only an admin group may read it. A group with no RoleBinding here cannot list the page root and gets the denied view on a deep link.",
