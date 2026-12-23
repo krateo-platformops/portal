@@ -105,8 +105,8 @@ spec:
           titleKey: app.access-requests.reopen.title
           titleParams:
             name: ${display}
-          message: This deletes the rejected request, so the person can ask for access again with the same email address. They are not notified.
-          messageKey: app.access-requests.reopen.message
+          message: This deletes the rejected request, so the person can ask for an account again with the same email address. They are not notified.
+          messageKey: app.access-requests.reopen.message-account
           messageParams:
             name: ${display}
             email: ${email}
