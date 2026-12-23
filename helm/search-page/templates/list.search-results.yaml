@@ -46,10 +46,11 @@ spec:
       {{/* The matched part of each row is drawn in bold: the term, copied into each row by global-search, is marked in the
            row's text (frontend Listy highlightTerm). Plain text, never a pattern. */}}
       highlightTerm: '{term}'
-      highlightSlots: [primaryText, subSecondaryText]
-      {{/* A hit found only by its description (nothing in its name matches) shows that description under the row, with the
-           term marked, so the person sees why it is here. Every other hit has no such line (matchedDescription is ""). */}}
-      subSecondaryText: '{matchedDescription}'
+      highlightSlots: [primaryText, subPrimaryText, subSecondaryText]
+      {{/* A hit found only by its description (nothing in its name matches) shows that description under the row, and one found only by
+           one of a composition's labels shows that label (key=value), with the term marked, so the person sees why it is here. A hit found by
+           its namespace or a blueprint's category is marked in the row's own line above. Every other hit has no such line (matchedText is ""). */}}
+      subSecondaryText: '{matchedText}'
       subSecondaryPlacement: left
       {{/* A composition's state, when it is not Ready (exception-only), as a second pill beside the type pill, in the colour
            of the row's dot. A row with no state shows one pill. */}}

@@ -117,9 +117,9 @@
       "app.settings.registries.test-untested-hint"
     ],
     "RESTAction/settings-admins-binding": [
-      "app.settings.user-create.admin-confirm-message",
-      "app.settings.user-create.admin-confirm-message-scoped",
-      "app.settings.user-create.admin-confirm-message-unknown",
+      "app.settings.user-create.admin-confirm-body",
+      "app.settings.user-create.admin-confirm-body-scoped",
+      "app.settings.user-create.admin-confirm-body-unknown",
       "app.settings.user-create.admin-confirm-title",
       "app.settings.user-create.admin-confirm-title-platform",
       "app.settings.user-fields.group-option-admins-description",
@@ -391,6 +391,7 @@
       "actions.rest[0].errorMessage": "app.settings.access-grant.error-exists",
       "actions.rest[0].successMessage": "app.settings.access-grant.success",
       "buttonConfig.primary.label": "app.settings.access-grant.submit",
+      "fieldHelp[0].text": "app.settings.access-grant-fields.subject-name-signin-help",
       "stringSchema.properties.apiGroups.description": "app.settings.access-grant-fields.api-groups-description",
       "stringSchema.properties.apiGroups.title": "app.settings.access-grant-fields.api-groups-title",
       "stringSchema.properties.namespace.description": "app.settings.access-grant-fields.namespace-description",
@@ -460,7 +461,6 @@
     "Form/settings-user-create": {
       "actions.rest[0].errorMessage": "app.settings.user-create.error",
       "actions.rest[0].successMessage": "app.settings.user-create.success",
-      "actions.rest[1].confirmation.alert.message": "app.settings.user-create.admin-confirm-alert",
       "actions.rest[1].confirmation.message": [],
       "actions.rest[1].confirmation.okLabel": "app.settings.user-create.admin-confirm-ok",
       "actions.rest[1].confirmation.title": [],

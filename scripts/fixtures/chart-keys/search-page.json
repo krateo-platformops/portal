@@ -47,7 +47,7 @@
       "title": "app.search.empty.title"
     },
     "Result/search-no-results": {
-      "subTitle": "app.search.no-results.subtitle-descriptions",
+      "subTitle": "app.search.no-results.subtitle-fields",
       "title": "app.search.no-results.title"
     }
   },
