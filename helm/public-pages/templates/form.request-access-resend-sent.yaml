@@ -1,0 +1,2 @@
+{{/* The resend Form drawn inside the "Check your inbox" Result of the request form: the same Form as request-access-resend (one define), without the expired-link notice. */}}
+{{ include "public-pages.resend" (dict "ctx" $ "name" "request-access-resend-sent" "notice" false) }}

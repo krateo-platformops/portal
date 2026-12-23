@@ -86,7 +86,7 @@ def inConflict: .phase == "Conflict";
 | ($all | map(select(.decision == "Pending" or .awaitingChoice)) | sort_by([.createdAt, .name])) as $waiting
 | ($all | map(select(.decision != "Pending" and (.awaitingChoice | not))) | sort_by([(if .decidedAt == "" then .createdAt else .decidedAt end), .name]) | reverse) as $decidedAll
 | ($decidedAll | map(select($status == "all" or ($status == "approved" and .decision == "Approved") or ($status == "rejected" and .decision == "Rejected") or ($status == "attention" and inConflict)))) as $decided
-| ("Access requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
+| ("Account requests: " + ($every | map(select(.decision == "Pending" or .awaitingChoice)) | length | tostring) + " waiting for a decision, " + ($every | map(select(.decision != "Pending" and (.awaitingChoice | not))) | length | tostring) + " decided. Which should I look at first, and what does each status mean?") as $prompt
 | { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length),
     filtered: ($pq != "" or $status != "all"),
     searching: ($pq != ""),
