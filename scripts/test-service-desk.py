@@ -701,7 +701,14 @@ def check_raise_context(chart):
     return f
 
 
-def frontend_body(form, values, served_kind='ZendeskRequest'):
+def stamp_tokens(value, at):
+    """The frontend's click-time tokens (hooks/buildPayload.ts): `{now}` is the ISO instant of the send, `{unix}` its whole seconds, the same instant for both."""
+    from datetime import datetime, timezone
+    iso = datetime.fromtimestamp(at, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    return value.replace('{now}', iso).replace('{unix}', str(int(at))) if isinstance(value, str) and not value.startswith('${') else value
+
+
+def frontend_body(form, values, served_kind='ZendeskRequest', at=1766400000):
     """The frontend's buildPayload: action payload < served ref payload < overrides, then {} pruned.
     The served create-ref payload carries an EMPTY metadata.name and namespace (snowplow Reference,
     no omitempty) — which is why name and namespace must be overrides."""
@@ -716,7 +723,7 @@ def frontend_body(form, values, served_kind='ZendeskRequest'):
     body = merge(body, served)
     for o in action.get('payloadToOverride') or []:
         e = expr(o['value'])
-        v = tbi.jq(e, {'json': values}) if e is not None else o['value']
+        v = tbi.jq(e, {'json': values}) if e is not None else stamp_tokens(o['value'], at)
         tgt = body
         keys = o['name'].split('.')
         for k in keys[:-1]:
@@ -828,6 +835,10 @@ def check_form_submit(chart):
     name = body['metadata'].get('name', '')
     expect(f, 'name scheme', bool(re.fullmatch(r'zr-claude-user1-krateo-io-[0-9]{9,}', name)), True)
     expect(f, 'krateo_reference is the same name', body['spec'].get('krateo_reference'), name)
+    # The same widget answer, sent twice: the second send is a different name (the seconds are the click's, not a `now` stored with the widget).
+    again = frontend_body(form, values, at=1766400007)
+    expect(f, 'two sends of the same form answer: two names, each equal to its krateo_reference',
+           (again['metadata']['name'] != name, again['spec'].get('krateo_reference') == again['metadata']['name']), (True, True))
     expect(f, 'created in the configuration\'s namespace', body['metadata'].get('namespace'), 'acme-retail')
     expect(f, 'configurationRef', body['spec'].get('configurationRef'), {'name': 'zendesk-acme', 'namespace': 'acme-retail'})
     expect(f, 'the fields the person typed', {k: body['spec'].get(k) for k in values}, values)
@@ -1086,8 +1097,14 @@ def check_request_page(chart):
            ('zendesk.ogen.krateo.io/v1alpha1', 'ZendeskRequestReply', 'acme-retail', 4821, {'name': 'zendesk-acme', 'namespace': 'acme-retail'}, 'Thanks, that fixed it.'))
     expect(f, 'reply: the name is the request\'s and the reference is a legal correlation token, unique per reply', (fb['metadata']['name'].startswith('zr-p-reply-'), bool(re.fullmatch(r'[A-Za-z0-9._-]{1,64}', fb['spec']['reference'])), fb['spec']['reference'].startswith('rp-4821-')), (True, True, True))
     rf = chart.get('Form', 'request-reply')['spec']
-    expect(f, 'reply: name and reference carry nothing of the person (no username, no digest): only the request, its number and the millisecond',
-           (bool(re.fullmatch(r'zr-p-reply-\d{13}', fb['metadata']['name'])), bool(re.fullmatch(r'rp-4821-\d{13}', fb['spec']['reference']))), (True, True))
+    expect(f, 'reply: name and reference carry nothing of the person (no username, no digest): only the request, its number and the second the browser wrote at the click',
+           (fb['metadata']['name'], fb['spec']['reference']), ('zr-p-reply-1766400000', 'rp-4821-1766400000'))
+    fb2 = frontend_body(form, {'body': 'Again.'}, served_kind='ZendeskRequestReply', at=1766400007)
+    expect(f, 'reply: two clicks at two moments give two names and two references, and name and reference carry the same instant',
+           (fb['metadata']['name'] != fb2['metadata']['name'], fb['spec']['reference'] != fb2['spec']['reference'],
+            fb2['metadata']['name'].rsplit('-', 1)[1] == fb2['spec']['reference'].rsplit('-', 1)[1] == '1766400007'), (True, True, True))
+    expect(f, 'reply: no jq now is left in the form', 'now' in re.findall(r'\bnow\b', json.dumps({k: v for k, v in chart.get('Form', 'request-reply')['spec'].items() if k == 'widgetDataTemplate'})), False)
+    expect(f, 'reply: the time is a token written at the click, never one snowplow stored with the widget', '{unix}' in json.dumps(form['actions']['rest'][0]['payloadToOverride']), True)
     expect(f, 'reply: no identityContext (nothing of the person is read)', rf.get('identityContext'), None)
     expect(f, 'reply: a textarea that fills the drawer (fill, frontend 1.8.230) with 12 rows as the floor', rf['widgetData']['textareas'], [{'name': 'body', 'rows': 12, 'fill': True}])
     _act = rf['widgetData']['actions']['rest'][0]

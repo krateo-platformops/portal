@@ -61,8 +61,7 @@ spec:
                                        messageKey: "app.observability.components.restart-confirm-message",
                                        okLabel: "Restart", okLabelKey: "app.observability.component.restart" },
                        successMessage: "Rollout restarted — replacement pods are starting",
-                       payload: { spec: { template: { metadata: { annotations: {
-                         "kubectl.kubernetes.io/restartedAt": (now | todate) } } } } },
+                       payloadToOverride: [ { name: "spec.template.metadata.annotations[\"kubectl.kubernetes.io/restartedAt\"]", value: "{now}" } ],
                        loading: { display: true } } ] } }
   resourcesRefs:
     items: []
