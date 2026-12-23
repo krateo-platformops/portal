@@ -19,6 +19,7 @@ spec:
   widgetData:
     label: Delete
     labelKey: app.compositions.detail.delete
+    disabledReason: You don’t have permission to delete this composition.
     icon: fa-trash
     type: default
     danger: true
@@ -45,6 +46,12 @@ spec:
           onSuccessNavigateTo: /compositions
           loading:
             display: true
+  widgetDataTemplate:
+    {{/* An explicit no from the access review (`.may.delete`) greys the button with the reason; no answer leaves it usable and the apiserver decides. */}}
+    - forPath: disabled
+      expression: '${ .may.delete == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if .may.delete == false then "app.compositions.delete.denied" else "" end }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

@@ -1938,6 +1938,22 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-write-version.py
 
+      # The edit form of a person who holds a composition by name only: the schema comes from the cluster's OpenAPI, which marks no secret, so every
+      # free text is hidden (schema and value), lists and maps of text are left out, and no text value is in the RESTAction's answer. Over the chart's own jq.
+      - name: Composition edit form hides unknown text, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-edit-hidden-text.py
+
+      # No RESTAction of the portal answers with a composition's password, and none with its text to a person who holds it by name and has no readable values schema
+      # (the manifest, the generic resource page, the form, the lists, the search, the dashboard): every answer is searched for recognisable values, for three people.
+      - name: No RESTAction shows a composition's secrets, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-by-name-no-text.py
+
       # A tenant who cannot list the nested kind's CompositionDefinition still reaches its page from a link that names the kind.
       - name: Composition kind discovery for a caller who cannot list its definition, over the chart's own jq
         run: |
@@ -2182,6 +2198,12 @@ jobs:
 
       - name: Copied helpers match their portal source
         run: python3 scripts/test-copied-helpers.py
+
+      - name: Composition sharing defines (the get reads, off by default)
+        run: python3 scripts/test-composition-sharing.py
+
+      - name: Composition detail pages for a person who holds one composition by name
+        run: python3 scripts/test-composition-shared-detail.py
 
       # The groups the portal's bindings grant to are values, and an object named from a group (a path like /acme/dev) never carries
       # a character an object name cannot hold; a plain name keeps its bytes. scripts/render-diff.py is the run-it-yourself half.

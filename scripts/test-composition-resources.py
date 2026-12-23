@@ -851,10 +851,16 @@ def two_failures(program):
            ([f'two compositions: total {out["total"]}, want 2'] if out['total'] != 2 else [])
 
 
-TWO_SEL = 'mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // "")) ) as $managed'
+def _found_rows_text():
+    """the expression portal.foundRows renders for a page that does not focus by name: the list read and the by-name read, each composition once"""
+    src = open(os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-resources.tpl'), encoding='utf-8').read()
+    m = _re.search(r'define "portal\.foundRows" -\}\}\n\{\{- if not \.focusRoot -\}\}\n(.*?)\n\{\{- else -\}\}', src, _re.S)
+    return m.group(1)
+FOUND_ROWS = _found_rows_text()
+TWO_SEL = 'mineOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); (.kind // "")) ) as $managed'
 check('the composition choice is in the final filter once', prog.count(TWO_SEL), 1)
 # CONTROL: the selection by name and namespace alone (what main did) merges both compositions' rows.
-by_name = prog.replace(TWO_SEL, '[ .found[]? | select(._cn == $n and ._cns == $ns) ] ) as $managed')
+by_name = prog.replace(TWO_SEL, '[ ' + FOUND_ROWS + '[]? | select(._cn == $n and ._cns == $ns) ] ) as $managed')
 check('control: a selection by name and namespace alone fails the two-compositions case', bool(two_failures(by_name)), True)
 failures.extend(two_failures(prog))
 stage_resources = next(st for st in named(docs, 'composition-resources')['spec']['api'] if st['name'] == 'resources')

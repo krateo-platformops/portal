@@ -13,6 +13,7 @@ if __name__ == '__main__':
     _args.check()
 import _jqprog
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,14 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHART = os.path.join(os.path.dirname(HERE), 'helm', 'compositions-page')
+REPO = os.path.dirname(HERE)
+
+def _found_rows_text():
+    """the expression portal.foundRows renders for a page that does not focus by name: the list read and the by-name read, each composition once"""
+    src = open(os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-resources.tpl'), encoding='utf-8').read()
+    m = re.search(r'define "portal\.foundRows" -\}\}\n\{\{- if not \.focusRoot -\}\}\n(.*?)\n\{\{- else -\}\}', src, re.S)
+    return m.group(1)
+FOUND_ROWS = _found_rows_text()
 
 
 def render(args_steps, args_filter):
@@ -52,11 +61,11 @@ def main():
     focus_filter = '"nameRoot" ".focus.name" "nsRoot" ".focus.ns"'
     steps, filt = render(focus_steps, focus_filter)
     parsed = yaml.safe_load(steps)
-    check('three steps: found, apiresources, resources', [s['name'] for s in parsed], ['found', 'apiresources', 'resources'])
+    check('four steps: found, its by-name twin, apiresources, resources', [s['name'] for s in parsed], ['found', 'foundShared', 'apiresources', 'resources'])
     check('found depends on the stage the caller names', parsed[0]['dependsOn']['name'], 'kinds')
     check('found iterator selects by the focus', '.focus.ns // ""' in parsed[0]['dependsOn']['iterator'] and '.focus.name // ""' in parsed[0]['dependsOn']['iterator'], True)
     check('found filter selects by the focus', '(.focus.name // "") as $n | (.focus.ns // "") as $ns' in parsed[0]['filter'], True)
-    check('apiresources and resources iterators select by the focus', all('.focus.name as $n | .focus.ns as $ns' in s['dependsOn']['iterator'] for s in parsed[1:]), True)
+    check('apiresources and resources iterators select by the focus', all('.focus.name as $n | .focus.ns as $ns' in s['dependsOn']['iterator'] for s in parsed[2:]), True)
     check('the final filter selects by the focus', '(.focus.name) as $n | (.focus.ns) as $ns' in filt, True)
     check('no request-extras default is left anywhere', ('.extras.name' in steps, '.extras.name' in filt, '(.name) as $n' in filt, '.name as $n | .namespace' in steps), (False, False, False, False))
     d_steps, d_filt = render('"after" "namedkind" "nameRoot" ".name" "nsRoot" ".namespace" "nameExtra" ".extras.name" "nsExtra" ".extras.namespace"', '"nameRoot" ".name" "nsRoot" ".namespace"')
@@ -76,7 +85,7 @@ def main():
     check('by name: no mineOf / metaOf call takes the route\'s apiVersion / kind extras, each takes empty strings',
           (any(f'{fn}(.found; $n; $ns; (.apiVersion' in x for x in (n_steps2, n_filt2) for fn in ('mineOf', 'metaOf')), n_steps2.count('mineOf(.found; $n; $ns; ""; "")'), n_filt2.count('metaOf(.found; $n; $ns; ""; "")') > 0), (False, 2, True))
     check('control: without focusRoot those calls take the extras (the compositions page)',
-          (all(f'mineOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))' in x for x in (d_steps_all,)), 'metaOf(.found; $n; $ns; (.apiVersion // ""); (.kind // ""))' in d_filt), (True, True))
+          (all('mineOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); (.kind // ""))' in x for x in (d_steps_all,)), 'metaOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); (.kind // ""))' in d_filt), (True, True))
     check('by name: the filter does not select by name', ('$n' in nf['filter'] and 'select(.metadata.name == $n' in nf['filter']), False)
     import json
     body = nf['filter']

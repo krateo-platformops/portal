@@ -419,8 +419,10 @@ def main():
           (button['spec']['widgetData']['label'], jq(template(button, 'actions'), down)),
           ('View cluster', {'navigate': [{'id': 'cluster', 'type': 'navigate', 'path': '/clusters/krateo-system/prod-us'}]}))
     health = named(docs, 'Card', 'card-composition-detail-health')
-    check('cluster: a remote composition\'s Conditions are said to be mirrored',
-          [jq(template(health, 'title'), o) for o in (hub, down)], ['Conditions', 'Conditions (mirrored)'])
+    # the title is a literal ('Conditions') beside a COMPUTED KEY (lint-chart-keys: a key and a computed text of the same field may not both be there);
+    # the catalogue's English for the mirrored key says 'Conditions (mirrored)'
+    check('cluster: a remote composition\'s Conditions are said to be mirrored (by key)',
+          [jq(template(health, 'titleKey'), o) for o in (hub, down)], ['app.compositions.conditions.title', 'app.compositions.conditions.title-mirrored'])
 
     # THE SPLIT (snowplow #1861): composition-detail reads only the Kubernetes apiserver, so snowplow can store it and refresh it by watch; the catalog (a ConfigMap
     # and the live index through an endpointRef) is read by composition-detail-catalog, and only the widgets that show catalog-derived data read that one.

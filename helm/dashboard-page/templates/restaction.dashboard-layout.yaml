@@ -90,8 +90,8 @@ spec:
          THE FIRST VISIT IS NOT FOR AN ADMINISTRATOR: its words ("managed by your platform team", "ask your platform team") are addressed to somebody who is not one, so an
          administrator always has the operator page, with nothing owned or only the platform's own. When the administrator check gave no answer (isAdmin reads that as
          not an administrator) the person is NOT shown the operator page with its figures: owning nothing, they get the first visit, the safer side. */}}
-    | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[] | select(isPlatformNs(.ns) | not) ] | length) as $owned
-    | ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
+    | ([ ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end)[] | select(isPlatformNs(.ns) | not) ] | length) as $owned
+    | ([ (.crdsError // empty), (.allCompositionsError // empty) ] + {{ include "portal.sharedReadErrors" . }} | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
     | { state: $state,
         owned: $owned,
         isAdmin: isAdmin,

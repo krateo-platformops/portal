@@ -28,7 +28,9 @@
 */}}
 {{- define "portal.compositionResourcesSteps" -}}
 {{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "(.kind // \"\")" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
-- name: found
+{{- range $stage := (ternary (list "found" "foundShared") (list "found") (not .focusRoot)) }}
+{{- with $ }}
+- name: {{ $stage }}
   dependsOn:
     name: {{ .after }}
 {{- if .focusRoot }}
@@ -58,12 +60,15 @@
   headers:
     - 'Accept: application/json'
   continueOnError: true
-  errorKey: foundErr
+  errorKey: {{ if eq $stage "found" }}foundErr{{ else }}foundSharedErr{{ end }}
   userAccessFilter:
-    verb: list
+    verb: {{ if eq $stage "found" }}list{{ else }}get{{ end }}
     group: composition.krateo.io
     resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
     namespaceFrom: .metadata.namespace
+{{- if ne $stage "found" }}
+    nameFrom: .metadata.name
+{{- end }}
 {{- end }}
   {{/* Emit THIS composition's managed entries (the list holds every composition of */}}
   {{/* the kind the caller may list), each tagged with parent _cn/_cns + reconstructed */}}
@@ -75,7 +80,7 @@
     | [ $__.found.items[]?
 {{- else }}
     | ({{ .nameExtra }} // "") as $n | ({{ .nsExtra }} // "") as $ns
-    | [ .found.items[]?
+    | [ .{{ $stage }}.items[]?
         | select(.metadata.name == $n and .metadata.namespace == $ns)
 {{- end }}
         | . as $comp
@@ -134,6 +139,8 @@
             _getpath: $getpath,
             # The group/version's discovery path (the apiresources stage), "" for the core group.
             _gvpath: (if ($p[1] // "") == "apis" then ("/apis/" + ($p[2] // "") + "/" + ($p[3] // "")) else "" end) }) ) ]
+{{- end }}
+{{- end }}
 {{/* THE KIND EACH CHILD IS SERVED AS, from the apiserver's discovery of its group/version
      (/apis/<group>/<version>: .resources[] with .name, the plural, and .kind). status.managed
      names a child by its plural only, and a child that was not fetched (missing, refused) has no
@@ -145,13 +152,13 @@
      and a group it cannot read prints the plural as recorded, never a guess. */}}
 - name: apiresources
   dependsOn:
-    name: found
+    name: {{ include "portal.foundLast" . }}
     {{/* fetchableTarget over a discovery path (no resource segment) yields its group and
          version, so the path is portal.targetPath over it like every data-driven path here. */}}
     iterator: |
       {{- include "portal.fetchableDefs" .ctx | nindent 6 }}
       {{- include "compositions.pickComposition" .ctx | nindent 6 }}
-      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf(.found; $n; $ns; {{ $av }}; {{ $kd }})[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
+      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf({{ include "portal.foundRows" . }}; $n; $ns; {{ $av }}; {{ $kd }})[] | select((._gvpath // "") != "") ] | unique_by(._gvpath) | [ .[] | (._gvpath | fetchableTarget) ]
   path: ${ {{ include "portal.targetPath" .ctx }} }
   verb: GET
   headers:
@@ -161,14 +168,14 @@
   filter: '[ .apiresources as $r | $r.resources[]? | select(((.name // "") | test("/")) | not) | {group: (($r.groupVersion // "") | split("/")[0]), kind: (.kind // ""), plural: (.name // "")} | select(.group != "" and .kind != "" and .plural != "") ]'
 - name: resources
   dependsOn:
-    name: found
+    name: {{ include "portal.foundLast" . }}
     {{/* full-dict context: bind extras then select this composition's entries — only those */}}
     {{/* fetchablePath accepts (_fetchable.tpl): a managed Secret is listed from status.managed */}}
     {{/* but never GET, since snowplow would serve that from a cluster-wide Secrets informer. */}}
     iterator: |
       {{- include "portal.fetchableDefs" .ctx | nindent 6 }}
       {{- include "compositions.pickComposition" .ctx | nindent 6 }}
-      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf(.found; $n; $ns; {{ $av }}; {{ $kd }})[] | (._getpath | fetchableTarget) ]
+      {{ .nameRoot }} as $n | {{ .nsRoot }} as $ns | [ mineOf({{ include "portal.foundRows" . }}; $n; $ns; {{ $av }}; {{ $kd }})[] | (._getpath | fetchableTarget) ]
   path: ${ {{ include "portal.targetPath" .ctx }} }
   verb: GET
   headers:
@@ -226,7 +233,7 @@ def staleCondition($cond): (.gen // 0) as $gen
 def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then ($av | split("/")[0]) else "core" end;
 ({{ .nameRoot }}) as $n | ({{ .nsRoot }}) as $ns
 | ({"serviceaccounts":"ServiceAccount","configmaps":"ConfigMap","secrets":"Secret","services":"Service","endpoints":"Endpoints","persistentvolumeclaims":"PersistentVolumeClaim","deployments":"Deployment","replicasets":"ReplicaSet","statefulsets":"StatefulSet","daemonsets":"DaemonSet","pods":"Pod","jobs":"Job","cronjobs":"CronJob","clusterroles":"ClusterRole","clusterrolebindings":"ClusterRoleBinding","roles":"Role","rolebindings":"RoleBinding","ingresses":"Ingress","networkpolicies":"NetworkPolicy","namespaces":"Namespace"}) as $kindMap
-| ( mineOf(.found; $n; $ns; {{ $av }}; {{ $kd }}) ) as $managed
+| ( mineOf({{ include "portal.foundRows" . }}; $n; $ns; {{ $av }}; {{ $kd }}) ) as $managed
 # The kind each group's plural is served as (the apiresources stage): "group|plural" -> Kind.
 | ( [ (.apiresources // empty) | .. | objects | select(has("group") and has("kind") and has("plural")) | { key: (.group + "|" + .plural), value: .kind } ] | from_entries ) as $served
 # A child that is NOT THERE: the apiserver's own NotFound for it, among the resources stage's
@@ -547,7 +554,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
      the _meta row `found` emits (so a composition with no managed entries yet is still read), and this page's own figures are
      the resources: how many of the checked ones are healthy, and the first workload still short of its replicas. No count when
      nothing was checked. */}}
-| (metaOf(.found; $n; $ns; {{ $av }}; {{ $kd }})) as $meta
+| (metaOf({{ include "portal.foundRows" . }}; $n; $ns; {{ $av }}; {{ $kd }})) as $meta
 | ((first($rows[] | select(.workload != null and .workload.ready < .workload.desired) | {kind, name, ready: .workload.ready, desired: .workload.desired})) // null) as $lagging
 | (if $meta == null then null else ({status: $meta._st} | compositionRollout(if $total > 0 then {ready: $healthy, total: $total, lagging: $lagging} else null end)) end) as $rollout
 {{/* WHEN EACH STAGE FIRST HAPPENED, from the composition's own fields (core-provider): Accepted is its creation time, Installing, Installed and Ready are
@@ -614,4 +621,19 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
       readyMessage: (($cready.message // "") | tostring | ltrimstr("Composition health is unknown: "))
     }
   }
+{{- end -}}
+
+{{/* SHARING A SINGLE COMPOSITION: outside the by-GET focus path, the composition is found by a `list` read and by a twin read under `get` by
+     name (stage foundShared). Both take the dict of the steps and the filter.
+       portal.foundRows   the expression the later steps read the found rows from; `.found` on the by-GET focus path
+       portal.foundLast   the stage a later step waits on */}}
+{{- define "portal.foundRows" -}}
+{{- if not .focusRoot -}}
+([ (.found // empty), (.foundShared // empty) ] | map(if type == "array" then .[] else empty end) | reduce .[] as $r ({seen: {}, out: []}; ($r | tojson) as $k | if .seen[$k] then . else (.seen[$k] = true | .out += [$r]) end) | .out)
+{{- else -}}
+.found
+{{- end -}}
+{{- end -}}
+{{- define "portal.foundLast" -}}
+{{- if not .focusRoot -}}foundShared{{- else -}}found{{- end -}}
 {{- end -}}

@@ -19,6 +19,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Conditions
+    titleKey: app.compositions.conditions.title
     titleVariant: eyebrow
     variant: outlined
     {{/* The three conditions that matter lead (Ready, Synced, Workload); the rest are one click away (frontend Card collapsedHeight) */}}
@@ -31,8 +32,8 @@ spec:
       - resourceRefId: list-composition-detail-conditions
   widgetDataTemplate:
     {{/* A remote composition's conditions are the copy mirrored up from its cluster, and the card says so. */}}
-    - forPath: title
-      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then "Conditions (mirrored)" else "Conditions" end }'
+    - forPath: titleKey
+      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then "app.compositions.conditions.title-mirrored" else "app.compositions.conditions.title" end }'
     - forPath: items
       expression: '${ (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then [ { resourceRefId: "paragraph-composition-detail-paused" } ] else [] end) + [ { resourceRefId: "list-composition-detail-conditions" } ] }'
   resourcesRefs:

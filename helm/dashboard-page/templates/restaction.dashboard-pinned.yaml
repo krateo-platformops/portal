@@ -25,8 +25,8 @@ spec:
     ((.layoutCm // null) | if type == "object" then ((.data // {})["layout.json"] // "") else "" end) as $raw
     | (if ($raw | type) == "string" and $raw != "" then (try ($raw | fromjson) catch null) else null end) as $doc
     | ((if ($doc | type) == "object" then ($doc.pinned // []) else [] end) | if type == "array" then . else [] end) as $pins
-    | (.allCompositions // []) as $all
-    | { failed: (((.allCompositionsError // []) | length) > 0 and ($all | length) == 0),
+    | {{ include "portal.compositionRows" . }} as $all
+    | { failed: ((((.allCompositionsError // []) | length) > 0 or ({{ include "portal.sharedReadErrors" . }} | length) > 0) and ($all | length) == 0),
         rows: [ $pins[]? | select(type == "object" and ([ .kind, .namespace, .name ] | all(type == "string")))
                 | . as $p
                 | ($all | map(select(.kind == $p.kind and .ns == $p.namespace and .name == $p.name)) | .[0]) as $c

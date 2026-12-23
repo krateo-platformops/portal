@@ -362,6 +362,10 @@
       "app.shared.reason-composition.synced-true-reconcile-success",
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
+    "RESTAction/composition-editdef": [
+      "app.compositions.edit.fields-not-shown",
+      "app.compositions.edit.text-hidden"
+    ],
     "RESTAction/composition-resources": [
       "app.compositions.failure.retried",
       "app.compositions.resources.state-healthy",
@@ -643,6 +647,23 @@
     "app.audit."
   ],
   "fields": {
+    "Alert/composition-detail-deleting": {
+      "description": [
+        "app.compositions.deleting.description",
+        "app.compositions.deleting.description-plain"
+      ],
+      "title": "app.compositions.deleting.title"
+    },
+    "Paragraph/composition-detail-values-hidden": {
+      "text": "app.compositions.values.hidden-no-schema"
+    },
+    "Paragraph/composition-detail-gone": {
+      "text": [
+        "app.compositions.detail.gone",
+        "app.compositions.detail.not-known",
+        "app.compositions.detail.refused"
+      ]
+    },
     "Alert/composition-detail-access-alert": {
       "title": [
         "app.compositions.access-message.creating",
@@ -700,6 +721,9 @@
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.delete-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.detail.delete-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.deleted",
+      "disabledReason": [
+        "app.compositions.delete.denied"
+      ],
       "label": "app.compositions.detail.delete"
     },
     "Button/composition-detail-diagnose": {
@@ -725,6 +749,10 @@
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.pause-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.detail.pause-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.paused",
+      "disabledReason": [
+        "app.compositions.pause.denied",
+        "app.compositions.resume.denied"
+      ],
       "label": [
         "app.compositions.menu.pause",
         "app.compositions.menu.resume"
@@ -815,7 +843,11 @@
     },
     "Card/card-composition-detail-health": {
       "collapseLabel": "app.compositions.conditions.collapse",
-      "expandLabel": "app.compositions.conditions.expand"
+      "expandLabel": "app.compositions.conditions.expand",
+      "title": [
+        "app.compositions.conditions.title",
+        "app.compositions.conditions.title-mirrored"
+      ]
     },
     "Card/card-composition-detail-manifest": {
       "collapseLabel": "app.compositions.manifest.collapse",

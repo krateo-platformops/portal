@@ -13,4 +13,4 @@ metadata:
 spec:
   api:
   {{- include "dashboard.compositionStages" . | nindent 2 }}
-  filter: '[ (.allCompositions // [])[] | { label: .name, value: (.kind + "/" + .ns + "/" + .name), description: (.kind + " · " + .ns) } ] | sort_by(.label) | .[0:500]'
+  filter: '[ {{ include "portal.compositionRows" . }}[] | { label: .name, value: (.kind + "/" + .ns + "/" + .name), description: (.kind + " · " + .ns) } ] | sort_by(.label) | .[0:500]'

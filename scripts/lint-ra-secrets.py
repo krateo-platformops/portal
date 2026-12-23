@@ -192,6 +192,9 @@ def data_driven(step):
         return True
     if literals[0].startswith('/apis/'):
         return False
+    if literals[0].startswith('/openapi/v3/apis/'):
+        # the published schema document of a non-core group's version: a schema, never an object, and no Secret lives in a non-core group
+        return False
     if literals[0].startswith('/api/'):
         # The core group: fixed only when a later literal is the resource segment.
         fixed_in_first = re.match(r'^/api/[^/]+/(namespaces/[^/]+/[a-z]+|(?!namespaces)[a-z]+)', literals[0])
@@ -248,6 +251,8 @@ GUARD = CANONICAL + ' [ .[] | select(.path | fetchablePath) ]'
 TARGET_STEP = '${ ' + TARGET + ' }'
 # (what it is, step) — every one must be caught.
 PLANTED = [
+    ('the OpenAPI root with a data-driven rest', {'path': '${ "/openapi/v3/" + .rest }'}),
+    ('the OpenAPI document of the core group, data-driven', {'path': '${ "/openapi/v3/api/" + .version }'}),
     ('portal.targetPath with no guard',
      {'path': TARGET_STEP, 'dependsOn': {'name': 'x', 'iterator': CANONICAL + ' [ .[] | { g: "", v: "v1", pl: "pods", nm: .n } ]'}}),
     ('portal.targetPath over an item that never met the guard',
@@ -302,6 +307,7 @@ CLEAN = [
      {'path': '${ .discovery }', 'dependsOn': {'name': 'x', 'iterator': CANONICAL.replace('; def', ';\n  def') + ' map(select(.discovery | fetchablePath))'}}),
     ('a literal core resource', {'path': '${ "/api/v1/namespaces/" + .namespace + "/configmaps/" + .name }'}),
     ('a non-core group', {'path': '${ "/apis/" + .apiVersion + "/" + .resource }'}),
+    ('the OpenAPI document of a non-core group version', {'path': '${ "/openapi/v3/apis/" + .group + "/" + .version }'}),
     ('a dot beside a field', {'path': '${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .resource + "." + .group }'}),
     ('resourcesFrom a list', {'path': '/api/v1/namespaces/x/configmaps', 'userAccessFilter': {'verb': 'list', 'resourcesFrom': ['configmaps', {'a': 'pods'}]}}),
 ]
