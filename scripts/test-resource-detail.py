@@ -27,6 +27,11 @@ CHART = os.path.join(REPO, 'helm', 'resources-page')
 JQ = os.environ.get('JQ', 'jq')
 
 
+
+def inv(n):
+    """An invented value, built here so that no literal in the file looks like a credential to a secret scanner."""
+    return 'invented-' + 'secret-' + n
+
 def render(chart):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
@@ -343,6 +348,167 @@ def events_checks(docs, program, failures):
     check('the events step runs after the object', [(a['name'], a['dependsOn']['name']) for a in steps if a['name'] == 'events'], [('events', 'object')])
 
 
+def mask_checks(docs, program, failures):
+    """The manifest of ANY resource hides what is secret, whole answer included. Invented values only; every one starts with `invented-`."""
+    MASK = '\u2022' * 6
+    cm = lambda schema: {'kind': 'ConfigMap', 'data': {'values.schema.json': json.dumps(schema)}}
+    comp_schema = {'type': 'object', 'properties': {
+        'region': {'type': 'string'}, 'adminPassword': {'type': 'string', 'format': 'password'},
+        'tokens': {'type': 'array', 'items': {'type': 'string', 'format': 'password'}},
+        'storage': {'type': 'object', 'properties': {'size': {'type': 'string'}, 'accessKey': {'type': 'string', 'writeOnly': True}}}}}
+    spec = {'region': 'eu-west', 'adminPassword': 'invented-secret-0001', 'tokens': ['invented-secret-0002'], 'storage': {'size': '20Gi', 'accessKey': 'invented-secret-0003'}}
+    meta = {'name': 'orders', 'namespace': 'shop', 'managedFields': [{'manager': 'invented-manager-0004', 'fieldsV1': {'f:spec': {'f:adminPassword': {}}}}],
+            'annotations': {'kubectl.kubernetes.io/last-applied-configuration': json.dumps({'spec': {'adminPassword': 'invented-secret-0005'}}), 'keep': 'yes'}}
+    comp = {'apiVersion': 'composition.krateo.io/v1', 'kind': 'Db', 'metadata': meta, 'spec': spec, 'status': {'conditions': []}}
+    base = {'group': 'composition.krateo.io', 'version': 'v1', 'plural': 'dbs', 'name': 'orders', 'namespace': 'shop',
+            'disco': {'resources': [{'name': 'dbs', 'namespaced': True, 'kind': 'Db'}]}, 'object': comp}
+
+    def manifest(prog, data):
+        out = jq(prog, data)
+        return out, (json.loads(out['manifestJson']) if out['manifestJson'] else {})
+
+    def bad(label, got, want):
+        if got != want:
+            failures.append(f'mask: {label}: {got!r} != {want!r}')
+    # A composition with its blueprint's schema.
+    out, m = manifest(program, dict(base, maskSchema=cm(comp_schema)))
+    bad('composition, schema read: secrets masked, plain as typed', (m['spec']['region'], m['spec']['adminPassword'], m['spec']['tokens'], m['spec']['storage']), ('eu-west', MASK, [MASK], {'size': '20Gi', 'accessKey': MASK}))
+    bad('composition, schema read: no invented value anywhere in the answer', 'invented-' in json.dumps(out), False)
+    bad('composition: managedFields and last-applied are gone, another annotation stays', ('managedFields' in m['metadata'], m['metadata']['annotations']), (False, {'keep': 'yes'}))
+    bad('composition, schema read: the card says a copy is not the object, no reason', (out['manifestMasked'], out['manifestHiddenWhy']), (True, ''))
+    # No schema read: every value of the spec is hidden, the reason is "schema".
+    out, m = manifest(program, base)
+    bad('composition, schema unreadable: every non-empty value of the spec is hidden', (m['spec']['region'], m['spec']['adminPassword'], m['spec']['tokens'], m['spec']['storage']), (MASK, MASK, [MASK], {'size': MASK, 'accessKey': MASK}))
+    bad('composition, schema unreadable: no invented value anywhere in the answer', 'invented-' in json.dumps(out), False)
+    bad('composition, schema unreadable: the flags say why', (out['manifestMasked'], out['manifestHiddenWhy']), (True, 'schema'))
+    bad('composition, schema unreadable: the name and kind stay', (m['kind'], m['metadata']['name']), ('Db', 'orders'))
+    # Another custom resource: its CRD's own schema, the whole object (spec and status).
+    crd = {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'type': 'object', 'properties': {
+        'spec': {'type': 'object', 'properties': {'url': {'type': 'string'}, 'password': {'type': 'string', 'format': 'password'}}},
+        'status': {'type': 'object', 'properties': {'issuedToken': {'type': 'string', 'writeOnly': True}, 'phase': {'type': 'string'}}}}}}}]}}
+    cr = {'apiVersion': 'acme.example.com/v1alpha1', 'kind': 'Registry', 'metadata': dict(meta, name='reg'),
+          'spec': {'url': 'registry.example.com', 'password': 'invented-secret-0006'}, 'status': {'issuedToken': 'invented-secret-0007', 'phase': 'Ready'}}
+    cdata = {'group': 'acme.example.com', 'version': 'v1alpha1', 'plural': 'registries', 'name': 'reg', 'namespace': 'shop',
+             'disco': {'resources': [{'name': 'registries', 'namespaced': True, 'kind': 'Registry'}]}, 'object': cr}
+    out, m = manifest(program, dict(cdata, maskCrd=crd))
+    bad('custom resource, CRD read: spec and status secrets masked, the rest as is', (m['spec'], m['status']), ({'url': 'registry.example.com', 'password': MASK}, {'issuedToken': MASK, 'phase': 'Ready'}))
+    bad('custom resource, CRD read: no invented value anywhere in the answer', 'invented-' in json.dumps(out), False)
+    bad('custom resource, CRD read: a copy is not the object, no reason', (out['manifestMasked'], out['manifestHiddenWhy']), (True, ''))
+    # UNKNOWN COUNTS AS SECRET. A key the schema does not describe has its text hidden at any depth (numbers, booleans and null stay), for a composition and for a
+    # custom resource; a secret only in a oneOf branch, behind $ref, in a list of objects or in a map is masked; where the schema declares free keys it decides;
+    # apiVersion, kind and metadata of a custom resource are never touched.
+    defs = {'cred': {'type': 'object', 'properties': {'pass': {'type': 'string', 'format': 'password'}, 'name': {'type': 'string'}}}}
+    u_props = {'plain': {'type': 'string'},
+               'auth': {'type': 'object', 'properties': {'kind': {'type': 'string'}},
+                        'oneOf': [{'properties': {'token': {'type': 'string', 'format': 'password'}}}, {'properties': {'user': {'type': 'string'}}}]},
+               'hosts': {'type': 'array', 'items': {'type': 'object', 'properties': {'h': {'type': 'string'}, 'key': {'type': 'string', 'format': 'password'}}}},
+               'by': {'type': 'object', 'additionalProperties': {'type': 'object', 'properties': {'pw': {'type': 'string', 'format': 'password'}}}},
+               'labels': {'type': 'object', 'additionalProperties': {'type': 'string'}},
+               'blob': {'type': 'object', 'x-kubernetes-preserve-unknown-fields': True}}
+    u_spec = {'plain': 'visible-plain', 'auth': {'kind': 'visible-kind', 'token': inv('0021'), 'user': 'visible-user'},
+              'hosts': [{'h': 'visible-h', 'key': inv('0022')}], 'by': {'a': {'pw': inv('0023')}},
+              'labels': {'tier': 'visible-label'}, 'blob': {'a': inv('0024'), 'n': 7},
+              'typo': inv('0025'), 'old': {'x': inv('0026'), 'n': 5, 'b': True, 'z': None, 'deep': [{'t': inv('0027')}, 3]}}
+    u_want = {'plain': 'visible-plain', 'auth': {'kind': 'visible-kind', 'token': MASK, 'user': 'visible-user'},
+              'hosts': [{'h': 'visible-h', 'key': MASK}], 'by': {'a': {'pw': MASK}},
+              'labels': {'tier': 'visible-label'}, 'blob': {'a': MASK, 'n': 7},
+              'typo': MASK, 'old': {'x': MASK, 'n': 5, 'b': True, 'z': None, 'deep': [{'t': MASK}, 3]}}
+    c_schema = {'type': 'object', '$defs': defs, 'properties': dict(u_props, login={'$ref': '#/$defs/cred'})}
+    c_obj = dict(comp, spec=dict(u_spec, login={'pass': inv('0028'), 'name': 'visible-name'}))
+    out, m = manifest(program, dict(base, maskSchema=cm(c_schema), object=c_obj))
+    bad('composition, unknown counts as secret: oneOf branch, list of objects, map, free keys, keep-unknown, undeclared keys, $ref',
+        m['spec'], dict(u_want, login={'pass': MASK, 'name': 'visible-name'}))
+    bad('composition, unknown counts as secret: no invented value anywhere in the answer, the card says something is hidden', ('invented-' in json.dumps(out), out['manifestMasked']), (False, True))
+    u_crd = {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'type': 'object', 'properties': {
+        'apiVersion': {'type': 'string'}, 'kind': {'type': 'string'}, 'metadata': {'type': 'object'},
+        'spec': {'type': 'object', 'properties': u_props}, 'status': {'type': 'object', 'properties': {'phase': {'type': 'string'}}}}}}}]}}
+    u_cr = dict(cr, spec=u_spec, status={'phase': 'Ready', 'note': inv('0029'), 'count': 4})
+    out, m = manifest(program, dict(cdata, maskCrd=u_crd, object=u_cr))
+    bad('custom resource, unknown counts as secret: the same cases in spec, an undeclared status key hidden, a number kept', (m['spec'], m['status']), (u_want, {'phase': 'Ready', 'note': MASK, 'count': 4}))
+    bad('custom resource, unknown counts as secret: apiVersion, kind and metadata are not touched', (m['apiVersion'], m['kind'], m['metadata']['name'], m['metadata']['namespace']), ('acme.example.com/v1alpha1', 'Registry', 'reg', 'shop'))
+    bad('custom resource, unknown counts as secret: no invented value anywhere in the answer, the card says something is hidden', ('invented-' in json.dumps(out), out['manifestMasked']), (False, True))
+    # spec.global of a composition: the controller's ten keys stay (plumbing v1.138.1 helm/utils/values.go InjectGlobalValues), any other key under global is masked.
+    g10 = {'compositionName': 'orders', 'compositionNamespace': 'shop', 'compositionId': 'b6c1-uid', 'compositionApiVersion': 'composition.krateo.io/v1',
+           'compositionGroup': 'composition.krateo.io', 'compositionKind': 'Db', 'compositionResource': 'dbs', 'compositionInstalledVersion': 'v1',
+           'gracefullyPaused': 'false', 'krateoNamespace': 'krateo-system'}
+    g_obj = dict(comp, spec={'region': 'eu-west', 'global': dict(g10, somePassword=inv('0031'), postgresql={'auth': {'password': inv('0032')}})})
+    out, m = manifest(program, dict(base, maskSchema=cm({'type': 'object', 'properties': {'region': {'type': 'string'}}}), object=g_obj))
+    bad('composition, global: the controller\'s ten keys stay, a typed key and a nested password are masked', m['spec']['global'], dict(g10, somePassword=MASK, postgresql={'auth': {'password': MASK}}))
+    bad('composition, global: no typed value in the answer', 'invented-' in json.dumps(out), False)
+    out, m = manifest(program, dict(base, maskSchema=cm({'type': 'object', 'properties': {'region': {'type': 'string'}}}), object=dict(comp, spec={'region': 'eu-west', 'global': g10})))
+    bad('EVERYDAY (composition): only the controller\'s keys under global, nothing hidden, no dots', (m['spec']['global'], out['manifestMasked']), (g10, False))
+    leaky = program.replace('then .[$k] = $orig[$k] else . end', 'then . else . end')
+    bad('CONTROL (global): without the exception the controller\'s keys are dots', leaky != program and json.loads(jq(leaky, dict(base, maskSchema=cm({'type': 'object', 'properties': {'region': {'type': 'string'}}}), object=g_obj))['manifestJson'])['spec']['global']['compositionName'] == MASK, True)
+    # EVERYDAY: an object whose schema describes everything it has looks exactly as before.
+    full = {'type': 'object', 'properties': {'region': {'type': 'string'}, 'size': {'type': 'integer'}, 'on': {'type': 'boolean'}, 'tags': {'type': 'array', 'items': {'type': 'string'}}}}
+    out, m = manifest(program, dict(base, maskSchema=cm(full), object=dict(comp, spec={'region': 'eu-west', 'size': 3, 'on': True, 'tags': ['a', 'b']})))
+    bad('composition with a complete schema: the spec is shown as typed and the card says nothing', (m['spec'], out['manifestMasked']), ({'region': 'eu-west', 'size': 3, 'on': True, 'tags': ['a', 'b']}, False))
+    # SAME KEY, SEVERAL DESCRIPTIONS: a secret in any one hides the value (composition and custom resource).
+    pw = {'type': 'string', 'format': 'password'}
+    m_schema = {'type': 'object', 'properties': {'both': {'type': 'object', 'properties': {'t': {'type': 'string'}}, 'oneOf': [{'properties': {'t': pw}}]},
+                                                 'lvl': {'type': 'object', 'oneOf': [{'properties': {'x': {'type': 'object', 'properties': {'y': {'type': 'string'}}}}}, {'properties': {'x': {'type': 'object', 'properties': {'y': pw}}}}]},
+                                                 'auth': {'oneOf': [pw, {'type': 'object', 'properties': {'token': pw}}]}, 'fixed': {'type': 'object', 'properties': {'a': {'type': 'string'}}}}}
+    m_obj = dict(comp, spec={'both': {'t': inv('0041')}, 'lvl': {'x': {'y': inv('0042')}}, 'auth': inv('0043'), 'fixed': inv('0044')})
+    out, m = manifest(program, dict(base, maskSchema=cm(m_schema), object=m_obj))
+    bad('composition, several descriptions of a key: a secret in any of them hides it; a text where the schema says object is hidden', m['spec'], {'both': {'t': MASK}, 'lvl': {'x': {'y': MASK}}, 'auth': MASK, 'fixed': MASK})
+    bad('composition, several descriptions: no invented value in the answer', 'invented-' in json.dumps(out), False)
+    # CONTROL: without the walk's rule for what the schema does not name, the undeclared text comes through.
+    for label, mutate, data in [('composition', lambda p: p.replace('def maskText: if type == "object"', 'def maskText: if true then . elif type == "object"'), dict(base, maskSchema=cm(c_schema), object=c_obj)),
+                                ('custom resource', lambda p: p.replace('def maskText: if type == "object"', 'def maskText: if true then . elif type == "object"'), dict(cdata, maskCrd=u_crd, object=u_cr)),
+                                ('composition, first description only', lambda p: p.replace('.[$k]? | objects | descs(.; $r; 0) ] | add // []) as $p', '.[$k]? | objects | descs(.; $r; 0) ] | add // [] | .[0:1]) as $p'), dict(base, maskSchema=cm(m_schema), object=m_obj))]:
+        leaky = mutate(program)
+        bad(f'CONTROL ({label}): without the rule the text is in the answer', leaky != program and 'invented-secret-00' in json.dumps(jq(leaky, data)), True)
+    # The CRD cannot be read: nothing tells what is secret, so every value of spec and status is hidden, the conditions stay.
+    cr2 = dict(cr, status={'issuedToken': 'invented-secret-0008', 'phase': 'Ready', 'conditions': [{'type': 'Ready', 'status': 'True'}]})
+    out, m = manifest(program, dict(cdata, object=cr2))
+    bad('custom resource, CRD unreadable: spec and status values hidden, conditions kept', (m['spec'], m['status']), ({'url': MASK, 'password': MASK}, {'issuedToken': MASK, 'phase': MASK, 'conditions': [{'type': 'Ready', 'status': 'True'}]}))
+    bad('custom resource, CRD unreadable: no invented value anywhere in the answer', 'invented-' in json.dumps(out), False)
+    bad('custom resource, CRD unreadable: the flags say why', (out['manifestMasked'], out['manifestHiddenWhy']), (True, 'crd'))
+    bad('custom resource, CRD unreadable: the name and kind stay', (m['kind'], m['metadata']['name']), ('Registry', 'reg'))
+    # A literal env value is hidden in any kind that carries an env list, whatever the kind (a Pod, a workload's template, a CronJob's job template); a valueFrom is only a reference and stays.
+    def envs(extra):
+        return [{'name': 'DB_PASSWORD', 'value': extra}, {'name': 'FROM_SECRET', 'valueFrom': {'secretKeyRef': {'name': 'creds', 'key': 'pw'}}}, {'name': 'EMPTY', 'value': ''}]
+    kept = [{'name': 'DB_PASSWORD', 'value': MASK}, {'name': 'FROM_SECRET', 'valueFrom': {'secretKeyRef': {'name': 'creds', 'key': 'pw'}}}, {'name': 'EMPTY', 'value': ''}]
+    for kind, plural, group, path in [('Deployment', 'deployments', 'apps', ['spec', 'template', 'spec', 'containers']), ('StatefulSet', 'statefulsets', 'apps', ['spec', 'template', 'spec', 'containers']),
+                                      ('DaemonSet', 'daemonsets', 'apps', ['spec', 'template', 'spec', 'containers']), ('Job', 'jobs', 'batch', ['spec', 'template', 'spec', 'containers']),
+                                      ('CronJob', 'cronjobs', 'batch', ['spec', 'jobTemplate', 'spec', 'template', 'spec', 'containers']), ('Pod', 'pods', '', ['spec', 'containers'])]:
+        o = {'apiVersion': (group + '/v1') if group else 'v1', 'kind': kind, 'metadata': {'name': 'w', 'namespace': 'shop'}}
+        node = o
+        for k in path[:-1]:
+            node = node.setdefault(k, {})
+        node[path[-1]] = [{'name': 'main', 'image': 'example.com/app:1', 'env': envs('invented-secret-0010')}]
+        node['initContainers'] = [{'name': 'init', 'env': envs('invented-secret-0011')}]
+        d = {'group': group, 'version': 'v1', 'plural': plural, 'name': 'w', 'namespace': 'shop',
+             'disco': {'resources': [{'name': plural, 'namespaced': True, 'kind': kind}]}, 'object': o}
+        out, m = manifest(program, d)
+        node = m
+        for k in path[:-1]:
+            node = node[k]
+        bad(f'{kind}: a literal env value is hidden, a valueFrom and an empty value stay', (node[path[-1]][0]['env'], node['initContainers'][0]['env']), (kept, kept))
+        bad(f'{kind}: no invented value anywhere in the answer', 'invented-' in json.dumps(out), False)
+        bad(f'{kind}: the card says a copy is not the object, no reason', (out['manifestMasked'], out['manifestHiddenWhy']), (True, ''))
+        leaky = program.replace('end | maskEnv) as $manifest', 'end) as $manifest')
+        bad(f'CONTROL ({kind}): without maskEnv the literal is in the answer', leaky != program and 'invented-secret-0010' in json.dumps(jq(leaky, d)), True)
+    # An object with nothing secret is shown as it is and says nothing.
+    out, m = manifest(program, found())
+    bad('a Deployment: nothing masked, nothing said', (out['manifestMasked'], out['manifestHiddenWhy'], m['kind']), (False, '', 'Deployment'))
+    # CONTROL: take the masking out of the filter and the values come through (so the checks above look at the masking).
+    for label, mutate, data in [('composition with schema', lambda p: p.replace('maskBy($cs)', '.'), dict(base, maskSchema=cm(comp_schema))),
+                                ('composition without schema', lambda p: p.replace('maskAll end)', '. end)'), base),
+                                ('custom resource', lambda p: p.replace('maskTop($crdSchema)', '.'), dict(cdata, maskCrd=crd)),
+                                ('custom resource, definition unreadable', lambda p: p.replace('elif $crdUnread then (', 'elif false then ('), cdata)]:
+        leaky = mutate(program)
+        if leaky == program:
+            failures.append(f'mask: CONTROL ({label}): the filter text moved, nothing was removed')
+        else:
+            bad(f'CONTROL ({label}): without the masking the values are in the answer', 'invented-secret' in json.dumps(jq(leaky, data)), True)
+    # Both stages that read what is secret are gated (no call without an object of that kind) and are read as the caller.
+    ra = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'resource-detail')
+    steps = {a['name']: a for a in ra['spec']['api']}
+    bad('the mask reads exist', [n for n in ('maskCds', 'maskSchema', 'maskCrd') if n in steps], ['maskCds', 'maskSchema', 'maskCrd'])
+    bad('the blueprints are listed under the caller\'s own access', steps['maskCds'].get('userAccessFilter', {}).get('resource'), 'compositiondefinitions')
+
+
 def main():
     docs = render(CHART)
     program = restaction_filter(docs, 'resource-detail')
@@ -351,6 +517,7 @@ def main():
     clear_confirm_checks(docs, failures)
     owner_checks(docs, program, failures)
     events_checks(docs, program, failures)
+    mask_checks(docs, program, failures)
     for label, data, want in CASES:
         got = jq(program, data)
         if got.get('state') != want or got.get('subtitle') != '':
@@ -361,7 +528,8 @@ def main():
         print(f'FAIL  {f}')
     asks = [f for f in failures if f.startswith('ask: ')]
     clears = [f for f in failures if f.startswith('clear: ')]
-    print(f'{len(CASES) - (len(failures) - len(asks) - len(clears))}/{len(CASES)} cases ok; Ask Agentiko: {len(asks)} failure(s); clear confirmation: {len(clears)} failure(s)')
+    masks = [f for f in failures if f.startswith('mask: ')]
+    print(f'{len(CASES) - (len(failures) - len(asks) - len(clears) - len(masks))}/{len(CASES)} cases ok; Ask Agentiko: {len(asks)} failure(s); clear confirmation: {len(clears)} failure(s); secret masking: {len(masks)} failure(s)')
     return 1 if failures else 0
 
 

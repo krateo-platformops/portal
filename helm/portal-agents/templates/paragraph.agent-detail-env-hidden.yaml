@@ -1,0 +1,15 @@
+{{/* Over the Environment table, only when a typed value is hidden in it. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-env-hidden
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "Values typed here are hidden. The tag shows where the running container differs."
+    textKey: app.agents.env.hidden
+    type: secondary
+  resourcesRefs:
+    items: []

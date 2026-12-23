@@ -9,6 +9,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-values
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Manifest
     titleKey: app.compositions.manifest.title
@@ -20,10 +23,29 @@ spec:
     collapseLabel: Show less
     collapseLabelKey: app.compositions.manifest.collapse
     variant: outlined
+    allowedResources:
+      - paragraphs
+      - yamlviewers
     items:
       - resourceRefId: yamlviewer-composition-detail-manifest
+  {{/* Over the YAML, only when something is hidden: why (no schema could be read, so every value is hidden) and that a copy of it is not the real object. */}}
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if (.schemaRead // false) then [] else [ { resourceRefId: "composition-detail-values-hidden" } ] end) + (if (.masked // false) then [ { resourceRefId: "composition-detail-manifest-masked" } ] else [] end) + [ { resourceRefId: "yamlviewer-composition-detail-manifest" } ] }'
   resourcesRefs:
     items:
+      - id: composition-detail-values-hidden
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-values-hidden
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: composition-detail-manifest-masked
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-manifest-masked
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: yamlviewer-composition-detail-manifest
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: yamlviewer-composition-detail-manifest

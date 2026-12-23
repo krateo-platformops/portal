@@ -56,6 +56,15 @@
         "app.resources.header.subtitle-api"
       ]
     },
+    "Paragraph/resource-detail-manifest-hidden": {
+      "text": "app.resources.manifest.hidden-no-schema"
+    },
+    "Paragraph/resource-detail-manifest-hidden-crd": {
+      "text": "app.resources.manifest.hidden-no-definition"
+    },
+    "Paragraph/resource-detail-manifest-masked": {
+      "text": "app.resources.manifest.masked"
+    },
     "Result/resource-detail-state-forbidden": {
       "subTitle": "app.resources.state.forbidden-sub",
       "title": "app.resources.state.forbidden-title"

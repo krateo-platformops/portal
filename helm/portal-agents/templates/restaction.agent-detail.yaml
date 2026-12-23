@@ -252,6 +252,8 @@ spec:
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.agentStatusWords" . | nindent 4 }}
+    {{- include "portal.secretMask" . | nindent 4 }}
+    def srcWord: ((keys | first) // "") as $k | ({ secretKeyRef: "a Secret", configMapKeyRef: "a ConfigMap", fieldRef: "the pod itself", resourceFieldRef: "the container’s resources" }[$k] // "a reference");
     def clip($n): if ((. // "") | length) > $n then ((.[0:$n]) + "…") else (. // "") end;
     def errOf($e): if $e == null then "" else ($e | readCause) end;
     def condLabel: if .status == "True" then .type elif .status == "False" then ("Not" + .type) else (.type + "Unknown") end;
@@ -479,18 +481,27 @@ spec:
           | { name: ($e.name // ""),
               # A valueFrom env var is rendered as its SOURCE, never as a value: the value lives in
               # a Secret or ConfigMap this page deliberately does not read.
-              declared: ( if (($e.value // "") != "") then $e.value
-                          elif ($e.valueFrom != null) then ("from " + (($e.valueFrom | keys | first) // "a reference"))
+              {{/* A literal value is never sent: the drift below is decided here, and the row carries only that result and whether a value was hidden. */}}
+              declared: ( if (($e.value // "") != "") then ($e.value | maskAll)
+                          elif ($e.valueFrom != null) then ("from " + ($e.valueFrom | srcWord))
                           else "" end ),
+              {{/* The same cell by catalog key: where a reference comes from (a Secret, a ConfigMap ...), the field name is never shown. */}}
+              declaredKey: ( if (($e.value // "") == "") and ($e.valueFrom != null) then "app.agents.env.source" else "" end ),
+              declaredParams: { source: (($e.valueFrom // {}) | keys | first // "other") },
               running: ( if ($depsReadable | not) then "the Deployment read failed"
                          elif $depsNone then "no Deployment is visible"
                          elif $dep == null then "no Deployment matched"
                          elif $r == null then "absent from the running container"
-                         elif (($r.value // "") != "") then $r.value
-                         elif ($r.valueFrom != null) then ("from " + (($r.valueFrom | keys | first) // "a reference"))
+                         elif (($r.value // "") != "") then ($r.value | maskAll)
+                         elif ($r.valueFrom != null) then ("from " + ($r.valueFrom | srcWord))
                          else "" end ),
+              runningKey: ( if ($depsReadable | not) or $depsNone or $dep == null or $r == null then "app.agents.env.running"
+                            elif (($r.value // "") == "") and ($r.valueFrom != null) then "app.agents.env.source" else "" end ),
+              runningParams: ( if ($depsReadable | not) then { state: "readfailed" } elif $depsNone then { state: "none" } elif $dep == null then { state: "unmatched" }
+                               elif $r == null then { state: "absent" } else { source: (($r.valueFrom // {}) | keys | first // "other") } end ),
               # Gold only for a real contradiction between what the CR asks for and what the pod
               # got. An unreadable Deployment is NOT a drift finding and must not be coloured as one.
+              hidden: ((($e.value // "") != "") or (($r.value // "") != "")),
               drift: ( $depsReadable and $dep != null
                        and ( ($r == null) or ((($r.value // "") != ($e.value // "")) and ($e.valueFrom == null)) ) ) } ]
         | sort_by(.name) ) as $envRows
@@ -678,6 +689,7 @@ spec:
         delegateRows: $delegateRows,
         skillRows: $skillRows,
         envRows: $envRows,
+        envHidden: ($envRows | any(.hidden)),
         # The agent's standing instructions. systemMessage is a Go text/template when
         # promptTemplate is set, so what the CR carries is NOT the prompt the model finally sees —
         # the include() directives are resolved by the controller against the ConfigMaps named in
@@ -700,6 +712,15 @@ spec:
                          then ( "What this agent PUBLISHES about itself over A2A (declarative.a2aConfig.skills) — the description a peer agent, or the orchestrator, matches a task against before delegating to it. The Delegation card above is the other direction." )
                          else "This agent declares no a2aConfig.skills, so a peer that discovers it over A2A learns its name and nothing about what it can do. kagent still serves it; only the self-description is missing." end ),
         deployment: {
+          workloadKey: "app.agents.deployment.workload",
+          workloadParams: { state: ( if ($depsReadable | not) then "readfailed" elif $depsNone then "none" elif $dep == null then "unmatched" else "found" end ),
+                            error: (if $depsReadable then "" else errOf($depsErr) end), namespace: $ans, agent: $an,
+                            name: ($dep.name // ""), ready: $depReady, wanted: $depWanted },
+          imageKey: ( if ($depsReadable | not) or $dep == null or ($ctr.image != null) then "" else "app.agents.deployment.no-image" end ),
+          captionKey: "app.agents.env.caption",
+          captionParams: { count: ($declEnv | length),
+                           note: ( if ($depsReadable | not) then "readfailed" elif $depsNone then "none" elif $dep == null then "unmatched" elif $injectedEnv > 0 then "injected" else "other" end ),
+                           error: (if $depsReadable then "" else errOf($depsErr) end), injected: $injectedEnv },
           workload: ( if ($depsReadable | not) then ("the Deployment read failed (" + errOf($depsErr) + "), so what is actually running is unknown")
                       elif $depsNone then ("no Deployment at all is visible to you in " + $ans + " — either nothing runs there, or your permissions do not cover Deployments")
                       elif $dep == null then ("no Deployment in " + $ans + " carries the label kagent=" + $an + " or that name — the controller may not have rendered one yet")
@@ -709,15 +730,7 @@ spec:
           workloadIsException: ( $depsReadable and $dep != null and ($depReady < $depWanted) ),
           image: ( if ($depsReadable | not) or $dep == null then "" else ($ctr.image // "no container image on the pod template") end ),
           conditions: ( if ($depsReadable | not) or $dep == null then ""
-                        else ( [ (($dep.status // {}).conditions // [])[] | condLabel ] | join(" · ") ) end ),
-          envCaption: ( ( if ($declEnv | length) == 0
-                          then "This agent declares no deployment.env of its own."
-                          else ( (($declEnv | length) | tostring) + " variable" + (if ($declEnv | length) == 1 then "" else "s" end) + " set on the CR at declarative.deployment.env, each checked against the container that is actually running." ) end )
-                        + ( if ($depsReadable | not) then (" The Deployment read failed (" + errOf($depsErr) + "), so the running column could not be filled.")
-                            elif $depsNone then " No Deployment is visible to you here, so the running column could not be filled — either nothing runs in this namespace, or your permissions do not cover Deployments."
-                            elif $dep == null then " No Deployment matched this agent, so the running column could not be filled."
-                            elif $injectedEnv > 0 then ( " The running container carries " + ($injectedEnv | tostring) + " more that nobody declared here — the kagent controller and the kubelet's service links inject those." )
-                            else "" end ) )
+                        else ( [ (($dep.status // {}).conditions // [])[] | condLabel ] | join(" · ") ) end )
         },
         toolsCaption: ( "Bound tools per RemoteMCPServer, checked against each server's discovered catalogue"
                         + ( if ($routesReadable and ($routesNone | not)) then ", with the gateway route the server sits behind." else "." end )
@@ -760,5 +773,7 @@ spec:
                          | select( ((($pa.metadata.name // "") != $an) or (($pa.metadata.namespace // "") != $ans))
                                    and any((($pa.spec.declarative.tools // [])[]); .type == "Agent" and (.agent.name // "") == $an and ((.agent.namespace // $pa.metadata.namespace // "") == $ans)) )
                          | { name: ($pa.metadata.name // ""), namespace: ($pa.metadata.namespace // "") } ] | sort_by(.name) ),
-        manifestJson: ( $a | if ($md.name // "") != "" then ((del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])) | tojson) else "" end )
+        {{/* The manifest, without what an env list carries as a literal: a `value` beside a `name` in any `env` list is hidden (a `valueFrom` is only a reference and stays), managedFields and last-applied are removed. No guessing by name. */}}
+        manifestJson: ( $a | if ($md.name // "") != "" then ((del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])) | maskEnv | tojson) else "" end ),
+        manifestMasked: ( [ $a | .. | objects | .env? | arrays | .[] | objects | select((.value | type) == "string" and .value != "") ] | length > 0 )
       }

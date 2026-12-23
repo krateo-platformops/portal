@@ -11,15 +11,31 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): the route params this widget's resolution varies by. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Manifest
     titleKey: app.agents.detail.manifest-title
     titleVariant: eyebrow
     variant: outlined
+    allowedResources:
+    - paragraphs
+    - yamlviewers
     items:
     - resourceRefId: agent-detail-manifest
+  {{/* Over the YAML, only when a literal env value is hidden in it: a copy of it is not the object. */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if (.manifestMasked // false) then [ { resourceRefId: "agent-detail-manifest-masked" } ] else [] end) + [ { resourceRefId: "agent-detail-manifest" } ] }'
   resourcesRefs:
     items:
+    - id: agent-detail-manifest-masked
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-manifest-masked
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: agent-detail-manifest
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agent-detail-manifest

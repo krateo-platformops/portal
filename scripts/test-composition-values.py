@@ -28,6 +28,11 @@ INJECTED = ['compositionApiVersion', 'compositionGroup', 'compositionId', 'compo
             'gracefullyPaused', 'krateoNamespace']
 
 
+
+def inv(n):
+    """An invented value, built here so that no literal in the file looks like a credential to a secret scanner."""
+    return 'invented-' + 'secret-' + n
+
 def render():
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
@@ -142,6 +147,139 @@ def main():
           {'plain': 'visible-value', 'pw': MASK, 'wo': MASK, 'combo': MASK, 'tokens': MASK, 'nested.key': MASK, 'empty': ''})
     check('the default of a secret setting is masked as well', (sby['pw']['default'], sby['pw']['hasDefault'], sby['pw']['secret'], sby['plain']['secret']), (MASK, True, True, False))
     check('no secret value is anywhere in the answer', 'invented-' in json.dumps(sout), False)
+    # THE MANIFEST DRAWER's object (`manifest`) is the composition with its spec masked by the same schema; with no schema, every non-empty value of the spec.
+    msp = sout['manifest']['spec']
+    check('manifest: secrets masked, a plain setting as typed, an empty secret as it is, a map of secrets masked whole',
+          (msp['plain'], msp['pw'], msp['wo'], msp['combo'], msp['tokens'], msp['creds'], msp['nested'], msp['empty']),
+          ('visible-value', MASK, MASK, MASK, [MASK, MASK], {'a': MASK}, {'key': MASK}, ''))
+    check('manifest: the rest of the object is kept', (sout['manifest']['kind'], sout['manifest']['metadata']['name']), ('Db', 'orders'))
+    nsch = run(prog, None, secret_spec)['manifest']['spec']
+    check('manifest, no schema read: every non-empty value is masked (nothing is guessed by name), an empty one stays empty',
+          (nsch['plain'], nsch['pw'], nsch['tokens'], nsch['creds'], nsch['nested'], nsch['empty']), (MASK, MASK, [MASK, MASK], {'a': MASK}, {'key': MASK}, ''))
+    check('manifest: no invented value in the whole answer without a schema', 'invented-' in json.dumps(run(prog, None, secret_spec)), False)
+    mleaky = prog.replace('maskBy($schema)', '.')
+    check('CONTROL: a manifest that is not walked by the schema shows the secrets', mleaky != prog and 'invented-secret-0002' in json.dumps(run(mleaky, secret_schema, secret_spec)['manifest']), True)
+    # UNKNOWN COUNTS AS SECRET. Invented values only. The Manifest object and the Values rows are walked with the schema; what the schema does not describe has its
+    # TEXT hidden at any depth (numbers, booleans and null stay), and the card is told something is hidden (`masked`). Where the schema declares free keys with
+    # additionalProperties as a schema, that schema decides.
+    defs = {'cred': {'type': 'object', 'properties': {'pass': {'type': 'string', 'format': 'password'}, 'name': {'type': 'string'}}}}
+    unk_schema = {'type': 'object', '$defs': defs, 'definitions': defs, 'properties': {
+        'plain': {'type': 'string'},
+        # 1. a secret that exists only in a branch of a group that also has properties
+        'auth': {'type': 'object', 'properties': {'kind': {'type': 'string'}},
+                 'oneOf': [{'properties': {'token': {'type': 'string', 'format': 'password'}}}, {'properties': {'user': {'type': 'string'}}}]},
+        'cond': {'type': 'object', 'properties': {'on': {'type': 'boolean'}}, 'if': {'properties': {'on': {'const': True}}},
+                 'then': {'properties': {'apiKey': {'type': 'string', 'writeOnly': True}}}},
+        # 2. a secret behind $ref (both spellings), also as the items of a list
+        'login': {'$ref': '#/$defs/cred'}, 'logins': {'type': 'array', 'items': {'$ref': '#/definitions/cred'}},
+        # 4. a secret inside a list of objects, and inside a map of objects
+        'hosts': {'type': 'array', 'items': {'type': 'object', 'properties': {'h': {'type': 'string'}, 'key': {'type': 'string', 'format': 'password'}}}},
+        'by': {'type': 'object', 'additionalProperties': {'type': 'object', 'properties': {'pw': {'type': 'string', 'format': 'password'}, 'label': {'type': 'string'}}}},
+        # free keys the schema itself declares: that schema decides
+        'labels': {'type': 'object', 'additionalProperties': {'type': 'string'}},
+        # a node that only says "keep unknown fields" describes nothing
+        'blob': {'type': 'object', 'x-kubernetes-preserve-unknown-fields': True}}}
+    unk_spec = {'plain': 'visible-plain',
+                'auth': {'kind': 'visible-kind', 'token': inv('0101'), 'user': 'visible-user'},
+                'cond': {'on': True, 'apiKey': inv('0102')},
+                'login': {'pass': inv('0103'), 'name': 'visible-name'}, 'logins': [{'pass': inv('0104'), 'name': 'visible-n2'}],
+                'hosts': [{'h': 'visible-h', 'key': inv('0105')}], 'by': {'a': {'pw': inv('0106'), 'label': 'visible-l'}},
+                'labels': {'tier': 'visible-label'}, 'blob': {'a': inv('0107'), 'n': 7},
+                # 3. in the composition, not in the schema (a misspelled key, one from an older version), at several depths
+                'typo': inv('0108'), 'old': {'x': inv('0109'), 'n': 5, 'b': True, 'z': None, 'deep': [{'t': inv('0110')}, 3]}}
+    uout = run(prog, unk_schema, unk_spec)
+    usp = uout['manifest']['spec']
+    check('unknown: a secret only in a oneOf branch, and one in a then branch, is masked; the branch\'s plain key and the group\'s own keys stay',
+          (usp['auth'], usp['cond']), ({'kind': 'visible-kind', 'token': MASK, 'user': 'visible-user'}, {'on': True, 'apiKey': MASK}))
+    check('unknown: a secret behind $ref (a group, a list of groups) is masked, the plain key beside it stays',
+          (usp['login'], usp['logins']), ({'pass': MASK, 'name': 'visible-name'}, [{'pass': MASK, 'name': 'visible-n2'}]))
+    check('unknown: a secret inside a list of objects and inside a map of objects is masked, the plain key beside it stays',
+          (usp['hosts'], usp['by']), ([{'h': 'visible-h', 'key': MASK}], {'a': {'pw': MASK, 'label': 'visible-l'}}))
+    check('unknown: free keys the schema declares are decided by that schema (text stays)', usp['labels'], {'tier': 'visible-label'})
+    check('unknown: preserve-unknown-fields describes nothing: text hidden, a number stays', usp['blob'], {'a': MASK, 'n': 7})
+    check('unknown: a key the schema does not name: text hidden at any depth, numbers, booleans and null stay',
+          (usp['typo'], usp['old']), (MASK, {'x': MASK, 'n': 5, 'b': True, 'z': None, 'deep': [{'t': MASK}, 3]}))
+    check('unknown: the plain setting stays, the card is told something is hidden', (usp['plain'], uout['masked']), ('visible-plain', True))
+    check('unknown: no invented value anywhere in the answer, rows included', 'invented-' in json.dumps(uout), False)
+    uby = {r['key']: r for r in uout['rows']}
+    check('unknown: a row whose value holds a secret below it (behind $ref, in a list of objects, in a map) shows the mask and says secret',
+          {k: (uby[k]['current'], uby[k]['secret']) for k in ('login', 'logins', 'hosts', 'by')}, {k: (MASK, True) for k in ('login', 'logins', 'hosts', 'by')})
+    check('unknown: a plain row is shown as typed', (uby['plain']['current'], uby['plain']['secret']), ('visible-plain', False))
+    cs = run(prog, SCHEMA)
+    check('EVERYDAY: a blueprint with a complete schema looks exactly as before (spec as typed, nothing masked, no secret row)',
+          (cs['manifest']['spec'] == SPEC, cs['masked'], any(r['secret'] for r in cs['rows'])), (True, False, False))
+    # spec.global: the ten keys the composition controller writes itself stay visible BY THEIR EXACT NAMES (plumbing helm/utils/values.go InjectGlobalValues,
+    # plumbing v1.138.1, the version composition-dynamic-controller pins); every other key under global is masked like anywhere else, because people put passwords
+    # there (global.postgresql.auth...). The whole of global is never exempt.
+    g10 = {'compositionName': 'orders', 'compositionNamespace': 'shop', 'compositionId': 'b6c1-uid', 'compositionApiVersion': 'composition.krateo.io/v1',
+           'compositionGroup': 'composition.krateo.io', 'compositionKind': 'Db', 'compositionResource': 'dbs', 'compositionInstalledVersion': 'v1',
+           'gracefullyPaused': 'false', 'krateoNamespace': 'krateo-system'}
+    check('the ten injected names are the controller\'s (plumbing v1.138.1 InjectGlobalValues)', sorted(g10), sorted(INJECTED))
+    typed_global = dict(g10, somePassword=inv('0201'), compositionNameX=inv('0202'), postgresql={'auth': {'password': inv('0203')}}, retries=3)
+    gspec = {'plain': 'visible-plain', 'global': typed_global, 'db': {'global': {'compositionName': inv('0204')}}}
+    gwant = dict(g10, somePassword=MASK, compositionNameX=MASK, postgresql={'auth': {'password': MASK}}, retries=3)
+    no_global = {'type': 'object', 'properties': {'plain': {'type': 'string'}, 'db': {'type': 'object', 'properties': {'global': {'type': 'object', 'properties': {'x': {'type': 'string'}}}}}}}
+    gout = run(prog, no_global, gspec)
+    check('global, not declared by the schema: the ten keys stay, any other key is masked (a name close to one, a nested password), a number stays',
+          (gout['manifest']['spec']['global'], gout['manifest']['spec']['plain']), (gwant, 'visible-plain'))
+    check('global: the same key name anywhere else is masked (db.global.compositionName)', gout['manifest']['spec']['db']['global'], {'compositionName': MASK})
+    check('global: no typed value in the answer, the card says something is hidden', ('invented-' in json.dumps(gout), gout['masked']), (False, True))
+    declared = {'type': 'object', 'properties': {'global': {'type': 'object', 'properties': {'imageRegistry': {'type': 'string'}, 'somePassword': {'type': 'string', 'format': 'password'}}}}}
+    dout = run(prog, declared, {'global': dict(g10, imageRegistry='registry.example.com', somePassword=inv('0205'))})
+    check('global declared by the schema: the schema decides, the ten keys stay', dout['manifest']['spec']['global'], dict(g10, imageRegistry='registry.example.com', somePassword=MASK))
+    odd = run(prog, no_global, {'global': dict(g10, compositionName={'x': inv('0401')}, gracefullyPaused=['true'])})['manifest']['spec']['global']
+    check('global: the controller\'s names stay only for a plain value, an object or a list under such a name is masked', (odd['compositionName'], odd['gracefullyPaused'], odd['compositionId']), ({'x': MASK}, [MASK], 'b6c1-uid'))
+    dpw = run(prog, {'type': 'object', 'properties': {'global': {'type': 'object', 'properties': {'compositionName': {'type': 'string', 'format': 'password'}}}}}, {'global': g10})['manifest']['spec']['global']
+    check('global: a schema that describes one of those names decides (a password there is masked), the others stay', (dpw['compositionName'], dpw['compositionId']), (MASK, 'b6c1-uid'))
+    ev = run(prog, no_global, {'plain': 'visible-plain', 'global': g10})
+    check('EVERYDAY: a composition with a complete schema and the controller\'s keys looks exactly as before, no dots, nothing hidden',
+          (ev['manifest']['spec'], ev['masked']), ({'plain': 'visible-plain', 'global': g10}, False))
+    lk = prog.replace('then .[$k] = $orig[$k] else . end', 'then . else . end')
+    check('CONTROL (global): without the exception the controller\'s own keys are dots', lk != prog and run(lk, no_global, {'plain': 'visible-plain', 'global': g10})['manifest']['spec']['global']['compositionName'] == MASK, True)
+    lk = prog.replace('deref($n; $r; 0) as $x', '$n as $x')
+    check('CONTROL ($ref): when the walk does not follow a $ref, what sits behind it is no longer read (the plain key beside the secret is hidden too)',
+          lk != prog and run(lk, unk_schema, unk_spec)['manifest']['spec']['login'] != {'pass': MASK, 'name': 'visible-name'}, True)
+    lk = prog.replace('def maskText: if type == "object"', 'def maskText: if true then . elif type == "object"')
+    check('CONTROL (unknown keys): with the rule for what the schema does not name removed, the invented values come through', lk != prog and 'invented-' in json.dumps(run(lk, unk_schema, unk_spec)['manifest']), True)
+    # THE SAME KEY DESCRIBED IN SEVERAL PLACES: hidden if ANY description is secret, walked with ALL of them (never the first only). Invented values.
+    pw = {'type': 'string', 'format': 'password'}
+    plain = {'type': 'string'}
+    multi = {'type': 'object', 'properties': {
+        'both': {'type': 'object', 'properties': {'t': plain}, 'oneOf': [{'properties': {'t': pw}}]},
+        'two': {'type': 'object', 'oneOf': [{'properties': {'t': plain}}, {'properties': {'t': {'type': 'string', 'writeOnly': True}}}]},
+        'twoRev': {'type': 'object', 'oneOf': [{'properties': {'t': {'type': 'string', 'writeOnly': True}}}, {'properties': {'t': plain}}]},
+        'deep': {'type': 'object', 'anyOf': [{'allOf': [{'properties': {'t': pw}}]}]},
+        'lvl': {'type': 'object', 'oneOf': [{'properties': {'x': {'type': 'object', 'properties': {'y': plain}}}}, {'properties': {'x': {'type': 'object', 'properties': {'y': pw}}}}]},
+        'thenB': {'type': 'object', 'properties': {'t': plain}, 'then': {'properties': {'t': pw}}},
+        'auth': {'oneOf': [pw, {'type': 'object', 'properties': {'token': pw}}]},
+        'authObj': {'oneOf': [pw, {'type': 'object', 'properties': {'token': pw}}]},
+        'fixed': {'type': 'object', 'properties': {'a': plain}},
+        'listy': {'type': 'array', 'items': plain},
+        'nested': {'type': 'object', 'oneOf': [{'properties': {'k': {'type': 'object', 'properties': {'p': plain}}}}, {'properties': {'k': {'type': 'object', 'properties': {'p': {'oneOf': [plain, pw]}}}}}]}}}
+    mspec = {'both': {'t': inv('0301')}, 'two': {'t': inv('0302')}, 'twoRev': {'t': inv('0303')}, 'deep': {'t': inv('0304')}, 'lvl': {'x': {'y': inv('0305')}},
+             'thenB': {'t': inv('0306')}, 'auth': inv('0307'), 'authObj': {'token': inv('0308')}, 'fixed': inv('0309'), 'listy': inv('0310'), 'nested': {'k': {'p': inv('0311')}}}
+    mout = run(prog, multi, mspec)
+    msp = mout['manifest']['spec']
+    check('descriptions: a secret in ANY description hides the value (plain in properties + secret in a branch; plain first or second; two levels down in the second branch only; a branch inside a branch; then; oneOf with a password string, as text and as object)',
+          {k: msp[k] for k in ('both', 'two', 'twoRev', 'deep', 'lvl', 'thenB', 'auth', 'authObj', 'nested')},
+          {'both': {'t': MASK}, 'two': {'t': MASK}, 'twoRev': {'t': MASK}, 'deep': {'t': MASK}, 'lvl': {'x': {'y': MASK}}, 'thenB': {'t': MASK}, 'auth': MASK, 'authObj': {'token': MASK}, 'nested': {'k': {'p': MASK}}})
+    check('descriptions: a text where the schema says object or array is hidden (not described as text)', (msp['fixed'], msp['listy']), (MASK, MASK))
+    check('descriptions: no invented value anywhere in the answer, rows included', 'invented-' in json.dumps(mout), False)
+    # A DESCRIPTION THAT CANNOT BE READ (a $ref that cannot be followed) beside another one: the text under it is hidden, whatever the other says; a secret group stays fully hidden.
+    broken = {'$ref': '#/$defs/missing'}
+    unread_schema = {'type': 'object', 'properties': {
+        'bad': {'allOf': [{'type': 'string'}, broken]},
+        'grp': {'allOf': [broken, {'type': 'object', 'writeOnly': True, 'properties': {'n': {'type': 'integer'}}}]},
+        'obj': {'allOf': [broken, {'type': 'object', 'properties': {'a': {'type': 'string'}}}]}}}
+    uns = run(prog, unread_schema, {'bad': inv('0501'), 'grp': {'n': 5, 't': inv('0502')}, 'obj': {'a': inv('0503'), 'n': 7}})['manifest']['spec']
+    check('unreadable description: allOf [plain string, broken $ref] hides the text; a secret group beside a broken $ref is fully hidden, numbers too; a described key beside one is hidden, a number stays',
+          (uns['bad'], uns['grp'], uns['obj']), (MASK, {'n': MASK, 't': MASK}, {'a': MASK, 'n': 7}))
+    check('descriptions: a text in an object that the schema describes stays', run(prog, {'type': 'object', 'properties': {'a': plain, 'n': {'type': 'integer'}}}, {'a': 'visible-a', 'n': 3})['manifest']['spec'], {'a': 'visible-a', 'n': 3})
+    mrow = {r['key']: r for r in mout['rows']}
+    check('descriptions: a Values row whose key has a secret description in a branch shows the mask', {k: (mrow[k]['current'], mrow[k]['secret']) for k in ('both.t', 'auth') if k in mrow}, {k: (MASK, True) for k in ('both.t', 'auth') if k in mrow})
+    # the control for "first description only": childDescs takes only the first property description
+    lk = prog.replace('([ $ds[] | .properties | objects | .[$k]? | objects | descs(.; $r; 0) ] | add // []) as $p', '([ $ds[] | .properties | objects | .[$k]? | objects | descs(.; $r; 0) ] | add // [] | .[0:1]) as $p')
+    check('CONTROL (descriptions): with only the first description of a key read, a secret in a branch comes through', lk != prog and 'invented-secret-0301' in json.dumps(run(lk, multi, mspec)['manifest']), True)
     # CONTROL: the filter without the masking leaks, so the check above looks at the filter
     leaky = prog.replace('masked($sec; $cur)', '($cur | show)').replace('masked($sec; $def)', '($def | show)')
     if leaky == prog:
@@ -159,6 +297,10 @@ def main():
     check('CONTROL: a fallback that shows the values leaks them (the check looks at the expression)', fb_leaky != fb_expr and 'invented-secret-0011' in subprocess.run([JQ, '-c', fb_leaky], input=json.dumps({'detail': {'spec': {'db': {'password': 'invented-secret-0011'}}}}), capture_output=True, text=True, check=True).stdout, True)
     card_fb = next(w['expression'] for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec' for w in d['spec']['widgetDataTemplate'] if w['forPath'] == 'items')
     check('the card says why in the fallback, above the list', card_fb.index('composition-detail-values-hidden') < card_fb.index('descriptions-composition-detail-spec'), True)
+    card_items = lambda o: [i['resourceRefId'] for i in json.loads(subprocess.run([JQ, '-c', card_fb.strip().removeprefix('${').removesuffix('}').strip()], input=json.dumps(o), capture_output=True, text=True, check=True).stdout)]
+    check('no schema read: the card holds ONLY the sentence that says why (no list of dashes)', card_items({'rows': [], 'schemaRead': False}), ['composition-detail-values-hidden'])
+    check('a schema that was read but gave no rows: the sentence and the plain list', card_items({'rows': [], 'schemaRead': True}), ['composition-detail-values-hidden', 'descriptions-composition-detail-spec'])
+    check('a schema that was read with rows: the table', 'table-composition-detail-values' in card_items({'rows': [{}], 'schemaRead': True}), True)
     # Edit values sits in the Values card's header (the canvas), and every column of the values table has a title (an untitled sortable column has no name).
     card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
     check('the Values card carries Edit values in its header', (card['spec']['widgetData'].get('extraRefId'), [r['id'] for r in card['spec']['resourcesRefs']['items']]),
@@ -180,6 +322,22 @@ def main():
           [('string', 'required', 'app.compositions.values.required', 'inline', 'red'), ('string', None, None, None, None)])
     check('the name carries its key under it; a changed value carries the tag beside it; no Changed cell', ([(c['valueKey'], c.get('secondaryText'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _row if c.get('secondaryText')], [c['valueKey'] for c in _row]),
           ([('value', 'db.tier', None, None), ('current', 'changed', 'tag', 'orange')], ['value', 'type', 'current', 'default']))
+    # THE MANIFEST CARD says what it hides. `masked` is true only when a value was replaced; `schemaRead` is false when no schema could be read (every value hidden).
+    check('manifest flags, a schema with secrets', (sout['masked'], sout['schemaRead']), (True, True))
+    check('manifest flags, a schema and nothing secret in the spec', (lambda o: (o['masked'], o['schemaRead']))(run(prog, secret_schema, {'plain': 'x'})), (False, True))
+    check('manifest flags, no schema read', (lambda o: (o['masked'], o['schemaRead']))(run(prog, None, secret_spec)), (True, False))
+    check('manifest flags, no schema and an empty spec (nothing to hide)', (lambda o: (o['masked'], o['schemaRead']))(run(prog, None, {})), (False, False))
+    mcard = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-manifest')
+    _mitems = next(t['expression'] for t in mcard['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    _mids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run([JQ, '-c', _mitems], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
+    check('manifest card: nothing hidden, only the YAML', _mids({'schemaRead': True, 'masked': False}), ['yamlviewer-composition-detail-manifest'])
+    check('manifest card: a secret is hidden, so a copy is not the object, said above the YAML', _mids({'schemaRead': True, 'masked': True}), ['composition-detail-manifest-masked', 'yamlviewer-composition-detail-manifest'])
+    check('manifest card: no schema, the reason first, then that a copy is not the object', _mids({'schemaRead': False, 'masked': True}), ['composition-detail-values-hidden', 'composition-detail-manifest-masked', 'yamlviewer-composition-detail-manifest'])
+    check('manifest card: every widget it lists is referenced', sorted({i for i in _mids({'schemaRead': False, 'masked': True})} - {r['id'] for r in mcard['spec']['resourcesRefs']['items']}), [])
+    mp = next(d for d in docs if d['kind'] == 'Paragraph' and d['metadata']['name'] == 'composition-detail-manifest-masked')
+    check('the copy warning says it in words', mp['spec']['widgetData']['text'], 'Secret values are hidden here. A copy of this manifest can’t be applied as it is.')
+    src = next(d for d in docs if d['kind'] == 'Paragraph' and d['metadata']['name'] == 'composition-detail-values-source')
+    check('the Values card no longer says the manifest shows the raw object (a new key: the released one keeps its text)', ('raw object' in src['spec']['widgetData']['text'], src['spec']['widgetData']['textKey']), (False, 'app.compositions.values.source-schema'))
     print(f'composition values: {len(bad)} failure(s)')
     return 1 if bad else 0
 

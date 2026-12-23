@@ -11,6 +11,7 @@ spec:
   keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
     text: "The values are not shown because the blueprint’s values schema could not be read, and without it secret settings cannot be told apart."
+    textKey: app.compositions.values.hidden-no-schema
     type: secondary
   resourcesRefs:
     items: []
