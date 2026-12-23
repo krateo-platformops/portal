@@ -40,6 +40,35 @@
           "app.settings.registries.test-skipped",
           "app.settings.registries.test-would-list"
         ],
+        "Form/access-share notices": [
+          "app.settings.access-share.cannot-share"
+        ],
+        "Form/access-share stringSchema": [
+          "app.settings.access-share.compositions-description",
+          "app.settings.access-share.compositions-title",
+          "app.settings.access-share.free-group-hint",
+          "app.settings.access-share.group-title",
+          "app.settings.access-share.kind-description",
+          "app.settings.access-share.kind-none",
+          "app.settings.access-share.kind-title",
+          "app.settings.access-share.locked-change",
+          "app.settings.access-share.locked-delete",
+          "app.settings.access-share.none-left",
+          "app.settings.access-share.rights-change",
+          "app.settings.access-share.rights-delete",
+          "app.settings.access-share.rights-description",
+          "app.settings.access-share.rights-open",
+          "app.settings.access-share.rights-title",
+          "app.settings.access-share.scope-chosen",
+          "app.settings.access-share.scope-kind",
+          "app.settings.access-share.scope-title",
+          "app.settings.access-share.subject-kind-group",
+          "app.settings.access-share.subject-kind-person",
+          "app.settings.access-share.subject-kind-title",
+          "app.settings.access-share.subject-name-description",
+          "app.settings.access-share.subject-name-person",
+          "app.settings.access-share.subject-name-title"
+        ],
         "Form/marketplace-registry-test-form schema.properties.registry.properties.credentials": [
           "app.settings.registries.field-credentials-description",
           "app.settings.registries.field-credentials-description-pick",
@@ -188,6 +217,14 @@
           "app.settings.preview.unavailable",
           "app.settings.preview.unavailable-tag"
         ],
+        "Table/access-shared dataSource": [
+          "app.settings.access-share.rights-change",
+          "app.settings.access-share.rights-delete",
+          "app.settings.access-share.rights-open",
+          "app.settings.access-shared.all-of-kind",
+          "app.settings.access-shared.state-shared",
+          "app.settings.access-shared.state-unfinished"
+        ],
         "Table/marketplace-registries dataSource": [
           "app.settings.registries.listed-of",
           "app.settings.registries.not-fetched",
@@ -287,6 +324,12 @@
         },
         "Card/access-preview-card": {
           "title": "app.settings.access-preview.title-person"
+        },
+        "Card/access-share-card": {
+          "title": "app.settings.access-share.title"
+        },
+        "Card/access-shared-card": {
+          "title": "app.settings.access-shared.title"
         },
         "Card/registry-test-card": {
           "title": "app.settings.registries.test-title"
@@ -410,6 +453,13 @@
           "stringSchema.properties.subjectName.description": "app.settings.access-grant-fields.subject-name-description",
           "stringSchema.properties.subjectName.title": "app.settings.access-grant-fields.subject-name-title",
           "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
+        },
+        "Form/access-share": {
+          "actions.rest[0].errorMessage": "app.settings.access-share.error",
+          "actions.rest[0].errorMessageCases[0].key": "app.settings.access-share.refused",
+          "actions.rest[0].errorMessageCases[1].key": "app.settings.access-share.conflict",
+          "actions.rest[0].successMessage": "app.settings.access-share.success",
+          "buttonConfig.primary.label": "app.settings.access-share.submit"
         },
         "Form/marketplace-registry-test-form": {
           "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
@@ -654,6 +704,32 @@
           "columns[1].title": "app.settings.preview-columns.scope",
           "columns[2].title": "app.settings.preview-columns.access"
         },
+        "Table/access-shared": {
+          "actions.rest[0].confirmation.message": "app.settings.access-shared.stop-message",
+          "actions.rest[0].confirmation.okLabel": "app.settings.access-shared.stop",
+          "actions.rest[0].confirmation.title": "app.settings.access-shared.stop-title",
+          "actions.rest[0].errorMessage": "app.settings.access-shared.stop-error",
+          "actions.rest[0].successMessage": "app.settings.access-shared.stop-success",
+          "actions.rest[1].errorMessage": "app.settings.access-shared.finish-error",
+          "actions.rest[1].successMessage": "app.settings.access-shared.finish-success",
+          "actions.rest[2].confirmation.message": "app.settings.access-shared.remove-message",
+          "actions.rest[2].confirmation.okLabel": "app.settings.access-shared.remove",
+          "actions.rest[2].confirmation.title": "app.settings.access-shared.remove-title",
+          "actions.rest[2].errorMessage": "app.settings.access-shared.remove-error",
+          "actions.rest[2].successMessage": "app.settings.access-shared.remove-success",
+          "columns[0].title": "app.settings.shared-columns.composition",
+          "columns[1].title": "app.settings.grants-columns.namespace",
+          "columns[2].title": "app.settings.shared-columns.subject",
+          "columns[3].title": "app.settings.shared-columns.rights",
+          "columns[4].title": "app.settings.shared-columns.state",
+          "columns[5].title": "app.settings.grants-columns.granted",
+          "rowActions[0].disabledReason": "app.settings.access-shared.cannot-remove",
+          "rowActions[0].label": "app.settings.access-shared.stop",
+          "rowActions[1].disabledReason": "app.settings.access-shared.cannot-finish",
+          "rowActions[1].label": "app.settings.access-shared.finish",
+          "rowActions[2].disabledReason": "app.settings.access-shared.cannot-remove",
+          "rowActions[2].label": "app.settings.access-shared.remove"
+        },
         "Table/marketplace-registries": {
           "actions.rest[0].confirmation.message": "app.settings.registries.turn-off-message",
           "actions.rest[0].confirmation.okLabel": "app.settings.registries.turn-off",
@@ -780,10 +856,20 @@
           "app.settings.access-share.compositions-title",
           "app.settings.access-share.free-group-hint",
           "app.settings.access-share.group-title",
+          "app.settings.access-share.kind-description",
+          "app.settings.access-share.kind-none",
+          "app.settings.access-share.kind-title",
+          "app.settings.access-share.locked-change",
+          "app.settings.access-share.locked-delete",
           "app.settings.access-share.none-left",
           "app.settings.access-share.rights-change",
+          "app.settings.access-share.rights-delete",
+          "app.settings.access-share.rights-description",
           "app.settings.access-share.rights-open",
           "app.settings.access-share.rights-title",
+          "app.settings.access-share.scope-chosen",
+          "app.settings.access-share.scope-kind",
+          "app.settings.access-share.scope-title",
           "app.settings.access-share.subject-kind-group",
           "app.settings.access-share.subject-kind-person",
           "app.settings.access-share.subject-kind-title",
@@ -941,7 +1027,9 @@
         ],
         "Table/access-shared dataSource": [
           "app.settings.access-share.rights-change",
+          "app.settings.access-share.rights-delete",
           "app.settings.access-share.rights-open",
+          "app.settings.access-shared.all-of-kind",
           "app.settings.access-shared.state-shared",
           "app.settings.access-shared.state-unfinished"
         ],
@@ -1176,7 +1264,8 @@
         },
         "Form/access-share": {
           "actions.rest[0].errorMessage": "app.settings.access-share.error",
-          "actions.rest[0].errorMessageCases[0].key": "app.settings.access-share.conflict",
+          "actions.rest[0].errorMessageCases[0].key": "app.settings.access-share.refused",
+          "actions.rest[0].errorMessageCases[1].key": "app.settings.access-share.conflict",
           "actions.rest[0].successMessage": "app.settings.access-share.success",
           "buttonConfig.primary.label": "app.settings.access-share.submit"
         },
