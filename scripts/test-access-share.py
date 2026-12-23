@@ -201,7 +201,7 @@ def check_shared_list_names_the_delete_level():
     doc = tbi.resolved_widget(CHART, 'Table', 'access-shared', {'shared': shared}, {}, 'access-shared (levels)')
     rows = [{c['valueKey']: c.get('stringValueKey') for c in row} for row in doc['spec']['widgetData']['dataSource']]
     expect(f, 'rights keys', [r['rights'] for r in rows], ['app.settings.access-share.rights-open', 'app.settings.access-share.rights-change', 'app.settings.access-share.rights-delete'])
-    out = resolve(patch={}, delete={}, sharedRoles=[{'name': 'x', 'namespace': 'team-a', 'verbs': ['delete', 'get', 'patch'], 'owner': {}, 'subjectKind': 'User', 'subjectName': 'grace', 'subjectNames': '', 'subject': 'grace', 'created': ''}])
+    out = resolve(patch={}, delete={}, sharedRoles={'items': [{'metadata': {'name': 'x', 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'grace'}, 'annotations': {'krateo.io/subject-kind': 'User', 'krateo.io/subject-name': 'grace'}}, 'rules': [{'verbs': ['delete', 'get', 'patch']}]}]})
     expect(f, 'the RESTAction reads a Role with delete as delete', [s['rights'] for s in out['shared']], ['delete'])
     return f
 

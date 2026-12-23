@@ -157,7 +157,7 @@ spec:
   - name: mayGet
     dependsOn:
       name: allCompositions
-      iterator: &compIter '[ ((.allCompositions // []) | flatten)[] | . as $c | ((((.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first)) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns, name: $c.name} ] | .[0:500]'
+      iterator: &compIter '. as $d | [ (($d.allCompositions // []) | flatten)[] | . as $c | ((($d.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns, name: $c.name} ] | .[0:500]'
     continueOnError: true
     errorKey: mayGetError
     access:
