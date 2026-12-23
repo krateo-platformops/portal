@@ -163,7 +163,7 @@ spec:
                           oneOf: [ $g.options[] | { const: (.id + "~" + (.names | join(",")) + "~" + .label), title: .label } ] }
                } else {} end) + {
                  scope: { type: "string", title: "Share", titleKey: "app.settings.access-share.scope-title", enum: ["chosen", "kind"], default: "chosen",
-                          oneOf: [ { const: "chosen", title: "Chosen compositions", titleKey: "app.settings.access-share.scope-chosen" }, { const: "kind", title: "All compositions of one blueprint in this namespace", titleKey: "app.settings.access-share.scope-kind" } ] },
+                          oneOf: [ { const: "chosen", title: "Chosen compositions", titleKey: "app.settings.access-share.scope-chosen" }, { const: "kind", title: "All compositions of one blueprint", titleKey: "app.settings.access-share.scope-kind" } ] },
                  kind: ({ type: "string", title: "Blueprint", titleKey: "app.settings.access-share.kind-title", enum: [ ($kinds)[] | .value ],
                           oneOf: [ ($kinds)[] | { const: .value, title: (.label + " · " + .description) } ] }
                         + (if ($kinds | length) == 0 then { description: "No blueprint has compositions you may list.", descriptionKey: "app.settings.access-share.kind-none" } else { description: "This includes compositions of this blueprint created later.", descriptionKey: "app.settings.access-share.kind-description" } end)),
