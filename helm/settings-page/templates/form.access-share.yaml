@@ -16,6 +16,13 @@
      A level the signed-in person holds on NO composition they may list is not offered, and a notice says why (restaction
      access-share: `levels`, from `access` stages on get/patch/delete of each composition by name). When one pick mixes compositions,
      the apiserver refuses a level the person does not hold on one of them (403), said as such below.
+     Two scopes, chosen by the first field (`scope`); the fields of the other scope are not shown, so not required and not submitted, and each
+     op carries a `when` on the answer (frontend 1.8.237):
+       chosen   one Role and one RoleBinding per picked composition, as above.
+       kind     ONE Role and ONE RoleBinding for a whole kind in one namespace: resources [plural], verbs get, list, watch, plus patch and
+                delete by level; NO resourceNames, NO ownerReference (there is no single owner), never create, never `*`. A composition of that kind
+                created later is covered, by design (the form says so). The Role is annotated krateo.io/shared-scope=kind and krateo.io/shared-kind,
+                and carries the same shared-composition label so the list below shows it; its list row has no "Finish" (no owner to point at).
      The ownerReference ties both objects to the composition: deleting it removes
      them, so a composition re-created under the same name inherits nothing. blockOwnerDeletion is left out on purpose
      (it needs update on the composition's finalizers, which a namespace administrator does not hold).
@@ -68,6 +75,7 @@ spec:
           ops:
             - resourceRefId: create-role
               fanOutPath: compositions
+              when: '${ .json.scope != "kind" }'
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -86,6 +94,7 @@ spec:
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | [{"apiGroups":["composition.krateo.io"],"resources":[$p[2]],"resourceNames":[$p[4]],"verbs":(if .json.rights == "delete" then ["get","patch","delete"] elif .json.rights == "change" then ["get","patch"] else ["get"] end)}] }'
             - resourceRefId: create-rolebinding
               fanOutPath: compositions
+              when: '${ .json.scope != "kind" }'
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding
@@ -104,19 +113,63 @@ spec:
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":$n} }'
                 - name: subjects
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | [$s.names[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$s.kind,"name":.}] }'
+            - resourceRefId: create-role
+              when: '${ .json.scope == "kind" }'
+              payload:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: Role
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | $n }'
+                - name: metadata.namespace
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | $p[3] }'
+                - name: metadata.labels
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | {"krateo.io/shared-composition":"true","krateo.io/subject":$s.slug} }'
+                - name: metadata.annotations
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | {"krateo.io/subject-kind":$s.kind,"krateo.io/subject-name":$s.display,"krateo.io/subject-names":($s.names | join(",")),"krateo.io/shared-scope":"kind","krateo.io/shared-kind":$p[1]} }'
+                - name: rules
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | [{"apiGroups":["composition.krateo.io"],"resources":[$p[2]],"verbs":(["get","list","watch"] + (if .json.kindRights == "delete" then ["patch","delete"] elif .json.kindRights == "change" then ["patch"] else [] end))}] }'
+            - resourceRefId: create-rolebinding
+              when: '${ .json.scope == "kind" }'
+              payload:
+                apiVersion: rbac.authorization.k8s.io/v1
+                kind: RoleBinding
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | $n }'
+                - name: metadata.namespace
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | $p[3] }'
+                - name: metadata.labels
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | {"krateo.io/shared-composition":"true","krateo.io/subject":$s.slug} }'
+                - name: metadata.annotations
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | {"krateo.io/subject-kind":$s.kind,"krateo.io/subject-name":$s.display,"krateo.io/subject-names":($s.names | join(",")),"krateo.io/shared-scope":"kind","krateo.io/shared-kind":$p[1]} }'
+                - name: roleRef
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":$n} }'
+                - name: subjects
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | [$s.names[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$s.kind,"name":.}] }'
   widgetDataTemplate:
     - forPath: stringSchema
       expression: >-
         ${ (.groups // {mode: "person", options: []}) as $g
            | ((.levels // ["open"]) | if type == "array" and length > 0 then . else ["open"] end) as $lv
+           | ((.kindLevels // ["open"]) | if type == "array" and length > 0 then . else ["open"] end) as $klv
+           | (.kindOptions // []) as $kinds
            | { type: "object",
-               required: ((if $g.mode == "set" or $g.mode == "free" then ["subjectKind"] else [] end) + ["subjectName", "rights", "compositions"] + (if $g.mode == "set" then ["group"] else [] end)),
+               required: ((if $g.mode == "set" or $g.mode == "free" then ["subjectKind"] else [] end) + ["subjectName", "scope", "rights", "compositions", "kind", "kindRights"] + (if $g.mode == "set" then ["group"] else [] end)),
                properties: ((if $g.mode == "set" or $g.mode == "free" then { subjectKind: { type: "string", title: "Share with", titleKey: "app.settings.access-share.subject-kind-title", enum: ["User", "Group"], default: "User", oneOf: [{ const: "User", title: "Person", titleKey: "app.settings.access-share.subject-kind-person" }, { const: "Group", title: "Group", titleKey: "app.settings.access-share.subject-kind-group" }] } } else {} end) + {
                  subjectName: { type: "string", title: "Name", titleKey: "app.settings.access-share.subject-name-title", description: (if $g.mode == "free" then "The person's username, or the group's name. The name isn't checked: type it exactly as in your identity provider." elif $g.mode == "set" then "The username of the person. Several people need the same compositions? Share with a group instead: one grant covers them all." else "The username of the person." end), descriptionKey: (if $g.mode == "free" then "app.settings.access-share.free-group-hint" elif $g.mode == "set" then "app.settings.access-share.subject-name-description" else "app.settings.access-share.subject-name-person" end) }
                } + (if $g.mode == "set" then {
                  group: { type: "string", title: "Group", titleKey: "app.settings.access-share.group-title", enum: [ $g.options[] | (.id + "~" + (.names | join(",")) + "~" + .label) ],
                           oneOf: [ $g.options[] | { const: (.id + "~" + (.names | join(",")) + "~" + .label), title: .label } ] }
                } else {} end) + {
+                 scope: { type: "string", title: "Share", titleKey: "app.settings.access-share.scope-title", enum: ["chosen", "kind"], default: "chosen",
+                          oneOf: [ { const: "chosen", title: "Chosen compositions", titleKey: "app.settings.access-share.scope-chosen" }, { const: "kind", title: "All compositions of one blueprint in this namespace", titleKey: "app.settings.access-share.scope-kind" } ] },
+                 kind: ({ type: "string", title: "Blueprint", titleKey: "app.settings.access-share.kind-title", enum: [ ($kinds)[] | .value ],
+                          oneOf: [ ($kinds)[] | { const: .value, title: (.label + " · " + .description) } ] }
+                        + (if ($kinds | length) == 0 then { description: "No blueprint has compositions you may list.", descriptionKey: "app.settings.access-share.kind-none" } else { description: "This includes compositions of this blueprint created later.", descriptionKey: "app.settings.access-share.kind-description" } end)),
+                 kindRights: { type: "string", title: "What they can do", titleKey: "app.settings.access-share.rights-title", enum: $klv, default: "open",
+                               oneOf: [ ({ const: "open", title: "Can open", titleKey: "app.settings.access-share.rights-open" }, { const: "change", title: "Can open and change", titleKey: "app.settings.access-share.rights-change" }, { const: "delete", title: "Can open, change and delete", titleKey: "app.settings.access-share.rights-delete" }) | select(.const as $c | $klv | index($c) != null) ] }
+                             + (if ($klv | index("change")) == null then { description: "You can only give “Can open”: you don’t hold the right to change these compositions, and nobody can give more than they hold.", descriptionKey: "app.settings.access-share.locked-change" } elif ($klv | index("delete")) == null then { description: "“Can open, change and delete” isn’t offered: you don’t hold the right to delete these compositions, and nobody can give more than they hold.", descriptionKey: "app.settings.access-share.locked-delete" } else { description: "This grant lets them do what is chosen here on the compositions picked above, and nothing else in the namespace.", descriptionKey: "app.settings.access-share.rights-description" } end),
                  compositions: ({ type: "array", title: "Compositions", titleKey: "app.settings.access-share.compositions-title", minItems: 1,
                                   items: { type: "string", enum: [ (.options // [])[] | .value ], oneOf: [ (.options // [])[] | { const: .value, title: (.label + " · " + .description) } ] } }
                                + (if ((.options // []) | length) == 0 then { description: "No composition is visible to you, so there is nothing to share.", descriptionKey: "app.settings.access-share.none-left" } else { description: "Shared one by one: nothing else in the namespace becomes visible.", descriptionKey: "app.settings.access-share.compositions-description" } end)),
@@ -126,12 +179,16 @@ spec:
     {{/* A group is picked from the platform's list, a person is typed: each shows only for its kind. */}}
     - forPath: displayingDependencies
       expression: >-
-        ${ if ((.groups.mode // "free") == "set") then
-             [ { name: "group", dependsOn: { name: "subjectKind", conditionType: "value", value: { type: "string", stringValue: "Group" } } },
-               { name: "subjectName", dependsOn: { name: "subjectKind", conditionType: "value", value: { type: "string", stringValue: "User" } } } ]
-           else [] end }
+        ${ ( if ((.groups.mode // "free") == "set") then
+               [ { name: "group", dependsOn: { name: "subjectKind", conditionType: "value", value: { type: "string", stringValue: "Group" } } },
+                 { name: "subjectName", dependsOn: { name: "subjectKind", conditionType: "value", value: { type: "string", stringValue: "User" } } } ]
+             else [] end )
+           + [ { name: "compositions", dependsOn: { name: "scope", conditionType: "value", value: { type: "string", stringValue: "chosen" } } },
+               { name: "rights", dependsOn: { name: "scope", conditionType: "value", value: { type: "string", stringValue: "chosen" } } },
+               { name: "kind", dependsOn: { name: "scope", conditionType: "value", value: { type: "string", stringValue: "kind" } } },
+               { name: "kindRights", dependsOn: { name: "scope", conditionType: "value", value: { type: "string", stringValue: "kind" } } } ] }
     - forPath: initialValues
-      expression: '${ { subjectKind: "User", subjectName: (.username // ""), rights: "open", compositions: [] } }'
+      expression: '${ { subjectKind: "User", subjectName: (.username // ""), scope: "chosen", rights: "open", kindRights: "open", compositions: [] } }'
     {{/* Greyed with its reason when the signed-in person may not create roles in the active namespace; the apiserver still decides. */}}
     - forPath: disabled
       expression: '${ .deniedCreateRole // false }'

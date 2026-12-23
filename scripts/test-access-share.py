@@ -12,6 +12,9 @@ WHAT IT GUARDS (helm/settings-page: form.access-share, restaction.access-share, 
   3. The three access stages share ONE iterator (a composition's plural, namespace and name) and each names verb, group, resource, namespace and name.
   4. A 403 from the apiserver (a level not held on one of several picked compositions) has its own sentence.
   5. The shared list names the delete level.
+  6. The second scope (a whole kind in one namespace): one Role, verbs get, list, watch (+ patch, delete by level), no resourceNames, no ownerReference, no
+     create, no update, no `*`; each op joins the set by `when` on the scope answer; the fields of the other scope are not shown; the kind's levels follow list/patch/delete
+     held on the kind; its list row says who, what and where, offers Remove but no Finish.
 CONTROLS (a check that cannot fail proves nothing): a planted rule that names `update`, `list` or `*` is reported; a planted level list that
 offers `delete` to a caller who holds none is reported; a stage that dropped `name` is reported.
 Usage: test-access-share.py [CHART_DIR] [--crds DIR]. Exit code = failed checks.
@@ -55,23 +58,40 @@ def answers(verb, held):
     return [{'verb': verb, 'group': GROUP, 'resource': 'widgets', 'namespace': 'team-a', 'name': n, 'allowed': held[n]} for n, _ in COMPS if n in held]
 
 
-def resolve(get=None, patch=None, delete=None, **more):
+def kind_answers(verb, held):
+    return None if held is None else [{'verb': verb, 'group': GROUP, 'resource': 'widgets', 'namespace': 'team-a', 'allowed': held}]
+
+
+def resolve(get=None, patch=None, delete=None, klist=True, kpatch=False, kdelete=False, **more):
     both = {n: True for n, _ in COMPS}
     resp = dict(RAW)
     resp['mayGet'] = answers('get', both if get is None else get)
     resp['mayPatch'] = 'ERROR' if patch == 'ERROR' else answers('patch', patch or {})
     resp['mayDelete'] = 'ERROR' if delete == 'ERROR' else answers('delete', delete or {})
+    resp['mayKindList'] = kind_answers('list', klist)
+    resp['mayKindPatch'] = kind_answers('patch', kpatch)
+    resp['mayKindDelete'] = kind_answers('delete', kdelete)
     resp.update(more)
     return tbi.resolve(CHART, RA, resp, {'username': 'ada', 'ns': 'team-a'})
 
 
-def rules_expression():
+def ops_of(scope):
     form = CHART.get('Form', RA)['spec']['widgetData']
-    ops = form['actions']['rest'][0]['ops']
-    role = [o for o in ops if o['resourceRefId'] == 'create-role'][0]
-    expr = [p for p in role['payloadToOverride'] if p['name'] == 'rules'][0]['value'].strip()
+    return [o for o in form['actions']['rest'][0]['ops'] if (('scope == "kind"' in o.get('when', '')) == (scope == 'kind'))]
+
+
+def op_expr(scope, ref, name):
+    op = [o for o in ops_of(scope) if o['resourceRefId'] == ref][0]
+    hit = [p for p in op['payloadToOverride'] if p['name'] == name]
+    if not hit:
+        return None
+    expr = hit[0]['value'].strip()
     assert expr.startswith('${') and expr.endswith('}'), expr
     return expr[2:-1]
+
+
+def rules_expression(scope='chosen'):
+    return op_expr(scope, 'create-role', 'rules')
 
 
 def rules_for(rights, program=None):
@@ -206,9 +226,110 @@ def check_shared_list_names_the_delete_level():
     return f
 
 
+KIND = f'{GROUP}/v1|Widget|widgets|team-a'
+
+
+def kind_json(level, who='grace'):
+    return {'json': {'scope': 'kind', 'subjectKind': 'User', 'subjectName': who, 'kindRights': level, 'kind': KIND}}
+
+
+def bad_kind_rule(rules):
+    problems = []
+    for r in rules:
+        verbs = set(r.get('verbs', []))
+        if not {'get', 'list', 'watch'} <= verbs:
+            problems.append(f'a whole-kind grant without get, list and watch: {sorted(verbs)}')
+        if verbs - {'get', 'list', 'watch', 'patch', 'delete'}:
+            problems.append(f'verbs outside get/list/watch/patch/delete: {sorted(verbs - {"get", "list", "watch", "patch", "delete"})}')
+        if 'resourceNames' in r:
+            problems.append('a whole-kind grant that names objects')
+        if r.get('apiGroups') != [GROUP] or r.get('resources') != ['widgets']:
+            problems.append('wrong group or resource')
+    return problems
+
+
+def check_kind_scope_writes_exact_rules():
+    f = []
+    want = {'open': ['get', 'list', 'watch'], 'change': ['get', 'list', 'watch', 'patch'], 'delete': ['get', 'list', 'watch', 'patch', 'delete']}
+    for level, verbs in want.items():
+        rules = tbi.jq(rules_expression('kind'), kind_json(level))
+        expect(f, f'{level}: verbs', [r['verbs'] for r in rules], [verbs])
+        expect(f, f'{level}: nothing wrong with the rule', bad_kind_rule(rules), [])
+    j = kind_json('delete')
+    role = {n: op_expr('kind', 'create-role', n) for n in ('metadata.name', 'metadata.namespace', 'metadata.labels', 'metadata.annotations', 'metadata.ownerReferences')}
+    expect(f, 'no ownerReference override on the whole-kind Role', role['metadata.ownerReferences'], None)
+    expect(f, 'Role name', tbi.jq(role['metadata.name'], j), 'krateo-share-kind-widgets-grace')
+    expect(f, 'Role namespace', tbi.jq(role['metadata.namespace'], j), 'team-a')
+    expect(f, 'label read by the list', tbi.jq(role['metadata.labels'], j).get('krateo.io/shared-composition'), 'true')
+    ann = tbi.jq(role['metadata.annotations'], j)
+    expect(f, 'scope annotations', (ann.get('krateo.io/shared-scope'), ann.get('krateo.io/shared-kind')), ('kind', 'Widget'))
+    expect(f, 'binding owner override', op_expr('kind', 'create-rolebinding', 'metadata.ownerReferences'), None)
+    expect(f, 'binding names the Role', tbi.jq(op_expr('kind', 'create-rolebinding', 'roleRef'), j)['name'], 'krateo-share-kind-widgets-grace')
+    expect(f, 'binding subject', [x['name'] for x in tbi.jq(op_expr('kind', 'create-rolebinding', 'subjects'), j)], ['grace'])
+    # CONTROL: planted rules are caught
+    prog = rules_expression('kind')
+    for planted, label in ((prog.replace('["patch","delete"]', '["patch","create"]'), 'create'), (prog.replace('["patch","delete"]', '["patch","update"]'), 'update'),
+                           (prog.replace('"verbs":', '"resourceNames":["a"],"verbs":'), 'names')):
+        if planted == prog or not bad_kind_rule(tbi.jq(planted, kind_json('delete'))):
+            f.append(f'control {label}: a planted whole-kind rule was NOT reported')
+    return f
+
+
+def check_ops_choose_the_scope():
+    f = []
+    ops = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]['ops']
+    for scope in ('chosen', 'kind'):
+        live = [o for o in ops if tbi.jq(o['when'].strip()[2:-1], {'json': {'scope': scope}}) is True]
+        expect(f, f'{scope}: Roles written before any binding', [o['resourceRefId'] for o in live], ['create-role', 'create-rolebinding'])
+    expect(f, 'every op carries a when', [bool(o.get('when')) for o in ops], [True] * len(ops))
+    deps = tbi.jq(CHART.expression('Form', RA, 'displayingDependencies'), {'groups': {'mode': 'person'}})
+    expect(f, 'fields shown by the scope answer', sorted(d['name'] for d in deps if d['dependsOn']['name'] == 'scope'), ['compositions', 'kind', 'kindRights', 'rights'])
+    return f
+
+
+def check_kind_levels_and_options():
+    f = []
+    out = resolve(klist=True, kpatch=False, kdelete=False)
+    expect(f, 'options: one per kind and namespace', [(o['label'], o['description'], o['value']) for o in out['kindOptions']], [('Widget', 'team-a', KIND)])
+    expect(f, 'only list held', out['kindLevels'], ['open'])
+    expect(f, 'patch held', resolve(kpatch=True)['kindLevels'], ['open', 'change'])
+    expect(f, 'patch and delete held', resolve(kpatch=True, kdelete=True)['kindLevels'], ['open', 'change', 'delete'])
+    expect(f, 'delete without patch gives no delete', resolve(kpatch=False, kdelete=True)['kindLevels'], ['open'])
+    expect(f, 'no list right: the kind is not offered', resolve(klist=False)['kindOptions'], [])
+    expect(f, 'a failed answer to list does not hide the kind', [o['label'] for o in resolve(klist=None)['kindOptions']], ['Widget'])
+    sch = schema(resolve(kpatch=True))
+    expect(f, 'form: kindRights enum', sch['properties']['kindRights']['enum'], ['open', 'change'])
+    expect(f, 'form: the sentence about later compositions', sch['properties']['kind']['descriptionKey'], 'app.settings.access-share.kind-description')
+    expect(f, 'form: locked reason on kindRights', sch['properties']['kindRights']['descriptionKey'], 'app.settings.access-share.locked-delete')
+    expect(f, 'form: scope is a choice of two', sch['properties']['scope']['enum'], ['chosen', 'kind'])
+    return f
+
+
+def check_kind_row_in_the_list():
+    f = []
+    kind_role = {'metadata': {'name': 'krateo-share-kind-widgets-grace', 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'grace'},
+                              'annotations': {'krateo.io/shared-scope': 'kind', 'krateo.io/shared-kind': 'Widget', 'krateo.io/subject-kind': 'User', 'krateo.io/subject-name': 'grace'}},
+                 'rules': [{'verbs': ['get', 'list', 'watch', 'patch']}]}
+    out = resolve(sharedRoles={'items': [kind_role]})
+    row = out['shared'][0]
+    expect(f, 'scope, kind, rights', (row['scope'], row['kind'], row['rights'], row['state']), ('kind', 'Widget', 'change', 'unfinished'))
+    doc = tbi.resolved_widget(CHART, 'Table', 'access-shared', {'shared': out['shared']}, {}, 'access-shared (kind row)')
+    cells = {c['valueKey']: c for c in doc['spec']['widgetData']['dataSource'][0]}
+    expect(f, 'line', (cells['composition']['stringValueKey'], cells['composition']['stringValueParams']), ('app.settings.access-shared.all-of-kind', {'kind': 'Widget', 'namespace': 'team-a'}))
+    expect(f, 'no Finish for a whole-kind grant (no owner)', cells['isFinishable']['stringValue'], 'false')
+    expect(f, 'Remove is still offered', cells['isUnfinished']['stringValue'], 'true')
+    by_name = dict(kind_role, metadata=dict(kind_role['metadata'], name='r', annotations={}, ownerReferences=[{'apiVersion': 'composition.krateo.io/v1', 'kind': 'Widget', 'name': 'alpha', 'uid': 'u'}]))
+    out = resolve(sharedRoles={'items': [by_name]})
+    doc = tbi.resolved_widget(CHART, 'Table', 'access-shared', {'shared': out['shared']}, {}, 'access-shared (named row)')
+    cells = {c['valueKey']: c for c in doc['spec']['widgetData']['dataSource'][0]}
+    expect(f, 'an unfinished share of one composition can still be finished', cells['isFinishable']['stringValue'], 'true')
+    return f
+
+
 CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
-          check_shared_list_names_the_delete_level]
+          check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
+          check_kind_levels_and_options, check_kind_row_in_the_list]
 
 
 def main():
