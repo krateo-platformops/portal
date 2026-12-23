@@ -35,7 +35,7 @@
        none        ClickHouse answered and holds no such write in 30 days
        changed     the latest write: `user` and `when` (UTC, as /audit shows a time)
      `href` is /audit on that object, and is the same in every state. */}}
-{{- $pop := include "audit.sql.population" . -}}
+{{- $pop := include "audit.sql.population" (dict "c" . "iv" "30%20DAY") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $ns := .Release.Namespace -}}
 {{- range $o := list (dict "id" "theme" "name" "app-theme" "resource" "themes") (dict "id" "language" "name" "portal-language" "resource" "configmaps") }}

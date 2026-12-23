@@ -1,0 +1,58 @@
+{{/* The /audit line about records the page does not read: in the chosen window, how many records each source (ScopeName) holds that is in NONE of audit.scopes, the
+     authn scope or audit.scopes.excluded (audit.scopes.excluded.sql), so a new writer is shown to an administrator instead of being left out in silence.
+     What the page leaves out on purpose is in audit.scopes.excluded with its reason, so one list serves both.
+
+     ADMINISTRATORS ONLY, and no request for anyone else. The stages are audit.accessStages; the one read below runs only for a caller whose cluster-scope grant
+     answered true (`allNamespaces`): the iterator is empty for everybody else, so ClickHouse is never asked. The card mounts the line only when audit-records says
+     the scope is `all`, so a member of a namespace or a tenant does not even call this RESTAction. The count ignores the chips and the search (it is about the
+     sources, not about a filter), and follows the range.
+
+     THE QUERY, decoded (<window> as in audit-records):
+       SELECT ScopeName, count() AS n, toUnixTimestamp(min(Timestamp)) AS first, toUnixTimestamp(max(Timestamp)) AS last FROM krateo_audit
+       WHERE Timestamp > now() - INTERVAL <window> AND ScopeName NOT IN (<audit.scopes>, <authn>, <audit.scopes.excluded.sql>)
+       GROUP BY ScopeName ORDER BY n DESC, ScopeName LIMIT 50 FORMAT JSON
+     A failed read says so (`failed`), it is never read as "no unknown source". This filter is a folded scalar, so it carries no jq comments. */}}
+{{- $window := include "audit.window" . -}}
+{{- $head := "SELECT ScopeName, count() AS n, toUnixTimestamp(min(Timestamp)) AS first, toUnixTimestamp(max(Timestamp)) AS last FROM krateo_audit WHERE Timestamp > now() - INTERVAL " -}}
+{{- $tail := printf " AND ScopeName NOT IN (%s, '%s', %s) GROUP BY ScopeName ORDER BY n DESC, ScopeName LIMIT 50 FORMAT JSON" (include "audit.scopes" .) (include "audit.scope.authn" .) (include "audit.scopes.excluded.sql" .) -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: audit-unknown-sources
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "audit.accessStages" . | nindent 4 }}
+    - name: unknown
+      dependsOn:
+        name: allNamespaces
+        iterator: '{{ include "audit.valid" . }} [ ({r: ((.range // "24h") | tostring)} + ({{ include "audit.access" . }})) | select(.all) ]'
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: '${ {{ $window }} | "/?query={{ include "audit.enc" $head }}" + $iv + "{{ include "audit.enc" $tail }}" }'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: unknownError
+  filter: >
+    {{ include "audit.valid" . }}
+    . as $x
+    | ({{ include "audit.access" . }}) as $a
+    | ([ ((.unknown | objects | .data) // [])[] | {name: ((.ScopeName // "") | tostring), count: (.n | num), first: (.first | num), last: (.last | num)} | select(.name != "") ]) as $src
+    | ($a.all and (.unknownError != null or (.unknown | type) != "object")) as $failed
+    | ($src | length) as $k
+    | ($src | map(.count) | add // 0) as $total
+    | ($src[0:5] | map(.name + " (" + (.count | tostring) + ")") | join(", ")) as $list
+    | { scope: (if $a.all then "all" else "other" end),
+        failed: $failed,
+        total: $total,
+        sources: $src,
+        rows: [ $src[] | {name: .name, detail: ((.count | tostring) + " · " + (.first | strftime("%Y-%m-%d %H:%M")) + " – " + (.last | strftime("%Y-%m-%d %H:%M")))} ],
+        line: (if $failed then {key: "app.audit.unknown.failed", text: "Couldn’t check whether other sources have records.", params: {}}
+               elif $k == 0 then null
+               elif $k == 1 then {key: "app.audit.unknown.one", text: (($total | tostring) + (if $total == 1 then " record from a source this page doesn’t know isn’t shown: " else " records from a source this page doesn’t know aren’t shown: " end) + $src[0].name + "."), params: {count: $total, source: $src[0].name}}
+               else {key: "app.audit.unknown.many", text: (($total | tostring) + " records from " + ($k | tostring) + " sources this page doesn’t know aren’t shown: " + $list + (if $k > 5 then " and " + (($k - 5) | tostring) + " more" else "" end) + "."), params: {count: $total, sources: $k, list: $list, more: (if $k > 5 then $k - 5 else 0 end)}} end) }

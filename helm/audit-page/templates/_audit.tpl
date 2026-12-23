@@ -9,7 +9,23 @@
 {{- define "audit.attr.resource" -}}if(LogAttributes['krateo.audit.object_ref.resource'] != '', LogAttributes['krateo.audit.object_ref.resource'], LogAttributes['k8s.resource.resource']){{- end -}}
 {{- define "audit.attr.kind" -}}if(LogAttributes['krateo.audit.object_ref.kind'] != '', LogAttributes['krateo.audit.object_ref.kind'], LogAttributes['k8s.resource.kind']){{- end -}}
 {{- define "audit.attr.group" -}}if(LogAttributes['krateo.audit.object_ref.api_group'] != '', LogAttributes['krateo.audit.object_ref.api_group'], LogAttributes['k8s.resource.group']){{- end -}}
+{{/* THE OUTCOME is `krateo.audit.outcome`; `outcome` is its v0.3 name, which the library still dual-writes for
+     every writer EXCEPT pam (audit v0.22.0 schema_gen.go:3573-3583, KeyLegacyOutcome NoDualWrite WriterPAM; legacy.go:26-47),
+     so a pam-hop record has only the new key. Each is the canonical key when it holds something, else the legacy one. */}}
+{{/* An `intent` has no outcome yet. One that is counted at all is one no result has settled (audit.sql.counted), so it reads `started`: the word of
+     "Started, no result recorded", and a filter, a chip and a figure like any other outcome. `unknown` is the library's: the call was sent and no answer came. */}}
+{{- define "audit.attr.outcome" -}}if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome'])){{- end -}}
 {{- define "audit.attr.name" -}}if(LogAttributes['krateo.audit.object_ref.name'] != '', LogAttributes['krateo.audit.object_ref.name'], LogAttributes['k8s.resource.name']){{- end -}}
+{{/* ONE CHANGE, TWO RECORDS (audit library with paired records; portal#1058). A change of a group of the identity provider is written as an `intent`
+     (before the change, no outcome) and a `result` (after it) sharing one id, and one id can carry many records: deleting a group writes the deletion's
+     intent (`group.delete`), one intent per person who loses it (`membership.leave`) and ONE result for the deletion. A record of a pair carries the id in
+     `krateo.audit.request_id` and is absent on every other record; `krateo.audit.record_phase` is also written by break-glass records (request, open, close)
+     so its VALUE decides: only `intent` is left out of the rows. THE NAME OF THE ID ATTRIBUTE IS THIS ONE LINE: change it here and every reader follows. */}}
+{{- define "audit.attr.requestId" -}}LogAttributes['krateo.audit.request_id']{{- end -}}
+{{- define "audit.attr.phase" -}}LogAttributes['krateo.audit.record_phase']{{- end -}}
+{{/* The affected person: the provider's own unchanging id, else the name (a record with no id still tells one person from another). On every
+     membership.* record, empty on group.*. */}}
+{{- define "audit.attr.affectedKey" -}}if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name']){{- end -}}
 
 {{/* Helpers shared by the /audit page (AUDIT-9, installer#415). Each jq define is ONE line, so it
      can be included inside a single-quoted `${ … }` expression; none of them uses a single quote. */}}
@@ -30,7 +46,7 @@
      server default, output_format_json_quote_64bit_integers=1) or as a bare number (the demo cluster,
      ClickHouse 26.8). */}}
 {{- define "audit.valid" -}}
-def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okKind: . == "" or test("^[A-Za-z0-9.]{1,63}$"); def okName: . == "" or test("^[A-Za-z0-9._-]{1,253}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied"; def okTraceId: test("^[0-9a-f]{32}$");
+def num: if type == "number" then . elif type == "string" then (tonumber? // 0) else 0 end; def okNs: test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"); def okNsFilter: . == "" or okNs; def okUser: . == "" or . == "(none)" or test("^[A-Za-z0-9._@:+=/-]{1,256}$"); def okKind: . == "" or test("^[A-Za-z0-9.]{1,63}$"); def okName: . == "" or test("^[A-Za-z0-9._-]{1,253}$"); def okOutcome: . == "" or . == "success" or . == "failure" or . == "denied" or . == "unknown" or . == "started"; def okTraceId: test("^[0-9a-f]{32}$");
 {{- end }}
 
 {{/* WHICH ROWS THE CALLER MAY SEE, from the two apiserver stages every audit RESTAction runs
@@ -75,6 +91,13 @@ def auditRoute($over): ({range: ((.range // "24h") | tostring), auditNamespace: 
 github.com/krateo-platformops/identity-lifecycle/audit
 {{- end }}
 
+{{/* The scope the identity-lifecycle GROUP SERVICE writes under (audit v0.25.0, docs/schema.md "Where each writer's records land"): the changes a person
+     makes to groups and their memberships, as intent/result pairs. It is a different scope from the controllers' `.../audit` above, which stays for the
+     single records they write (access requests, memberships, retention). The only scope that pairs. */}}
+{{- define "audit.scope.identityAction" -}}
+github.com/krateo-platformops/identity-lifecycle/audit/action
+{{- end }}
+
 {{/* The scope access-review writes its audit records under (its internal/auditing Scope; writer class
      controller, the actor its ServiceAccount, written as user.name). It writes the revocations a review
      campaign makes (`revoke.binding`: a RoleBinding or ClusterRoleBinding, the person losing access in
@@ -95,12 +118,20 @@ github.com/krateo-platformops/access-review/audit
 github.com/krateo-platformops/authn/audit
 {{- end }}
 
+{{/* The scope the privileged-access hop (agentgateway-policies cert-replay-hop) writes under (audit schema
+     v0.22.0, schema_gen.go schemaPopulations: Writer pam, Who "pam-hop"). Its krateo.action is
+     pam.request, pam.stream or pam.replay; a request that is not a Kubernetes object read (a stream, a
+     replay) carries no namespace. To confirm against agentgateway-policies 0.8.25. */}}
+{{- define "audit.scope.pam" -}}
+github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
+{{- end }}
+
 {{/* The scopes whose records show their krateo.action as the Action (the HTTP method would misname
      what they did): identity-lifecycle, access-review and authn. Used by auditAction and the search CASE.
      authn's sign-in and step-up actions are shown as the words "Sign-in" and "Step-up" (auditAction);
      the raw name stays in the drawer and in the search. */}}
 {{- define "audit.scopes.verbatim" -}}
-'{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}'
+'{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}', '{{ include "audit.scope.pam" . }}'
 {{- end }}
 
 {{/* The scopes whose records may legitimately carry NO namespace, as a JSON array (one source for the
@@ -109,7 +140,7 @@ github.com/krateo-platformops/authn/audit
      access-review, whose `revoke.binding` of a ClusterRoleBinding is cluster-scoped; and authn, whose request
      refused before any credential Secret is known (name_missing) names no object. */}}
 {{- define "audit.scopes.namespaceOptional" -}}
-{{- list (include "audit.scope.identity" .) (include "audit.scope.accessreview" .) (include "audit.scope.authn" .) | toJson -}}
+{{- list (include "audit.scope.identity" .) (include "audit.scope.identityAction" .) (include "audit.scope.accessreview" .) (include "audit.scope.authn" .) (include "audit.scope.pam" .) | toJson -}}
 {{- end }}
 
 {{/* The same list as SQL string literals. */}}
@@ -132,16 +163,66 @@ github.com/krateo-platformops/authn/audit
      is why this is a list of names and never "everything but". A scope joins it only when its
      writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle, access-review; authn's only in part, below). */}}
 {{- define "audit.scopes" -}}
-'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.accessreview" . }}'
+'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.pam" . }}'
+{{- end }}
+
+{{/* THE SCOPES THAT WRITE INTENT/RESULT PAIRS (a shared `krateo.audit.request_id`): the identity-lifecycle group service's action scope only (`.../audit/action`). The pairing lookups read these and nothing else. A scope joins this
+     list only when its writer pairs its records; it must also be in audit.scopes. */}}
+{{- define "audit.scopes.paired" -}}
+'{{ include "audit.scope.identityAction" . }}'
+{{- end }}
+
+{{/* THE LIBRARY'S SCOPES THIS PAGE DELIBERATELY DOES NOT READ, each with its reason. Nothing renders this define: the check in
+     scripts/test-audit-page.py reads it, and fails when a scope of the audit library's `populations` (vendored in
+     scripts/fixtures/audit-populations.v0.22.0.yaml) is in neither audit.scopes nor here, so a new library scope is decided, never missed.
+     One `scope | reason` per line. */}}
+{{- define "audit.scopes.excluded" -}}
+github.com/krateo-platformops/authn/audit/controller | authn's background credential writes (renewal, step-up Secret sweep, startup backfill): system bookkeeping, not a person's action
+github.com/krateo-platformops/observability/gateway-audit | the collector's gateway-audit projection, a different record shape (gateway writer), not read by this page yet
+github.com/krateo-platformops/composition-dynamic-controller/audit | no writer on demo yet (zero rows ever); read once its first release is measured
+github.com/krateo-platformops/audit | no rows on demo (oldest row 2026-11-05); the old v0.3.0 shape has no actor and would show the affected person as the actor, so it stays out for good
+github.com/krateo-platformops/core-provider/audit | no writer on demo yet (zero rows ever); read once its first release is measured
+github.com/krateo-platformops/oasgen-provider/audit | no writer on demo yet (zero rows ever); read once its first release is measured
+request | the agent gateway's access log: rows written before the collector kept that log out of this table; they are access records, not audit records
+{{- end }}
+
+{{/* THE EXCLUDED SCOPES AS SQL: the names of audit.scopes.excluded (the text before ` | `), quoted, for `ScopeName NOT IN (...)`. The unknown-sources read (restaction.audit-unknown-sources) is the one reader: a scope in none of audit.scopes, the authn scope or this list is a source the page does not know. */}}
+{{- define "audit.scopes.excluded.sql" -}}
+{{- $q := list -}}{{- range (include "audit.scopes.excluded" . | splitList "\n") -}}{{- $n := (index (splitList " | " .) 0) | trim -}}{{- if $n -}}{{- $q = append $q (printf "'%s'" $n) -}}{{- end -}}{{- end -}}
+{{- join ", " $q -}}
+{{- end }}
+
+{{/* WHICH RECORDS COUNT, once for every reader (portal#1058). A record counts unless it is an `intent`; an intent counts only as "started, no result
+     recorded", and only for an id no `result` carries since the window began (a result is always written after its intent, so an intent inside the window has its
+     result inside it too; the lookup is bounded by that time alone, never by a chip, a namespace or a user, so a filter can never make a finished change
+     look unrecorded). `@IV@` is where the reader's own window is spliced in (audit.sql.population). An intent without an id is malformed and is shown.
+     Of the intents of one unsettled id only the `group.*` one counts, so a deletion is ONE row (a person's intent is a line under it, in the detail);
+     an id with no `group.*` intent (a lone join or leave) counts its own. Pairing is by id, never by time. The subqueries read only records that carry
+     an id, which almost none do. */}}
+{{- define "audit.sql.counted" -}}
+(ScopeName NOT IN ({{ include "audit.scopes.paired" . }}) OR {{ include "audit.attr.requestId" . }} = '' OR {{ include "audit.attr.phase" . }} != 'intent' OR ({{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes.paired" . }}) AND {{ include "audit.attr.phase" . }} = 'result' AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL @IV@) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes.paired" . }}) AND {{ include "audit.attr.phase" . }} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL @IV@))))
+{{- end }}
+
+{{/* A REPEATED DELIVERY is the same id AND phase AND action AND affected person, and only that counts once (the same id and phase alone is not a
+     repetition: a deletion has many intents). `audit.sql.dedupeKey` is a list of three keys for `LIMIT 1 BY`: that text for a record with an id (0, 0 after it), and for one without the row's own part and offset (so a record
+     without an id is never merged with another, and costs one integer pair, not a text). `audit.sql.n` counts rows once each in an aggregate. */}}
+{{- define "audit.sql.dedupeKey" -}}
+if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), ''), if({{ include "audit.attr.requestId" . }} != '', 0, _part_index), if({{ include "audit.attr.requestId" . }} != '', 0, _part_offset)
+{{- end }}
+{{- define "audit.sql.n" -}}
+(countIf({{ include "audit.attr.requestId" . }} = '') + uniqExactIf(if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), ''), {{ include "audit.attr.requestId" . }} != ''))
 {{- end }}
 
 {{/* authn's scope is NOT in the list above: it holds more than the people's sign-ins. Only these of its krateo.action values are in the
-     population: the sign-ins of people (`authn.login.oidc`, `.basic`, `.ldap`, `.oauth`) and the step-up (`authn.stepup.oidc`). Left out on
-     purpose, because they would bury the people: `authn.login.serviceaccount` (services sign in often and would read as "Sign-in"),
-     `authn.delegate` and `authn.delegate.credential`, `authn.username.check`, `token.exchange` and `grant.exchange`. One definition, used
-     by the population and by `kept`. */}}
+     population: the sign-ins of people (`authn.login.oidc`, `.basic`, `.ldap`, `.oauth`), the step-up (`authn.stepup.oidc`) and the use of a
+     privileged access (`grant.exchange`). authn writes exactly one `grant.exchange` record per exchange: the person, their groups, the grant's
+     name and UID, the approver on success, the outcome and, on a refusal, a reason from a closed list; no secret. It is rare, so it does not
+     bury the people. A refusal of an unverified token may carry no user.name: its row then shows "—" and the reason, and it is not counted as
+     a record the page cannot fully read. Left out on purpose, because they would bury the people or say nothing a person did:
+     `authn.login.serviceaccount` (services sign in often and would read as "Sign-in"), `token.exchange` (every token swap),
+     `authn.delegate` and `authn.delegate.credential`, and `authn.username.check`. One definition, used by the population and by `kept`. */}}
 {{- define "audit.authn.actions" -}}
-'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'
+'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange'
 {{- end }}
 
 {{/* The rows of the audit population as a SQL condition: a scope of audit.scopes, or authn's records of audit.authn.actions. */}}
@@ -149,9 +230,12 @@ github.com/krateo-platformops/authn/audit
 (ScopeName IN ({{ include "audit.scopes" . }}) OR (ScopeName = '{{ include "audit.scope.authn" . }}' AND LogAttributes['krateo.action'] IN ({{ include "audit.authn.actions" . }})))
 {{- end }}
 
-{{/* The audit population: the scopes in audit.scopes. Ends where the window is spliced in. */}}
+{{/* The audit population: the rows of audit.scopes.where. Ends where the window is spliced in. Called with (dict "c" . "iv" X): X is the jq variable `$iv` of a reader
+     that has its window in one (the pairing lookups then read the same window as the rows), or the literal, already encoded interval of a reader with a fixed one. */}}
 {{- define "audit.sql.population" -}}
-{{- include "audit.enc" (printf "%s AND Timestamp > now() - INTERVAL " (include "audit.scopes.where" .)) -}}
+{{- $sp := ternary "\" + $iv + \"" .iv (eq .iv "$iv") -}}
+{{- $txt := printf "%s AND %s AND Timestamp > now() - INTERVAL " (include "audit.scopes.where" .c) (include "audit.sql.counted" .c) -}}
+{{- range $i, $part := splitList "@IV@" $txt -}}{{- if $i -}}{{- $sp -}}{{- end -}}{{- include "audit.enc" $part -}}{{- end -}}
 {{- end }}
 
 {{/* A preview (dry run): the key the shared audit library writes from v0.4.0, or the krateo.action
@@ -177,9 +261,11 @@ github.com/krateo-platformops/authn/audit
      A missing NAMESPACE is expected on an identity-lifecycle record in the same way: `deactivate.user`
      and `session.logout` are writes to the identity provider, cluster-scoped, so they carry none. The same
      holds for an access-review `revoke.binding` of a ClusterRoleBinding (no namespace by design). Its
-     user.name is the controller's ServiceAccount, always written, so a blank one is still a gap. */}}
+     user.name is the controller's ServiceAccount, always written, so a blank one is still a gap.
+     authn's refusal of a grant.exchange whose token did not verify (`subject_token_invalid`, `subject_token_expired`) happens before authn knows who
+     asked or what for: it has no person and no object by design, shows "—" and the reason, and is not a gap. */}}
 {{- define "audit.sql.unread" -}}
-((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.namespaceOptional.sql" . }})) OR ({{ include "audit.attr.resource" . }} = '' AND {{ include "audit.attr.kind" . }} = '' AND LogAttributes['server.address'] = '') OR LogAttributes['outcome'] NOT IN ('success', 'failure', 'denied'))
+(NOT (ScopeName = '{{ include "audit.scope.authn" . }}' AND LogAttributes['krateo.action'] = 'grant.exchange' AND LogAttributes['krateo.audit.denial_reason'] IN ('subject_token_invalid', 'subject_token_expired')) AND ((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.namespaceOptional.sql" . }})) OR ({{ include "audit.attr.resource" . }} = '' AND {{ include "audit.attr.kind" . }} = '' AND LogAttributes['server.address'] = '') OR {{ include "audit.attr.outcome" . }} NOT IN ('success', 'failure', 'denied', 'unknown', 'started')))
 {{- end }}
 
 {{/* The predicates request input adds, after the window, as jq bound to variables: the access
@@ -187,7 +273,47 @@ github.com/krateo-platformops/authn/audit
      are literals, so snowplow sends them as written; the only spliced values are the checked
      namespace, user (@uri-encoded) and outcome, and the namespace list, which is @uri-encoded here. */}}
 {{- define "audit.sql.filters" -}}
-([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" " AND LogAttributes['outcome'] = '" }}" + .oc + "%27" end) as $ocC | (if .kd == "" then "" else "{{ include "audit.enc" (printf " AND (lower(%s) = lower('" (include "audit.attr.kind" .)) }}" + (.kd | @uri) + "{{ include "audit.enc" (printf "') OR lower(%s) = lower('" (include "audit.attr.resource" .)) }}" + (.kd | @uri) + "{{ include "audit.enc" "'))" }}" end) as $kdC | (if .nm == "" then "" else "{{ include "audit.enc" (printf " AND %s = '" (include "audit.attr.name" .)) }}" + (.nm | @uri) + "%27" end) as $nmC
+([39] | implode) as $q | (if .all then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] IN (" }}" + (.acc | map($q + . + $q) | join(", ") | @uri) + "%29" end) as $acc | (if .ns == "" then "" else "{{ include "audit.enc" " AND LogAttributes['k8s.namespace.name'] = '" }}" + .ns + "%27" end) as $nsC | (if .usr == "" then "" elif .usr == "(none)" then "{{ include "audit.enc" " AND LogAttributes['user.name'] = ''" }}" else "{{ include "audit.enc" " AND LogAttributes['user.name'] = '" }}" + (.usr | @uri) + "%27" end) as $usrC | (if .oc == "" then "" else "{{ include "audit.enc" (printf " AND %s = '" (include "audit.attr.outcome" .)) }}" + .oc + "%27" end) as $ocC | (if .kd == "" then "" else "{{ include "audit.enc" (printf " AND (lower(%s) = lower('" (include "audit.attr.kind" .)) }}" + (.kd | @uri) + "{{ include "audit.enc" (printf "') OR lower(%s) = lower('" (include "audit.attr.resource" .)) }}" + (.kd | @uri) + "{{ include "audit.enc" "'))" }}" end) as $kdC | (if .nm == "" then "" else "{{ include "audit.enc" (printf " AND %s = '" (include "audit.attr.name" .)) }}" + (.nm | @uri) + "%27" end) as $nmC
+{{- end }}
+
+{{/* HOW A USER READS ON THIS PAGE, one definition for every place that shows one: the user chips, Top users, the table's User cell, a Summary card and the record drawer's User fact. The privileged-access proxy records its callers as `krateo:pam:user:<name>`, a different identity from a plain `<name>`, so the two must not read the same: the proxy's reads "<name> (privileged access)" (the catalog message app.audit.user.privileged-access, params {name}) and a plain user reads as it is, with no key. Only the DISPLAY changes: every filter route is built from the full value. Each define reads the full value (a string). */}}
+{{- define "audit.user" -}}
+def auditUserPam: type == "string" and startswith("krateo:pam:user:"); def auditUserName: sub("^krateo:pam:user:"; ""); def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end; def auditUserKey: if auditUserPam then "app.audit.user.privileged-access" else "" end; def auditUserParams: if auditUserPam then {name: auditUserName} else {} end;
+{{- end }}
+
+{{/* THE VIEW RECORD ACTION, one definition for the audit table (a click on a row) and the Summary cards (a row action): the same drawer, given the same extras. The VALUES name a field of the row: a table cell's valueKey, a card's item field, both built from `auditRecordFields` (audit.format), so the two cannot drift. */}}
+{{- define "audit.record.action" -}}
+- id: view-record
+  type: openDrawer
+  resourceRefId: audit-record
+  title: Audit record
+  titleKey: app.audit.drawer.title
+  size: default
+  extras:
+    recTime: timeUtc
+    recUser: userFull
+    recAction: action
+    recRawAction: rawAction
+    recResource: resource
+    recResourceBase: resourceBase
+    recResourceServer: resourceServer
+    recName: nameBase
+    recMemberGroup: memberGroup
+    recNamespace: namespace
+    recOutcome: outcomeText
+    recCode: code
+    recGroup: group
+    recDenial: denial
+    recStatus: statusReason
+    recMethod: method
+    recGrant: grantId
+    recApprover: approver
+    recSubresource: subresource
+    recIncomplete: incomplete
+    recRid: rid
+    recPhase: phase
+    recTraceKept: traceKept
+    recTraceId: traceId
 {{- end }}
 
 {{/* Display formats. A record time is epoch milliseconds, shown in UTC to the second. Action comes
@@ -205,7 +331,7 @@ github.com/krateo-platformops/authn/audit
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditAction: if .scope == "{{ include "audit.scope.authn" . }}" and (.action | startswith("authn.login.")) then "Sign-in" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "authn.stepup.oidc" then "Step-up" elif (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}" or .scope == "{{ include "audit.scope.authn" . }}") and .action != "" then .action elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditRes: ((.scope == "{{ include "audit.scope.identity" . }}" and .kind != "" and .server == "") as $obj | (if $obj then .kind elif .resource != "" then .resource else .kind end) as $r | (if $obj or $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | { base: $rg, server: $s, text: (if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end) }); def auditActionKey: ({"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete"}[auditAction]) // ""; def auditResource: auditRes.text; def auditResKey: auditRes as $x | if $x.server == "" then "" elif $x.base == "" then "app.audit.table.on-server" else "app.audit.table.resource-on-server" end; def auditResParams: auditRes as $x | {server: $x.server} + (if $x.base == "" then {} else {resource: $x.base} end); def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeKey: ({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied"}[.outcome]) // ""; def auditOutcomeParams: {suffix: (if .code == "" then "" else " · " + .code end)}; def auditOutcomeTag: (if .outcome == "" then "—" else .outcome end) as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end;
+def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditActionWords: {"group.create": "Group created", "group.describe": "Group described", "group.delete": "Group deleted", "membership.join": "Added to group", "membership.leave": "Removed from group", "login": "Sign-in", "session.logout": "Sign-out", "deactivate.user": "User deactivated", "revoke.binding": "Access revoked", "grant.exchange": "Privileged access used", "pam.request": "Privileged request", "pam.stream": "Privileged stream", "pam.replay": "Privileged replay"}; def auditSelf: (.action == "membership.join" or .action == "membership.leave") and (.affected // "") != "" and .affected == .user; def auditAction: if .scope == "{{ include "audit.scope.authn" . }}" and (.action | startswith("authn.login.")) then "Sign-in" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "authn.stepup.oidc" then "Step-up" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "grant.exchange" then auditActionWords[.action] elif (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.identityAction" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}" or .scope == "{{ include "audit.scope.pam" . }}") and .action != "" then (if auditSelf then ({"membership.join": "Added themselves to group", "membership.leave": "Removed themselves from group"}[.action]) else (auditActionWords[.action] // .action) end) elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditRes: ((.scope == "{{ include "audit.scope.identity" . }}" and .kind != "" and .server == "") as $obj | (if $obj then .kind elif .resource != "" then .resource else .kind end) as $r | (if $obj or $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | { base: $rg, server: $s, text: (if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end) }); def auditActionKeys: {"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete", "Group created": "app.audit.action.group-create", "Group described": "app.audit.action.group-describe", "Group deleted": "app.audit.action.group-delete", "Added to group": "app.audit.action.membership-join", "Removed from group": "app.audit.action.membership-leave", "Added themselves to group": "app.audit.action.membership-join-self", "Removed themselves from group": "app.audit.action.membership-leave-self", "Sign-in": "app.audit.action.login", "Sign-out": "app.audit.action.session-logout", "User deactivated": "app.audit.action.deactivate-user", "Access revoked": "app.audit.action.revoke-binding", "Privileged access used": "app.audit.action.grant-exchange", "Privileged request": "app.audit.action.pam-request", "Privileged stream": "app.audit.action.pam-stream", "Privileged replay": "app.audit.action.pam-replay"}; def auditActionKey: (auditActionKeys[auditAction]) // ""; def auditResource: auditRes.text; def auditResKey: auditRes as $x | if $x.server == "" then "" elif $x.base == "" then "app.audit.table.on-server" else "app.audit.table.resource-on-server" end; def auditResParams: auditRes as $x | {server: $x.server} + (if $x.base == "" then {} else {resource: $x.base} end); def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeKey: ({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied", "unknown": "app.audit.table.outcome-unknown", "started": "app.audit.table.outcome-started"}[.outcome]) // ""; def auditOutcomeParams: {suffix: (if .code == "" then "" else " · " + .code end)}; def auditOutcomeWord: if .outcome == "" then "—" elif .outcome == "unknown" then "Not known" elif .outcome == "started" then "Started, no result recorded" else .outcome end; def auditOutcomeTag: auditOutcomeWord as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" elif .outcome == "unknown" then "violet" elif .outcome == "started" then "blue" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end; def auditRecordFields: {timeUtc: (.tsMs | auditUtc), userFull: (.user | dash), action: auditAction, rawAction: .action, resource: auditResource, resourceBase: auditRes.base, resourceServer: auditRes.server, nameBase: (auditTarget | dash), memberGroup: (.mgroup // ""), namespace: (.namespace | dash), outcomeText: .outcome, rid: .rid, phase: .phase, code: .code, denial: .denial, statusReason: .statusReason, group: .group, method: .method, grantId: .grantId, approver: .approver, subresource: .subresource, incomplete: .incomplete, traceKept: (if .kept and (.untraced | not) then "1" else "" end), traceId: (if .kept then .traceId else "" end)};
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction

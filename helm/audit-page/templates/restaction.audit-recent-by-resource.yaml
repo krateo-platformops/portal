@@ -21,8 +21,16 @@
                    invalid    true when `resources` is not accepted; no read was made
                    total      how many records match in the whole window (not limited), for "See all N"
                    rows       [{tsMs, scope, user, action, method, resource, kind, group, name, namespace,
-                              outcome, code, server, matched, verb, target, at}], newest first, at most `limit`;
-                              the Dashboard's row shape, `verb`/`target`/`at` named with the /audit formats
+                              outcome, code, server, matched, verb, target, at, userLabel, userLabelKey,
+                              userLabelParams}], newest first, at most `limit`; the Dashboard's row shape,
+                              `verb`/`target`/`at` named with the /audit formats.
+                              `user` is the record's own user.name, unchanged: the value the /audit filters take
+                              (a route). A consumer SHOWS `userLabel` instead: the text a person reads (a user
+                              the privileged-access proxy recorded, `krateo:pam:user:ana`, reads "ana (privileged
+                              access)", and a plain `ana` reads "ana"), beside `userLabelKey` (the catalog
+                              message, "" for a plain user) and `userLabelParams` (its values). Use `user` for
+                              routes only: showing it would make the two read the same once the prefix is dropped,
+                              or show the prefix itself.
                    resources  the accepted plurals ([] when invalid)
                    limit      the clamped limit
                    auditHref  "/audit?range=7d". THE /audit PAGE HAS NO RESOURCE FILTER (its params are range,
@@ -39,9 +47,9 @@
      success filter and `LIMIT <limit>` in place of 5. */}}
 {{- $window := include "audit.window" . -}}
 {{- $filters := include "audit.sql.filters" . -}}
-{{- $pop := include "audit.sql.population" . -}}
+{{- $pop := include "audit.sql.population" (dict "c" . "iv" "$iv") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
-{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
+{{- $select := print "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, " (include "audit.attr.outcome" .) " AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
 {{- $iterator := printf "%s %s [ (recentIn) as $ri | select($ri.valid) | ({r: \"7d\", ns: \"\", usr: \"\", kd: \"\", nm: \"\", oc: \"success\", res: $ri.res, n: $ri.n} + (%s)) | select(.all or (.acc | length) > 0) ]" (include "audit.valid" .) (include "audit.recent.input" .) (include "audit.access" .) -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -60,7 +68,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | (.res | map($q + . + $q) | join(", ") | @uri) as $resC | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" " AND LogAttributes['k8s.resource.resource'] IN (" }}" + $resC + "{{ include "audit.enc" (printf ") AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT " (include "audit.scopes.verbatim" .)) }}" + (.n | tostring) + "{{ include "audit.enc" " FORMAT JSON" }}" }'
+      path: '${ {{ $window }} | {{ $filters }} | (.res | map($q + . + $q) | join(", ") | @uri) as $resC | "/?query={{ include "audit.enc" $select }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + "{{ include "audit.enc" " AND LogAttributes['k8s.resource.resource'] IN (" }}" + $resC + "{{ include "audit.enc" (printf ") AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io' AND LogAttributes['k8s.resource.resource'] = 'auditrecords') AND LogAttributes['k8s.resource.resource'] NOT IN ('selfsubjectaccessreviews', 'subjectaccessreviews', 'localsubjectaccessreviews', 'selfsubjectrulesreviews', 'tokenreviews', 'selfsubjectreviews') AND ScopeName NOT IN (%s) ORDER BY Timestamp DESC LIMIT 1 BY %s LIMIT " (include "audit.scopes.verbatim" .) (include "audit.sql.dedupeKey" .)) }}" + (.n | tostring) + "{{ include "audit.enc" " FORMAT JSON" }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -69,7 +77,7 @@ spec:
   {{/* A read that returned nothing failed (see the Dashboard's RESTAction): ClickHouse answers every query it ran
        with an object, so a call made and no object back is `failed`. */}}
   filter: >
-    {{ include "audit.valid" . }} {{ include "audit.format" . }} {{ include "audit.recent.input" . }}
+    {{ include "audit.valid" . }} {{ include "audit.user" . }} {{ include "audit.format" . }} {{ include "audit.recent.input" . }}
     recentIn as $ri
     | ({{ include "audit.access" . }}) as $a
     | ($a.all or ($a.acc | length) > 0) as $granted
@@ -79,7 +87,7 @@ spec:
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
             matched: (.matched | num) }
-        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc) } ] as $rows
+        | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc), userLabel: (.user | auditUserText), userLabelKey: (.user | auditUserKey), userLabelParams: (.user | auditUserParams) } ] as $rows
     | { scope: (if ($granted | not) then "none" elif $a.all then "all" else "namespaces" end),
         failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
         invalid: ($ri.valid | not),

@@ -7,31 +7,46 @@
      user the table would not show: a team-a member's chips are counted from team-a's records only,
      and they cannot tell what else exists. An empty namespace list makes no call.
 
-     THE COUNTS IGNORE THE CHIPS. They are counted over the window, the audit population and the
-     caller's access, without the namespace, user and outcome filters, so every chip stays on the
-     bar while another is chosen — the Traces tab's facets do the same. Previews (dry runs) are not
-     counted, as the table does not show them. They DO follow the search (?q=, audit.sql.search in
-     _audit-a4.tpl), which narrows the whole page: a chip counts the records the search finds.
+     THE COUNTS FOLLOW THE OTHER CHIPS. Each chip counts the records of the window, the audit population and the caller's access that also meet the
+     filters set on the OTHER chips (the namespace chips follow the user and outcome chosen, the user chips the namespace and outcome, the outcome chips the
+     namespace and user) and the kind and name filters, never its own, so every value of a dimension stays on the bar while one of them is chosen and no
+     count includes what the filters beside it have taken away. A value with no such record gets no chip (the chosen one keeps its chip, without a count).
+     Previews (dry runs) are not counted, as the table does not show them. They DO follow the search (?q=, audit.sql.search in _audit-a4.tpl), which narrows
+     the whole page: a chip counts the records the search finds.
 
-     THE QUERY, decoded (<window> and <access> as in audit-records; each branch keeps its 12 largest
-     values):
-       SELECT * FROM (SELECT 'ns' AS dim, LogAttributes['k8s.namespace.name'] AS val, count() AS n
-                      FROM krateo_audit WHERE <population> AND Timestamp > now() - INTERVAL <window>
-                        AND NOT <dryRun><access><search> GROUP BY val ORDER BY n DESC, val LIMIT 12)
-       UNION ALL SELECT * FROM (… 'user', LogAttributes['user.name'] …)
-       UNION ALL SELECT * FROM (… 'outcome', LogAttributes['outcome'] …) FORMAT JSON
-     Each branch is wrapped in a subquery so its ORDER BY and LIMIT bind to it alone. */}}
+     THE QUERY, decoded (<window> and <access> as in audit-records): ONE read of the table, grouped three ways at once, and each dimension keeps its
+     12 largest values:
+       WITH LogAttributes['k8s.namespace.name'] AS gns, LogAttributes['user.name'] AS gusr, <outcome> AS goc
+       SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim,
+              multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, <n> AS n
+       FROM krateo_audit WHERE <population> AND Timestamp > now() - INTERVAL <window> AND NOT <dryRun><access><search>
+       GROUP BY GROUPING SETS ((gns), (gusr), (goc)) HAVING n > 0 ORDER BY dim, n DESC, val LIMIT 12 BY dim FORMAT JSON
+     where <n> is multiIf(grouping(gns) = 0, <count narrowed by user, outcome, kind, name>, grouping(gusr) = 0, <count narrowed by namespace, outcome, kind, name>,
+     <count narrowed by namespace, user, kind, name>)
+     It used to be three SELECTs joined by UNION ALL, which read the table three times; the answer is the same rows. */}}
 {{- $window := include "audit.window" . -}}
 {{- $filters := include "audit.sql.filters" . -}}
-{{- $pop := include "audit.sql.population" . -}}
+{{- $pop := include "audit.sql.population" (dict "c" . "iv" "$iv") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
 {{- $parts := list -}}
-{{- range $i, $d := list (list "ns" "k8s.namespace.name") (list "user" "user.name") (list "outcome" "outcome") -}}
-{{- $head := printf "%sSELECT * FROM (SELECT '%s' AS dim, LogAttributes['%s'] AS val, count() AS n FROM krateo_audit WHERE " (ternary "" " UNION ALL " (eq $i 0)) (index $d 0) (index $d 1) -}}
-{{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY val ORDER BY n DESC, val LIMIT 12)")) -}}
+{{- $headA := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, " "LogAttributes['k8s.namespace.name']" "LogAttributes['user.name']" (include "audit.attr.outcome" .) -}}
+{{- $headB := " AS n FROM krateo_audit WHERE " -}}
+{{- $rid := include "audit.attr.requestId" . -}}
+{{- $nPre := printf "(countIf(%s = ''" $rid -}}
+{{- $nMid := printf ") + uniqExactIf(if(%s != '', concat(%s, '|', %s, '|', LogAttributes['krateo.action'], '|', %s), ''), %s != ''" $rid $rid (include "audit.attr.phase" .) (include "audit.attr.affectedKey" .) $rid -}}
+{{- /* The count of each chip is written straight into the path, as literals around the filters' own variables (never a variable of its own: snowplow encodes a variable it cannot see through once more). ONE multiIf of three counts, each narrowed by the filters of the OTHER chips and by the kind and name filters. */ -}}
+{{- $lit := dict -}}
+{{- $_ := set $lit "pre" (include "audit.enc" $nPre) -}}
+{{- $_ = set $lit "mid" (include "audit.enc" $nMid) -}}
+{{- $_ = set $lit "post" (include "audit.enc" "))") -}}
+{{- $nOf := list -}}
+{{- range $cond := list "$usrC + $ocC + $kdC + $nmC" "$nsC + $ocC + $kdC + $nmC" "$nsC + $usrC + $kdC + $nmC" -}}
+{{- $nOf = append $nOf (cat "\"" $lit.pre "\" + " $cond " + \"" $lit.mid "\" + " $cond " + \"" $lit.post "\"" | replace "\" " "\"" | replace " \"" "\"" ) -}}
 {{- end -}}
+{{- $parts = append $parts (join " + " (list (printf "\"%s%s\"" (include "audit.enc" $headA) (include "audit.enc" "multiIf(grouping(gns) = 0, ")) (index $nOf 0) (printf "\"%s\"" (include "audit.enc" ", grouping(gusr) = 0, ")) (index $nOf 1) (printf "\"%s\"" (include "audit.enc" ", ")) (index $nOf 2) (printf "\"%s%s\"" (include "audit.enc" ")") (include "audit.enc" $headB)))) -}}
+{{- $parts = append $parts (printf "\"%s\" + $iv + \"%s\" + $acc + $qC + \"%s\"" $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) HAVING n > 0 ORDER BY dim, n DESC, val LIMIT 12 BY dim")) -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -62,9 +77,9 @@ spec:
 
        `askHref` is the header's "Ask Agentiko →" link (button.audit-ask-agentiko): /audit with
        every current filter, the view and the search kept (audit.href), and a prompt about the
-       window these counts cover. The counts IGNORE the chips, so the prompt does not pretend they
-       are the filtered table's: it gives the window's numbers and then names the filters the
-       person has chosen. The counts follow the search, and the prompt says the view is searched. A refused
+       window these counts cover. Each count follows the chips beside it but not its own, so no number is the
+       filtered table's total on its own: the prompt gives the counts as they are and then names the filters
+       the person has chosen. The counts follow the search, and the prompt says the view is searched. A refused
        filter, no granted namespace and a failed ClickHouse read each say what happened instead of
        describing an empty trail. This filter is a folded scalar, so it carries no jq comments. */}}
   filter: >

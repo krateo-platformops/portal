@@ -1241,9 +1241,16 @@ def _():
 # The SQL, written out independently of _audit.tpl's defines (test-audit-page.py's POP and DRY).
 POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') OR "
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', "
+       "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') OR "
        "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
-       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc')))")
+       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange')))")
+_RID = "LogAttributes['krateo.audit.request_id']"
+_PH = "LogAttributes['krateo.audit.record_phase']"
+_AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
+# Which records count (portal#1058), written out here independently of the chart's define.
+POP = POP + (f" AND (ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY))))")
+_DK = f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), ''), if({_RID} != '', 0, _part_index), if({_RID} != '', 0, _part_offset)"
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
           "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
@@ -1254,7 +1261,8 @@ SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope
 
 
 # Only writes that happened, and not Agentiko's own AuditRecord of a write (live check, 2026-11-14).
-SUCCESS = " AND LogAttributes['outcome'] = 'success'"
+OUTCOME = "if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome']))"      # audit-page's audit.attr.outcome: pam writes only the new key
+SUCCESS = f" AND {OUTCOME} = 'success'"
 NOT_AUDIT = (" AND NOT (LogAttributes['k8s.resource.group'] = 'audit.krateo.io'"
              " AND LogAttributes['k8s.resource.resource'] = 'auditrecords')")
 # Nor an access review, which asks a question and stores nothing (portal UX review, 2026-11-21: most of a
@@ -1273,8 +1281,8 @@ NOT_LOOKUPS = f" AND NOT (LogAttributes['krateo.action'] = 'restaction' AND {RES
 @case('Recent changes: the request snowplow dials')
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
-    # The offboarding and access-review trails are on /audit, not in this strip of the latest changes.
-    tail = NOT_LOOKUPS + " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit') ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON"
+    # The offboarding, access-review, authn and privileged-access trails are on /audit, not in this strip of the latest changes (the population holds them; this list takes them out).
+    tail = NOT_LOOKUPS + " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:

@@ -19,6 +19,8 @@ spec:
     split: false
     itemTemplate:
       primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
       navigateTo: '{href}'
       ellipsis: true
       bar:

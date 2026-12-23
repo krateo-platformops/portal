@@ -4,6 +4,7 @@
      audit trail they have been granted (restaction.audit-records.yaml), and a cluster-wide reader
      sees all of them. Top to bottom:
        - the header, with Ask Agentiko (no subtitle: the breadcrumb above it says where this is);
+       - for a caller with no namespace at all, only the header, the scope and the sentence that says how to get access;
        - the scope pill, with Request access unless the caller reads every namespace (AUD-1);
        - the toolbar: the time range, namespace and user chips on the left, the search on the right,
          which narrows the whole page;
@@ -12,8 +13,8 @@
          or with ?view=table the full table; the note, whose records these are and the trail's
          completeness under them), the charts on the right third (activity by outcome, outcomes,
          top users, top namespaces).
-     Every count on it follows the range, the chips and the search, except the chips' own counts,
-     which ignore the chips so each stays on the bar (restaction.audit-facets.yaml).
+     Every count on it follows the range, the chips and the search; a chip's own count follows the OTHER chips and not its own, so each value
+     stays on the bar while one is chosen (restaction.audit-facets.yaml).
      In the sidebar's Observability group, after the entries already there (an integer order: the
      Menu CRD types `order` as an integer, so it cannot sit between Observability's 11 and 12).
 
@@ -38,12 +39,17 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  {{/* Read only to tell a caller with no namespace at all (scope none) from the rest: that caller sees the header, the scope and the sentence, not figures, filters and a search over nothing. */}}
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - pageheaders
     - flexes
     - rows
     - listies
+    - paragraphs
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     gap: middle
@@ -55,8 +61,17 @@ spec:
     - resourceRefId: audit-stats
     - resourceRefId: audit-main
     - resourceRefId: audit-side
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .scope == "none" then [ { resourceRefId: "audit-page-header" }, { resourceRefId: "audit-scope-bar" }, { resourceRefId: "audit-no-access" } ] else [ { resourceRefId: "audit-page-header" }, { resourceRefId: "audit-scope-bar" }, { resourceRefId: "audit-toolbar" }, { resourceRefId: "audit-active-search" }, { resourceRefId: "audit-stats" }, { resourceRefId: "audit-main" }, { resourceRefId: "audit-side" } ] end }'
   resourcesRefs:
     items:
+    - id: audit-no-access
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-no-access
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: audit-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-page-header
