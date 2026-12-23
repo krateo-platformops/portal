@@ -255,10 +255,11 @@ spec:
 {{/* On exit 0 it also records an apply check and moves the incident Open to Verifying, as */}}
 {{/* "I applied it" does. The button waits for that Event, shows its message, and reopens this page. */}}
 {{/* */}}
-{{/* The name is `<incident>-apply-<unix seconds>`, fixed when the widget resolves: snowplow's /call */}}
-{{/* needs a name on a namespaced POST and writes it into the body's metadata.name, so generateName */}}
-{{/* would be overridden. A second click before the page refreshes gets AlreadyExists and creates */}}
-{{/* nothing. */}}
+{{/* The name is `<incident>-apply-<unix seconds>`, the seconds set by the browser AT THE CLICK (`{unix}` in the override */}}
+{{/* value, frontend buildPayload). The ref below carries only the stem: a `now` here would be the moment snowplow */}}
+{{/* resolved the widget, stored until an object behind it changes, so two clicks would send the same name and the */}}
+{{/* second would get AlreadyExists. snowplow's /call needs a name on a namespaced POST and writes it into the */}}
+{{/* body's metadata.name, so generateName would be overridden; the request's target follows the body's name. */}}
 {{/* */}}
 {{/* Needs `create` on incidentapplies in the incident's namespace (incident-controller's */}}
 {{/* krateo-incident-responder); without it snowplow withholds the ref and nothing is sent. */}}
@@ -302,6 +303,7 @@ spec:
         ${ (.incidentGvr // {}) as $g
         | { rest: [ { id: "run-apply", type: "rest", resourceRefId: "run-apply-incident",
                       headers: ["Content-Type: application/json"],
+                      payloadToOverride: [ { name: "metadata.name", value: (($g.name // "") + "-apply-{unix}") } ],
                       payload: { apiVersion: "observability.krateo.io/v1alpha1", kind: "IncidentApply",
                                  spec: { incidentRef: { name: ($g.name // "") } } },
                       onEventNavigateTo: { eventReason: "ApplyFinished", timeout: 180,
@@ -317,7 +319,7 @@ spec:
         id: run-apply-incident
         apiVersion: observability.krateo.io/v1alpha1
         resource: incidentapplies
-        name: ${ .incidentGvr.name + "-apply-" + (now | floor | tostring) }
+        name: ${ .incidentGvr.name + "-apply" }
         namespace: ${ .incidentGvr.namespace }
         verb: POST
 ---

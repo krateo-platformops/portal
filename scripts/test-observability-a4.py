@@ -1100,12 +1100,15 @@ def check_row_menu_access(c):
     rest = {a['id']: a for a in tbl['actions']['rest']}
     zero, restart = rest['scale-component-zero'], rest['restart-component']
     expect(f, 'scale to zero asks for the name and patches replicas to 0', (zero['confirmation']['typeToConfirm']['value'], zero['payload']), ('${name}', {'spec': {'replicas': 0}}))
-    expect(f, 'restart states its impact and patches a restart annotation',
-           (bool(restart['confirmation']['message']), list(restart['payload']['spec']['template']['metadata']['annotations'])), (True, ['kubectl.kubernetes.io/restartedAt']))
+    restarted = 'spec.template.metadata.annotations["kubectl.kubernetes.io/restartedAt"]'
+    expect(f, 'restart states its impact and writes the restart annotation AT THE CLICK ({now}), not a time stored with the widget',
+           (bool(restart['confirmation']['message']), [o for o in restart['payloadToOverride'] if o['name'] == restarted], 'payload' in restart and restart['payload'] != {}),
+           (True, [{'name': restarted, 'value': '{now}'}], False))
     for a in rest.values():
+        want = ['metadata.name', 'metadata.namespace'] + ([restarted] if a['id'] == 'restart-component' else [])
         expect(f, f'{a["id"]}: the target is a sentinel the row\'s name replaces',
                ([o['name'] for o in a['payloadToOverride']], [r['name'] for r in c.get('Table', 'obs-components')['spec']['resourcesRefs']['items'] if r['id'] == a['resourceRefId']]),
-               (['metadata.name', 'metadata.namespace'], ['select-a-deployment']))
+               (want, ['select-a-deployment']))
     expect(f, 'Scale… opens the existing scale form with the row\'s name', (tbl['actions']['openModal'][0]['resourceRefId'], tbl['actions']['openModal'][0]['extras']), ('scale-form', {'name': 'name'}))
     # the detail page
     one = {'name': 'snowplow', 'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}
@@ -1116,6 +1119,9 @@ def check_row_menu_access(c):
                ['component-detail-scale' if allowed else 'component-detail-scale-denied', 'component-detail-restart'])
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
         expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
+        act = b['actions']['rest'][0]
+        expect(f, f'detail: Restart writes its time AT THE CLICK ({{now}}), not a time stored with the widget ({allowed})',
+               (act.get('payloadToOverride'), 'payload' in act), ([{'name': 'spec.template.metadata.annotations["kubectl.kubernetes.io/restartedAt"]', 'value': '{now}'}], False))
         if not allowed:
             sd = wd(c, 'Button', 'component-detail-scale-denied', d, {'name': 'snowplow'})
             expect(f, 'detail: Scale without access is drawn disabled, with Restart\'s reason and the Scale word', (sd.get('disabled'), sd.get('disabledReason'), sd.get('labelKey')), (True, b.get('disabledReason'), 'app.observability.component.scale'))
