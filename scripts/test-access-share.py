@@ -15,6 +15,9 @@ WHAT IT GUARDS (helm/settings-page: form.access-share, restaction.access-share, 
   6. The second scope (a whole kind in one namespace): one Role, verbs get, list, watch (+ patch, delete by level), no resourceNames, no ownerReference, no
      create, no update, no `*`; each op joins the set by `when` on the scope answer; the fields of the other scope are not shown; the kind's levels follow list/patch/delete
      held on the kind; its list row says who, what and where, offers Remove but no Finish.
+  7. A refused write says its own words: the form's ops (not the action) carry the 403 and 409 cases, because a write set is run op by op and the
+     op that fails speaks (frontend runRestSet). On the action they were never read: a 409 showed the apiserver's English sentence.
+  8. The list of shared compositions stacks who it is shared with at phone width (stackBelow), so the person is not off-screen to the right.
 CONTROLS (a check that cannot fail proves nothing): a planted rule that names `update`, `list` or `*` is reported; a planted level list that
 offers `delete` to a caller who holds none is reported; a stage that dropped `name` is reported.
 Usage: test-access-share.py [CHART_DIR] [--crds DIR]. Exit code = failed checks.
@@ -212,10 +215,24 @@ def check_access_stages_share_one_iterator():
 
 
 def check_a_refused_level_has_its_own_sentence():
+    """A write SET is run op by op and the op that fails says its own words (frontend runRestSet opFailureWords); the action's own cases are never read for a set."""
     f = []
-    cases = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]['errorMessageCases']
-    c403 = [c for c in cases if str(c['status']) == '403']
-    expect(f, 'a 403 case', [c.get('key') for c in c403], ['app.settings.access-share.refused'])
+    action = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]
+    expect(f, 'the action carries no errorMessageCases of its own (they are never read for a set; the ops carry them)', 'errorMessageCases' in action, False)
+    all_ops = ops_of('chosen') + ops_of('kind')
+    expect(f, 'four ops: a Role and a RoleBinding for each scope', len(all_ops), 4)
+    for op in all_ops:
+        who = op['resourceRefId'] + (' (kind)' if 'scope == "kind"' in op.get('when', '') else ' (chosen)')
+        cases = op.get('errorMessageCases') or []
+        expect(f, who + ': a 403 case', [c.get('key') for c in cases if str(c['status']) == '403'], ['app.settings.access-share.refused'])
+        c409 = [c for c in cases if str(c['status']) == '409']
+        expect(f, who + ': a 409 case', [c.get('key') for c in c409], ['app.settings.access-share.conflict'])
+        expect(f, who + ': the 409 case names the subject', [sorted((c.get('params') or {}).keys()) for c in c409], [['subject']])
+        expect(f, who + ': its own errorMessage and key', (bool(op.get('errorMessage')), op.get('errorMessageKey')), (True, 'app.settings.access-share.error'))
+    # CONTROL: an op without its cases is reported
+    bare = {k: v for k, v in all_ops[0].items() if k != 'errorMessageCases'}
+    if [c for c in (bare.get('errorMessageCases') or []) if str(c['status']) == '409']:
+        f.append('control: an op without errorMessageCases was read as having a 409 case')
     return f
 
 
@@ -366,6 +383,18 @@ def check_floor_covers_when():
     return f
 
 
+def check_shared_list_keeps_who_at_phone_width():
+    """At phone width the Table stacks every column that has stackBelow; a column without one stays a column and the table scrolls sideways, out of sight."""
+    f = []
+    cols = {c['valueKey']: c for c in CHART.get('Table', 'access-shared')['spec']['widgetData']['columns']}
+    expect(f, 'the composition column is the only one that never stacks', sorted(k for k, c in cols.items() if not c.get('stackBelow')), ['composition'])
+    expect(f, 'who it is shared with stacks at phone width', cols['subject'].get('stackBelow'), 640)
+    # CONTROL: the check can fail
+    if dict(cols['subject'], stackBelow=None).get('stackBelow') == 640:
+        f.append('control: a column without stackBelow was read as stacked')
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -379,7 +408,8 @@ def check_preview_reason_wraps():
 CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
-          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps]
+          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
+          check_shared_list_keeps_who_at_phone_width]
 
 
 def main():

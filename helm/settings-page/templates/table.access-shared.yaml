@@ -32,6 +32,8 @@ spec:
       titleKey: app.settings.grants-columns.namespace
     - valueKey: subject
       sizeToContent: true
+      {{/* Who it is shared with is the point of the row: at phone width it joins the stacked lines, never sits in a column to the right that scrolls out of sight. */}}
+      stackBelow: 640
       title: Shared with
       titleKey: app.settings.shared-columns.subject
     - valueKey: rights

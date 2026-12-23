@@ -61,21 +61,13 @@ spec:
           successMessageKey: app.settings.access-share.success
           errorMessage: "Sharing did not finish. Part of it may be written: open the list below, it shows what is left to finish."
           errorMessageKey: app.settings.access-share.error
-          errorMessageCases:
-            - status: '403'
-              key: app.settings.access-share.refused
-              fallback: "You can't give more than you hold. For one of these compositions you don't hold the level you chose. Choose a lower one, or pick other compositions."
-            - status: '409'
-              key: app.settings.access-share.conflict
-              params:
-                subject: '${ if .json.subjectKind == "Group" then (((.json.group // "") | split("~")) as $g | if ($g | length) >= 3 then ($g[2:] | join("~")) else (.json.subjectName // "") end) else (.json.subjectName // "") end }'
-              fallback: "{subject} already has access to this composition. To change it, use the list below."
           loading:
             display: true
           ops:
             - resourceRefId: create-role
               fanOutPath: compositions
               when: '${ .json.scope != "kind" }'
+              {{- include "settings.shareOpRefusals" . | nindent 14 }}
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -95,6 +87,7 @@ spec:
             - resourceRefId: create-rolebinding
               fanOutPath: compositions
               when: '${ .json.scope != "kind" }'
+              {{- include "settings.shareOpRefusals" . | nindent 14 }}
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding
@@ -115,6 +108,7 @@ spec:
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | [$s.names[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$s.kind,"name":.}] }'
             - resourceRefId: create-role
               when: '${ .json.scope == "kind" }'
+              {{- include "settings.shareOpRefusals" . | nindent 14 }}
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -131,6 +125,7 @@ spec:
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.kind | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-kind-" + $p[2] + "-" + $s.slug) as $n | [{"apiGroups":["composition.krateo.io"],"resources":[$p[2]],"verbs":(["get","list","watch"] + (if .json.kindRights == "delete" then ["patch","delete"] elif .json.kindRights == "change" then ["patch"] else [] end))}] }'
             - resourceRefId: create-rolebinding
               when: '${ .json.scope == "kind" }'
+              {{- include "settings.shareOpRefusals" . | nindent 14 }}
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding
