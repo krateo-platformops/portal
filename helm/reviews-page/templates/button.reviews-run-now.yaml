@@ -5,10 +5,10 @@
 {{/* cronjob.kubernetes.io/instantiate: manual, and the CronJob is its controller owner, as kubectl */}}
 {{/* sets it. Behind the blast-radius confirm, which shows the whole Job. */}}
 {{/* */}}
-{{/* The name is `<cronjob>-manual-<unix seconds>`, fixed when the widget resolves: snowplow's /call */}}
+{{/* The name is `<cronjob>-manual-<unix seconds>`, the seconds set by the browser at the click (`{unix}` in the override value; */}}
+{{/* the ref carries only the stem, because a `now` in a template is stored with the widget): snowplow's /call */}}
 {{/* needs a name on a namespaced POST and writes it into the body's metadata.name, so generateName */}}
-{{/* would be overridden. A second click before the page refreshes gets AlreadyExists and creates */}}
-{{/* nothing. */}}
+{{/* would be overridden. Two clicks in the same second get AlreadyExists on the second: nothing is created twice. */}}
 {{/* */}}
 {{/* Needs `create` on jobs in this namespace; without it snowplow withholds the ref and nothing is */}}
 {{/* sent. The nightly-review chart grants it (Role: get cronjobs, create jobs; bound to admins). */}}
@@ -61,6 +61,7 @@ spec:
         ${ (.reviewCronJob // {}) as $c
         | { rest: [ { id: "run-now", type: "rest", resourceRefId: "create-review-job",
                       headers: ["Content-Type: application/json"],
+                      payloadToOverride: [ { name: "metadata.name", value: (($c.name // "") + "-manual-{unix}") } ],
                       payload: { apiVersion: "batch/v1", kind: "Job",
                                  metadata: { labels: ($c.jobTemplate.metadata.labels // {}),
                                              annotations: (($c.jobTemplate.metadata.annotations // {}) + { "cronjob.kubernetes.io/instantiate": "manual" }),
@@ -77,6 +78,6 @@ spec:
         id: create-review-job
         apiVersion: batch/v1
         resource: jobs
-        name: ${ .name + "-manual-" + (now | floor | tostring) }
+        name: ${ .name + "-manual" }
         namespace: ${ .namespace }
         verb: POST

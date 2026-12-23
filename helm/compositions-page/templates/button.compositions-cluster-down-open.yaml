@@ -1,4 +1,4 @@
-{{/* "View cluster" inside the Down-cluster warning: the picked Down cluster's page. The address is
+{{/* "View cluster" inside the Down-cluster warning: the picked Down cluster's page (with several Down the Alert draws compositions-cluster-down-open-many instead). The address is
      built server-side by compositions-list (clusterNotice.href: /clusters/{namespace}/{name}), so the
      click is a plain literal navigate. The Alert draws this Button only when there is an address. */}}
 kind: Button

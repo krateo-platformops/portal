@@ -133,6 +133,11 @@ spec:
           value: '${ .json.name }'
         - name: metadata.namespace
           value: {{ $.Release.Namespace | quote }}
+        {{/* The rolling restart is a `kubectl rollout restart`: a timestamp patched into the pod template annotations, which only has to DIFFER from
+             the current one. `{now}` is written by the browser AT THE CLICK. A `now` in a widgetDataTemplate is the moment snowplow resolved the widget, and
+             that answer is stored until an object behind it changes: a second restart would write the same value and restart nothing. */}}
+        - name: 'spec.template.metadata.annotations["kubectl.kubernetes.io/restartedAt"]'
+          value: '{now}'
         confirmation:
           title: Restart ${name}?
           titleKey: app.observability.components.restart-confirm-title
@@ -188,10 +193,6 @@ spec:
            {valueKey:"mayPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "allowed" then "true" else "false" end)},
            {valueKey:"deniedPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "denied" then "true" else "false" end)},
            {valueKey:"unknownPatch",kind:"jsonSchemaType",type:"string",stringValue:(if .patch == "unknown" then "true" else "false" end)} ] ] }
-  {{/* The rolling restart is a `kubectl rollout restart`: a timestamp patched into the pod template annotations, which only has to DIFFER from the
-       current one. It is the widget's resolution time (a payload is data); the widget refetches after the action, so a second click carries a fresh one. */}}
-  - forPath: actions.rest[0].payload
-    expression: '${ { spec: { template: { metadata: { annotations: { "kubectl.kubernetes.io/restartedAt": (now | todate) } } } } } }'
   apiRef:
     name: obs-components
     namespace: {{ $.Values.namespace }}

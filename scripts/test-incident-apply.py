@@ -280,7 +280,9 @@ def check_run_apply_posts_an_incidentapply(chart):
            {'eventReason': 'ApplyFinished', 'timeout': 180, 'loadingMessage': 'Running the apply script as you…',
             'url': f'/incidents/{NS}/scr-2'})
     expect(f, 'shows the Event\'s message', act['successMessage'], '${ .event.message }')
-    for k in ('ops', 'fanOutPath', 'onSuccessNavigateTo', 'payloadToOverride'):
+    expect(f, 'the name is written at the click: the seconds are a {unix} token, not a `now` stored with the widget', act.get('payloadToOverride'),
+           [{'name': 'metadata.name', 'value': 'scr-2-apply-{unix}'}])
+    for k in ('ops', 'fanOutPath', 'onSuccessNavigateTo'):
         if k in act:
             f.append(f'{k} cannot ride with onEventNavigateTo: {act[k]!r}')
     r = refs(chart, 'Button', 'incident-rem-run-apply', out)
@@ -288,8 +290,7 @@ def check_run_apply_posts_an_incidentapply(chart):
     expect(f, 'POST to incidentapplies in the incident\'s namespace',
            {k: r[0][k] for k in ('apiVersion', 'resource', 'namespace', 'verb')},
            {'apiVersion': 'observability.krateo.io/v1alpha1', 'resource': 'incidentapplies', 'namespace': NS, 'verb': 'POST'})
-    if not re.fullmatch(r'scr-2-apply-[0-9]+', str(r[0]['name'])):
-        f.append(f'name is not <incident>-apply-<unix seconds>: {r[0]["name"]!r}')
+    expect(f, 'the ref carries the stem only: a time in it would be the same for every click', r[0]['name'], 'scr-2-apply')
     if not w['incident-rem-step-md-1']['markdown'].startswith('**Last run:** '):
         f.append('the apply step of a script-only fix does not open on its last run')
 

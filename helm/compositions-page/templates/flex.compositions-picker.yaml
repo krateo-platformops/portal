@@ -17,15 +17,17 @@ spec:
     vertical: true
     gap: middle
     allowedResources:
+      - buttons
       - inputs
       - listies
       - paragraphs
     items:
       - resourceRefId: compositions-picker-search
       - resourceRefId: compositions-picker-list
+      - resourceRefId: compositions-picker-browse
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "compositions-picker-search" } ] + (if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "compositions-picker-list" } ] else [ { resourceRefId: "compositions-picker-note" } ] end) }'
+      expression: '${ (if (.total // 0) > 0 then [ { resourceRefId: "compositions-picker-intro" } ] else [] end) + [ { resourceRefId: "compositions-picker-search" } ] + (if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "compositions-picker-list" } ] else [ { resourceRefId: "compositions-picker-note" } ] end) + [ { resourceRefId: "compositions-picker-browse" } ] }'
   resourcesRefs:
     items:
       - id: compositions-picker-search
@@ -39,6 +41,18 @@ spec:
         name: compositions-picker-list
         namespace: {{ $.Values.namespace }}
         resource: listies
+        verb: GET
+      - id: compositions-picker-intro
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker-intro
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: compositions-picker-browse
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker-browse
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
         verb: GET
       - id: compositions-picker-note
         apiVersion: widgets.templates.krateo.io/v1beta1

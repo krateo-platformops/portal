@@ -53,6 +53,7 @@ rules:
   - request-access
   - request-access-confirm
   - request-access-resend
+  - request-access-resend-sent
 - apiGroups:
   - widgets.templates.krateo.io
   resources:

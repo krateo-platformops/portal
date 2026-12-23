@@ -318,7 +318,7 @@ spec:
          the rows, its page, /clusters/{namespace}/{name} (the namespace is the blueprint's, where a target resolves);
          otherwise none, since a link to "the cluster" would name no cluster. */}}
     | (if $nDown == 1 then ([ $all[] | select(.clusterDown and .cluster == $selDown[0]) | (.cdNs // "") | select(. != "") ] | first // "") else "" end) as $downNs
-    | (if $downNs != "" then "/clusters/" + $downNs + "/" + $selDown[0] else "" end) as $downHref
+    | (if $downNs != "" then "/clusters/" + $downNs + "/" + $selDown[0] elif $nDown > 1 then "/clusters?health=down" else "" end) as $downHref
     | (if $nDown == 0 then { show: false, title: "", description: "", href: "" }
        elif $nDown == ($cAct | length) then
          { show: true, href: $downHref, titleKey: "app.compositions.filter.cluster-down-title-only", descriptionKey: "app.compositions.filter.cluster-down-description-only", titleParams: { clusters: $downList, count: $nDown }, descriptionParams: { count: $nDown }, title: ("Filtered to " + $downList + ", which " + (if $nDown == 1 then "is" else "are" end) + " Down"),
