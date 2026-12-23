@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=0",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "from_installation_settings: /mine is declared by KeycloakGroup krateo-system/mine: change it there",
+    "details": {
+      "name": "/mine",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakGroup",
+          "field": "krateo-system/mine",
+          "message": "declares /mine"
+        }
+      ]
+    }
+  }
+}

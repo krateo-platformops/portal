@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/identity/v1/groups/{id}/people",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "reserved_group: /krateo:pam:x has a reserved name (a part starts with krateo: or system:): authn refuses the sign-in of everybody in it, so nobody can be added to it; people can only be taken out",
+    "details": {
+      "name": "/krateo:pam:x",
+      "kind": "groups"
+    }
+  }
+}

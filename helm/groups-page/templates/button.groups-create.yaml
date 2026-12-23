@@ -1,0 +1,53 @@
+{{/* "Create a group", the page's one primary action: opens the drawer with the create form (a group at the top level; one INSIDE a group is made from
+     that group's page, where the parent is known).
+
+     Drawn from the service's own answer: enabled only when `canCreate` (the service says this person may change groups AND that a group can be
+     created at the top). Otherwise disabled with the reason, never hidden. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-create
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Create a group
+    labelKey: app.groups.header.create
+    icon: fa-plus
+    type: primary
+    size: middle
+    clickActionId: create
+    disabled: true
+    disabledReason: This can’t be changed from here.
+    disabledReasonKey: app.groups.create.disabled-unavailable
+    actions:
+      openDrawer:
+        - id: create
+          type: openDrawer
+          resourceRefId: create-form
+          title: Create a group
+          titleKey: app.groups.group-create.drawer-title
+          size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.canCreate // false) | not }'
+    - forPath: disabledReasonKey
+      expression: >-
+        ${ if (.failed // false) then "app.groups.create.disabled-unavailable"
+           elif (.fullNames // false) then "app.groups.group-action.disabled-full-names"
+           elif (.readOnly // false) then "app.groups.create.disabled-read-only"
+           else "app.groups.create.disabled-top" end }
+  resourcesRefs:
+    items:
+      - id: create-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: groups-create-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

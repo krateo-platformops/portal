@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=0",
+    "origin": "the portal"
+  },
+  "status": 503,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "retry-after": "5"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 503,
+    "reason": "ServiceUnavailable",
+    "message": "provider_unavailable: the group cannot be read right now; nothing was changed",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

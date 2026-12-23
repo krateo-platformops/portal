@@ -1,0 +1,276 @@
+{{/* /groups/{id} data source: ONE group, from the groups service (GET /identity/v1/groups/{id}, its people
+     and the list, for the groups inside it), shaped server-side.
+
+     group      : id, the real name, description ("" when empty; `hasDescription` false when the service has
+                  none and the page then drops that part), people, bindings, `allows` (what can be done to
+                  this group at all) and `note`, the reason when it can't be changed (`protected`,
+                  `settings`). Buttons come from allows and can, never from `note`.
+     people     : id (the provider's own, used in the remove address), username, displayName, `ruleDecides` (a rule decides at the next sign-in: said before a
+                  removal, because the person comes back), `removable` (false: the installation's settings
+                  put the membership back). The first page only; `peopleMore` says there are more.
+     rules      : one sentence each, which provider and what it matches, and whether it applies at EVERY
+                  sign-in. The service does not say who joined through a rule, only for whom one decides.
+     boundTo    : what uses the group, as the service lists it (role bindings first): kind, name, namespace.
+                  The page reads no role binding itself.
+     inside     : the groups directly inside this one.
+     failed / unavailable : what the page says INSTEAD of the group, as in groups-list; `missing` is the
+                  service's 404 (the group no longer exists), a sentence of its own.
+
+     AS THE CALLER, never stored: every stage forwards the person's token (exportJwt), so snowplow
+     re-fetches live on each /call. GATED ON ITS INPUT (scripts/lint-ra-paths.py): the iterator yields
+     nothing without a well-formed id, and nothing is dialled; the id is opaque and URL-safe, spliced as
+     ONE path segment (snowplow#1123). */}}
+{{- $configured := and .Values.service.endpointName .Values.service.endpointNamespace }}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: groups-detail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+{{- if $configured }}
+    - name: group
+      endpointRef:
+        name: {{ .Values.service.endpointName }}
+        namespace: {{ .Values.service.endpointNamespace }}
+      dependsOn:
+        name: ""
+        iterator: '[ { id: (.id // ""), n: ((((.pageSize // "100") | tostring) | if test("^[0-9]{1,4}$") then tonumber else 100 end) | if . < 100 then 100 elif . > 500 then 500 else . end) } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9-]{1,64}$"))) ]'
+      path: ${ "/identity/v1/groups/" + .id }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      exportJwt: true
+      continueOnError: true
+      errorKey: groupError
+    - name: people
+      endpointRef:
+        name: {{ .Values.service.endpointName }}
+        namespace: {{ .Values.service.endpointNamespace }}
+      dependsOn:
+        name: ""
+        iterator: '[ { id: (.id // ""), n: ((((.pageSize // "100") | tostring) | if test("^[0-9]{1,4}$") then tonumber else 100 end) | if . < 100 then 100 elif . > 500 then 500 else . end) } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9-]{1,64}$"))) ]'
+      path: ${ "/identity/v1/groups/" + .id + "/people?limit=" + (.n | tostring) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      exportJwt: true
+      continueOnError: true
+      errorKey: peopleError
+    - name: all
+      endpointRef:
+        name: {{ .Values.service.endpointName }}
+        namespace: {{ .Values.service.endpointNamespace }}
+      dependsOn:
+        name: ""
+        iterator: '[ { id: (.id // ""), n: ((((.pageSize // "100") | tostring) | if test("^[0-9]{1,4}$") then tonumber else 100 end) | if . < 100 then 100 elif . > 500 then 500 else . end) } | select((.id | type) == "string" and (.id | test("^[A-Za-z0-9-]{1,64}$"))) ]'
+      path: /identity/v1/groups?limit=500
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      exportJwt: true
+      continueOnError: true
+      errorKey: allError
+    {{/* The Roles "Give access" would find already in place, read AS THE CALLER (no endpoint: the person's own right), by the exact names the form
+         gives them (krateo-access-<slug>-<8 of the id>-<preset>), in every namespace: the form reuses such a Role only when its rules are the preset's. Nothing is
+         dialled without a group id. */}}
+    - name: accessRoles
+      dependsOn:
+        name: group
+        iterator: '[ ((.group // {}) | if type == "array" then (.[0] // {}) else . end | objects) as $g | (($g.id // "") | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:8]) as $i | (($g.name // "") | ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] | gsub("-+$"; "")) as $sl | select($i != "") | ("viewer", "operator", "editor") as $pr | { name: ("krateo-access-" + $sl + "-" + $i + "-" + $pr) } ]'
+      path: ${ "/apis/rbac.authorization.k8s.io/v1/roles?fieldSelector=metadata.name%3D" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: accessRolesError
+{{- else }}
+    []
+{{- end }}
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    # When a change reaches what a person may do: the service's own number (`effectiveWithinSeconds`), never a fixed one. Hours when it is
+    # whole hours, else minutes (rounded up); no number, no time named.
+    def effect($sec): (if $sec >= 3600 and ($sec % 3600) == 0 then {u: "hours", n: ($sec / 3600)}
+        elif $sec > 0 then {u: "minutes", n: (($sec / 60) | ceil)} else {u: "", n: 0} end) as $e
+      | if $e.u == "hours" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " hour" else " hours" end) + " at the latest."), key: "app.groups.effect.hours", params: { count: $e.n } }
+        elif $e.u == "minutes" then { text: ("Takes effect the next time this person signs in, and within " + ($e.n | tostring) + (if $e.n == 1 then " minute" else " minutes" end) + " at the latest."), key: "app.groups.effect.minutes", params: { count: $e.n } }
+        else { text: "Takes effect the next time this person signs in.", key: "app.groups.effect.unknown", params: {} } end;
+    # The same, for a change that reaches EVERY person of a group at once (deleting it): they keep the access until then.
+    def effectGroup($sec): effect($sec) | (if .key == "app.groups.effect.hours" then {text: ((.text | sub("this person"; "each person")) + " Until then they keep this access."), key: "app.groups.effect-group.hours", params: .params}
+        elif .key == "app.groups.effect.minutes" then {text: ((.text | sub("this person"; "each person")) + " Until then they keep this access."), key: "app.groups.effect-group.minutes", params: .params}
+        else {text: "Takes effect the next time each person signs in. Until then they keep this access.", key: "app.groups.effect-group.unknown", params: {}} end);
+    def codes: [ . | if type == "array" then .[] else . end | objects | (.code // empty) | tonumber? ];
+    def says($w): [ . | if type == "array" then .[] else . end | objects | (.message // "") | tostring | select(startswith($w + ":")) ] | length > 0;
+    def one(k): (.[k] // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end;
+    # A rule is ONE sentence per shape and per number of conditions, each its own catalog key, so a language that joins differently (Italian "e")
+    # reads well: no sentence is glued from parts here. ALL conditions must be true. Three or more are listed in one parameter.
+    # The name a "Give access" grant takes for THIS group: a DNS-safe slug of the real name (at most 40 characters, no leading or trailing hyphen) and the
+    # first 8 letters and digits of the group's own id, so two groups whose names differ only in punctuation never collide. Empty when there is no id.
+    def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] | gsub("-+$"; "");
+    # What a Role holds, in one comparable shape: each rule's groups, resources, verbs, names and URLs sorted, the rules sorted. A Role with one verb too many, or a
+    # resource name, is not the preset's.
+    def normRules: [ .[]? | { a: ((.apiGroups // []) | sort), r: ((.resources // []) | sort), v: ((.verbs // []) | sort), n: ((.resourceNames // []) | sort), u: ((.nonResourceURLs // []) | sort) } ] | sort;
+    def presetRules($pr): ({ json: { preset: $pr } } | ({{ include "access.presetRules" . }}));
+    def accessName($g): (($g.id // "") | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:8]) as $i
+      | if $i == "" then "" else ("krateo-access-" + (($g.name // "") | slug) + "-" + $i) end;
+    def bindingHref:
+      if .kind == "RoleBinding" and (.namespace // "") != "" then "/resources/" + .namespace + "/rbac.authorization.k8s.io/v1/rolebindings/" + .name
+      elif .kind == "ClusterRoleBinding" then "/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/" + .name
+      else "" end;
+    # An object that declares a group or a membership (declaredBy, a refusal's causes): linked through the resources page when its kind is listed in the chart's
+    # `declaredKinds` (kind, apiVersion, plural: the page names no sign-in product, the installation says which kinds its objects are); any other kind is named, not linked.
+    def objectHref:
+      (.kind // "") as $k
+      | ([ {{ (.Values.declaredKinds | default list) | toJson }}[] | select(.kind == $k) ][0]) as $d
+      | if ($d == null) or (.name // "") == "" or (.namespace // "") == "" then ""
+        else "/resources/" + .namespace + "/" + $d.apiVersion + "/" + $d.plural + "/" + .name end;
+    def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
+    def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
+    def ruleLine:
+      ((.provider.displayName // .provider.name // "") | tostring) as $p
+      | ((.conditions // []) | map(select(type == "object"))) as $c
+      | (if (.match // "exact") == "pattern" then "pattern" else "exact" end) as $m
+      | if (.match // "") == "other" then
+          # A kind the service can't read: said as it is, never guessed at (no conditions, no provider wording).
+          { text: "A rule of another kind, set in the sign-in system", key: "app.groups.group-rules.other", params: {} }
+        elif .match == "everyone" or ($c | length) == 0 then
+          { text: ("Everyone who signs in through " + $p), key: "app.groups.group-rules.everyone", params: { provider: $p } }
+        elif ($c | length) == 1 and $m == "exact" then
+          { text: ("Everyone who signs in through " + $p + " with " + cond($c[0])), key: "app.groups.group-rules.exact-one", params: { provider: $p, condition: cond($c[0]) } }
+        elif ($c | length) == 2 and $m == "exact" then
+          { text: ("Everyone who signs in through " + $p + " with " + cond($c[0]) + " and " + cond($c[1])), key: "app.groups.group-rules.exact-two", params: { provider: $p, first: cond($c[0]), second: cond($c[1]) } }
+        elif ($c | length) == 1 then
+          { text: ("Everyone who signs in through " + $p + " with " + ($c[0].attribute // "") + " matching " + ($c[0].value // "")), key: "app.groups.group-rules.pattern-one", params: { provider: $p, attribute: ($c[0].attribute // ""), value: ($c[0].value // "") } }
+        elif ($c | length) == 2 then
+          { text: ("Everyone who signs in through " + $p + " with " + ($c[0].attribute // "") + " matching " + ($c[0].value // "") + " and " + ($c[1].attribute // "") + " matching " + ($c[1].value // "")),
+            key: "app.groups.group-rules.pattern-two", params: { provider: $p, firstAttribute: ($c[0].attribute // ""), firstValue: ($c[0].value // ""), secondAttribute: ($c[1].attribute // ""), secondValue: ($c[1].value // "") } }
+        else
+          { text: ("Everyone who signs in through " + $p + " and meets all " + ($c | length | tostring) + " conditions: " + ($c | map(condp(.)) | join("; "))),
+            key: (if $m == "pattern" then "app.groups.group-rules.many-pattern" else "app.groups.group-rules.many-exact" end), params: { provider: $p, count: ($c | length), conditions: ($c | map(condp(.)) | join("; ")) } }
+        end;
+    ((.group // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $g
+    | ((.people // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $p
+    | ((.all // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $all
+    | (.groupError // null) as $e
+    | ($e | codes) as $c
+    | ({{ if $configured }}false{{ else }}true{{ end }}) as $unset
+    | ($unset or ($e | says("not_configured")) or (($c | index(501)) != null)) as $notConfigured
+    | (($c | index(404)) != null or ($e | says("not_found"))) as $missing
+    | (($e | errCause) != "" and ($notConfigured | not) and ($missing | not)) as $failedRead
+    | ($failedRead and (($c | index(401)) != null)) as $signedOut
+    | ($failedRead and ($signedOut | not) and (($c | index(403)) != null)) as $denied
+    | ((($g.id // "") == "") and ($notConfigured | not) and ($missing | not) and ($failedRead | not)) as $noId
+    | ($notConfigured or $missing or $failedRead or $noId) as $failed
+    | (if $notConfigured then {kind: "not-configured", status: "info"}
+       elif $missing then {kind: "missing", status: "info"}
+       elif $signedOut then {kind: "signed-out", status: "warning"}
+       elif $denied then {kind: "denied", status: "warning"}
+       elif $failedRead then {kind: "failed", status: "warning"}
+       elif $noId then {kind: "missing", status: "info"}
+       else {kind: "", status: ""} end) as $unavailable
+    | ($g.allows // []) as $allows
+    | ((([ ($g.rules // [])[]? | select(type == "object" and (.match // "") == "other") ] | length) > 0)) as $other
+    | {
+        failed: $failed,
+        unavailable: $unavailable,
+        unavailableCause: (if $failedRead then ($e | errCause) else "" end),
+        # the page title when the group has no name to show (it could not be read): a key, so it is said in the reader's language; empty when there is a name
+        titleKey: (if ($g.name // "") != "" then "" else "app.groups.group-header.title-fallback" end),
+        readOnly: (($g.can.change // false) | not),
+        fullNames: (($g.can.reason // "") == "full_names_needed"),
+        group: {
+          id: ($g.id // ""),
+          name: ($g.name // ""),
+          hasDescription: ($g | has("description")),
+          description: ($g.description // ""),
+          people: (if ($g | has("people")) then ($g.people | tostring) else "" end),
+          peopleMore: (($g.peopleMore // $p.peopleMore // false)),
+          bindings: ($g.bindings // 0),
+          note: (if ($g.protected // false) then "protected" elif ($g.fromInstallation // false) then "settings" else "" end),
+          # contract 1.10: nobody can change anything until the sign-in sends full group names (can.reason), and a reserved name (krateo:..., system:...)
+          # allows taking people out ("removePeople") but not adding them ("people" is absent).
+          fullNames: (($g.can.reason // "") == "full_names_needed"),
+          removeOnly: ((($allows | index("removePeople")) != null) and (($allows | index("people")) == null)),
+          declaredBy: [ ($g.declaredBy // [])[]? | select(type == "object") | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: objectHref } ],
+          allows: $allows,
+          accessName: accessName($g),
+          # what is already in place under the names Give access uses: `different` are the Roles whose rules are not the preset's (by namespace and preset); `unreadable`
+          # is true when any of the reads failed, so nothing can be compared. A role that was not found is not listed.
+          access: ( ([ (.accessRoles // []) | if type == "array" then .[] else . end | objects | .items[]? | select(type == "object") ]) as $roles
+                    | { unreadable: ((.accessRolesError // null) != null),
+                        different: [ $roles[] | ((.metadata.name // "") | split("-") | .[-1]) as $pr | select(($pr == "viewer" or $pr == "operator" or $pr == "editor") and ((.rules | normRules) != (presetRules($pr) | normRules)))
+                                     | { name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), preset: $pr, key: ((.metadata.namespace // "") + "/" + $pr) } ] } ),
+          canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
+          canRemove: (($g.can.change // false) and ((($allows | index("people")) != null) or (($allows | index("removePeople")) != null))),
+          canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
+          tooLarge: ((($g.peopleMore // false) == true) or ((($g.people | type) == "number") and $g.people > 10000)),
+          countKnown: (($g | has("people")) and (($g.people | type) == "number") and ((($g.peopleMore // false) | not))),
+          canDelete: (($g.can.change // false) and ($allows | index("delete")) != null),
+          canCreateInside: (($g.can.change // false) and ($allows | index("createInside")) != null)
+        },
+        people: [ ($p.items // [])[]? | {
+          id: (.id // ""),
+          username: (.username // ""),
+          displayName: (.displayName // ""),
+          ruleDecides: ((.atNextSignIn // "stays") == "ruleDecides"),
+          removable: (if has("removable") then .removable else true end),
+          decides: (if ((.atNextSignIn // "stays") == "ruleDecides") then "yes" elif $other then "maybe" else "no" end),
+          # why Remove is off on this row, as a catalog key ("" when it is on): the group's own reason first, then the person's
+          lockKey: (if (($g.can.reason // "") == "full_names_needed") then "app.groups.group-action.disabled-full-names"
+                    elif (($g.can.change // false) | not) then "app.groups.group-people.locked-read-only"
+                    elif ((($allows | index("people")) == null) and (($allows | index("removePeople")) == null)) then "app.groups.group-people.locked-protected"
+                    elif ((if has("removable") then .removable else true end) | not) then "app.groups.group-people.locked-settings"
+                    else "" end)
+        } ],
+        giveAccess: {
+          confirmation: {
+            title: ("Give access to " + ($g.name // "") + "?"),
+            titleKey: "app.groups.group-access.confirm-title",
+            titleParams: { name: ($g.name // "") },
+            message: ("This gives the group " + ($g.name // "") + " the access of the chosen level in the chosen namespace."),
+            messageKey: "app.groups.group-access.confirm-message",
+            messageParams: { name: ($g.name // "") },
+            okLabel: "Give access",
+            okLabelKey: "app.groups.group-access.submit",
+            alert: { type: "info", message: "For people whose sign-in already has this group, it counts at once. People added to the group later get it when they sign in again.", messageKey: "app.groups.group-access.confirm-when" }
+          }
+        },
+        # What the last refused delete said, set by the page after the refusal ("in_use@<moment>"): only these two are kept, so nothing else a caller
+        # sends comes back out. The page rereads with it, so what it lists and the number it asks to confirm are fresh.
+        refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" then . else "" end),
+        effectAlert: { type: "info", message: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .text), messageKey: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .key), messageParams: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .params) },
+        deleteConfirmation: (effectGroup(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
+          | (($g.people // 0) | tonumber? // 0) as $n
+          | {
+              title: ("Delete " + ($g.name // "") + "?"),
+              titleKey: "app.groups.group-delete.confirm-title",
+              titleParams: { name: ($g.name // "") },
+              message: (if $n == 1 then "1 person loses what this group gives them." else (($n | tostring) + " people lose what this group gives them.") end),
+              messageKey: "app.groups.group-delete.confirm-message",
+              messageParams: { count: $n },
+              okLabel: "Delete group",
+              okLabelKey: "app.groups.group-delete.label",
+              alert: { type: "warning", message: $ef.text, messageKey: $ef.key, messageParams: $ef.params }
+            }),
+        addConfirmation: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
+          | ((($g.rules // []) | map(select(.decides == true)) | length) > 0) as $ruled
+          | { title: ("Add this person to " + ($g.name // "") + "?"), titleKey: "app.groups.group-add.confirm-title", titleParams: { name: ($g.name // "") },
+              message: $ef.text, messageKey: $ef.key, messageParams: $ef.params,
+              okLabel: "Add person", okLabelKey: "app.groups.group-add.submit" }
+            + (if $other and ($ruled | not) then { alert: { type: "warning", message: "A rule of another kind applies to this group at every sign-in. It may take this person out again at their next sign-in.", messageKey: "app.groups.group-add.rule-maybe" } }
+               elif $ruled then { alert: { type: "warning", message: "A rule applies to this group at every sign-in. If this person’s sign-in doesn’t carry what the rule asks for, the rule removes them again at their next sign-in.", messageKey: "app.groups.group-add.rule-warning" } } else {} end)),
+        peopleShown: (($p.items // []) | length),
+        peopleCut: ((($p.next // "") | tostring) != ""),
+        peopleMore: ((($g.peopleMore // $p.peopleMore // false))),
+        peopleTotal: (if ($p | has("total")) then ($p.total | tostring) else "" end),
+        peopleNext: (if ((($p.next // "") | tostring) != "") then ((($p.items // []) | length) | if . >= 500 then 0 else ([. * 2, 500] | min) end) else 0 end),
+        effect: effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end),
+        rules: [ ($g.rules // [])[]? | ruleLine + { decides: (.decides // false) } ],
+        boundHidden: ((((($g.bindings // 0) | tonumber? // 0)) - (($g.boundTo // []) | length)) | if . > 0 then . else 0 end),
+        boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: bindingHref } ]
+                 | sort_by(if .kind == "RoleBinding" then 0 elif .kind == "ClusterRoleBinding" then 1 else 2 end),
+        inside: [ ($all.items // [])[]? | select((.parentId // "") == ($g.id // "x")) | { id: (.id // ""), name: (.name // "") } ]
+      }

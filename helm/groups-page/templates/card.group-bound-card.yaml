@@ -1,0 +1,55 @@
+{{/* What names this group, as the service lists it: role bindings first. The same list the service gives when a delete is refused as in use. ALWAYS drawn: a group nothing names says so, and that is where "Give access" lives. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-bound-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: What uses this group
+    titleKey: app.groups.group-bound.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    - paragraphs
+    - buttons
+    items:
+    - resourceRefId: group-bound
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.boundTo // []) | length) > 0 then [ { resourceRefId: "group-bound" } ] else [] end) + (if (.boundHidden // 0) > 0 then [ { resourceRefId: "group-bound-hidden" } ] else [] end) + (if ((.group.bindings // 0) == 0 and ((.boundTo // []) | length) == 0) then [ { resourceRefId: "group-bound-none" } ] else [] end) + [ { resourceRefId: "group-give-access" } ] }'
+  resourcesRefs:
+    items:
+    - id: group-bound
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: group-bound-hidden
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound-hidden
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: group-bound-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound-none
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: group-give-access
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-give-access
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

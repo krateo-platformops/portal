@@ -1,0 +1,454 @@
+{
+  "dataKeys": [
+    "PageHeader/group-header title"
+  ],
+  "emitted": {
+    "Alert/group-banner rowItems": [
+      "app.groups.group-banner-declared.item"
+    ],
+    "Alert/group-delete-blocked rowItems": [
+      "app.groups.group-blocked.binding",
+      "app.groups.group-blocked.inside",
+      "app.groups.group-bound.hidden"
+    ],
+    "Descriptions/group-details items": [
+      "app.groups.group-details.bindings",
+      "app.groups.group-details.description",
+      "app.groups.group-details.name",
+      "app.groups.group-details.people",
+      "app.groups.table.people-more"
+    ],
+    "Listy/group-bound dataSource": [
+      "app.groups.group-bound.cluster-wide",
+      "app.groups.group-bound.in-namespace"
+    ],
+    "Listy/group-rules dataSource": [
+      "app.groups.group-rules.every-sign-in",
+      "app.groups.group-rules.first-sign-in"
+    ],
+    "RESTAction/groups-detail": [
+      "app.groups.effect-group.hours",
+      "app.groups.effect-group.minutes",
+      "app.groups.effect-group.unknown",
+      "app.groups.effect.hours",
+      "app.groups.effect.minutes",
+      "app.groups.effect.unknown",
+      "app.groups.group-access.confirm-message",
+      "app.groups.group-access.confirm-title",
+      "app.groups.group-access.confirm-when",
+      "app.groups.group-access.submit",
+      "app.groups.group-action.disabled-full-names",
+      "app.groups.group-add.confirm-title",
+      "app.groups.group-add.rule-maybe",
+      "app.groups.group-add.rule-warning",
+      "app.groups.group-add.submit",
+      "app.groups.group-delete.confirm-message",
+      "app.groups.group-delete.confirm-title",
+      "app.groups.group-delete.label",
+      "app.groups.group-header.title-fallback",
+      "app.groups.group-people.locked-protected",
+      "app.groups.group-people.locked-read-only",
+      "app.groups.group-people.locked-settings",
+      "app.groups.group-rules.everyone",
+      "app.groups.group-rules.exact-one",
+      "app.groups.group-rules.exact-two",
+      "app.groups.group-rules.many-exact",
+      "app.groups.group-rules.many-pattern",
+      "app.groups.group-rules.other",
+      "app.groups.group-rules.pattern-one",
+      "app.groups.group-rules.pattern-two"
+    ],
+    "RESTAction/groups-list": [
+      "app.groups.effect.hours",
+      "app.groups.effect.minutes",
+      "app.groups.effect.unknown"
+    ],
+    "Table/group-people dataSource": [
+      "app.groups.group-people.rule-decides",
+      "app.groups.note.settings"
+    ],
+    "Table/groups-table dataSource": [
+      "app.groups.note.protected",
+      "app.groups.note.settings",
+      "app.groups.table.people-more"
+    ]
+  },
+  "fields": {
+    "Alert/group-banner": {
+      "description": [
+        "app.groups.full-names.body",
+        "app.groups.group-banner-declared.body",
+        "app.groups.group-banner-protected.body",
+        "app.groups.group-banner-read-only.body",
+        "app.groups.group-banner-settings.body"
+      ],
+      "title": [
+        "app.groups.full-names.title",
+        "app.groups.group-banner-protected.title",
+        "app.groups.group-banner-read-only.title",
+        "app.groups.group-banner-settings.title"
+      ]
+    },
+    "Alert/group-delete-blocked": {
+      "description": [
+        "app.groups.group-blocked.body",
+        "app.groups.group-blocked.body-rule"
+      ],
+      "title": "app.groups.group-blocked.title"
+    },
+    "Alert/group-people-more": {
+      "description": [
+        "app.groups.group-people.more-body",
+        "app.groups.group-people.more-body-capped",
+        "app.groups.group-people.more-body-count"
+      ],
+      "title": "app.groups.group-people.more-title"
+    },
+    "Alert/groups-first-page": {
+      "description": "app.groups.first-page.body",
+      "title": "app.groups.first-page.title"
+    },
+    "Alert/groups-read-only": {
+      "description": [
+        "app.groups.full-names.body",
+        "app.groups.read-only.body"
+      ],
+      "title": [
+        "app.groups.full-names.title",
+        "app.groups.read-only.title"
+      ]
+    },
+    "Button/group-add-person": {
+      "actions.openDrawer[0].title": "app.groups.group-add.drawer-title",
+      "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
+        "app.groups.group-action.disabled-protected",
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-action.disabled-reserved"
+      ],
+      "label": "app.groups.group-add.submit"
+    },
+    "Button/group-back": {
+      "label": "app.groups.group-header.back"
+    },
+    "Button/group-create-inside": {
+      "actions.openDrawer[0].title": "app.groups.group-create.inside-title",
+      "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
+        "app.groups.group-action.disabled-protected",
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-action.disabled-reserved-inside"
+      ],
+      "label": "app.groups.group-create.inside-open"
+    },
+    "Button/group-delete": {
+      "actions.service[0].errorMessage": "app.groups.group-delete.error",
+      "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
+      "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.not-admin",
+      "actions.service[0].errorMessageCases[11].key": "app.groups.refusal.person-not-found",
+      "actions.service[0].errorMessageCases[12].key": "app.groups.refusal.not-found",
+      "actions.service[0].errorMessageCases[13].key": "app.groups.refusal.invalid-name-or-depth",
+      "actions.service[0].errorMessageCases[14].key": "app.groups.refusal.bad-request",
+      "actions.service[0].errorMessageCases[15].key": "app.groups.refusal.not-signed-in",
+      "actions.service[0].errorMessageCases[16].key": "app.groups.refusal.too-many",
+      "actions.service[0].errorMessageCases[17].key": "app.groups.refusal.unavailable",
+      "actions.service[0].errorMessageCases[1].key": "app.groups.refusal.outcome-unknown",
+      "actions.service[0].errorMessageCases[2].key": "app.groups.refusal.in-use",
+      "actions.service[0].errorMessageCases[3].key": "app.groups.refusal.people-changed",
+      "actions.service[0].errorMessageCases[4].key": "app.groups.refusal.already-exists",
+      "actions.service[0].errorMessageCases[5].key": "app.groups.refusal.protected",
+      "actions.service[0].errorMessageCases[6].key": "app.groups.refusal.from-settings",
+      "actions.service[0].errorMessageCases[7].key": "app.groups.refusal.reserved",
+      "actions.service[0].errorMessageCases[8].key": "app.groups.refusal.full-names",
+      "actions.service[0].errorMessageCases[9].key": "app.groups.refusal.wrong-origin",
+      "actions.service[0].successMessage": "app.groups.group-delete.success",
+      "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-delete.disabled-no-count",
+        "app.groups.group-delete.disabled-protected",
+        "app.groups.group-delete.disabled-settings",
+        "app.groups.group-delete.disabled-too-large"
+      ],
+      "label": "app.groups.group-delete.label"
+    },
+    "Button/group-describe": {
+      "actions.openDrawer[0].title": "app.groups.group-describe.drawer-title",
+      "disabledReason": [
+        "app.groups.group-action.disabled-full-names",
+        "app.groups.group-action.disabled-protected",
+        "app.groups.group-action.disabled-read-only",
+        "app.groups.group-action.disabled-settings"
+      ],
+      "label": "app.groups.group-describe.open"
+    },
+    "Button/group-give-access": {
+      "actions.openDrawer[0].title": "app.groups.group-access.drawer-title",
+      "label": "app.groups.group-access.open"
+    },
+    "Button/group-people-show-more": {
+      "label": "app.groups.group-people.show-more"
+    },
+    "Button/groups-create": {
+      "actions.openDrawer[0].title": "app.groups.group-create.drawer-title",
+      "disabledReason": [
+        "app.groups.create.disabled-read-only",
+        "app.groups.create.disabled-top",
+        "app.groups.create.disabled-unavailable",
+        "app.groups.group-action.disabled-full-names"
+      ],
+      "label": "app.groups.header.create"
+    },
+    "Card/group-bound-card": {
+      "title": "app.groups.group-bound.title"
+    },
+    "Card/group-details-card": {
+      "title": "app.groups.group-details.title"
+    },
+    "Card/group-inside-card": {
+      "title": "app.groups.group-inside.title"
+    },
+    "Card/group-people-card": {
+      "title": "app.groups.group-people.title"
+    },
+    "Card/group-rules-card": {
+      "title": "app.groups.group-rules.title"
+    },
+    "Form/group-add-person-form": {
+      "actions.service[0].errorMessage": "app.groups.group-add.error",
+      "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
+      "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.not-admin",
+      "actions.service[0].errorMessageCases[11].key": "app.groups.refusal.person-not-found",
+      "actions.service[0].errorMessageCases[12].key": "app.groups.refusal.not-found",
+      "actions.service[0].errorMessageCases[13].key": "app.groups.refusal.invalid-name-or-depth",
+      "actions.service[0].errorMessageCases[14].key": "app.groups.refusal.bad-request",
+      "actions.service[0].errorMessageCases[15].key": "app.groups.refusal.not-signed-in",
+      "actions.service[0].errorMessageCases[16].key": "app.groups.refusal.too-many",
+      "actions.service[0].errorMessageCases[17].key": "app.groups.refusal.unavailable",
+      "actions.service[0].errorMessageCases[1].key": "app.groups.refusal.outcome-unknown",
+      "actions.service[0].errorMessageCases[2].key": "app.groups.refusal.in-use",
+      "actions.service[0].errorMessageCases[3].key": "app.groups.refusal.people-changed",
+      "actions.service[0].errorMessageCases[4].key": "app.groups.refusal.already-exists",
+      "actions.service[0].errorMessageCases[5].key": "app.groups.refusal.protected",
+      "actions.service[0].errorMessageCases[6].key": "app.groups.refusal.from-settings",
+      "actions.service[0].errorMessageCases[7].key": "app.groups.refusal.reserved",
+      "actions.service[0].errorMessageCases[8].key": "app.groups.refusal.full-names",
+      "actions.service[0].errorMessageCases[9].key": "app.groups.refusal.wrong-origin",
+      "actions.service[0].successMessage": "app.groups.group-add.success",
+      "buttonConfig.primary.label": "app.groups.group-add.submit",
+      "stringSchema.properties.username.description": "app.groups.group-add.username-description",
+      "stringSchema.properties.username.title": "app.groups.group-add.username-title"
+    },
+    "Form/group-create-inside-form": {
+      "actions.service[0].confirmation.message": "app.groups.group-create.confirm-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.group-create.submit",
+      "actions.service[0].confirmation.title": "app.groups.group-create.confirm-title",
+      "actions.service[0].errorMessage": "app.groups.group-create.error",
+      "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
+      "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.not-admin",
+      "actions.service[0].errorMessageCases[11].key": "app.groups.refusal.person-not-found",
+      "actions.service[0].errorMessageCases[12].key": "app.groups.refusal.not-found",
+      "actions.service[0].errorMessageCases[13].key": "app.groups.refusal.invalid-name-or-depth",
+      "actions.service[0].errorMessageCases[14].key": "app.groups.refusal.bad-request",
+      "actions.service[0].errorMessageCases[15].key": "app.groups.refusal.not-signed-in",
+      "actions.service[0].errorMessageCases[16].key": "app.groups.refusal.too-many",
+      "actions.service[0].errorMessageCases[17].key": "app.groups.refusal.unavailable",
+      "actions.service[0].errorMessageCases[1].key": "app.groups.refusal.outcome-unknown",
+      "actions.service[0].errorMessageCases[2].key": "app.groups.refusal.in-use",
+      "actions.service[0].errorMessageCases[3].key": "app.groups.refusal.people-changed",
+      "actions.service[0].errorMessageCases[4].key": "app.groups.refusal.already-exists",
+      "actions.service[0].errorMessageCases[5].key": "app.groups.refusal.protected",
+      "actions.service[0].errorMessageCases[6].key": "app.groups.refusal.from-settings",
+      "actions.service[0].errorMessageCases[7].key": "app.groups.refusal.reserved",
+      "actions.service[0].errorMessageCases[8].key": "app.groups.refusal.full-names",
+      "actions.service[0].errorMessageCases[9].key": "app.groups.refusal.wrong-origin",
+      "actions.service[0].successMessage": "app.groups.group-create.success",
+      "buttonConfig.primary.label": "app.groups.group-create.submit",
+      "stringSchema.properties.description.description": "app.groups.group-create.description-description",
+      "stringSchema.properties.description.title": "app.groups.group-create.description-title",
+      "stringSchema.properties.groupName.description": "app.groups.group-create.name-description-inside",
+      "stringSchema.properties.groupName.title": "app.groups.group-create.name-title"
+    },
+    "Form/group-describe-form": {
+      "actions.service[0].confirmation.message": "app.groups.group-describe.confirm-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.group-describe.save",
+      "actions.service[0].confirmation.title": "app.groups.group-describe.confirm-title",
+      "actions.service[0].errorMessage": "app.groups.group-describe.error",
+      "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
+      "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.not-admin",
+      "actions.service[0].errorMessageCases[11].key": "app.groups.refusal.person-not-found",
+      "actions.service[0].errorMessageCases[12].key": "app.groups.refusal.not-found",
+      "actions.service[0].errorMessageCases[13].key": "app.groups.refusal.invalid-name-or-depth",
+      "actions.service[0].errorMessageCases[14].key": "app.groups.refusal.bad-request",
+      "actions.service[0].errorMessageCases[15].key": "app.groups.refusal.not-signed-in",
+      "actions.service[0].errorMessageCases[16].key": "app.groups.refusal.too-many",
+      "actions.service[0].errorMessageCases[17].key": "app.groups.refusal.unavailable",
+      "actions.service[0].errorMessageCases[1].key": "app.groups.refusal.outcome-unknown",
+      "actions.service[0].errorMessageCases[2].key": "app.groups.refusal.in-use",
+      "actions.service[0].errorMessageCases[3].key": "app.groups.refusal.people-changed",
+      "actions.service[0].errorMessageCases[4].key": "app.groups.refusal.already-exists",
+      "actions.service[0].errorMessageCases[5].key": "app.groups.refusal.protected",
+      "actions.service[0].errorMessageCases[6].key": "app.groups.refusal.from-settings",
+      "actions.service[0].errorMessageCases[7].key": "app.groups.refusal.reserved",
+      "actions.service[0].errorMessageCases[8].key": "app.groups.refusal.full-names",
+      "actions.service[0].errorMessageCases[9].key": "app.groups.refusal.wrong-origin",
+      "actions.service[0].successMessage": "app.groups.group-describe.success",
+      "buttonConfig.primary.label": "app.groups.group-describe.save",
+      "stringSchema.properties.description.description": "app.groups.group-describe.description-description",
+      "stringSchema.properties.description.title": "app.groups.group-create.description-title"
+    },
+    "Form/group-give-access": {
+      "actions.rest[0].errorMessage": "app.groups.group-access.error",
+      "actions.rest[0].errorMessageCases[0].key": "app.groups.group-access.denied-rolebindings",
+      "actions.rest[0].errorMessageCases[1].key": "app.groups.group-access.denied-roles",
+      "actions.rest[0].errorMessageCases[2].key": "app.groups.group-access.denied",
+      "actions.rest[0].errorMessageCases[3].key": "app.groups.group-access.no-namespace",
+      "actions.rest[0].errorMessageCases[4].key": "app.groups.group-access.exists",
+      "actions.rest[0].ops[1].errorMessageCases[0].key": "app.groups.group-access.role-different",
+      "actions.rest[0].ops[2].errorMessageCases[0].key": "app.groups.group-access.role-unreadable",
+      "actions.rest[0].successMessage": "app.groups.group-access.success",
+      "buttonConfig.primary.label": "app.groups.group-access.submit",
+      "stringSchema.properties.preset.oneOf[0].description": "app.groups.group-access.preset-viewer-description",
+      "stringSchema.properties.preset.oneOf[0].title": "app.groups.group-access.preset-viewer-title",
+      "stringSchema.properties.preset.oneOf[1].description": "app.groups.group-access.preset-operator-description",
+      "stringSchema.properties.preset.oneOf[1].title": "app.groups.group-access.preset-operator-title",
+      "stringSchema.properties.preset.oneOf[2].description": "app.groups.group-access.preset-editor-description",
+      "stringSchema.properties.preset.oneOf[2].title": "app.groups.group-access.preset-editor-title",
+      "stringSchema.properties.preset.title": "app.groups.group-access.preset-title",
+      "stringSchema.properties.targetNamespace.description": "app.groups.group-access.namespace-description",
+      "stringSchema.properties.targetNamespace.title": "app.groups.group-access.namespace-title"
+    },
+    "Form/groups-create-form": {
+      "actions.service[0].confirmation.message": "app.groups.group-create.confirm-message",
+      "actions.service[0].confirmation.okLabel": "app.groups.group-create.submit",
+      "actions.service[0].confirmation.title": "app.groups.group-create.confirm-title",
+      "actions.service[0].errorMessage": "app.groups.group-create.error",
+      "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
+      "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.not-admin",
+      "actions.service[0].errorMessageCases[11].key": "app.groups.refusal.person-not-found",
+      "actions.service[0].errorMessageCases[12].key": "app.groups.refusal.not-found",
+      "actions.service[0].errorMessageCases[13].key": "app.groups.refusal.invalid-name-or-depth",
+      "actions.service[0].errorMessageCases[14].key": "app.groups.refusal.bad-request",
+      "actions.service[0].errorMessageCases[15].key": "app.groups.refusal.not-signed-in",
+      "actions.service[0].errorMessageCases[16].key": "app.groups.refusal.too-many",
+      "actions.service[0].errorMessageCases[17].key": "app.groups.refusal.unavailable",
+      "actions.service[0].errorMessageCases[1].key": "app.groups.refusal.outcome-unknown",
+      "actions.service[0].errorMessageCases[2].key": "app.groups.refusal.in-use",
+      "actions.service[0].errorMessageCases[3].key": "app.groups.refusal.people-changed",
+      "actions.service[0].errorMessageCases[4].key": "app.groups.refusal.already-exists",
+      "actions.service[0].errorMessageCases[5].key": "app.groups.refusal.protected",
+      "actions.service[0].errorMessageCases[6].key": "app.groups.refusal.from-settings",
+      "actions.service[0].errorMessageCases[7].key": "app.groups.refusal.reserved",
+      "actions.service[0].errorMessageCases[8].key": "app.groups.refusal.full-names",
+      "actions.service[0].errorMessageCases[9].key": "app.groups.refusal.wrong-origin",
+      "actions.service[0].successMessage": "app.groups.group-create.success",
+      "buttonConfig.primary.label": "app.groups.group-create.submit",
+      "stringSchema.properties.description.description": "app.groups.group-create.description-description",
+      "stringSchema.properties.description.title": "app.groups.group-create.description-title",
+      "stringSchema.properties.groupName.description": "app.groups.group-create.name-description",
+      "stringSchema.properties.groupName.title": "app.groups.group-create.name-title"
+    },
+    "PageHeader/group-header": {
+      "title": []
+    },
+    "PageHeader/groups-header": {
+      "subtitle": "app.groups.header.subtitle-provider",
+      "title": "app.groups.header.title"
+    },
+    "Paragraph/group-bound-hidden": {
+      "text": "app.groups.group-bound.hidden"
+    },
+    "Paragraph/group-bound-none": {
+      "text": "app.groups.group-bound.none"
+    },
+    "Paragraph/group-effect": {
+      "text": [
+        "app.groups.effect.hours",
+        "app.groups.effect.minutes",
+        "app.groups.effect.unknown"
+      ]
+    },
+    "Paragraph/group-people-visible": {
+      "text": "app.groups.group-people.visible-admins"
+    },
+    "Result/group-people-empty": {
+      "subTitle": "app.groups.group-people.empty-body",
+      "title": "app.groups.group-people.empty-title"
+    },
+    "Result/group-unavailable": {
+      "subTitle": [
+        "app.groups.group-unavailable-failed.body",
+        "app.groups.group-unavailable-missing.body",
+        "app.groups.unavailable-denied.body",
+        "app.groups.unavailable-not-configured.body-service",
+        "app.groups.unavailable-signed-out.body"
+      ],
+      "title": [
+        "app.groups.group-unavailable-failed.title",
+        "app.groups.group-unavailable-missing.title",
+        "app.groups.unavailable-denied.title",
+        "app.groups.unavailable-not-configured.title-service",
+        "app.groups.unavailable-signed-out.title"
+      ]
+    },
+    "Result/groups-empty": {
+      "subTitle": [
+        "app.groups.empty.body-create",
+        "app.groups.empty.body-view"
+      ],
+      "title": "app.groups.empty.title"
+    },
+    "Result/groups-unavailable": {
+      "subTitle": [
+        "app.groups.unavailable-denied.body",
+        "app.groups.unavailable-failed.body",
+        "app.groups.unavailable-not-configured.body-service",
+        "app.groups.unavailable-signed-out.body"
+      ],
+      "title": [
+        "app.groups.unavailable-denied.title",
+        "app.groups.unavailable-failed.title",
+        "app.groups.unavailable-not-configured.title-service",
+        "app.groups.unavailable-signed-out.title"
+      ]
+    },
+    "Table/group-people": {
+      "actions.service[0].confirmation.message": "app.groups.group-people.remove-message-warn",
+      "actions.service[0].confirmation.okLabel": "app.groups.group-people.remove",
+      "actions.service[0].confirmation.title": "app.groups.group-people.remove-title",
+      "actions.service[0].errorMessage": "app.groups.group-people.remove-error",
+      "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
+      "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.not-admin",
+      "actions.service[0].errorMessageCases[11].key": "app.groups.refusal.person-not-found",
+      "actions.service[0].errorMessageCases[12].key": "app.groups.refusal.not-found",
+      "actions.service[0].errorMessageCases[13].key": "app.groups.refusal.invalid-name-or-depth",
+      "actions.service[0].errorMessageCases[14].key": "app.groups.refusal.bad-request",
+      "actions.service[0].errorMessageCases[15].key": "app.groups.refusal.not-signed-in",
+      "actions.service[0].errorMessageCases[16].key": "app.groups.refusal.too-many",
+      "actions.service[0].errorMessageCases[17].key": "app.groups.refusal.unavailable",
+      "actions.service[0].errorMessageCases[1].key": "app.groups.refusal.outcome-unknown",
+      "actions.service[0].errorMessageCases[2].key": "app.groups.refusal.in-use",
+      "actions.service[0].errorMessageCases[3].key": "app.groups.refusal.people-changed",
+      "actions.service[0].errorMessageCases[4].key": "app.groups.refusal.already-exists",
+      "actions.service[0].errorMessageCases[5].key": "app.groups.refusal.protected",
+      "actions.service[0].errorMessageCases[6].key": "app.groups.refusal.from-settings",
+      "actions.service[0].errorMessageCases[7].key": "app.groups.refusal.reserved",
+      "actions.service[0].errorMessageCases[8].key": "app.groups.refusal.full-names",
+      "actions.service[0].errorMessageCases[9].key": "app.groups.refusal.wrong-origin",
+      "actions.service[0].successMessage": "app.groups.group-people.remove-success",
+      "columns[0].title": "app.groups.group-people.column-person",
+      "columns[1].title": "app.groups.group-people.column-username",
+      "columns[2].title": "app.groups.group-people.column-signin",
+      "rowActions[0].label": "app.groups.group-people.remove"
+    },
+    "Table/groups-table": {
+      "actions.openDrawer[0].title": "app.groups.group-access.drawer-title",
+      "columns[0].title": "app.groups.table.column-group",
+      "columns[1].title": "app.groups.table.column-people",
+      "columns[2].title": "app.groups.table.column-bindings",
+      "columns[3].title": "app.groups.table.column-note",
+      "rowActions[0].label": "app.groups.group-access.open"
+    }
+  },
+  "keyPrefix": "app.groups."
+}

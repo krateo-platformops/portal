@@ -1,0 +1,56 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=0",
+    "origin": "the portal"
+  },
+  "status": 409,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 409,
+    "reason": "Conflict",
+    "message": "in_use: /e2e is in use and cannot be deleted",
+    "details": {
+      "name": "/e2e",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "Rule",
+          "field": "corp",
+          "message": "dept = orders and region = eu"
+        },
+        {
+          "reason": "Group",
+          "field": "/e2e/d1",
+          "message": "/e2e/d1 is inside /e2e"
+        },
+        {
+          "reason": "Group",
+          "field": "/e2e/d1/d2",
+          "message": "/e2e/d1/d2 is inside /e2e/d1"
+        },
+        {
+          "reason": "Group",
+          "field": "/e2e/d1/d2/d3",
+          "message": "/e2e/d1/d2/d3 is inside /e2e/d1/d2"
+        },
+        {
+          "reason": "Group",
+          "field": "/e2e/d1/d2/d3/d4",
+          "message": "/e2e/d1/d2/d3/d4 is inside /e2e/d1/d2/d3"
+        },
+        {
+          "reason": "Group",
+          "field": "/e2e/signin-grp",
+          "message": "/e2e/signin-grp is inside /e2e"
+        }
+      ]
+    }
+  }
+}

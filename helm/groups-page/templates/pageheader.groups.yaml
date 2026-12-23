@@ -1,0 +1,31 @@
+{{/* The /groups header: the title, one line saying what a group is, and the one primary action, "Create a
+     group". The line is the page's first sentence, so a person who does not know the word reads it before
+     the list. It names no product: the groups are those of the platform's sign-in system, whichever it is.
+
+     "Create a group" is ALWAYS THERE: when the person may not create, or no service answers, it is drawn
+     disabled with its reason (button.groups-create), never removed. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    title: Groups
+    titleKey: app.groups.header.title
+    subtitle: A group is a list of people in your identity provider. Role bindings on the cluster decide what its members may do.
+    subtitleKey: app.groups.header.subtitle-provider
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: groups-create
+  resourcesRefs:
+    items:
+    - id: groups-create
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-create
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

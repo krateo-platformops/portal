@@ -20,6 +20,8 @@
   "dashboard-page/dashboard-main": 4,
   "dashboard-page/dashboard-returning-main": 4,
   "dashboard-page/page-dashboard": 5,
+  "groups-page/page-group": 5,
+  "groups-page/page-groups": 3,
   "incidents-page/page-incident-detail": 6,
   "incidents-page/page-incidents": 4,
   "marketplace-page/page-blueprint-install": 3,

@@ -1,0 +1,120 @@
+# commit 3dfc7ea7da6436fa925318d9b2af7b1d3fb47e72 (branch feat/groups-service, PR 126); Go code of 503c1f2
+# contract version 1.10
+# run: VM e2e, 218 PASS 0 FAIL, finished 2026-12-22T07:51Z, machine deleted
+001-GET-groups-401.json no token
+002-GET-groups-401.json garbage token
+003-GET-groups-401.json a token made for another audience cannot read
+004-POST-groups-401.json a token for another audience cannot change
+005-POST-groups-401.json a session token cannot change
+006-POST-groups-401.json a step-up token (no audience) cannot change
+007-GET-groups-200.json GET  -> 200
+008-GET-groups-200.json GET  -> 200
+009-GET-groups-403.json erin has no rights: read refused
+010-POST-groups-403.json erin has no rights: change refused
+011-POST-groups-403.json no Origin
+012-POST-groups-403.json another Origin
+013-POST-groups-403.json a lookalike Origin
+014-GET-groups-200.json a list with a capped number of people (people 100, peopleMore true)
+015-GET-groups-200.json GET ?limit=2 -> 200
+016-GET-groups-200.json GET ?limit=2&after=L2JpZw -> 200
+017-GET-groups-400.json list: limit 0
+018-GET-groups-400.json list: a cursor that is not ours
+019-GET-groups-200.json GET ?limit=500 -> 200
+020-GET-id-200.json GET /{id} -> 200
+021-GET-id-people-200.json GET /{id}/people -> 200
+022-GET-id-people-400.json people: limit 501 is refused
+023-GET-id-people-200.json GET /{id}/people?limit=500 -> 200
+024-GET-id-people-200.json GET /{id}/people?limit=10 -> 200
+025-GET-groups-200.json GET ?limit=500 -> 200
+026-GET-id-200.json GET /{id} -> 200
+027-GET-nope-404.json detail: unknown group
+028-POST-groups-201.json POST  -> 201
+029-POST-groups-409.json create: the same name again
+030-POST-groups-422.json create: invalid name 'Upper'
+031-POST-groups-422.json create: invalid name 'a/b'
+032-POST-groups-422.json create: invalid name ''
+033-POST-groups-422.json create: invalid name '-x'
+034-POST-groups-422.json create: invalid name 'aaaaaaaaaaaa'
+035-POST-groups-422.json create: invalid name 'a b'
+036-POST-groups-422.json create: a sixth level
+037-POST-groups-403.json create: a protected top-level name
+038-POST-groups-403.json create: inside a protected group
+039-POST-groups-403.json create: a name the installation declares
+040-POST-groups-400.json create: an unknown field
+041-POST-groups-400.json create: a description of 256 characters (never a 500)
+042-POST-groups-400.json create: a body over 8 KiB
+043-POST-groups-404.json create: an unknown parent
+044-PATCH-id-200.json PATCH /{id} -> 200
+045-PATCH-id-200.json PATCH /{id} -> 200
+046-PATCH-id-400.json describe: no description key
+047-PATCH-id-400.json describe: another field
+048-PATCH-id-403.json describe: a protected group
+049-PATCH-id-403.json describe: a group of the installation
+050-PATCH-nope-404.json describe: unknown group
+051-POST-id-people-200.json POST /{id}/people -> 200
+052-POST-id-people-200.json POST /{id}/people -> 200
+053-POST-id-people-404.json add: unknown username
+054-POST-id-people-403.json add: to a protected group
+055-GET-id-people-200.json GET /{id}/people -> 200
+056-POST-id-people-200.json POST /{id}/people -> 200
+057-GET-id-people-200.json GET /{id}/people -> 200
+058-GET-id-people-200.json GET /{id}/people -> 200
+059-DELETE-id-people-id-403.json remove: a declared membership
+060-DELETE-id-people-id-403.json remove: from a protected group
+061-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+062-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+063-DELETE-id-people-not-a-person-404.json remove: unknown person
+064-POST-id-people-200.json POST /{id}/people -> 200
+065-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+066-DELETE-id-204.json DELETE /{id}?people=0 -> 204
+067-DELETE-id-404.json delete: again
+068-DELETE-id-409.json delete: a group with groups inside
+069-DELETE-id-409.json delete: a bound group
+070-GET-id-200.json GET /{id} -> 200
+071-DELETE-id-409.json delete: two people, the caller saw one
+072-DELETE-id-400.json delete: no people parameter
+073-DELETE-id-400.json delete: people not a number
+074-DELETE-id-403.json delete: a protected group
+075-DELETE-id-403.json delete: a group of the installation
+076-DELETE-id-204.json DELETE /{id}?people=2 -> 204
+077-DELETE-id-204.json DELETE /{id}?people=120 -> 204
+078-POST-groups-201.json POST  -> 201
+079-POST-id-people-200.json POST /{id}/people -> 200
+080-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+081-POST-id-people-200.json POST /{id}/people -> 200
+082-DELETE-id-people-id-403.json remove: a Helm-owned GroupMembership is the installation's
+083-GET-a.b-404.json an id that is not an id is not_found
+084-DELETE-id-people-a.b-404.json a person id that is not an id is person_not_found
+085-GET-count-503.json GET /count -> 503
+086-DELETE-id-403.json realm: a group declared for this realm is the installation's
+087-DELETE-id-204.json DELETE /{id}?people=0 -> 204
+088-POST-id-people-200.json POST /{id}/people -> 200
+089-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+090-DELETE-id-204.json DELETE /{id}?people=0 -> 204
+091-GET-id-200.json a group with a rule of match other
+092-DELETE-id-409.json rules: a rule that is not understood blocks the deletion
+093-GET-id-200.json GET /{id} -> 200
+094-GET-id-people-200.json GET /{id}/people -> 200
+095-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+096-POST-id-people-200.json a person whose membership a FORCE rule decides (atNextSignIn ruleDecides)
+097-GET-id-200.json a group that two objects declare (declaredBy with two entries)
+098-DELETE-id-403.json delete: a declared group is refused
+099-DELETE-id-people-id-403.json the refusal when a declared membership is taken out, with the object in causes[]
+100-POST-id-people-200.json POST /{id}/people -> 200
+101-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+102-GET-id-200.json a group whose allows has removePeople (a reserved name)
+103-POST-id-people-403.json the refusal reserved_group
+104-POST-groups-403.json create inside a reserved group
+105-POST-groups-422.json create a reserved name
+106-DELETE-id-people-id-204.json DELETE /{id}/people/{id} -> 204
+107-GET-groups-200.json a list with can.reason full_names_needed
+108-GET-id-200.json GET /{id} -> 200
+109-POST-groups-403.json the refusal full_names_needed
+110-DELETE-id-people-id-403.json taking out with bare names is refused as well
+111-POST-groups-403.json POST  -> 403
+112-PATCH-id-503.json a change that ends in outcome_unknown (503, causes[0].reason OutcomeUnknown, no Retry-After)
+113-PATCH-id-200.json PATCH /{id} -> 200
+114-PATCH-id-200.json PATCH /{id} -> 200
+115-PATCH-id-429.json change 3: too many requests
+116-GET-groups-503.json read with Keycloak down
+117-DELETE-id-503.json delete with Keycloak down

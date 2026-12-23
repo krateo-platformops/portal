@@ -1,0 +1,42 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "8748bd37-57e2-4d0e-a92f-42e8a0c4aebe",
+    "name": "/child:owner.one:member",
+    "parentId": "",
+    "people": 1,
+    "peopleMore": false,
+    "bindings": 0,
+    "protected": false,
+    "fromInstallation": true,
+    "allows": [
+      "people",
+      "createInside"
+    ],
+    "declaredBy": [
+      {
+        "kind": "KeycloakGroup",
+        "name": "child-owner-one-member",
+        "namespace": "tenant-a"
+      },
+      {
+        "kind": "KeycloakGroup",
+        "name": "second-declaration",
+        "namespace": "tenant-b"
+      }
+    ],
+    "rules": [],
+    "boundTo": [],
+    "can": {
+      "change": true
+    }
+  }
+}

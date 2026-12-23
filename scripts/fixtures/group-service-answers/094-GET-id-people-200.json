@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}/people",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "items": [
+      {
+        "id": "cb45c96f-252f-429e-9028-0074d3f0115a",
+        "username": "brokered",
+        "displayName": "brokered Example",
+        "atNextSignIn": "ruleDecides",
+        "removable": true
+      }
+    ],
+    "next": "",
+    "peopleMore": false,
+    "total": 1
+  }
+}

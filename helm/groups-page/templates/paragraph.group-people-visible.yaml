@@ -1,0 +1,33 @@
+{{/* Who can see the names of the people in a group: said once, where the names are. It follows `readerGroups`, the groups that can open these pages, so it is
+     true for every installation: the default (administrators only) says "Only administrators", any other list names its groups. What the service lets a person
+     read is the service's own RBAC; this sentence is about who is let into the pages, which is the chart's decision. */}}
+{{- $others := list }}
+{{- range $g := .Values.readerGroups }}{{- if ne $g "admins" }}{{- $others = append $others $g }}{{- end }}{{- end }}
+{{- $adminsToo := has "admins" .Values.readerGroups }}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people-visible
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  widgetData:
+{{- if and $adminsToo (not $others) }}
+    text: Only administrators can see who is in a group.
+    textKey: app.groups.group-people.visible-admins
+{{- else if $adminsToo }}
+    text: {{ printf "Administrators and %s can see who is in a group." (join ", " $others) | quote }}
+    textKey: app.groups.group-people.visible-groups
+    textParams:
+      groups: {{ join ", " $others | quote }}
+{{- else }}
+    text: {{ printf "%s can see who is in a group." (join ", " $others) | quote }}
+    textKey: app.groups.group-people.visible-only-groups
+    textParams:
+      groups: {{ join ", " $others | quote }}
+{{- end }}
+    type: secondary
+  resourcesRefs:
+    items: []

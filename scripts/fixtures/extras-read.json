@@ -90,6 +90,87 @@
     "Table/krateo-agents/agents-servers-matrix": {
       "rowNamespace": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it.",
       "rowServer": "only the drawer's `detail` field of agents-servers depends on it (built for the one picked server; null on every other row); this widget never reads `detail`, so its output does not change with the picked row, and declaring it would refetch the list each time the drawer opens. The drawer's own widgets (agents-server-detail*) declare it."
+    },
+    "Alert/krateo-groups/group-banner": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Alert/krateo-groups/group-people-more": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Button/krateo-groups/group-add-person": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Button/krateo-groups/group-create-inside": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Button/krateo-groups/group-describe": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Button/krateo-groups/group-give-access": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Button/krateo-groups/group-people-show-more": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Card/krateo-groups/group-bound-card": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Card/krateo-groups/group-details-card": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Card/krateo-groups/group-inside-card": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Card/krateo-groups/group-people-card": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Card/krateo-groups/group-rules-card": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Descriptions/krateo-groups/group-details": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Flex/krateo-groups/group-side": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Form/krateo-groups/group-add-person-form": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Form/krateo-groups/group-create-inside-form": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Form/krateo-groups/group-describe-form": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Form/krateo-groups/group-give-access": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Listy/krateo-groups/group-bound": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Listy/krateo-groups/group-inside": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Listy/krateo-groups/group-rules": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "PageHeader/krateo-groups/group-header": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Paragraph/krateo-groups/group-bound-hidden": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Paragraph/krateo-groups/group-effect": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Result/krateo-groups/group-people-empty": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Result/krateo-groups/group-unavailable": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Table/krateo-groups/group-people": {
+      "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
     }
   }
 }
