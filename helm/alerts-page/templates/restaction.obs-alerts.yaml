@@ -105,6 +105,7 @@ spec:
         verb: list
         group: observability.krateo.io
         resource: alerts
+        namespace: ""
     {{/* WHERE THE CALLER MAY READ ALERTS: the namespaces they may list alerts in. The scope line is drawn from this list, so a page with no alerts still says whose alerts it
          shows (or that no namespace has been shared). A failed read leaves the scope to the rows. */}}
     - name: readNamespaces
