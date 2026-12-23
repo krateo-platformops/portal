@@ -305,6 +305,7 @@ def check_kind_levels_and_options():
     expect(f, 'form: kindRights enum', sch['properties']['kindRights']['enum'], ['open', 'change'])
     expect(f, 'form: the sentence about later compositions', sch['properties']['kind']['descriptionKey'], 'app.settings.access-share.kind-description')
     expect(f, 'form: locked reason on kindRights', sch['properties']['kindRights']['descriptionKey'], 'app.settings.access-share.locked-delete')
+    expect(f, 'form: the whole-kind rights say what they cover, not "the compositions picked above"', schema(resolve(kpatch=True, kdelete=True))['properties']['kindRights']['descriptionKey'], 'app.settings.access-share.rights-description-kind')
     expect(f, 'form: scope is a choice of two', sch['properties']['scope']['enum'], ['chosen', 'kind'])
     return f
 
