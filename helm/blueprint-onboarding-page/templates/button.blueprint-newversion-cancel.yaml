@@ -15,7 +15,7 @@ spec:
   widgetData:
     label: Cancel
     labelKey: app.blueprint-onboarding.newversion.cancel
-    type: default
+    intent: dismiss
     clickActionId: go
     actions:
       navigate:
