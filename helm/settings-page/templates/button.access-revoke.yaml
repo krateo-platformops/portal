@@ -28,6 +28,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Revoke grant
+    labelKey: app.settings.access-revoke.label
     icon: fa-user-slash
     type: default
     danger: true
@@ -65,8 +66,9 @@ spec:
             messageParams: (if $known then { user: $u, namespace: $n, permissions: $r } else { user: $u, namespace: $n } end),
             okLabel: "Revoke access",
             okLabelKey: "app.settings.access-revoke.confirm-ok" } }
-    - forPath: label
-      expression: '${ "Revoke grant in " + ((.current.namespace) // (.ns // "")) }'
+    {{/* The label names the namespace: the catalog message takes it as `namespace` (the key's own text, in the person's language); the literal beside it is the plain English fallback. */}}
+    - forPath: labelParams
+      expression: '${ { namespace: ((.current.namespace) // (.ns // "") | tostring) } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
