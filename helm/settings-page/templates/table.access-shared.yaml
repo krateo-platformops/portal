@@ -16,13 +16,16 @@ metadata:
 spec:
   keyExtras: [username, ns]
   widgetData:
+    emptyText: Nothing is shared yet.
+    emptyTextKey: app.settings.access-shared.empty
     fitContent: true
     allowedResources: []
     bordered: false
     size: small
     columns:
     - valueKey: composition
-      sizeToContent: true
+      minWidth: 160
+      wrap: true
       title: Composition
       titleKey: app.settings.shared-columns.composition
     - valueKey: namespace
@@ -31,13 +34,15 @@ spec:
       title: Namespace
       titleKey: app.settings.grants-columns.namespace
     - valueKey: subject
-      sizeToContent: true
+      minWidth: 160
+      wrap: true
       {{/* Who it is shared with is the point of the row: at phone width it joins the stacked lines, never sits in a column to the right that scrolls out of sight. */}}
       stackBelow: 640
       title: Shared with
       titleKey: app.settings.shared-columns.subject
     - valueKey: rights
-      sizeToContent: true
+      minWidth: 160
+      wrap: true
       stackBelow: 640
       title: Access
       titleKey: app.settings.shared-columns.rights

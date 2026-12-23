@@ -390,6 +390,7 @@ def check_shared_list_keeps_who_at_phone_width():
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-shared')['spec']['widgetData']['columns']}
     expect(f, 'the composition column is the only one that never stacks', sorted(k for k, c in cols.items() if not c.get('stackBelow')), ['composition'])
     expect(f, 'who it is shared with stacks at phone width', cols['subject'].get('stackBelow'), 640)
+    expect(f, 'the long columns wrap (a 60-character name is never cut or scrolled away)', [(k, cols[k].get('wrap'), cols[k].get('minWidth')) for k in ('composition', 'subject', 'rights')], [(k, True, 160) for k in ('composition', 'subject', 'rights')])
     # CONTROL: the check can fail
     if dict(cols['subject'], stackBelow=None).get('stackBelow') == 640:
         f.append('control: a column without stackBelow was read as stacked')
@@ -409,6 +410,7 @@ def check_confirmations_say_what_the_person_decides():
     expect(f, 'finish confirmation keys', [fin.get('titleKey'), fin.get('messageKey'), fin.get('okLabelKey')],
            ['app.settings.access-shared.finish-title', 'app.settings.access-shared.finish-message', 'app.settings.access-shared.finish'])
     expect(f, 'finish names the row it acts on', [sorted(fin.get('titleParams', {})), sorted(fin.get('messageParams', {}))], [['composition', 'subject'], ['subject']])
+    expect(f, 'the shared list says so when nothing is shared', (table.get('emptyText'), table.get('emptyTextKey')), ('Nothing is shared yet.', 'app.settings.access-shared.empty'))
     # CONTROL: a confirmation without its keys is reported
     if dict(c, titleKey=None).get('titleKey') == 'app.settings.access-share.confirm-title':
         f.append('control: a confirmation with the key removed was read as keyed')
