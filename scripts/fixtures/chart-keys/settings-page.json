@@ -456,6 +456,10 @@
           "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
         },
         "Form/access-share": {
+          "actions.rest[0].confirmation.alert.message": "app.settings.access-share.confirm-kind",
+          "actions.rest[0].confirmation.message": "app.settings.access-share.confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.settings.access-share.submit",
+          "actions.rest[0].confirmation.title": "app.settings.access-share.confirm-title",
           "actions.rest[0].errorMessage": "app.settings.access-share.error",
           "actions.rest[0].ops[0].errorMessage": "app.settings.access-share.error",
           "actions.rest[0].ops[0].errorMessageCases[0].key": "app.settings.access-share.refused",
@@ -721,6 +725,9 @@
           "actions.rest[0].confirmation.title": "app.settings.access-shared.stop-title",
           "actions.rest[0].errorMessage": "app.settings.access-shared.stop-error",
           "actions.rest[0].successMessage": "app.settings.access-shared.stop-success",
+          "actions.rest[1].confirmation.message": "app.settings.access-shared.finish-message",
+          "actions.rest[1].confirmation.okLabel": "app.settings.access-shared.finish",
+          "actions.rest[1].confirmation.title": "app.settings.access-shared.finish-title",
           "actions.rest[1].errorMessage": "app.settings.access-shared.finish-error",
           "actions.rest[1].successMessage": "app.settings.access-shared.finish-success",
           "actions.rest[2].confirmation.message": "app.settings.access-shared.remove-message",
@@ -1275,6 +1282,10 @@
           "stringSchema.properties.verbs.title": "app.settings.access-grant-fields.verbs-title"
         },
         "Form/access-share": {
+          "actions.rest[0].confirmation.alert.message": "app.settings.access-share.confirm-kind",
+          "actions.rest[0].confirmation.message": "app.settings.access-share.confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.settings.access-share.submit",
+          "actions.rest[0].confirmation.title": "app.settings.access-share.confirm-title",
           "actions.rest[0].errorMessage": "app.settings.access-share.error",
           "actions.rest[0].ops[0].errorMessage": "app.settings.access-share.error",
           "actions.rest[0].ops[0].errorMessageCases[0].key": "app.settings.access-share.refused",
@@ -1540,6 +1551,9 @@
           "actions.rest[0].confirmation.title": "app.settings.access-shared.stop-title",
           "actions.rest[0].errorMessage": "app.settings.access-shared.stop-error",
           "actions.rest[0].successMessage": "app.settings.access-shared.stop-success",
+          "actions.rest[1].confirmation.message": "app.settings.access-shared.finish-message",
+          "actions.rest[1].confirmation.okLabel": "app.settings.access-shared.finish",
+          "actions.rest[1].confirmation.title": "app.settings.access-shared.finish-title",
           "actions.rest[1].errorMessage": "app.settings.access-shared.finish-error",
           "actions.rest[1].successMessage": "app.settings.access-shared.finish-success",
           "actions.rest[2].confirmation.message": "app.settings.access-shared.remove-message",

@@ -17,6 +17,7 @@ WHAT IT GUARDS (helm/settings-page: form.access-share, restaction.access-share, 
      held on the kind; its list row says who, what and where, offers Remove but no Finish.
   7. A refused write says its own words: the form's ops (not the action) carry the 403 and 409 cases, because a write set is run op by op and the
      op that fails speaks (frontend runRestSet). On the action they were never read: a 409 showed the apiserver's English sentence.
+  9. The write confirmations of Share and Finish have words of their own; the form's short fields share rows (fieldLayout).
   8. The list of shared compositions stacks who it is shared with at phone width (stackBelow), so the person is not off-screen to the right.
 CONTROLS (a check that cannot fail proves nothing): a planted rule that names `update`, `list` or `*` is reported; a planted level list that
 offers `delete` to a caller who holds none is reported; a stage that dropped `name` is reported.
@@ -395,6 +396,37 @@ def check_shared_list_keeps_who_at_phone_width():
     return f
 
 
+def check_confirmations_say_what_the_person_decides():
+    """The write confirmation of Share and of Finish carry words of their own (title, message, OK label, each with its catalog key), so the technical facts fold under "What will be sent"."""
+    f = []
+    action = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]
+    c = action.get('confirmation') or {}
+    expect(f, 'share confirmation keys', [c.get('titleKey'), c.get('messageKey'), c.get('okLabelKey'), (c.get('alert') or {}).get('messageKey')],
+           ['app.settings.access-share.confirm-title', 'app.settings.access-share.confirm-message', 'app.settings.access-share.submit', 'app.settings.access-share.confirm-kind'])
+    expect(f, 'share confirmation has English literals beside its keys', [bool(c.get('title')), bool(c.get('message')), bool(c.get('okLabel'))], [True, True, True])
+    table = CHART.get('Table', 'access-shared')['spec']['widgetData']
+    fin = [a for a in table['actions']['rest'] if a['id'] == 'finish-sharing'][0].get('confirmation') or {}
+    expect(f, 'finish confirmation keys', [fin.get('titleKey'), fin.get('messageKey'), fin.get('okLabelKey')],
+           ['app.settings.access-shared.finish-title', 'app.settings.access-shared.finish-message', 'app.settings.access-shared.finish'])
+    expect(f, 'finish names the row it acts on', [sorted(fin.get('titleParams', {})), sorted(fin.get('messageParams', {}))], [['composition', 'subject'], ['subject']])
+    # CONTROL: a confirmation without its keys is reported
+    if dict(c, titleKey=None).get('titleKey') == 'app.settings.access-share.confirm-title':
+        f.append('control: a confirmation with the key removed was read as keyed')
+    return f
+
+
+def check_form_pairs_its_short_fields():
+    """fieldLayout puts the short fields two to a row, names every field of the schema once, and none that is not one."""
+    f = []
+    form = CHART.get('Form', RA)['spec']['widgetData']
+    rows = [r['fields'] for r in form.get('fieldLayout') or []]
+    named = [n for r in rows for n in r]
+    expect(f, 'no field is on two rows', len(named), len(set(named)))
+    expect(f, 'the rows', rows, [['subjectKind', 'subjectName', 'group'], ['scope', 'kind'], ['compositions'], ['rights', 'kindRights']])
+    expect(f, 'no row is wider than three', [len(r) <= 3 for r in rows], [True] * len(rows))
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -409,7 +441,7 @@ CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
-          check_shared_list_keeps_who_at_phone_width]
+          check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields]
 
 
 def main():

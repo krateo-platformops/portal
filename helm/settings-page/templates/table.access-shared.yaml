@@ -138,6 +138,18 @@ spec:
               value: '${ {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":.json.name} }'
             - name: subjects
               value: '${ .json.subjectKind as $k | [(.json.subjectNames | split(","))[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$k,"name":.}] }'
+          confirmation:
+            title: Finish sharing {composition} with {subject}?
+            titleKey: app.settings.access-shared.finish-title
+            titleParams:
+              composition: ${composition}
+              subject: ${subject}
+            message: "This writes the role binding that was missing, so {subject} gets the access the list shows for this share."
+            messageKey: app.settings.access-shared.finish-message
+            messageParams:
+              subject: ${subject}
+            okLabel: Finish sharing
+            okLabelKey: app.settings.access-shared.finish
           successMessage: Sharing finished
           successMessageKey: app.settings.access-shared.finish-success
           errorMessage: "Finishing did not work. It may have been changed a moment ago: please look again."

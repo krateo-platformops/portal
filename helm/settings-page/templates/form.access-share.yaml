@@ -45,6 +45,12 @@ spec:
     layout: vertical
     submitActionId: share
     stringSchema: '{"type":"object","properties":{}}'
+    {{/* Two to a row instead of one short word per full-width row. A row sits where its first field stands; the fields a scope or a kind of subject does not show are not there. */}}
+    fieldLayout:
+      - fields: [subjectKind, subjectName, group]
+      - fields: [scope, kind]
+      - fields: [compositions]
+      - fields: [rights, kindRights]
     buttonConfig:
       primary:
         label: Share
@@ -61,6 +67,20 @@ spec:
           successMessageKey: app.settings.access-share.success
           errorMessage: "Sharing did not finish. Part of it may be written: open the list below, it shows what is left to finish."
           errorMessageKey: app.settings.access-share.error
+          {{/* The words of the one write confirmation that opens anyway: what the person decides, in a sentence; the technical facts (the Role and the
+               RoleBinding, as they will be sent) are folded under "What will be sent". The sentence is the same for every choice because the form's own
+               answers cannot fill it: the person is a typed name or a group's composite value, and the level sits in a different field by scope. */}}
+          confirmation:
+            title: Share access?
+            titleKey: app.settings.access-share.confirm-title
+            message: "This gives the person or group you named the level you chose on what you picked, and nothing else in the namespace. It creates a role and a role binding for each composition, or one pair for a whole blueprint."
+            messageKey: app.settings.access-share.confirm-message
+            alert:
+              type: info
+              message: "If you chose a whole blueprint, compositions created later are included until you stop sharing."
+              messageKey: app.settings.access-share.confirm-kind
+            okLabel: Share
+            okLabelKey: app.settings.access-share.submit
           loading:
             display: true
           ops:
@@ -157,7 +177,7 @@ spec:
                  group: { type: "string", title: "Group", titleKey: "app.settings.access-share.group-title", enum: [ $g.options[] | (.id + "~" + (.names | join(",")) + "~" + .label) ],
                           oneOf: [ $g.options[] | { const: (.id + "~" + (.names | join(",")) + "~" + .label), title: .label } ] }
                } else {} end) + {
-                 scope: { type: "string", title: "Share", titleKey: "app.settings.access-share.scope-title", enum: ["chosen", "kind"], default: "chosen",
+                 scope: { type: "string", title: "What to share", titleKey: "app.settings.access-share.scope-title", enum: ["chosen", "kind"], default: "chosen",
                           oneOf: [ { const: "chosen", title: "Chosen compositions", titleKey: "app.settings.access-share.scope-chosen" }, { const: "kind", title: "All compositions of one blueprint", titleKey: "app.settings.access-share.scope-kind" } ] },
                  kind: ({ type: "string", title: "Blueprint", titleKey: "app.settings.access-share.kind-title", enum: [ ($kinds)[] | .value ],
                           oneOf: [ ($kinds)[] | { const: .value, title: (.label + " · " + .description) } ] }
