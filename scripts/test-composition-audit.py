@@ -32,9 +32,16 @@ JQ = os.environ.get('JQ', 'jq')
 NS, NAME = 'krateo-system', 'publish-cb-v2-20261002-1'
 POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
-       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/access-review/audit') OR "
+       "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', "
+       "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') OR "
        "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
-       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc')))")
+       "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange')))")
+_RID = "LogAttributes['krateo.audit.request_id']"
+_PH = "LogAttributes['krateo.audit.record_phase']"
+_AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
+# Which records count (portal#1058), written out here independently of the chart's define.
+POP = POP + (f" AND (ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
+_DK = f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), ''), if({_RID} != '', 0, _part_index), if({_RID} != '', 0, _part_offset)"
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 
 
@@ -112,7 +119,7 @@ def main():
           "LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, "
           "LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
           "count() OVER () AS matched FROM krateo_audit WHERE " + POP + " AND Timestamp > now() - INTERVAL 30 DAY AND NOT " + DRY +
-          f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND LogAttributes['k8s.resource.name'] = '{NAME}' ORDER BY Timestamp DESC LIMIT 8 FORMAT JSON")
+          f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND LogAttributes['k8s.resource.name'] = '{NAME}' ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON")
     check('the path holds no raw space or quote', (' ' in path, "'" in path), (False, False))
 
     card = docs[('Card', 'card-composition-detail-audit')]

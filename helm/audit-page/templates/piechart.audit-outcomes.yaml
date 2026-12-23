@@ -23,6 +23,8 @@ spec:
       Success: green
       Failure: red
       Denied: orange
+      Not known: violet
+      Started: blue
       Other: gray
     innerRadius: 60
     legendLabels:
@@ -35,6 +37,12 @@ spec:
     - value: Denied
       label: Denied
       labelKey: app.audit.outcome.denied
+    - value: Not known
+      label: Not known
+      labelKey: app.audit.outcome.unknown
+    - value: Started
+      label: Started, no result recorded
+      labelKey: app.audit.outcome.started
     - value: Other
       label: Other
       labelKey: app.audit.outcome.other
@@ -45,5 +53,10 @@ spec:
   widgetDataTemplate:
   - forPath: data
     expression: '${ .byOutcome // [] }'
+  {{/* The legend lists only the outcomes that occur: the six entries of widgetData above are the static labels (the fallback) of every outcome, and a legend of entries with no slice (Failure 0, Not known, Started, Other) says things that are not there. */}}
+  - forPath: colorMap
+    expression: '${ ((.byOutcome // []) | map(.outcome)) as $seen | {"Success": "green", "Failure": "red", "Denied": "orange", "Not known": "violet", "Started": "blue", "Other": "gray"} | with_entries(select(.key as $k | $seen | index($k))) }'
+  - forPath: legendLabels
+    expression: '${ ((.byOutcome // []) | map(.outcome)) as $seen | [ { value: "Success", label: "Success", labelKey: "app.audit.outcome.success" }, { value: "Failure", label: "Failure", labelKey: "app.audit.outcome.failure" }, { value: "Denied", label: "Denied", labelKey: "app.audit.outcome.denied" }, { value: "Not known", label: "Not known", labelKey: "app.audit.outcome.unknown" }, { value: "Started", label: "Started, no result recorded", labelKey: "app.audit.outcome.started" }, { value: "Other", label: "Other", labelKey: "app.audit.outcome.other" } ] | map(select(.value as $v | $seen | index($v))) }'
   resourcesRefs:
     items: []

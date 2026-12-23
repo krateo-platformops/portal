@@ -19,5 +19,9 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .more // "" }'
+  - forPath: textKey
+    expression: '${ .moreKey }'
+  - forPath: textParams
+    expression: '${ .moreArgs // {} }'
   resourcesRefs:
     items: []

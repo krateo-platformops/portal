@@ -38,7 +38,7 @@ spec:
     - resourceRefId: audit-completeness
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ((.rows // []) | length) as $n | [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] + (if (.scope // "none") == "none" and .canRaiseRequest == true then [ { resourceRefId: "audit-scope-request" } ] else [] end) elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: (if .noteParams != null then "audit-note-keyed" else "audit-note" end) } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
+    expression: '${ ((.rows // []) | length) as $n | (if (.scope // "none") == "all" then [ { resourceRefId: "audit-unknown-sources" } ] else [] end) + [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] + (if (.scope // "none") == "none" and .canRaiseRequest == true then [ { resourceRefId: "audit-scope-request" } ] else [] end) elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: (if .noteParams != null then "audit-note-keyed" else "audit-note" end) } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
   resourcesRefs:
     items:
     - id: audit-view
@@ -112,4 +112,10 @@ spec:
       name: audit-completeness
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: audit-unknown-sources
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-unknown-sources
+      namespace: {{ $.Values.namespace }}
+      resource: collapses
       verb: GET

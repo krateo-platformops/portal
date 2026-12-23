@@ -1,0 +1,28 @@
+{{/* The line about records from sources this page does not know (restaction.audit-unknown-sources): "N records from a source this page doesn't know aren't shown: X.",
+     closed by default; opened it names each source with its number of records and its first and last time, and says the source has to be added to this page.
+     Mounted by card.audit-list-card only when audit-records says the scope is `all`, so nobody else calls it. With no unknown source the items are empty and
+     nothing is drawn; a failed read shows the "couldn't check" line, not a panel. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-unknown-sources
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  apiRef:
+    name: audit-unknown-sources
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    defaultActiveKey: []
+    ghost: true
+    itemTemplate:
+      primaryText: '{name}'
+      secondaryText: '{detail}'
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (.line // null) as $l | if $l == null then [] elif .failed then [ { key: "unknown", label: $l.text, labelKey: $l.key, labelParams: $l.params, collapsible: "disabled" } ] else [ { key: "unknown", label: $l.text, labelKey: $l.key, labelParams: $l.params, dataSource: .rows, footer: "They aren’t in the list or in the totals. Ask a platform administrator to add each source to the Audit page.", footerKey: "app.audit.unknown.detail-note-who" } ] end }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,17 @@
+{{/* What a caller with no namespace at all sees under the scope: the sentence that says there is nothing to show and who can change that
+     (flex.page-audit draws it in place of the figures, filters, search and records). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-no-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  widgetData:
+    text: No namespace’s audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace.
+    textKey: app.audit.note.no-access
+  resourcesRefs:
+    items: []

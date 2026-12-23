@@ -1,0 +1,31 @@
+{{/* "Clear all" of the /audit filter bar: drops the namespace, user and outcome filters in one step and keeps the time range, the search, the view and the rest. Drawn only while one of the three is set (flex.audit-filters). The word is the catalog's shared one (app.shared.filters.clear-all), the same the Traces tab and the other lists use. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-clear-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  apiRef:
+    name: audit-facets
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Clear all
+    labelKey: app.shared.filters.clear-all
+    type: link
+    size: small
+    clickActionId: clear-all
+    actions:
+      navigate:
+        - id: clear-all
+          type: navigate
+          path: /audit
+  widgetDataTemplate:
+    {{/* The same route the chips write (audit.href) with the three filters left out. */}}
+    - forPath: actions.navigate
+      expression: '${ {{ include "audit.href" . }} [ { id: "clear-all", type: "navigate", path: auditHref({auditNamespace: "", auditUser: "", auditOutcome: ""}) } ] }'
+  resourcesRefs:
+    items: []

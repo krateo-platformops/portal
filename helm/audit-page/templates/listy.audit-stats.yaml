@@ -6,7 +6,8 @@
      the only signal. A failed read is an empty value (drawn as a muted "—") captioned "could not be
      read", never a 0, in orange and highlighted; so is a view that read nothing (a refused filter, no namespace shared). A state tile (Success,
      Failure, Denied) opens the list filtered to that state, the outcome chip's route; Records,
-     Untraced and a failed read have no route and are plain tiles. */}}
+     Untraced and a failed read have no route and are plain tiles. With a sixth tile (Not known appears when a record has no known outcome) the
+     tiles stand three and three (six in one row from 1600 px), never five and one: the grid is set from how many there are. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -34,5 +35,7 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .stats // [] }'
+  - forPath: grid
+    expression: '${ (.stats // [] | length) as $n | if $n >= 6 then {gutter: 16, column: 3, xs: 2, sm: 3, md: 3, lg: 3, xl: 3, xxl: 6} else {gutter: 16, column: (if $n < 1 then 1 else $n end), xs: 2, sm: 3, md: 3, lg: 5, xl: 5, xxl: 5} end }'
   resourcesRefs:
     items: []
