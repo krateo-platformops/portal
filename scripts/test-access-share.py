@@ -447,6 +447,20 @@ def check_a_share_without_its_binding_is_not_called_unfinished():
     return f
 
 
+def check_the_name_hint_says_it_is_not_checked():
+    """Kubernetes compares a subject name letter by letter and the form does not check it: the hint for a typed person says so, in both group modes."""
+    f = []
+    src = open(os.path.join(CHART_DIR, 'templates', 'form.access-share.yaml'), encoding='utf-8').read()
+    for key in ('subject-name-person', 'subject-name-description'):
+        i = src.index('"app.settings.access-share.' + key + '"') if ('"app.settings.access-share.' + key + '"') in src else src.index('app.settings.access-share.' + key)
+        before = src[max(0, i - 900):i]
+        expect(f, key + ' has its literal beside it, saying exactly and not checked', ('exactly as it is' in before and "isn’t checked" in before), True)
+    # CONTROL: the old sentence is refused
+    if 'exactly as it is' in 'The username of the person.':
+        f.append('control: the old hint was read as the new one')
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -462,7 +476,7 @@ CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
-          check_a_share_without_its_binding_is_not_called_unfinished]
+          check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked]
 
 
 def main():
