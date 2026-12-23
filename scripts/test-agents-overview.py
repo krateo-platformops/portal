@@ -805,9 +805,14 @@ def check_filter_keys():
     usage |= {'page-agents', 'agents-page-header', 'agents-ask-agentiko', 'agents-new', 'agents-main', 'agents-read-failed'}
     expect(f, 'the Token usage tab names the day picker too', CH.get('Col', 'agents-tab-usage')['metadata']['annotations'].get('krateo.io/filter-keys'),
            ','.join(KX + ['from', 'to']))
+    # The "not installed" notice is one object on three page roots (/agents, /agents/new and an agent's own page), so it declares the keys of
+    # all of them: the day picker's, the agent page's `name` and `namespace`, the create form's `copyOf`. It has no apiRef and reads none of them.
+    shared = {'agents-kind-absent': ['from', 'to', 'name', 'namespace', 'copyOf']}
+    expect(f, 'the shared notice reads nothing', [d['spec'].get('apiRef') for n in shared for d in widgets[n]], [None])
     for n in sorted(seen):
         for d in widgets[n]:
-            expect(f, f'{d["kind"]} {n} declares the filter keys, in order', d['spec'].get('keyExtras'), KX + (['from', 'to'] if n in usage or n == 'agents-policy-new-header' else []) + (DRAWER if n.startswith('agents-server-detail') else []))
+            more = shared.get(n) or (['from', 'to'] if n in usage or n == 'agents-policy-new-header' else []) + (DRAWER if n.startswith('agents-server-detail') else [])
+            expect(f, f'{d["kind"]} {n} declares the filter keys, in order', d['spec'].get('keyExtras'), KX + more)
     return f
 
 

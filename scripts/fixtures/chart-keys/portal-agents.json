@@ -182,6 +182,14 @@
         "app.agents.gateway-notice.title-unchecked"
       ]
     },
+    "Alert/agents-kind-absent": {
+      "description": "app.agents.kind-absent.text",
+      "title": "app.agents.kind-absent.title"
+    },
+    "Alert/agents-policy-kind-absent": {
+      "description": "app.agents.policy-kind-absent.text",
+      "title": "app.agents.policy-kind-absent.title"
+    },
     "Alert/agents-policy-ownership": {
       "description": "app.agents.policy-create.alert-body",
       "title": "app.agents.policy-create.alert-title"
@@ -221,12 +229,15 @@
       "label": "app.agents.action.ask-agentiko"
     },
     "Button/agents-new": {
+      "disabledReason": "app.agents.action.new-agent-absent",
       "label": "app.agents.action.new-agent"
     },
     "Button/agents-policy-new": {
+      "disabledReason": "app.agents.action.add-policy-absent",
       "label": "app.agents.action.add-policy"
     },
     "Button/agents-policy-new-header": {
+      "disabledReason": "app.agents.action.add-policy-absent",
       "label": "app.agents.action.add-policy"
     },
     "Button/agents-topology-help": {
