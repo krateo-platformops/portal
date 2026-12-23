@@ -54,6 +54,12 @@
       "title": "sandboxRequestTtl",
       "type": "string"
     },
+    "settingsName": {
+      "description": "The name of the read-only ConfigMap in `settingsNamespace` that the blueprint-rollout chart publishes (keys `approverGroups`, and `decide.reject` once the release enforces rejecting).",
+      "minLength": 1,
+      "title": "settingsName",
+      "type": "string"
+    },
     "settingsNamespace": {
       "description": "The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.",
       "minLength": 1,

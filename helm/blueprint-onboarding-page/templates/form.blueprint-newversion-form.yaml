@@ -1,0 +1,68 @@
+{{/* Submit the new version: ONE merge PATCH of the record `blueprint-record-<name>`, the data of `update.submit` (chart.version, the digest, chart.by = the caller, the new usage and
+     metering, `null` for what the new chart no longer declares and for every rejected.* key) and chart.at stamped when the person presses the button. The record guard sees chart.version,
+     the digest, chart.by and chart.at change together (by or at alone are refused), so they are always sent together. Nothing of chart.url or registered.* is sent. The approved
+     version stays approved until the new one is approved. A second submission at the same moment is refused by the guard or answers 409: the refusal is shown from its prefix on. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-render
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: submit
+    buttonConfig:
+      primary:
+        label: "Submit version {to}"
+        labelKey: app.blueprint-onboarding.newversion.submit
+      secondary:
+        hidden: true
+      extraRefIds:
+      - blueprint-newversion-cancel
+    stringSchema: '{"type":"object","properties":{}}'
+    actions:
+      rest:
+      - id: submit
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        successMessage: Submitted
+        successMessageKey: app.blueprint-onboarding.newversion.submitted
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        payload: {}
+        payloadToOverride:
+        - { name: 'data["chart.at"]', value: '${ now | todate }' }
+  widgetDataTemplate:
+  - forPath: buttonConfig.primary.labelParams
+    expression: '${ { to: (.update.to // "") } }'
+  - forPath: submitDisabled
+    expression: '${ (.update.submit // null) == null }'
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: (.update.submit // {}) } }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
+  resourcesRefs:
+    items:
+    - id: blueprint-newversion-cancel
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-newversion-cancel
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.update.submit != null and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

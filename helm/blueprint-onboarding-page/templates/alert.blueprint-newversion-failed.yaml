@@ -1,0 +1,27 @@
+{{/* The line at the top of the new-version card when the state is "failed" (the card picks one of three; each has its own static title and key). Plain text throughout. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-render
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: error
+    showIcon: true
+    title: "This version can’t be submitted"
+    titleKey: app.blueprint-onboarding.newversion.failed-title
+    description: "Nothing was submitted. Check the version, then try again."
+    descriptionKey: app.blueprint-onboarding.newversion.failed-body
+    details: ""
+  widgetDataTemplate:
+  - forPath: details
+    expression: '${ .update.failure as $f | ($f.title // "") + (if ($f.summary // "") != "" and ($f.detail // "") == "" then ": " + $f.summary else "" end) + (if ($f.detail // "") != "" then ": " + $f.detail else "" end) }'
+  resourcesRefs:
+    items: []

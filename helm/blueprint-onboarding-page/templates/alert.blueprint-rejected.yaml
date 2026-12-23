@@ -1,0 +1,36 @@
+{{/* A rejected version, as the submitter and every admin see it afterwards: ONE warning strip, with Submit again inside it at its end with who, when and the reason word for word. The reason is the approver's own text, plain text. Shown
+     only while rejected.digest equals the digest the record carries (state `rejection`). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-rejected
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "Version {version} was rejected by {by}"
+    titleKey: app.blueprint-onboarding.reject.rejected-title
+    description: ""
+    actions:
+      - resourceRefId: blueprint-rejected-again
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { version: (.rejection.version // ""), by: (.rejection.by // "") } }'
+  - forPath: description
+    expression: '${ "{moment:" + (.rejection.at // "") + "} · " + (.rejection.reason // "") }'
+  resourcesRefs:
+    items:
+      - id: blueprint-rejected-again
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-rejected-again
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

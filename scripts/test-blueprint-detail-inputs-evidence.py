@@ -157,6 +157,26 @@ def main():
     check('sandbox at another digest is Not met and the level is Community', (row(moved, 'evidence-sandbox')['label'], moved['evidence']['level']), ('Not met', 'community'))
     self_ = run(record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
     check('approval by the submitter is Not met', row(self_, 'evidence-second')['label'], 'Not met')
+    # APPROVED HERE: the approval's digest is the ENTRY's digest (the entry's digest is sha256:aaa here); the rows say what was true at the approval
+    ENT = {**ENTRY, 'digest': 'sha256:aaa'}
+    def rows3(o):
+        return [(row(o, k)['label'], row(o, k).get('detailKey', '')) for k in ('evidence-validated', 'evidence-sandbox', 'evidence-second')]
+    cur = run(entry=ENT)
+    check('approved at the entry digest, nothing moved: the three rows with their own evidence', (cur['evidence']['level'], [r[1] for r in rows3(cur)]), ('approved', ['app.blueprints.detail.evidence-validated-met', 'app.blueprints.detail.evidence-sandbox-met', 'app.blueprints.detail.evidence-second-approved']))
+    pend = run(entry=ENT, record={**REC, 'data': {**REC['data'], 'chart.digest': 'sha256:bbb', 'chart.version': '1.4.0', 'chart.by': 'cy', 'validated.digest': 'sha256:bbb'}}, rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:bbb'})
+    check('a new version waits: the old entry is still Approved here; the rows stay, undated, "checked before the approval"', (pend['evidence']['level'], [r[0] for r in rows3(pend)], [r[1] for r in rows3(pend)][:2]),
+          ('approved', ['Met', 'Met', 'Met'], ['app.blueprints.detail.evidence-before-approval'] * 2))
+    check('a submitted, not yet approved version: the Versions card says so and links its onboarding page', (pend['waiting']['show'], pend['waiting']['version'], pend['waiting']['href']), (True, '1.4.0', '/blueprints/onboard?name=shop'))
+    check('nothing waiting when the submission is the approved one, with no record, or when the record is unreadable', (cur['waiting']['show'], run(record=None, recordError=[{'code': 404}], rollout={})['waiting']['show'], run(record=None, recordError=[{'code': 403}], rollout={})['waiting']['show']), (False, False, False))
+    info = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
+    rowsw = jq(expr(info, 'items'), pend)
+    check('the Versions card carries the waiting line, with its link', [(r['label'], r['valueParams'], r['href']) for r in rowsw if r['label'] == 'Waiting for approval'], [('Waiting for approval', {'version': '1.4.0'}, '/blueprints/onboard?name=shop')])
+    check('and not when nothing waits', [r for r in jq(expr(info, 'items'), cur) if r['label'] == 'Waiting for approval'], [])
+    check('the approval row names who and when', row(pend, 'evidence-second')['detailParams']['by'], 'bob')
+    other = run(entry={**ENTRY, 'digest': 'sha256:zzz'}, record={**REC, 'data': {**REC['data'], 'chart.digest': 'sha256:bbb'}})
+    check('an entry that is not the approved one is read against chart.digest as before: not approved', other['evidence']['level'], 'community')
+    old = run(entry=ENT, record={'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {k: v for k, v in REC['data'].items() if k != 'approved.digest'}})
+    check('a record from before the rule (no approved.digest): not approved here', old['evidence']['level'], 'community')
     none = run(record=None, recordError=[{'code': 404, 'message': 'not found'}], rollout={})
     check('not onboarded: Community, every criterion No evidence', (none['evidence']['level'], none['evidence']['show'], row(none, 'evidence-validated')['label']), ('community', True, 'No evidence'))
     denied = run(record=None, recordError=[{'code': 403, 'message': 'forbidden'}], rollout={})

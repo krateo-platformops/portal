@@ -1,0 +1,25 @@
+{{/* The other person was faster: shown after a refused Approve or Reject once the record is read again and holds their decision. Says which decision, who and when ("Version 1.1.0 wasn’t rejected.
+     alan.turing had approved it a moment earlier."). Set by the Forms' onErrorSetExtras (lostRace); the Form is not shown again: the page now shows the approved or the rejected view under it. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-reject-lost
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "{which, select, ra {Version {version} wasn’t rejected. {by} had approved it a moment earlier, at {at}.} rr {Version {version} was already rejected. {by} rejected it a moment earlier, at {at}.} aa {Version {version} was already approved. {by} approved it a moment earlier, at {at}.} other {Version {version} wasn’t approved. {by} had rejected it a moment earlier, at {at}.}}"
+    titleKey: app.blueprint-onboarding.reject.lost
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { which: (.lost.which // ""), version: (.lost.version // ""), by: (.lost.by // ""), at: ("{moment:" + (.lost.at // "") + "}") } }'
+  resourcesRefs:
+    items: []

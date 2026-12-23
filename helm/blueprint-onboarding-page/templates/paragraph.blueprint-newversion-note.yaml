@@ -1,0 +1,24 @@
+{{/* What submitting means: the whole new version goes through the steps again, not only the changes shown. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    type: secondary
+    text: "You are submitting the whole of {to} for approval, not only these changes. Validation, the sandbox test and a second person’s approval start again."
+    textKey: app.blueprint-onboarding.newversion.note
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { to: (.update.to // "") } }'
+  resourcesRefs:
+    items: []

@@ -1003,6 +1003,9 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-blueprint-onboard.py
+          python3 scripts/test-blueprint-reject.py
+          python3 scripts/test-blueprint-new-version.py
+          python3 scripts/test-blueprint-waiting-confirm.py
           python3 scripts/test-blueprint-onboard-start.py
           python3 scripts/test-onboard-prereq.py
 

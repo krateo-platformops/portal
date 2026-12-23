@@ -144,7 +144,7 @@ def built_register(form, st, checked):
 # --- which RESTAction a widget reads: by evidence. `blueprint-onboard-state` has the Kubernetes GETs only, so snowplow can store its result and push it to an open page;
 # `blueprint-onboard-render` adds the three render-service POSTs. A widget may read the first only if nothing it resolves depends on a render result.
 # The keys the three render stages leave in the dict: their answers and the errors under their errorKeys.
-RENDER_KEYS = ('resolve', 'resolveError', 'validateInspect', 'validateInspectError', 'validate', 'validateError')
+RENDER_KEYS = ('resolve', 'resolveError', 'resolveUpdate', 'resolveUpdateError', 'validateInspect', 'validateInspectError', 'validate', 'validateError')
 
 def jq_many(program, inputs):
     """One jq process for a whole list of inputs; an input that errors answers {"__error": message} so the lists stay aligned."""
@@ -191,7 +191,7 @@ def split_inputs():
     bases = []
     for step in ('', 'validate'):
         for r in (None, rec, done, appr, other):
-            for ex in ({}, {'name': 'blueprint-a'}, {'name': 'blueprint-a', 'url': URL, 'version': '0.3.1'}):
+            for ex in ({}, {'name': 'blueprint-a'}, {'name': 'blueprint-a', 'url': URL, 'version': '0.3.1'}, {'name': 'blueprint-a', 'version': '0.4.0'}):
                 d = {'username': 'admin-a', 'groups': ['admins'], 'step': step, **ex}
                 if r:
                     d['record'] = r
@@ -212,7 +212,8 @@ def split_inputs():
                   {'validateInspect': SBX, 'validate': RENDERED}, {'validateInspect': SBX, 'validate': {'error': 'template: x: nil pointer'}},
                   {'validateInspect': SBX, 'validate': {**OK, 'digest': 'sha256:' + 'ee' * 32}}, {'validateInspect': {'error': 'nf'}}, {'validateInspectError': [{'message': 'refused'}]},
                   {'validateInspect': SBX, 'validateError': [{'message': 'refused'}]}, {'validateInspect': {'sandboxValuesStatus': 'oversize', 'sandboxValuesDetail': 'd', 'digest': D}},
-                  {'resolve': OK, 'validateInspect': SBX, 'validate': RENDERED}]
+                  {'resolve': OK, 'validateInspect': SBX, 'validate': RENDERED},
+                  {'resolveUpdate': {**OK, 'digest': 'sha256:' + '77' * 32}}, {'resolveUpdate': {'error': 'x'}}, {'resolveUpdateError': [{'message': 'connection refused'}]}]
     return bases, injections
 
 def render_dependence(ra_filter, docs):
@@ -222,7 +223,7 @@ def render_dependence(ra_filter, docs):
     withs, withouts = [], []
     for b in bases:
         # the steps that read no render result get the three that matter (a lookup, a render, both); the two that do get every shape
-        for inj in (injections if b['step'] in ('', 'validate') else [injections[0], injections[4], injections[11]]):
+        for inj in (injections if b['step'] in ('', 'validate') else [injections[0], injections[4], injections[11], injections[12]]):
             w = {**b, **inj}
             withs.append(w)
             withouts.append({k: v for k, v in w.items() if k not in RENDER_KEYS})
@@ -281,10 +282,12 @@ def render_dependence(ra_filter, docs):
         for e in expressions(d['spec']):
             a = jq_many(e, [S1[i] for i in idx]); b = jq_many(e, [S0[i] for i in idx])
             hit = next((j for j in range(len(idx)) if a[j] != b[j]), None)
+            if any(a[j] != b[j] and ('resolveUpdate' in withs[idx[j]] or 'resolveUpdateError' in withs[idx[j]]) for j in range(len(idx))):
+                res[n]['update'] = True
             if hit is not None:
                 res[n]['depends'] = (withs[idx[hit]].get('step'), bool(withs[idx[hit]].get('record')), sorted(set(withs[idx[hit]]) & set(RENDER_KEYS)))
                 break
-    rule = sorted((s, n, ra) for (s, n), ra in placed.items() if ra != 'blueprint-onboard-state' and not (s == 'validate' and res[n]['depends']))
+    rule = sorted((s, n, ra) for (s, n), ra in placed.items() if ra != 'blueprint-onboard-state' and not (s == 'validate' and res[n]['depends']) and not res[n].get('update'))   # the new-version look is the one other render read, and is placed only for a version typed that differs from the record's
     return res, rule
 
 
@@ -641,11 +644,11 @@ def main():
     check('the only reader is the admins group, in the page namespace', [(DOCS[k]['subjects'][0]['name'], DOCS[k]['metadata']['namespace']) for k in roles], [('admins', 'krateo-blueprint-onboarding')])
     page = DOCS[('Flex', 'page-blueprint-onboard')]
     check('route: a hidden one-segment route with the chart in its extras', (page['metadata']['annotations']['krateo.io/nav-path'], page['spec']['keyExtras'], 'krateo.io/nav-label' in page['metadata']['annotations']),
-          ('/blueprints/onboard', ['name', 'run', 'step', 'url', 'version'], False))
+          ('/blueprints/onboard', ['lostRace', 'name', 'run', 'step', 'url', 'version'], False))
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     # --- two RESTActions from one definition: the GETs the page watches, and the same plus the render-service calls
     # an `access` stage (the caller's own access review, as the admin-access helpers declare it) has no verb and no endpoint: it is not a request at all
@@ -654,8 +657,8 @@ def main():
     check('blueprint-onboard-state declares its reads: the eight, and the ones that check the chart\'s requirements before Run', sorted(s['name'] for s in RA['spec']['api']),
           sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords',
                   'prCatalog', 'components', 'crds', 'providers', 'providerGroups', 'providerKinds', 'reqNamespaceAccess', 'reqNamespaces']))
-    check('blueprint-onboard-render declares the three POSTs, each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'],
-          [('resolve', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])
+    check('blueprint-onboard-render declares the four POSTs (one is the new-version look), each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'],
+          [('resolve', 'POST', 'blueprint-render-endpoint'), ('resolveUpdate', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])
     # blueprint-onboard-state's filter is the render one behind a prelude that deletes the keys the render stages leave in the dict (their names and their errorKeys), so a request extra
     # carrying one of those names is never read as a render answer there. The prelude is exactly those keys: no more, no fewer.
     render_only = [s for s in RR['spec']['api'] if s['name'] not in {x['name'] for x in RA['spec']['api']}]
@@ -672,9 +675,9 @@ def main():
         if 'record' not in base or 'step' in base:   # (with a record on step 1 the record answers, whatever the lookup says)
             check(f'...while the render RESTAction does read them, so the check above is not vacuous ({label})', jq(RR['spec']['filter'], {**base, **ext_render}) != jq(RA['spec']['filter'], base), True)
     only_state = {s['name']: s for s in RA['spec']['api']}
-    check('every stage they both declare is identical, and render has no other stage than those and the three POSTs',
+    check('every stage they both declare is identical, and render has no other stage than those and the four POSTs',
           ({n: s == STAGES[n] for n, s in only_state.items()}, sorted(set(STAGES) - set(only_state))),
-          ({n: True for n in only_state}, ['resolve', 'validate', 'validateInspect']))
+          ({n: True for n in only_state}, ['resolve', 'resolveUpdate', 'validate', 'validateInspect']))
     check('the two differ in their name only otherwise', ({k: v for k, v in RA['metadata'].items() if k != 'name'}, RA['apiVersion'], RA['kind']), ({k: v for k, v in RR['metadata'].items() if k != 'name'}, RR['apiVersion'], RR['kind']))
     deps, rule = render_dependence(RR['spec']['filter'], DOCS)   # the render RESTAction's own answer: the one a render result can reach
     reads = lambda n: DOCS[next(k for k in DOCS if k[1] == n and k[0] != 'RESTAction' and isinstance(at(DOCS[k], 'spec', 'apiRef'), dict))]['spec']['apiRef']['name']  # noqa: E731
@@ -685,7 +688,7 @@ def main():
           sorted(n for n in deps if reads(n) == 'blueprint-onboard-render' and not deps[n]['depends']), [])
     check('the widgets that read blueprint-onboard-render are exactly the ones whose data is a render result (a new one has to be decided here)',
           sorted(n for n in deps if reads(n) == 'blueprint-onboard-render'),
-          ['blueprint-onboard-failed', 'blueprint-onboard-pin', 'blueprint-onboard-rail-register', 'blueprint-onboard-register', 'blueprint-onboard-validate', 'blueprint-register-form', 'blueprint-validate-checks',
+          ['blueprint-newversion-failed', 'blueprint-newversion-form', 'blueprint-newversion-notcompared', 'blueprint-newversion-rows', 'blueprint-onboard-failed', 'blueprint-onboard-newversion', 'blueprint-onboard-pin', 'blueprint-onboard-rail-register', 'blueprint-onboard-register', 'blueprint-onboard-validate', 'blueprint-register-form', 'blueprint-validate-checks',
            'blueprint-validate-form', 'blueprint-validate-result', 'blueprint-validate-sandbox'])
     # the steps rail: one definition, two widgets. The render-fed one is placed while there is no record (the only time Step 1's status is the chart lookup's), the GET-only one once a record
     # exists, so Step 3 and Step 4 flip in place when the sandbox verdict or the approval is written.
@@ -710,7 +713,7 @@ def main():
     check('step 1: a record places the live register card; no record (form, failed, resolved) the other',
           (last(state({'name': 'blueprint-a'}, record=record())), last(state({'name': 'blueprint-a'})), last(state({'url': URL, 'version': '0.3.1'}, resolve=OK)), last(state({'url': URL, 'version': '9'}, resolve={'error': 'x'}))),
           ('blueprint-onboard-register-live', 'blueprint-onboard-register', 'blueprint-onboard-register', 'blueprint-onboard-register'))
-    check('both rails are in the page\'s resourcesRefs', sorted(i['id'] for i in flex['spec']['resourcesRefs']['items'] if i['resource'] == 'steps'), ['blueprint-onboard-rail', 'blueprint-onboard-rail-register'])
+    check('the rails are in the page\'s resourcesRefs', sorted(i['id'] for i in flex['spec']['resourcesRefs']['items'] if i['resource'] == 'steps'), ['blueprint-newversion-rail', 'blueprint-onboard-rail', 'blueprint-onboard-rail-register'])
     check('the widgets of the Sandbox and Approve steps, the page and its header read blueprint-onboard-state',
           sorted(n for n in deps if n.startswith(('blueprint-sandbox-', 'blueprint-approve-', 'page-blueprint-onboard', 'blueprint-onboard-header', 'blueprint-onboard-sandbox', 'blueprint-onboard-approve')) and reads(n) != 'blueprint-onboard-state'), [])
     # the refresh buttons GET the RESTAction their step reads

@@ -14,7 +14,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, run, step, url, version]
+  keyExtras: [lostRace, name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: {{ .ra }}
@@ -46,7 +46,8 @@ spec:
              ({ eyebrow: "Step 3", eyebrowKey: "app.blueprint-onboarding.rail.step-3", title: "Sandbox test", titleKey: "app.blueprint-onboarding.sandbox.title",
                 status: (if .step == "sandbox" then (.sandbox.railStatus // "process") elif .step == "approve" then "finish" else "wait" end) } + rec($h.tested)),
              ({ eyebrow: "Step 4", eyebrowKey: "app.blueprint-onboarding.rail.step-4", title: "Approve", titleKey: "app.blueprint-onboarding.approve.title",
-                status: (if .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) } + rec($h.approved)),
+                status: (if .rejection != null then "wait" elif .approval.approved == true then "finish" elif .step == "approve" then "process" else "wait" end) }
+                + (if .rejection != null then ({ by: (.rejection.by // ""), at: (.rejection.at // "") } as $r | if $r.by != "" and $r.at != "" then { description: ("Rejected by " + $r.by + " · {moment:" + $r.at + "}"), descriptionKey: "app.blueprint-onboarding.reject.rail-rejected", descriptionParams: { by: $r.by, at: ("{moment:" + $r.at + "}") } } else {} end) else rec($h.approved) end)),
              { eyebrow: "Step 5", eyebrowKey: "app.blueprint-onboarding.rail.step-5", title: {{ include "portal.tenancyText" (list .root "Expose to tenants" "Expose to organizations") | quote }}, titleKey: "{{ include "portal.tenancyKey" (list .root "app.blueprint-onboarding.rail.expose") }}",
                status: (if .step == "expose" then "process" else "wait" end) } ] }
   resourcesRefs:

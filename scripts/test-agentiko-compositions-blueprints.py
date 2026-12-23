@@ -668,7 +668,9 @@ def filters_checks():
     lab = lambda **kw: {c['name']: c['certLabel'] for c in fx(community='1', **kw)['cards']}['azure-vm']
     check('certification: Approved here from the onboarding evidence, installed', lab(records=[rec], rollout=ro, compdefs=inst), 'Approved here')
     check('certification: not installed -> Community', lab(records=[rec], rollout=ro), 'Community')
-    check('certification: evidence at another digest -> Community', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x'}))], rollout=ro, compdefs=inst), 'Community')
+    check('certification: an approval at another digest -> Community', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x', 'approved.digest': 'x'}))], rollout=ro, compdefs=inst), 'Community')
+    check('certification: a new version submitted, this one still approved -> Approved here', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x', 'chart.by': 'cy', 'validated.digest': 'x'}))], rollout=ro, compdefs=inst), 'Approved here')
+    check('certification: a record from before the rule (no approved.digest) -> Community', lab(records=[dict(rec, data={k: v for k, v in rec['data'].items() if k != 'approved.digest'})], rollout=ro, compdefs=inst), 'Community')
     check('certification: the evidence unreadable -> Community', lab(compdefs=inst), 'Community')
     check('certification: Approved here is shown without Include community', 'azure-vm' in [c['name'] for c in fx(records=[rec], rollout=ro, compdefs=inst)['cards']], True)
     check('filters: need filters the cards', [c['name'] for c in out['cards']], ['aws-vm', 'azure-vm', 'gcp-vm'])

@@ -1,0 +1,25 @@
+{{/* Reject beside Approve, an ordinary (not red) button: the danger on this page is in approving. State "self" of approval.reject. Greyed for the person who submitted the version: a second admin decides; the reason is the hover text. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-reject-self
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reject
+    labelKey: app.blueprint-onboarding.reject.button
+    type: default
+    disabled: true
+    {{/* The Button reads `actions` unconditionally: a greyed one has none, so it is empty, not absent. */}}
+    actions: {}
+    disabledReason: You submitted this version. A second admin decides.
+    disabledReasonKey: app.blueprint-onboarding.reject.reason-self
+  resourcesRefs:
+    items: []

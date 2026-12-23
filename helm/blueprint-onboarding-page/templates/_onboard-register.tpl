@@ -14,7 +14,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, run, step, url, version]
+  keyExtras: [lostRace, name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: {{ .ra }}
@@ -88,7 +88,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, run, step, url, version]
+  keyExtras: [lostRace, name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: {{ .ra }}

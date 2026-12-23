@@ -1,0 +1,23 @@
+{{/* The five steps of the NEW version: Submit version is the current one (the rail says "Now" itself for the current step), the rest are open. The old version's names and dates do not stand here: they would read as if the new
+     version had been approved. Static, it reads nothing. */}}
+kind: Steps
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-rail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    orientation: horizontal
+    size: small
+    current: 0
+    items:
+    - { eyebrow: Step 1, eyebrowKey: app.blueprint-onboarding.rail.step-1, title: Submit version, titleKey: app.blueprint-onboarding.newversion.rail-submit, status: process }
+    - { eyebrow: Step 2, eyebrowKey: app.blueprint-onboarding.rail.step-2, title: Validate, titleKey: app.blueprint-onboarding.rail.validate, status: wait }
+    - { eyebrow: Step 3, eyebrowKey: app.blueprint-onboarding.rail.step-3, title: Sandbox test, titleKey: app.blueprint-onboarding.sandbox.title, status: wait }
+    - { eyebrow: Step 4, eyebrowKey: app.blueprint-onboarding.rail.step-4, title: Approve, titleKey: app.blueprint-onboarding.approve.title, status: wait }
+    - { eyebrow: Step 5, eyebrowKey: app.blueprint-onboarding.rail.step-5, title: {{ include "portal.tenancyText" (list $ "Expose to tenants" "Expose to organizations") | quote }}, titleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.rail.expose") }}, status: wait }
+  resourcesRefs:
+    items: []

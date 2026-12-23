@@ -136,7 +136,7 @@
         name: record
         iterator: >-
           [ . as $d | select(($d.record // null) != null) | { approve: true } ]
-      path: /api/v1/namespaces/{{ .Values.settingsNamespace | default "krateo-system" }}/configmaps/blueprint-rollout-settings
+      path: /api/v1/namespaces/{{ .Values.settingsNamespace | default "krateo-system" }}/configmaps/{{ .Values.settingsName | default "blueprint-rollout-settings" }}
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -245,6 +245,28 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
         - 'Content-Type: application/json'
       continueOnError: true
       errorKey: resolveError
+      payload: '${ (.url | tostring) as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: (.version | tostring) } else { url: $u, version: (.version | tostring) } end) } | tojson }'
+    {{/* A NEW VERSION of a registered blueprint (?name=<registered>&version=<other>): the same /inspect POST as `resolve`, for the version typed and the chart URL the RECORD holds (chart.url is
+         immutable), only when a record exists and the version differs from the record's chart.version. The page then compares what it answers with the approved version (`update` in the state). */}}
+    - name: resolveUpdate
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | (($d.name // "") | tostring) as $n
+            | ([ ($d.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $n)) ] | first // null) as $rec
+            | select($rec != null)
+            | ($rec.data // {}) as $r | (($r["chart.url"] // "") | tostring) as $u | (($d.version // "") | tostring) as $v
+            | select(($u | test("^oci://[^ ]+$|^https://[^/ ]+/[^ ]*[^/ ]$")) and (($u | endswith(".tgz")) | not) and ($v | test("^[0-9A-Za-z][0-9A-Za-z.+_-]*$")) and $v != (($r["chart.version"] // "") | tostring))
+            | { url: $u, version: $v } ]
+      endpointRef:
+        name: blueprint-render-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: /inspect
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+      continueOnError: true
+      errorKey: resolveUpdateError
       payload: '${ (.url | tostring) as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: (.version | tostring) } else { url: $u, version: (.version | tostring) } end) } | tojson }'
     {{/* Step 2: the pinned chart, looked at first (POST /inspect: its sandbox-values.yaml, which names the values the Sandbox test installs with), then rendered with those values,
          only when asked (?step=validate) and registered. */}}
@@ -438,6 +460,70 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
        elif $refuse != null then "failed"
        else "resolved" end) as $state
     | ($err | test("unauthori[sz]ed|denied|authentication required|\\b40[13]\\b|forbidden|requires? auth"; "i")) as $private
+    {{/* THE UPDATE (a new version of a registered blueprint): computed from the record, the answer of `resolveUpdate` and the typed `version`. It compares the NEW chart with the approved
+         version (approved.*), never with chart.*, which holds what was last submitted. Rows on main: the usage meters and the metering (Removed first, then Changed, then Added: the order is the
+         server's), each with what it was and what it is. The record holds nothing else of the approved version to compare (no critical actions, kinds or inputs), see the test. `submit` is the data the write carries: chart.version, the digest, chart.by (the caller) and the usage and metering of the new chart; chart.at is added by the Form at
+         click time. A key the record holds and the new chart no longer declares is written null (a merge-patch delete), because the guard cannot see a leftover, and so is every
+         rejected.* key (a new submission removes the earlier rejection). */}}
+    | (($rec.data // {}) as $ud
+       | (($ud["chart.url"] // "") | str) as $uurl
+       | (($uurl | test("^https://[^/ ]+/[^ ]*[^/ ]$")) and ($uurl | endswith(".tgz") | not)) as $uRepo
+       | ((.resolveUpdate // null) | if type == "object" then . else {} end) as $ur
+       | (($ur.error // "") | str) as $uSvc
+       | (if $uSvc != "" then $uSvc else failedSayService(.resolveUpdateError; "The chart service") end) as $uErr
+       | (if $uRepo then (($ur.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($ur.digest // "") | str) end) as $uDigest
+       | (($ur.values // {}) | if type == "object" then . else {} end) as $uVals
+       | ((($ur.metadata // {}).annotations // {}) | if type == "object" then . else {} end) as $uAnn
+       | ($uAnn["krateo.io/metering"] // null) as $uMetRaw
+       | (if $uMetRaw == null or $uMetRaw == "adapter" or $uMetRaw == "host" then "" else "The chart's krateo.io/metering annotation must be adapter or host." end) as $uMetErr
+       | (usageRefusal($uVals)) as $uUseErr
+       | (if $uMetErr != "" then { title: "The chart declares a metering that is not valid", message: $uMetErr } elif $uUseErr != "" then { title: "The chart declares a usage that is not valid", message: $uUseErr } else null end) as $uRefuse
+       | (($ud["chart.version"] // "") | str) as $from
+       | (($ud["chart.digest"] // $ud["chart.archiveDigest"] // "") | str) as $curDigest
+       | (($ud["approved.version"] // "") | str) as $av
+       | (($ud["approved.digest"] // "") | str) as $ad
+       | usageOf(($ud["approved.usage"] // "") | str) as $aUse
+       | usageOf(usageString($uVals)) as $nUse
+       | ((($ud["approved.metering"] // "") | str | if . == "" then "host" else . end)) as $aMet
+       | ((if $uMetRaw == null then "host" else $uMetRaw end)) as $nMet
+       | (if $ad == "" then [] else
+            (($aUse | map({ key: .name, value: . }) | from_entries) as $o | ($nUse | map({ key: .name, value: . }) | from_entries) as $n
+             | def both($m): $m.unit + " · " + $m.kind;
+               def part($p; $m): if $p.unit != $m.unit and $p.kind != $m.kind then both($p) elif $p.unit != $m.unit then $p.unit else $p.kind end;
+               def partNow($p; $m): if $p.unit != $m.unit and $p.kind != $m.kind then both($m) elif $p.unit != $m.unit then $m.unit else $m.kind end;
+               [ $aUse[] | select($n[.name] == null) | { kind: "Removed", item: "meter", name: .name, was: both(.), now: null } ]
+               + [ $nUse[] | . as $m | $o[$m.name] as $p | select($p != null and $p != $m) | { kind: "Changed", item: "meter", name: $m.name, was: part($p; $m), now: partNow($p; $m) } ]
+               + (if $aMet != $nMet then [ { kind: "Changed", item: "metering", name: "", was: $aMet, now: $nMet } ] else [] end)
+               + [ $nUse[] | select($o[.name] == null) | { kind: "Added", item: "meter", name: .name, was: null, now: both(.), note: "newMeter" } ]
+             | sort_by(if .kind == "Removed" then 0 elif .kind == "Changed" then 1 else 2 end)) end) as $rows
+       {{/* WHAT THE COMPARISON DOES NOT COVER, said on the page so that nobody reads "nothing else changed" into a table of meters: each further part is ONE line here, with the record key the approved side
+            is read from (written when a version is approved) and `computed`, true once the rows for it exist in $rows above. A part is listed as not compared while the record has no key for it OR its rows
+            are not built yet; it leaves the list by itself when both hold. The listed ids are in this order (gate, kinds, inputs): the sentence's catalog message selects on them in this form. */}}
+       | ([ { id: "gate", key: "approved.gate", computed: false }, { id: "kinds", key: "approved.resource", computed: false }, { id: "inputs", key: "approved.inputs", computed: false } ]
+          | map(select(($ud[.key] == null) or (.computed | not)) | .id)) as $notCompared
+       | ($rec != null and ((.version // "") | tostring) != "" and (((.version // "") | tostring) != $from)) as $on
+       | (if ($on | not) then "none"
+          elif $uErr != "" or $uDigest == "" or $uRefuse != null then "failed"
+          elif $uDigest == $curDigest then "same"
+          else "resolved" end) as $uState
+       | { show: $on,
+           state: $uState,
+           from: $from,
+           to: ((.version // "") | tostring),
+           digest: (if $uState == "resolved" then $uDigest else "" end),
+           approved: { version: $av, digest: $ad },
+           rows: (if $uState == "resolved" then $rows else [] end),
+           count: (if $uState == "resolved" then ($rows | length) else 0 end),
+           notCompared: (if $uState == "resolved" and $ad != "" then $notCompared else [] end),
+           failure: (if $uState != "failed" then null
+                     elif $uErr != "" then { title: "The chart could not be resolved", summary: "Nothing was submitted. Check the version, then try again.", detail: $uErr }
+                     elif $uRefuse != null then { title: $uRefuse.title, summary: $uRefuse.message, detail: "" }
+                     else { title: "The chart has no digest to pin", summary: "The render service did not return the chart's digest, so it cannot be pinned. Nothing was submitted.", detail: "" } end),
+           submit: (if $uState != "resolved" or ((.username // "") | str) == "" then null
+                    else ( { "chart.version": ((.version // "") | tostring), (if $uRepo then "chart.archiveDigest" else "chart.digest" end): $uDigest, "chart.by": ((.username // "") | str) }
+                           + (if $uMetRaw != null and $uMetRaw != "" then { "chart.metering": $uMetRaw } else (if $ud["chart.metering"] != null then { "chart.metering": null } else {} end) end)
+                           + (if usageString($uVals) != "" then { "chart.usage": usageString($uVals) } else (if $ud["chart.usage"] != null then { "chart.usage": null } else {} end) end)
+                           + ([ "chart.gate", "chart.groups", "chart.resource", "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | map(select($ud[.] != null) | { key: ., value: null }) | from_entries) ) end) }) as $update
     | (($rec.data // {}) as $rd
        | ((.validate // null) | if type == "object" then . else {} end) as $v
        | (($v.error // "") | str) as $vsvc
@@ -480,6 +566,14 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
            tested: (((cm("rollout") | (.data // {})) as $ro | (($ro[$name + ".last-test"] // "") | str | startswith("Passed")) and (($ro[$name + ".tested-digest"] // "") | str) == $pinned and $pinned != "")),
            recorded: { version: (($rd["validated.version"] // "") | str), digest: (($rd["validated.digest"] // "") | str), at: (($rd["validated.at"] // "") | str), by: (($rd["validated.by"] // "") | str) }
          }) as $validation
+    {{/* THE REJECTION: the record's five rejected.* keys, ALL five present and non-empty, and rejected.digest equal to the digest the record carries now (chart.digest, or chart.archiveDigest
+         for an https chart). A stale rejection of an earlier digest is never shown for a newer one; a partial set (the guard writes all five together) shows nothing. The reason is plain text. */}}
+    | (if $rec == null then null else
+        (($rec.data // {}) as $rj
+         | ((($rj["chart.digest"] // $rj["chart.archiveDigest"] // "")) | str) as $rcd
+         | { by: (($rj["rejected.by"] // "") | str), at: (($rj["rejected.at"] // "") | str), version: (($rj["rejected.version"] // "") | str), digest: (($rj["rejected.digest"] // "") | str), reason: (($rj["rejected.reason"] // "") | str),
+             approvedVersion: (($rj["approved.version"] // "") | str) }
+         | select(.by != "" and .at != "" and .version != "" and .digest != "" and .reason != "" and .digest == $rcd)) // null end) as $rejection
     | (if ((.step // "") | tostring) != "approve" or $rec == null then null else
         (($rec.data // {}) as $d
          | (cm("rollout") | (.data // {})) as $ro
@@ -529,6 +623,14 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                     elif ($approvers | length) == 0 then "unknown"
                     elif ($isApprover | not) then "waiting"
                     else "approve" end),
+             {{/* REJECT beside Approve, for an approver: `open` (the Reject button opens the reason panel) or `self` (greyed: the caller submitted this version). The button exists only while the
+                  settings object carries decide.reject "true": that is blueprint-rollout's own statement that it enforces rejecting (nobody sets it by hand; from its next version on it publishes the key).
+                  Missing, anything else or an unreadable settings object: `none`, no button and no error, so a platform that cannot enforce a rejection never offers one. */}}
+             reject: (if $approved or $rejection != null or ($approvers | length) == 0 or ($isApprover | not) then "none"
+                      elif ((($set["decide.reject"] // "") | str) != "true") then "none"
+                      elif ($checks | map(select(.id == "submitter" and (.ok | not))) | length) > 0 then "self"
+                      else "open" end),
+             rejectBase: { "rejected.by": $me, "rejected.version": $cv, "rejected.digest": $cd },
              approved: $approved,
              name: $name,
              contract: (proofText($proof) // contractText(($d["contract.version"] // "") | str)),
@@ -763,7 +865,16 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                       validated: { by: (if ($h["validated.digest"] // "") != "" and ($h["validated.digest"] // "") == $hd then who("validated") else "" end), at: (if ($h["validated.digest"] // "") != "" and ($h["validated.digest"] // "") == $hd then when("validated") else "" end) },
                       tested: { by: "", at: (if $hd != "" and $htd == $hd and ($hlt[0] // "" | startswith("Passed")) then (($hlt[2] // "") | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") then . else "" end) else "" end) },
                       approved: { by: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then who("approved") else "" end), at: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then when("approved") else "" end) } }),
+        update: $update,
         approval: $approval,
+        rejection: $rejection,
+        {{/* THE OTHER PERSON WAS FASTER: after a refused Approve or Reject (the record guard, or a 409) the Form sets the page extra lostRace (reject | approve) and every widget reads again. When the record now
+             holds a decision (a rejection of the digest it carries, or an approval of it) the page says who decided it and when; with none, nothing is said here (the Form's own error stands). */}}
+        lost: ((((.lostRace // "") | tostring)) as $lr
+               | if $lr != "approve" and $lr != "reject" then null
+                 elif $rejection != null then { which: ($lr[0:1] + "r"), by: $rejection.by, at: $rejection.at, version: $rejection.version }
+                 elif $approval != null and $approval.approved == true then { which: ($lr[0:1] + "a"), by: $approval.approvedRecord.by, at: $approval.approvedRecord.at, version: $approval.approvedRecord.version }
+                 else null end),
         sandbox: $sandbox,
         prereq: $prereq,
         contract: $contract,

@@ -192,7 +192,7 @@ def main():
     ids = lambda st: [i['resourceRefId'] for i in tpl(card, st, 'items')]  # noqa: E731
     check('card, all met: facts, the ticks and the form; no success banner (the ticks say it)', ids(state()), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form'])
     fbar = DOCS[('Form', 'blueprint-approve-form')]['spec']
-    check('Check again is a referenced Button in the form bar, declared on the form', (fbar['widgetData']['buttonConfig'].get('extraRefIds'), [r['id'] for r in fbar['resourcesRefs']['items']]), (['blueprint-approve-again'], ['blueprint-approve-again']))
+    check('Check again is a referenced Button in the form bar, declared on the form, and Reject follows it (test-blueprint-reject.py)', (fbar['widgetData']['buttonConfig'].get('extraRefIds'), [r['id'] for r in fbar['resourcesRefs']['items']]), (['blueprint-approve-again', 'blueprint-reject-open', 'blueprint-reject-self'], ['blueprint-approve-again']))
     check('card, a check unmet but the gate open: no "Approve is available"; the same form, Approve disabled in it, and no second line (the unmet check\'s line says it)', ids(state(username=SUBMITTER)),
           ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form'])
     happens = DOCS[('Descriptions', 'blueprint-approve-happens')]['spec']['widgetData']

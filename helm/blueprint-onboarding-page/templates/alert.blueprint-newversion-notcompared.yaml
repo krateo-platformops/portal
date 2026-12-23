@@ -1,0 +1,26 @@
+{{/* The parts of a version this comparison does not cover, named: the record of the approved version holds no critical actions, kinds or input fields to compare with (or their rows are not built yet).
+     One line, listing exactly those parts; it shrinks by itself as the record gains them (state `update.notCompared`, which says why). The subject is picked by ICU select on the ids in
+     the order gate, kinds, inputs. Without it a table of meters would read as "nothing else changed". */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-notcompared
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-render
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: "{which, select, gki {Critical actions, kinds and input fields aren’t} gk {Critical actions and kinds aren’t} gi {Critical actions and input fields aren’t} ki {Kinds and input fields aren’t} g {Critical actions aren’t} k {Kinds aren’t} other {Input fields aren’t}} compared yet: the approved version has no record of them."
+    titleKey: app.blueprint-onboarding.newversion.not-compared
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { which: ((.update.notCompared // []) | map(.[0:1]) | join("")) } }'
+  resourcesRefs:
+    items: []

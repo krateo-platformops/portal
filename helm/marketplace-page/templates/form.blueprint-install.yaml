@@ -102,6 +102,41 @@ spec:
                 {{/* Form CRD, where every payloadToOverride value is a string (an object here refused */}}
                 {{/* the whole form, on every install). */}}
                 - { name: spec, value: '${ (.json | del(.name) | del(.namespace)) | walk(if type == "object" then with_entries(select(.value != null and .value != "" and .value != {} and .value != [])) else . end) }' }
+        - id: submit-waiting
+          type: rest
+          resourceRefId: create-compdef
+          headers:
+            - 'Content-Type: application/json'
+          onSuccessNavigateTo: '${ "/blueprints/" + .json.metadata.namespace + "/" + .json.metadata.name }'
+          {{/* The same write as `submit`, for a version that is WAITING for approval here (portal.waitingApprovalDefs): the platform does not refuse it, so the confirmation says it. Picked by submitActionId only then. */}}
+          confirmation:
+            title: "Install {version}?"
+            titleKey: app.marketplace.install.waiting-title
+            titleParams: {}
+            message: "{version} is waiting for approval here. Install anyway?"
+            messageKey: app.marketplace.install.waiting-message
+            messageParams: {}
+            okLabel: Install anyway
+            okLabelKey: app.marketplace.install.waiting-ok
+          successMessage: Blueprint installed
+          {{/* The refusal in one plain sentence (MKT-2); what the platform said stays behind the form's Details. */}}
+          {{/* English only: the sentence is chosen at the moment of the refusal from the response, and a */}}
+          {{/* *Key sibling is fixed at render time, so it cannot pick between them. */}}
+          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You are not allowed to do this here. Ask an administrator for access to this namespace." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Something with this name already exists in this namespace. Choose another name." elif ((.response.code // 0) == 400 or (.response.code // 0) == 422 or (.response.reason // "") == "Invalid" or (.response.reason // "") == "BadRequest") then "The platform did not accept these values. Check the fields and try again." else "This could not be saved. Try again in a moment." end }'
+          {{/* Body = metadata (name from the form, namespace fixed to the release ns) + spec */}}
+          {{/* (the form values minus the synthetic name). antd registers the hidden-section */}}
+          {{/* fields, so an untouched optional object rides along EMPTY (e.g. deploy.targetRef:{}), */}}
+          {{/* which the real CRD rejects (targetRef.name required) → 422. RECURSIVELY prune empty */}}
+          {{/* values (null / "" / {} / []) bottom-up so only filled objects (chart) remain. */}}
+          payload:
+            apiVersion: core.krateo.io/v1alpha1
+            kind: CompositionDefinition
+            metadata:
+              namespace: {{ $.Values.namespace }}
+          payloadToOverride:
+            - { name: metadata.name, value: '${ .json.name }' }
+            - { name: metadata.namespace, value: '${ .json.namespace }' }
+            - { name: spec, value: '${ (.json | del(.name) | del(.namespace)) | walk(if type == "object" then with_entries(select(.value != null and .value != "" and .value != {} and .value != [])) else . end) }' }
   widgetDataTemplate:
     - forPath: schema
       expression: '${ .schemaSpec }'
@@ -110,6 +145,12 @@ spec:
     - forPath: buttonConfig.primary.labelKey
       expression: '${ if .noun == "controller" then "app.marketplace.install.register-controller" else "app.marketplace.install.install-blueprint" end }'
     - forPath: actions.rest[0].successMessageKey
+      expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" else "app.marketplace.install.blueprint-installed" end }'
+    - forPath: actions.rest[2].confirmation.titleParams
+      expression: '${ { version: (.waiting.version // "") } }'
+    - forPath: actions.rest[2].confirmation.messageParams
+      expression: '${ { version: (.waiting.version // "") } }'
+    - forPath: actions.rest[2].successMessageKey
       expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" else "app.marketplace.install.blueprint-installed" end }'
     - forPath: initialValues
       expression: '${ .initialValues }'
@@ -125,7 +166,7 @@ spec:
     - forPath: optionLabels
       expression: '${ .optionLabels // [] }'
     - forPath: submitActionId
-      expression: '${ if .projection != null then "submit-projected" else "submit" end }'
+      expression: '${ if .projection != null then "submit-projected" elif .waiting != null then "submit-waiting" else "submit" end }'
     - forPath: actions.rest[1].ops[0].payload
       expression: '${ .projection.restaction // {} }'
     - forPath: actions.rest[1].ops[0].payloadToOverride[0].value
@@ -135,6 +176,8 @@ spec:
     {{/* The formdef's specBase (upgradePolicy, and a controller's resyncInterval) goes UNDER the */}}
     {{/* form's spec: what the person set wins, and an unopened section still writes the choice. */}}
     - forPath: actions.rest[0].payloadToOverride[2].value
+      expression: '${ "${ " + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | (if .deploy.targetRef.name == " + (.hub | tojson) + " then del(.deploy) else . end) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end)) }" }'
+    - forPath: actions.rest[2].payloadToOverride[2].value
       expression: '${ "${ " + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | (if .deploy.targetRef.name == " + (.hub | tojson) + " then del(.deploy) else . end) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end)) }" }'
     - forPath: actions.rest[1].ops[1].payloadToOverride[2].value
       expression: '${ "${ (" + ((.specBase // {}) | tojson) + " * ((.json | del(.name) | del(.namespace)) | (if .deploy.targetRef.name == " + (.hub | tojson) + " then del(.deploy) else . end) | walk(if type == \"object\" then with_entries(select(.value != null and .value != \"\" and .value != {} and .value != [])) else . end))) + " + ({ apiRef: (.projection.apiRef // null), statusDataTemplate: (.projection.statusDataTemplate // null) } | tojson) + " }" }'

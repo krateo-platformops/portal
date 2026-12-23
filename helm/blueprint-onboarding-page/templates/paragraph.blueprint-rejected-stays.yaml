@@ -1,0 +1,24 @@
+{{/* What the rejection leaves alone: the approved version stays approved and in use. Placed only when a version is approved. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-rejected-stays
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    type: secondary
+    text: "Version {version} stays approved and in use."
+    textKey: app.blueprint-onboarding.reject.stays
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { version: (.rejection.approvedVersion // "") } }'
+  resourcesRefs:
+    items: []

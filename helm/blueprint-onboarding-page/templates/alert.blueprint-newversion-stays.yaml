@@ -1,0 +1,24 @@
+{{/* The sentence that matters most: the approved version stays approved and in use until the new one is approved. Only when a version is approved. Reads the GET-only state. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-stays
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: "Version {version} stays approved and in use until {to} is approved."
+    titleKey: app.blueprint-onboarding.newversion.stays
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { version: (.update.approved.version // ""), to: (.update.to // "") } }'
+  resourcesRefs:
+    items: []

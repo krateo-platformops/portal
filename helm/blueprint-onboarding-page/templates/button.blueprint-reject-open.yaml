@@ -1,0 +1,35 @@
+{{/* Reject beside Approve, an ordinary (not red) button: the danger on this page is in approving. State "open" of approval.reject. Opens the reason panel (a drawer holding the Form). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-reject-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reject
+    labelKey: app.blueprint-onboarding.reject.button
+    type: default
+    clickActionId: open-reject
+    actions:
+      openDrawer:
+        - id: open-reject
+          type: openDrawer
+          resourceRefId: reject-form
+          title: Reject this version
+          titleKey: app.blueprint-onboarding.reject.drawer-title
+          size: default
+  resourcesRefs:
+    items:
+      - id: reject-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-reject-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET
