@@ -366,10 +366,20 @@ def check_floor_covers_when():
     return f
 
 
+def check_preview_reason_wraps():
+    f = []
+    cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
+    expect(f, 'the Capability column wraps: it carries the sentence that says why nothing is listed', cols['capability'].get('wrap'), True)
+    # CONTROL: the check can fail
+    if dict(cols['capability'], wrap=False).get('wrap') is True:
+        f.append('control: wrap=False was read as wrap')
+    return f
+
+
 CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
-          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when]
+          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps]
 
 
 def main():
