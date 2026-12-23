@@ -4,7 +4,7 @@
 {{/* · its live state (OK / ALERT / PENDING; none when the alert is gone, which the text chip says); */}}
 {{/* · how long it has been OK (Alert.status.okSince), only while OK; */}}
 {{/* · which incident of that alert this is ("3rd incident from this alert"); */}}
-{{/* · when it started. */}}
+{{/* · when it started; · when it was analyzed (every state but Open). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -37,7 +37,8 @@ spec:
              (if (.compRoute // "") != "" then "incident-composition-link" else empty end),
              (if (.alertOkFor // "") != "" then "incident-alert-oksince" else empty end),
              (if (.ordinalLabel // "") != "" then "incident-alert-ordinal" else empty end),
-             (if (.startedLabel // "") != "" then "incident-started" else empty end) ] as $facts
+             (if (.startedLabel // "") != "" then "incident-started" else empty end),
+             (if (.analyzedLabel // "") != "" then "incident-analyzed" else empty end) ] as $facts
         | (if (.alertStateLabel // "") != "" then [ { resourceRefId: "incident-alert-state" } ] else [] end) as $state
         | [ $facts | to_entries[]
             | (if .key > 0 then [ { resourceRefId: ("incident-fact-sep-" + ((.key - 1) | tostring)) } ] else [] end)
@@ -57,6 +58,12 @@ spec:
       name: incident-composition-link
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: incident-analyzed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-analyzed
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: incident-started
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -109,6 +116,12 @@ spec:
     - id: incident-fact-sep-3
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-fact-sep-3
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: incident-fact-sep-4
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-fact-sep-4
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

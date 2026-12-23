@@ -121,7 +121,24 @@ spec:
          + ($distinct | tostring) + " distinct problems; the most frequent are: " + $top + ". Explain the likely root causes and which ones matter,"
          + " and give concrete, ordered recovery steps; where a fix is a safe Kubernetes change, propose it so I can confirm it."
        end
-       + (if $qRaw != "" and ($failed | not) and ($rows | length) > 0 then " The page is searched for \"" + ($qRaw | cap(80)) + "\": these are only the errors that match it, among the 40 most frequent." else "" end)) as $ask
+       + (if $qRaw != "" and ($failed | not) and ($rows | length) > 0 then " The page is searched for \"" + ($qRaw | cap(80)) + "\": these are only the errors that match it, among the 40 most frequent." else "" end)) as $askTele
+    {{/* Ask Agentiko asks about the tab the person is on: Telemetry keeps the digest above; Traces, SLOs, Components and Reconciliation each name what that tab shows,
+         the window the page shows (the range chip) and the page's own filters, so a question from Traces is not about log errors. */}}
+    | (((.range // "24h") | tostring) | if . == "1h" then "hour" elif . == "6h" then "6 hours" elif . == "7d" then "7 days" else "24 hours" end) as $shownWindow
+    | ((($x.tab // "") | tostring)) as $tabName
+    | (if $tabName == "Traces" then
+         "Review the traces of my platform over the last " + $shownWindow
+         + ((($x.traceService // "") | tostring) as $s | if $s != "" then ", for the service " + ($s | cap(80)) else "" end)
+         + ((($x.traceStatus // "") | tostring) as $s | if $s != "" then ", only the " + ($s | cap(40)) + " spans" else "" end)
+         + ": find the slow or failing ones, name the services involved and the likely cause, and say what to check or change."
+       elif $tabName == "SLOs" then
+         "Review the service level objectives of my platform over the last " + $shownWindow + ": say which objective is at risk or missed, why, and what to do about it."
+       elif $tabName == "Components" then
+         "Review the components of my platform, the Deployments the Installer declares and what runs now: say which are not ready, scaled to zero or on an older version than declared, and what to do."
+       elif $tabName == "Telemetry" then $askTele
+       else
+         "Review the reconciliation of my platform's compositions over the last " + $shownWindow + ": say which are not ready or slow to reconcile, why, and what to do."
+       end) as $ask
     | ([ "range", "tab", "serviceName", "limit", "traceService", "traceUser", "traceStatus", "projects", "latencyBy", "status", "componentStatus", "q", "view" ]
        | map(. as $k | (($x[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) + "&") | join("")) as $keep
     | (if $r == "1h" then "1 h" elif $r == "7d" then "7 d" else "24 h" end) as $windowShort

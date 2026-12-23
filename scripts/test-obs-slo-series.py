@@ -171,6 +171,7 @@ def check_day(c):
     gap = {t for t in slots if GAP[0] + shift <= t < GAP[1] + shift}
     expect(p, 'the gap is 4 slots', len(gap), 4)
     expect(p, 'the label names the window and the step', out['window']['label'], 'TRENDS · last 24 hours · one point per 30 minutes')
+    expect(p, 'and says it by its key, with the range', (out['window']['labelKey'], out['window']['labelParams']), ('app.observability.slo-trend.window', {'range': '24h'}))
     for chart in ('uiP95', 'apiP95', 'apiFail', 'wfFail', 'wf4xx'):
         d = out['charts'][chart]
         expect(p, f'{chart}: ok', d['state'], 'ok')
@@ -298,6 +299,10 @@ def check_diagnostics(c):
     expect(p, 'quiet: the attributes dropped are counted', ' attributes dropped' in out['summary']['text'] or ' attribute dropped' in out['summary']['text'], True)
     expect(p, 'quiet: the abandoned share is a range in percent', ' abandoned share 5–5 %' in (' ' + out['summary']['text']), True)
     expect(p, 'quiet: the traffic', out['summary']['text'].endswith(' SLI spans'), True)
+    sp = out['summary']['textParams']
+    expect(p, 'quiet: the summary by its key, each part a word for its state and the figures as numbers', (out['summary']['textKey'], sp['attention'], sp['names'], sp['dropped'], sp['attrs'], sp['abandoned'], sp['spans']),
+           ('app.observability.slo-diag.summary', 'no', 'some', 0, 'some', 'range', 'some'))
+    expect(p, 'quiet: the figures are numbers, not text', all(isinstance(sp[k], (int, float)) and not isinstance(sp[k], bool) for k in ('dropped', 'attrCount', 'low', 'high', 'spanCount')), True)
     codes = sorted({r['series'] for r in out['charts']['spans']['data']})
     expect(p, 'spans: one line per span name', codes, ['GET /call', 'krateo.composition.open', 'krateo.form.submit', 'krateo.page.load', 'krateo.widget.fetch'])
     expect(p, 'abandoned: per action, in percent', sorted({r['series'] for r in out['charts']['abandoned']['data']}), ['krateo.composition.open', 'krateo.form.submit'])
@@ -335,6 +340,10 @@ def check_diagnostics(c):
     expect(p, 'a share that fell by less than half is not flagged', collapse(share_late=0.03)['summary']['collapsed'], [])
     expect(p, 'a steady share: not flagged, and the line says its range', (collapse()['summary']['attention'], ' abandoned share 5–5 %' in (' ' + collapse()['summary']['text'])), (False, True))
     nothing = resolve(c, DIAG, '24h', lambda cur, step: {s: ch([]) for s in STAGES[DIAG]})[1]
+    expect(p, 'a failed counter says error by params, a dropped-span count is a number', ((bad['summary']['textParams']['names'], bad['summary']['textParams']['attention'])), ('error', 'yes'))
+    expect(p, 'dropped for their name: the count is a number', (hot['summary']['textParams']['names'], hot['summary']['textParams']['dropped'] > 0), ('some', True))
+    expect(p, 'a collapsed share: the actions are listed with their figures, no English word between them', (broke['summary']['textParams']['abandoned'], broke['summary']['textParams']['actions']),
+           ('collapsed', 'krateo.composition.open (5 % → 0 %), krateo.form.submit (5 % → 0 %)'))
     expect(p, 'nothing counted: said so, not "0"', (nothing['summary']['attention'], 'no SLI spans in this window' in nothing['summary']['text'],
            'no dropped-span counter in this window' in nothing['summary']['text']), (False, True, True))
     return p

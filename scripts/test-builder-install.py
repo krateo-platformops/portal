@@ -180,7 +180,7 @@ def resolve(chart, name, responses, extras):
     response, or to the string ERROR for a failed call; a step with no entry was not served."""
     ra = chart.get('RESTAction', name)
     data = copy.deepcopy(extras)
-    for step in ra['spec']['api']:
+    for step in ra['spec'].get('api') or []:  # a RESTAction that only reshapes the request's own extras has no steps
         step_name = step['name']
         if step_name not in responses:
             continue

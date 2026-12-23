@@ -61,7 +61,7 @@ tbi = tpr.tbi
 NS = tbi.NS
 expr, expect = tpr.expr, tpr.expect
 WIDGETS = (('Flex', 'incident-rem-step-1'), ('Markdown', 'incident-rem-step-md-1'),
-           ('Button', 'incident-rem-apply'), ('Markdown', 'incident-rem-apply-stale'), ('Button', 'incident-rem-applied'),
+           ('Button', 'incident-rem-apply'), ('Button', 'incident-rem-apply-stale-btn'), ('Markdown', 'incident-rem-apply-stale'), ('Collapse', 'incident-rem-apply-stale-details'), ('Markdown', 'incident-rem-apply-stale-raw'), ('Button', 'incident-rem-applied'),
            ('Flex', 'incident-rem-script-actions'), ('Flex', 'incident-rem-apply-actions'), ('Button', 'incident-rem-copy-fix'), ('Button', 'incident-rem-run-apply'),
            ('Tabs', 'incident-detail-tabs'),
            ('Table', 'incident-apply-runs'), ('Markdown', 'incident-apply-runs-output'))
@@ -156,18 +156,21 @@ def check_apply_patches_a_composition(chart):
     out, w = resolve(chart, incident('comp-1', apply_action=COMPOSITION), 'composition')
     expect(f, 'Apply, not "I applied it"', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     act = w['incident-rem-apply']['actions']['rest'][0]
+    first = act['ops'][0]
+    words = {k: first.pop(k) for k in ('errorMessage', 'errorMessageKey', 'errorMessageParams', 'errorDetails', 'errorDetailsKey')}
     expect(f, 'ops', act['ops'], [{'resourceRefId': 'apply-target-patch', 'payload': COMPOSITION['payload']},
                                    {'resourceRefId': 'apply-mark-incident', 'payload': {'spec': {'applied': True}}}])
     expect(f, 'top-level ref is the first op', act['resourceRefId'], 'apply-target-patch')
-    # A refusal says in one plain sentence what was not applied and what to do, naming the kind, and never
-    # explains the platform's RBAC model (the status line of the toast already carries the server's word).
-    msg = act.get('errorMessage', '')
-    expect(f, 'a refused apply says why and what to do',
-           all(x in msg for x in (COMPOSITION['resource'], 'ask someone who is', 'apply the fix yourself')), True)
-    expect(f, 'a refused apply does not explain RBAC', any(x in msg.lower() for x in ('platform admin', 'forbidden', 'rbac')), False)
-    expect(f, 'its text is a catalog key with the kind as a parameter',
-           (act.get('errorMessageKey'), act.get('errorMessageParams')),
-           ('app.incidents.apply.refused', {'resource': COMPOSITION['resource']}))
+    # A refusal says in one plain sentence what was not applied, naming the kind; what to do is behind "Details". The words
+    # sit on the write's op: a rest action with ops reads only its ops' words. It never explains the platform's RBAC model
+    # (the status line of the toast already carries the server's word).
+    expect(f, 'a refused apply says in one sentence what was not changed', words['errorMessage'], COMPOSITION['resource'] + ' was not changed.')
+    expect(f, 'the help says what to do', all(x in words['errorDetails'] for x in ('copy the fix and apply it yourself', 'ask someone who can', 'reload the incident')), True)
+    expect(f, 'a refused apply does not explain RBAC', any(x in (words['errorMessage'] + words['errorDetails']).lower() for x in ('platform admin', 'forbidden', 'rbac')), False)
+    expect(f, 'the sentence and the help are catalog keys, the kind a parameter',
+           (words['errorMessageKey'], words['errorMessageParams'], words['errorDetailsKey']),
+           ('app.incidents.apply.refused-sentence', {'resource': COMPOSITION['resource']}, 'app.incidents.apply.refused-help'))
+    expect(f, 'the action itself carries no words (they would never be read)', [k for k in act if k.startswith('error')], [])
     r = {x['id']: x for x in refs(chart, 'Button', 'incident-rem-apply', out)}
     expect(f, 'only the patch target and the incident', sorted(r), ['apply-mark-incident', 'apply-target-patch'])
     expect(f, 'target', {k: r['apply-target-patch'][k] for k in ('apiVersion', 'resource', 'name', 'namespace', 'verb')},
@@ -205,7 +208,8 @@ def check_apply_deletes_without_a_body(chart):
     f = []
     out, w = resolve(chart, incident('del-1', apply_action=POD_DELETE), 'delete')
     ops = w['incident-rem-apply']['actions']['rest'][0]['ops']
-    expect(f, 'delete op has no payload', ops[0], {'resourceRefId': 'apply-target-delete'})
+    expect(f, 'delete op has no payload (only its words for a refusal)', {k: v for k, v in ops[0].items() if not k.startswith('error')}, {'resourceRefId': 'apply-target-delete'})
+    expect(f, 'the delete op carries the refusal words too', ops[0].get('errorDetailsKey'), 'app.incidents.apply.refused-help')
     r = [x for x in refs(chart, 'Button', 'incident-rem-apply', out) if x['id'].startswith('apply-target-')]
     expect(f, 'one DELETE target', [(x['id'], x['resource'], x['name'], x['verb']) for x in r],
            [('apply-target-delete', 'pods', POD_DELETE['name'], 'DELETE')])
@@ -267,8 +271,10 @@ def check_no_fix_offers_no_apply(chart):
 def check_run_apply_posts_an_incidentapply(chart):
     f = []
     out, w = resolve(chart, incident('scr-2'), 'run-apply', runs_list())
-    expect(f, 'Run apply beside "I applied it"', items(w, 'incident-rem-script-actions'),
-           ['incident-rem-run-apply', 'incident-rem-applied', 'incident-rem-copy-fix'])
+    expect(f, 'where the script runs here: Apply, then Copy fix, one filled button', items(w, 'incident-rem-script-actions'),
+           ['incident-rem-run-apply', 'incident-rem-copy-fix'])
+    expect(f, 'its label is the one verb', (w['incident-rem-run-apply']['label'], w['incident-rem-run-apply']['labelKey'], w['incident-rem-run-apply']['type']),
+           ('Apply', 'app.incidents.remediation.apply', 'primary'))
     acts = w['incident-rem-run-apply']['actions']['rest']
     expect(f, 'one rest action', len(acts), 1)
     act = acts[0]
@@ -277,7 +283,7 @@ def check_run_apply_posts_an_incidentapply(chart):
             'spec': {'incidentRef': {'name': 'scr-2'}}})
     expect(f, 'json content type', act['headers'], ['Content-Type: application/json'])
     expect(f, 'waits for ApplyFinished, then reopens the incident', act['onEventNavigateTo'],
-           {'eventReason': 'ApplyFinished', 'timeout': 180, 'loadingMessage': 'Running the apply script as you…',
+           {'eventReason': 'ApplyFinished', 'timeout': 180, 'loadingMessage': 'Applying the fix…', 'loadingMessageKey': 'app.incidents.remediation.applying',
             'url': f'/incidents/{NS}/scr-2'})
     expect(f, 'shows the Event\'s message', act['successMessage'], '${ .event.message }')
     expect(f, 'the name is written at the click: the seconds are a {unix} token, not a `now` stored with the widget', act.get('payloadToOverride'),
@@ -296,14 +302,14 @@ def check_run_apply_posts_an_incidentapply(chart):
 
     # Another incident's unfinished run does not hide it; this incident's does, and the step says so.
     out, w = resolve(chart, incident('scr-2'), 'other run', runs_list(run('scr-9', 'scr-9-apply-1', 'Running')))
-    expect(f, "another incident's run", items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-applied', 'incident-rem-copy-fix'])
+    expect(f, "another incident's run", items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-copy-fix'])
     for label, r in (('running', run('scr-2', 'scr-2-apply-1', 'Running')), ('not started', run('scr-2', 'scr-2-apply-1'))):
         out, w = resolve(chart, incident('scr-2'), label, runs_list(r))
         expect(f, f'{label}: no Run apply', items(w, 'incident-rem-script-actions'), ['incident-rem-applied', 'incident-rem-copy-fix'])
         if 'Run apply in progress, as admin' not in w['incident-rem-step-md-1']['markdown']:
             f.append(f'{label}: the apply step does not say a run is in progress')
     out, w = resolve(chart, incident('scr-2'), 'finished', runs_list(run('scr-2', 'scr-2-apply-1', 'Failed', 1)))
-    expect(f, 'a finished run does not hide it', items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-applied', 'incident-rem-copy-fix'])
+    expect(f, 'a finished run does not hide it', items(w, 'incident-rem-script-actions'), ['incident-rem-run-apply', 'incident-rem-copy-fix'])
     if 'Run apply failed · exit 1' not in w['incident-rem-step-md-1']['markdown']:
         f.append('the apply step does not name the failed run')
     out, w = resolve(chart, incident('scr-2'), '403', 'ERROR:incidentapplies is forbidden')
@@ -397,13 +403,15 @@ def check_stale_apply_is_disabled_with_its_reason(chart):
     expect(f, 'cleared (False): no reason', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     out, w = resolve(chart, stale(incident('stale-1', apply_action=COMPOSITION)), 'stale')
     expect(f, 'stale: Apply stays, the reason under it', items(w),
-           ['incident-rem-step-md-1', 'incident-rem-apply-actions', 'incident-rem-apply-stale'])
-    expect(f, 'stale: disabled', w['incident-rem-apply'].get('disabled'), True)
-    expect(f, 'stale: the message, then the automatic re-analysis', w['incident-rem-apply-stale']['markdown'],
+           ['incident-rem-step-md-1', 'incident-rem-apply-actions', 'incident-rem-apply-stale', 'incident-rem-apply-stale-details'])
+    expect(f, 'stale: a disabled Apply with no reason of its own (the note under it is the reason), in the place of the live one', (items(w, 'incident-rem-apply-actions')[0], w['incident-rem-apply-stale-btn'].get('disabled'), w['incident-rem-apply-stale-btn']['label'], 'disabledReason' in w['incident-rem-apply-stale-btn']), ('incident-rem-apply-stale-btn', True, 'Apply', False))
+    expect(f, 'stale: a plain sentence (keyed), no provider text', (w['incident-rem-apply-stale']['markdownKey'], STALE_MESSAGE in w['incident-rem-apply-stale']['markdown']),
+           ('app.incidents.fix-step.apply-stale', False))
+    expect(f, 'stale: the provider message, then the automatic re-analysis, under Details', w['incident-rem-apply-stale-raw']['markdown'],
            STALE_MESSAGE + '. A new analysis has been requested automatically.')
     out, w = resolve(chart, stale(incident('stale-2', apply_action=COMPOSITION), reason='ResourceNotFound',
                                   message=STALE_MESSAGE + '.'), 'trailing period')
-    expect(f, 'a trailing period is not doubled', w['incident-rem-apply-stale']['markdown'],
+    expect(f, 'a trailing period is not doubled', w['incident-rem-apply-stale-raw']['markdown'],
            STALE_MESSAGE + '. A new analysis has been requested automatically.')
     # The condition is about applyAction: a fix that is only a script keeps its buttons.
     out, w = resolve(chart, stale(incident('stale-scr', apply_action=None)), 'stale, script only')
@@ -438,13 +446,14 @@ def check_step_text_is_one_catalog_message_with_params(chart):
     inc['status']['lastChecks']['apply'] = {'since': '2026-10-05T09:00:00Z', 'exit': 0}
     out, w = resolve(chart, inc, 'step keys', runs_list(run('key-1', 'key-1-apply-1', 'Failed', 1, '2026-10-05T08:30:00Z')))
     steps = out['fixSteps']
-    expect(f, 'every step names the one message', {st['mdKey'] for st in steps}, {'app.incidents.fix-step.body'})
+    expect(f, 'every step names the one message, the Close step its own', ({st['mdKey'] for st in steps[:3]}, steps[3]['mdKey'], steps[3]['mdParams']), ({'app.incidents.fix-step.body'}, 'app.incidents.fix-step.close-body', {'state': 'other'}))
     expect(f, 'each step names its title and eyebrow by key',
            [(st['titleKey'], st['eyebrowKey'], st['eyebrowParams']) for st in out['fixStepsForWidget']],
            [('app.incidents.fix-step.title-precondition', 'app.incidents.fix-step.eyebrow-step', {'n': 1}),
             ('app.incidents.fix-step.title-apply', 'app.incidents.fix-step.eyebrow-step', {'n': 2}),
-            ('app.incidents.fix-step.title-verify', 'app.incidents.fix-step.eyebrow-step', {'n': 3})])
-    pre, app, ver = (st['mdParams'] for st in steps)
+            ('app.incidents.fix-step.title-verify', 'app.incidents.fix-step.eyebrow-step', {'n': 3}),
+            ('app.incidents.fix-step.title-close', 'app.incidents.fix-step.eyebrow-step', {'n': 4})])
+    pre, app, ver = (st['mdParams'] for st in steps[:3])
     expect(f, 'precondition: a result, its time a token',
            (pre['last'], pre['outcome'], pre['join'], pre['when'], pre['lead']), ('result', 'holds', 'since', '{moment:2026-10-05T08:32:08Z}', 'none'))
     expect(f, 'apply: the sentence is params, the last run is the apply result at a token time',

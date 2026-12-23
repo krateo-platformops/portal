@@ -527,7 +527,7 @@
     "RESTAction/dashboard-inbox": [
       "app.alerts.detail.tag-paused",
       "app.alerts.state.firing",
-      "app.alerts.state.not-evaluated",
+      "app.alerts.state.not-evaluated-one",
       "app.alerts.state.ok",
       "app.alerts.state.pending",
       "app.compositions.pill.creating",

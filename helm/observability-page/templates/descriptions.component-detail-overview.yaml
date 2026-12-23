@@ -22,6 +22,6 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { label: "Ready", value: (((.dep.ready // 0) | tostring) + "/" + ((.dep.replicas // 0) | tostring)) }, { label: "Updated", value: ((.dep.updated // 0) | tostring) }, { label: "Available", value: ((.dep.available // 0) | tostring) }, { label: "Strategy", value: (.dep.strategy // "") }, { label: "Created", value: (.dep.created // "") } ] + ((.dep.images // []) | map({ section: "images", label: "Image", value: . })) }'
+      expression: '${ [ { label: "Ready", labelKey: "app.observability.component.fact-ready", value: (((.dep.ready // 0) | tostring) + "/" + ((.dep.replicas // 0) | tostring)) }, { label: "Updated", labelKey: "app.observability.component.fact-updated", value: ((.dep.updated // 0) | tostring) }, { label: "Available", labelKey: "app.observability.component.fact-available", value: ((.dep.available // 0) | tostring) }, { label: "Strategy", labelKey: "app.observability.component.fact-strategy", value: (.dep.strategy // "") }, { label: "Created", labelKey: "app.observability.component.fact-created", value: ((.dep.created // "") as $ts | if ($ts | length) == 0 then "" else ("{date:" + $ts + "}") end) } ] + ((.dep.images // []) | map({ section: "images", sectionKey: "app.observability.component.fact-images", label: "Image", labelKey: "app.observability.component.fact-image", value: . })) }'
   resourcesRefs:
     items: []

@@ -6,8 +6,8 @@
 {{/* A paused alert (krateo.io/paused: "true") is "Paused", gray: a state of its own. The state's words come from portal.alertWords, the one definition the incident page's pill shares. */}}
 {{/* An alert with no HyperDX alert behind it reads "Not evaluated", in gray, whatever its last */}}
 {{/* mirrored state: nothing evaluates it, so a "Pending" or "OK" there would be a claim nobody made. */}}
-{{/* Incidents says whether a firing opens an incident: "Yes", or "No · metric" / "· value" / */}}
-{{/* "· paused" in gray, off alert-provider's OpensIncidents condition. */}}
+{{/* Incidents is the count of the alert's unresolved incidents (gray at 0, "—" where they could not be read). An alert that opens none */}}
+{{/* says why in the cell's tooltip ("No · metric" / "· value" / "· paused" ...), off alert-provider's OpensIncidents condition. */}}
 {{/* The full table, at ?view=table: the alerts in the picked state, as the cards list them. */}}
 {{/* Lives on the /alerts rule catalog. Row click → the per-alert detail page */}}
 {{/* /alerts/{namespace}/{name} (item 25); the "Investigate with Autopilot" ask flow the row used */}}
@@ -46,6 +46,11 @@ spec:
       title: Alert
       titleKey: app.alerts.table.column-alert
       minWidth: 190
+    {{/* The state, the column people come for, right after the name: on a phone the table scrolls sideways and the first two columns are the ones in view. */}}
+    - valueKey: state
+      title: State
+      titleKey: app.alerts.table.column-state
+      minWidth: 90
     {{/* ALR-3: the rule in words (the detail page's "Fires when"), where the bare "> 5" of Threshold was, so the table reads without
          opening each alert. */}}
     - valueKey: firesWhen
@@ -61,10 +66,6 @@ spec:
       title: Every
       titleKey: app.alerts.table.column-every
       minWidth: 80
-    - valueKey: state
-      title: State
-      titleKey: app.alerts.table.column-state
-      minWidth: 90
     {{/* Whether a firing opens an incident (obs-alerts' incidents): "Yes", or "No" with the reason */}}
     {{/* in a word, gray, so the alerts that never reach /incidents are told apart at a glance. */}}
     - valueKey: incidents
@@ -74,7 +75,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "portal.alertWords" . }} [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"routeNs",kind:"jsonSchemaType",type:"string",stringValue:(.routeNs // "")}, {valueKey:"routeName",kind:"jsonSchemaType",type:"string",stringValue:(.routeName // "")}, {valueKey:"firesWhen",kind:"jsonSchemaType",type:"string",stringValue:(.firesWhen // "—")}, ({valueKey:"severity"} + (if (.severity // "") == "" then {kind:"jsonSchemaType",type:"string",stringValue:"—",color:"gray"} else {kind:"tag",stringValue:.severity,color:({Critical:"red",High:"orange",Medium:"blue",Low:"gray"}[.severity] // "gray")} end)), {valueKey:"interval",kind:"jsonSchemaType",type:"string",stringValue:(.interval // "-"),color:"gray"}, ({valueKey:"state",kind:"tag"} + (alertWords(.state; (.evaluated != false); (.paused // false)) as $w | {stringValue:$w.label,color:$w.color} + (if $w.labelKey == "" then {} else {stringValueKey:$w.labelKey} end))), ({valueKey:"incidents",kind:"jsonSchemaType",type:"string",stringValue:(.incidents // "—")} + (if (.incidentsKey // "") != "" then {stringValueKey: .incidentsKey, stringValueParams: .incidentsParams} else {} end) + (if (.incidents // "—") == "Yes" then {} else {color:"gray"} end)) ] ] }'
+    expression: '${ {{ include "portal.alertWords" . }} [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"routeNs",kind:"jsonSchemaType",type:"string",stringValue:(.routeNs // "")}, {valueKey:"routeName",kind:"jsonSchemaType",type:"string",stringValue:(.routeName // "")}, ({valueKey:"firesWhen",kind:"jsonSchemaType",type:"string",stringValue:(.firesWhen // "—")} + (if .firesWhenParams == null then {} else {stringValueKey:"app.alerts.detail.fires-when",stringValueParams:.firesWhenParams} end)), ({valueKey:"severity"} + (if (.severity // "") == "" then {kind:"jsonSchemaType",type:"string",stringValue:"—",color:"gray"} else {kind:"tag",stringValue:.severity,color:({Critical:"red",High:"orange",Medium:"blue",Low:"gray"}[.severity] // "gray")} end)), {valueKey:"interval",kind:"jsonSchemaType",type:"string",stringValue:(.interval // "-"),color:"gray"}, ({valueKey:"state",kind:"tag"} + (alertWords(.state; (.evaluated != false); (.paused // false)) as $w | {stringValue:$w.label,color:$w.color} + (if $w.labelKey == "" then {} else {stringValueKey:$w.labelKey} end))), ({valueKey:"incidents",kind:"jsonSchemaType",type:"string",stringValue:(if .openIncidents == null then "—" else (.openIncidents | tostring) end)} + (if (.openIncidents // 0) > 0 then {} else {color:"gray"} end) + (if (.incidentsKey // "") == "app.alerts.incidents.no" or (.incidentsKey // "") == "app.alerts.incidents.no-until" then {tooltip: .incidents, tooltipKey: .incidentsKey, tooltipParams: .incidentsParams} else {} end)) ] ] }'
   apiRef:
     name: obs-alerts
     namespace: {{ $.Values.namespace }}

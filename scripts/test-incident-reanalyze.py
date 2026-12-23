@@ -114,9 +114,9 @@ def check_shown_for_open_and_verifying_only(chart):
     out, w = resolve(chart, incident('pend-1', spec_reanalysis={'feedback': ''}), 'pending')
     expect(f, 'a waiting request hides it', 'incident-detail-reanalyze' in actions(w), False)
     out, w = resolve(chart, incident('ord-1'), 'order')
-    expect(f, 'Ask Agentiko, Re-run analysis and Close in view, only Delete incident under "⋯"',
+    expect(f, 'Ask Agentiko and Re-run analysis in view; Close without verifying and Delete incident under "⋯" (Close itself is the step after Verify)',
            ([i['resourceRefId'] for i in w['incident-detail-actions']['items']], [i['resourceRefId'] for i in w['incident-detail-more']['items']]),
-           (['incident-detail-diagnose', 'incident-detail-reanalyze', 'incident-detail-close', 'incident-detail-more'], ['incident-detail-discard']))
+           (['incident-detail-diagnose', 'incident-detail-reanalyze', 'incident-detail-more'], ['incident-detail-close', 'incident-detail-discard']))
     return f
 
 
@@ -158,8 +158,21 @@ def check_no_analysis_agent(chart):
            (wn['incident-no-analysis']['type'], out['noAnalysisTitle'], out['noAnalysisText'], out['canReanalyze'], out['sections']['error'], out['sections']['prose']),
            ('info', 'No analysis for this incident', 'The analysis could not be confined to your namespace, so none was run.', False, False, False))
     expect(f, 'and its title names a catalog message (the widget maps the kind to a literal key)', (out['noAnalysisTitleKind'], wn['incident-no-analysis'].get('titleKey')), ('not-confined', 'app.incidents.no-analysis.title-not-confined'))
-    out, _ = resolve(chart, no_agent('na-4', state='Closed'), 'closed')
-    expect(f, 'a closed incident keeps what it had: not read there', out['sections']['noAnalysis'], False)
+    for state in ('Verifying', 'Resolved', 'Closed'):
+        out, wc = resolve(chart, no_agent('na-4', state=state), state.lower())
+        expect(f, f'{state}: with the agent condition the none-recorded sentence is not drawn', out['sections']['proseNone'], False)
+        expect(f, f'{state}: the reason holds in every state (title, no "Analyzed", no empty-report sentence, no Re-run)',
+               (out['noAnalysisTitle'], out['sections']['noAnalysis'], out['analyzedLabel'], out['sections']['prose'], out['canReanalyze']),
+               ('No analysis on this platform', True, '', False, False))
+    # The condition is gone and no report exists: only what is known, never "Analyzed" and never "no error recorded".
+    for state in ('Resolved', 'Closed'):
+        inc = no_agent('na-6', state=state)
+        inc['status']['conditions'] = [c for c in inc['status']['conditions'] if c['type'] != 'AnalysisUnavailable']
+        for k in ('rootCause', 'howToFix', 'report', 'error'):
+            inc['status'].pop(k, None)
+        out, _ = resolve(chart, inc, f'{state} no condition no report')
+        expect(f, f'{state}, no condition and no report: "No analysis was recorded", no "Analyzed" line',
+               (out['proseMd'], out['analyzedLabel'], out['sections']['prose'], out['sections']['proseNone']), ('No analysis was recorded for this incident.', '', True, True))
     return f
 
 
@@ -230,8 +243,10 @@ def check_meta_items_show_the_reanalysis(chart):
     out, _ = resolve(chart, incident('m-1'), 'none')
     expect(f, 'no reanalysis: no item; Open, "Analyzed" is the header\'s alone', [i['label'] for i in out['metaItems']], [])
     out, _ = resolve(chart, incident('m-1v', state='Verifying'), 'verifying')
-    expect(f, 'Verifying: the header says something else, so the row says when it was analyzed',
-           [i['label'] for i in out['metaItems']], ['Analyzed'])
+    expect(f, 'Verifying: the header says something else, so the line under the title says when it was analyzed, and the meta row is not drawn for it',
+           ([i['label'] for i in out['metaItems']], out['analyzedLabel'].startswith('Analyzed '), out['analyzedKey']), ([], True, 'app.incidents.detail.analyzed'))
+    out, _ = resolve(chart, incident('m-1o'), 'open')
+    expect(f, 'Open: the progress line says it, so the chip is not drawn', out['analyzedLabel'], '')
     out, _ = resolve(chart, incident('m-2', spec_reanalysis={'feedback': 'x'}), 'pending')
     expect(f, 'a waiting request', {k: out['metaItems'][-1][k] for k in ('label', 'value')}, {'label': 'Re-analysis', 'value': 'Requested, waiting to start'})
     out, _ = resolve(chart, incident('m-3', reanalysis={'at': '2026-10-21T10:00:00Z', 'count': 2,
@@ -268,8 +283,8 @@ def check_meta_items_name_what_ended_it(chart):
         inc['status']['resolution'] = {'at': '2026-10-21T10:00:00Z'} if by is None else {'at': '2026-10-21T10:00:00Z', 'by': by}
         out, _ = resolve(chart, inc, f'resolution {by!r}')
         if label is None:
-            expect(f, f'{state}, resolution.by={by!r}: the header says it, the meta row does not',
-                   [i['label'] for i in out['metaItems']], ['Analyzed'])
+            expect(f, f'{state}, resolution.by={by!r}: the header says it, the meta row does not (when it was analyzed is a chip under the title)',
+                   ([i['label'] for i in out['metaItems']], out['analyzedLabel'].startswith('Analyzed ')), ([], True))
         else:
             expect(f, f'{state}, resolution.by={by!r}', {k: out['metaItems'][-1][k] for k in ('label', 'value')}, {'label': label, 'value': value})
     inc = incident('r-open')

@@ -20,7 +20,7 @@
     "PageHeader/alert-detail-page-header tags": [
       "app.alerts.detail.tag-paused",
       "app.alerts.state.firing",
-      "app.alerts.state.not-evaluated",
+      "app.alerts.state.not-evaluated-one",
       "app.alerts.state.ok",
       "app.alerts.state.pending"
     ],
@@ -119,6 +119,7 @@
       "app.alerts.state.firing",
       "app.alerts.state.firing-plural",
       "app.alerts.state.not-evaluated",
+      "app.alerts.state.not-evaluated-one",
       "app.alerts.state.ok",
       "app.alerts.state.pending",
       "app.alerts.stats.detail-incidents-unread",
@@ -133,9 +134,12 @@
       "app.alerts.stats.title-pending"
     ],
     "Table/obs-alerts dataSource": [
+      "app.alerts.detail.fires-when",
       "app.alerts.detail.tag-paused",
+      "app.alerts.incidents.no",
+      "app.alerts.incidents.no-until",
       "app.alerts.state.firing",
-      "app.alerts.state.not-evaluated",
+      "app.alerts.state.not-evaluated-one",
       "app.alerts.state.ok",
       "app.alerts.state.pending"
     ],
@@ -356,10 +360,10 @@
     },
     "Table/obs-alerts": {
       "columns[0].title": "app.alerts.table.column-alert",
-      "columns[1].title": "app.alerts.table.column-fires-when",
-      "columns[2].title": "app.alerts.table.column-severity",
-      "columns[3].title": "app.alerts.table.column-every",
-      "columns[4].title": "app.alerts.table.column-state",
+      "columns[1].title": "app.alerts.table.column-state",
+      "columns[2].title": "app.alerts.table.column-fires-when",
+      "columns[3].title": "app.alerts.table.column-severity",
+      "columns[4].title": "app.alerts.table.column-every",
       "columns[5].title": "app.alerts.table.column-incidents"
     },
     "Tabs/alert-detail-tabs": {

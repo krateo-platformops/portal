@@ -61,6 +61,10 @@ DATA_DRIVEN = {
     ('incident-rem-apply', 'apply-target-put'): 'same',
     ('incident-rem-apply', 'apply-target-patch'): 'same',
     ('incident-rem-apply', 'apply-target-delete'): 'same',
+    ('incident-rem-apply-stale-btn', 'apply-target-post'): 'the same Apply, drawn greyed while its patch is stale; it never fires',
+    ('incident-rem-apply-stale-btn', 'apply-target-put'): 'the same Apply, drawn greyed while its patch is stale; it never fires',
+    ('incident-rem-apply-stale-btn', 'apply-target-patch'): 'the same Apply, drawn greyed while its patch is stale; it never fires',
+    ('incident-rem-apply-stale-btn', 'apply-target-delete'): 'the same Apply, drawn greyed while its patch is stale; it never fires',
     ('resource-detail-clear-create-pending', 'create-pending-target'): 'the stuck object is any kind the resource page shows',
     ('controller-configure', 'create-configuration'): 'the configuration CR kind comes from the chosen RestDefinition',
 }

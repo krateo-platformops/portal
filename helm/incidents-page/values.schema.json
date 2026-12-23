@@ -17,6 +17,12 @@
       "title": "readerGroups",
       "type": "array"
     },
+    "serviceDeskNamespace": {
+      "description": "The namespace the service-desk page chart installs into (its `namespace` value), where the Raise a request page's root lives. The two buttons that open /service-desk/new (Review and raise, Raise a service desk request) are drawn greyed, with the reason, for a caller who is clearly not allowed to `get` that root there (the page is not in their menu); a check that gives no answer leaves them usable. A namespace name only; anything else fails the render. No schema default: the default lives in values.yaml.",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "title": "serviceDeskNamespace",
+      "type": "string"
+    },
     "tenancy": {
       "description": "Which Namespaces are the platform's and which are tenants'.",
       "type": "object",

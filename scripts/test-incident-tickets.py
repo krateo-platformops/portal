@@ -39,6 +39,7 @@ if __name__ == '__main__':
     _args.check(flags=('--floor',), valued=('--crds',))
 import copy
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -184,18 +185,19 @@ EMPTY = listing()
 WIDGETS = (('Flex', 'page-incident-detail'), ('Card', 'incident-why-card'), ('Descriptions', 'incident-summary-desc'),
            ('Flex', 'incident-ticket-proposal'), ('Markdown', 'incident-ticket-proposal-text'),
            ('Button', 'incident-ticket-proposal-raise'), ('Button', 'incident-ticket-proposal-dismiss'),
-           ('Card', 'incident-tickets-card'), ('Listy', 'incident-tickets-list'), ('Button', 'incident-raise-ticket'),
+           ('Card', 'incident-tickets-card'), ('Listy', 'incident-tickets-list'), ('Button', 'incident-raise-ticket'), ('Button', 'incident-ticket-proposal-restore'),
            ('Flex', 'incident-detail-actions'),
            ('Flex', 'incident-tickets-slot'))
 
 SLOTS = ('incident-tickets-slot',)
 
 
-def page(chart, inc, tickets=EMPTY, label=''):
+def page(chart, inc, tickets=EMPTY, label='', access=None):
     responses = {'incident': inc, 'incidents': {'items': [inc] if isinstance(inc, dict) else []},
                  'incidentApplies': Err('the server could not find the requested resource'),
                  'alert': Err(f'alerts.observability.krateo.io "krateo-composition-reconcile-error" not found'),
                  'zendeskRequests': tickets}
+    responses.update(access or {})
     out, dialled = resolve(chart, responses)
     w = {n: tbi.resolved_widget(chart, k, n, out, EX, f'{label}: {k} {n}')['spec'].get('widgetData', {}) for k, n in WIDGETS}
     return out, dialled, w
@@ -312,6 +314,9 @@ def check_proposal_conditions(chart):
            ['incident-ticket-proposal-text', 'incident-ticket-proposal-actions'])
     expect(f, 'shown: the sentence is the customer entry', (w['incident-ticket-proposal-text']['markdownKey'], 'Zendesk' in w['incident-ticket-proposal-text']['markdown']),
            ('app.incidents.tickets.proposal-customer', False))
+    expect(f, 'shown: the card header draws no second raise (one entry to the form)', w['incident-tickets-card'].get('extraRefId'), '')
+    _, _, w2 = page(chart, incident(annotations={'krateo.io/ticket-proposal': 'dismissed'}, **base), EMPTY, 'dismissed-raise')
+    expect(f, 'no proposal: the card header offers the raise', w2['incident-tickets-card'].get('extraRefId'), 'incident-raise-ticket')
     out, _, w = page(chart, incident(state='Verifying', **base), EMPTY, 'verifying')
     expect(f, 'Verifying: shown', out['sections']['proposal'], True)
     # Krateo-owned: the same request, for now — the send to Krateo waits for the relay.
@@ -337,6 +342,15 @@ def check_proposal_conditions(chart):
         out, _, w = page(chart, inc, tickets, label)
         expect(f, f'{label}: no proposal', (out['sections']['proposal'], 'incident-ticket-proposal' in ids(w['incident-tickets-card']['items'])),
                (False, False))
+    # Undo of Dismiss: only a dismissed suggestion that would otherwise be made offers it, and it removes the annotation.
+    out, _, w = page(chart, incident(annotations={'krateo.io/ticket-proposal': 'dismissed'}, **base), EMPTY, 'restore')
+    expect(f, 'dismissed: the card offers to show the suggestion again', (out['sections']['proposalDismissed'], ids(w['incident-tickets-card']['items'])),
+           (True, ['incident-ticket-proposal-restore']))
+    expect(f, 'the undo patches the annotation away', out['restorePatch'], {'metadata': {'annotations': {'krateo.io/ticket-proposal': None}}})
+    out, _, w = page(chart, incident(**base), EMPTY, 'not-dismissed')
+    expect(f, 'not dismissed: no undo', (out['sections']['proposalDismissed'], 'incident-ticket-proposal-restore' in ids(w['incident-tickets-card']['items'])), (False, False))
+    out, _, _ = page(chart, incident(state='Resolved', annotations={'krateo.io/ticket-proposal': 'dismissed'}, **base), EMPTY, 'resolved-dismissed')
+    expect(f, 'dismissed on a Resolved incident: nothing to bring back', out['sections']['proposalDismissed'], False)
     # Another annotation value is not a dismissal.
     out, _, _ = page(chart, incident(annotations={'krateo.io/ticket-proposal': 'later'}, **base), EMPTY, 'other value')
     expect(f, 'an annotation that is not "dismissed": still shown', out['sections']['proposal'], True)
@@ -423,12 +437,15 @@ def check_tickets_card(chart):
     rows = w['incident-tickets-list']['dataSource']
     expect(f, 'most recently updated first, this incident\'s only', [r['name'] for r in rows], ['zr-luca-bianchi-2', 'zr-maria-rossi-1'])
     expect(f, 'a filed row', rows[1], {'name': 'zr-maria-rossi-1', 'namespace': ORG_NS, 'subject': 'Subject of zr-maria-rossi-1',
-                                       'label': 'Open', 'color': 'slate', 'zendesk': '#48213', 'updated': 'Updated 2026-10-02 20:00 UTC'})
-    expect(f, 'a row still filing', (rows[0]['label'], rows[0]['color'], rows[0]['zendesk'], rows[0]['namespace']),
-           ('Filing…', 'orange', 'No Zendesk # yet', 'tern-logistics'))
+                                       'label': 'Open', 'color': 'slate', 'labelKey': 'app.service-desk.status-open.label', 'zendesk': '#48213', 'zendeskKey': '', 'updatedAt': '2026-10-02T20:00:00Z'})
+    expect(f, 'a row still filing', (rows[0]['label'], rows[0]['color'], rows[0]['zendesk'], rows[0]['zendeskKey'], rows[0]['namespace']),
+           ('Filing…', 'orange', 'No Zendesk # yet', 'app.incidents.requests.no-zendesk-number', 'tern-logistics'))
     tmpl = w['incident-tickets-list']['itemTemplate']
     expect(f, 'Status, Zendesk #, Subject, Updated', (tmpl['primaryText'], tmpl['subPrimaryText'], tmpl['secondaryText'], tmpl['subSecondaryText']),
-           ('{subject}', '{zendesk}', '{label}', '{updated}'))
+           ('{subject}', '{zendesk}', '{label}', '{updatedAt}'))
+    expect(f, 'the Zendesk # is a catalog message when there is none, the time is the browser\'s moment', (tmpl['subPrimaryTextKeyField'], tmpl['formats']), ('zendeskKey', {'subSecondaryText': 'moment'}))
+    expect(f, 'the status pill is the service desk\'s catalog message, so an Italian page reads Aperta', (tmpl['secondaryTextKeyField'], [(r['label'], r['labelKey']) for r in rows]),
+           ('labelKey', [('Filing…', 'app.service-desk.status-filing.label'), ('Open', 'app.service-desk.status-open.label')]))
     expect(f, 'a row opens the service desk\'s page for it', tmpl['navigateTo'], '/service-desk/{namespace}/{name}')
     expect(f, 'the colour is the one _zendesk.tpl chose', (tmpl['color']['value'], all(k == v for k, v in tmpl['color']['map'].items())), ('{color}', True))
     card = w['incident-tickets-card']
@@ -439,11 +456,13 @@ def check_tickets_card(chart):
     out, _, w = page(chart, incident(), EMPTY, 'none')
     expect(f, 'empty: No service desk request yet', (ids(w['incident-tickets-card']['items']), w['incident-tickets-card']['headerLeft']),
            ([], 'No service desk request yet.'))
+    expect(f, 'empty: the note is a catalog message', w['incident-tickets-card']['headerLeftKey'], 'app.incidents.requests.none')
     for label, err in (('[Status 403]', Err(DENIED)), ('[string 403]', Err(DENIED['message'])),
                        ('[Status 403, no word]', Err(status(403, 'Forbidden', 'access refused by policy')))):
         out, _, w = page(chart, incident(), err, label)
         expect(f, f'{label}: the refused line', (out['ticketsState'], w['incident-tickets-card']['headerLeft']),
                ('denied', 'Your access to service desk requests could not be confirmed.'))
+        expect(f, f'{label}: the refused line is a catalog message', w['incident-tickets-card']['headerLeftKey'], 'app.incidents.requests.access-unconfirmed')
         expect(f, f'{label}: still offers the raise', ('incident-tickets-card' in root_ids(w)), True)
     for label, err in (('[Status 404]', Err(NO_CRD)), ('[string 404]', Err(NO_CRD['message']))):
         out, _, w = page(chart, incident(), err, label)
@@ -452,6 +471,14 @@ def check_tickets_card(chart):
     out, _, w = page(chart, incident(), Err('dial tcp 10.0.0.1:443: i/o timeout'), 'timeout')
     expect(f, 'another failure: says so, never "No service desk request yet"', w['incident-tickets-card']['headerLeft'],
            'The service desk requests raised for this incident could not be read (the read timed out).')
+    expect(f, 'the failure line is a catalog message with its cause', (w['incident-tickets-card']['headerLeftKey'], w['incident-tickets-card']['headerLeftParams']),
+           ('app.incidents.requests.read-failed', {'reason': 'timeout'}))
+    for label, err, reason, words in (('unreachable', Err(status(500, 'InternalError', 'Get "http://svc.internal:8080/x": dial tcp 10.0.0.1:8080: connect: connection refused')), 'unreachable', 'the source could not be reached'),
+                                      ('unknown', Err('boom'), 'other', 'an unexpected error')):
+        out, _, w = page(chart, incident(), err, label)
+        expect(f, f'failed, {label}: the reason is a closed word, the English reads it, no address on the page',
+               (w['incident-tickets-card']['headerLeftParams'], w['incident-tickets-card']['headerLeft'].endswith(f'({words}).'), '10.0.0.1' in json.dumps(w['incident-tickets-card'])),
+               ({'reason': reason}, True, False))
     # Two entries accumulate; both are read, in order, and a Status object is read by its message.
     resp = {'incident': incident(), 'incidents': {'items': []}, 'zendeskRequests': Err(status(500, 'InternalError', 'etcd timed out'))}
     ra_out, _ = resolve(chart, resp, EX)
@@ -466,6 +493,58 @@ def check_tickets_card(chart):
     out, _, w = page(chart, Err(status(404, 'NotFound', f'incidents.observability.krateo.io "{NAME}" not found')),
                      listing(zrequest('zr-x', '2026-10-02T20:00:00Z')), 'no incident')
     expect(f, 'no incident: no card, no proposal', (out['sections']['tickets'], out['sections']['proposal'], out['ticketRows']), (False, False, []))
+    return f
+
+
+RAISE = ('incident-ticket-proposal-raise', 'incident-raise-ticket')
+CANT_RAISE = 'You can’t raise a service desk request: that needs access to the service desk. Ask an administrator.'
+
+
+def check_raise_greys_only_on_a_clear_no(chart):
+    """Both buttons that open the service desk's raise form are usable unless the access review for that page's root said no;
+    a review that failed, or was not served, is not a no. A no draws them greyed with the reason, never hides them."""
+    f = []
+    inc = incident(owner='customer', evidence=EVIDENCE)
+    ra = chart.get('RESTAction', 'incident-tickets')['spec']['api']
+    review = [x for x in ra if x['name'] == 'accessRaise']
+    expect(f, 'one access review, for the page root the buttons open', [(r['access']['verb'], r['access']['group'], r['access']['resource'], r['access']['name'], r['access']['namespace']) for r in review],
+           [('get', 'widgets.templates.krateo.io', 'flexes', 'page-request-new', 'krateo-service-desk')])
+    for label, access, want in (('may', {}, (False, '')), ('may not', {'accessRaise': {'allowed': False}}, (True, CANT_RAISE)),
+                                ('review failed', {'accessRaise': Err('the server is currently unable to handle the request')}, (False, '')),
+                                ('review not served', {'accessRaise': Err('the server could not find the requested resource')}, (False, ''))):
+        out, _, w = page(chart, inc, EMPTY, f'raise {label}', access)
+        for name in RAISE:
+            expect(f, f'{label}: {name} disabled', w[name].get('disabled'), want[0])
+            # The reason and its key are written once, beside each other, and only show while the button is disabled.
+            expect(f, f'{label}: {name} reason and key', (w[name].get('disabledReason'), w[name].get('disabledReasonKey')), (CANT_RAISE, 'app.incidents.tickets.cant-raise'))
+    # The namespace is the value, not a literal: another namespace is asked about.
+    other = tbi.Chart(tbi.render(INCIDENTS_DIR, sets=('serviceDeskNamespace=desk-two',)))
+    expect(f, 'the review follows serviceDeskNamespace', [r['access']['namespace'] for r in other.get('RESTAction', 'incident-tickets')['spec']['api'] if r['name'] == 'accessRaise'], ['desk-two'])
+    return f
+
+
+def check_raise_checks_have_teeth(chart):
+    import copy
+    f = []
+
+    def broken(name, old, new):
+        docs = copy.deepcopy(chart.docs)
+        d = next(x for x in docs if x.get('kind') == 'Button' and x['metadata']['name'] == name)
+        n = 0
+        for t in d['spec']['widgetDataTemplate']:
+            if old in t['expression']:
+                t['expression'] = t['expression'].replace(old, new)
+                n += 1
+        assert n, old
+        return tbi.Chart(docs)
+    for label, mutant in (('Review and raise greyed on no answer', broken('incident-ticket-proposal-raise', '(.raiseAccess // "unchecked") == "no" }', '(.raiseAccess // "unchecked") != "yes" }')),
+                          ('Raise a service desk request never greyed', broken('incident-raise-ticket', '(.raiseAccess // "unchecked") == "no" }', 'false }'))):
+        try:
+            got = check_raise_greys_only_on_a_clear_no(mutant)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError, StopIteration) as exc:
+            got = [f'{type(exc).__name__}: {exc}']
+        if not got:
+            f.append(f'control "{label}": the check passed on it, it is not looking')
     return f
 
 
@@ -514,6 +593,7 @@ def main():
     runs = [(check_owner_absent_is_todays_page, (chart, base_chart())), (check_owner_krateo_and_customer, (chart,)),
             (check_owner_unknown, (chart,)), (check_proposal_conditions, (chart,)),
             (check_proposal_actions, (chart, desk_chart)), (check_tickets_card, (chart,)),
+            (check_raise_greys_only_on_a_clear_no, (chart,)), (check_raise_checks_have_teeth, (chart,)),
             (check_state_mapping_is_one_definition, (chart, desk_chart))]
     failed = 0
     for check, a in runs:

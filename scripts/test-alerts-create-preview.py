@@ -142,7 +142,8 @@ def main():
         'interval': {'type': 'string', 'default': '5m', 'enum': ['1m', '5m']}, 'ratio': {'type': 'object'}, 'labels': {'type': 'object'}}}}}}}]}}
     schema = json.loads(jq(formdef, {'crd': crd, 'namespaces': ['a', 'b']})['stringSchema'])
     order = list(schema['properties'])
-    if order[:9] != ['__alert_name__', '__watch__', 'where', '__metric_name__', 'aggregation', 'thresholdType', 'threshold', 'interval', '__alert_namespace__']:
+    # The approved frame's order: the name, where it is created, what to watch, how often, then the condition (displayName, when the CRD has it, follows the namespace).
+    if order[:9] != ['__alert_name__', '__alert_namespace__', '__watch__', 'where', '__metric_name__', 'aggregation', 'interval', 'thresholdType', 'threshold']:
         f.append(f'the form order: {order}')
     unkeyed = [k for k, v in schema['properties'].items() if not v.get('titleKey') or not v.get('descriptionKey') or 'technical text' in v.get('description', '')]
     if unkeyed:
@@ -152,7 +153,7 @@ def main():
     if schema['properties']['thresholdType']['enum'] != ['above', 'above_exclusive', 'below']:
         f.append(f'the comparisons: {schema["properties"]["thresholdType"]["enum"]}')
     layout = [r['fields'] for r in form['fieldLayout']]
-    if [x for r in layout for x in r].index('thresholdType') < [x for r in layout for x in r].index('where') or ['thresholdType', 'threshold', 'interval'] not in layout:
+    if [x for r in layout for x in r].index('thresholdType') < [x for r in layout for x in r].index('where') or ['thresholdType', 'threshold'] not in layout or [x for r in layout for x in r].index('interval') > [x for r in layout for x in r].index('thresholdType') or [x for r in layout for x in r][:3] != ['__alert_name__', '__alert_namespace__', 'displayName']:
         f.append(f'the condition is not one row after what to watch: {layout}')
     payload = next(o['value'] for o in form['actions']['rest'][0]['payloadToOverride'] if o['name'] == 'spec')
     prog = template(payload)

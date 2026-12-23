@@ -941,25 +941,25 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
     expect(p, 'errors: the ask', prompt.endswith('Explain the likely root causes and which ones matter, and give concrete, '
            'ordered recovery steps; where a fix is a safe Kubernetes change, propose it so I can confirm it.'), True)
 
-    _, _, clean = resolve(c, 'obs-error-log-digest', {'range': '1h'},
+    _, _, clean = resolve(c, 'obs-error-log-digest', {'range': '1h', 'tab': 'Telemetry'},
                           {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
     expect(p, 'clean: not failed', clean['failed'], False)
     expect(p, 'clean: the prompt', ask_of(clean['askHref']),
-           ('/observability?range=1h', 'My platform logged no errors in the last hour. Check reconciliation, performance and '
+           ('/observability?range=1h&tab=Telemetry', 'My platform logged no errors in the last hour. Check reconciliation, performance and '
             'resource usage on this page and tell me whether anything needs attention.'))
     # The 6h chip exists on the page but the digest's SQL reads it as 24 hours: the prompt names the
     # window that was READ, and the link still keeps the chip.
-    _, _, six = resolve(c, 'obs-error-log-digest', {'range': '6h'},
+    _, _, six = resolve(c, 'obs-error-log-digest', {'range': '6h', 'tab': 'Telemetry'},
                         {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
     expect(p, '6h: the window read', ask_of(six['askHref'])[1].startswith('My platform logged no errors in the last 24 hours.'), True)
-    expect(p, '6h: the chip kept', ask_of(six['askHref'])[0], '/observability?range=6h')
+    expect(p, '6h: the chip kept', ask_of(six['askHref'])[0], '/observability?range=6h&tab=Telemetry')
 
     # A FAILED READ IS NOT A CLEAN ESTATE. Both steps unanswered, then each one alone.
     for label, responses in (('both steps', {}),
                              ('digest only', {'tot': ch([{'total': '0', 'distinct_problems': '0'}])}),
                              ('tot only', {'digest': ch([])}),
                              ('digest not an object', {'digest': 'Code: 241. DB::Exception: memory limit', 'tot': ch([])})):
-        _, _, down = resolve(c, 'obs-error-log-digest', {}, responses)
+        _, _, down = resolve(c, 'obs-error-log-digest', {'tab': 'Telemetry'}, responses)
         expect(p, f'failed ({label}): failed', down['failed'], True)
         href, prompt = ask_of(down['askHref'])
         expect(p, f'failed ({label}): no clean claim', 'no errors' in prompt, False)
@@ -970,16 +970,16 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:2], ['could not be read'] * 2)
     # The error's CLASS, never its text (a transport error carries the query URL), is named in the prompt.
     timed_out = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
-                       {'range': '24h', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
+                       {'range': '24h', 'tab': 'Telemetry', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
     expect(p, 'failed: the error is named', ask_of(timed_out['askHref']),
-           ('/observability?range=24h', 'The telemetry for this page could not be read (the read timed out). '
+           ('/observability?range=24h&tab=Telemetry', 'The telemetry for this page could not be read (the read timed out). '
             'Explain what that means and what to check.'))
     # And as snowplow ACTUALLY stores it: a list, one item per failure, each a message or a
     # Status-shaped object (resolve.go accumulateErrorKey). The message is quoted, not the list.
     for shape, value in (('[string]', ['context deadline exceeded']),
                          ('[Status]', [{'kind': 'Status', 'code': 500, 'message': 'context deadline exceeded'}])):
         listed = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
-                        {'range': '24h', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
+                        {'range': '24h', 'tab': 'Telemetry', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
         expect(p, f'failed: errorKey {shape} -> the class, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
     _, _, down = resolve(c, 'obs-error-log-digest', {}, {})
     expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['10', '10'])

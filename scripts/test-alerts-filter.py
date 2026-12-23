@@ -20,8 +20,8 @@ every chip over the full set. The rules a reader would notice:
     ages, and whether it opens incidents), then a Tabs card: "Incidents · N open" (a table of #,
     started, root cause, state, each row opening its incident; # is the number the incident's own
     page gives it) while there are incidents, and the manifest;
-  - the Incidents column says whether a firing opens an incident, off alert-provider's
-    OpensIncidents condition: "Yes", or "No" with the reason in a word, in gray; "—" without one.
+  - the Incidents column is the count of the alert's unresolved incidents, gray at 0; an alert that opens none says why in the
+    cell's tooltip, off alert-provider's OpensIncidents condition.
 Every resolved widget is validated against its CRD with --crds.
 
 Uses the `jq` binary; JQ=gojq runs the same checks on it.
@@ -157,14 +157,12 @@ def check_incidents_column():
              alert('unknown', 'OK', opens=('False', 'SomeNewReason'), typ='Logs'),
              alert('older', 'OK')]  # an alert-provider that writes no condition yet
     rows = {r['name'][0]: r['incidents'] for r in table(resolve({'status': 'all'}, items), {'status': 'all'})}
-    gray = 'gray'
-    expect(f, 'incidents column', rows, {
-        'Logs': ('Yes', None), 'Spans': ('Yes', None),
-        'Disk': ('No · metric', gray), 'Cost': ('No · value', gray), 'Latency': ('No · value', gray),
-        'Muted': ('No · paused', gray), 'Tenant': ('No · other namespace', gray),
-        'Unknown': ('No', gray), 'Older': ('—', gray)})
+    # The column is the count of unresolved incidents (none read here, so 0, gray: whether the alert opens any is the tooltip's, in
+    # check_incident_count of test-alerts-overview).
+    expect(f, 'incidents column: a count, gray at 0, whatever the alert opens', rows, {n: ('0', 'gray') for n in
+           ('Logs', 'Spans', 'Disk', 'Cost', 'Latency', 'Muted', 'Tenant', 'Unknown', 'Older')})
     cols = [c['valueKey'] for c in CH.get('Table', 'obs-alerts')['spec']['widgetData']['columns']]
-    expect(f, 'Incidents is the last column', cols[-2:], ['state', 'incidents'])
+    expect(f, 'Incidents is the last column, and State sits right after the name (a phone shows the first two)', (cols[:2], cols[-1]), (['name', 'state'], 'incidents'))
     return f
 
 
@@ -200,7 +198,7 @@ def check_detail_pill():
     ex = {'name': 'x', 'namespace': 'krateo-system'}
     for a, want in ((alert('x', 'OK'), [{'label': 'OK', 'color': 'green', 'labelKey': 'app.alerts.state.ok'}]),
                     (alert('x', 'ALERT', paused=True), [{'label': 'Firing', 'color': 'red', 'labelKey': 'app.alerts.state.firing'}, {'label': 'Paused', 'labelKey': 'app.alerts.detail.tag-paused', 'color': 'gray'}]),
-                    (alert('x', 'OK', synced=False), [{'label': 'Not evaluated', 'color': 'gray', 'labelKey': 'app.alerts.state.not-evaluated'}])):
+                    (alert('x', 'OK', synced=False), [{'label': 'Not evaluated', 'color': 'gray', 'labelKey': 'app.alerts.state.not-evaluated-one'}])):
         out = tbi.jq(ra['spec']['filter'], dict(ex, alert=a, incidents={'items': []}))
         got = tbi.resolved_widget(CH, 'PageHeader', 'alert-detail-page-header', out, ex, 'detail header')['spec']['widgetData']['tags']
         expect(f, f'detail pill ({a["status"]})', got, want)

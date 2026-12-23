@@ -57,7 +57,7 @@ spec:
     | ([ $uiHave[] | $in[.k][] ]) as $uiRows
     | {
         window: {range: $r, from: $from, step: $step, current: $cur,
-                 label: ("TRENDS · " + (spanWords[$r] // "last 24 hours") + " · one point per " + (stepWords[$r] // "30 minutes"))},
+                 label: ("TRENDS · " + (spanWords[$r] // "last 24 hours") + " · one point per " + (stepWords[$r] // "30 minutes")), labelKey: "app.observability.slo-trend.window", labelParams: {range: $r}},
         charts: {
           uiP95: chart($uiRows; $uiData; $uiFailed; 2000),
           apiP95: $api,

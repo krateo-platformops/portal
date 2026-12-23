@@ -47,8 +47,8 @@ spec:
         + (if ($s.reasoning // false) then [ { resourceRefId: "incident-why-card" } ] else [] end)
         + [ { resourceRefId: "incident-tickets-slot" } ]
         + (if ($s.fix // false) then [ { resourceRefId: "incident-sec-remediation-card" } ] else [] end)
-        + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end)
-        + (if ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end) end }
+        + (if ($s.proseNone // false) then [ { resourceRefId: "incident-prose-none" } ] elif ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end)
+        + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end) end }
   resourcesRefs:
     items:
     - id: incident-detail-page-header
@@ -116,6 +116,12 @@ spec:
       name: incident-manifests
       namespace: {{ $.Values.namespace }}
       resource: collapses
+      verb: GET
+    - id: incident-prose-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-prose-none
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
       verb: GET
     - id: incident-prose
       apiVersion: widgets.templates.krateo.io/v1beta1

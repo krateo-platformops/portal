@@ -183,7 +183,7 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: >-
-      ${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
+      ${ [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name,href:("/observability/components/" + (.name | @uri))},
            {valueKey:"ready",kind:"jsonSchemaType",type:"string",stringValue:.ready},
            {valueKey:"declared",kind:"jsonSchemaType",type:"string",stringValue:(if .declared == "" then "—" else .declared end)},
            {valueKey:"running",kind:"jsonSchemaType",type:"string",stringValue:(if .running == "" then "—" else .running end)},

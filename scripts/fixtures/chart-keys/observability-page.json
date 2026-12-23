@@ -2,6 +2,8 @@
   "dataKeys": [
     "Card/obs-slo-avail-card title",
     "Card/obs-slo-avail-card tooltip",
+    "PageHeader/component-detail-page-header subtitle",
+    "Paragraph/component-detail-events-empty text",
     "Paragraph/obs-slo-avail-api-budget text",
     "Paragraph/obs-slo-avail-api-detail text",
     "Paragraph/obs-slo-avail-ui-budget text",
@@ -10,6 +12,7 @@
     "Paragraph/obs-slo-maintenance-burn text",
     "Paragraph/obs-slo-maintenance-not-applied text",
     "Paragraph/obs-slo-note text",
+    "Paragraph/obs-slo-trend-head text",
     "Paragraph/obs-slo-window text"
   ],
   "keyPrefix": "app.observability.",
@@ -36,6 +39,25 @@
         "Collapse/obs-slo-diagnostics items": [
           "app.observability.slo-diag.title"
         ],
+        "Descriptions/descriptions-component-detail-overview items": [
+          "app.observability.component.fact-available",
+          "app.observability.component.fact-created",
+          "app.observability.component.fact-image",
+          "app.observability.component.fact-images",
+          "app.observability.component.fact-ready",
+          "app.observability.component.fact-strategy",
+          "app.observability.component.fact-updated"
+        ],
+        "Form/component-detail-scale actions": [
+          "app.observability.component.scale",
+          "app.observability.component.scale-confirm-message",
+          "app.observability.component.scale-confirm-title",
+          "app.observability.component.scaled"
+        ],
+        "Form/component-detail-scale schema": [
+          "app.observability.component.scale-replicas",
+          "app.observability.component.scale-replicas-help"
+        ],
         "Listy/obs-components-pins dataSource": [
           "app.observability.columns.custom-values"
         ],
@@ -44,8 +66,37 @@
           "app.observability.tel-card.occurrences",
           "app.observability.tel-card.unknown-service"
         ],
+        "Listy/obs-health-availability dataSource": [
+          "app.observability.health.availability-title",
+          "app.observability.health.unread"
+        ],
+        "Listy/obs-health-components dataSource": [
+          "app.observability.health.components-title",
+          "app.observability.health.unread"
+        ],
+        "Listy/obs-health-compositions dataSource": [
+          "app.observability.health.compositions-title",
+          "app.observability.health.unread"
+        ],
+        "Listy/obs-health-errors dataSource": [
+          "app.observability.health.errors-title",
+          "app.observability.health.unread"
+        ],
         "Listy/obs-traces-hidden-note dataSource": [
           "app.observability.traces-hidden.internals"
+        ],
+        "PageHeader/component-detail-page-header tags": [
+          "app.observability.component.state-not-found",
+          "app.observability.components-state.not-ready",
+          "app.observability.components-state.ready",
+          "app.observability.components-state.scaled"
+        ],
+        "RESTAction/component-detail": [
+          "app.observability.component.events-empty",
+          "app.observability.component.events-failed",
+          "app.observability.component.subtitle",
+          "app.observability.component.subtitle-missing",
+          "app.observability.component.subtitle-no-created"
         ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
@@ -178,8 +229,19 @@
           "app.observability.slo-note.30d",
           "app.observability.slo-note.30d-partial",
           "app.observability.slo-note.range",
+          "app.observability.slo-objective.api",
+          "app.observability.slo-objective.composition-open",
+          "app.observability.slo-objective.form-submit",
+          "app.observability.slo-objective.page-load",
+          "app.observability.slo-objective.page-publish",
           "app.observability.slo-window.latency",
           "app.observability.slo-window.range"
+        ],
+        "RESTAction/obs-slo-diagnostics": [
+          "app.observability.slo-diag.summary"
+        ],
+        "RESTAction/obs-slo-series": [
+          "app.observability.slo-trend.window"
         ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
@@ -202,6 +264,24 @@
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
           "app.observability.drift.sync"
+        ],
+        "Table/obs-recon-table columns": [
+          "app.observability.columns.composition",
+          "app.observability.columns.p95",
+          "app.observability.columns.state"
+        ],
+        "Table/obs-recon-table dataSource": [
+          "app.observability.recon-state.degraded",
+          "app.observability.recon-state.drift",
+          "app.observability.recon-state.not-ready",
+          "app.observability.recon-state.paused",
+          "app.observability.recon-state.pending",
+          "app.observability.recon-state.ready",
+          "app.observability.recon-state.unknown"
+        ],
+        "Table/obs-slo-latency dataSource": [
+          "app.observability.slo-p95.cell",
+          "app.observability.slo-samples.count"
         ]
       },
       "fields": {
@@ -250,6 +330,10 @@
         },
         "Button/component-detail-scale-denied": {
           "disabledReason": "app.observability.components.no-patch",
+          "label": "app.observability.component.scale"
+        },
+        "Button/component-detail-scale-open": {
+          "actions.openDrawer[0].title": "app.observability.component.scale-drawer-title",
           "label": "app.observability.component.scale"
         },
         "Button/obs-state-clear-search-components": {
@@ -304,6 +388,9 @@
           "label": "app.shared.filters.clear-all"
         },
         "Button/observability-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.review-health"
+        },
+        "Button/observability-ask-agentiko-secondary": {
           "label": "app.observability.ask-agentiko.review-health"
         },
         "Button/trace-detail-ask-agentiko": {
@@ -439,11 +526,20 @@
           "items[0].label": "app.observability.slo-diag.title"
         },
         "Form/component-detail-scale": {
+          "actions.rest[0].confirmation.message": "app.observability.component.scale-confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.observability.component.scale",
+          "actions.rest[0].confirmation.title": "app.observability.component.scale-confirm-title",
           "actions.rest[0].successMessage": "app.observability.component.scaled",
           "buttonConfig.primary.label": "app.observability.component.scale"
         },
         "Input/obs-search": {
-          "placeholder": "app.observability.search.placeholder"
+          "placeholder": [
+            "app.observability.search.placeholder",
+            "app.observability.search.placeholder-components",
+            "app.observability.search.placeholder-reconciliation",
+            "app.observability.search.placeholder-telemetry",
+            "app.observability.search.placeholder-traces"
+          ]
         },
         "LineChart/obs-resource-usage-cpu": {
           "axis.y.title": "app.observability.axis.cores",
@@ -507,8 +603,14 @@
         "Markdown/trace-detail-note": {
           "markdown": "app.observability.trace.note"
         },
+        "PageHeader/component-detail-page-header": {
+          "subtitle": []
+        },
         "PageHeader/observability-page-header": {
           "title": "app.observability.header.title"
+        },
+        "Paragraph/component-detail-events-empty": {
+          "text": []
         },
         "Paragraph/obs-components-drift": {
           "text": [
@@ -593,6 +695,9 @@
         },
         "Paragraph/obs-slo-no-console": {
           "text": "app.observability.slo.no-console"
+        },
+        "Paragraph/obs-slo-trend-head": {
+          "text": []
         },
         "Paragraph/obs-slo-trend-none": {
           "text": [
@@ -749,6 +854,8 @@
           "columns[3].title": "app.observability.columns.message"
         },
         "Table/obs-recon-table": {
+          "columns[0].title": "app.observability.columns.composition",
+          "columns[2].title": "app.observability.columns.state",
           "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-slo-latency": {
@@ -800,6 +907,25 @@
         "Collapse/obs-slo-diagnostics items": [
           "app.observability.slo-diag.title"
         ],
+        "Descriptions/descriptions-component-detail-overview items": [
+          "app.observability.component.fact-available",
+          "app.observability.component.fact-created",
+          "app.observability.component.fact-image",
+          "app.observability.component.fact-images",
+          "app.observability.component.fact-ready",
+          "app.observability.component.fact-strategy",
+          "app.observability.component.fact-updated"
+        ],
+        "Form/component-detail-scale actions": [
+          "app.observability.component.scale",
+          "app.observability.component.scale-confirm-message",
+          "app.observability.component.scale-confirm-title",
+          "app.observability.component.scaled"
+        ],
+        "Form/component-detail-scale schema": [
+          "app.observability.component.scale-replicas",
+          "app.observability.component.scale-replicas-help"
+        ],
         "Listy/obs-components-pins dataSource": [
           "app.observability.columns.custom-values"
         ],
@@ -807,6 +933,22 @@
           "app.observability.tel-card.last-seen",
           "app.observability.tel-card.occurrences",
           "app.observability.tel-card.unknown-service"
+        ],
+        "Listy/obs-health-availability dataSource": [
+          "app.observability.health.availability-title",
+          "app.observability.health.unread"
+        ],
+        "Listy/obs-health-components dataSource": [
+          "app.observability.health.components-title",
+          "app.observability.health.unread"
+        ],
+        "Listy/obs-health-compositions dataSource": [
+          "app.observability.health.compositions-title",
+          "app.observability.health.unread"
+        ],
+        "Listy/obs-health-errors dataSource": [
+          "app.observability.health.errors-title",
+          "app.observability.health.unread"
         ],
         "Listy/obs-latency-chips dataSource": [
           "app.observability.latency-by.composition",
@@ -820,6 +962,19 @@
         ],
         "Listy/obs-traces-hidden-note dataSource": [
           "app.observability.traces-hidden.internals"
+        ],
+        "PageHeader/component-detail-page-header tags": [
+          "app.observability.component.state-not-found",
+          "app.observability.components-state.not-ready",
+          "app.observability.components-state.ready",
+          "app.observability.components-state.scaled"
+        ],
+        "RESTAction/component-detail": [
+          "app.observability.component.events-empty",
+          "app.observability.component.events-failed",
+          "app.observability.component.subtitle",
+          "app.observability.component.subtitle-missing",
+          "app.observability.component.subtitle-no-created"
         ],
         "RESTAction/obs-components": [
           "app.observability.components-card.drift",
@@ -952,8 +1107,19 @@
           "app.observability.slo-note.30d",
           "app.observability.slo-note.30d-partial",
           "app.observability.slo-note.range",
+          "app.observability.slo-objective.api",
+          "app.observability.slo-objective.composition-open",
+          "app.observability.slo-objective.form-submit",
+          "app.observability.slo-objective.page-load",
+          "app.observability.slo-objective.page-publish",
           "app.observability.slo-window.latency",
           "app.observability.slo-window.range"
+        ],
+        "RESTAction/obs-slo-diagnostics": [
+          "app.observability.slo-diag.summary"
+        ],
+        "RESTAction/obs-slo-series": [
+          "app.observability.slo-trend.window"
         ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
@@ -976,6 +1142,24 @@
         "Table/obs-components dataSource": [
           "app.observability.drift.drift",
           "app.observability.drift.sync"
+        ],
+        "Table/obs-recon-table columns": [
+          "app.observability.columns.composition",
+          "app.observability.columns.p95",
+          "app.observability.columns.state"
+        ],
+        "Table/obs-recon-table dataSource": [
+          "app.observability.recon-state.degraded",
+          "app.observability.recon-state.drift",
+          "app.observability.recon-state.not-ready",
+          "app.observability.recon-state.paused",
+          "app.observability.recon-state.pending",
+          "app.observability.recon-state.ready",
+          "app.observability.recon-state.unknown"
+        ],
+        "Table/obs-slo-latency dataSource": [
+          "app.observability.slo-p95.cell",
+          "app.observability.slo-samples.count"
         ]
       },
       "fields": {
@@ -1024,6 +1208,10 @@
         },
         "Button/component-detail-scale-denied": {
           "disabledReason": "app.observability.components.no-patch",
+          "label": "app.observability.component.scale"
+        },
+        "Button/component-detail-scale-open": {
+          "actions.openDrawer[0].title": "app.observability.component.scale-drawer-title",
           "label": "app.observability.component.scale"
         },
         "Button/obs-console-link": {
@@ -1084,6 +1272,9 @@
           "label": "app.shared.filters.clear-all"
         },
         "Button/observability-ask-agentiko": {
+          "label": "app.observability.ask-agentiko.review-health"
+        },
+        "Button/observability-ask-agentiko-secondary": {
           "label": "app.observability.ask-agentiko.review-health"
         },
         "Button/trace-detail-ask-agentiko": {
@@ -1302,11 +1493,20 @@
           "items[0].label": "app.observability.slo-diag.title"
         },
         "Form/component-detail-scale": {
+          "actions.rest[0].confirmation.message": "app.observability.component.scale-confirm-message",
+          "actions.rest[0].confirmation.okLabel": "app.observability.component.scale",
+          "actions.rest[0].confirmation.title": "app.observability.component.scale-confirm-title",
           "actions.rest[0].successMessage": "app.observability.component.scaled",
           "buttonConfig.primary.label": "app.observability.component.scale"
         },
         "Input/obs-search": {
-          "placeholder": "app.observability.search.placeholder"
+          "placeholder": [
+            "app.observability.search.placeholder",
+            "app.observability.search.placeholder-components",
+            "app.observability.search.placeholder-reconciliation",
+            "app.observability.search.placeholder-telemetry",
+            "app.observability.search.placeholder-traces"
+          ]
         },
         "LineChart/obs-reconcile-throughput": {
           "axis.y.title": "app.observability.axis.reconciles"
@@ -1425,8 +1625,14 @@
         "Markdown/trace-detail-note": {
           "markdown": "app.observability.trace.note"
         },
+        "PageHeader/component-detail-page-header": {
+          "subtitle": []
+        },
         "PageHeader/observability-page-header": {
           "title": "app.observability.header.title"
+        },
+        "Paragraph/component-detail-events-empty": {
+          "text": []
         },
         "Paragraph/obs-components-drift": {
           "text": [
@@ -1507,6 +1713,9 @@
           "text": []
         },
         "Paragraph/obs-slo-maintenance-not-applied": {
+          "text": []
+        },
+        "Paragraph/obs-slo-trend-head": {
           "text": []
         },
         "Paragraph/obs-slo-trend-none": {
@@ -1714,6 +1923,8 @@
           "columns[3].title": "app.observability.columns.message"
         },
         "Table/obs-recon-table": {
+          "columns[0].title": "app.observability.columns.composition",
+          "columns[2].title": "app.observability.columns.state",
           "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-reconcile-by-composition": {

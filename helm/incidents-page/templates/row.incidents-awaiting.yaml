@@ -21,12 +21,18 @@ spec:
       size: 24
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (.awaitingCount // 0) > 0 or (.alertsFailed // false) then [ { resourceRefId: "incidents-awaiting-card", size: 24 } ] else [] end }'
+    expression: '${ if (.awaitingCount // 0) > 0 or (.alertsFailed // false) then [ { resourceRefId: (if (.failed // false) then "incidents-awaiting-unread-card" else "incidents-awaiting-card" end), size: 24 } ] else [] end }'
   resourcesRefs:
     items:
     - id: incidents-awaiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incidents-awaiting-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: incidents-awaiting-unread-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-awaiting-unread-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

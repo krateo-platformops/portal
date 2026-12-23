@@ -121,6 +121,8 @@ spec:
     name: incident-tickets
     namespace: {{ $.Values.namespace }}
   widgetData:
+    disabledReason: 'You can’t raise a service desk request: that needs access to the service desk. Ask an administrator.'
+    disabledReasonKey: app.incidents.tickets.cant-raise
     label: Review and raise
     labelKey: app.incidents.tickets.proposal-review
     type: primary
@@ -132,6 +134,9 @@ spec:
           type: navigate
           path: /service-desk/new
   widgetDataTemplate:
+    {{/* Only a clear "no" greys it; the reason names what is missing: the right to open the service desk's raise form. */}}
+    - forPath: disabled
+      expression: '${ (.raiseAccess // "unchecked") == "no" }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "raise", type: "navigate", path: (if (.raiseHref // "") != "" then .raiseHref else "/service-desk/new" end) } ] } }'
   resourcesRefs:

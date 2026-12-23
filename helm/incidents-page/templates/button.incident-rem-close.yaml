@@ -1,0 +1,62 @@
+{{/* Close, the step after Verify in How to fix: shown once the verify script has passed (the incident is Resolved), as the */}}
+{{/* step's closing button, a neutral outline (the dismiss role). Same write as "Close without verifying" in the "⋯" menu: spec.closed on the Incident (a merge-patch */}}
+{{/* with the user's token), which cannot be undone, so the click asks for confirmation. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-rem-close
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Close
+    labelKey: app.incidents.detail.close
+    icon: fa-circle-xmark
+    {{/* C26: Close dismisses without deleting anything: the dismiss role, the neutral outline (as "Close without verifying"). */}}
+    intent: dismiss
+    size: middle
+    clickActionId: close
+    actions:
+      rest:
+        - id: close
+          type: rest
+          resourceRefId: close-incident
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            spec:
+              closed: true
+          requireConfirmation: true
+          confirmation:
+            title: Close this incident?
+            titleKey: app.incidents.close-confirm.title
+            message: Closing cannot be undone. The incident stays in the list as Closed, with its analysis. To remove it, use Delete incident instead.
+            messageKey: app.incidents.close-confirm.message
+            okLabel: Close incident
+            okLabelKey: app.incidents.close-confirm.ok
+          successMessage: Incident closed
+          successMessageKey: app.incidents.detail.closed
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.patchAccess // "unchecked") == "no" }'
+    - forPath: disabledReason
+      expression: >-
+        ${ if (.patchAccess // "unchecked") == "no" then "You need update access to this incident to close it. Ask an admin to grant it." else "" end }
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: close-incident
+        apiVersion: ${ .incidentGvr.apiVersion }
+        resource: ${ .incidentGvr.resource }
+        name: ${ .incidentGvr.name }
+        namespace: ${ .incidentGvr.namespace }
+        verb: PATCH

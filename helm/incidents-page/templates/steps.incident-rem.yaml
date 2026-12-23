@@ -32,7 +32,7 @@ spec:
       expression: '${ .fixStepsForWidget // [] }'
   resourcesRefs:
     items:
-    {{- range $i := until 4 }}
+    {{- range $i := until 5 }}
     - id: incident-rem-step-{{ $i }}
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-rem-step-{{ $i }}

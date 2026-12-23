@@ -1,0 +1,14 @@
+{{/* The sentence under an ended incident that has no analysis, no report and no recorded error (incident-detail .sections.proseNone): nothing is claimed beyond what is known. */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-prose-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: No analysis was recorded for this incident.
+    markdownKey: app.incidents.prose.none
+  resourcesRefs:
+    items: []
