@@ -158,15 +158,9 @@ spec:
     # the step SUCCEEDED.
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errText($e): $e | errCause;
-    # "Every entry of the stage's errorKey is a 404" is positive evidence the KIND is not served here
-    # (a tenant Platform has no Gateway API or agentgateway CRDs): the paths below are the served
-    # ones (HTTPRoute gateway.networking.k8s.io/v1, AgentgatewayPolicy agentgateway.dev/v1alpha1).
-    # Same test as dashboard-inbox. Anything else (403, 5xx, a mix) stays a failed read.
-    def notServed($e):
-      if $e == null then false
-      else ( [ ($e | if type == "array" then .[] else . end) ] ) as $l
-           | (($l | length) > 0) and all($l[]; type == "object" and .code == 404)
-      end;
+    # notServed (portal.readFailureDefs): "every entry of the errorKey is a 404" is positive evidence the KIND is not
+    # served here (a tenant Platform has no Gateway API or agentgateway CRDs; a platform with no agents has no kagent.dev
+    # kinds). Anything else (403, 5xx, a mix) stays a failed read.
     {{- include "portal.agentsGateway" . | nindent 4 }}
     {{- include "portal.facets" . | nindent 4 }}
     # THE FILTERS (portal.facets; root-pages UX slice 3a, build plan §3.4, mockup screen 09). One
@@ -190,9 +184,15 @@ spec:
         | if ($l["krateo.io/composition-name"] // "") != "" then $l["krateo.io/composition-name"]
           else ($l["app.kubernetes.io/managed-by"] // "—") end;
       def qmatch($text): if $q == "" then "" elif ($text | ascii_downcase | contains($q)) then "1" else "0" end;
-    ( errText(.agentsError) )  as $agErr
-    | ( errText(.modelsError) )  as $mcErr
-    | ( errText(.serversError) ) as $srvErr
+    # THE AGENT KIND IS NOT SERVED (every entry of the Agent list's errorKey is a 404): agents are not installed on
+    # this platform, which is a fact about the platform and not a fault. The three kagent.dev reads then all answer
+    # 404 and none of them is a failure, so none is reported: the page says it once (kindAbsent -> alert.agents-kind-absent)
+    # and draws no figure, because a 0 here would read as "there are no agents" and not as "agents do not exist".
+    # A 403, a 5xx or a mix is not this: it stays a failed read.
+    notServed(.agentsError) as $kindAbsent
+    | ( if $kindAbsent then "" else errText(.agentsError) end )  as $agErr
+    | ( if $kindAbsent then "" else errText(.modelsError) end )  as $mcErr
+    | ( if $kindAbsent then "" else errText(.serversError) end ) as $srvErr
     | ( errText(.routesError) )   as $rtErr
     | ( errText(.policiesError) ) as $polErr
     | ( [ (if $agErr  != "" then ("Agents (" + $agErr + ")") else empty end),
@@ -362,6 +362,7 @@ spec:
             # it is danger when EITHER is non-zero, so a page with both would have reported only the
             # one the expression happened to test first.
             failedCount: ( $failed | length ),
+            kindAbsent: $kindAbsent,
             gatewayKnown: $gatewayKnown,
             toolsDiscovered: $toolsDiscovered,
             # Rendered verbatim by paragraph.agents-subtitle. A failed read is stated FIRST and in
@@ -553,7 +554,9 @@ spec:
     # gateway check actually ran ($gatewayKnown), and an empty table is not "no agents".
     | ( [ .rows[] | select((.statusLabel // "") != "") ] ) as $sick
     | ( def numbered: .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + .value) | join(" ");
-        ( if $agErr != "" then
+        ( if $kindAbsent then
+            "Agents are not installed on this platform. Explain what the agent control plane is for, what I would gain from it, and who can install it."
+          elif $agErr != "" then
             ( "The agent control plane could not be read: " + ($failed | join("; "))
               + ". Explain what that error means and what an administrator has to fix." )
           elif (.rows | length) == 0 then

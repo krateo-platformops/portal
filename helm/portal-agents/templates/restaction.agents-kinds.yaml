@@ -1,0 +1,42 @@
+{{/* WHICH OF THE KINDS THIS CHART CREATES THE PLATFORM SERVES. The two create routes (/agents/new, /agents/policies/new) open
+     directly, without ever going through /agents, and a form whose kind is not served is a broken form: its schema read
+     (agent-formdef, agents-policy-formdef) has no kind to read. So each create page asks THIS first and, when its kind is not
+     served, says so instead of drawing the form.
+
+     "Not served" is the same test every page here uses (portal.readFailureDefs notServed): every entry of the list's errorKey is a
+     404. It is a LIST on purpose (a GET by name answers 404 for a missing object too), `limit=1` because only the error is read,
+     and under userAccessFilter so snowplow lists as its own SA: a caller who may not read CustomResourceDefinitions, or may not
+     list the kind, still gets the true answer about the platform. A 403, a 5xx or a mix is not "absent": the page then draws its
+     form as before and the form's own read reports what failed. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: agents-kinds
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: agents
+    path: /apis/kagent.dev/v1alpha2/agents?limit=1
+    verb: GET
+    userAccessFilter:
+      verb: list
+      group: kagent.dev
+      resource: agents
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: agentsError
+  - name: policies
+    path: /apis/agentgateway.dev/v1alpha1/agentgatewaypolicies?limit=1
+    verb: GET
+    userAccessFilter:
+      verb: list
+      group: agentgateway.dev
+      resource: agentgatewaypolicies
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: policiesError
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    { agentKindAbsent: notServed(.agentsError), policyKindAbsent: notServed(.policiesError) }
