@@ -59,7 +59,7 @@ spec:
         group: composition.krateo.io
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.name
-      filter: '[.namespaces.items[]? | select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")}]'
+      filter: '[.namespaces.items[]? | select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")}]'
       continueOnError: true
       errorKey: namespacesError
     {{/* Every ResourceQuota the caller may read, one cluster-wide list narrowed per item to the caller, as for

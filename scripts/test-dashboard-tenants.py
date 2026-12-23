@@ -97,9 +97,9 @@ MUTATIONS = [
     ('tenant-user label ignored', 'restaction.dashboard-tenants.yaml',
      'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected', 'tenant label']),
     ('unlabelled namespaces are tenants', 'restaction.dashboard-tenants.yaml',
-     'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | ', '', ['tenant naming', 'empty', 'admin sees the card', 'tenant label']),
-    ('the tenant label is ignored (always krateo.io/tenant)', 'restaction.dashboard-tenants.yaml',
-     'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | ', 'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', ['tenant label']),
+     'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | ', '', ['tenant naming', 'empty', 'admin sees the card', 'tenant label']),
+    ('the tenant label is ignored (always krateo.io/tenant=true)', 'restaction.dashboard-tenants.yaml',
+     'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | ', 'select(((.metadata.labels // {})["krateo.io/tenant"] // "") != "") | ', ['tenant label']),
     ('the section is under the main row, not under the stat cards', 'flex.dashboard-flex.yaml',
      '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
      '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
@@ -548,7 +548,7 @@ def _():
     check('empty: the body is the one sentence', body_ids(out), ['dashboard-tenants-note'])
     note = resolved('dashboard-tenants-note', 'Paragraph', out)
     check('empty: it names the label and says how a Namespace joins', (note['text'], note['type']),
-          ('No tenants yet. No Namespace is labelled krateo.io/tenant. A Namespace joins this list when onboarding labels it.', 'secondary'))
+          ('No tenants yet. No Namespace is labelled krateo.io/tenant=true. A Namespace joins this list when onboarding labels it.', 'secondary'))
 
 
 def ns_labelled(name, labels):
@@ -557,13 +557,14 @@ def ns_labelled(name, labels):
 
 @case('tenant label')
 def _():
-    """`tenancy.label` is the label that marks a Namespace as a tenant's: a key alone, or key=value; unset it is krateo.io/tenant.
+    """`tenancy.label` is the label that marks a Namespace as a tenant's: a key alone, or key=value; unset it is krateo.io/tenant=true (exactly "true", as in the sidebar and Expose).
     The same Namespaces and compositions, three settings (and the default), each must pick its own tenants, count their compositions,
     mark the picked one, and name the label in the empty sentence."""
     nss = [ns_labelled('t1', {'krateo.io/tenant': 'true', 'krateo.io/tenant-user': 'acme'}),
            ns_labelled('e1', {'app.kubernetes.io/name': 'team-environment'}),
            ns_labelled('e2', {'app.kubernetes.io/name': 'team-environment'}),
            ns_labelled('o1', {'app.kubernetes.io/name': 'other'}),
+           ns_labelled('y1', {'krateo.io/tenant': 'yes'}),
            ns_labelled('plain', {})]
     cs = comps('t1', healthy=1) + comps('e1', healthy=2, failed=1) + comps('e2', healthy=1) + comps('o1', healthy=4)
 
@@ -572,8 +573,9 @@ def _():
         out = tenants(nss, cs, [], projects=projects)
         return out, sorted((r['name'], r['ready'], r['notReady']) for r in out['rows'])
     try:
-        check('label: unset, the krateo.io/tenant namespaces only, named by their tenant-user label', rows(())[1], [('acme', 1, 0)])
-        check('label: the same as set explicitly', rows(('tenancy.label=krateo.io/tenant',))[1], [('acme', 1, 0)])
+        check('label: unset, only krateo.io/tenant=true, named by their tenant-user label (a namespace labelled "yes" is not one)', rows(())[1], [('acme', 1, 0)])
+        check('label: the same as set explicitly', rows(('tenancy.label=krateo.io/tenant=true',))[1], [('acme', 1, 0)])
+        check('label: a key alone, any value', rows(('tenancy.label=krateo.io/tenant',))[1], [('acme', 1, 0), ('y1', 0, 0)])
         out, got = rows(('tenancy.label=app.kubernetes.io/name=team-environment',))
         check('label: key=value, only the namespaces whose label equals it, named by their own name, with their compositions', got, [('e1', 2, 1), ('e2', 1, 0)])
         out, got = rows(('tenancy.label=app.kubernetes.io/name=team-environment',), projects='e1')

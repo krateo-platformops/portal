@@ -3,8 +3,7 @@
   tenancy.label: the label that marks a Namespace as a tenant's, as JSON {key, value}. Call it with (dict "ctx" . "default" "<what unset means here>").
 
   `tenancy.label` (chart value) is `key` (a Namespace carrying the label with any non-empty value is a tenant's) or `key=value` (only a Namespace
-  whose label equals the value is). Unset, each place keeps what it did before the value existed (its `default`), so an install that sets nothing
-  renders as it did. A customer's own portal sets what its namespaces already carry, e.g. `app.kubernetes.io/name=team-environment`, and every
+  whose label equals the value is). Unset, every place reads `krateo.io/tenant=true` (a Namespace whose label is exactly "true"; scripts/test-tenancy-label.py checks that every call passes that one default). An installation sets the label explicitly, the same in every chart. A customer's own portal sets what its namespaces already carry, e.g. `app.kubernetes.io/name=team-environment`, and every
   place that recognises a tenant then agrees. The text goes into a jq string and a URL query, so it is held to what a Kubernetes label key and
   value may hold; anything else fails the render, never a quietly empty list.
   This file is the source; blueprint-onboarding-page, dashboard-page, incidents-page, alerts-page and observability-page carry a COPIED FROM copy (scripts/test-copied-helpers.py).

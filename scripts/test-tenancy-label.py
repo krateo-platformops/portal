@@ -4,7 +4,8 @@
 WHAT IT PINS (the dashboard's Tenants card has its own case in test-dashboard-tenants.py):
   - the sidebar's ranking (restaction.sidebar-nav, stage `namespaces`: `tenant`) runs on Namespace objects and answers by the label the chart value names: unset, as before (the sidebar reads `krateo.io/tenant` equal to "true"); `key=value` only that value; `key` alone any non-empty value;
   - Expose lists tenants with a labelSelector built from the same value (unset: krateo.io/tenant=true, as before; `key=value`; `key`);
-  - a value that is not a label key or key=value fails the render.
+  - a value that is not a label key or key=value fails the render;
+  - ONE MEANING OF EMPTY: every call of tenancy.labelSelect, labelSelector and labelText in every chart passes the same default, krateo.io/tenant=true.
 CONTROLS (--controls): each program with the label ignored is caught.
 WHAT IT CANNOT TEST: snowplow's own evaluation (gojq) of the programs; `JQ=gojq` runs the same checks on gojq.
 Usage: test-tenancy-label.py [--controls]. Exit code = failed checks.
@@ -15,6 +16,7 @@ if __name__ == '__main__':
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -75,6 +77,26 @@ def expose(*sets):
     return urllib.parse.unquote(st['path'].split('labelSelector=')[1])
 
 
+CALL = re.compile(r'include "tenancy\.label(?:Select|Selector|Text)" \(dict "ctx" \. "default" "([^"]*)"\)')
+WANT = 'krateo.io/tenant=true'
+
+
+def defaults(text):
+    return CALL.findall(text)
+
+
+def all_calls():
+    found = []
+    for chart in sorted(os.listdir(os.path.join(REPO, 'helm'))):
+        base = os.path.join(REPO, 'helm', chart, 'templates')
+        for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            if name.startswith('_tenancy-label'):
+                continue
+            for d in defaults(open(os.path.join(base, name)).read()):
+                found.append((chart, name, d))
+    return found
+
+
 TEAM = 'tenancy.label=app.kubernetes.io/name=team-environment'
 KEY = 'tenancy.label=app.kubernetes.io/name'
 if not CONTROLS:
@@ -88,6 +110,10 @@ if not CONTROLS:
     check('expose, unset: krateo.io/tenant=true, as before', expose(), 'krateo.io/tenant=true')
     check('expose, key=value', expose(TEAM), 'app.kubernetes.io/name=team-environment')
     check('expose, key alone: exists', expose(KEY), 'app.kubernetes.io/name')
+    calls = all_calls()
+    check('one meaning of empty: every call passes krateo.io/tenant=true', sorted({d for _, _, d in calls}), [WANT])
+    check('one meaning of empty: the calls are found in every chart that has the helper', sorted({c for c, _, _ in calls}),
+          ['alerts-page', 'blueprint-onboarding-page', 'dashboard-page', 'incidents-page', 'observability-page', 'portal'])
     for chart in ('portal', 'blueprint-onboarding-page'):
         try:
             render(chart, 'tenancy.label=not a label')
@@ -95,6 +121,7 @@ if not CONTROLS:
         except RuntimeError:
             pass
 else:
+    check('control: a call with another default is caught', [d for d in defaults('{{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}') if d != WANT], ['krateo.io/tenant'])
     # controls: the sidebar/picker/expose with the value ignored are caught by the same checks
     import re
     for chart, tpl_file in (('portal', 'restaction.sidebar-nav.yaml'), ('blueprint-onboarding-page', '_expose.tpl')):
