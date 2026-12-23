@@ -23,6 +23,7 @@ Another: ignoring ChecksUnknown must make the gave-up Verifying case tick again,
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -118,7 +119,7 @@ CASES = [
 def run(prog, inc):
     data = {'name': 'sre-pod-oomkilled-20261120-153217', 'namespace': 'krateo-system',
             'incident': inc, 'incidents': {'items': [inc] if inc else []}}
-    proc = subprocess.run([JQ, '-c', prog + ' | .headerProgress'], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog + ' | .headerProgress'), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip())
     return json.loads(proc.stdout)

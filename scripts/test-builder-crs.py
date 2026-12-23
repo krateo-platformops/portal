@@ -54,7 +54,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
+import _fetch
 
 import yaml
 
@@ -91,8 +91,7 @@ def fixtures(fixtures_dir, ref):
         if fixtures_dir:
             text = open(os.path.join(fixtures_dir, f'{name}.builder.yaml'), encoding='utf-8').read()
         else:
-            with urllib.request.urlopen(RAW.format(ref=ref, name=name), timeout=30) as resp:
-                text = resp.read().decode('utf-8')
+            text = _fetch.fetch(RAW.format(ref=ref, name=name)).decode('utf-8')
         out[name] = text
     return out
 

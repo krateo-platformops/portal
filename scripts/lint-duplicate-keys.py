@@ -17,6 +17,7 @@ and inside a list item must each be found; the same key in two different mapping
 if __name__ == '__main__':
     import _args
     _args.check()
+import functools
 import importlib.util
 import os
 import sys
@@ -33,6 +34,9 @@ class _Seen(Exception):
     pass
 
 
+# Pure in its arguments, and called with the same rendered text in every flag state that leaves this chart alone (see
+# lint-dangling-refs.py, render_text): computed once per distinct text.
+@functools.lru_cache(maxsize=None)
 def duplicates(text):
     """[(key, line)] for every mapping key repeated within its own mapping, in every document of `text`."""
     found = []

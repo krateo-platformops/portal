@@ -55,6 +55,7 @@ Uses the `jq` binary. Usage: lint-ra-paths.py. Exit code = findings.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import fnmatch
 import json
 import os
@@ -132,7 +133,7 @@ def with_builtins(program):
 
 def jq(program, data):
     """snowplow-shaped evaluation: one value, or ('error', message)."""
-    proc = subprocess.run([JQ, '-c', with_builtins(program)], input=json.dumps(data), capture_output=True,
+    proc = subprocess.run(_jqprog.argv(JQ, with_builtins(program)), input=json.dumps(data), capture_output=True,
                           text=True, check=False)
     if proc.returncode != 0:
         return ('error', proc.stderr.strip())

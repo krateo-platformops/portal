@@ -1,6 +1,6 @@
 {{/* The compositions on this cluster, one row each, newest first (at most 100; the card's line says when
      there are more). Name, Namespace (two compositions of one name may live in two namespaces, and the row
-     opens the composition by both), Type (its Kind), Status and Created. Status is a tag whose word and
+     opens the composition by both), Kind, Status and Created. Status is a tag whose word and
      colour cluster-detail computed: the Ready condition's, or Unknown on a Down cluster, where the copy is
      old. A row opens /compositions/{namespace}/{name}. */}}
 kind: Table
@@ -33,8 +33,8 @@ spec:
       title: Namespace
       titleKey: app.clusters.column.namespace
     - valueKey: kind
-      title: Type
-      titleKey: app.clusters.column.type
+      title: Kind
+      titleKey: app.clusters.column.kind
     - valueKey: status
       title: Status
       titleKey: app.clusters.column.status

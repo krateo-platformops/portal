@@ -40,6 +40,7 @@ spec:
       "y":
         tickCount: 4
         title: tokens
+        titleKey: app.agents.token.axis-tokens
     data: []
   widgetDataTemplate:
   - forPath: xTimeUnit

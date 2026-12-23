@@ -18,6 +18,7 @@ Usage: test-group-names.py. Exit code = failures.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import re
@@ -133,7 +134,7 @@ def main():
     account = by[('RESTAction', 'settings-user-account')]['spec']['filter']
 
     def jq(program, data):
-        proc = subprocess.run(['jq', '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+        proc = subprocess.run(_jqprog.argv('jq', program), input=json.dumps(data), capture_output=True, text=True, check=False)
         return json.loads(proc.stdout) if proc.returncode == 0 and proc.stdout.strip() else proc.stderr.strip()
 
     def bound(name):

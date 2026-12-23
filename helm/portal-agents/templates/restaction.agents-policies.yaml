@@ -340,6 +340,9 @@ spec:
             shown: $shown,
             shownCount: ($shown | length),
             shownByRole: ( reduce ($shown[]) as $r ({}; .[$r.role] = ((.[$r.role] // 0) + 1)) ),
+            {{/* The count line of each role card: the English (the fallback for a catalog without the key yet), and the key whose params the card writes. */}}
+            countText: ( reduce ($shown[]) as $r ({}; .[$r.role] = ((.[$r.role] // 0) + 1)) | with_entries(.value |= ((tostring) + (if . == 1 then " policy" else " policies" end))) ),
+            countKey: "app.agents.policies.count",
             stateChips: ( [ { k: "all", l: "All", lk: "app.agents.policy-chip.all" }, { k: "healthy", l: "Healthy", lk: "app.agents.policy-chip.healthy" },
                             { k: "nothealthy", l: "Not healthy", lk: "app.agents.policy-chip.not-healthy" }, { k: "notattached", l: "Not attached", lk: "app.agents.policy-chip.not-attached" } ]
                           | map({ label: .l, labelKey: .lk, count: ($groups[.k] | length), active: (.k == $grp), route: href(.k) }) ),

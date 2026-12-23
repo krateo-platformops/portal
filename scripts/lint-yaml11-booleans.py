@@ -22,6 +22,7 @@ not be.
 if __name__ == '__main__':
     import _args
     _args.check()
+import functools
 import importlib.util
 import os
 import re
@@ -48,6 +49,9 @@ def source_of(lines, n):
     return '?'
 
 
+# Pure in its arguments, and called with the same rendered text in every flag state that leaves this chart alone (see
+# lint-dangling-refs.py, render_text): computed once per distinct text.
+@functools.lru_cache(maxsize=None)
 def findings_in(text, label):
     lines = text.splitlines()
     out = []

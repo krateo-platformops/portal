@@ -1,5 +1,6 @@
-{{/* One row per blueprint the caller may create a composition from: its name, version and the catalog's description. A row opens the blueprint's
-     create form (createHref, /blueprints/<ns>/<name>/new) naming this page in ?from, so the form's Cancel returns here (portal#916). */}}
+{{/* One row per blueprint the caller may create a composition from: a tile, its name, the catalog's description, "Kind · version", and a Create button. A row (and its Create)
+     opens the blueprint's create form (createHref, /blueprints/<ns>/<name>/new) naming this page in ?from, so the form's Cancel returns here (portal#916). The tile
+     is a glyph: the Listy draws no initials. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,16 +19,26 @@ spec:
     itemTemplate:
       primaryText: '{name}'
       subPrimaryText: '{description}'
-      secondaryText: '{version}'
+      secondaryText: '{kindVersion}'
       secondaryTextAsTag: true
+      icon: fa-cubes
+      iconVariant: tile
       navigateTo: '{createHref}'
-      {{/* The row's visible next step: the whole row opens the form, and this says so at the row's end ("Use this blueprint →"). */}}
-      linkText: 'Use this blueprint →'
-      linkTextKey: app.compositions.picker.use
-      linkTo: '{createHref}'
+      {{/* The row's visible next step is its own button, one Create each. */}}
+      rowActionsDisplay: buttons
+      rowActions:
+        - actionId: create
+          label: Create
+          labelKey: app.compositions.picker.create
+          type: default
+    actions:
+      navigate:
+        - id: create
+          type: navigate
+          path: ${createHref}
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), version: (.version // ""), createHref: (.createHref + "?from=" + ("/compositions" | @uri)) } ] }'
+      expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), version: (.version // ""), kindVersion: ([ (.kind // ""), (.version // "") ] | map(select(. != "")) | join(" · ")), createHref: (.createHref + "?from=" + ("/compositions" | @uri)) } ] }'
   resourcesRefs:
     items: []

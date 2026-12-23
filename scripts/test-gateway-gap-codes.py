@@ -12,6 +12,7 @@ Usage: test-gateway-gap-codes.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import re
@@ -38,7 +39,7 @@ def defs(path):
 
 
 def jq(program, data):
-    r = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    r = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('jq failed: ' + r.stderr)
     return json.loads(r.stdout)

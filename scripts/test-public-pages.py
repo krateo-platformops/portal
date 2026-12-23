@@ -294,7 +294,8 @@ def check_forms_post_only_to_the_intake(chart):
     want = {'request-access': {'submit': INTAKE + 'requests', 'checks': [], 'extras': None, 'root': 'page-request-access'},
             'request-access-confirm': {'submit': INTAKE + 'confirmations', 'checks': [INTAKE + 'username-checks'],
                                        'extras': {'submission': 's', 'token': 't'}, 'root': 'page-request-access-confirm'},
-            'request-access-resend': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access-confirm'}}
+            'request-access-resend': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access-confirm'},
+            'request-access-resend-sent': {'submit': INTAKE + 'resend', 'checks': [], 'extras': None, 'root': 'page-request-access'}}
     got = forms(chart)
     if sorted(got) != sorted(want):
         return [f'forms {sorted(got)}, want {sorted(want)}']
@@ -334,7 +335,7 @@ def whens(entries):
 SUBMIT_LIMIT = {
     'status': 'warning',
     'title': 'This link has used up its tries',
-    'subtitle': 'You tried 3 usernames that were already taken. You can request access again tomorrow, once this link has expired.',
+    'subtitle': 'You tried 3 usernames that were already taken. You can request an account again tomorrow, once this link has expired.',
     'extra': [{'kind': 'link', 'text': 'Already have an account?', 'label': 'Sign in', 'href': '/login'}],
 }
 CHECK_LIMIT = "You’ve used up this link’s availability checks. You can still submit; if the name is taken we’ll tell you."
@@ -467,7 +468,7 @@ def check_no_dead_ends_and_a_trail(chart):
     form = chart.get('Form', 'request-access')['spec']['widgetData']
     sent = [r for r in form['submitPost']['responses'] if r['when'].get('status') == [202]][0]['result']
     hrefs = {(a['kind'], a.get('href')) for a in sent.get('extra', [])}
-    if hrefs != {('button', '/login'), ('reopen', None)}:
+    if hrefs != {('link', '/login'), ('reopen', None)}:
         f.append(f'"Check your inbox" actions: {hrefs}')
     conf = chart.get('Form', 'request-access-confirm')['spec']['widgetData']['submitPost']
     filed = [r for r in conf['responses'] if r['when'].get('equals') == ['filed']][0]['result']
@@ -488,6 +489,20 @@ def check_no_dead_ends_and_a_trail(chart):
         f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
     if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
         f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
+    # The resend form drawn after a request was sent is the SAME form as the expired-link one (one define), minus the expired-link notice: right after
+    # sending there is no newer link to look for. The notice stays on the expired-link one.
+    sf = chart.get('Form', 'request-access-resend-sent')['spec']['widgetData']
+    if any(k in sf for k in ('notice', 'noticeKey', 'noticeVariant')):
+        f.append(f'the resend form after a request was sent carries the expired-link notice: {sf.get("notice")!r}')
+    if not rf.get('notice') or rf.get('noticeKey') != 'app.public.resend.notice-expired':
+        f.append(f'the expired-link resend form lost its notice: {rf.get("notice")!r} {rf.get("noticeKey")!r}')
+    if {k: v for k, v in rf.items() if k not in ('notice', 'noticeKey', 'noticeVariant')} != sf:
+        f.append('the two resend forms differ in more than the notice (they come from one define)')
+    if sent.get('items') != [{'resourceRefId': 'request-access-resend-sent'}]:
+        f.append(f'"Check your inbox" does not carry the resend form without the notice: {sent.get("items")}')
+    sent_refs = {r['id']: r['name'] for r in chart.get('Form', 'request-access')['spec']['resourcesRefs']['items']}
+    if sent_refs.get('request-access-resend-sent') != 'request-access-resend-sent':
+        f.append(f'the request form does not reference the sent resend form: {sent_refs}')
     # The request page has ONE form: the resend form is drawn inside the confirm form's expired-link Results (their `items`), and the
     # request page says so in one line with its two links.
     def reaches(root):
@@ -524,14 +539,22 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     a value that is set is the literal alone, with NO key (a key always replaces the literal beside it)."""
     f = []
     schema = lambda docs: json.loads(Chart(docs).get('Form', 'request-access')['spec']['widgetData']['stringSchema'])['properties']
-    props = schema(render())
+    # With no privacy policy address (the default) the sentence does not mention a policy and there is no link: never a link to nowhere.
+    bare = Chart(render()).get('Form', 'request-access')['spec']['widgetData']
+    bare_proc = json.loads(bare['stringSchema'])['properties']['consentProcessing']
+    consent_box = next(c for c in bare['checkboxes'] if c['name'] == 'consentProcessing')
+    if 'link' in consent_box or 'privacy policy' in bare_proc['title'] or bare_proc.get('titleKey') != 'app.public.request-account-fields.consent-processing-no-policy-default-title':
+        f.append(f'with no privacy address the consent must carry no link, no policy sentence and the no-policy key: {consent_box} {bare_proc}')
+    URL = 'requestAccess.privacyPolicy.url=https://acme.example/privacy'
+    render_url = lambda *a: render(URL, *a)  # noqa: E731
+    props = schema(render_url())
     proc, news = props['consentProcessing'], props['consentNewsletter']
     blob = json.dumps([proc, news])
     for word in ('Krateo', 'Agentiko', 'demo'):
         if word in blob:
             f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
     # No name set: the catalog's own entry for the generic wording, no parameter (a parameter would carry English into Italian).
-    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-access-fields.consent-processing-default-title', None):
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-account-fields.consent-processing-default-title', None):
         f.append(f'default processing consent is not the unnamed entry with no params: {proc}')
     if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
         f.append(f'the English literal beside the key is not the generic sentence: {proc["title"]!r}')
@@ -542,21 +565,21 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
             (('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'), 'consent-processing-title', {'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
             (('requestAccess.operator=Acme Ltd',), 'consent-processing-operator-title', {'operator': 'Acme Ltd'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
             (('requestAccess.service=the Acme cloud',), 'consent-processing-service-title', {'service': 'the Acme cloud'}, 'consent-newsletter-default-title', None)):
-        o = schema(render(*sets))
+        o = schema(render_url(*sets))
         got = (o['consentProcessing'].get('titleKey'), o['consentProcessing'].get('titleParams'), o['consentNewsletter'].get('titleKey'), o['consentNewsletter'].get('titleParams'))
-        want = ('app.public.request-access-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
+        want = ('app.public.request-account-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
         if got != want:
             f.append(f'{sets}: keys and params {got}, want {want}')
         for name in (('Acme Ltd',) if 'operator' in sets[0] else ()) + (('the Acme cloud',) if any('service' in x for x in sets) else ()):
             if name not in o['consentProcessing']['title']:
                 f.append(f'{sets}: the English literal does not carry {name!r}')
-    own = schema(render('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
+    own = schema(render_url('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
     for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
         if own[name] != {'type': 'boolean', 'title': want}:
             f.append(f'{name} set by the operator must be the literal alone, with no key and no params (a key would replace it): {own[name]}')
     # Per locale: a map of locale to text. The chart sends the English as the literal and the map beside it (the
     # frontend picks the visitor's locale, else en, else the literal); still no key.
-    loc = schema(render('requestAccess.processingConsentI18n.en=Acme EN text. privacy policy', 'requestAccess.processingConsentI18n.it=Testo Acme. informativa',
+    loc = schema(render_url('requestAccess.processingConsentI18n.en=Acme EN text. privacy policy', 'requestAccess.processingConsentI18n.it=Testo Acme. informativa',
                         'requestAccess.newsletterConsentI18n.it=Solo italiano'))
     if loc['consentProcessing'] != {'type': 'boolean', 'title': 'Acme EN text. privacy policy',
                                     'titleLocales': {'en': 'Acme EN text. privacy policy', 'it': 'Testo Acme. informativa'}}:
@@ -565,7 +588,7 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
         f.append(f'a map with no en still carries the map and no key: {loc["consentNewsletter"]}')
     # The privacy link's phrase per locale: the map is the English literal plus textLocales (found inside each locale's label), no key.
     def link(*sets):
-        wd = Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']
+        wd = Chart(render_url(*sets)).get('Form', 'request-access')['spec']['widgetData']
         return next(c['link'] for c in wd['checkboxes'] if c['name'] == 'consentProcessing')
     got = link('requestAccess.privacyPolicy.textI18n.en=privacy policy', 'requestAccess.privacyPolicy.textI18n.it=informativa sulla privacy')
     if (got.get('text'), got.get('textLocales'), 'textKey' in got) != ('privacy policy', {'en': 'privacy policy', 'it': 'informativa sulla privacy'}, False):
@@ -573,19 +596,19 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     if 'textLocales' in link():
         f.append('the default phrase is a string with the catalog key, not a map')
     # PRECEDENCE, not a merge: both set, the map wins; the string is used only without a map.
-    both = schema(render('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.en=Map english text',
+    both = schema(render_url('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.en=Map english text',
                          'requestAccess.processingConsentI18n.it=Map italian text'))['consentProcessing']
     if (both['title'], both.get('titleLocales'), 'titleKey' in both) != ('Map english text', {'en': 'Map english text', 'it': 'Map italian text'}, False):
         f.append(f'with both set the map must win and the string be ignored: {both}')
-    only_string = schema(render('requestAccess.processingConsent=Plain string text'))['consentProcessing']
+    only_string = schema(render_url('requestAccess.processingConsent=Plain string text'))['consentProcessing']
     if only_string != {'type': 'boolean', 'title': 'Plain string text'}:
         f.append(f'string only is the literal alone: {only_string}')
-    no_en = schema(render('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.it=Solo italiano'))['consentProcessing']
+    no_en = schema(render_url('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.it=Solo italiano'))['consentProcessing']
     if (no_en['title'], no_en['titleLocales']) != ('Plain string text', {'it': 'Solo italiano'}):
         f.append(f'a map with no en keeps the string as the literal beside it: {no_en}')
     # Empty means generic, for either shape of "nothing".
     for sets in (('requestAccess.processingConsent=',), ('requestAccess.processingConsent=null',), ('requestAccess.processingConsentI18n=null',)):
-        if 'titleKey' not in schema(render(*sets))['consentProcessing']:
+        if 'titleKey' not in schema(render_url(*sets))['consentProcessing']:
             f.append(f'{sets[0]} must mean the generic keyed sentence')
     return f
 

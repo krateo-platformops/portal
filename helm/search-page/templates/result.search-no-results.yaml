@@ -17,8 +17,8 @@ spec:
     status: info
     title: Nothing matches your search
     titleKey: app.search.no-results.title
-    subTitle: Search matches names, and the descriptions of blueprints. Check the spelling, or try a shorter word. You can only find what you are allowed to see.
-    subTitleKey: app.search.no-results.subtitle-descriptions
+    subTitle: Search matches names, namespaces, labels, and the descriptions and categories of blueprints. Check the spelling, or try a shorter word. You can only find what you are allowed to see.
+    subTitleKey: app.search.no-results.subtitle-fields
   widgetDataTemplate:
     {{/* The term, as the person typed it (trimmed), in the title: "Nothing matches “zzq”". */}}
     - forPath: titleParams

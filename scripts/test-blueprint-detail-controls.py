@@ -33,6 +33,7 @@ if __name__ == '__main__':
     _args.check()
 import itertools
 import json
+import _jqprog
 import os
 import subprocess
 import sys
@@ -64,7 +65,7 @@ def get(docs, kind, name):
 
 
 def jq(program, data):
-    proc = subprocess.run(['jq', '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    proc = subprocess.run(_jqprog.argv('jq', program), input=json.dumps(data), capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)

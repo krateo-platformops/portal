@@ -540,9 +540,11 @@ def check_run_review_now(chart):
     ref = {k: (tbi.jq(expr(v), els[0]) if isinstance(v, str) and expr(v) is not None else v) for k, v in t['template'].items()}
     expect(f, 'POST jobs in the CronJob namespace', (ref['apiVersion'], ref['resource'], ref['namespace'], ref['verb']),
            ('batch/v1', 'jobs', NS, 'POST'))
-    name = ref['name']
-    if not (name.startswith('nightly-review-manual-') and name.rsplit('-', 1)[1].isdigit() and len(name) <= 63):
-        f.append(f'job name {name!r} is not nightly-review-manual-<n> within 63 characters')
+    expect(f, 'the ref carries the stem only: a time in it would be the same for every click', ref['name'], 'nightly-review-manual')
+    expect(f, 'the Job\'s name is written at the click: the seconds are a {unix} token', act.get('payloadToOverride'),
+           [{'name': 'metadata.name', 'value': 'nightly-review-manual-{unix}'}])
+    if len('nightly-review-manual-') + 10 > 63:
+        f.append('job name would exceed 63 characters')
     out = resolved(chart, 'platform-reviews', list_responses(
         cronjob='ERROR:cronjobs.batch "nightly-review" is forbidden: User "u" cannot get (403)'), {})
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'run-now-denied')

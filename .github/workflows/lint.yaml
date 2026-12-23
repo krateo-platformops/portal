@@ -96,6 +96,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      # The shared download helper (scripts/_fetch.py) the checks that read a file from the network use: a reset, a timeout, a 429 or a
+      # 5xx is tried again, a 404 or a 403 fails at once, and a download that never works fails the check. Against a server on the runner.
+      - name: A download is tried again on a network blip, and fails when it never works
+        run: python3 scripts/test-fetch.py
       - name: The rule's controls (an in-memory release history)
         run: python3 scripts/test-chart-keys-floor.py
       - name: Every pinned key exists in the chart's floor release
@@ -105,6 +109,16 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-no-outside-assets.py
+
+  # An `access` stage asks the caller's own RBAC and is not a request: no verb, path, headers or payload (a coming snowplow-crds
+  # refuses `verb` there, and a leftover POST keeps the result from being stored), a verb, a resource and an explicit namespace.
+  # scripts/lint-access-stages.py runs its own control first.
+  access-stages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Every access stage is only a question
+        run: python3 scripts/lint-access-stages.py
 
   # F6 cache-key declaration gate (issues #26/#27): every widget reachable from a
   # parameterized nav route must declare that route's params in spec.keyExtras,
@@ -426,6 +440,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: The side-by-side runner keeps the order, the outputs and the failures
+        run: python3 scripts/test-run-side-by-side.py
+
       - name: A widget ref is a location; any other ref is data
         run: |
           set -euo pipefail
@@ -444,17 +461,57 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-reader-groups-shell.py
 
+      # The six lints below each render every chart in every feature-flag state, by themselves and one after another, which took 20 of
+      # the job's minutes. They write nothing shared, so they run side by side (scripts/ci/run-side-by-side.py): each keeps its own
+      # output, shown in this order under its own name, and one failing fails the step. What each one is for:
+      #
+      # Every widget ref resolves, in every feature-flag state (lint-dangling-refs)
       # The namespace rule above cannot tell whether the object is actually THERE: a ref can
       # satisfy it and still dangle. Four did, live on the demo cluster for the whole 1.8.78-1.8.81 window,
       # because nothing rendered the charts TOGETHER (the boundary is new since #261) and nothing
       # rendered with a feature flag ON -- 15 observability widgets sat in the shell behind
       # observability.reconcileTracing while the page that refs them was gated on the same flag,
       # so with the flag off neither side rendered and everything looked consistent.
-      - name: Every widget ref resolves, in every feature-flag state
+      #
+      # Every rendered name is a valid Kubernetes name (lint-k8s-names)
+      # A ref that resolves can still name something the apiserver refuses: alerts-page 1.8.119
+      # shipped a Select named `alerts-hasIncidents` (uppercase), referenced consistently, so every
+      # gate here passed and the page's composition hot-looped on the demo cluster until a fix release.
+      # helm template does not validate names; this runs the apiserver's DNS-1123 rule over every
+      # rendered metadata.name, resourcesRefs name and apiRef name, in the same flag states.
+      #
+      # No chart renders an unquoted YAML 1.1 boolean word (lint-yaml11-booleans)
+      # observability-page 1.8.131 shipped `valueKey: n`; helm and the apiserver read YAML 1.1, where a
+      # bare n is false, so the Table CRD refused it at the 1.8.135 roll on the demo cluster. Every schema
+      # test here parses with PyYAML, which reads n/y as strings, so none of them could see it. This
+      # refuses any unquoted y/n/yes/no/on/off in a rendered chart, in the same flag states.
+      #
+      # No rendered chart repeats a mapping key (lint-duplicate-keys)
+      # No chart renders a mapping with a repeated key (PyYAML's safe_load, which every test here parses with, keeps the last one silently;
+      # js-yaml and the screenshot harness refuse it). Same render sweep as the YAML 1.1 boolean lint, with a control.
+      #
+      # Every ClickHouse stage reads as the read-only user (lint-clickhouse-reader)
+      # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
+      # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
+      # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
+      #
+      # Every platform-credential read is gated by the caller's own rights (lint-credential-gate)
+      # A stage that reads with the platform's own credential (ClickHouse, the sse-proxy, a render or git endpoint) is
+      # answered whatever the caller may read, so what it is asked, and whether, is the only limit. Every such stage must
+      # wait for a stage asked AS THE CALLER and read it in its iterator; no answer means no call. Exceptions are a short
+      # list in the script, each with its reason, and only for administrators-only charts or data that is the same for everyone.
+      - name: The six rendering lints, side by side
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-dangling-refs.py
+          nproc
+          python3 scripts/ci/run-side-by-side.py \
+            "Every widget ref resolves, in every feature-flag state" "python3 scripts/lint-dangling-refs.py" \
+            "Every rendered name is a valid Kubernetes name" "python3 scripts/lint-k8s-names.py" \
+            "No chart renders an unquoted YAML 1.1 boolean word" "python3 scripts/lint-yaml11-booleans.py" \
+            "No rendered chart repeats a mapping key" "python3 scripts/lint-duplicate-keys.py" \
+            "Every ClickHouse stage reads as the read-only user" "python3 scripts/lint-clickhouse-reader.py" \
+            "Every platform-credential read is gated by the caller's own rights" "python3 scripts/lint-credential-gate.py"
 
       # snowplow never stores or pushes a RESTAction that declares a non-GET stage, so a widget that reads one is never
       # refreshed in place. A permission is asked with an `access` stage (snowplow 1.12.92), which has no POST; this lint
@@ -465,35 +522,6 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ra-write-readers.py
-
-      # A ref that resolves can still name something the apiserver refuses: alerts-page 1.8.119
-      # shipped a Select named `alerts-hasIncidents` (uppercase), referenced consistently, so every
-      # gate here passed and the page's composition hot-looped on the demo cluster until a fix release.
-      # helm template does not validate names; this runs the apiserver's DNS-1123 rule over every
-      # rendered metadata.name, resourcesRefs name and apiRef name, in the same flag states.
-      - name: Every rendered name is a valid Kubernetes name
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-k8s-names.py
-
-      # observability-page 1.8.131 shipped `valueKey: n`; helm and the apiserver read YAML 1.1, where a
-      # bare n is false, so the Table CRD refused it at the 1.8.135 roll on the demo cluster. Every schema
-      # test here parses with PyYAML, which reads n/y as strings, so none of them could see it. This
-      # refuses any unquoted y/n/yes/no/on/off in a rendered chart, in the same flag states.
-      - name: No chart renders an unquoted YAML 1.1 boolean word
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-yaml11-booleans.py
-
-      # No chart renders a mapping with a repeated key (PyYAML's safe_load, which every test here parses with, keeps the last one silently;
-      # js-yaml and the screenshot harness refuse it). Same render sweep as the YAML 1.1 boolean lint, with a control.
-      - name: No rendered chart repeats a mapping key
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-duplicate-keys.py
 
       # The repository never names the old demo cluster (a comment, a fixture note or a test value): write "the demo cluster" or a placeholder.
       # The lint runs its own control first (a file holding the name is refused).
@@ -550,24 +578,6 @@ jobs:
           done
           python3 scripts/lint-template-keys.py --catalog "$RUNNER_TEMP/tplkeys" --floors
 
-      # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
-      # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
-      # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
-      - name: Every ClickHouse stage reads as the read-only user
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-clickhouse-reader.py
-
-      # A stage that reads with the platform's own credential (ClickHouse, the sse-proxy, a render or git endpoint) is
-      # answered whatever the caller may read, so what it is asked, and whether, is the only limit. Every such stage must
-      # wait for a stage asked AS THE CALLER and read it in its iterator; no answer means no call. Exceptions are a short
-      # list in the script, each with its reason, and only for administrators-only charts or data that is the same for everyone.
-      - name: Every platform-credential read is gated by the caller's own rights
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          python3 scripts/lint-credential-gate.py
 
   # Route-derivation fixtures for Table rowNavigateTo. This existed for months and NOTHING ran it,
   # so its model of Table.tsx buildRowPath silently fell behind the real one — it lacked the
@@ -1016,32 +1026,22 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
         with:
           python-version: "3.12"
-      - name: Blueprint onboarding, step 4, over the chart's own jq, evaluated
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          jq --version
-          python3 scripts/test-blueprint-approve.py
-          python3 scripts/test-blueprint-usage.py
-      - name: Blueprint onboarding, step 3 (Sandbox test) and the Approve gate, over the chart's own jq, evaluated
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
-          jq --version
-          python3 scripts/test-blueprint-sandbox.py
-          python3 scripts/test-onboarding-label-keys.py
-      - name: Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor
+      # The seven scripts write nothing shared (each renders its own temporary copy), so they run side by side
+      # (scripts/ci/run-side-by-side.py); each keeps its own output under its name, in this order, and one failing fails the step.
+      - name: Blueprint onboarding, steps 3 and 4 and the contract v2 opt-in, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
-          python3 scripts/test-onboarding-alerts-schema.py
-      - name: Blueprint onboarding, the contract v2 opt-in, over the chart's own jq, evaluated
-        run: |
-          set -euo pipefail
-          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
-          python3 scripts/test-blueprint-contract.py
-          python3 scripts/test-blueprint-contract-proof.py
+          nproc
+          python3 scripts/ci/run-side-by-side.py \
+            "Blueprint onboarding, step 4: test-blueprint-approve" "python3 scripts/test-blueprint-approve.py" \
+            "Blueprint onboarding, step 4: test-blueprint-usage" "python3 scripts/test-blueprint-usage.py" \
+            "Blueprint onboarding, step 3 (Sandbox test) and the Approve gate: test-blueprint-sandbox" "python3 scripts/test-blueprint-sandbox.py" \
+            "Blueprint onboarding, step 3: test-onboarding-label-keys" "python3 scripts/test-onboarding-label-keys.py" \
+            "Blueprint onboarding Alerts, admitted by the Alert CRD at the chart's floor" "python3 scripts/test-onboarding-alerts-schema.py" \
+            "Blueprint onboarding, the contract v2 opt-in: test-blueprint-contract" "python3 scripts/test-blueprint-contract.py" \
+            "Blueprint onboarding, the contract v2 opt-in: test-blueprint-contract-proof" "python3 scripts/test-blueprint-contract-proof.py"
 
   # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
   # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write
@@ -1235,6 +1235,37 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-jq-time.py
           python3 scripts/test-lint-jq-time.py
+
+
+  # Every jq program a chart renders must compile (a pipe after a `def ...;` once blanked the two list pages and no lint read it): each RESTAction
+  # filter, stage expression and widgetDataTemplate expression is compiled, never run, with snowplow's built-in modules on jq's -L path (the
+  # snowplow the installer pins). A row action's `${ name }` is the frontend's own template and is not read. Its control plants the fault and
+  # five other defects in a copy of helm/ and expects each to fail for its own reason.
+  jq-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.0.0 @ 2026-11-23
+        with:
+          version: v3.19.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
+        with:
+          python-version: "3.12"
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+      - name: Every jq program compiles
+        run: |
+          set -euo pipefail
+          jq --version
+          python3 scripts/lint-jq-syntax.py
+          python3 scripts/test-lint-jq-syntax.py
 
 
   # No tracked file names a person: the repository is public. Comments record the date and the decision reference,
@@ -1618,6 +1649,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-unique-path.py
+          python3 scripts/test-nav-order-observability.py
 
       # A sidebar entry's name (krateo.io/nav-label) is a catalog key (krateo.io/nav-label-key), and the key is in the
       # frontend catalog (the frontend's main: the catalog change merges first, which is also the roll order).
@@ -2550,6 +2582,7 @@ jobs:
     needs:
       - pinned-uses
       - lint
+      - access-stages
       - keyextras
       - chart-keys-floor
       - header-actions-wrap
@@ -2581,6 +2614,7 @@ jobs:
       - remote-placement
       - ci-wiring
       - jq-time
+      - jq-syntax
       - no-personal-names
       - incident-reanalyze
       - incident-next-step

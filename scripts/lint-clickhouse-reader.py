@@ -23,6 +23,7 @@ A control runs first on planted steps.
 if __name__ == '__main__':
     import _args
     _args.check()
+import functools
 import importlib.util
 import os
 import re
@@ -55,6 +56,9 @@ def findings_in_step(chart, ra, step):
     return []
 
 
+# Pure in its arguments, and called with the same rendered text in every flag state that leaves this chart alone (see
+# lint-dangling-refs.py, render_text): computed once per distinct text.
+@functools.lru_cache(maxsize=None)
 def findings_in(text, chart):
     found, seen = [], 0
     for doc in yaml.safe_load_all(text):

@@ -36,6 +36,7 @@ key must each be caught.
 if __name__ == '__main__':
     import _args
     _args.check(valued=('--json-dir',))
+import _jqprog
 import copy
 import importlib.util
 import json
@@ -199,7 +200,7 @@ def render_actions_defs():
 
 
 def run_jq(program, data):
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)

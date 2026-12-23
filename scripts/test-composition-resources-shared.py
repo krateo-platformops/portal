@@ -11,6 +11,7 @@ default (`.extras.name`, `.name`) appears nowhere. A control renders with the de
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import os
 import shutil
 import subprocess
@@ -81,7 +82,7 @@ def main():
     body = nf['filter']
     one = {'apiVersion': 'composition.krateo.io/v1', 'kind': 'WebApp', 'metadata': {'name': 'a', 'namespace': 'ns1'}, 'status': {'managed': [], 'conditions': []}}
     def run(found):
-        r = subprocess.run(['jq', '-c', body], input=json.dumps({'found': found}), capture_output=True, text=True)
+        r = subprocess.run(_jqprog.argv('jq', body), input=json.dumps({'found': found}), capture_output=True, text=True)
         return r.returncode, r.stdout.strip()[:300], r.stderr.strip()[:200]
     rc, out, err = run(one)
     check('by name: the found filter accepts the one object and emits its meta entry', (rc, '"_meta":true' in out and '"_cn":"a"' in out, err), (0, True, ''))

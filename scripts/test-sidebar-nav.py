@@ -27,6 +27,7 @@ JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check(valued=('--crds',))
+import _jqprog
 import importlib.util
 import json
 import os
@@ -72,7 +73,7 @@ PAGES = {'pages': [
 
 
 def run(expr):
-    proc = subprocess.run([JQ, '-c', expr], input=json.dumps(PAGES), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps(PAGES), capture_output=True, text=True, check=False)
     if proc.returncode:
         raise SystemExit(f'{JQ}: {proc.stderr}')
     return json.loads(proc.stdout)
@@ -109,7 +110,7 @@ check("the Menu's items are the filter's, as they are",
 
 # --- home: the flag on the declared root's item ---------------------------------------------------------------
 def run_on(pages, filter_expr=expr):
-    proc = subprocess.run([JQ, '-c', filter_expr], input=json.dumps(pages), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, filter_expr), input=json.dumps(pages), capture_output=True, text=True, check=False)
     if proc.returncode:
         raise SystemExit(f'{JQ}: {proc.stderr}')
     return json.loads(proc.stdout)
@@ -280,7 +281,7 @@ check('the badges step depends on pages, and is the caller\'s (no endpointRef, n
       (badge_step['dependsOn']['name'], 'endpointRef' in badge_step, 'userAccessFilter' in badge_step, badge_step['continueOnError']), ('pages', False, False, True))
 it = badge_step['dependsOn']['iterator']
 def iterate(pages):
-    return json.loads(subprocess.run([JQ, '-c', it], input=json.dumps({'pages': pages}), capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run(_jqprog.argv(JQ, it), input=json.dumps({'pages': pages}), capture_output=True, text=True, check=True).stdout)
 ref = lambda v: {'metadata': {'annotations': {'krateo.io/nav-badge-ref': v}}}
 check('the iterator: one element per distinct well-formed reference, none for the rest',
       iterate([ref('krateo-access/access-requests-badge'), ref('krateo-access/access-requests-badge'), ref('no-slash'), ref('A/b'), {'metadata': {}}, ref('')]),

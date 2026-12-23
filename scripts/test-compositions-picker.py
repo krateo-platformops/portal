@@ -8,6 +8,7 @@ sentence by the reason it has none. A control forces the Platform count on and r
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -42,7 +43,7 @@ def program(docs, kind, name, path):
 
 
 def run(prog, data):
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)
@@ -73,8 +74,18 @@ def main():
     check('show platform: the Platform chip\'s own address, else the scope param', (nav({'scopeHrefs': {'platform': '/compositions?scope=platform&kind=X'}}), nav({})), ('/compositions?scope=platform&kind=X', '/compositions?scope=platform'))
     pick = program(docs, 'Flex', 'compositions-picker', 'items')
     pids = lambda data: [i['resourceRefId'] for i in run(pick, data)]  # noqa: E731
-    check('picker: the search is always first; blueprints, the list; none, the note', (pids({'blueprints': [{'name': 'a'}]}), pids({'blueprints': []})),
-          (['compositions-picker-search', 'compositions-picker-list'], ['compositions-picker-search', 'compositions-picker-note']))
+    check('picker: the intro, the search, the list (or the note), the Browse all footer; no intro when nothing can be created', (pids({'total': 1, 'blueprints': [{'name': 'a'}]}), pids({'total': 0, 'blueprints': []}), pids({'total': 3, 'blueprints': []})),
+          (['compositions-picker-intro', 'compositions-picker-search', 'compositions-picker-list', 'compositions-picker-browse'],
+           ['compositions-picker-search', 'compositions-picker-note', 'compositions-picker-browse'],
+           ['compositions-picker-intro', 'compositions-picker-search', 'compositions-picker-note', 'compositions-picker-browse']))
+    ip = next(d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'compositions-picker-intro')
+    iw = lambda total: {t['forPath']: run(t['expression'].strip().removeprefix('${').removesuffix('}').strip(), {'total': total}) for t in ip['spec']['widgetDataTemplate']}  # noqa: E731
+    check('intro: the count is the createable total, a number, beside the sentence key', (iw(5), iw(0), ip['spec']['widgetData']['textKey']), ({'textParams': {'count': 5}}, {'textParams': {'count': 0}}, 'app.compositions.picker.intro'))
+    br = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'compositions-picker-browse')['spec']['widgetData']
+    check('browse all: the full blueprints grid', (br['label'], br['actions']['navigate'][0]['path']), ('Browse all blueprints →', '/blueprints'))
+    lst = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'compositions-picker-list')['spec']['widgetData']
+    check('a row: a tile, Kind · version, one Create button that opens the form', (lst['itemTemplate']['iconVariant'], lst['itemTemplate']['secondaryText'], [a['actionId'] for a in lst['itemTemplate']['rowActions']], lst['actions']['navigate'][0]['path']),
+          ('tile', '{kindVersion}', ['create'], '${createHref}'))
     sr = next(d for d in docs if d.get('kind') == 'Input' and d['metadata']['name'] == 'compositions-picker-search')['spec']['widgetData']
     check('search: its own param (not the list\'s ?q=), as you type', (sr['queryParam'], sr['commitWhileTyping']), ('pick', True))
     ra = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')['spec']['filter']
@@ -84,7 +95,7 @@ def main():
         d = {'compdefs': cds, 'namespaces': ['x'], 'clusterAccess': [{'resource': 'shops', 'allowed': True}, {'resource': 'blogs', 'allowed': True}], 'nsAccess': [], 'catalog': {}}
         if q is not None:
             d['pick'] = q
-        o = subprocess.run([JQ, '-c', ra], input=json.dumps(d), capture_output=True, text=True, check=True)
+        o = subprocess.run(_jqprog.argv(JQ, ra), input=json.dumps(d), capture_output=True, text=True, check=True)
         return json.loads(o.stdout)
     check('RA: no search, every blueprint', ([b['name'] for b in pick(None)['blueprints']], pick(None)['noMatch']), (['blog', 'shop'], False))
     check('RA: the search narrows by name, any case, spaces trimmed', ([b['name'] for b in pick('  SHO ')['blueprints']], pick('sho')['noMatch']), (['shop'], False))
@@ -93,8 +104,11 @@ def main():
     check('picker note: one reason each, a failed read is never none', [note({'readFailed': True, 'none': True}), note({'noNamespace': True}), note({'pending': 2}), note({'none': True})],
           ['app.compositions.picker.read-failed', 'app.compositions.picker.no-namespace', 'app.compositions.picker.pending', 'app.compositions.picker.none'])
     check('picker note: a search with no match', note({'noMatch': True}), 'app.compositions.picker.no-match')
-    rows = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'blueprints': [{'name': 'shop', 'ns': 'x', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}]})
-    check('picker list: a row opens the create form, naming this page in ?from so Cancel returns here', rows, [{'name': 'shop', 'description': '', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new?from=%2Fcompositions'}])
+    rows = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'blueprints': [{'name': 'shop', 'ns': 'x', 'kind': 'Shop', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}, {'name': 'bare', 'ns': 'x', 'version': '', 'createHref': '/blueprints/x/bare/new'}]})
+    check('picker list: a row opens the create form, naming this page in ?from so Cancel returns here; Kind · version, either alone when the other is absent', rows,
+          [{'name': 'shop', 'description': '', 'version': '1.0.0', 'kindVersion': 'Shop · 1.0.0', 'createHref': '/blueprints/x/shop/new?from=%2Fcompositions'},
+           {'name': 'bare', 'description': '', 'version': '', 'kindVersion': '', 'createHref': '/blueprints/x/bare/new?from=%2Fcompositions'}])
+    check('RA: total is every blueprint the caller may create, whatever the search says', (pick('sho')['total'], pick(None)['total'], pick('zzz')['total']), (2, 2, 2))
     forced = names(dict(empty, scope='platform', scopeCounts={'platform': 4}))
     check('control: the platform scope is what suppresses the second action', 'compositions-show-platform' in names(dict(empty, scopeCounts={'platform': 4})) and 'compositions-show-platform' not in forced, True)
     print(f'compositions picker: {bad} failure(s)')

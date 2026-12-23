@@ -12,11 +12,9 @@ metadata:
 spec:
   {{/* The incident a request is raised from rides in the query string (form.request-new.yaml) and
        reaches every widget on this screen. Declared so the screen stays cacheable. */}}
-  keyExtras: [incidentName, incidentNamespace, subject, body]
+  keyExtras: [incidentName, incidentNamespace]
   widgetData:
     title: Raise a request
     titleKey: app.service-desk.header.raise
-    subtitle: Three steps. It is saved here, filed with Zendesk, and the support team answers it there. You will find it in the queue with its Zendesk number and status.
-    subtitleKey: app.service-desk.new.steps
   resourcesRefs:
     items: []

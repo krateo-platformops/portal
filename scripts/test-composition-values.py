@@ -10,6 +10,7 @@ to nothing and requires the global keys to appear, so the case is known to look 
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import re
@@ -79,7 +80,7 @@ def run(prog, schema, spec=SPEC):
     comp = {'apiVersion': 'composition.krateo.io/v1', 'kind': 'Db', 'metadata': {'name': 'orders', 'namespace': 'shop'}, 'spec': spec}
     data = {'name': 'orders', 'namespace': 'shop', 'found': [comp],
             'jsonschema': {'metadata': {'name': 'dbs-v1-jsonschema-configmap'}, 'data': {'values.schema.json': json.dumps(schema)}} if schema is not None else {}}
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip())
     return json.loads(proc.stdout)
@@ -120,22 +121,60 @@ def main():
     elif 'global.compositionId' not in {r['key'] for r in run(control, SCHEMA)['rows']}:
         bad.append('control')
         print('FAIL control: with no keys removed, the controller keys still did not appear')
+    # SECRET SETTINGS ARE MASKED (invented values only). A schema node with format password or writeOnly, one with such a oneOf/anyOf/allOf branch, an array of
+    # them and a map of them show the mask, in `current` and in `default`, and the value is nowhere in the answer; an ordinary setting beside them is shown as typed.
+    secret_schema = {'type': 'object', 'properties': {
+        'plain': {'type': 'string', 'title': 'Plain'},
+        'pw': {'type': 'string', 'format': 'password', 'default': 'invented-default-0001'},
+        'wo': {'type': 'string', 'writeOnly': True},
+        'combo': {'oneOf': [{'type': 'string', 'writeOnly': True}, {'type': 'string', 'enum': ['none']}]},
+        'tokens': {'type': 'array', 'items': {'type': 'string', 'format': 'password'}},
+        'creds': {'type': 'object', 'additionalProperties': {'type': 'string', 'format': 'password'}},
+        'nested': {'type': 'object', 'properties': {'key': {'type': 'string', 'format': 'password'}}},
+        'empty': {'type': 'string', 'format': 'password'}}}
+    secret_spec = {'plain': 'visible-value', 'pw': 'invented-secret-0002', 'wo': 'invented-secret-0003', 'combo': 'invented-secret-0004',
+                   'tokens': ['invented-secret-0005', 'invented-secret-0006'], 'creds': {'a': 'invented-secret-0007'}, 'nested': {'key': 'invented-secret-0008'}, 'empty': ''}
+    sout = run(prog, secret_schema, secret_spec)
+    sby = {r['key']: r for r in sout['rows']}
+    MASK = '\u2022' * 6
+    check('secret settings show the mask, a plain one its value, an empty secret nothing',
+          {k: sby[k]['current'] for k in ('plain', 'pw', 'wo', 'combo', 'tokens', 'nested.key', 'empty')},
+          {'plain': 'visible-value', 'pw': MASK, 'wo': MASK, 'combo': MASK, 'tokens': MASK, 'nested.key': MASK, 'empty': ''})
+    check('the default of a secret setting is masked as well', (sby['pw']['default'], sby['pw']['hasDefault'], sby['pw']['secret'], sby['plain']['secret']), (MASK, True, True, False))
+    check('no secret value is anywhere in the answer', 'invented-' in json.dumps(sout), False)
+    # CONTROL: the filter without the masking leaks, so the check above looks at the filter
+    leaky = prog.replace('masked($sec; $cur)', '($cur | show)').replace('masked($sec; $def)', '($def | show)')
+    if leaky == prog:
+        bad.append('control-mask')
+        print('FAIL control: could not remove the masking (the filter text moved)')
+    else:
+        check('CONTROL: without the masking the secret values are in the answer', 'invented-secret-0002' in json.dumps(run(leaky, secret_schema, secret_spec)), True)
+    # THE FALLBACK (no schema read) names the settings and shows no value at all: nothing tells a secret from another setting. Invented values.
+    fb = next(d for d in docs if d['kind'] == 'Descriptions' and d['metadata']['name'] == 'descriptions-composition-detail-spec')
+    fb_expr = next(w['expression'] for w in fb['spec']['widgetDataTemplate'] if w['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    fb_out = json.loads(subprocess.run([JQ, '-c', fb_expr], input=json.dumps({'detail': {'spec': {'plain': 'invented-plain-0010', 'db': {'password': 'invented-secret-0011'}}}}), capture_output=True, text=True, check=True).stdout)
+    check('the fallback lists the settings by name', sorted((i['section'], i['label']) for i in fb_out), [('', 'plain'), ('db', 'password')])
+    check('the fallback shows no value', ('invented-' in json.dumps(fb_out), [i['value'] for i in fb_out]), (False, ['', '']))
+    fb_leaky = fb_expr.replace('value: ""', 'value: ($s | getpath($p) | tostring)')
+    check('CONTROL: a fallback that shows the values leaks them (the check looks at the expression)', fb_leaky != fb_expr and 'invented-secret-0011' in subprocess.run([JQ, '-c', fb_leaky], input=json.dumps({'detail': {'spec': {'db': {'password': 'invented-secret-0011'}}}}), capture_output=True, text=True, check=True).stdout, True)
+    card_fb = next(w['expression'] for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec' for w in d['spec']['widgetDataTemplate'] if w['forPath'] == 'items')
+    check('the card says why in the fallback, above the list', card_fb.index('composition-detail-values-hidden') < card_fb.index('descriptions-composition-detail-spec'), True)
     # Edit values sits in the Values card's header (the canvas), and every column of the values table has a title (an untitled sortable column has no name).
     card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
     check('the Values card carries Edit values in its header', (card['spec']['widgetData'].get('extraRefId'), [r['id'] for r in card['spec']['resourcesRefs']['items']]),
-          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-source', 'composition-detail-values-differ', 'table-composition-detail-values', 'descriptions-composition-detail-spec']))
+          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-source', 'composition-detail-values-differ', 'table-composition-detail-values', 'composition-detail-values-hidden', 'descriptions-composition-detail-spec']))
     table = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
           [(k, True, True) for k in ('value', 'type', 'current', 'default')])
     check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
     check('the values table gives its columns 28/20/26/26 percent (the last heading fits at 390)', [c.get('width') for c in table['spec']['widgetData']['columns']], ['28%', '20%', '26%', '26%'])
     _items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
-    _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run([JQ, '-c', _items], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
+    _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run(_jqprog.argv(JQ, _items), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
     check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm'}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
     check('no schema read: no source note (CONTROL)', _ids({'rows': [{}], 'configMap': ''}), ['composition-detail-values-differ', 'table-composition-detail-values'])
     _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
-    _row = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
-    _rows2 = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)
+    _row = json.loads(subprocess.run(_jqprog.argv(JQ, _ds), input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
+    _rows2 = json.loads(subprocess.run(_jqprog.argv(JQ, _ds), input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)
     _ty = [next(c for c in r if c['valueKey'] == 'type') for r in _rows2]
     check('required is a red word after the type, by catalog key; the type itself no longer says it', ([(c['stringValue'], c.get('secondaryText'), c.get('secondaryTextKey'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _ty]),
           [('string', 'required', 'app.compositions.values.required', 'inline', 'red'), ('string', None, None, None, None)])

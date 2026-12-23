@@ -24,7 +24,7 @@ PLANT_DIR = 'helm/compositions-page/templates'
 PLANT_FILE = f'{PLANT_DIR}/paragraph.composition-detail-paragraph-planted.yaml'
 
 
-TOTAL = 9 + 5   # the main checks, plus the five blind-spot plants (BLIND)
+TOTAL = 9 + 5 + 3   # the main checks, the five blind-spot plants (BLIND), and the three click-time plants (STORED)
 
 
 def run(tree):
@@ -92,6 +92,11 @@ BLIND = [
 ]
 
 
+# `now` in what snowplow stores with the widget (a widgetDataTemplate entry, a resourcesRefsTemplate string): allowlisted as `unique` or
+# `stamp` it is still refused, because two clicks would carry the same value; as `window` (an axis) it passes.
+STORED_NAME = '    - template:\n        id: x\n        apiVersion: v1\n        resource: jobs\n        name: ${ "a-" + (now | floor | tostring) }\n        verb: POST'
+
+
 def main():
     failed = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -138,6 +143,20 @@ def main():
         for label, needle, body in BLIND:
             open(blind, 'w').write(body)
             case(f'a planted {label} fails', True, needle)
+        open(blind, 'w').write(button(STORED_NAME))
+        with open(allowed, 'a') as fh:
+            fh.write('Button/planted\tunique\ta unique name suffix\n')
+        case('a name made from `now` in a resourcesRefsTemplate is refused even when allowlisted as unique', True, 'is the moment snowplow resolved the widget')
+        shutil.copy(os.path.join(HERE, 'jq-now-allowed.txt'), allowed)
+        with open(allowed, 'a') as fh:
+            fh.write('Button/planted\twindow\tan axis\n')
+        case('the same in a `window` entry passes', False, 'ok:')
+        shutil.copy(os.path.join(HERE, 'jq-now-allowed.txt'), allowed)
+        open(blind, 'w').write(paragraph('(now | todate)'))
+        with open(allowed, 'a') as fh:
+            fh.write('Paragraph/planted\tstamp\ta time written on click\n')
+        case('a time made from `now` in a widgetDataTemplate is refused even when allowlisted as stamp', True, 'is the moment snowplow resolved the widget')
+        shutil.copy(os.path.join(HERE, 'jq-now-allowed.txt'), allowed)
         os.unlink(blind)
     print(f'\n{TOTAL - len(failed)} of {TOTAL} checks passed' if not failed else f'\nFAILED: {len(failed)} of {TOTAL}')
     return len(failed)

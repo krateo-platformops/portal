@@ -1,5 +1,13 @@
 {
   "dataKeys": [
+    "Card/agents-policies-card-cors extra",
+    "Card/agents-policies-card-guardrail extra",
+    "Card/agents-policies-card-identity extra",
+    "Card/agents-policies-card-limits extra",
+    "Card/agents-policies-card-observability extra",
+    "Card/agents-policies-card-other extra",
+    "Card/agents-policies-card-passthrough extra",
+    "Card/agents-policies-card-resiliency extra",
     "Paragraph/agent-detail-empty text"
   ],
   "emitted": {
@@ -103,6 +111,7 @@
       "app.shared.filters.search"
     ],
     "RESTAction/agents-policies": [
+      "app.agents.policies.count",
       "app.agents.policy-chip.all",
       "app.agents.policy-chip.healthy",
       "app.agents.policy-chip.not-attached",
@@ -169,6 +178,54 @@
     ],
     "Table/agents-list dataSource": [
       "app.agents.gateway.gap"
+    ],
+    "Table/agents-policies-table-cors columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-guardrail columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-identity columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-limits columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-observability columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-other columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-passthrough columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-resiliency columns": [
+      "app.agents.column.status",
+      "app.agents.policies.column-attached-to",
+      "app.agents.policies.column-enforces",
+      "app.agents.policies.column-policy"
     ]
   },
   "fields": {
@@ -197,6 +254,9 @@
     "Alert/agents-read-failed": {
       "description": "app.agents.read-failed.text",
       "title": "app.agents.read-failed.title"
+    },
+    "BarChart/agents-cost-trend": {
+      "axis.y.title": "app.agents.cost.axis-usd"
     },
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
@@ -278,6 +338,46 @@
     },
     "Card/agents-pattern-card": {
       "title": "app.agents.overview.pattern-title"
+    },
+    "Card/agents-policies-card-cors": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-cors-desc",
+      "title": "app.agents.policies.role-cors"
+    },
+    "Card/agents-policies-card-guardrail": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-guardrail-desc",
+      "title": "app.agents.policies.role-guardrail"
+    },
+    "Card/agents-policies-card-identity": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-identity-desc",
+      "title": "app.agents.policies.role-identity"
+    },
+    "Card/agents-policies-card-limits": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-limits-desc",
+      "title": "app.agents.policies.role-limits"
+    },
+    "Card/agents-policies-card-observability": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-observability-desc",
+      "title": "app.agents.policies.role-observability"
+    },
+    "Card/agents-policies-card-other": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-other-desc",
+      "title": "app.agents.policies.role-other"
+    },
+    "Card/agents-policies-card-passthrough": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-passthrough-desc",
+      "title": "app.agents.policies.role-passthrough"
+    },
+    "Card/agents-policies-card-resiliency": {
+      "extra": [],
+      "headerLeft": "app.agents.policies.role-resiliency-desc",
+      "title": "app.agents.policies.role-resiliency"
     },
     "Card/agents-servers-by-state-card": {
       "title": "app.agents.servers.by-state-title"
@@ -369,6 +469,9 @@
     },
     "Input/agents-search": {
       "placeholder": "app.agents.search.placeholder"
+    },
+    "LineChart/agents-token-totals": {
+      "axis.y.title": "app.agents.token.axis-tokens"
     },
     "Listy/agents-cards": {
       "itemTemplate.cardCta": "app.agents.card.open"
@@ -506,6 +609,15 @@
       "columns[4].title": "app.agents.column.endpoint",
       "columns[5].title": "app.agents.column.route"
     },
+    "Table/agents-cost-agents": {
+      "columns[0].title": "app.agents.column.agent"
+    },
+    "Table/agents-cost-groups": {
+      "columns[0].title": "app.agents.cost.column-group"
+    },
+    "Table/agents-cost-users": {
+      "columns[0].title": "app.agents.cost.column-user"
+    },
     "Table/agents-list": {
       "columns[0].title": "app.agents.column.agent",
       "columns[10].title": "app.agents.list-column.at-gateway",
@@ -519,6 +631,46 @@
       "columns[7].title": "app.agents.list-column.delegates",
       "columns[8].title": "app.agents.list-column.needs-approval",
       "columns[9].title": "app.agents.list-column.owner"
+    },
+    "Table/agents-policies-table-cors": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-guardrail": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-identity": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-limits": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-observability": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-other": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-passthrough": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
+    },
+    "Table/agents-policies-table-resiliency": {
+      "columns[0].title": "app.agents.policies.column-policy",
+      "columns[1].title": "app.agents.policies.column-attached-to",
+      "columns[2].title": "app.agents.policies.column-enforces"
     },
     "Table/agents-server-detail-consumers": {
       "columns[0].title": "app.agents.column.agent",
@@ -551,6 +703,9 @@
       "columns[6].title": "app.agents.column.agents",
       "columns[7].title": "app.agents.column.status",
       "rowActions[0].label": "app.agents.server.details-action"
+    },
+    "Table/agents-servers-matrix": {
+      "columns[0].title": "app.agents.column.agent"
     },
     "Tabs/agents-main": {
       "items[0].label": "app.agents.tab.agents",

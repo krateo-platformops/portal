@@ -1,6 +1,11 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Form/cluster-detail-edit-form actions.rest[0].confirmation": [
+      "app.clusters.edit.confirm-message",
+      "app.clusters.edit.confirm-title",
+      "app.clusters.edit.save"
+    ],
     "Form/cluster-detail-retire-form actions.rest[0].confirmation": [
       "app.clusters.retire.confirm-message",
       "app.clusters.retire.confirm-title",
@@ -341,7 +346,7 @@
       "label": "app.clusters.action.register"
     },
     "Card/card-cluster-detail-blueprints": {
-      "title": "app.clusters.detail.blueprints-title"
+      "title": "app.clusters.detail.blueprints-deploy-title"
     },
     "Card/card-cluster-detail-compositions": {
       "extra": [
@@ -470,10 +475,15 @@
       "items[2].title": "app.clusters.register.step-verify-title",
       "items[2].who": "app.shared.steps.who-platform"
     },
+    "Table/cluster-detail-blueprints-table": {
+      "columns[0].title": "app.clusters.column.blueprint",
+      "columns[1].title": "app.clusters.column.namespace",
+      "columns[2].title": "app.clusters.column.state"
+    },
     "Table/cluster-detail-compositions": {
       "columns[0].title": "app.clusters.column.name",
       "columns[1].title": "app.clusters.column.namespace",
-      "columns[2].title": "app.clusters.column.type",
+      "columns[2].title": "app.clusters.column.kind",
       "columns[3].title": "app.clusters.column.status",
       "columns[4].title": "app.clusters.column.created"
     },

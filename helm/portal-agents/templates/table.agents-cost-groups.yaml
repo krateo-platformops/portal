@@ -20,6 +20,7 @@ spec:
     columns:
     - valueKey: name
       title: Group
+      titleKey: app.agents.cost.column-group
     dataSource: []
   widgetDataTemplate:
   - forPath: columns

@@ -27,6 +27,7 @@ Usage: test-blueprint-onboard.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import copy
 import itertools
 import json
@@ -71,7 +72,7 @@ def at(d, *path):
 
 
 def jq(program, data):
-    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
     return json.loads(p.stdout)
@@ -150,7 +151,7 @@ def jq_many(program, inputs):
     if not inputs:
         return []
     prog = 'def now: 1700000000; def __f: ' + program + '; try __f catch {"__error": .}'
-    p = subprocess.run([JQ, '-c', prog], input='\n'.join(json.dumps(i) for i in inputs), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv(JQ, prog), input='\n'.join(json.dumps(i) for i in inputs), capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
     out = [json.loads(l) for l in p.stdout.splitlines()]
