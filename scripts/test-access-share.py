@@ -492,6 +492,18 @@ def check_a_row_without_a_binding_offers_remove_first_and_finish_with_care():
     return f
 
 
+def check_existing_grants_table_folds_at_phone_width():
+    """The existing-grants table keeps Namespace as the line that names the row and folds Subject, Permissions and Granted under it below 640 px; no column is left to scroll sideways."""
+    f = []
+    cols = {c['valueKey']: c for c in CHART.get('Table', 'access-grants')['spec']['widgetData']['columns']}
+    expect(f, 'the only column that never stacks', sorted(k for k, c in cols.items() if not c.get('stackBelow')), ['namespace'])
+    expect(f, 'the stacked columns fold below 640', sorted((k, c.get('stackBelow')) for k, c in cols.items() if c.get('stackBelow')), [('created', 640), ('permissions', 640), ('subject', 640)])
+    # CONTROL: a column without stackBelow would be reported
+    if sorted(k for k, c in {'a': {'stackBelow': 640}, 'b': {}}.items() if not c.get('stackBelow')) != ['b']:
+        f.append('control: a column without stackBelow was read as stacked')
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -508,7 +520,7 @@ CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
           check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked,
-          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care]
+          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width]
 
 
 def main():
