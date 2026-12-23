@@ -378,23 +378,35 @@ def check_dashboard(chart):
             o['status']['created_at'] = o['metadata']['creationTimestamp']
     out, ex = queue(chart, items)
     expect(f, 'the five figures', [(s_['title'], s_['value'], s_['caption'], s_['tone']) for s_ in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']],
-           [('Active', '3', 'of 5 requests', 'active'), ('Pending', '1', 'Zendesk is waiting for a reply', 'pending'),
-            ('Need attention', '1', 'refused, held or unknown', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
+           [('Active', '3', 'of 5 requests', 'active'), ('Pending in Zendesk', '1', 'Zendesk is waiting for a reply', 'pending'),
+            ('Need attention', '1', 'didn’t reach Zendesk, or in a state the portal doesn’t know', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
             ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
+    tiles = widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']
+    expect(f, 'every tile names its title and caption by catalog key, with the values the message needs',
+           [(t_['titleKey'], t_['captionKey'], t_.get('captionParams')) for t_ in tiles],
+           [('app.service-desk.stats-active.title', 'app.service-desk.stats-active.caption', {'total': 5}), ('app.service-desk.stats-pending-zendesk.title', 'app.service-desk.stats-pending.caption', None),
+            ('app.service-desk.stats-attention.title', 'app.service-desk.stats-attention.caption', None), ('app.service-desk.stats-opened.title', 'app.service-desk.stats-opened.caption', {'range': '7d'}),
+            ('app.service-desk.stats-solved.title', 'app.service-desk.stats-solved.caption', {'range': '7d'})])
+    expect(f, 'CONTROL: the Pending tile says whose reply it waits for, the old word is not there', [t_['title'] for t_ in tiles if t_['title'] == 'Pending'], [])
     pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')
     expect(f, 'the by-status legend lists the statuses that have a request, not the whole vocabulary (PieChart keeps every colorMap key in its legend)',
            (sorted(r['status'] for r in pie['data']), sorted(pie['colorMap'])), (['Closed', 'New', 'Pending', 'Refused by Zendesk', 'Solved'],) * 2)
     expect(f, 'and a status keeps its colour', pie['colorMap'].get('Pending'), 'orange')
+    full = widget(chart, 'PieChart', 'service-desk-by-status', {'byStatus': [{'status': k, 'statusKey': '', 'count': 1} for k in ('New', 'Open', 'Pending', 'On-hold', 'Solved', 'Closed', 'Filing…', 'Refused by Zendesk', 'Held', 'Not filed')]}, ex, 'by status (every status)')
+    expect(f, 'two statuses, two colours: no colour is shared in the donut', len(set(full['colorMap'].values())), len(full['colorMap']))
     tpl = widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['itemTemplate']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
+    expect(f, 'the tiles name their title and caption by the item\'s own catalog keys',
+           (tpl.get('primaryTextKeyField'), tpl.get('subPrimaryTextKeyField'), tpl.get('subPrimaryTextParamsField')), ('titleKey', 'captionKey', 'captionParams'))
+    expect(f, 'every tile carries both keys', [(bool(s_.get('titleKey')), bool(s_.get('captionKey'))) for s_ in out['stats']], [(True, True)] * 5)
     looks = lambda o: [(s_['title'], s_['value'], s_['color'], s_['highlight']) for s_ in o['stats']]
     expect(f, 'above 0, Pending and Need attention wear their pill colour, highlighted; Active, Opened and Solved neutral', looks(out),
-           [('Active', '3', '', False), ('Pending', '1', 'orange', True), ('Need attention', '1', 'red', True),
+           [('Active', '3', '', False), ('Pending in Zendesk', '1', 'orange', True), ('Need attention', '1', 'red', True),
             ('Opened', '3', '', False), ('Solved', '1', '', False)])
     calm, _ = queue(chart, [o for o in items if o['metadata']['name'] not in ('zr-pend', 'zr-ref')])
     expect(f, 'nobody waits and nothing refused: Pending and Need attention at 0, neutral and plain', looks(calm)[1:3],
-           [('Pending', '0', '', False), ('Need attention', '0', '', False)])
+           [('Pending in Zendesk', '0', '', False), ('Need attention', '0', '', False)])
     ref = [o for o in items if o['metadata']['name'] == 'zr-ref'][0]
     three, _ = queue(chart, [dict(ref, metadata=dict(ref['metadata'], name=f'zr-ref{i}', uid=f'uid-ref{i}')) for i in range(3)])
     expect(f, 'Need attention at 3: red and highlighted', looks(three)[2], ('Need attention', '3', 'red', True))
@@ -447,6 +459,23 @@ def check_dashboard(chart):
     quiet, qex = queue(chart, [items[3]])
     expect(f, 'and not without', ids(widget(chart, 'Flex', 'service-desk-side', quiet, qex, 'side (quiet)')['items']),
            ['service-desk-by-status-card', 'service-desk-trend-card'])
+    # THE TILE AND ITS CHIP COUNT THE SAME SET. A request that never reached Zendesk because its organisation cannot be read
+    # ("Not filed", no Zendesk number) needs attention; one with a last known status does not (it is in Zendesk, only stale);
+    # a stalled request counts in both (the chip once left it out while the tile counted it).
+    STALLED = [cond('Ready', 'False', 'CreateRefusedPersistently'), cond('Synced', 'True', 'ReconcileSuccess')]
+    def figures(objs):
+        o, _ = queue(chart, objs)
+        tile = [t['value'] for t in o['stats'] if t['title'] == 'Need attention'][0]
+        listed = [r['name'] for r in queue(chart, objs, state='attention')[0]['rows']]
+        return tile, sorted(listed)
+    expect(f, 'Not filed while Zendesk cannot be reached: counted in the tile and listed at the chip',
+           figures([zr('zr-nf', conditions=UNREACHABLE)]), ('1', ['zr-nf']))
+    expect(f, 'unreachable with a last known Zendesk status: in Zendesk, not counted',
+           figures([zr('zr-lk', conditions=UNREACHABLE, zid=48190, zstatus='pending')]), ('0', []))
+    expect(f, 'stalled: the chip lists what the tile counts',
+           figures([zr('zr-st', conditions=STALLED)]), ('1', ['zr-st']))
+    expect(f, 'filed and well: neither',
+           figures([zr('zr-ok', conditions=FILED, zid=1, zstatus='open')]), ('0', []))
     expect(f, 'Need attention: refused, held or unknown, at its own chip',
            ([r['name'] for r in queue(chart, items, state='attention')[0]['rows']], queue(chart, [items[0]], state='attention')[0]['emptyTitle']),
            (['zr-ref'], 'No request needs attention.'))
@@ -457,7 +486,7 @@ def check_dashboard(chart):
     chip = {c['label']: c['route'] for c in outx['chips']}
     expect(f, 'a state tile routes as its state chip (q, view and range kept); Opened is a total, not a link',
            [(t['title'], t['route']) for t in outx['stats']],
-           [('Active', chip['Active']), ('Pending', chip['Pending']), ('Need attention', chip['Need attention']),
+           [('Active', chip['Active']), ('Pending in Zendesk', chip['Pending']), ('Need attention', chip['Need attention']),
             ('Opened', ''), ('Solved', chip['Solved'])])
     expect(f, 'the routes keep every param', chip['Need attention'], '/service-desk?state=attention&range=30d&view=table&q=subject')
     expect(f, 'a state at 0 is still a link', [t['route'] for t in queue(chart, [items[0]])[0]['stats'] if t['title'] == 'Need attention'],

@@ -27,8 +27,11 @@ spec:
     itemTemplate:
       rowVariant: statistic
       primaryText: '{title}'
+      primaryTextKeyField: titleKey
       secondaryText: '{value}'
       subPrimaryText: '{caption}'
+      subPrimaryTextKeyField: captionKey
+      subPrimaryTextParamsField: captionParams
       navigateTo: '{route}'
       color:
         value: '{color}'
