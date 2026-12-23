@@ -49,7 +49,7 @@
      background controller also get, list, watch, create, update, delete and `escalate` (`update` heals a role that drifted; without it Kyverno logs a forbidden error; `patch` is not used) on clusterroles: creating a
      role that grants a read requires holding that read or `escalate`, and the groups are not known in advance, so
      resourceNames cannot narrow it. A Kyverno that can write ClusterRoles can already be steered by whoever writes its policies.
-     CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must list `ClusterRole//<release>-admins-read-kyverno/<release>`
+     CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must list `ClusterRole//<release>-kyverno-background-role-writer/<release>` (named `<release>-admins-read-kyverno` until portal 1.8.313: a platform that listed the old name lists the new one)
      in its `exceptions` (it carries `escalate`, which that policy refuses).
      WHY `escalate`, unscoped: Kubernetes refuses to create a role that grants a permission its creator does not hold, unless the
      creator holds `escalate` on clusterroles. The group of every APIService is not known when the chart renders, so neither the
@@ -122,10 +122,13 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ---
 # Kyverno's background controller: read the APIService trigger, write the generated ClusterRoles (aggregated into kyverno:background-controller).
+# Not a right of the administrators: the name says whose it is (Kyverno's background controller) and what it does (writes roles).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ $role }}-kyverno
+  name: {{ .Release.Name }}-kyverno-background-role-writer
+  annotations:
+    krateo.io/purpose: "Lets Kyverno's background controller write the per-group read roles of the admins group; bound to nobody, only aggregated into the controller's own role; it carries escalate because Kubernetes refuses a role that grants what its creator does not hold, and the groups are not known in advance."
   labels:
     rbac.kyverno.io/aggregate-to-background-controller: "true"
 rules:
@@ -140,7 +143,9 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ $role }}-kyverno-read
+  name: {{ .Release.Name }}-kyverno-apiservice-reader
+  annotations:
+    krateo.io/purpose: "Lets Kyverno's admission and reports controllers read APIService objects, the trigger of the admins-read policy (the policy is not Ready without it); read-only, bound to nobody, only aggregated into those controllers' own roles."
   labels:
     rbac.kyverno.io/aggregate-to-admission-controller: "true"
     rbac.kyverno.io/aggregate-to-reports-controller: "true"
