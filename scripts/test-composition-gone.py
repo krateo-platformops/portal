@@ -359,6 +359,55 @@ def main():
     check('approve: an access stage asking patch on the CompositionDefinition the labels name, by name, one check, none when no definition is named',
           ({k: ap.get(k) for k in ('verb', 'path', 'payload', 'endpointRef')}, ap['access'], ap.get('continueOnError'), ap.get('errorKey'), jq(ap['dependsOn']['iterator'], {'found': [labelled()]}), jq(ap['dependsOn']['iterator'], {'found': []})),
           ({'verb': None, 'path': None, 'payload': None, 'endpointRef': None}, {'verb': 'patch', 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': '${ .namespace }', 'name': '${ .name }'}, True, 'mayApproveError', [{'name': 'bp', 'namespace': 'krateo-system'}], []))
+    # THE "RAISE A SUPPORT REQUEST" ENTRY: left out when the cluster does not serve the ZendeskRequest kind, greyed with the reason only on an explicit no from the access
+    # stage, usable on no answer. The link carries only the composition's name, namespace and kind.
+    zr_ok = {'kind': 'APIResourceList', 'groupVersion': 'zendesk.ogen.krateo.io/v2', 'resources': [{'name': 'zendeskrequests', 'kind': 'ZendeskRequest', 'namespaced': True}]}
+
+    def sp(access, kind=zr_ok, kind_err=None):
+        o = labelled()
+        data = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': cdrec()}
+        if access is not None:
+            data['maySupport'] = access
+        if kind is not None:
+            data['supportKind'] = kind
+        if kind_err is not None:
+            data['supportKindError'] = kind_err
+        return jq(program, data)
+    gone404 = {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'the server could not find the requested resource'}
+    check('support: served is false only when the kind is not there (a 404 either way, or a document without it); any other failure and no document are no answer',
+          [sp(acc(True), kind=k, kind_err=e)['support']['served'] for k, e in
+           ((zr_ok, None), (None, [gone404]), (None, ['404 page not found']), (None, [{'kind': 'Status', 'code': 500, 'message': 'etcd timed out'}]), (None, None), ({'kind': 'APIResourceList', 'resources': [{'kind': 'Other'}]}, None), ({'kind': 'APIResourceList', 'resources': []}, None))],
+          [True, False, False, True, True, False, False])
+    check('support: allowed, denied, an empty iterator, no result, a failed stage', [sp(a)['support']['allowed'] for a in (acc(True, ns='krateo-service-desk', name='page-request-new', verb='get', group='widgets.templates.krateo.io', resource='flexes'), acc(False), [], None)],
+          [True, False, None, None])
+    check('support: a failed access stage is no answer, never a refusal', sp(None)['support']['allowed'], None)
+    hrefs = sp(acc(True))['supportHref']
+    check('support: the link carries the name, namespace, apiVersion and kind, and nothing else', hrefs,
+          '/service-desk/new?compositionName=demo-1125&compositionNamespace=tenant-bob&compositionApiVersion=composition.krateo.io%2Fv1&compositionKind=K')
+    check('support: the link names the cluster only when it is not this platform (a plain name, for the description)',
+          ('compositionCluster' in hub['supportHref'], healthy['supportHref'].endswith('&compositionKind=K&compositionCluster=prod-eu'), 'compositionCluster' in nocd['supportHref']), (False, True, False))
+    btn = named(docs, 'Button', 'composition-detail-support')
+    for label, access, dis, reason in [('allowed', acc(True), False, ''), ('refused', acc(False), True, 'app.compositions.detail.raise-request-denied'), ('no entry', [], False, ''), ('no answer', None, False, '')]:
+        out = sp(access)
+        check(f'support button ({label}): greyed with the reason only on an explicit no', (jq(template(btn, 'disabled'), out), jq(template(btn, 'disabledReasonKey'), out)), (dis, reason))
+    check('support button: opens the link, labelled by its key, with the life-ring icon',
+          (jq(template(btn, 'actions'), sp(acc(True))), btn['spec']['widgetData']['labelKey'], btn['spec']['widgetData']['label'], btn['spec']['widgetData']['icon']),
+          ({'navigate': [{'id': 'support', 'type': 'navigate', 'path': hrefs}]}, 'app.compositions.detail.support-request', 'Raise a support request', 'fa-life-ring'))
+    drop = named(docs, 'Dropdown', 'composition-detail-more')
+    items = lambda o: [i['resourceRefId'] for i in jq(template(drop, 'items'), o)]  # noqa: E731
+    check('support entry: between Pin and Pause when the kind is served; left out when it is not',
+          (items(sp(acc(True))), items(sp(acc(True), kind=None, kind_err=[gone404]))),
+          (['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'],
+           ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete']))
+    check('support entry: the dropdown can reach the button', 'composition-detail-support' in [r['id'] for r in drop['spec']['resourcesRefs']['items']], True)
+    sk, ms = steps['supportKind'], steps['maySupport']
+    check('support: discovery of the Zendesk group version (a GET, the caller\'s own, continueOnError) and an access stage for get on the Raise a request page\'s root',
+          ((sk['verb'], sk['path'], sk.get('continueOnError'), sk.get('errorKey'), 'userAccessFilter' in sk, 'endpointRef' in sk),
+           (ms['access'], ms.get('continueOnError'), ms.get('errorKey'), {k: ms.get(k) for k in ('verb', 'path', 'payload', 'endpointRef')})),
+          (('GET', '/apis/zendesk.ogen.krateo.io/v2', True, 'supportKindError', False, False),
+           ({'verb': 'get', 'group': 'widgets.templates.krateo.io', 'resource': 'flexes', 'namespace': 'krateo-service-desk', 'name': 'page-request-new'}, True, 'maySupportError', {'verb': None, 'path': None, 'payload': None, 'endpointRef': None})))
+    zd = open(os.path.join(REPO, 'helm', 'service-desk-page', 'templates', '_zendesk.tpl'), encoding='utf-8').read()
+    check('support: the apiVersion is the service-desk chart\'s (group + v2)', ('zendeskGroup" -}}zendesk.ogen.krateo.io{{' in zd, 'zendeskRequestAPIVersion" -}}{{ include "servicedesk.zendeskGroup" . }}/v2' in zd), (True, True))
     check('no stage of the RESTAction is a write (a non-GET stage keeps it from being stored): every stage is a GET or an access stage', [s['name'] for s in stage if 'access' not in s and s.get('verb') != 'GET'], [])
     # WHAT THE CHART CREATES: the annotation krateo.io/creates on the catalog entry of the version the composition runs, one "<count> <group>/<Kind>" per line.
     def creates(ann, entries=None, installed='1.0.0'):
@@ -428,7 +477,7 @@ def main():
     check('conditions: none reported (null), or already synthesized unhealthy, adds no row of its own', (wl(conditions=[{'type': 'Ready', 'status': 'True'}], workloadHealthy=None), wl(conditions=[{'type': 'Workload', 'status': 'False'}], workloadHealthy=False)), ([('Ready', 'True')], [('Workload', 'False')]))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
-          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin',
+          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin', 'composition-detail-support',
            'composition-detail-pause', 'composition-detail-delete'])
     check('cluster: every item it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
     button = named(docs, 'Button', 'composition-detail-cluster')

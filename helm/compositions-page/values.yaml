@@ -27,6 +27,12 @@ layout:
 marketplacePageNamespace: krateo-marketplace
 
 # @schema
+# description: The namespace the service-desk page chart installs into (its `namespace` value), where the Raise a request page's root (`page-request-new`) lives. The composition page's Raise a support request entry is greyed, with its reason, for a caller whom an access check explicitly refuses a `get` on that root, and is usable when the check gives no answer. MUST match the service-desk page chart's namespace. A namespace name only; anything else fails the render. No schema default: the default lives here.
+# type: string
+# @schema
+serviceDeskNamespace: krateo-service-desk
+
+# @schema
 # description: Where the blueprint catalog lives (the ConfigMap in the release namespace the composition page reads the blueprint's krateo.io/creates annotation from, and the createable-blueprints list reads each blueprint's description from, for the Create composition picker). MUST match the portal chart's marketplace.source. No schema default: the default lives here.
 # type: object
 # @schema

@@ -762,6 +762,12 @@
     "Button/composition-detail-status-which": {
       "label": "app.compositions.status.which"
     },
+    "Button/composition-detail-support": {
+      "disabledReason": [
+        "app.compositions.detail.raise-request-denied"
+      ],
+      "label": "app.compositions.detail.support-request"
+    },
     "Button/composition-detail-sync-now": {
       "actions.rest[0].confirmation.message": "app.compositions.detail.sync-confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.sync-confirm-ok",

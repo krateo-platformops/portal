@@ -9,7 +9,7 @@
 
        none      no form: "No Zendesk configuration for your organisation — ask an administrator."
        one       used without asking: the form has no organisation field.
-       several   an "Organisation" select, first, with no default; each option is the
+       several   an "Organization" select, first, with no default; each option is the
                  configuration's namespace with its name under it.
        absent    the kind isn't served on this cluster: no form either, and the page says that.
        failed    the read failed: no form, and the error, never "no configuration".
@@ -35,7 +35,7 @@
      change, which is queued and not released; until then this form still submits correct values.
 
      RAISED FROM AN INCIDENT, THE SAME FORM. The incident page links here as
-     `/service-desk/new?incidentName=<name>&incidentNamespace=<ns>` ("Raise a Zendesk request", and
+     `/service-desk/new?incidentName=<name>&incidentNamespace=<ns>` ("Raise a service desk request", and
      Agentiko's "Review and raise"), and the frontend forwards every query parameter into the
      request extras. The `incident` step reads that Incident AS THE CALLER — no userAccessFilter, no
      endpointRef — so the apiserver decides whether they may read it: a URL edited to name someone
@@ -88,6 +88,39 @@ spec:
       verb: GET
       continueOnError: true
       errorKey: incidentError
+    {{/* RAISED FOR A FIXED CASE, BY A TOPIC KEY. A page that always asks for the same thing (the audit page's "Ask for another namespace") links with `?topic=<key>` and no text:
+     the sentence lives HERE, in the table below, so a link cannot put words in anybody's mouth. A key the table does not have is ignored (the plain form); an incident or a
+     composition asked for decides first. The person reads and may change both fields before raising; nothing is sent from the link. */}}
+
+    {{/* RAISED FROM A COMPOSITION, THE SAME FORM. The composition page's "Raise a support request" links here as
+         `/service-desk/new?compositionName=<name>&compositionNamespace=<ns>&compositionApiVersion=<group/version>&compositionKind=<Kind>`, and the frontend
+         forwards each query parameter into the request extras. Two steps, both gated on all four parameters being well-formed (a composition.krateo.io
+         apiVersion, a Kind-shaped word, a namespace and a name): `compKind` learns the PLURAL of the kind the link names from the API's own discovery document for
+         that group and version, which every authenticated caller may read (nothing from the URL becomes a path segment but the validated version, and
+         only a plural discovery serves for that Kind is used, as composition-detail's namedkind step does); `composition` then reads the one composition
+         AS THE CALLER, with no userAccessFilter and no endpointRef, so the apiserver decides whether they may read it: an address edited to name someone else's
+         composition gets a 403 or a 404, and the form opens empty with one line saying the composition could not be read. */}}
+    - name: compKind
+      dependsOn:
+        name: ""
+        iterator: '(.compositionApiVersion // "") as $av | (.compositionKind // "") as $k | (.compositionName // "") as $n | (.compositionNamespace // "") as $ns | if ($k | type) != "string" or ($k | test("^[A-Za-z][A-Za-z0-9]*$") | not) or ($av | type) != "string" or ($av | test("^composition\\.krateo\\.io/[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) or ($n | type) != "string" or ($n | test("^[a-z0-9]([-.a-z0-9]{0,251}[a-z0-9])?$") | not) or ($ns | type) != "string" or ($ns | test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$") | not) then [] else [ { version: ($av | split("/")[1]) } ] end'
+      path: ${ "/apis/composition.krateo.io/" + .version }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compKindError
+      filter: '(.extras.compositionKind // "") as $k | (.extras.compositionApiVersion // "") as $av | (.extras.compositionName // "") as $n | (.extras.compositionNamespace // "") as $ns | [ .compKind.resources[]? | select((.kind // "") == $k and ((.name // "") | test("^[a-z0-9]+$"))) | { plural: .name, version: ($av | split("/")[1]), name: $n, namespace: $ns } ] | .[0:1]'
+    - name: composition
+      dependsOn:
+        name: compKind
+        iterator: '[ (.compKind | arrays | .[] | objects | select(.plural != "")) ]'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/namespaces/" + .namespace + "/" + .plural + "/" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compositionError
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
@@ -126,6 +159,18 @@ spec:
             and ((.metadata.uid // "") | str) != "" then . else null end) as $inc
     | ($inc != null) as $fromIncident
     | ($askedName != "" and ($fromIncident | not)) as $incidentUnread
+    # THE COMPOSITION, only when the read came back AND is the one asked for. Everything below that is read from it is read as the caller.
+    | (.compositionName | str) as $cAskedName
+    | (.compositionNamespace | str) as $cAskedNs
+    | ((.composition // null) | if type == "array" then (.[0] // null) else . end
+       | if type == "object" and ((.metadata.name // "") == $cAskedName) and $cAskedName != ""
+            and ((.metadata.namespace // "") == $cAskedNs) then . else null end) as $comp
+    | ($comp != null) as $fromComposition
+    | ($cAskedName != "" and ($fromComposition | not)) as $compositionUnread
+    # A FIXED CASE: the topic key names one of these, and the sentence is the page's own.
+    | ({ "another-namespace": { subject: "Access to another namespace",
+                                description: "I need to see the audit records of another namespace. The namespace is: ",
+                                kind: "FeatureRequest" } }[(.topic | str)] // null) as $topicCase
     | (if $fromIncident then ($inc.metadata.namespace // $askedNs) else "" end) as $ins
     | (if $fromIncident then $inc.metadata.name else "" end) as $in
     | (if $fromIncident then (($inc.status // {}) | if type == "object" then . else {} end) else {} end) as $ist
@@ -136,6 +181,40 @@ spec:
        | map(select(type == "object" and ((.ref // "") | str) != ""))) as $evidence
     | (($inc.spec.triggeredAt // $inc.metadata.creationTimestamp // "") | str) as $opened
     | ("/incidents/" + $ins + "/" + $in) as $incidentPath
+    # THE COMPOSITION'S TEXT, in English (decided: what Zendesk's agents read is English for now). From the composition's own metadata and status only: its name,
+    # namespace, kind, blueprint and version, state, and the one condition that explains it. The condition's TYPE and REASON always go in; its MESSAGE goes only into
+    # this description (one line, cut to 500 characters), never into the address, a label or an annotation, and the form's help line asks the person to check the
+    # text for passwords before sending. Nothing about the person is read here.
+    | (($comp.metadata // {}) | if type == "object" then . else {} end) as $cm
+    | (($comp.status // {}) | if type == "object" then . else {} end) as $cst
+    | (($cm.labels // {}) | if type == "object" then . else {} end) as $clabels
+    | (($cm.annotations // {}) | if type == "object" then . else {} end) as $cann
+    | ([ ($cst.conditions // []) | if type == "array" then .[] else empty end | select(type == "object") ]) as $conds
+    | ([ $conds[] | select(((.status // "") | str) != "True") ]) as $notTrue
+    | (($notTrue | map(select(((.type // "") | str) == "Ready")) + $notTrue | .[0]) // ([ $conds[] | select(((.type // "") | str) == "Ready") ] | .[0]) // null) as $cond
+    | (($cond.type // "") | str) as $ctype
+    | (($cond.status // "") | str) as $cstatus
+    | (($cond.reason // "") | str) as $creason
+    | (($cond.message // "") | str | oneline | cap(500)) as $cmessage
+    | (([ $conds[] | select(((.type // "") | str) == "Ready") ] | .[0].status // "") | str) as $readyStatus
+    | (if (($cann["krateo.io/paused"] // "") | str) == "true" then "paused"
+       elif $readyStatus == "True" then "ready"
+       elif $readyStatus != "" then "not ready"
+       else "no Ready condition reported" end) as $cstate
+    | (($clabels["krateo.io/composition-definition-name"] // "") | str) as $cbp
+    | (($cst.helmChartVersion // "") | str | if test("^[0-9A-Za-z][0-9A-Za-z._+-]{0,62}$") then . else "" end) as $cbpv
+    # The cluster the composition runs on, in words for the description: the name the composition page passes (a plain name, never a path) or this platform.
+    | ((.compositionCluster // "") | if type == "string" and test("^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$") then . else "" end) as $ccluster
+    | (([ $conds[] | select(((.type // "") | str) == "Ready") ] | .[0].lastTransitionTime // "") | str | epoch) as $readySince
+    | (if $readySince == null then "" else (" since " + ($readySince | strftime("%Y-%m-%d %H:%M UTC"))) end) as $sinceText
+    | (($cond.message // "") | str | oneline) as $cfullmessage
+    | ("Composition " + $cAskedName + " in " + $cAskedNs + (if $cstate == "not ready" then " is not ready" elif $cstate == "paused" then " is paused" else "" end)) as $cSubject
+    | (([ "Composition: " + $cAskedName,
+          ("Kind: " + (($comp.kind // "") | str) + " (" + (($comp.apiVersion // "") | str) + ")" + (if $cbp != "" then (" · Blueprint: " + $cbp + (if $cbpv != "" then " " + $cbpv else "" end)) else "" end)),
+          ("Namespace: " + $cAskedNs + " · Cluster: " + (if $ccluster != "" then $ccluster else "this platform" end)),
+          ("State: " + $cstate + (if $cstate == "ready" or $cstate == "not ready" then $sinceText else "" end) + (if $cond != null then (" · Condition: " + $ctype + "=" + $cstatus + (if $creason != "" then ", reason " + $creason else "" end)) else "" end)),
+          (if $cmessage != "" then ((if ($cfullmessage | length) > 500 then "Last error (shortened): " else "Last error: " end) + $cmessage) else "" end) ] | map(select(. != "")) | join("\n")) | cap(4000)) as $cDescription
+    | ("/compositions/" + ($cAskedNs | @uri) + "/" + ($cAskedName | @uri) + (if $fromComposition then ("?apiVersion=" + ((($comp.apiVersion // "") | str) | @uri) + "&kind=" + ((($comp.kind // "") | str) | @uri)) else "" end)) as $compositionPath
     # Subject: the root cause's first sentence. Not capped: the served ZendeskRequest schema sets no
     # maxLength on subject (the demo cluster, zendesk-kog 0.2.2), so a number here would be invented.
     | (if $statement != "" then ($statement | (capture("^(?<s>.*?[.!?])(\\s|$)").s // .) | sub("[.]$"; ""))
@@ -155,24 +234,31 @@ spec:
     | (if $absent then "absent" elif $failed and $count == 0 then "failed"
        elif $count == 0 then "none" elif $count == 1 then "one" else "several" end) as $state
     | ([ (if $state == "several" then
-            field("organisation"; { type: "string", title: "Organisation", description: "Whose Zendesk this request goes to.",
+            field("organisation"; { type: "string", title: "Organization", titleKey: "app.service-desk.raise-organisation.title",
+                                    description: "Whose service desk this request goes to.", descriptionKey: "app.service-desk.raise-organisation.description",
                                     enum: [ $configs[] | .namespace + "/" + .name ],
-                                    oneOf: [ $configs[] | { const: (.namespace + "/" + .name), title: .namespace, description: ("configuration " + .name) } ] })
+                                    oneOf: [ $configs[] | { const: (.namespace + "/" + .name), title: .namespace, description: ("configuration " + .name),
+                                                            descriptionKey: "app.service-desk.raise-organisation.option", descriptionParams: { name: .name } } ] })
           else empty end),
-         field("subject"; { type: "string", title: "Subject", minLength: 1,
-                            description: "One line. The queue and Zendesk show it, so say the thing rather than the category." }),
-         field("description"; { type: "string", title: "Description", minLength: 1,
-                                description: "What happened, or what you need. Include names, namespaces and any error text." }),
-         field("kind"; { type: "string", title: "What kind of request is this?",
+         field("subject"; { type: "string", title: "Subject", titleKey: "app.service-desk.raise-subject.title", minLength: 1,
+                            description: "One line that says what the problem is. It’s the title in the list and in the service desk.",
+                            descriptionKey: "app.service-desk.raise-subject.description" }),
+         field("description"; { type: "string", title: "Description", titleKey: "app.service-desk.raise-description.title", minLength: 1 }
+                              + (if $fromComposition then { description: "What happened, or what you need. Check the text for passwords before you send it.",
+                                                            descriptionKey: "app.service-desk.raise-description.description-composition" }
+                                 else { description: "What happened, or what you need. Include names, namespaces and any error text.",
+                                        descriptionKey: "app.service-desk.raise-description.description" } end)),
+         field("kind"; { type: "string", title: "Request type", titleKey: "app.service-desk.raise-kind.title",
                          enum: ["Bug", "FeatureRequest"],
-                         oneOf: [ { const: "Bug", title: "Something is broken" },
-                                  { const: "FeatureRequest", title: "A feature or change I’d like" } ] }),
-         field("priority"; { type: "string", title: "Priority", description: "How much this is holding you up.",
+                         oneOf: [ { const: "Bug", title: "Something is broken", titleKey: "app.service-desk.raise-kind-bug.title" },
+                                  { const: "FeatureRequest", title: "A feature or change I’d like", titleKey: "app.service-desk.raise-kind-feature.title" } ] }),
+         field("priority"; { type: "string", title: "Priority", titleKey: "app.service-desk.raise-priority.title",
+                             description: "How much this is holding you up.", descriptionKey: "app.service-desk.raise-priority.description",
                              enum: ["low", "normal", "high", "urgent"], default: "normal",
-                             oneOf: [ { const: "low", title: "Low", description: "No date in mind. Whenever someone gets to it." },
-                                      { const: "normal", title: "Normal", description: "Needed, but nothing has stopped." },
-                                      { const: "high", title: "High", description: "It’s slowing down my work, or my team’s." },
-                                      { const: "urgent", title: "Urgent", description: "Something in production is down or blocked." } ] })
+                             oneOf: [ { const: "low", title: "Low", titleKey: "app.service-desk.raise-priority-low.title", description: "No date in mind. Whenever someone gets to it.", descriptionKey: "app.service-desk.raise-priority-low.description" },
+                                      { const: "normal", title: "Normal", titleKey: "app.service-desk.raise-priority-normal.title", description: "Needed, but nothing has stopped.", descriptionKey: "app.service-desk.raise-priority-normal.description" },
+                                      { const: "high", title: "High", titleKey: "app.service-desk.raise-priority-high.title", description: "It’s slowing down my work, or my team’s.", descriptionKey: "app.service-desk.raise-priority-high.description" },
+                                      { const: "urgent", title: "Urgent", titleKey: "app.service-desk.raise-priority-urgent.title", description: "Something in production is down or blocked.", descriptionKey: "app.service-desk.raise-priority-urgent.description" } ] })
        ] | join(",")) as $props
     # Every field is required, so every field renders up front in this order: the Form collects the
     # optional ones into a collapsed "Advanced" section.
@@ -200,14 +286,26 @@ spec:
         configs: $configs,
         fromIncident: $fromIncident,
         # The incident decides these; the person reads and may edit them before raising.
-        initialValues: (if $fromIncident then { subject: $subject, description: $description, kind: "Bug" } else {} end),
+        initialValues: (if $fromIncident then { subject: $subject, description: $description, kind: "Bug" }
+                        elif $fromComposition then ({ subject: $cSubject, description: $cDescription } + (if $cstate == "not ready" then { kind: "Bug" } else {} end))
+                        elif ($topicCase != null and ($cAskedName == "")) then $topicCase else {} end),
         incidentRef: (if $fromIncident then ($ins + "/" + $in) else "" end),
         incidentUid: (if $fromIncident then ($inc.metadata.uid | str) else "" end),
-        # One line above the form's standing notice, only when raised from an incident.
-        incidentNotice: (if $fromIncident then ("From incident " + $in + " in " + $ins + ". The request goes to your organisation’s Zendesk.")
+        # The composition's uid, for the label `krateo.io/composition-uid` the form writes: a uid (36 characters, fits a label value) and not a name, which may pass 63, and it names
+        # this composition and not a later one that reuses the name. Empty unless the composition was read AS THE CALLER and carries one.
+        compositionUid: (if $fromComposition then (($comp.metadata.uid // "") | str) else "" end),
+        # One line above the form's standing notice, when raised from an incident or a composition (or when the one asked for could not be read): the catalog message
+        # app.service-desk.raise-notice.lead takes {lead, name, namespace}; `incidentNotice` is the same line in English, the literal beside the key.
+        noticeKey: "app.service-desk.raise-notice.lead",
+        noticeLead: (if $fromIncident then "incident" elif $incidentUnread then "unread" elif $fromComposition then "composition" elif $compositionUnread then "compositionUnread" else "other" end),
+        noticeName: (if $fromIncident then $in elif $incidentUnread then $askedName elif ($fromComposition or $compositionUnread) then $cAskedName else "" end),
+        noticeNamespace: (if $fromIncident then $ins elif $incidentUnread then $askedNs elif ($fromComposition or $compositionUnread) then $cAskedNs else "" end),
+        incidentNotice: (if $fromIncident then ("From incident " + $in + " in " + $ins + ". The request goes to your organization’s service desk.")
                          elif $incidentUnread then ("Incident " + $askedName + (if $askedNs != "" then (" in " + $askedNs) else "" end) + " could not be read, so this form is not filled in from it. It may be gone, or you may not have access to it.")
+                         elif $fromComposition then ("From composition " + $cAskedName + " in " + $cAskedNs + ". The request goes to your organization’s service desk.")
+                         elif $compositionUnread then ("Composition " + $cAskedName + (if $cAskedNs != "" then (" in " + $cAskedNs) else "" end) + " could not be read, so this form is not filled in from it. It may be gone, or you may not have access to it.")
                          else "" end),
-        cancelTo: (if $fromIncident then $incidentPath else "/service-desk" end),
+        cancelTo: (if $fromIncident then $incidentPath elif $fromComposition then $compositionPath else "/service-desk" end),
         hasForm: ($state == "one" or $state == "several"),
         stringSchema: $schema,
         createNamespace: $createNs,
@@ -216,14 +314,21 @@ spec:
           { name: "spec.description", value: "${ .json.description // \"\" }" },
           { name: "spec.kind", value: "${ .json.kind // \"\" }" },
           { name: "spec.priority", value: "${ .json.priority // \"normal\" }" } ]),
+        # The state the form is replaced by when no request can be raised from here. Each carries its catalog keys beside the English (the same words as the catalog's):
+        # the Result widget writes `titleKey`, `subTitleKey` and, for a read that failed, `subTitleParams` {reason: a closed word, never message text}.
         unavailable: (if $state == "absent" then
-                        { status: "info", title: "Zendesk requests aren’t served on this cluster",
-                          subTitle: "The portal can’t find the ZendeskRequestConfiguration kind ({{ include "servicedesk.zendeskConfigurationAPIVersion" . }}), so nothing can be raised here. An administrator installs the Zendesk provider." }
+                        { status: "info", title: "Requests cannot be raised on this cluster", titleKey: "app.service-desk.unavailable-absent.title",
+                          subTitle: "No service desk is connected to this platform. Ask your platform administrator to connect one, or use the support address your organization gave you.",
+                          subTitleKey: "app.service-desk.unavailable-absent.body", subTitleParams: {} }
                       elif $state == "failed" then
-                        { status: "warning", title: "Your organisation’s Zendesk configuration could not be read",
-                          subTitle: ("So the portal can’t tell where a request would go. The read failed: " + $cause + ".") }
+                        (((.configsError // null) | readCauseKind) as $why
+                         | ({ denied: "denied", timeout: "timeout", unreachable: "unreachable", notfound: "notfound" }[$why] // "failed") as $reason
+                         | { status: "warning", title: "Your organization’s service desk configuration could not be read", titleKey: "app.service-desk.raise-unavailable-failed.title",
+                             subTitle: (({ denied: "You don’t have access to it.", timeout: "The read took too long.", unreachable: "The cluster could not be reached.", notfound: "It was not found.", failed: "The read failed." }[$reason]) + " So the portal can’t tell where a request would go."),
+                             subTitleKey: "app.service-desk.raise-unavailable-failed.body", subTitleParams: { reason: $reason } })
                       elif $state == "none" then
-                        { status: "info", title: "No Zendesk configuration for your organisation — ask an administrator.",
-                          subTitle: "Requests reach Zendesk through your organisation’s configuration, and there isn’t one you can use." }
-                      else { status: "info", title: "", subTitle: "" } end)
+                        { status: "info", title: "No service desk configuration for your organization. Ask an administrator.", titleKey: "app.service-desk.raise-unavailable-none.title",
+                          subTitle: "Requests reach the service desk through your organization’s configuration, and there isn’t one you can use.",
+                          subTitleKey: "app.service-desk.raise-unavailable-none.body", subTitleParams: {} }
+                      else { status: "info", title: "", titleKey: "", subTitle: "", subTitleKey: "", subTitleParams: {} } end)
       }

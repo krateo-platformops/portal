@@ -20,12 +20,12 @@ spec:
     name: zendesk-requests
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Can’t reach Zendesk
+    title: Can’t reach the service desk
     type: warning
     showIcon: true
   widgetDataTemplate:
     - forPath: title
-      expression: '${ if (.unreachable.title // "") != "" then .unreachable.title else "Can’t reach Zendesk" end }'
+      expression: '${ if (.unreachable.title // "") != "" then .unreachable.title else "Can’t reach the service desk" end }'
     - forPath: description
       expression: '${ .unreachable.description // "" }'
   resourcesRefs:

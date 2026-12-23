@@ -9,7 +9,7 @@ metadata:
 spec:
   keyExtras: [name, namespace]
   widgetData:
-    text: Older replies are in Zendesk.
+    text: Older replies are in the support team’s own system.
     textKey: app.service-desk.replies-more.text
     type: secondary
   resourcesRefs:

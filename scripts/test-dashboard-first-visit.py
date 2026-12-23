@@ -327,7 +327,8 @@ adm = named('Paragraph', 'dashboard-first-visit-ask-admin')['spec']['widgetData'
 check('the no-service-desk sentence is the audit page\'s catalog message', (adm['textKey'], adm['text']), ('app.audit.scope.ask-administrator', 'An administrator can grant you another namespace.'))
 check('the RESTAction\'s answer is canRaiseRequest, and false when the read was refused', (jq(rp['filter'], {'raisePage': True}), jq(rp['filter'], {})), ({'canRaiseRequest': True}, {'canRaiseRequest': False}))
 ask = named('Button', 'dashboard-first-visit-ask-team')['spec']['widgetData']
-check('the button goes to the service desk\'s Raise a request form, and its word is a catalog message (no "access request": that is the account\'s name)', (ask['actions']['navigate'][0]['path'], ask['labelKey'], 'access' in ask['label'].lower()), ('/service-desk/new', 'app.audit.scope.ask-namespace', False))
+check('the button goes to the service desk\'s Raise a request form, and its word is a catalog message (no "access request": that is the account\'s name)', (ask['actions']['navigate'][0]['path'], ask['labelKey'], 'access' in ask['label'].lower()), ('/service-desk/new?topic=another-namespace', 'app.audit.scope.ask-namespace', False))
+check('the request opens with its topic chosen, no text rides in the link', ask['actions']['navigate'][0].get('queryKeys'), None)
 bp = lambda n: resolved('Listy', 'dashboard-blueprints', {'blueprints': [{'name': f'b{i}', 'createHref': f'/x/{i}'} for i in range(n)]})['grid']
 check('the blueprints fill the row: one is the full width, two are halves, three and more are three columns (one column on a phone)',
       [(bp(n)['column'], bp(n)['lg'], bp(n)['md'], bp(n)['xs']) for n in (0, 1, 2, 3, 6)], [(1, 1, 1, 1), (1, 1, 1, 1), (2, 2, 2, 1), (3, 3, 2, 1), (3, 3, 2, 1)])

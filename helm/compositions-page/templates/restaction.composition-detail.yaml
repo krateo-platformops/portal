@@ -221,6 +221,27 @@ spec:
         resource: compositiondefinitions
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* THE "RAISE A SUPPORT REQUEST" ENTRY in the header's menu. Two facts, neither of which reads a request, a configuration or a Secret.
+         supportKind: whether this cluster serves the ZendeskRequest kind at all: the API group's own discovery document, which every authenticated caller may read.
+         A 404 is "not served" and the entry is left out; any other failure is no answer, and the entry stays (the form says what it finds).
+         maySupport: whether THIS caller may open the Raise a request page, an `access` stage (snowplow #1730), the caller's own RBAC for `get` on the page's root in the
+         service desk's namespace. The entry is greyed, with the reason, only on an explicit no; no answer leaves it usable and the apiserver decides every later read. */}}
+    - name: supportKind
+      path: /apis/{{ include "compositions.zendeskRequestAPIVersion" . }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: supportKindError
+    - name: maySupport
+      continueOnError: true
+      errorKey: maySupportError
+      access:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespace: {{ include "compositions.serviceDeskNamespace" . | quote }}
+        name: page-request-new
     {{- include "compositions.syncNowSteps" . | nindent 4 }}
     {{- include "compositions.deleteRightSteps" . | nindent 4 }}
     - name: fleet
@@ -486,6 +507,15 @@ spec:
         },
         blueprintOpenable: ($cd != null and ([ (.cds // [])[]? | select(.name == $cd.name and .ns == $cd.ns) ] | length) > 0),
         {{/* The page's own address, naming this composition's kind: the page loads the one the link names, and two kinds may share this namespace and name. */}}
+        {{/* The support-request entry: left out when the ZendeskRequest kind is not served (a 404 on its discovery document), greyed only on an explicit no. The link carries the
+             composition's name, namespace and kind, and the name of the cluster it runs on when that is not this platform (words for the description, never a path); service-desk-page's request-raise-context reads the composition itself, as the caller. */}}
+        support: (((.supportKindError // null) | if . == null then [] elif type == "array" then . else [.] end) as $se
+          | ($se | map(if type == "object" then ((.code // 0) == 404 or ((.message // "") | tostring | test("404|not found|could not find"; "i"))) else (tostring | test("404|not found|could not find"; "i")) end) | any) as $gone
+          | { served: (($gone | not) and (((.supportKind // null) | type) != "object" or ((.supportKind.resources // null) | type) != "array" or ([ .supportKind.resources[] | select((.kind // "") == "ZendeskRequest") ] | length) > 0)),
+              allowed: accessVerdict(.maySupport) }),
+        supportHref: ("/service-desk/new?compositionName=" + ($cn | @uri) + "&compositionNamespace=" + ($cns | @uri)
+          + "&compositionApiVersion=" + (($d.apiVersion // "") | @uri) + "&compositionKind=" + (($d.kind // "") | @uri)
+          + (if ((($cluster.name // "") | type) == "string") and (($cluster.name // "") != "") and ((($cluster.hub // false) | not)) then "&compositionCluster=" + ($cluster.name | @uri) else "" end)),
         diagnoseHref: ("/compositions/" + $cns + "/" + $cn + "?"
           + (if (($d.apiVersion // "") != "" and ($d.kind // "") != "") then "apiVersion=" + ($d.apiVersion | @uri) + "&kind=" + ($d.kind | @uri) + "&" else "" end) + "ask="
           + (("Diagnose composition \"" + $cn + "\" in namespace \"" + $cns

@@ -16,7 +16,7 @@ spec:
       rowVariant: default
       primaryText: '{who}'
       primaryTextKeyField: whoKey
-      secondaryText: 'Zendesk #{authorId} · {ago:{created}}'
+      secondaryText: 'Service desk #{authorId} · {ago:{created}}'
       subPrimaryText: '{body}'
     dataSource: []
   widgetDataTemplate:

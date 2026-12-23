@@ -13,19 +13,26 @@ metadata:
 spec:
   {{/* The incident a request is raised from rides in the query string (form.request-new.yaml) and
        reaches every widget on this screen. Declared so the screen stays cacheable. */}}
-  keyExtras: [incidentName, incidentNamespace]
+  keyExtras: [incidentName, incidentNamespace, compositionName, compositionNamespace, compositionApiVersion, compositionKind, compositionCluster, topic]
   apiRef:
     name: request-raise-context
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: info
-    title: No Zendesk configuration for your organisation — ask an administrator.
+    title: No service desk configuration for your organization. Ask an administrator.
   widgetDataTemplate:
     - forPath: status
       expression: '${ .unavailable.status // "info" }'
     - forPath: title
-      expression: '${ if (.unavailable.title // "") != "" then .unavailable.title else "No Zendesk configuration for your organisation — ask an administrator." end }'
+      expression: '${ if (.unavailable.title // "") != "" then .unavailable.title else "No service desk configuration for your organization. Ask an administrator." end }'
     - forPath: subTitle
       expression: '${ .unavailable.subTitle // "" }'
+    {{/* The keys come from the RESTAction's data (`unavailable.titleKey`, `subTitleKey`, `subTitleParams`), beside the English above. */}}
+    - forPath: titleKey
+      expression: '${ .unavailable.titleKey // "" }'
+    - forPath: subTitleKey
+      expression: '${ .unavailable.subTitleKey // "" }'
+    - forPath: subTitleParams
+      expression: '${ .unavailable.subTitleParams // {} }'
   resourcesRefs:
     items: []

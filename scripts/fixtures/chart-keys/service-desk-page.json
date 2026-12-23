@@ -1,11 +1,44 @@
 {
   "dataKeys": [
+    "Form/request-new notice",
+    "Result/request-new-unavailable subTitle",
+    "Result/request-new-unavailable title",
     "Tag/request-status label"
   ],
   "emitted": {
     "Button/request-replies-start actions": [
       "app.service-desk.replies-start.done",
       "app.service-desk.replies-start.failed"
+    ],
+    "RESTAction/request-raise-context": [
+      "app.service-desk.raise-description.description",
+      "app.service-desk.raise-description.description-composition",
+      "app.service-desk.raise-description.title",
+      "app.service-desk.raise-kind-bug.title",
+      "app.service-desk.raise-kind-feature.title",
+      "app.service-desk.raise-kind.title",
+      "app.service-desk.raise-notice.lead",
+      "app.service-desk.raise-organisation.description",
+      "app.service-desk.raise-organisation.option",
+      "app.service-desk.raise-organisation.title",
+      "app.service-desk.raise-priority-high.description",
+      "app.service-desk.raise-priority-high.title",
+      "app.service-desk.raise-priority-low.description",
+      "app.service-desk.raise-priority-low.title",
+      "app.service-desk.raise-priority-normal.description",
+      "app.service-desk.raise-priority-normal.title",
+      "app.service-desk.raise-priority-urgent.description",
+      "app.service-desk.raise-priority-urgent.title",
+      "app.service-desk.raise-priority.description",
+      "app.service-desk.raise-priority.title",
+      "app.service-desk.raise-subject.description",
+      "app.service-desk.raise-subject.title",
+      "app.service-desk.raise-unavailable-failed.body",
+      "app.service-desk.raise-unavailable-failed.title",
+      "app.service-desk.raise-unavailable-none.body",
+      "app.service-desk.raise-unavailable-none.title",
+      "app.service-desk.unavailable-absent.body",
+      "app.service-desk.unavailable-absent.title"
     ],
     "RESTAction/zendesk-request": [
       "app.service-desk.kind-bug.label",
@@ -174,7 +207,8 @@
       "actions.rest[0].errorMessageCases[1].key": "app.service-desk.new.error-exists",
       "buttonConfig.primary.label": "app.service-desk.header.raise",
       "buttonConfig.secondary.label": "app.service-desk.new.cancel",
-      "footerNotice": "app.service-desk.new.what-next"
+      "footerNotice": "app.service-desk.new.what-next",
+      "notice": []
     },
     "Form/request-reply": {
       "actions.rest[0].confirmation.message": "app.service-desk.request-reply.confirm-message",
@@ -225,6 +259,10 @@
     },
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label"
+    },
+    "Result/request-new-unavailable": {
+      "subTitle": [],
+      "title": []
     },
     "Result/service-desk-empty": {
       "subTitle": [
