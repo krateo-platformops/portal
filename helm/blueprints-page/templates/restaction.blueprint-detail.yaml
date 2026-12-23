@@ -303,6 +303,7 @@ spec:
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
     {{- include "portal.migratedValuesDefs" . | nindent 4 }}
     {{- include "portal.schemaDefaultsDefs" . | nindent 4 }}
+    {{- include "portal.waitingApprovalDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.cdReadyDefs" . | nindent 4 }}
@@ -575,7 +576,16 @@ spec:
     | (if $rec != null then "found" elif ($recCodes | index(404)) != null then "none" elif ((.recordError // null) | errCause) != "" then "unreadable" else "none" end) as $recState
     | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
-    | (($rd["chart.digest"] // "") | tostring) as $cd
+    {{/* APPROVED HERE is the approval's own digest equal to the ENTRY's digest (approved.digest = the catalog entry's digest); chart.digest only says what has been submitted, and a
+         new submission leaves approved.* untouched. The record guard never lets anybody approve without a validation, a passed sandbox test and a second person for exactly that
+         digest, so for such an entry the three rows stay and say what was true at the approval: with their own dates while validated.digest / tested-digest still are the entry's
+         digest, else undated, "checked before the approval". An entry that is not the approved one is read against chart.digest as before. */}}
+    | (($rd["chart.digest"] // "") | tostring) as $chd
+    | (($rd["approved.digest"] // "") | tostring) as $apd
+    | (($rd["approved.by"] // "") | tostring) as $apb
+    | (($e.digest // "") | tostring) as $ed
+    | ($apb != "" and $apd != "" and $ed != "" and $apd == $ed) as $atApproval
+    | (if $atApproval then $apd else $chd end) as $cd
     | (($rd["chart.by"] // "") | tostring) as $cby
     | ((.rolloutError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $roCodes
     | ((($roCodes | index(401)) != null) or (($roCodes | index(403)) != null)) as $rolloutHidden
@@ -595,15 +605,18 @@ spec:
                                       evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) ]
        else [
          (($rd["validated.digest"] // "") | tostring) as $vd
-         | (if $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | dateTok)); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": validated.*"; false)
+         | (if $atApproval and ($vd == "" or $vd != $cd) then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
+            elif $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | dateTok)); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": validated.*"; false)
             elif $vd != "" then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "not"; "app.blueprints.detail.evidence-validated-moved"; "It was validated at another digest."; {}; "blueprint-record-" + $bpName + ": validated.digest"; false)
             else evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-validated-none"; "Not validated yet."; {}; "blueprint-record-" + $bpName + ": validated.*"; false) end),
          (if $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
+          elif $atApproval and (($lt | startswith("Passed") | not) or $td != $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
           elif ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           else evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
          ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
-          | if $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
+          | if $atApproval then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-approved"; ("Approved by " + $ab + ", " + (($rd["approved.at"] // "") | tostring | dateTok) + "."); { by: $ab, at: (($rd["approved.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": approved.*"; false)
+            elif $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
             elif $ab != "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-not"; "The approval is not by a second person at this digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
             else evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-second-none"; "Not approved yet."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) end) ]
        end) as $approvedRows
@@ -721,6 +734,10 @@ spec:
         {{/* The first sentence of the catalog entry's description: what the blueprint is, for the header's subtitle. "" when the entry declares none. */}}
         blurb: (($e.description // "") | tostring | split("\n") | (.[0] // "") | (capture("^(?<s>.*?[.!?])(\\s|$)") | .s) // . | rtrimstr(".") | .[0:140]),
         digest: (if $cd != "" then $cd else "" end),
+        {{/* A version submitted and not yet approved (the record holds an approval at another digest than the one it carries): the Versions card says so and links its onboarding page. Only when the
+             record was read, so only for people who may see it. */}}
+        waiting: { show: ($recState == "found" and $apb != "" and $apd != "" and $chd != "" and $chd != $apd and (($rd["chart.version"] // "") | tostring) != ""),
+                   version: (($rd["chart.version"] // "") | tostring), href: ("/blueprints/onboard?name=" + $bpName) },
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
         rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if ((.compsError // null) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
@@ -841,6 +858,8 @@ spec:
         currentVersion: $cur,
         availableVersions: $avail,
         latestVersion: $latest,
+        {{/* The newest catalog version is waiting for approval here (the record's submission, not the approved one): the Update's confirmation says so. False with no record or one that could not be read. */}}
+        latestWaiting: ($recState == "found" and $latest != "" and waitingApproval($rd; $latest)),
         latestLabel: $latestLabel,
         # Newer by version number, not merely different: an installed version above the catalog's
         # (a prerelease, a chart from elsewhere) is not an update to an older one.

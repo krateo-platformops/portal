@@ -1,0 +1,35 @@
+{{/* What changes against the APPROVED version, in the server's order: Removed, then Changed, then Added. Four columns: the change, what it is, what the approved version has and what
+     the new one has, side by side. A meter changes its unit or kind (only the part that differs is shown); the metering is one row. The record holds nothing else of the approved version
+     (no critical actions, kinds or inputs), so nothing else can be compared here (the not-compared line says so). On a narrow table the two value columns stack under the What column (stackBelow). Plain text for the data; the words around it are keyed. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-rows
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-render
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    exportable: false
+    allowedResources: []
+    bordered: false
+    size: small
+    fitContent: true
+    columns:
+    - { valueKey: kind, title: Change, titleKey: app.blueprint-onboarding.newversion.column-change, width: 96, sortable: false }
+    - { valueKey: what, title: What, titleKey: app.blueprint-onboarding.newversion.column-what, wrap: true, minWidth: 64, sortable: false }
+    - { valueKey: was, title: "Approved {version}", titleKey: app.blueprint-onboarding.newversion.column-approved, wrap: true, width: 160, sortable: false, stackBelow: 520 }
+    - { valueKey: now, title: "New {version}", titleKey: app.blueprint-onboarding.newversion.column-new, wrap: true, width: 160, sortable: false, stackBelow: 520 }
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: columns
+    expression: '${ [ { valueKey: "kind", title: "Change", titleKey: "app.blueprint-onboarding.newversion.column-change", width: 96, sortable: false }, { valueKey: "what", title: "What", titleKey: "app.blueprint-onboarding.newversion.column-what", wrap: true, minWidth: 64, sortable: false }, { valueKey: "was", title: ("Approved " + (.update.approved.version // "")), titleKey: "app.blueprint-onboarding.newversion.column-approved", titleParams: { version: (.update.approved.version // "") }, wrap: true, width: 160, sortable: false, stackBelow: 520 }, { valueKey: "now", title: ("New " + (.update.to // "")), titleKey: "app.blueprint-onboarding.newversion.column-new", titleParams: { version: (.update.to // "") }, wrap: true, width: 160, sortable: false, stackBelow: 520 } ] }'
+  - forPath: dataSource
+    expression: '${ {Removed: "red", Changed: "orange", Added: "green"} as $c | {Removed: "app.blueprint-onboarding.newversion.kind-removed", Changed: "app.blueprint-onboarding.newversion.kind-changed", Added: "app.blueprint-onboarding.newversion.kind-added"} as $k | def val($key; $v): if $v == null then { valueKey: $key, kind: "jsonSchemaType", type: "string", stringValue: "None", stringValueKey: "app.blueprint-onboarding.newversion.none" } else { valueKey: $key, kind: "jsonSchemaType", type: "string", stringValue: $v } end; [ (.update.rows // [])[] | [ { valueKey: "kind", kind: "tag", stringValue: .kind, stringValueKey: $k[.kind], color: ($c[.kind] // "blue") }, (if .item == "metering" then { valueKey: "what", kind: "jsonSchemaType", type: "string", stringValue: "Metering", stringValueKey: "app.blueprint-onboarding.newversion.what-metering" } else { valueKey: "what", kind: "jsonSchemaType", type: "string", stringValue: ("Usage meter " + .name), stringValueKey: "app.blueprint-onboarding.newversion.what-meter", stringValueParams: { name: .name } } + (if .note == "newMeter" then { secondaryText: "Billed only once the price list includes it.", secondaryTextKey: "app.blueprint-onboarding.newversion.meter-added-note", secondaryVariant: "note" } else {} end) end), val("was"; .was), val("now"; .now) ] ] }'
+  resourcesRefs:
+    items: []

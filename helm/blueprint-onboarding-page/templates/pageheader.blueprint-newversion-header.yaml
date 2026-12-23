@@ -1,0 +1,26 @@
+{{/* The header of a new version of a registered blueprint: "<name> <approved or current> → <new>" and, beneath, what is approved now and what is being submitted. Reads the GET-only
+     state (the versions come from the record and the typed version, no render result). */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: ""
+    subtitle: "{approved, select, none {Submitting {to}} other {{ "{{" }}approved} is approved · submitting {to}}}"
+    subtitleKey: app.blueprint-onboarding.newversion.subtitle
+  widgetDataTemplate:
+  - forPath: title
+    expression: '${ (.update.approved.version // "") as $a | (.name // "") + " " + (if $a == "" then (.update.from // "") else $a end) + " → " + (.update.to // "") }'
+  - forPath: subtitleParams
+    expression: '${ { approved: ((.update.approved.version // "") | if . == "" then "none" else . end), to: (.update.to // "") } }'
+  resourcesRefs:
+    items: []

@@ -243,6 +243,7 @@
       "app.blueprint-onboarding.rail.step-4",
       "app.blueprint-onboarding.rail.step-5",
       "app.blueprint-onboarding.rail.validate",
+      "app.blueprint-onboarding.reject.rail-rejected",
       "app.blueprint-onboarding.sandbox.title"
     ],
     "Steps/blueprint-onboard-rail-register items": [
@@ -256,7 +257,23 @@
       "app.blueprint-onboarding.rail.step-4",
       "app.blueprint-onboarding.rail.step-5",
       "app.blueprint-onboarding.rail.validate",
+      "app.blueprint-onboarding.reject.rail-rejected",
       "app.blueprint-onboarding.sandbox.title"
+    ],
+    "Table/blueprint-newversion-rows columns": [
+      "app.blueprint-onboarding.newversion.column-approved",
+      "app.blueprint-onboarding.newversion.column-change",
+      "app.blueprint-onboarding.newversion.column-new",
+      "app.blueprint-onboarding.newversion.column-what"
+    ],
+    "Table/blueprint-newversion-rows dataSource": [
+      "app.blueprint-onboarding.newversion.kind-added",
+      "app.blueprint-onboarding.newversion.kind-changed",
+      "app.blueprint-onboarding.newversion.kind-removed",
+      "app.blueprint-onboarding.newversion.meter-added-note",
+      "app.blueprint-onboarding.newversion.none",
+      "app.blueprint-onboarding.newversion.what-meter",
+      "app.blueprint-onboarding.newversion.what-metering"
     ]
   },
   "emittedPrefixes": [],
@@ -300,6 +317,26 @@
     "Alert/blueprint-expose-withdraw-note": {
       "description": "app.blueprint-onboarding.expose.withdraw-description",
       "title": "app.blueprint-onboarding.expose.withdraw-title"
+    },
+    "Alert/blueprint-newversion-failed": {
+      "description": "app.blueprint-onboarding.newversion.failed-body",
+      "title": "app.blueprint-onboarding.newversion.failed-title"
+    },
+    "Alert/blueprint-newversion-notcompared": {
+      "title": "app.blueprint-onboarding.newversion.not-compared"
+    },
+    "Alert/blueprint-newversion-same": {
+      "description": "app.blueprint-onboarding.newversion.same-body",
+      "title": "app.blueprint-onboarding.newversion.same-title"
+    },
+    "Alert/blueprint-newversion-stays": {
+      "title": "app.blueprint-onboarding.newversion.stays"
+    },
+    "Alert/blueprint-reject-lost": {
+      "title": "app.blueprint-onboarding.reject.lost"
+    },
+    "Alert/blueprint-rejected": {
+      "title": "app.blueprint-onboarding.reject.rejected-title"
     },
     "Alert/blueprint-sandbox-failed": {
       "description": [
@@ -435,6 +472,9 @@
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.enabled-all",
       "label": "app.blueprint-onboarding.expose.enable-all"
     },
+    "Button/blueprint-newversion-cancel": {
+      "label": "app.blueprint-onboarding.newversion.cancel"
+    },
     "Button/blueprint-onboard-continue-approve": {
       "label": "app.blueprint-onboarding.sandbox.continue"
     },
@@ -443,6 +483,18 @@
     },
     "Button/blueprint-onboard-continue-validate": {
       "label": "app.blueprint-onboarding.register.continue"
+    },
+    "Button/blueprint-reject-open": {
+      "actions.openDrawer[0].title": "app.blueprint-onboarding.reject.drawer-title",
+      "label": "app.blueprint-onboarding.reject.button"
+    },
+    "Button/blueprint-reject-self": {
+      "disabledReason": "app.blueprint-onboarding.reject.reason-self",
+      "label": "app.blueprint-onboarding.reject.button"
+    },
+    "Button/blueprint-rejected-again": {
+      "actions.rest[0].successMessage": "app.blueprint-onboarding.reject.again-done",
+      "label": "app.blueprint-onboarding.reject.again"
     },
     "Button/blueprint-sandbox-run": {
       "label": [
@@ -476,6 +528,9 @@
     },
     "Card/blueprint-onboard-approved": {
       "title": "app.blueprint-onboarding.approve.approved"
+    },
+    "Card/blueprint-onboard-newversion": {
+      "title": "app.blueprint-onboarding.newversion.title"
     },
     "Card/blueprint-start-gives": {
       "title": "app.blueprint-onboarding.start.gives-title"
@@ -535,11 +590,22 @@
       ],
       "stringSchema.properties.tenants.title": "app.blueprint-onboarding.expose-fields.tenants-short"
     },
+    "Form/blueprint-newversion-form": {
+      "actions.rest[0].successMessage": "app.blueprint-onboarding.newversion.submitted",
+      "buttonConfig.primary.label": "app.blueprint-onboarding.newversion.submit"
+    },
     "Form/blueprint-register-form": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.register.registered",
       "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
       "fieldHelp[0].text": "app.blueprint-onboarding.register.contract-help",
       "stringSchema.properties.contractV2.title": "app.blueprint-onboarding.register-fields.contract-v2-title"
+    },
+    "Form/blueprint-reject-form": {
+      "actions.rest[0].successMessage": "app.blueprint-onboarding.reject.rejected",
+      "buttonConfig.primary.label": "app.blueprint-onboarding.reject.submit",
+      "buttonConfig.secondary.label": "app.blueprint-onboarding.reject.cancel",
+      "schema.properties.reason.description": "app.blueprint-onboarding.reject.reason-help",
+      "schema.properties.reason.title": "app.blueprint-onboarding.reject.reason-title"
     },
     "Form/blueprint-resolve-form": {
       "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
@@ -558,12 +624,18 @@
     "Listy/blueprint-start-list": {
       "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
     },
+    "PageHeader/blueprint-newversion-header": {
+      "subtitle": "app.blueprint-onboarding.newversion.subtitle"
+    },
     "PageHeader/blueprint-onboard-header": {
       "subtitle": [
         "app.blueprint-onboarding.header.subtitle",
         "app.blueprint-onboarding.header.subtitle-named"
       ],
       "title": "app.blueprint-onboarding.header.title"
+    },
+    "PageHeader/blueprint-rejected-header": {
+      "subtitle": "app.blueprint-onboarding.reject.subtitle"
     },
     "Paragraph/blueprint-approve-happens-title": {
       "text": "app.blueprint-onboarding.approve.happens-title"
@@ -577,8 +649,14 @@
     "Paragraph/blueprint-expose-stage-2-current": {
       "text": []
     },
+    "Paragraph/blueprint-newversion-note": {
+      "text": "app.blueprint-onboarding.newversion.note"
+    },
     "Paragraph/blueprint-onboard-registered": {
       "text": "app.blueprint-onboarding.register.pinned-next"
+    },
+    "Paragraph/blueprint-rejected-stays": {
+      "text": "app.blueprint-onboarding.reject.stays"
     },
     "Paragraph/blueprint-sandbox-deleted": {
       "text": "app.blueprint-onboarding.sandbox.namespace-deleted"
@@ -624,6 +702,18 @@
     "Paragraph/blueprint-start-verdict": {
       "text": "app.blueprint-onboarding.start.verdict"
     },
+    "Steps/blueprint-newversion-rail": {
+      "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",
+      "items[0].title": "app.blueprint-onboarding.newversion.rail-submit",
+      "items[1].eyebrow": "app.blueprint-onboarding.rail.step-2",
+      "items[1].title": "app.blueprint-onboarding.rail.validate",
+      "items[2].eyebrow": "app.blueprint-onboarding.rail.step-3",
+      "items[2].title": "app.blueprint-onboarding.sandbox.title",
+      "items[3].eyebrow": "app.blueprint-onboarding.rail.step-4",
+      "items[3].title": "app.blueprint-onboarding.approve.title",
+      "items[4].eyebrow": "app.blueprint-onboarding.rail.step-5",
+      "items[4].title": "app.blueprint-onboarding.rail.expose"
+    },
     "Steps/blueprint-onboard-rail": {
       "items[0].eyebrow": "app.blueprint-onboarding.rail.step-1",
       "items[0].title": "app.blueprint-onboarding.rail.register",
@@ -647,6 +737,12 @@
       "items[3].title": "app.blueprint-onboarding.approve.title",
       "items[4].eyebrow": "app.blueprint-onboarding.rail.step-5",
       "items[4].title": "app.blueprint-onboarding.rail.expose"
+    },
+    "Table/blueprint-newversion-rows": {
+      "columns[0].title": "app.blueprint-onboarding.newversion.column-change",
+      "columns[1].title": "app.blueprint-onboarding.newversion.column-what",
+      "columns[2].title": "app.blueprint-onboarding.newversion.column-approved",
+      "columns[3].title": "app.blueprint-onboarding.newversion.column-new"
     }
   },
   "keyPrefix": "app.blueprint-onboarding.",

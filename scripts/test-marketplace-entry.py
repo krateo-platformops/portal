@@ -109,10 +109,16 @@ def checks(chart):
     expect('approved here, all three at the digest', k['certApprovedKey'], 'app.marketplace.detail.cert-approved-yes')
     nok = detail(chart, ['1.3.0'], [cd()], [], ann={'krateo.io/certification': 'krateo-certified'})
     expect('an annotation does not certify', nok['certKrateoKey'], 'app.marketplace.detail.cert-krateo-no')
-    for label, r, o, want in (('no record', [], ro, 'norecord'), ('another digest', [dict(rec, data=dict(rec['data'], **{'chart.digest': 'sha256:other'}))], ro, 'no'),
-                              ('same person approved', [dict(rec, data=dict(rec['data'], **{'approved.by': 'ann'}))], ro, 'no'), ('sandbox failed', [rec], {'bp.last-test': 'Failed', 'bp.tested-digest': dg}, 'no'),
-                              ('rollout not served', [rec], None, 'no')):
+    for label, r, o, want in (('no record', [], ro, 'norecord'), ('approved at another digest', [dict(rec, data=dict(rec['data'], **{'chart.digest': 'sha256:other', 'approved.digest': 'sha256:other'}))], ro, 'no'),
+                              ('no approver', [dict(rec, data=dict(rec['data'], **{'approved.by': ''}))], ro, 'no')):
         expect('not approved: ' + label, detail(chart, ['1.3.0'], [cd()], [], records=r, rollout=o)['certApprovedKey'], 'app.marketplace.detail.cert-approved-' + want)
+    # APPROVED HERE is approved.digest = the entry's digest (chart.digest only says what was submitted; a new submission leaves approved.* untouched; the record guard
+    # never lets anybody approve without validation, a passed sandbox test and a second person for exactly that digest).
+    nv = {'chart.digest': 'sha256:newer', 'chart.by': 'ann', 'validated.digest': 'sha256:newer', 'approved.by': 'bo', 'approved.digest': dg}
+    for label, data, o, want in (('a new version waits, the old one is still approved', nv, ro, 'yes'), ('...and the validation and the test now belong to the new one', nv, {'bp.last-test': 'Passed', 'bp.tested-digest': 'sha256:newer'}, 'yes'),
+                                 ('the approval belongs to another digest', dict(nv, **{'approved.digest': 'sha256:x'}), ro, 'no'), ('no approver', dict(nv, **{'approved.by': ''}), ro, 'no'),
+                                 ('a record from before the rule: no approved.digest', {k: v for k, v in nv.items() if k != 'approved.digest'}, ro, 'no')):
+        expect('approved here: ' + label, detail(chart, ['1.3.0'], [cd()], [], records=[{'metadata': {'name': 'blueprint-record-bp'}, 'data': data}], rollout=o)['certApprovedKey'], 'app.marketplace.detail.cert-approved-' + want)
     # unreadable: the reads failed and there is no record to say anything
     resp_err = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0')]}), 'compdefs': {'items': [cd()]}, 'records': 'ERROR', 'rollout': 'ERROR'}, {'name': 'bp'})
     expect('not approved: unreadable', resp_err['certApprovedKey'], 'app.marketplace.detail.cert-approved-unreadable')

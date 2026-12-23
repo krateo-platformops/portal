@@ -1,0 +1,26 @@
+{{/* The line at the top of the new-version card when the state is "same" (it says only what the GET-only state knows, so it reads blueprint-onboard-state; the card picks one of three; each has its own static title and key). Plain text throughout. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-same
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "Version {version} is the one already submitted"
+    titleKey: app.blueprint-onboarding.newversion.same-title
+    description: "Same digest as the submission on the record: there is nothing to submit."
+    descriptionKey: app.blueprint-onboarding.newversion.same-body
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { version: (.update.to // "") } }'
+  resourcesRefs:
+    items: []

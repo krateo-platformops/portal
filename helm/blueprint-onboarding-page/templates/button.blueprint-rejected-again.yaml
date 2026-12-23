@@ -1,0 +1,50 @@
+{{/* SUBMIT AGAIN after a rejection, with the same digest, inside the warning strip at its end: ONE merge PATCH that removes all five rejected.* keys (`null`, a merge-patch delete), sets a new chart.at
+     (stamped when the person presses the button) and chart.by = the person submitting, together (the record guard refuses chart.at or chart.by alone, and a removal of only some of the rejected.* keys).
+     The version and digest are not sent: they do not change. A Button, so the Alert can draw it inside itself. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-rejected-again
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Submit again
+    labelKey: app.blueprint-onboarding.reject.again
+    type: default
+    clickActionId: again
+    actions:
+      rest:
+      - id: again
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        successMessage: Submitted
+        successMessageKey: app.blueprint-onboarding.reject.again-done
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        payload: {}
+        payloadToOverride:
+        - { name: 'data["chart.at"]', value: '${ now | todate }' }
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: { "rejected.by": null, "rejected.at": null, "rejected.version": null, "rejected.digest": null, "rejected.reason": null, "chart.by": (.username // "") } } }'
+  - forPath: disabled
+    expression: '${ (.username // "") == "" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.rejection != null and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

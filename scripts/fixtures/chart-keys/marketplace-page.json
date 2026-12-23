@@ -254,6 +254,13 @@
         "app.marketplace.install.controller-registered"
       ],
       "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
+      "actions.rest[2].confirmation.message": "app.marketplace.install.waiting-message",
+      "actions.rest[2].confirmation.okLabel": "app.marketplace.install.waiting-ok",
+      "actions.rest[2].confirmation.title": "app.marketplace.install.waiting-title",
+      "actions.rest[2].successMessage": [
+        "app.marketplace.install.blueprint-installed",
+        "app.marketplace.install.controller-registered"
+      ],
       "buttonConfig.primary.label": [
         "app.marketplace.install.install-blueprint",
         "app.marketplace.install.register-controller"

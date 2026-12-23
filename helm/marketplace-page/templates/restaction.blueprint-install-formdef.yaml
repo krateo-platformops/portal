@@ -124,6 +124,16 @@ spec:
     {{- include "portal.builderRegistrationStep" $ | nindent 4 }}
     {{/* The publish's status projection (S12), applied by Install beside the CompositionDefinition. */}}
     {{- include "portal.builderProjectionStep" $ | nindent 4 }}
+    {{/* THE ONBOARDING RECORDS, read as the caller (a caller who may not read them gets nothing, and the install then says nothing about approval): used for one sentence in the confirmation, when
+         the version this form installs is waiting for approval here (portal.waitingApprovalDefs). */}}
+    - name: records
+      path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
     {{/* Namespaces the user may create CompositionDefinitions in → the Namespace select's enum */}}
     {{/* (UAF SubjectAccessReview, mirrors blueprint-formdef). */}}
     - name: namespaces
@@ -167,6 +177,7 @@ spec:
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "portal.waitingApprovalDefs" . | nindent 4 }}
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
@@ -418,5 +429,7 @@ spec:
         # A builder chart's status projection (S12): the <chart>-status RESTAction and the apiRef and
         # rows its CompositionDefinition carries. Null for every other install — the form then keeps
         # its one plain write.
-        projection: (if $bUrl != "" then builderProjection($bp) else null end)
+        projection: (if $bUrl != "" then builderProjection($bp) else null end),
+        # The version this form installs is waiting for approval here: the confirmation says so (false with no record, or one the caller cannot read).
+        waiting: (([ (.records // [])[]? | objects | select(.name == ("blueprint-record-" + $bp)) ] | first // null) as $wr | if $wr == null then null else (if waitingApproval($wr.data // {}; (if $bUrl != "" then $bVer else $ver end)) then { version: (if $bUrl != "" then $bVer else $ver end) } else null end) end)
       }

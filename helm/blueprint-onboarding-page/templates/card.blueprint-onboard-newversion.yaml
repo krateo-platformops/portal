@@ -1,0 +1,42 @@
+{{/* A NEW VERSION of a registered blueprint (/blueprints/onboard?name=<registered>&version=<other>): the chart is looked at (the render service's /inspect, the record's own
+     chart.url), compared with the APPROVED version, and submitted by one write. The card is placed by the page only when the typed version differs from the record's; its pieces
+     are chosen by `update.state`: resolved (what changes, the Table, then the form), same (the version is already the submitted one), failed (nothing was submitted, and why).
+     It reads blueprint-onboard-render because everything in it is the look's answer. Nothing here changes what Approve does. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-newversion
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-render
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: outlined
+    title: New version
+    titleKey: app.blueprint-onboarding.newversion.title
+    titleVariant: eyebrow
+    allowedResources:
+    - alerts
+    - tables
+    - paragraphs
+    - forms
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.update.state // "none") as $s | if $s == "resolved" then (if (.update.count // 0) > 0 then [ { resourceRefId: "blueprint-newversion-rows" } ] else [] end) + (if ((.update.notCompared // []) | length) > 0 then [ { resourceRefId: "blueprint-newversion-notcompared" } ] else [] end) + [ { resourceRefId: "blueprint-newversion-note" }, { resourceRefId: "blueprint-newversion-form" } ] elif $s == "none" then [] else [ { resourceRefId: (if $s == "same" then "blueprint-newversion-same" else "blueprint-newversion-failed" end) } ] end }'
+  resourcesRefs:
+    items:
+{{- range $id := list "blueprint-newversion-note:paragraphs" "blueprint-newversion-same:alerts" "blueprint-newversion-failed:alerts" "blueprint-newversion-notcompared:alerts" "blueprint-newversion-rows:tables" "blueprint-newversion-form:forms" }}
+{{- $p := splitList ":" $id }}
+    - id: {{ index $p 0 }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ index $p 0 }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ index $p 1 }}
+      verb: GET
+{{- end }}

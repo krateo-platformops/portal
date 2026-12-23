@@ -1,0 +1,29 @@
+{{/* Cancel: back to the blueprint's page for the registered version, nothing written. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-cancel
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Cancel
+    labelKey: app.blueprint-onboarding.newversion.cancel
+    intent: dismiss
+    clickActionId: go
+    actions:
+      navigate:
+        - id: go
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+  - forPath: actions.navigate[0].path
+    expression: '${ "/blueprints/onboard?name=" + .name }'
+  resourcesRefs:
+    items: []

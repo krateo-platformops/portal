@@ -1,16 +1,21 @@
 {
   "krateo-blueprint-onboarding/blueprint-onboard-render": {
     "readers": [
+      "Alert/krateo-blueprint-onboarding/blueprint-newversion-failed",
+      "Alert/krateo-blueprint-onboarding/blueprint-newversion-notcompared",
       "Alert/krateo-blueprint-onboarding/blueprint-onboard-failed",
       "Alert/krateo-blueprint-onboarding/blueprint-validate-result",
       "Alert/krateo-blueprint-onboarding/blueprint-validate-sandbox",
+      "Card/krateo-blueprint-onboarding/blueprint-onboard-newversion",
       "Card/krateo-blueprint-onboarding/blueprint-onboard-register",
       "Card/krateo-blueprint-onboarding/blueprint-onboard-validate",
       "Descriptions/krateo-blueprint-onboarding/blueprint-onboard-pin",
       "Descriptions/krateo-blueprint-onboarding/blueprint-validate-checks",
+      "Form/krateo-blueprint-onboarding/blueprint-newversion-form",
       "Form/krateo-blueprint-onboarding/blueprint-register-form",
       "Form/krateo-blueprint-onboarding/blueprint-validate-form",
-      "Steps/krateo-blueprint-onboarding/blueprint-onboard-rail-register"
+      "Steps/krateo-blueprint-onboarding/blueprint-onboard-rail-register",
+      "Table/krateo-blueprint-onboarding/blueprint-newversion-rows"
     ],
     "reason": "Its content IS the result of POSTs: the `resolve`, `validateInspect` and `validate` stages post the chart reference to the render service, and the Validate step and the Register step before a record exists show what they answer. Everything else on the page reads `blueprint-onboard-state`, which declares only GETs."
   },

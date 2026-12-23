@@ -23,7 +23,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, run, step, url, version]
+  keyExtras: [lostRace, name, run, step, url, version]
   identityContext: [username, groups]
   apiRef:
     name: blueprint-onboard-state
@@ -41,6 +41,9 @@ spec:
       {{/* Check again sits in the bar beside Approve (the Form draws the referenced Buttons left of the primary and never submits for them). */}}
       extraRefIds:
       - blueprint-approve-again
+      {{/* Reject sits between Check again and Approve (Approve stays the only filled button); at most one of the two is a ref at a time (approval.reject); none while the platform does not say it enforces rejecting. */}}
+      - blueprint-reject-open
+      - blueprint-reject-self
     stringSchema: '{"type":"object","properties":{}}'
     actions:
       rest:
@@ -51,6 +54,9 @@ spec:
         - 'Content-Type: application/merge-patch+json'
         successMessage: Approved
         successMessageKey: app.blueprint-onboarding.approve.approved
+        {{/* A refusal or a 409 means the other person was faster: the page extra tells the widgets to say who (state `lost`). */}}
+        onErrorSetExtras:
+          lostRace: approve
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
         payload: {}
         payloadToOverride:
@@ -90,3 +96,13 @@ spec:
       namespace: {{ .Values.recordsNamespace }}
       name: ${ "blueprint-record-" + .name }
       verb: PATCH
+{{- range $m := list "open" "self" }}
+  - iterator: '${ [ select(.approval.reject == "{{ $m }}") ] }'
+    template:
+      id: blueprint-reject-{{ $m }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      resource: buttons
+      name: blueprint-reject-{{ $m }}
+      namespace: {{ $.Values.namespace }}
+      verb: GET
+{{- end }}

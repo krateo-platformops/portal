@@ -1,0 +1,77 @@
+{{/* REJECT a waiting version, in the side panel the Reject button opens: ONE merge PATCH of the record `blueprint-record-<name>` writing rejected.by, rejected.at, rejected.version, rejected.digest and
+     rejected.reason TOGETHER (always all five; the record guard refuses a partial set). by, version and digest come from the state read (the caller, the record's chart.version and digest); at is stamped
+     when the person presses the button (a jq `now`, never read back as an age); the reason is the person's text, trimmed, 10 to 500 characters (the guard refuses others). The record guard asks for the code
+     after the click (krateo:step-up-required, capability blueprint.record.decide), which the frontend's rest action takes by itself; it comes with blueprint-rollout 0.2.171, and the button is offered only when
+     the platform says it enforces rejecting (approval.reject). A refusal is shown from its prefix on, as Approve shows it. Modelled on the access-request reject Form. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-reject-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: reject
+    schema:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          title: Reason
+          titleKey: app.blueprint-onboarding.reject.reason-title
+          description: The submitter and the other approvers read this. Don’t put passwords or other secrets in it. The approved version stays approved and in use. You will be asked for your code.
+          descriptionKey: app.blueprint-onboarding.reject.reason-help
+          minLength: 10
+          maxLength: 500
+    textareas:
+    - name: reason
+      rows: 4
+    buttonConfig:
+      primary:
+        label: Reject this version
+        labelKey: app.blueprint-onboarding.reject.submit
+      secondary:
+        label: Cancel
+        labelKey: app.blueprint-onboarding.reject.cancel
+    actions:
+      rest:
+      - id: reject
+        type: rest
+        resourceRefId: patch-record
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        successMessage: Rejected
+        successMessageKey: app.blueprint-onboarding.reject.rejected
+        {{/* A refusal or a 409 means the other person was faster: the page extra tells the widgets to say who (state `lost`). */}}
+        onErrorSetExtras:
+          lostRace: reject
+        errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        payload: {}
+        payloadToOverride:
+        - { name: 'data["rejected.reason"]', value: '${ (.json.reason // "") | gsub("^\\s+|\\s+$"; "") }' }
+        - { name: 'data["rejected.at"]', value: '${ now | todate }' }
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { data: (.approval.rejectBase // {}) } }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.approval.reject == "open" and (.username // "") != "") ] }'
+    template:
+      id: patch-record
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ .Values.recordsNamespace }}
+      name: ${ "blueprint-record-" + .name }
+      verb: PATCH

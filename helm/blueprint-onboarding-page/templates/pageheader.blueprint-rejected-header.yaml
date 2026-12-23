@@ -1,0 +1,25 @@
+{{/* The header while a version is rejected: "<name> <approved> → <rejected version>", and beneath what is approved and which version was rejected. Reads the GET-only state. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-rejected-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: ""
+    subtitle: "{approved, select, none {Version {version} was rejected} other {{ "{{" }}approved} is approved · {version} was rejected}}"
+    subtitleKey: app.blueprint-onboarding.reject.subtitle
+  widgetDataTemplate:
+  - forPath: title
+    expression: '${ (.rejection.approvedVersion // "") as $a | (.name // "") + " " + (if $a == "" then (.rejection.version // "") else $a + " → " + (.rejection.version // "") end) }'
+  - forPath: subtitleParams
+    expression: '${ { approved: ((.rejection.approvedVersion // "") | if . == "" then "none" else . end), version: (.rejection.version // "") } }'
+  resourcesRefs:
+    items: []

@@ -25,6 +25,12 @@ recordsNamespace: krateo-blueprint-records
 settingsNamespace: krateo-system
 
 # @schema
+# description: The name of the read-only ConfigMap in `settingsNamespace` that the blueprint-rollout chart publishes (keys `approverGroups`, and `decide.reject` once the release enforces rejecting).
+# type: string
+# @schema
+settingsName: blueprint-rollout-settings
+
+# @schema
 # description: Groups that may approve blueprints. Must equal blueprint-rollout's approverGroups. Granted the same read of the onboarding page in `namespace` as readerGroups. Default equals blueprint-rollout's default ([admins]).
 # type: array
 # @schema

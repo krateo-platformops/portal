@@ -193,7 +193,7 @@ def check_a_refusal_is_one_plain_sentence(chart):
                 f.append(f'{action["id"]} {response.get("code")}: {got!r} lacks {want!r}')
             if 'SENTINEL' in got:
                 f.append(f'{action["id"]} {response.get("code")}: the server text reached the sentence: {got!r}')
-    expect(f, 'both writers carry it', sorted(a['id'] for a in form if a.get('errorMessage')), ['submit', 'submit-projected'])
+    expect(f, 'every writer carries it (the plain one, the projected one and the one that confirms a waiting version)', sorted(a['id'] for a in form if a.get('errorMessage')), ['submit', 'submit-projected', 'submit-waiting'])
     return f
 
 
