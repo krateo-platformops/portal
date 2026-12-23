@@ -409,7 +409,7 @@ def check_confirmations_say_what_the_person_decides():
     fin = [a for a in table['actions']['rest'] if a['id'] == 'finish-sharing'][0].get('confirmation') or {}
     expect(f, 'finish confirmation keys', [fin.get('titleKey'), fin.get('messageKey'), fin.get('okLabelKey')],
            ['app.settings.access-shared.finish-title', 'app.settings.access-shared.finish-message', 'app.settings.access-shared.finish'])
-    expect(f, 'finish names the row it acts on', [sorted(fin.get('titleParams', {})), sorted(fin.get('messageParams', {}))], [['composition', 'subject'], ['subject']])
+    expect(f, 'finish names the row it acts on', [sorted(fin.get('titleParams', {})), sorted(fin.get('messageParams', {}))], [['composition', 'subject'], ['composition', 'level', 'subject']])
     expect(f, 'the shared list says so when nothing is shared', (table.get('emptyText'), table.get('emptyTextKey')), ('Nothing is shared yet.', 'app.settings.access-shared.empty'))
     # CONTROL: a confirmation without its keys is reported
     if dict(c, titleKey=None).get('titleKey') == 'app.settings.access-share.confirm-title':
@@ -461,6 +461,37 @@ def check_the_name_hint_says_it_is_not_checked():
     return f
 
 
+def check_a_row_without_a_binding_offers_remove_first_and_finish_with_care():
+    """Menu order Remove, then Finish; Finish always confirms with subject, composition and level and says to choose Remove; no action writes a RoleBinding without a confirmation."""
+    f = []
+    wd = CHART.get('Table', 'access-shared')['spec']['widgetData']
+    order = [a['actionId'] for a in wd['rowActions'] if a['visibleWhenKey'] == 'isUnfinished' or a['actionId'] == 'finish-sharing']
+    expect(f, 'for a row without a binding Remove stands before Finish', order, ['remove-share', 'finish-sharing'])
+    acts = {a['id']: a for a in wd['actions']['rest']}
+    fin = acts['finish-sharing'].get('confirmation') or {}
+    expect(f, 'finish has a confirmation with subject, composition and level', (sorted(fin.get('messageParams', {})), sorted(fin.get('titleParams', {}))), (['composition', 'level', 'subject'], ['composition', 'subject']))
+    expect(f, 'the finish message says to choose Remove', 'choose Remove' in fin.get('message', ''), True)
+    expect(f, 'the finish literal is plain words filled from the row (no ICU in a literal)', ('select' in fin.get('message', ''), '${levelText}' in fin.get('message', '')), (False, True))
+    for lvl, text in (('open', 'can open'), ('change', 'can open and change'), ('delete', 'can open, change and delete')):
+        doc = tbi.resolved_widget(CHART, 'Table', 'access-shared', {'shared': [{'name': 'r', 'namespace': 'team-a', 'composition': 'alpha', 'kind': 'Widget', 'rights': lvl, 'state': 'unfinished', 'subjectLabel': 'grace', 'subjectName': 'grace', 'subjectNames': 'grace', 'created': '2026-12-22T09:30:00Z', 'scope': 'composition'}]}, {}, 'access-shared (' + lvl + ')')
+        cells = {c['valueKey']: c.get('stringValue') for c in doc['spec']['widgetData']['dataSource'][0]}
+        expect(f, 'the row holds the raw level and its English phrase (' + lvl + ')', (cells.get('level'), cells.get('levelText')), (lvl, text))
+    # every rest action that writes a RoleBinding (create, or delete of the binding) confirms
+    refs = {r['id']: r for r in wd.get('resourcesRefs', {}).get('items', [])} if isinstance(wd.get('resourcesRefs'), dict) else {}
+    bindings = []
+    for a in wd['actions']['rest']:
+        ids = [a.get('resourceRefId')] + [o.get('resourceRefId') for o in a.get('ops', [])]
+        if any(i in ('delete-shared-binding', 'create-shared-binding') for i in ids):
+            bindings.append((a['id'], bool(a.get('confirmation'))))
+    expect(f, 'the actions that write a RoleBinding all confirm', sorted(bindings), [('finish-sharing', True), ('stop-sharing', True)])
+    share = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]
+    expect(f, 'the share form confirms too, with the sentence that it stays shared', 'stays shared until someone stops it' in (share.get('confirmation') or {}).get('message', ''), True)
+    # CONTROL: an action without a confirmation would be listed as False
+    if [('x', bool({}.get('confirmation')))] != [('x', False)]:
+        f.append('control: a missing confirmation was read as present')
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -476,7 +507,8 @@ CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
-          check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked]
+          check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked,
+          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care]
 
 
 def main():

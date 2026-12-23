@@ -64,14 +64,6 @@ spec:
         disabledWhenKey: cannotRemove
         disabledReason: "You need permission to delete roles and role bindings in this namespace. Ask an admin for access."
         disabledReasonKey: app.settings.access-shared.cannot-remove
-      - actionId: finish-sharing
-        label: Finish sharing
-        labelKey: app.settings.access-shared.finish
-        icon: fa-check
-        visibleWhenKey: isFinishable
-        disabledWhenKey: cannotFinish
-        disabledReason: "A role binding with this name already points elsewhere and cannot be repointed, so remove this share instead. Or you may not create role bindings here."
-        disabledReasonKey: app.settings.access-shared.cannot-finish
       - actionId: remove-share
         label: Remove
         labelKey: app.settings.access-shared.remove
@@ -80,6 +72,14 @@ spec:
         disabledWhenKey: cannotRemove
         disabledReason: "You need permission to delete roles and role bindings in this namespace. Ask an admin for access."
         disabledReasonKey: app.settings.access-shared.cannot-remove
+      - actionId: finish-sharing
+        label: Finish sharing
+        labelKey: app.settings.access-shared.finish
+        icon: fa-check
+        visibleWhenKey: isFinishable
+        disabledWhenKey: cannotFinish
+        disabledReason: "A role binding with this name already points elsewhere and cannot be repointed, so remove this share instead. Or you may not create role bindings here."
+        disabledReasonKey: app.settings.access-shared.cannot-finish
     dataSource: []
     actions:
       rest:
@@ -149,9 +149,12 @@ spec:
             titleParams:
               composition: ${composition}
               subject: ${subject}
-            message: "This writes the missing role binding, so {subject} gets the access the list shows for this share. If someone ended this access on purpose, remove the share instead."
+            {{/* The literal is for a catalog without the key: plain words, filled from the row (`levelText` is the English phrase of the raw `level`). The key's message picks the phrase of the level itself (ICU select). */}}
+            message: "This share has no effect right now. The portal can’t tell whether writing it was interrupted or someone took the access away later. If it was taken away on purpose, cancel and choose Remove. If you finish it, ${subject} ${levelText} ${composition}."
             messageKey: app.settings.access-shared.finish-message
             messageParams:
+              composition: ${composition}
+              level: ${level}
               subject: ${subject}
             okLabel: Finish sharing
             okLabelKey: app.settings.access-shared.finish
@@ -195,6 +198,8 @@ spec:
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
           (if .rights == "delete" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open, change and delete",stringValueKey:"app.settings.access-share.rights-delete"} elif .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
           (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not in effect",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
+          {valueKey:"level",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" or .rights == "change" then .rights else "open" end)},
+          {valueKey:"levelText",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" then "can open, change and delete" elif .rights == "change" then "can open and change" else "can open" end)},
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"},
           {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
           {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},

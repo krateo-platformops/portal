@@ -73,7 +73,7 @@ spec:
           confirmation:
             title: Share access?
             titleKey: app.settings.access-share.confirm-title
-            message: "This gives the person or group you named the level you chose on what you picked, and nothing else in the namespace. It creates a role and a role binding for each composition, or one pair for a whole blueprint."
+            message: "This gives the person or group you named the level you chose on what you picked, and nothing else in the namespace. It creates a role and a role binding for each composition, or one pair for a whole blueprint. It stays shared until someone stops it, even if you no longer have access yourself."
             messageKey: app.settings.access-share.confirm-message
             alert:
               type: info
