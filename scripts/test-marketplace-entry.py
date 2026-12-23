@@ -182,17 +182,27 @@ def checks(chart):
     expect('a name that is not a namespace is SHOWN as not understood, never dropped', kinds({'krateo.io/requires-namespace': 'Bad_Name, ../x, ok'}, reqNamespaces=[ns('ok')])[1], [('Namespace ok', 'met'), ('Namespace Bad_Name', 'notunderstood'), ('Namespace ../x', 'notunderstood')])
     grp = {'kind': 'APIGroup', 'name': 'prov.example.io', 'preferredVersion': {'groupVersion': 'prov.example.io/v1', 'version': 'v1'}}
     res = {'kind': 'APIResourceList', 'groupVersion': 'prov.example.io/v1', 'resources': [{'name': 'widgets', 'kind': 'Widget'}, {'name': 'widgets/status', 'kind': 'Widget'}]}
-    def lst(*conds, cont=''):
-        items = [{'kind': 'Widget', 'metadata': {'name': f'w{i}'}, 'status': {'conditions': [{'type': 'Ready', 'status': c}]}} for i, c in enumerate(conds)]
-        return {'apiVersion': 'prov.example.io/v1', 'kind': 'WidgetList', 'metadata': ({'continue': cont} if cont else {}), 'items': items}
+    def lst(*conds, kind='WidgetsList', item='Widget'):
+        # snowplow names a list from the PLURAL ("WidgetsList", listenvelope.KindFor), not from the kind the API server uses ("WidgetList"),
+        # and it drops metadata.continue from every list
+        items = [{'kind': item, 'metadata': {'name': f'w{i}'}, 'status': {'conditions': [{'type': 'Ready', 'status': c}]}} for i, c in enumerate(conds)]
+        return {'apiVersion': 'prov.example.io/v1', 'kind': kind, 'metadata': {}, 'items': items}
     P = {'krateo.io/requires-provider': 'widgets.prov.example.io'}
     def prov(**reads): return kinds(P, **reads)[1]
     expect('provider: a Ready object is met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False', 'True')]), [('Provider widgets.prov.example.io', 'met')])
     expect('provider: objects but none Ready is not met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False')]), [('Provider widgets.prov.example.io', 'notmet')])
     expect('provider: an empty list is not met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst()]), [('Provider widgets.prov.example.io', 'notmet')])
     expect('provider: a list refused to the caller CANNOT BE CHECKED, never missing', prov(providerGroups=[grp], providerKinds=[res], providers='ERROR'), [('Provider widgets.prov.example.io', 'unchecked')])
-    expect('provider: no Ready in a first page with more to come cannot be checked', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False', cont='t')]), [('Provider widgets.prov.example.io', 'unchecked')])
-    expect('provider: a Ready one in a first page with more to come is met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('True', cont='t')]), [('Provider widgets.prov.example.io', 'met')])
+    expect('provider: the API server own list name is recognised too', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('True', kind='WidgetList')]), [('Provider widgets.prov.example.io', 'met')])
+    expect('provider: the list name is read without regard to case', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('True', kind='widgetslist')]), [('Provider widgets.prov.example.io', 'met')])
+    # two required kinds in ONE group and version: each answer goes to its own row, in either order, and a list is never taken for the other
+    res2 = dict(res, resources=res['resources'] + [{'name': 'gadgets', 'kind': 'Gadget'}])
+    P2 = {'krateo.io/requires-provider': 'widgets.prov.example.io, gadgets.prov.example.io'}
+    w, g = lst('True'), lst('False', kind='GadgetsList', item='Gadget')
+    for order in ([w, g], [g, w]):
+        expect('provider: two kinds of one group, each answered by its own list', kinds(P2, providerGroups=[grp], providerKinds=[res2], providers=order)[1],
+               [('Provider widgets.prov.example.io', 'met'), ('Provider gadgets.prov.example.io', 'notmet')])
+    expect('provider: a list that names neither the plural nor the kind is not taken for it', prov(providerGroups=[grp], providerKinds=[res], providers=[dict(lst('True'), kind='List')]), [('Provider widgets.prov.example.io', 'unchecked')])
     expect('provider: a group nobody serves is not found', prov(providerGroups='ERROR:404 not found'), [('Provider widgets.prov.example.io', 'notfound')])
     expect('provider: a kind the version does not serve is not found', prov(providerGroups=[grp], providerKinds=[dict(res, resources=[{'name': 'gadgets', 'kind': 'Gadget'}])], providers='ERROR'), [('Provider widgets.prov.example.io', 'notfound')])
     expect('provider: a list of another kind is not this one', prov(providerGroups=[grp], providerKinds=[res], providers=[dict(lst('True'), kind='GadgetList')]), [('Provider widgets.prov.example.io', 'unchecked')])
@@ -206,7 +216,7 @@ def checks(chart):
     steps = {x['name']: x for x in ra['spec']['api']} if False else {x['name']: x for x in chart.get('RESTAction', 'marketplace-detail')['spec']['api']}
     expect('provider reads chain', [(n, steps[n]['dependsOn']['name']) for n in ('reqNamespaces', 'reqNamespaceAccess', 'providerGroups', 'providerKinds', 'providers')], [('reqNamespaces', 'reqNamespaceAccess'), ('reqNamespaceAccess', 'compdefs'), ('providerGroups', 'compdefs'), ('providerKinds', 'providerGroups'), ('providers', 'providerKinds')])
     expect('provider reads paths', [steps[n]['path'] for n in ('reqNamespaces', 'providerGroups', 'providerKinds', 'providers')],
-           ['${ .path }', '${ "/apis/" + .group }', '${ "/apis/" + .group + "/" + .version }', '${ "/apis/" + .group + "/" + .version + "/" + .plural + "?limit=500" }'])
+           ['${ .path }', '${ "/apis/" + .group }', '${ "/apis/" + .group + "/" + .version }', '${ "/apis/" + .group + "/" + .version + "/" + .plural }'])
     acc = steps['reqNamespaceAccess']
     expect('the namespace question is an access stage (RBAC, no call), per name, with nothing dialled', (acc['access'], [k for k in ('path', 'verb', 'payload', 'endpointRef', 'userAccessFilter') if k in acc]),
            ({'verb': 'get', 'group': '', 'resource': 'namespaces', 'name': '${ .ns }'}, []))

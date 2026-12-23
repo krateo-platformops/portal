@@ -15,10 +15,9 @@
     provider    three chained reads, each iterating over the one before:
                   providerGroups   GET /apis/<group>                 who serves the group, and its preferred version
                   providerKinds    GET /apis/<group>/<version>       the kinds that version serves (plural -> Kind)
-                  providers        GET /apis/<group>/<version>/<plural>?limit=500   the objects, as the caller
+                  providers        GET /apis/<group>/<version>/<plural>   the whole list, as the caller (no limit: snowplow drops a list's continue token, so a cut list could not be told from a whole one)
                 states: met (at least one object is Ready), notmet (objects exist, none is Ready), notfound (no
-                server serves the kind), unchecked (the kind is served but the caller's own list was refused or
-                failed, or a first page of objects held no Ready one and there are more: it CANNOT BE CHECKED WITH
+                server serves the kind), unchecked (the kind is served but the caller's own list was refused or failed: it CANNOT BE CHECKED WITH
                 THIS ACCESS, which is never reported as missing). The group and kinds reads can FAIL too (a 5xx, a timeout, a refusal): a read that
                 failed for any reason but "not found" never says notfound, it says unchecked. Their errors carry no name, so one failed read makes
                 every kind it could not tell about unchecked, never missing (the same for a CRD: crdRows).
@@ -85,12 +84,11 @@ def kindRows($nsNames; $nsFound; $nsAccess; $provs; $groups; $kinds; $lists; $pr
   + [ $provs[] | . as $p
       | ([ $kinds[] | select((.groupVersion // "") | startswith($p.group + "/")) | select(any((.resources // [])[]; .name == $p.plural)) ] | first) as $k
       | (if $k == null then null else ([ $k.resources[] | select(.name == $p.plural) ] | first | .kind) end) as $kind
-      | (if $kind == null then null else ([ $lists[] | select((.apiVersion // "") == $k.groupVersion and (.kind // "") == ($kind + "List")) ] | first) end) as $list
+      | (if $kind == null then null else ([ $lists[] | select((.apiVersion // "") == $k.groupVersion and (((.kind // "") | ascii_downcase) as $lk | ($lk == (($p.plural + "list") | ascii_downcase) or $lk == (($kind + "list") | ascii_downcase)))) ] | first) end) as $list
       | (if $list == null then 0 else ([ ($list.items // [])[] | select(any(.status.conditions[]?; .type == "Ready" and .status == "True")) ] | length) end) as $ready
       | (if $kind == null then (if ($provErr | readFailedBeyondNotFound) then "unchecked" else "notfound" end)
          elif $list == null then "unchecked"
          elif $ready > 0 then "met"
-         elif (($list.metadata // {}).continue // "") != "" then "unchecked"
          else "notmet" end) as $state
       | { name: ("Provider " + $p.plural + "." + $p.group), state: $state, why: $provWhy, found: (if $state == "met" then ($ready | tostring) + " ready" else "" end),
           labelKey: ({ met: "app.marketplace.detail.row-ready", notmet: "app.marketplace.detail.row-notready", notfound: "app.marketplace.detail.row-crd-missing", unchecked: "app.marketplace.detail.row-unchecked" }[$state]),
@@ -161,7 +159,7 @@ def kindRows($nsNames; $nsFound; $nsAccess; $provs; $groups; $kinds; $lists; $pr
       {{- include "marketplace.catalogDefs" .ctx | nindent 6 }}
       {{- include "portal.marketplaceRequiredKinds" .ctx | nindent 6 }}
       requiredProviderLists
-  path: ${ "/apis/" + .group + "/" + .version + "/" + .plural + "?limit=500" }
+  path: ${ "/apis/" + .group + "/" + .version + "/" + .plural }
   verb: GET
   headers:
     - 'Accept: application/json'

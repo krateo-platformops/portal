@@ -216,8 +216,9 @@ def main():
     # --- the phase the runner records on its pod (blueprint-sandbox, "The phase"): shown only when recorded, and only as recorded
     PHASE_AT = '2026-12-09T14:43:10Z'
 
-    def pods(*items):
-        return {'kind': 'PodList', 'items': list(items)}
+    def pods(*items, kind='PodsList'):
+        # snowplow names a list from the PLURAL ("PodsList", listenvelope.KindFor); the API server says "PodList". Both are this list.
+        return {'kind': kind, 'items': list(items)}
 
     def pod(run=RUN, phase=None, at=PHASE_AT):
         ann = {}
@@ -234,6 +235,8 @@ def main():
     st = lambda x: (sb(x)['stage'], [(i['label'], i['value'], i.get('valueKey'), i.get('format')) for i in sb(x)['facts']['items'] if i['label'] in ('Status', 'In this phase')])  # noqa: E731
     check('PHASE: installing, recorded: the status and since when it began', st(with_pods(pods(pod(phase='installing')), req=request(), jb=job())),
           ({'name': 'installing', 'at': PHASE_AT, 'since': PHASE_AT}, [('Status', 'Installing', 'app.blueprint-onboarding.sandbox.status-installing', None), ('In this phase', PHASE_AT, None, 'age')]))
+    check('PHASE: the API server\'s own list name is read too', st(with_pods(pods(pod(phase='installing'), kind='PodList'), req=request(), jb=job()))[0]['name'], 'installing')
+    check('PHASE: a list that is neither is not read', st(with_pods(pods(pod(phase='installing'), kind='List'), req=request(), jb=job()))[0]['name'], 'running')
     check('PHASE: testing, recorded', st(with_pods(pods(pod(phase='testing')), req=request(), jb=job()))[0]['name'], 'testing')
     check('PHASE: nothing recorded (an older runner): Running with the elapsed time, no phase and no "In this phase" row', st(with_pods(pods(pod()), req=request(), jb=job())),
           ({'name': 'running', 'since': STARTED}, [('Status', 'Running', 'app.blueprint-onboarding.sandbox.status-running', None)]))

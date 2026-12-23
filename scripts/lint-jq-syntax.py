@@ -21,6 +21,8 @@ function, which is the whole class that blanks a page; a construct only one of t
 Variables snowplow binds itself are declared to jq (`$ENV`, `$__loc__`, `$__prog_args` are jq's own); any other `$name` that is not bound in
 the program is a finding.
 
+A list kind compared with ONE literal "<Kind>List" is a finding (snowplow names a list from the plural, the API server from the kind: see list_name_problem).
+
 Runs its own controls first: a planted pipe after a definition, an undefined function, an unbalanced parenthesis, and shapes that must pass
 (a definition then its body, an include with the module path, a comment).
 
@@ -106,10 +108,36 @@ def controls(modules):
     expect('a trailing pipe', '.a |', False)
     expect('a comment first', '# a note\n.a', True)
     expect('a string with a ${ in it', '"x ${y}"', True)
+    for label, program, want in (('one list literal', '.items | map(select(.kind == "WidgetList"))', True),
+                                 ('the kind + "List"', '.kind == ($k + "List")', True),
+                                 ('both spellings of a list', '[ "PodsList", "PodList" ] | index(.kind)', False),
+                                 ('both spellings, lower case', '(.kind | ascii_downcase) == ($p + "list")', False),
+                                 ('a discovery list', '.kind == "APIResourceList"', False)):
+        if bool(list_name_problem(program)) != want:
+            problems.append(f'control list name, {label}: {"must" if want else "must NOT"} be a finding')
     if modules:
         expect('an include with the module path', 'include "quantity";\n.a', True)
         expect('an include of a module that is not there', 'include "no-such-module";\n.a', False)
     return problems
+
+
+# A LIST is named by the service that answers it: snowplow makes "PodsList" from the PLURAL (listenvelope.KindFor), the API server says "PodList". A
+# program that compares a list's kind with ONE literal "<Kind>List" (or builds it with `+ "List"`) matches only one of the two and is blind under the other:
+# the provider row of the Marketplace and the sandbox pod of the onboarding page were both always empty that way. Allowed: what discovery serves
+# (APIResourceList, APIGroupList), and a program that names the list in two spellings (the plural one and the kind one).
+LIST_LITERAL = re.compile(r'"([A-Z][A-Za-z0-9]*List)"')
+LIST_CONCAT = re.compile(r'\+\s*"List"')
+DISCOVERY_LISTS = ('APIResourceList', 'APIGroupList', 'APIVersions')
+
+
+def list_name_problem(program):
+    """The reason this program reads a list's kind by one spelling only, or ''."""
+    names = {n for n in LIST_LITERAL.findall(program) if n not in DISCOVERY_LISTS}
+    if LIST_CONCAT.search(program):
+        return 'builds a list kind with `+ "List"` (snowplow names a list from the plural: "WidgetsList", not "WidgetList"): compare both names, in lower case'
+    if len(names) == 1:
+        return f'compares a list kind with the one literal "{next(iter(names))}" (snowplow names a list from the plural: "PodsList", the API server says "PodList"): accept both names'
+    return ''
 
 
 def modules_dir(no_modules):
@@ -168,6 +196,11 @@ def main():
         for program, places in seen.items():
             if uses_modules(program):
                 print('\t'.join(places[0]))
+    for program, places in seen.items():
+        why = list_name_problem(program)
+        if why:
+            chart, ident, where = places[0]
+            findings.append(f'{", ".join(sorted({c for c, _, _ in places}))}: {ident} {where}: {why}')
     for f in sorted(findings):
         print(f'FAIL: {f}')
     note = f', {len(skipped)} program(s) with an include NOT compiled (--no-modules)' if skipped else ''
