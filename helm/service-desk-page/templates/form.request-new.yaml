@@ -57,6 +57,9 @@ spec:
     layout: vertical
     submitActionId: submit
     notice: Zendesk records this request as coming from your organisation’s support account, not from you by name. Agents answer it in Zendesk.
+    {{/* The line under the form, as the design draws it: what happens to the request after Raise a request (it used to stand in the header). */}}
+    footerNotice: "What happens next: the portal saves it and the Zendesk provider files it with Zendesk. Support answers it there; you can follow its status here."
+    footerNoticeKey: app.service-desk.new.what-next
     {{/* The real schema is request-raise-context's `stringSchema`, built per caller. This is only
          the CR's shape: the page root never draws the form without a context. */}}
     stringSchema: '{"type":"object","properties":{}}'

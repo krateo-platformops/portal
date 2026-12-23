@@ -74,8 +74,12 @@ spec:
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
+    # THE STATES THAT NEED SOMEONE: refused by Zendesk, stalled, held before filing, a reason nobody documented, and a
+    # request the provider cannot read that never reached Zendesk (its organisation is unreachable and it has no Zendesk
+    # number: "Not filed"; the warning above the table says why; one with a last known status is not counted). The Need attention tile and its chip count the same set, so the figure and the list never disagree.
+    def needsSomeone: (.state | IN("refused", "stalled", "held", "other")) or (.state == "unreachable" and ((.lastKnown // false) | not));
     # The chips, in order. Active is the default and hides Solved and Closed; Need attention is
-    # every request someone has to act on (refused, held, an unknown reason: the red card mark);
+    # every request someone has to act on (needsSomeone: the red card mark);
     # Mine is every request the caller raised, whatever its status.
     def chips: [
       { key: "active", label: "Active", labelKey: "app.service-desk.chip-active.label", noun: "active requests" },
@@ -94,7 +98,7 @@ spec:
       if $k == "all" then true
       elif $k == "active" then ((.zendeskStatus | IN("solved", "closed")) | not)
       elif $k == "mine" then ($me != "" and .raisedBySlug == $me)
-      elif $k == "attention" then (.state | IN("refused", "held", "other"))
+      elif $k == "attention" then needsSomeone
       else .zendeskStatus == $k end;
     # THE ERROR IS A LIST: snowplow appends every failure of a stage to its errorKey, each item a
     # message string or, for an HTTP failure, the apiserver's Status object. A bare string is still
@@ -182,7 +186,7 @@ spec:
     # a request now Solved or Closed, at its last update (Zendesk keeps no solved_at on a request).
     | ([ $rows[] | (if .created != "" then .created else .portalCreated end) | epoch | select(. != null) ]) as $openedAt
     | ([ $rows[] | select(.zendeskStatus | IN("solved", "closed")) | .updated | epoch | select(. != null) ]) as $solvedAt
-    | ([ $rows[] | select(.state | IN("refused", "stalled", "held", "other")) ] | length) as $attention
+    | ([ $rows[] | select(needsSomeone) ] | length) as $attention
     | ([ $openedAt[] | select(. >= $since) ] | length) as $openedIn
     | ($counts.solved) as $solvedIn
     | ([ range(0; $b.n) as $i | ($start + $i * $b.size) as $t
@@ -263,17 +267,17 @@ spec:
         rangeText: $rangeText,
         view: (if $tableView then "table" else "" end),
         # The five figures, over every request: Active now (of all), Pending (Zendesk is waiting
-        # for the requester, which is someone here), Need attention (refused by Zendesk, held, or a
-        # reason nobody documented), and Opened and Solved in the range.
+        # for the requester, which is someone here), Need attention (needsSomeone: refused by Zendesk, stalled, held, a
+        # reason nobody documented, or not filed because Zendesk cannot be reached), and Opened and Solved in the range.
         # A state tile opens the list filtered to its state, by its chip's route (`href`, so it keeps
         # the range, the view and the search); Opened is a total in the range, not a state.
         stats: [
-          { title: "Active", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), tone: "active", key: "active" },
-          { title: "Pending", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", tone: "pending", key: "pending" },
-          { title: "Need attention", value: ($attention | tostring), caption: "refused, held or unknown", tone: "attention", key: "attention" },
-          { title: "Opened", value: ($openedIn | tostring), caption: ("in " + $rangeText), tone: "active", key: "" },
-          { title: "Solved", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), tone: "solved", key: "solved" } ]
-          | map({ title, value, caption, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) })
+          { title: "Active", titleKey: "app.service-desk.stats-active.title", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), captionKey: "app.service-desk.stats-active.caption", captionParams: { total: $total }, tone: "active", key: "active" },
+          { title: "Pending in Zendesk", titleKey: "app.service-desk.stats-pending-zendesk.title", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", captionKey: "app.service-desk.stats-pending.caption", tone: "pending", key: "pending" },
+          { title: "Need attention", titleKey: "app.service-desk.stats-attention.title", value: ($attention | tostring), caption: "didn’t reach Zendesk, or in a state the portal doesn’t know", captionKey: "app.service-desk.stats-attention.caption", tone: "attention", key: "attention" },
+          { title: "Opened", titleKey: "app.service-desk.stats-opened.title", value: ($openedIn | tostring), caption: ("in " + $rangeText), captionKey: "app.service-desk.stats-opened.caption", captionParams: { range: $range }, tone: "active", key: "" },
+          { title: "Solved", titleKey: "app.service-desk.stats-solved.title", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), captionKey: "app.service-desk.stats-solved.caption", captionParams: { range: $range }, tone: "solved", key: "solved" } ]
+          | map(. as $t | { title, titleKey, value, caption, captionKey, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) } + (if $t.captionParams then { captionParams: $t.captionParams } else {} end))
           # Colour marks an exception (portal.tileDefs): Pending (waiting for a reply from someone
           # here) orange and Need attention red, highlighted above 0 only; Active, Opened and Solved
           # are neutral.

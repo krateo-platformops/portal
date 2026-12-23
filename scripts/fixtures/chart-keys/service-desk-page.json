@@ -71,6 +71,16 @@
       "app.service-desk.priority-low.label",
       "app.service-desk.priority-normal.label",
       "app.service-desk.priority-urgent.label",
+      "app.service-desk.stats-active.caption",
+      "app.service-desk.stats-active.title",
+      "app.service-desk.stats-attention.caption",
+      "app.service-desk.stats-attention.title",
+      "app.service-desk.stats-opened.caption",
+      "app.service-desk.stats-opened.title",
+      "app.service-desk.stats-pending-zendesk.title",
+      "app.service-desk.stats-pending.caption",
+      "app.service-desk.stats-solved.caption",
+      "app.service-desk.stats-solved.title",
       "app.service-desk.status-attention.label",
       "app.service-desk.status-closed.label",
       "app.service-desk.status-filed.label",
@@ -163,7 +173,8 @@
       "actions.rest[0].errorMessageCases[0].key": "app.service-desk.new.error-forbidden",
       "actions.rest[0].errorMessageCases[1].key": "app.service-desk.new.error-exists",
       "buttonConfig.primary.label": "app.service-desk.header.raise",
-      "buttonConfig.secondary.label": "app.service-desk.new.cancel"
+      "buttonConfig.secondary.label": "app.service-desk.new.cancel",
+      "footerNotice": "app.service-desk.new.what-next"
     },
     "Form/request-reply": {
       "actions.rest[0].confirmation.message": "app.service-desk.request-reply.confirm-message",
@@ -189,7 +200,6 @@
       ]
     },
     "PageHeader/request-new-header": {
-      "subtitle": "app.service-desk.new.steps",
       "title": "app.service-desk.header.raise"
     },
     "PageHeader/service-desk-header": {
