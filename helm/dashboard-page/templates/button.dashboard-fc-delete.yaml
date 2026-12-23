@@ -38,7 +38,7 @@ spec:
   resourcesRefsTemplate:
     - template:
         id: delete-composition
-        apiVersion: ${ .first.av }
+        apiVersion: ${ .first.writeAv }
         resource: ${ .first.plural }
         name: ${ .first.name }
         namespace: ${ .first.ns }

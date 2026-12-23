@@ -67,6 +67,7 @@ spec:
     continueOnError: true
     errorKey: targetsError
   {{- include "portal.allCompositionsStage" . | nindent 2 }}
+  {{- include "portal.labelServedStage" . | nindent 2 }}
   {{/* Final shape. `list` stays the FULL (ns-scoped) set — the dashboard stat/donut/delta */}}
   {{/* widgets share this RA and read `.list` for totals, so it must NOT be date/status */}}
   {{/* filtered. The compositions PAGE reads `.filtered` (status + time-window applied) and */}}
@@ -198,9 +199,16 @@ spec:
     def lst: if type == "array" then . else [] end;
     ((.cds | lst) | map({key: (.ns + "/" + .name), value: .target}) | from_entries) as $cdTarget
     | ((.cds | lst) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $cdPlural
-    | def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
+    {{/* THE ADDRESS OF A WRITE (Pause, Resume): the version the composition is ON, its label krateo.io/composition-version, when that version is served for its kind
+         (the `labelServed` discovery, read only for a label that differs from the version the list read); else the version the list read it through. Never the
+         other way: a write through another version moves the composition (compositions.writeTarget, _composition-pick.tpl). The link keeps the version read. */}}
+    | ([ (.labelServed | lst)[] | objects | ((.servedVersion // "") + "/" + (.kind // "")) ]) as $lvServed
+    | def writeAv: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
+        | ($av | split("/")) as $p
+        | if $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) != null) then ($p[0] + "/" + $l) else $av end;
+    def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
         | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
-            apiVersion: (.av // ""), resource: $pl,
+            apiVersion: writeAv, resource: $pl,
             canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not)),
             canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false)),
             canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "") };

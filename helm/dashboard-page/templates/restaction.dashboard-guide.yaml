@@ -172,6 +172,7 @@ spec:
     {{/* THE COMPOSITIONS THE CALLER MAY SEE, the same two steps as the list and the inbox (one cached read for all of them): the
          default four-step guide (P3, portal.guideSteps) is made of what they say. */}}
     {{- include "dashboard.compositionStages" . | nindent 4 }}
+    {{- include "portal.labelServedStage" . | nindent 4 }}
     {{/* The platform's Namespaces when `tenancy.tenantsBy` is label (no steps otherwise): the guide is about the person's own compositions, not the platform's. */}}
     {{- include "tenancy.platformStage" . | nindent 4 }}
   filter: |
@@ -272,10 +273,16 @@ spec:
     | ((.crds // []) | if type == "array" then . else [] end) as $served
     {{/* Only the person's own compositions: one in a platform Namespace (tenancy.platformNamespaces) is not their first, their newest, or their Ready one, and is not counted in `owned`
          (the same rule as dashboard-layout's `owned`; Health keeps counting all of them). */}}
-    | ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
+    {{/* THE ADDRESS OF THE CARD'S DELETE: the version the composition is ON (its label), when that version is served for its kind (the `labelServed` discovery), else the version it was read at.
+         See compositions.writeTarget, _composition-pick.tpl. */}}
+    | ([ ((.labelServed // []) | if type == "array" then . else [] end)[] | objects | ((.servedVersion // "") + "/" + (.kind // "")) ]) as $lvServed
+    | def writeAv: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
+        | ($av | split("/")) as $p
+        | if $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) != null) then ($p[0] + "/" + $l) else $av end;
+    ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
          | select(isPlatformNs(.ns) | not)
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
-         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
+         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), writeAv: writeAv, plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end), fields: (([ schemaFields($f.message), schemaFields($f.lastError) ] | add) | unique) } end),
              version: ((.av // "") | split("/") | .[1] // "" | ltrimstr("v") | gsub("-"; ".")),
              {{/* HOW LONG IT TOOK: from the composition's creation to the first time core-provider saw it Ready (status.firstReadyTime), in seconds; null when either is missing or unreadable, so the guide never says a time it was not given. */}}

@@ -25,7 +25,8 @@
 */}}
 {{- define "compositions.pickComposition" -}}
 def compGrp($a): (($a // "") | split("/")[0]);
-def oneVersion($av): group_by([compGrp(.capi), .ckind]) | map(. as $g | (([ $g[] | select(.capi == $av) ] + [ ($g | sort_by(.capi) | last) ]) | .[0]));
+def verKey($a): (($a // "") | split("/") | (.[1] // "") | ltrimstr("v") | split("-") | map(tonumber? // 0));
+def oneVersion($av): group_by([compGrp(.capi), .ckind]) | map(. as $g | (([ $g[] | select(.capi == $av) ] + [ ($g | sort_by(verKey(.capi)) | last) ]) | .[0]));
 def pickComp($rows; $n; $ns; $av; $k):
   [ ($rows // [])[] | select(._cn == $n and ._cns == $ns) ] as $mine
   | ([ $mine[] | {capi: (._capi // ""), ckind: (._ckind // "")} ] | unique) as $comps0
@@ -50,13 +51,17 @@ def metaOf($rows; $n; $ns; $av; $k):
 
   With both $av and $k: the rows of exactly that apiVersion and kind (none when there is no such composition).
   Without: the outermost one, then the first by apiVersion and kind, as pickComp. Always a list of at most one row.
+  Of several versions of one kind the highest is chosen by its NUMBERS (v0-2-170 after v0-2-99), never by text.
+  WHICH ROW THE PAGE SHOWS says nothing about where a write goes: both rows are the same object. The address of a write is
+  compositions.writeTarget, below.
 */}}
 {{- define "compositions.pickItem" -}}
 def pickItem($rows; $av; $k):
   ($rows // []) as $mine
   | def grpOf($a): (($a // "") | split("/")[0]);
+    def verKey($a): (($a // "") | split("/") | (.[1] // "") | ltrimstr("v") | split("-") | map(tonumber? // 0));
     def oneVer($rs; $want): ([ $rs[] | select(.av == $want) ]) as $e
-      | if ($e | length) > 0 then $e else ($rs | sort_by(.av) | (last // {}) | .av) as $l | [ $rs[] | select(.av == $l) ] end;
+      | if ($e | length) > 0 then $e else ($rs | sort_by(verKey(.av)) | (last // {}) | .av) as $l | [ $rs[] | select(.av == $l) ] end;
     def collapse($rs; $want): [ $rs | group_by([grpOf(.av), .k])[] | oneVer(.; $want)[] ];
   if ($av // "") != "" and ($k // "") != "" then collapse([ $mine[] | select(.k == $k and grpOf(.av) == grpOf($av)) ]; $av)
     else ([ $mine[] | . as $h
@@ -97,4 +102,88 @@ def pickItem($rows; $av; $k):
 {{/* The kinds a stage may search: the definitions the caller may list, plus the one kind the link names. */}}
 {{- define "compositions.searchKinds" -}}
 [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ]
+{{- end -}}
+
+{{/*
+  compositions.writeTarget — THE VERSION A WRITE GOES THROUGH. A write never changes the version of a composition.
+
+  core-provider stamps krateo.io/composition-version on every write with the version of the endpoint the request came through (a
+  MutatingAdmissionPolicy: label = request.requestKind.version), and the controller of each version looks after the instances that
+  carry ITS label (core-provider docs/design/composition-version-management.md, section 2). So a Pause, an edit or a retry sent through
+  the version the page happened to read (the definition's, or the one in an old link) moves an instance that is still on another version:
+  with a Manual upgrade policy, or while a move is running, a plain Pause would silently upgrade it. The version a page SHOWS is only the
+  version it read; the address of a write is this one.
+
+  writeVersion($label; $read; $served; $owner; $defs; $link), the first that holds:
+    (a) the composition's own label, when that version is served for the kind: it was read at that version ($read), or the discovery document of
+        that version names the kind ($served; the `labelserved` stage, which reads a version only when the label differs from the ones read);
+    (b) the version the composition's own definition reports ($owner: its labels name the definition), else the one version the definitions of
+        the kind report when they all agree ($defs has one);
+    (c) the version the link names, when it was read;
+    (d) the highest of the versions read, by their NUMBERS (v0-2-170 is after v0-2-99), never by text.
+  A label that is not one path segment is never used (it is spliced into the discovery path).
+
+  writeTarget($in) takes the whole input of a RESTAction that has the stages crds, found and labelserved (and the extras name, namespace,
+  apiVersion, kind), picks the composition as pickItem does, and returns {group, kind, version, apiVersion}: apiVersion is the address of a write,
+  and is the picked object's own apiVersion when nothing above decides. Needs pickItem in the same program.
+*/}}
+{{- define "compositions.writeTarget" -}}
+def wvOf($av): (($av // "") | split("/") | if length > 1 then .[1] else "" end);
+def wvGrp($av): (($av // "") | split("/") | .[0]);
+def wvKey($v): (($v // "") | ltrimstr("v") | split("-") | map(tonumber? // 0));
+def wvSegment($v): (($v // "") | tostring | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"));
+def writeVersion($label; $read; $served; $owner; $defs; $link):
+  (($read + $defs) | unique) as $known
+  | if ($label // "") != "" and wvSegment($label) and ((($read | index($label)) != null) or (($served | index($label)) != null)) then $label
+    elif ($owner // "") != "" then $owner
+    elif ($defs | length) == 1 then $defs[0]
+    elif ($link // "") != "" and (($known | index($link)) != null) then $link
+    else (($known | sort_by(wvKey(.)) | last) // "") end;
+def writeTarget($in):
+  ($in.name // "") as $n | ($in.namespace // "") as $ns
+  | ([ $in.found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
+  | (pickItem([ $mine[] | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace, paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+              ($in.apiVersion // ""); ($in.kind // "")) | map(.v)[0] // {}) as $d
+  | wvGrp($d.apiVersion) as $g
+  | ($d.kind // "") as $k
+  | ([ $mine[] | select((.kind // "") == $k and wvGrp(.apiVersion) == $g) | wvOf(.apiVersion) ] | unique) as $read
+  | ((($d.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring) as $label
+  | ([ ($in.labelserved | arrays | .[] | objects) | select((.kind // "") == $k) | .servedVersion ] | unique) as $served
+  | ([ $in.crds[]? | select((try (.group == $g and .kind == $k) catch false)) ]) as $defRows
+  | ((($d.metadata.labels // {})["krateo.io/composition-definition-name"] // "") | tostring) as $cdn
+  | ((($d.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") | tostring) as $cdns
+  | ([ $defRows[] | select($cdn != "" and (.cdName // "") == $cdn and (.cdNamespace // "") == $cdns) | .version ] | first // "") as $owner
+  | ($defRows | map(.version) | unique) as $defs
+  | writeVersion($label; $read; $served; $owner; $defs; wvOf($in.apiVersion)) as $wv
+  | { group: $g, kind: $k, version: $wv, apiVersion: (if $wv == "" or $g == "" then ($d.apiVersion // "") else ($g + "/" + $wv) end) };
+{{- end -}}
+
+{{/*
+  compositions.labelServedStage — the discovery document of the version a composition's label names, read ONLY when it differs from every
+  version the composition was read at (a composition on the version the page read needs no extra read). It answers "is that version served for
+  this kind" for writeTarget. One read per distinct label version; with no name and namespace in the extras there is no call. Needs the
+  stage `found`. The consumer reads (.labelserved | arrays | .[] | objects) as rows {servedVersion, kind}.
+*/}}
+{{- define "compositions.labelServedStage" -}}
+- name: labelserved
+  dependsOn:
+    name: found
+    iterator: >-
+      (.name // "") as $n | (.namespace // "") as $ns
+      | if $n == "" or $ns == "" then [] else
+          ([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
+          | [ $mine[] | . as $it
+              | ((($it.apiVersion // "") | split("/") | if length > 1 then .[1] else "" end)) as $rv
+              | ((($it.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring) as $l
+              | select($l != "" and ($l | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))
+                       and ([ $mine[] | select((.kind // "") == ($it.kind // "") and ((.apiVersion // "") | split("/") | if length > 1 then .[1] else "" end) == $l) ] | length) == 0)
+              | { version: $l } ] | unique
+        end
+  path: ${ "/apis/composition.krateo.io/" + .version }
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: labelservedError
+  filter: '[ (.labelserved | objects) | (.groupVersion // "") as $gv | ((.resources // [])[]? | select(((.name // "") | test("/") | not)) | { servedVersion: ($gv | split("/") | .[1] // ""), kind: (.kind // "") }) ]'
 {{- end -}}

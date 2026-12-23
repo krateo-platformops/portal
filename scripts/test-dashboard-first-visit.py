@@ -390,7 +390,7 @@ g = guide([compx('p', [cond('Ready', 'True', 'ReconcilePaused')], '2026-12-14T10
 check('a paused composition has no card (nothing is being created, and it is not Ready)', g['first']['card'], None)
 
 fc_gate = lambda **d: [] if resolved('Card', 'dashboard-fc-card', d).get('hidden', False) else ['dashboard-fc-card']  # noqa: E731
-FIRST = {'name': 'web', 'ns': 'alex', 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0', 'plural': 'webapps', 'ts': '2026-12-14T10:00:00Z', 'href': '/compositions/alex/web', 'card': 'creating', 'ro': {'stages': [], 'resources': None, 'address': None}, 'failure': {}}
+FIRST = {'name': 'web', 'ns': 'alex', 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0', 'writeAv': 'composition.krateo.io/v1-0-0', 'plural': 'webapps', 'ts': '2026-12-14T10:00:00Z', 'href': '/compositions/alex/web', 'card': 'creating', 'ro': {'stages': [], 'resources': None, 'address': None}, 'failure': {}}
 FAILED_FIRST = lambda fields: {**FIRST, 'card': 'failed', 'ro': {**FIRST['ro'], 'phase': 'failed'}, 'failure': {'sentence': 's', 'sentenceKey': 'k', 'message': 'm', 'lastError': '', 'retries': None, 'fields': fields}}  # noqa: E731
 refused = lambda fields: [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': FAILED_FIRST(fields)})['items'] if i['resourceRefId'] == 'dashboard-fc-refused']  # noqa: E731
 check('the refused values are drawn only when the controller named some', (refused([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}]), refused([])), (['dashboard-fc-refused'], []))
@@ -510,6 +510,14 @@ check('CONTROL: with no plural resource known, there is no Delete (never a name 
 SERVED = [{'plural': 'webapps', 'version': 'v1-0-0', 'kind': 'WebApp'}, {'plural': 'webapps-old', 'version': 'v0-9-0', 'kind': 'WebApp'}, {'plural': 'dbs', 'version': 'v1-0-0', 'kind': 'Db'}]
 mine = {**comp('web', FAILING, '2026-12-14T10:00:00Z', managed=[]), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
 check('the plural is the definition that serves THIS kind at THIS version', guide([mine], crds=SERVED)['first']['plural'], 'webapps')
+# THE ADDRESS OF DELETE is the version the composition is ON (its label, when that version is served for the kind), not the one it was read at
+# (compositions.writeTarget, _composition-pick.tpl): core-provider labels an instance with the version of the endpoint a write came through.
+check('the Delete address: no label, the version read', guide([mine], crds=SERVED)['first']['writeAv'], 'composition.krateo.io/v1-0-0')
+behind = {**mine, 'lv': 'v0-9-0'}
+check('the Delete address: a label that differs and is served for the kind, that version',
+      guide([behind], crds=SERVED, labelServed=[{'servedVersion': 'v0-9-0', 'kind': 'WebApp'}])['first']['writeAv'], 'composition.krateo.io/v0-9-0')
+check('the Delete address: a label whose version is not served for the kind, the version read',
+      guide([behind], crds=SERVED, labelServed=[{'servedVersion': 'v0-9-0', 'kind': 'Db'}])['first']['writeAv'], 'composition.krateo.io/v1-0-0')
 check('CONTROL: the same kind at another version, an unserved kind, an empty crds list or none read: no plural', 
       [guide([{**mine, 'av': 'composition.krateo.io/v2-0-0'}], crds=SERVED)['first']['plural'], guide([{**mine, 'kind': 'Nope'}], crds=SERVED)['first']['plural'], guide([mine], crds=[])['first']['plural'], guide([mine])['first']['plural']], ['', '', '', ''])
 check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])

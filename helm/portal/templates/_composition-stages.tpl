@@ -54,5 +54,31 @@
     namespaceFrom: .metadata.namespace
   filter: >
     [.allCompositions.items[]?
-     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), st: ({url: .status.url, urlLabel: .status.urlLabel, unrefreshedFields: .status.unrefreshedFields, installRecovery: .status.installRecovery, installFailures: .status.installFailures, healthyChildrenCount: .status.healthyChildrenCount, managedChildrenCount: .status.managedChildrenCount} + (if ((.status // {}) | has("managed")) then {managed: []} else {} end) + (if (.status.firstReadyTime // "") != "" then {firstReadyTime: .status.firstReadyTime} else {} end) + (if (.status.helmChartVersion // "") != "" then {helmChartVersion: .status.helmChartVersion} else {} end)), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}]
+     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), st: ({url: .status.url, urlLabel: .status.urlLabel, unrefreshedFields: .status.unrefreshedFields, installRecovery: .status.installRecovery, installFailures: .status.installFailures, healthyChildrenCount: .status.healthyChildrenCount, managedChildrenCount: .status.managedChildrenCount} + (if ((.status // {}) | has("managed")) then {managed: []} else {} end) + (if (.status.firstReadyTime // "") != "" then {firstReadyTime: .status.firstReadyTime} else {} end) + (if (.status.helmChartVersion // "") != "" then {helmChartVersion: .status.helmChartVersion} else {} end)), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}
+     + (((.metadata.labels // {})["krateo.io/composition-version"] // "") as $lv | if $lv != "" and $lv != ((.apiVersion // "") | split("/") | if length > 1 then .[1] else "" end) then {lv: $lv} else {} end)]
+{{- end -}}
+
+{{/*
+  portal.labelServedStage — is the version a composition's label names served for its kind? The address of a write is that version, never the
+  one the list read the composition through (see compositions.writeTarget, _composition-pick.tpl: core-provider labels an instance with the version
+  of the endpoint a write came through, so a write through another version moves it). The label travels in a row as `lv`, ONLY when it differs from the version the row was read at (a row on the version read carries nothing more). This reads the discovery
+  document of each DISTINCT label version that differs from the version the row was read at: with every composition on the version read, no call.
+  The consumer reads (.labelServed | arrays | .[] | objects) as rows {servedVersion, kind}. Needs the stage `allCompositions`.
+*/}}
+{{- define "portal.labelServedStage" -}}
+- name: labelServed
+  dependsOn:
+    name: allCompositions
+    iterator: >-
+      [ ((.allCompositions // []) | if type == "array" then . else [] end)[] | objects
+        | (.lv // "") as $l
+        | select($l != "" and ($l | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and $l != ((.av // "") | split("/") | if length > 1 then .[1] else "" end))
+        | { version: $l } ] | unique
+  path: ${ "/apis/composition.krateo.io/" + .version }
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  continueOnError: true
+  errorKey: labelServedError
+  filter: '[ (.labelServed | objects) | (.groupVersion // "") as $gv | ((.resources // [])[]? | select(((.name // "") | test("/") | not)) | { servedVersion: ($gv | split("/") | .[1] // ""), kind: (.kind // "") }) ]'
 {{- end -}}
