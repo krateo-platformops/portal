@@ -16,6 +16,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import json
+import _jqprog
 import os
 import subprocess
 import sys
@@ -72,7 +73,7 @@ def render(chart):
 
 
 def jq(prog, data):
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip()[:400])
     return json.loads(proc.stdout)

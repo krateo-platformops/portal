@@ -10,6 +10,7 @@ to nothing and requires the global keys to appear, so the case is known to look 
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import re
@@ -79,7 +80,7 @@ def run(prog, schema, spec=SPEC):
     comp = {'apiVersion': 'composition.krateo.io/v1', 'kind': 'Db', 'metadata': {'name': 'orders', 'namespace': 'shop'}, 'spec': spec}
     data = {'name': 'orders', 'namespace': 'shop', 'found': [comp],
             'jsonschema': {'metadata': {'name': 'dbs-v1-jsonschema-configmap'}, 'data': {'values.schema.json': json.dumps(schema)}} if schema is not None else {}}
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip())
     return json.loads(proc.stdout)
@@ -168,12 +169,12 @@ def main():
     check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
     check('the values table gives its columns 28/20/26/26 percent (the last heading fits at 390)', [c.get('width') for c in table['spec']['widgetData']['columns']], ['28%', '20%', '26%', '26%'])
     _items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
-    _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run([JQ, '-c', _items], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
+    _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run(_jqprog.argv(JQ, _items), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
     check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm'}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
     check('no schema read: no source note (CONTROL)', _ids({'rows': [{}], 'configMap': ''}), ['composition-detail-values-differ', 'table-composition-detail-values'])
     _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
-    _row = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
-    _rows2 = json.loads(subprocess.run([JQ, '-c', _ds], input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)
+    _row = json.loads(subprocess.run(_jqprog.argv(JQ, _ds), input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
+    _rows2 = json.loads(subprocess.run(_jqprog.argv(JQ, _ds), input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)
     _ty = [next(c for c in r if c['valueKey'] == 'type') for r in _rows2]
     check('required is a red word after the type, by catalog key; the type itself no longer says it', ([(c['stringValue'], c.get('secondaryText'), c.get('secondaryTextKey'), c.get('secondaryVariant'), c.get('secondaryColor')) for c in _ty]),
           [('string', 'required', 'app.compositions.values.required', 'inline', 'red'), ('string', None, None, None, None)])

@@ -16,6 +16,7 @@ Usage: test-composition-created-by.py [--require-kyverno]. Needs helm and jq. Ex
 if __name__ == '__main__':
     import _args
     _args.check(flags=('--require-kyverno',))
+import _jqprog
 import json
 import os
 import shutil
@@ -51,7 +52,7 @@ def render(*sets):
 
 
 def jq(program, data):
-    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
     return json.loads(p.stdout)

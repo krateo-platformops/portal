@@ -15,6 +15,7 @@ and that the button's write is a merge-patch of the one annotation whose value i
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -42,7 +43,7 @@ def render():
 
 
 def jq(prog, data):
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)

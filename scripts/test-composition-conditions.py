@@ -17,6 +17,7 @@ A control: colouring by the raw status again must fail the paused case.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -53,7 +54,7 @@ def expr(doc, for_path):
 
 
 def jq(prog, data):
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip())
     return json.loads(proc.stdout)

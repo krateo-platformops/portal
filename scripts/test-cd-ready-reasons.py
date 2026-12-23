@@ -33,6 +33,7 @@ verdict map missing a reason and a card jq without the verdict table must each b
 if __name__ == '__main__':
     import _args
     _args.check(valued=('--json-dir',))
+import _jqprog
 import importlib.util
 import json
 import os
@@ -198,7 +199,7 @@ def run_defs(text, expr, data):
     m = re.search(r'\{\{- define "portal.reasonActionsDefs" -\}\}\n(.*)\n\{\{- end -\}\}', text, re.S)
     if not m:
         raise AssertionError('portal.reasonActionsDefs not found in _reason-actions.tpl')
-    proc = subprocess.run([JQ, '-c', m.group(1) + ' ' + expr], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, m.group(1) + ' ' + expr), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()[:300]}')
     return json.loads(proc.stdout)

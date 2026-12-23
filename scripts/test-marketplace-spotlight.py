@@ -11,6 +11,7 @@ expressions over both results, and fails when a widget's output differs. If a te
 USAGE: test-marketplace-spotlight.py
 Exit code = failed checks.
 """
+import _jqprog
 import glob
 import importlib.util
 import json
@@ -39,7 +40,7 @@ def jq(prog, data):
     with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
         json.dump(data, f)
         f.flush()
-        p = subprocess.run(['jq', '-c', prog, f.name], capture_output=True, text=True)
+        p = subprocess.run(_jqprog.argv('jq', prog) + [f.name], capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.strip()[:300])
     return [json.loads(x) for x in p.stdout.splitlines()]

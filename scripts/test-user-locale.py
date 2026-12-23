@@ -24,6 +24,7 @@ Usage: test-user-locale.py
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import hashlib
 import json
 import os
@@ -73,7 +74,7 @@ def named(docs, kind, name):
 
 def jq(program, data, user=USER):
     shim = f'def sha256: {json.dumps(hashlib.sha256(user.encode()).hexdigest())}; '
-    proc = subprocess.run([JQ, '-c', shim + program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, shim + program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()[:400]}')
     outs = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]

@@ -15,6 +15,7 @@ Uses `git`, `helm` and `jq`. Exit code = failures."""
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -61,7 +62,7 @@ def old_chart(chart):
 
 
 def jq(prog, data):
-    p = subprocess.run(['jq', '-c', prog], input=json.dumps(data), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv('jq', prog), input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
         raise AssertionError(p.stderr.strip()[:400])
     return json.loads(p.stdout)

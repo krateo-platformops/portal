@@ -8,6 +8,7 @@ sentence by the reason it has none. A control forces the Platform count on and r
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -42,7 +43,7 @@ def program(docs, kind, name, path):
 
 
 def run(prog, data):
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)
@@ -94,7 +95,7 @@ def main():
         d = {'compdefs': cds, 'namespaces': ['x'], 'clusterAccess': [{'resource': 'shops', 'allowed': True}, {'resource': 'blogs', 'allowed': True}], 'nsAccess': [], 'catalog': {}}
         if q is not None:
             d['pick'] = q
-        o = subprocess.run([JQ, '-c', ra], input=json.dumps(d), capture_output=True, text=True, check=True)
+        o = subprocess.run(_jqprog.argv(JQ, ra), input=json.dumps(d), capture_output=True, text=True, check=True)
         return json.loads(o.stdout)
     check('RA: no search, every blueprint', ([b['name'] for b in pick(None)['blueprints']], pick(None)['noMatch']), (['blog', 'shop'], False))
     check('RA: the search narrows by name, any case, spaces trimmed', ([b['name'] for b in pick('  SHO ')['blueprints']], pick('sho')['noMatch']), (['shop'], False))

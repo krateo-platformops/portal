@@ -10,6 +10,7 @@ Uses `helm` and `jq`. Exit code = failures.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import shutil
@@ -46,7 +47,7 @@ def render():
 
 
 def jq(program, data):
-    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(f'jq failed: {p.stderr.strip()[:500]}')
     return json.loads(p.stdout)

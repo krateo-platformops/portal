@@ -49,6 +49,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import json
+import _jqprog
 import re
 import os
 import subprocess
@@ -161,7 +162,7 @@ def tags_program(docs):
 
 def pill(program, conditions):
     data = {'detail': {'status': {'conditions': conditions}}}
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     got = json.loads(proc.stdout)[0]
@@ -261,7 +262,7 @@ ALERT_CASES = [
 
 
 def jq(program, data):
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()[:400]}')
     return json.loads(proc.stdout)
@@ -334,7 +335,7 @@ def note(program, generation, observed, deleting=False):
     if deleting:
         meta['deletionTimestamp'] = '2026-11-25T10:00:00Z'
     status = {} if observed is None else {'observedGeneration': observed}
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps({'detail': {'metadata': meta, 'status': status}}),
+    proc = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps({'detail': {'metadata': meta, 'status': status}}),
                           capture_output=True, text=True, check=True)
     return json.loads(proc.stdout)
 

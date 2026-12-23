@@ -15,6 +15,7 @@ widget's resourcesRefs) a Listy that draws that chip, either:
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import glob
 import json
 import os
@@ -48,7 +49,7 @@ def render(chart_dir):
 
 
 def jq(program, data):
-    out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=True)
+    out = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
 

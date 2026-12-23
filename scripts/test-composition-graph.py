@@ -11,6 +11,7 @@ the caps. A control drops the sibling-exists test and requires the dangling case
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import re
@@ -32,7 +33,7 @@ def defs():
 
 
 def run(prog, data, body=None):
-    p = subprocess.run([JQ, '-c', (body if body is not None else defs()) + prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    p = subprocess.run(_jqprog.argv(JQ, (body if body is not None else defs()) + prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if p.returncode != 0:
         raise AssertionError(p.stderr.strip())
     return json.loads(p.stdout)

@@ -21,6 +21,7 @@ Usage: test-registries-catalog.py. Needs helm and jq. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import shutil
@@ -55,7 +56,7 @@ def render(sets=()):
 
 
 def jq(doc, program):
-    p = subprocess.run(['jq', '-c', program], input=json.dumps(doc), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv('jq', program), input=json.dumps(doc), capture_output=True, text=True)
     if p.returncode:
         raise RuntimeError(p.stderr)
     return json.loads(p.stdout)

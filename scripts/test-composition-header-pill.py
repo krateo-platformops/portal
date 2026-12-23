@@ -15,6 +15,7 @@ the fallback for an unrecognised reason is simply the old pill.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -107,7 +108,7 @@ def pill(program, status, reason, healthy, synced=None):
     if synced is not None:
         conditions.append({'type': 'Synced', 'status': synced[0], 'reason': synced[1]})
     data = {'detail': {'status': {'conditions': conditions}}, 'workloadHealthy': healthy}
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)[0]
@@ -150,7 +151,7 @@ def exception_failures():
     bad = 0
     for conds, label in cases:
         data = {'status': {'conditions': [{'type': t, 'status': st, 'reason': r} for t, st, r in conds]}}
-        out = subprocess.run([JQ, '-c', body + ' exception | if . == null then null else .label end'],
+        out = subprocess.run(_jqprog.argv(JQ, body + ' exception | if . == null then null else .label end'),
                              input=json.dumps(data), capture_output=True, text=True, check=True).stdout
         if json.loads(out) != label:
             bad += 1
@@ -226,7 +227,7 @@ def main():
     # A failed upgrade leaves Ready as it was (core-provider 2.13.176: Synced=False/ReconcileError only), so the title says it beside Ready, from the rollout's own headline.
     def tags(rollout, ready='True'):
         data = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available'}]}}, 'workloadHealthy': True, 'rollout': rollout}
-        out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+        out = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
         return json.loads(out.stdout) if out.returncode == 0 else out.stderr
     FU = {'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed', 'syncFailed': True}
     for label, got, want in [
