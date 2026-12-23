@@ -1905,6 +1905,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-link-kind.py
 
+      # A write to a composition never changes the version it is on: the address of Pause, Delete, Sync now and the edit form is the version
+      # the composition's own label names (when served), not the one the page read it through. Over the chart's own jq.
+      - name: Composition writes keep the composition's version, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-write-version.py
+
       # A tenant who cannot list the nested kind's CompositionDefinition still reaches its page from a link that names the kind.
       - name: Composition kind discovery for a caller who cannot list its definition, over the chart's own jq
         run: |

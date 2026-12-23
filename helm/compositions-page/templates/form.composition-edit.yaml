@@ -55,6 +55,9 @@ spec:
     {{/* (portal.inferredInputsDefs). Needs the Form's `notices`, frontend-crds >= 1.8.68. */}}
     - forPath: notices
       expression: '${ .notices // [] }'
+    {{/* The composition could not be read at the version the form writes through: Save is off (composition-editdef `unread`). */}}
+    - forPath: submitDisabled
+      expression: '${ .submitDisabled // false }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

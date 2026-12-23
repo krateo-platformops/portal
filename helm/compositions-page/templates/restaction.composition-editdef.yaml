@@ -40,7 +40,7 @@ spec:
       {{/* scalar — type-guard .items and `try` the select so a malformed response yields [] (no */}}
       {{/* discovered types → empty form) instead of a "Cannot index" crash that surfaces as the */}}
       {{/* generic "couldn't reach the server" widget error. */}}
-      filter: "[(.crds // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.status.resource != null and .status.apiVersion != null) catch false)) | {plural: .status.resource, kind: (.status.kind // \"\"), group: ((.status.apiVersion | split(\"/\")[0]) // \"\"), version: ((.status.apiVersion | split(\"/\")[1]) // \"\"), cdNamespace: (.metadata.namespace // \"\"), migratedValues: (.status.migratedValues // null)}]"
+      filter: "[(.crds // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.status.resource != null and .status.apiVersion != null) catch false)) | {plural: .status.resource, kind: (.status.kind // \"\"), group: ((.status.apiVersion | split(\"/\")[0]) // \"\"), version: ((.status.apiVersion | split(\"/\")[1]) // \"\"), cdName: (.metadata.name // \"\"), cdNamespace: (.metadata.namespace // \"\"), migratedValues: (.status.migratedValues // null)}]"
     {{- include "compositions.namedKindStage" . | nindent 4 }}
     - name: found
       dependsOn:
@@ -68,6 +68,36 @@ spec:
       {{/* is wrapped in `try` (bind the item, catch returns it unchanged) so an item with a scalar */}}
       {{/* .metadata survives rather than aborting the whole step. */}}
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.found // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
+    {{/* WHERE THE SAVE GOES (compositions.writeTarget, _composition-pick.tpl): the version the composition is ON, never the one the form read it through, because a write
+         through another version moves it. The version its label names is checked for being served, and only when it differs from the ones read above. */}}
+    {{- include "compositions.labelServedStage" . | nindent 4 }}
+    {{/* THE VALUES OF THE VERSION THE FORM WRITES: a read through another version leaves out the fields only the newer version has, and a save would write what it
+         shows. When the list above already holds this composition at the write version, that copy is the one used (no call). Otherwise exactly ONE more list, of this
+         one kind, at the write version. Gated like `found`: no name or namespace, no call. */}}
+    - name: wfound
+      dependsOn:
+        name: labelserved
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          {{- include "compositions.writeTarget" . | nindent 10 }}
+          . as $root
+          | writeTarget($root) as $wt
+          | ([ $root.crds[]? | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ][0].plural // "") as $plural
+          | if ($root.name // "") == "" or ($root.namespace // "") == "" or $wt.apiVersion == "" or $plural == "" then []
+            elif any($root.found[]?; (try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind and .apiVersion == $wt.apiVersion) catch false)) then []
+            else [ { version: $wt.version, plural: $plural } ] end
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: wfoundError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.wfound // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
     {{/* #74: the form SCHEMA — the per-version jsonschema ConfigMap in the CD's OWN namespace */}}
     {{/* (namespaced, tenant-readable), keyed <resource>-<version>-jsonschema-configmap. Iterate ONLY the */}}
     {{/* CD whose kind matches THIS composition (from found), so exactly one CM is fetched. The */}}
@@ -75,15 +105,19 @@ spec:
     {{/* step's iterator + path evaluate. continueOnError: absent CM → null → empty schema (no error). */}}
     - name: jsonschema
       dependsOn:
-        name: found
+        name: labelserved
         iterator: |
           {{- include "compositions.pickItem" . | nindent 10 }}
-          .name as $n | .namespace as $ns
-          | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
-                        | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
-                           paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                      (.apiVersion // ""); (.kind // "")) | map(.v)[0].kind // "") as $k
-          | [ .crds[]? | select((try ($k != "" and .kind == $k) catch false)) ]
+          {{- include "compositions.writeTarget" . | nindent 10 }}
+          . as $root
+          | writeTarget($root) as $wt
+          | ([ .crds[]? | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ]) as $rows
+          {{/* THE SCHEMA OF THE VERSION THE FORM WRITES: the ConfigMap is per version, and the form saves through the version the composition is on. One read:
+               the definition's own namespace when its labels name it (the composition's definition), else the first. */}}
+          | (([ $root.found[]? | select((try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind) catch false)) ][0].metadata.labels // {}) as $l
+             | ($l["krateo.io/composition-definition-name"] // "") as $cdn | ($l["krateo.io/composition-definition-namespace"] // "") as $cdns
+             | ([ $rows[] | select($cdn != "" and (.cdName // "") == $cdn and (.cdNamespace // "") == $cdns) ] + $rows) | .[0:1])
+          | map(. + { version: (if $wt.version == "" then .version else $wt.version end) })
       path: ${ "/api/v1/namespaces/" + .cdNamespace + "/configmaps/" + .plural + "-" + .version + "-jsonschema-configmap" }
       verb: GET
       headers:
@@ -97,7 +131,9 @@ spec:
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
     {{- include "portal.migratedValuesDefs" . | nindent 4 }}
     {{- include "compositions.pickItem" . | nindent 4 }}
-    .name as $n
+    {{- include "compositions.writeTarget" . | nindent 4 }}
+    . as $root
+    | .name as $n
     | .namespace as $ns
     # The matched composition ($d). `.found[]?` swallows a non-array `.found`; the inner `try`
     # guards a `found` item whose `.metadata` is a scalar (error body / odd shape) so a malformed
@@ -110,6 +146,15 @@ spec:
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
                 (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
     | ($d.apiVersion // "") as $av
+    | writeTarget($root) as $wt
+    | ((if $wt.apiVersion == "" then $av else $wt.apiVersion end)) as $wav
+    # THE COPY THE FORM SHOWS (see the wfound stage): this composition read through the version the form writes
+    # through, taken from the list above when it was read at that version, else from the one extra read. $own is
+    # that copy or null. Null means it could not be read (no answer, not listed, or a version that is not served):
+    # then NO values are shown and Save is off, because a form of another version's values would write them.
+    | ($wav as $w | [ ((.found[]?), (.wfound[]?))
+          | select((try (.metadata.name == $n and .metadata.namespace == $ns and .apiVersion == $w and .kind == $d.kind) catch false)) ][0]) as $own
+    | (($own == null) and (($d.metadata // null) != null)) as $unread
     | ([ .crds[]? | select((try (.group == ($av | split("/")[0]) and .kind == $d.kind) catch false)) ][0] // {}) as $crd
     # Form fields from the blueprint's values.schema.json (in the jsonschema CM), parsed to an object
     # for the Form's `schema` (form.composition-edit reads .schemaSpec). Absent/malformed CM → empty
@@ -221,16 +266,19 @@ spec:
         # warning naming its refused fields, the cap notice when it may be among more than are named,
         # or an info line when it could not be checked. Approved mockup:
         # https://claude.ai/artifact/MbNWkNtpomFXsWJPArjk3U. Needs the Form's notices[].type (1.8.71).
-        notices: (($raw | inferredInputsNotices(null; $hidden; "edit"))
-          + migratedValuesEditNotices(($crd.migratedValues // null); ($d.metadata.namespace // ""); ($d.metadata.name // ""); ((($d.apiVersion // "") | split("/"))[1] // ""))),
-        schemaSpec: $schema,
+        notices: (if $unread then [ { type: "error", title: "This composition couldn’t be read at the version it is on",
+                 description: [ "Its values are shown only as that version holds them, and that read got no answer, so there is nothing safe to edit or save. Try again in a moment." ] } ]
+          else (($raw | inferredInputsNotices(null; $hidden; "edit"))
+          + migratedValuesEditNotices(($crd.migratedValues // null); ($d.metadata.namespace // ""); ($d.metadata.name // ""); (($wav | split("/"))[1] // ""))) end),
+        schemaSpec: (if $unread then {} else $schema end),
         optionRefs: $optionRefs,
         autocomplete: $fieldLists.autocomplete,
         dependencies: $fieldLists.dependencies,
-        values: (($d.spec // {}) | if type == "object" then . else {} end),
+        values: (($own.spec // {}) | if type == "object" then . else {} end),
+        submitDisabled: $unread,
         propertiesToHide: $hidden,
         gvr: {
-          apiVersion: $av,
+          apiVersion: $wav,
           resource: ($crd.plural // ""),
           name: (($d.metadata // {} | if type == "object" then .name else null end) // $n),
           namespace: (($d.metadata // {} | if type == "object" then .namespace else null end) // $ns)
