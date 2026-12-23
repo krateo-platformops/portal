@@ -498,9 +498,25 @@ def check_existing_grants_table_folds_at_phone_width():
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-grants')['spec']['widgetData']['columns']}
     expect(f, 'the only column that never stacks', sorted(k for k, c in cols.items() if not c.get('stackBelow')), ['namespace'])
     expect(f, 'the stacked columns fold below 640', sorted((k, c.get('stackBelow')) for k, c in cols.items() if c.get('stackBelow')), [('created', 640), ('permissions', 640), ('subject', 640)])
+    expect(f, 'every column but Permissions is sized to its content, header included (no fixed width)', sorted((k, c.get('sizeToContent'), c.get('width')) for k, c in cols.items() if k != 'permissions'), [('created', True, None), ('namespace', True, None), ('subject', True, None)])
+    expect(f, 'Permissions takes the rest', (cols['permissions'].get('sizeToContent'), cols['permissions'].get('width')), (None, None))
     # CONTROL: a column without stackBelow would be reported
     if sorted(k for k, c in {'a': {'stackBelow': 640}, 'b': {}}.items() if not c.get('stackBelow')) != ['b']:
         f.append('control: a column without stackBelow was read as stacked')
+    return f
+
+
+def check_the_revoke_button_is_keyed_with_its_namespace():
+    """The Revoke button names its label by catalog key and passes the namespace as a parameter; the computed English text is the key's, so Italian reads "Revoca la concessione in team-a"."""
+    f = []
+    b = CHART.get('Button', 'access-revoke')
+    wd = b['spec']['widgetData']
+    expect(f, 'label and key', (wd.get('label'), wd.get('labelKey')), ('Revoke grant', 'app.settings.access-revoke.label'))
+    fors = [e['forPath'] for e in b['spec'].get('widgetDataTemplate', [])]
+    expect(f, 'the label is not computed (a keyed field is never a forPath); its parameters are', ('label' in fors, 'labelParams' in fors), (False, True))
+    # CONTROL: a computed label would be reported
+    if 'label' in ['labelParams']:
+        f.append('control: labelParams was read as label')
     return f
 
 
@@ -520,7 +536,8 @@ CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
           check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked,
-          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width]
+          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width,
+          check_the_revoke_button_is_keyed_with_its_namespace]
 
 
 def main():

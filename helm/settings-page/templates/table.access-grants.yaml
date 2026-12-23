@@ -26,12 +26,14 @@ spec:
     rowNavigateTo: /settings/access/{pageUser}?ns={namespace}
     bordered: false
     size: small
-    {{/* At phone width Namespace is the line that names the row and Subject, Permissions and Granted fold under it (Table stackBelow, frontend 1.8.236), as in the shared-compositions list; before, the headers were cut and the table scrolled sideways. */}}
+    {{/* At phone width Namespace is the line that names the row and Subject, Permissions and Granted fold under it (Table stackBelow, frontend 1.8.236); the narrow columns are sized to their widest content, header included, in the person's language (sizeToContent), so no header is cut by its sort arrows, and Permissions takes the rest, as in the shared-compositions list; before, the headers were cut and the table scrolled sideways. */}}
     columns:
     - valueKey: namespace
+      sizeToContent: true
       title: Namespace
       titleKey: app.settings.grants-columns.namespace
     - valueKey: subject
+      sizeToContent: true
       stackBelow: 640
       title: Subject
       titleKey: app.settings.grants-columns.subject
@@ -40,6 +42,7 @@ spec:
       title: Permissions
       titleKey: app.settings.grants-columns.permissions
     - valueKey: created
+      sizeToContent: true
       stackBelow: 640
       title: Granted
       titleKey: app.settings.grants-columns.granted

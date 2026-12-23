@@ -291,7 +291,8 @@
     },
     "Button/access-revoke": {
       "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
-      "actions.rest[0].successMessage": "app.settings.access-revoke.success"
+      "actions.rest[0].successMessage": "app.settings.access-revoke.success",
+      "label": "app.settings.access-revoke.label"
     },
     "Button/settings-registry-add-cta": {
       "label": "app.settings.registries.add"
@@ -745,10 +746,10 @@
       "emptyText": "app.settings.access-shared.empty",
       "rowActions[0].disabledReason": "app.settings.access-shared.cannot-remove",
       "rowActions[0].label": "app.settings.access-shared.stop",
-      "rowActions[1].disabledReason": "app.settings.access-shared.cannot-finish",
-      "rowActions[1].label": "app.settings.access-shared.finish",
-      "rowActions[2].disabledReason": "app.settings.access-shared.cannot-remove",
-      "rowActions[2].label": "app.settings.access-shared.remove"
+      "rowActions[1].disabledReason": "app.settings.access-shared.cannot-remove",
+      "rowActions[1].label": "app.settings.access-shared.remove",
+      "rowActions[2].disabledReason": "app.settings.access-shared.cannot-finish",
+      "rowActions[2].label": "app.settings.access-shared.finish"
     },
     "Table/marketplace-registries": {
       "actions.rest[0].confirmation.message": "app.settings.registries.turn-off-message",
