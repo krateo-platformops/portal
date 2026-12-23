@@ -22,6 +22,7 @@ spec:
     axis:
       "y":
         title: USD
+        titleKey: app.agents.cost.axis-usd
     data: []
   widgetDataTemplate:
   - forPath: data

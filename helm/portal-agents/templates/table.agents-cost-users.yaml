@@ -20,6 +20,7 @@ spec:
     columns:
     - valueKey: name
       title: User
+      titleKey: app.agents.cost.column-user
     dataSource: []
   widgetDataTemplate:
   - forPath: columns

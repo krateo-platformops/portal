@@ -24,6 +24,7 @@ spec:
     columns:
     - valueKey: name
       title: Agent
+      titleKey: app.agents.column.agent
     dataSource: []
   widgetDataTemplate:
   - forPath: columns
