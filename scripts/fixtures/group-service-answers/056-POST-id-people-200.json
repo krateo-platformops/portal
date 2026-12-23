@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/identity/v1/groups/{id}/people",
+    "origin": "the portal"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "e221932f-1f91-45da-b02c-af09e931df3e",
+    "username": "dave",
+    "displayName": "dave Example",
+    "atNextSignIn": "ruleDecides",
+    "removable": true
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "id": "1caefc80-9fc6-4048-8b18-1d2d9894c0e0",
+    "name": "/krateo:pam:x",
+    "parentId": "",
+    "people": 1,
+    "peopleMore": false,
+    "bindings": 0,
+    "protected": false,
+    "fromInstallation": false,
+    "allows": [
+      "removePeople",
+      "describe",
+      "delete"
+    ],
+    "rules": [],
+    "boundTo": [],
+    "can": {
+      "change": true
+    }
+  }
+}

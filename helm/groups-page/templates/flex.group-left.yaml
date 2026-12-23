@@ -1,0 +1,33 @@
+{{/* The left column of the group page: the people, then what uses the group (where "Give access" lives). Both are always drawn, so the column has nothing to decide
+     and reads nothing itself; the right column (flex.group-side) holds the details, the rules and the groups inside. Same depth as the right column's cards. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-left
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: group-people-card
+    - resourceRefId: group-bound-card
+  resourcesRefs:
+    items:
+    - id: group-people-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: group-bound-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-bound-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

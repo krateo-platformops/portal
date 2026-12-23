@@ -1,0 +1,175 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "can": {
+      "change": true
+    },
+    "effectiveWithinSeconds": 3600,
+    "items": [
+      {
+        "id": "4248cfbf-77f2-4c63-8200-3705bc3ffb64",
+        "name": "/admins",
+        "parentId": "",
+        "people": 2,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": true,
+        "fromInstallation": false,
+        "allows": []
+      },
+      {
+        "id": "5caff3b4-73d8-4cfb-b72e-429eef488e2a",
+        "name": "/big",
+        "parentId": "",
+        "people": 100,
+        "peopleMore": true,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "people",
+          "describe",
+          "delete",
+          "createInside"
+        ]
+      },
+      {
+        "id": "5eb31865-1c32-4c6f-a9f8-0f43b1a40fa6",
+        "name": "/devs",
+        "parentId": "",
+        "people": 2,
+        "peopleMore": false,
+        "bindings": 1,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "people",
+          "describe",
+          "delete",
+          "createInside"
+        ]
+      },
+      {
+        "id": "7fe1420a-63f0-409c-b4c2-6adede6a01d8",
+        "name": "/e2e",
+        "parentId": "",
+        "people": 0,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "people",
+          "describe",
+          "delete",
+          "createInside"
+        ]
+      },
+      {
+        "id": "1caefc80-9fc6-4048-8b18-1d2d9894c0e0",
+        "name": "/krateo:pam:x",
+        "parentId": "",
+        "people": 1,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "removePeople",
+          "describe",
+          "delete"
+        ]
+      },
+      {
+        "id": "05eecd0e-5978-4052-bb1c-8a394966cb8a",
+        "name": "/plain",
+        "parentId": "",
+        "people": 1,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "people",
+          "describe",
+          "delete",
+          "createInside"
+        ]
+      },
+      {
+        "id": "adc369f3-3f7f-4c19-b97f-554ab275c811",
+        "name": "/team",
+        "parentId": "",
+        "people": 0,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "people",
+          "describe",
+          "delete",
+          "createInside"
+        ]
+      },
+      {
+        "id": "436a1b57-c950-4bea-84ea-d775d6937e08",
+        "name": "/team/dev",
+        "parentId": "adc369f3-3f7f-4c19-b97f-554ab275c811",
+        "people": 1,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": false,
+        "allows": [
+          "people",
+          "describe",
+          "delete",
+          "createInside"
+        ]
+      },
+      {
+        "id": "6109b71e-1e62-4dfe-9a36-4c7c08305328",
+        "name": "/tenants",
+        "parentId": "",
+        "people": 1,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": true,
+        "allows": [
+          "people",
+          "createInside"
+        ]
+      },
+      {
+        "id": "133c8a4b-4b59-47a3-a90c-6c3b436976d2",
+        "name": "/tenants/legacy",
+        "parentId": "6109b71e-1e62-4dfe-9a36-4c7c08305328",
+        "people": 0,
+        "peopleMore": false,
+        "bindings": 0,
+        "protected": false,
+        "fromInstallation": true,
+        "allows": [
+          "people",
+          "createInside"
+        ]
+      }
+    ],
+    "nameRule": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+    "nested": true,
+    "next": "",
+    "top": {
+      "create": true
+    }
+  }
+}

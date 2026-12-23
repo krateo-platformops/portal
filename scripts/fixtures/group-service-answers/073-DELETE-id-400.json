@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=x",
+    "origin": "the portal"
+  },
+  "status": 400,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 400,
+    "reason": "BadRequest",
+    "message": "bad_request: people is the number of people you saw in the group, 0 to 10000",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

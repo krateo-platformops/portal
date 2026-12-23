@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/identity/v1/groups",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "from_installation_settings: /tenants is declared by KeycloakGroup krateo-system/tenants: change it there",
+    "details": {
+      "name": "/tenants",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "KeycloakGroup",
+          "field": "krateo-system/tenants",
+          "message": "declares /tenants"
+        }
+      ]
+    }
+  }
+}

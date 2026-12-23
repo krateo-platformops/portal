@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}/people/{id}",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "from_installation_settings: this membership of /requested is declared by GroupMembership krateo-system/frank-requested-helm: change it there",
+    "details": {
+      "name": "/requested",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "GroupMembership",
+          "field": "krateo-system/frank-requested-helm",
+          "message": "declares this membership of /requested"
+        }
+      ]
+    }
+  }
+}

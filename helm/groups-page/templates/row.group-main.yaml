@@ -1,0 +1,37 @@
+{{/* The group body: the people and what uses the group on the left (two thirds), the details, rules and inner groups on the right. At narrow widths both take the full width. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-main
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  widgetData:
+    allowedResources:
+    - flexes
+    alignment: top
+    items:
+    - resourceRefId: group-left
+      size: 16
+      xs: 24
+      lg: 16
+    - resourceRefId: group-side
+      size: 8
+      xs: 24
+      lg: 8
+  resourcesRefs:
+    items:
+    - id: group-left
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-left
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: group-side
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-side
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

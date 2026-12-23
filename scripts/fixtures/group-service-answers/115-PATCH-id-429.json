@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/identity/v1/groups/{id}",
+    "origin": "the portal"
+  },
+  "status": 429,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "retry-after": "60"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 429,
+    "reason": "TooManyRequests",
+    "message": "too_many_requests: slow down",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=1",
+    "origin": "the portal"
+  },
+  "status": 409,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 409,
+    "reason": "Conflict",
+    "message": "people_changed: people joined the group since you looked",
+    "details": {
+      "name": "/e2e/people-grp",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "FieldValueInvalid",
+          "field": "people",
+          "message": "2"
+        }
+      ]
+    }
+  }
+}

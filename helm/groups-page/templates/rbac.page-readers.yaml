@@ -1,0 +1,50 @@
+{{/* WHO SEES /groups. One grant: read of the pages in this chart's namespace.
+
+     The sidebar mechanism is the same as every page chart (#261): the portal discovers the namespaces
+     where the CALLER may `list` page roots and lists the roots in each as that caller, so a group with no
+     RoleBinding here never sees the entry. A deep link still routes (routes are not RBAC-filtered) and
+     the page's content /call returns 403, which is where the defence belongs.
+
+     THIS GRANTS NOTHING ON GROUPS, deliberately. The groups are the sign-in system's own and the
+     service decides, per person, whether they may look (`get`, `list` on `groups`, API group
+     identity.krateo.io) and whether they may change (`create`, `update`, `delete` on `groups`, `create`,
+     `delete` on `groups/people`). Those are ordinary Kubernetes RBAC on names with no objects behind
+     them, granted where the platform's administrators are made. No ClusterRole anywhere here
+     (scripts/lint-caller-cluster-reads.py). */}}
+{{- range $g := .Values.readerGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-read-groups-pages
+  namespace: {{ $.Values.namespace }}
+rules:
+- apiGroups:
+  - widgets.templates.krateo.io
+  resources:
+  - '*'
+  verbs:
+  - get
+  - list
+- apiGroups:
+  - templates.krateo.io
+  resources:
+  - restactions
+  verbs:
+  - get
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-read-groups-pages
+  namespace: {{ $.Values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "portal.groupObjectName" $g }}-read-groups-pages
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: {{ $g }}
+{{- end }}

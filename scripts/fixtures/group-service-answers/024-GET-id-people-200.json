@@ -1,0 +1,88 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/identity/v1/groups/{id}/people?limit=10",
+    "origin": "none"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "items": [
+      {
+        "id": "cb5d780d-4041-45f7-b336-f0f2a08b63eb",
+        "username": "bulk001",
+        "displayName": "Bulk bulk001",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "3f09f61e-adba-42d3-8d39-8e8804873038",
+        "username": "bulk002",
+        "displayName": "Bulk bulk002",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "633f9f8a-1db9-4cd6-b13a-572d6a8f2953",
+        "username": "bulk003",
+        "displayName": "Bulk bulk003",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "c71071e9-d36c-4258-8a01-cc3d720a0da0",
+        "username": "bulk004",
+        "displayName": "Bulk bulk004",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "cc22594a-d0db-4261-8641-fce1effd5f4c",
+        "username": "bulk005",
+        "displayName": "Bulk bulk005",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "5c0425e5-e7a1-4f1e-a6a9-a759c9c6bd68",
+        "username": "bulk006",
+        "displayName": "Bulk bulk006",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "dcaccb05-8367-41cb-85cf-083849cc65f7",
+        "username": "bulk007",
+        "displayName": "Bulk bulk007",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "27f560e6-075f-49a5-b073-6f739f79b7d8",
+        "username": "bulk008",
+        "displayName": "Bulk bulk008",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "5a37987e-6d83-477a-bde7-09f562f02bf1",
+        "username": "bulk009",
+        "displayName": "Bulk bulk009",
+        "atNextSignIn": "stays",
+        "removable": true
+      },
+      {
+        "id": "bc4979e4-8dd4-4d45-a5f1-0a035d0d069f",
+        "username": "bulk010",
+        "displayName": "Bulk bulk010",
+        "atNextSignIn": "stays",
+        "removable": true
+      }
+    ],
+    "next": "o10",
+    "peopleMore": false,
+    "total": 120
+  }
+}

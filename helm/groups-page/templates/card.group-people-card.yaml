@@ -1,0 +1,76 @@
+{{/* The people in the group. Each row names who a rule will decide for at the next sign-in, so that is said BEFORE
+     a person is added or removed, not after they come back. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: People
+    titleKey: app.groups.group-people.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - tables
+    - results
+    - alerts
+    - buttons
+    - paragraphs
+    items:
+    - resourceRefId: group-people
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.people // []) | length) == 0 then [ { resourceRefId: "group-people-empty" } ] else [ { resourceRefId: "group-people" } ] end) + (if (.peopleCut // false) then [ { resourceRefId: "group-people-more" } ] + (if (.peopleNext // 0) > 0 then [ { resourceRefId: "group-people-show-more" } ] else [] end) else [] end) + [ { resourceRefId: "group-people-visible" }, { resourceRefId: "group-effect" }, { resourceRefId: "group-add-person" } ] }'
+  resourcesRefs:
+    items:
+    - id: group-people
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET
+    - id: group-people-visible
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-visible
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: group-people-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: group-people-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-more
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: group-people-show-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-people-show-more
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: group-add-person
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-add-person
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: group-effect
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-effect
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

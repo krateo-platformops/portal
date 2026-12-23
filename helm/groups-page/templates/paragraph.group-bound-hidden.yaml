@@ -1,0 +1,26 @@
+{{/* The service named fewer role bindings than it counted: the rest are ones this person may not list, and only their number is given. Said, never hidden: the list above is not all of what uses the group. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-bound-hidden
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: More role bindings name this group that you can't see.
+    textKey: app.groups.group-bound.hidden
+    textParams:
+      count: 0
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { count: (.boundHidden // 0) } }'
+  resourcesRefs:
+    items: []

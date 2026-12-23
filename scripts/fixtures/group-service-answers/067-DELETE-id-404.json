@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=0",
+    "origin": "the portal"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 404,
+    "reason": "NotFound",
+    "message": "not_found: no such group",
+    "details": {
+      "kind": "groups"
+    }
+  }
+}

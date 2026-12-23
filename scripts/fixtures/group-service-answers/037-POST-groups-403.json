@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/identity/v1/groups",
+    "origin": "the portal"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 403,
+    "reason": "Forbidden",
+    "message": "protected_group: /admins is protected and cannot be created or changed here",
+    "details": {
+      "name": "/admins",
+      "kind": "groups"
+    }
+  }
+}

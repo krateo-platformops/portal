@@ -1,0 +1,85 @@
+{{/* "Delete this group". The one destructive action, ALWAYS in the header: disabled, with the reason, unless the service says this person may change
+     groups and that this group can be deleted (`allows` has delete). The reason is the one that is true, most specific first. The click is never
+     what decides: the service refuses a delete that should not happen, and the page says its refusal (errorMessageCases) with what stands in the way.
+
+     THE CONFIRMED NUMBER. DELETE carries `people=<n>`, the number of people the person saw in the confirmation. It is written into `query` when the
+     page is built, from the number the service gave (10000 for a group with more, which the service compares the same way), so what is confirmed is exactly
+     what is sent. If the group grew meanwhile the service answers people_changed with the new number, nothing is deleted, and the person confirms again.
+     Where it leads: the list, afterwards. Each binding that stands in the way links to its resources page; a group inside is named as text (a cause
+     names it by its real name, and its page is reached by an id the refusal does not carry); a rule is named as text. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-delete
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize, refused]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Delete this group
+    labelKey: app.groups.group-delete.label
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    clickActionId: delete
+    disabled: true
+    disabledReason: This can’t be changed from here.
+    disabledReasonKey: app.groups.group-action.disabled-read-only
+    actions:
+      service:
+        - id: delete
+          type: service
+          service: groups
+          method: DELETE
+          path: /${id}
+          query:
+            people: "0"
+          confirmation:
+            title: Delete this group?
+            message: People lose what this group gives them.
+            okLabel: Delete group
+          successMessage: Group deleted.
+          successMessageKey: app.groups.group-delete.success
+          errorMessage: The group could not be deleted.
+          errorMessageKey: app.groups.group-delete.error
+          onSuccessNavigateTo: /groups
+          # A refusal that the page can explain better than a notice: the page rereads with this and shows what still uses the group (in_use) or the new
+          # number of people to confirm (people_changed). The moment makes a second identical refusal a new value, so it rereads again.
+          onErrorSetExtras:
+            refused: '${ ((.response.message // "") | split(":")[0]) + "@" + (now | tostring) }'
+          loading:
+            display: true
+          causeLinks:
+            - reason: RoleBinding
+              split: /
+              parts: [namespace, name]
+              path: /resources/${namespace}/rbac.authorization.k8s.io/v1/rolebindings/${name}
+            - reason: ClusterRoleBinding
+              path: /resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/${field}
+            {{- include "groups.declaredCauseLinkItems" . | nindent 12 }}
+          errorMessageCases:
+            {{- include "groups.errorCases" . | nindent 12 }}
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ ((.group.canDelete // false) and (.group.countKnown // false) and ((.group.tooLarge // false) | not)) | not }'
+    - forPath: disabledReasonKey
+      expression: >-
+        ${ if (.fullNames // false) then "app.groups.group-action.disabled-full-names"
+           elif (.group.note // "") == "protected" then "app.groups.group-delete.disabled-protected"
+           elif (.group.note // "") == "settings" then "app.groups.group-delete.disabled-settings"
+           elif ((.group.canDelete // false) and (.group.tooLarge // false)) then "app.groups.group-delete.disabled-too-large"
+           elif ((.group.canDelete // false) and ((.group.countKnown // false) | not)) then "app.groups.group-delete.disabled-no-count"
+           else "app.groups.group-action.disabled-read-only" end }
+    - forPath: actions.service[0].query
+      expression: '${ { people: ((.group.people // "") | tostring) } }'
+    - forPath: actions.service[0].confirmation
+      expression: '${ .deleteConfirmation }'
+  resourcesRefs:
+    items: []

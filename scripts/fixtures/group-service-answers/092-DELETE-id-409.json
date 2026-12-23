@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/identity/v1/groups/{id}?people=0",
+    "origin": "the portal"
+  },
+  "status": 409,
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "metadata": {},
+    "status": "Failure",
+    "code": 409,
+    "reason": "Conflict",
+    "message": "in_use: /unclear is in use and cannot be deleted",
+    "details": {
+      "name": "/unclear",
+      "kind": "groups",
+      "causes": [
+        {
+          "reason": "Rule",
+          "field": "corp",
+          "message": "a rule of another kind"
+        }
+      ]
+    }
+  }
+}

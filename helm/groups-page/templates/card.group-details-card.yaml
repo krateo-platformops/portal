@@ -1,0 +1,42 @@
+{{/* The group at a glance: its real name, its description when the provider has descriptions, how many people and how many role bindings name it. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-details-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Details
+    titleKey: app.groups.group-details.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - descriptions
+    - buttons
+    items:
+    - resourceRefId: group-details
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "group-details" } ] + (if (.group.hasDescription // false) then [ { resourceRefId: "group-describe" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: group-details
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-details
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: group-describe
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: group-describe
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

@@ -61,6 +61,10 @@ which CI runs. An iterator never fans out per-namespace LISTs (`/namespaces/<ns>
 different kinds: snowplow's cluster-list collapse reads only the first element's kind for an admin.
 List each kind cluster-scope under a `userAccessFilter` instead (see `restaction.composition-detail.yaml`).
 
+## Before you upgrade
+
+- **Groups pages** read and change groups through the groups service that identity-lifecycle 0.21.0 or later provides (off by default there). Without it the pages say that groups are managed elsewhere and name the version; nothing is checked at install time, because the service is only needed where it is switched on.
+
 ## Develop & release
 
 ```sh

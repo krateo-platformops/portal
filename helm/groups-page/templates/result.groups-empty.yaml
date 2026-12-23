@@ -1,0 +1,27 @@
+{{/* What /groups says IN PLACE OF the table when the read worked and there are no groups at all. It says what a group is for here and what to do next; the create action
+     stays in the header (one filled button), this only points at it. A person who may not create groups is not told to. The unreadable and the not-configured cases
+     are other widgets (groups-unavailable), so a failed read never looks like "no groups". */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: groups-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  identityContext:
+    - username
+  apiRef:
+    name: groups-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: info
+    title: No groups yet
+    titleKey: app.groups.empty.title
+    subTitle: With a group, several people get the same rights at once. There are none yet.
+    subTitleKey: app.groups.empty.body-view
+  widgetDataTemplate:
+    - forPath: subTitleKey
+      expression: '${ if (.canCreate // false) then "app.groups.empty.body-create" else "app.groups.empty.body-view" end }'
+  resourcesRefs:
+    items: []

@@ -237,6 +237,18 @@ check('control: a filter that emits the key without a label is caught',
 
 
 
+# --- the groups pages: the REAL roots of the groups-page chart through the portal's filter ----------------------------------
+# /groups is a sidebar entry (labelled, keyed); /groups/{id} carries the route and NO label, so it is a route-only item (no entry in the sidebar) whose ref names its own root.
+gdocs = tbi.render(os.path.join(HERE, '..', 'helm', 'groups-page'))
+groots = [d for d in gdocs if d.get('kind') == 'Flex' and 'krateo.io/nav-path' in ((d.get('metadata') or {}).get('annotations') or {})]
+gout = run_on({'pages': [{'metadata': {'name': d['metadata']['name'], 'namespace': d['metadata'].get('namespace', ''), 'annotations': d['metadata']['annotations']}} for d in groots]})
+gitems = {i['path']: i for i in gout['items']}
+check('the groups chart has two roots, /groups and /groups/{id}', sorted(gitems) == ['/groups', '/groups/{id}'], str(sorted(gitems)))
+check('/groups is a sidebar entry with its label and key', (gitems['/groups'].get('label'), gitems['/groups'].get('labelKey')) == ('Groups', 'app.groups.header.title'), str(gitems['/groups']))
+check('/groups/{id} is a route with no label and no key: it routes and stays out of the sidebar', 'label' not in gitems['/groups/{id}'] and 'labelKey' not in gitems['/groups/{id}'], str(gitems['/groups/{id}']))
+check('both items name the groups-page root they belong to', misplaced(gout) == [] and all('resourceRefId' in i for i in gout['items']), str(gout['items']))
+check('control: the filter without `namespace` is caught on the real roots', len(misplaced(run_on({'pages': [{'metadata': {'name': d['metadata']['name'], 'namespace': d['metadata'].get('namespace', ''), 'annotations': d['metadata']['annotations']}} for d in groots]}, stripped))) == 2, '')
+
 # --- the group order is stated, not an accident of nav-order numbers --------------------------------------------
 def g(name, order, group=None):
     return page(f'page-{name}', f'krateo-{name}', path=f'/{name}', label=name, order=str(order), **({'group': group} if group else {}))
