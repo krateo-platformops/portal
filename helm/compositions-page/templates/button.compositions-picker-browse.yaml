@@ -1,0 +1,23 @@
+{{/* "Browse all blueprints →", the picker's footer: the full blueprints grid, one click away, for a person who wants more than the list shows. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-picker-browse
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  widgetData:
+    label: Browse all blueprints →
+    labelKey: app.compositions.picker.browse-all
+    type: link
+    size: middle
+    clickActionId: browse
+    actions:
+      navigate:
+        - id: browse
+          type: navigate
+          path: /blueprints
+  resourcesRefs:
+    items: []

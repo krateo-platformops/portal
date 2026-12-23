@@ -734,6 +734,14 @@ def check_cluster_notice():
     expect(f, 'the Alert carries the keys and their values beside the English', [alert[k] for k in ('titleKey', 'titleParams', 'descriptionKey', 'descriptionParams')],
            ['app.compositions.filter.cluster-down-title-only', {'clusters': 'prod-us', 'count': 1}, 'app.compositions.filter.cluster-down-description-only', {'count': 1}])
     expect(f, 'a Down and a Healthy picked: the link is to the Down one', mixed['href'], '/clusters/team-a/prod-us')
+    two = resolve({'status': 'all', 'cluster': 'prod-us,edge-milan'}, FLEET, cds=CDS, targets=TARGETS + [{'name': 'edge-milan', 'ns': 'team-a', 'conn': 'Down'}])
+    expect(f, 'several Down picked: the alert links the clusters list at its Down chip, not nothing', (two['clusterNotice']['href'], two['clusterNotice']['titleParams']['count']), ('/clusters?health=down', 2))
+    bt = w('Button', 'compositions-cluster-down-open-many', two)
+    expect(f, 'several Down picked: the Alert draws View clusters, which opens that list', (w('Alert', 'compositions-cluster-down', two)['actions'], bt['label'], bt['labelKey'], bt['actions']['navigate'][0]['path']),
+           ([{'resourceRefId': 'open-clusters'}], 'View clusters', 'app.compositions.detail.view-clusters', '/clusters?health=down'))
+    one_b = w('Button', 'compositions-cluster-down-open', fleet({'status': 'all', 'cluster': 'prod-us'}))
+    expect(f, 'CONTROL: one Down picked: still View cluster, to that cluster', (w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-us'}))['actions'], one_b['label'], one_b['actions']['navigate'][0]['path']),
+           ([{'resourceRefId': 'open-cluster'}], 'View cluster', '/clusters/team-a/prod-us'))
     expect(f, 'no Down cluster picked: no button', w('Alert', 'compositions-cluster-down', fleet({'status': 'all', 'cluster': 'prod-eu'}))['actions'], [])
     group = w('Flex', 'compositions-scope-group', fleet())
     expect(f, 'the toolbar group carries the Cluster chips after the scope', items(group),

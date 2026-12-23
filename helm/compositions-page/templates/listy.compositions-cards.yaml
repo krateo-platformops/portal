@@ -76,8 +76,6 @@ spec:
           labelKey: app.compositions.menu.pin
           icon: fa-thumbtack
           type: default
-      cardCta: Open composition
-      cardCtaKey: app.compositions.cards.open
       navigateTo: '{route}'
       color:
         value: '{tone}'

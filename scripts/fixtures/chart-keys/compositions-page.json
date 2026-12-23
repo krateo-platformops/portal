@@ -770,12 +770,18 @@
     "Button/compositions-cluster-down-open": {
       "label": "app.compositions.detail.view-cluster"
     },
+    "Button/compositions-cluster-down-open-many": {
+      "label": "app.compositions.detail.view-clusters"
+    },
     "Button/compositions-create": {
       "actions.openDrawer[0].title": "app.compositions.picker.title",
       "label": "app.compositions.empty.create"
     },
     "Button/compositions-more-link": {
       "label": "app.compositions.more.open-full-list"
+    },
+    "Button/compositions-picker-browse": {
+      "label": "app.compositions.picker.browse-all"
     },
     "Button/compositions-show-platform": {
       "label": "app.compositions.empty.show-platform"
@@ -872,7 +878,6 @@
       "actions.rest[1].confirmation.title": "app.compositions.menu.pause-confirm-title",
       "actions.rest[1].successMessage": "app.compositions.detail.paused",
       "actions.rest[2].successMessage": "app.compositions.menu.resumed",
-      "itemTemplate.cardCta": "app.compositions.cards.open",
       "itemTemplate.rowActions[0].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[1].label": "app.compositions.menu.pause",
       "itemTemplate.rowActions[2].label": "app.compositions.menu.resume",
@@ -880,7 +885,7 @@
       "itemTemplate.rowActions[4].label": "app.compositions.menu.pin"
     },
     "Listy/compositions-picker-list": {
-      "itemTemplate.linkText": "app.compositions.picker.use"
+      "itemTemplate.rowActions[0].label": "app.compositions.picker.create"
     },
     "Listy/list-composition-detail-problems": {
       "footer": [
@@ -1067,6 +1072,9 @@
       "text": [
         "app.compositions.more.shown"
       ]
+    },
+    "Paragraph/compositions-picker-intro": {
+      "text": "app.compositions.picker.intro"
     },
     "Paragraph/compositions-picker-note": {
       "text": [

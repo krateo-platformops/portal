@@ -693,9 +693,13 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     expect(f, 'blueprint rows carry the tag, others their connection',
            {b['name']: (b['state'], b['stateLabel']) for b in out['blueprints']},
            {'payments-api': ('ChartUnreachable', 'Chart unreachable'), 'web': ('Healthy', 'Healthy'), 'billing': ('Healthy', 'Healthy')})
-    lst = widget_data(chart, 'Listy', 'cluster-detail-blueprints', out, ex(name='prod-eu'), 'blueprints list')
-    expect(f, 'the list links each blueprint', lst['itemTemplate']['navigateTo'], '/blueprints/{namespace}/{name}')
-    expect(f, 'the list colours the tag red', lst['itemTemplate']['color']['map']['ChartUnreachable'], 'red')
+    tbl = widget_data(chart, 'Table', 'cluster-detail-blueprints-table', out, ex(name='prod-eu'), 'blueprints table')
+    expect(f, '"Blueprints that deploy here": Blueprint, Namespace, State', [c['title'] for c in tbl['columns']], ['Blueprint', 'Namespace', 'State'])
+    rows = {r[0]['stringValue']: {c['valueKey']: c for c in r} for r in tbl['dataSource']}
+    expect(f, 'the table opens each blueprint by its namespace and name', (tbl['rowNavigateTo'], rows['payments-api']['route']['stringValue']), ('{route}', '/blueprints/krateo-system/payments-api'))
+    expect(f, 'the State tag says the word and is red for an unreachable chart, green for a healthy one',
+           (rows['payments-api']['state']['stringValue'], rows['payments-api']['state']['color'], rows['web']['state']['color']), ('Chart unreachable', 'red', 'green'))
+    expect(f, 'the compositions table says Kind, not Type', [c['title'] for c in widget_data(chart, 'Table', 'cluster-detail-compositions', out, ex(name='prod-eu'), 'compositions table')['columns']], ['Name', 'Namespace', 'Kind', 'Status', 'Created'])
     al = widget_data(chart, 'Alert', 'cluster-detail-chart-alert', out, ex(name='prod-eu'), 'chart alert')
     expect(f, 'chart Alert', (al['type'], al['titleKey'], al['titleParams']), ('error', 'app.clusters.alert.chart-title', {'name': 'prod-eu'}))
     # AuthnUnreachable on a composition of this cluster.
@@ -854,7 +858,7 @@ def check_compositions_come_from_the_hub(chart):
     expect(f, 'statuses read Unknown, newest first', [(c['name'], c['readyLabel'], c['readyColor']) for c in out['compositions']],
            [('fireworks-eu', 'Unknown', 'gray'), ('ledger-prod', 'Unknown', 'gray'), ('checkout-prod', 'Unknown', 'gray')])
     tbl = widget_data(chart, 'Table', 'cluster-detail-compositions', out, ex(), 'compositions table')
-    expect(f, 'table: columns', [c['title'] for c in tbl['columns']], ['Name', 'Namespace', 'Type', 'Status', 'Created'])
+    expect(f, 'table: columns', [c['title'] for c in tbl['columns']], ['Name', 'Namespace', 'Kind', 'Status', 'Created'])
     first = {c['valueKey']: c for c in tbl['dataSource'][0]}
     expect(f, 'table: a row', (first['name']['stringValue'], first['namespace']['stringValue'], first['kind']['stringValue'],
                                first['status']['stringValue'], first['status']['color'], first['created']['format']),
