@@ -44,6 +44,8 @@ import re
 import sys
 import urllib.request
 
+import _fetch
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(os.path.dirname(HERE), 'helm', 'observability-page', 'files', 'slo')
 SOURCE = os.path.join(DIR, 'SOURCE')
@@ -117,8 +119,7 @@ def blob_sha(data):
 
 def fetch_bytes(ref):
     url = f'https://raw.githubusercontent.com/{REPO}/{ref}/{PATH}'
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        return resp.read()
+    return _fetch.fetch(url)
 
 
 def fetch(sha):
@@ -131,8 +132,7 @@ def api_blob(ref):
                                      headers={'Accept': 'application/vnd.github+json'})
     if os.environ.get('GITHUB_TOKEN'):
         request.add_header('Authorization', 'Bearer ' + os.environ['GITHUB_TOKEN'])
-    with urllib.request.urlopen(request, timeout=30) as resp:
-        return json.load(resp)['sha']
+    return json.loads(_fetch.fetch(request))['sha']
 
 
 def cut(text):

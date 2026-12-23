@@ -54,7 +54,7 @@ import re
 import shutil
 import sys
 import tempfile
-import urllib.request
+import _fetch
 
 # core-provider 2.13.150 (#733): MigratedValuesValid/AllValid/ValidationIncomplete now mean an in-process
 # validation against the served schema and CEL with update semantics (was a dry-run create); no rows
@@ -269,8 +269,7 @@ def fetch(dest, ref=CORE_PROVIDER_REF):
     os.makedirs(dest, exist_ok=True)
     for name in TABLES:
         url = RAW.format(ref=ref, name=name)
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            body = resp.read()
+        body = _fetch.fetch(url)
         with open(os.path.join(dest, f'{name}.json'), 'wb') as fh:
             fh.write(body)
         print(f'fetched {url}')
