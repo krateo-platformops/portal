@@ -10,6 +10,7 @@ Usage: test-dashboard-since.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import hashlib
 import json
 import os
@@ -67,7 +68,7 @@ def named(docs, kind, name):
 
 def jq(program, data):
     shim = f'def sha256: {json.dumps(hashlib.sha256(USER.encode()).hexdigest())}; '
-    p = subprocess.run([JQ, '-c', shim + program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    p = subprocess.run(_jqprog.argv(JQ, shim + program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if p.returncode != 0:
         raise AssertionError(f'jq failed: {p.stderr.strip()[:300]}')
     return json.loads(p.stdout)

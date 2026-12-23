@@ -17,6 +17,7 @@ Uses `helm` and `jq`. Exit code = number of failures.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import itertools
 import json
 import os
@@ -62,7 +63,7 @@ else:
 
 
 def jq(program, data):
-    proc = subprocess.run(['jq', '-c', f'def now: {CLOCK};\n' + program], input=json.dumps(data), capture_output=True, text=True)
+    proc = subprocess.run(_jqprog.argv('jq', f'def now: {CLOCK};\n' + program), input=json.dumps(data), capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)

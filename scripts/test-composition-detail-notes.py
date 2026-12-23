@@ -11,6 +11,7 @@ Usage: test-composition-detail-notes.py. Needs helm and jq. Exit code = failures
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import re
@@ -37,7 +38,7 @@ def render():
 
 
 def jq(prog, data):
-    proc = subprocess.run([JQ, '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip()[:500])
     return json.loads(proc.stdout)

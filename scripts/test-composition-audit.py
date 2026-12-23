@@ -15,6 +15,7 @@
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -54,7 +55,7 @@ def jq(program, data):
     program = program.strip()
     if program.startswith('${'):
         program = program[2:-1].strip()
-    out = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=True)
+    out = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
 

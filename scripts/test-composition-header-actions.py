@@ -9,6 +9,7 @@
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -49,7 +50,7 @@ def main():
     check('row order', [i['resourceRefId'] for i in row],
           ['composition-detail-diagnose', 'composition-detail-sync-now', 'composition-detail-more'])
     _t = next(t['expression'] for t in docs[('Flex', 'composition-detail-actions')]['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
-    _got = json.loads(subprocess.run([JQ, '-c', _t], input=json.dumps({'rollout': {'address': {'open': False}}}), capture_output=True, text=True, check=True).stdout)
+    _got = json.loads(subprocess.run(_jqprog.argv(JQ, _t), input=json.dumps({'rollout': {'address': {'open': False}}}), capture_output=True, text=True, check=True).stdout)
     check('the templated row (what is drawn) names no Refresh either', [i['resourceRefId'] for i in _got], ['composition-detail-diagnose', 'composition-detail-sync-now', 'composition-detail-more'])
     check('no Refresh button: the page is pushed live, a re-read has no job', ('Button', 'composition-detail-sync') in docs, False)
     more = docs[('Dropdown', 'composition-detail-more')]
@@ -63,11 +64,11 @@ def main():
         ('no cluster', {}, []),
         ('a remote cluster', {'name': 'prod-eu', 'hub': False}, ['composition-detail-cluster']),
     ]:
-        got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': dict(cluster, openable=True), 'blueprintOpenable': True}), capture_output=True, text=True, check=True).stdout)
+        got = json.loads(subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({'cluster': dict(cluster, openable=True), 'blueprintOpenable': True}), capture_output=True, text=True, check=True).stdout)
         check(f'menu, {label}', [i['resourceRefId'] for i in got],
               ['composition-detail-blueprint'] + want + ['composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
     # DET-1: a caller who cannot open the blueprint or the cluster page gets no entry for it (their name is plain text in the Metadata card).
-    got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps({'cluster': {'name': 'prod-eu', 'hub': False, 'openable': False}, 'blueprintOpenable': False}), capture_output=True, text=True, check=True).stdout)
+    got = json.loads(subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({'cluster': {'name': 'prod-eu', 'hub': False, 'openable': False}, 'blueprintOpenable': False}), capture_output=True, text=True, check=True).stdout)
     check('menu, nothing the caller can open', [i['resourceRefId'] for i in got], ['composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
     declared = {r['id'] for r in more['spec']['resourcesRefs']['items']}
     check('every menu item is declared', declared >= {'composition-detail-blueprint', 'composition-detail-cluster',
@@ -86,7 +87,7 @@ def main():
     tmpl = docs[('Descriptions', 'descriptions-composition-detail-built-from')]['spec']['widgetDataTemplate']
     expr = next(t['expression'] for t in tmpl if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
     data = {'detail': {'metadata': {'uid': 'u', 'labels': {'krateo.io/composition-installed-version': 'v0-3-706'}}, 'status': {'helmChartVersion': '1.8.83'}}, 'builtFrom': {'installed': '1.8.83'}}
-    got = json.loads(subprocess.run([JQ, '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
+    got = json.loads(subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
     check('the Built from card says the installed version', [i['value'] for i in got if i['label'] == 'Version'], ['1.8.83'])
 
     # Pause asks first (it stops reconciling); Resume does not. The words are the rest action's own
@@ -96,7 +97,7 @@ def main():
 
     def action_for(annotations):
         data = {'detail': {'metadata': {'name': 'orders-api', 'namespace': 'team-alpha', 'annotations': annotations}}}
-        out = subprocess.run([JQ, '-c', expr], input=json.dumps(data), capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps(data), capture_output=True, text=True, check=True).stdout
         return json.loads(out)['rest'][0]
 
     pausing = action_for({})

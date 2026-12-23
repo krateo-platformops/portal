@@ -12,6 +12,7 @@ when it is missing, other spellings gave "v?". Over the RENDERED charts, as they
 
 `--root DIR` checks another checkout (the control: origin/main before this change fails both).
 """
+import _jqprog
 import argparse
 import json
 import os
@@ -49,7 +50,7 @@ def expression(docs, kind, name, path):
 
 
 def jq(prog, data):
-    proc = subprocess.run(['jq', '-c', prog], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv('jq', prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()}')
     return json.loads(proc.stdout)

@@ -36,6 +36,7 @@ username, computed here with hashlib. Each case runs on its own, so a control re
 
 Usage: test-dashboard-layout.py [--crds DIR]
 """
+import _jqprog
 import argparse
 import copy
 import hashlib
@@ -107,7 +108,7 @@ def sha16(user):
 def jq(program, data, user=USER):
     """`program` over `data` with `sha256` supplied: the digest of `user`, as snowplow's builtin gives."""
     shim = f'def sha256: {json.dumps(hashlib.sha256(user.encode()).hexdigest())}; '
-    proc = subprocess.run([JQ, '-c', shim + program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, shim + program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()[:400]}\n  program: {program[:200]}')
     outs = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]

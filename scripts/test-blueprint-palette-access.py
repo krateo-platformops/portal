@@ -9,6 +9,7 @@ answer entry that is not allowed is not read as "no answer". Uses `helm` and `jq
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import shutil
@@ -41,7 +42,7 @@ def render():
 
 
 def jq(prog, data):
-    p = subprocess.run(['jq', '-c', prog], input=json.dumps(data), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv('jq', prog), input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
         raise AssertionError(p.stderr.strip()[:400])
     return json.loads(p.stdout)

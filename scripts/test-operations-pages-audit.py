@@ -15,6 +15,7 @@ Runs the charts' own jq where there is one. Exit code = failures.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import json
 import os
 import subprocess
@@ -55,7 +56,7 @@ def template(doc, path):
 
 
 def jq(program, data):
-    proc = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True, check=False)
+    proc = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode:
         raise AssertionError(f'jq: {proc.stderr.strip()}')
     return json.loads(proc.stdout)

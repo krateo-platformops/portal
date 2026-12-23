@@ -27,6 +27,7 @@ Usage: test-blueprint-expose.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check(flags=(), valued=())
+import _jqprog
 import hashlib
 import json
 import os
@@ -64,7 +65,7 @@ def render():
 
 
 def jq(program, data):
-    p = subprocess.run([JQ, '-c', program], input=json.dumps(data), capture_output=True, text=True)
+    p = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(f'jq failed: {p.stderr.strip()[:400]}')
     return json.loads(p.stdout)

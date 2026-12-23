@@ -15,6 +15,7 @@ JQ=gojq runs the same checks on gojq. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check()
+import _jqprog
 import importlib.util
 import json
 import os
@@ -50,7 +51,7 @@ def ns(name, tenant=None):
 
 
 def options(expr, namespaces):
-    proc = subprocess.run([JQ, '-c', expr], input=json.dumps({'namespaces': {'items': namespaces}}),
+    proc = subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({'namespaces': {'items': namespaces}}),
                           capture_output=True, text=True, check=False)
     if proc.returncode:
         raise SystemExit(f'{JQ}: {proc.stderr}')
