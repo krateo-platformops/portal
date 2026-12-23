@@ -36,8 +36,8 @@ spec:
         elif $r.ro.phase == "ready" then {label: "Ready", key: "app.compositions.rollout.ready", color: "green"}
         else {label: "Ready cannot be assessed", key: "app.compositions.rollout.unknown", color: "gray"} end;
     def rank($r): if ($r.ro.state | compositionNeedsAttention) then 0 elif ($r.ro.phase | IN("submitted", "accepted", "installing", "converging")) then 1 else 2 end;
-    ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
-    | [ ((.allCompositions // []) | if type == "array" then . else [] end)[]
+    ([ (.crdsError // empty), (.allCompositionsError // empty) ] + {{ include "portal.sharedReadErrors" . }} | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
+    | [ ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end)[]
         | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""),
             route: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),

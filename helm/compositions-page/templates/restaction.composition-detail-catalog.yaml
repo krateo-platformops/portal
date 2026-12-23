@@ -112,6 +112,23 @@ spec:
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
+    - name: foundShared
+      dependsOn:
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: foundSharedError
+      userAccessFilter:
+        verb: get
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+        nameFrom: .metadata.name
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.foundShared.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
     {{/* THE CATALOG, for what the blueprint's chart creates: its index entry's annotation krateo.io/creates (stamped by release-oci at publish: one line per
          kind, "<count> <group>/<Kind>"), the same catalog the Blueprint page and the Marketplace read (the ConfigMap, with the live index merged in). A chart that
          carries no such annotation (none does yet) or a catalog that cannot be read is "not known", never zero. */}}
@@ -136,7 +153,7 @@ spec:
     {{- include "compositions.pickItem" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
-    | (pickItem([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
+    | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
                   | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
                 (.apiVersion // ""); (.kind // "")) | map(.v)) as $hits

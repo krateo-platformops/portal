@@ -26,7 +26,7 @@ spec:
     {{- include "portal.catalogLiveStep" $ | nindent 4 }}
   filter: >
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
-    ((.allCompositions // []) | if type == "array" then . else [] end) as $all
+    ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end) as $all
     | (if ($all | length) == 1 then $all[0] else null end) as $c
     | ($c // {}) as $o
     | ([ ((.cds // []) | if type == "array" then . else [] end)[] | select(.name == ($o.cd // "") and .ns == ($o.cdNs // "") and .name != "") ][0] // {}) as $cd

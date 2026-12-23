@@ -62,7 +62,9 @@ spec:
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: >
-        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, kind: (.kind // ""), av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: (.status.workloadHealthy // null), labels: [ ((.metadata.labels // {}) | to_entries[] | select(.key | contains("krateo.io/") | not) | (.key + "=" + (.value | tostring))) ]}]
+        [.comps.items[]? | {{ include "search.compositionRow" . }}]
+    {{- include "portal.sharedKindsStages" $ | nindent 4 }}
+    {{- include "portal.sharedCompositionsStage" (dict "ctx" $ "row" "search.compositionRow") | nindent 4 }}
     {{/* blueprints — the INSTALLABLE catalog from the helm index (mirrors */}}
     {{/* blueprints-catalog), so search finds installable blueprints, not just installed ones. */}}
     {{/* Requires snowplow >= 1.4.0 (external YAML fetch). Each entry's version list is newest */}}
@@ -153,7 +155,7 @@ spec:
       def restrict: if (.type == "blueprint" and (.installed | not))
                     then . + { link: "", url: "", restricted: true, subtitle: "Not installed · Ask your platform team to install it", subtitleKey: "app.search.row.ask-install", subtitleParams: {} }
                     else . + { link: "", url: "", restricted: true, subtitle: (.place + " · Not available to you"), subtitleKey: "app.search.row.no-access", subtitleParams: { place: .place } } end;
-      ( [ (.comps // [])[] | compositionVerdict.state as $state | (.ns // "") as $ns | {
+      ( [ {{ include "portal.compositionRows" (dict "ctx" $ "listed" "comps") }}[] | compositionVerdict.state as $state | (.ns // "") as $ns | {
               title: (.name // ""),
               place: $ns,
               subtitle: $ns,

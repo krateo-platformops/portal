@@ -104,6 +104,10 @@ def served(*pairs):
 
 def scene(found, crds, labelserved=None, link=None, **more):
     d = {'name': 'x', 'namespace': 'a', 'found': found, 'crds': crds, 'labelserved': labelserved if labelserved is not None else []}
+    # the blueprint's values schema is readable here (a person who lists the definitions): the form's values are the copy's own, as the schema names them
+    props = {k: {'type': 'integer'} for k in ('a', 'onlyNew', 'onlyOld')}
+    props['size'] = {'type': 'string'}
+    d['jsonschema'] = {'data': {'values.schema.json': json.dumps({'type': 'object', 'properties': props})}}
     if link:
         d['apiVersion'], d['kind'] = link
     d.update(more)
@@ -182,7 +186,7 @@ for name, stages in (('detail', detail_stage), ('editdef', edit_stage)):
         failures.append(name + ': no labelserved stage')
         continue
     st = stages['labelserved']
-    check(name + ': labelserved waits for found', st['dependsOn']['name'], 'found')
+    check(name + ': labelserved waits for both reads of the composition (found, foundShared)', st['dependsOn']['name'], 'foundShared')
     it = st['dependsOn']['iterator']
     check(name + ': no name and namespace, no read', jq(it, {'found': [comp(NEW, OLD)]}), [])
     check(name + ': label differs from the version read: one read of that version',
@@ -215,7 +219,7 @@ check('editdef: two definitions: one read, the owner\'s namespace and version',
 portal = render('portal')
 LIST = named(portal, 'compositions-list')['spec']
 ls = {s['name']: s for s in LIST['api']}
-check('list: labelServed waits for allCompositions', (ls.get('labelServed') or {'dependsOn': {}})['dependsOn'].get('name'), 'allCompositions')
+check('list: labelServed waits for the rows that only get reaches too (sharedCompositions)', (ls.get('labelServed') or {'dependsOn': {}})['dependsOn'].get('name'), 'sharedCompositions')
 rows = lambda lv: [{'uid': 'u', 'name': 'x', 'ns': 'a', 'ts': '2026-11-04T10:00:00Z', 'kind': 'K', 'av': f'{GROUP}/{NEW}', 'lv': lv,
                     'cd': 'bp', 'cdNs': 'ns-bp', 'conditions': []}]
 it = (ls.get('labelServed') or {'dependsOn': {'iterator': '[]'}})['dependsOn']['iterator']
@@ -255,7 +259,7 @@ for w in ('compositions-table', 'compositions-cards'):
 dash = render('dashboard-page')
 GUIDE = named(dash, 'dashboard-guide')['spec']
 gs = {s['name']: s for s in GUIDE['api']}
-check('guide: labelServed waits for allCompositions', (gs.get('labelServed') or {'dependsOn': {}})['dependsOn'].get('name'), 'allCompositions')
+check('guide: labelServed waits for the rows that only get reaches too (sharedCompositions)', (gs.get('labelServed') or {'dependsOn': {}})['dependsOn'].get('name'), 'sharedCompositions')
 fc = next(d for d in dash if d.get('metadata', {}).get('name') == 'dashboard-fc-delete')
 refs = fc['spec']['resourcesRefsTemplate']
 check('guide: the Delete card writes through writeAv', refs[0]['template']['apiVersion'], '${ .first.writeAv }')
@@ -318,6 +322,69 @@ if wf:
     check('editdef values: the stage keeps this composition only', [i['metadata']['name'] for i in got], ['x'])
     check('editdef values: a failed read answers nothing', jq(wf['filter'], {'extras': {'name': 'x', 'namespace': 'a'}, 'wfound': 'not found'}), [])
     check('editdef values: the stage path', wf['path'], '${ "/apis/composition.krateo.io/" + .version + "/" + .plural }')
+
+# ---------------------------------------------------------------------------------------------
+# 8. A person who holds `get` on ONE composition by name. The `list` reads answer them nothing (found, wfound are empty, the
+#    CompositionDefinitions are not theirs to list: crds is empty); what they have is the by-name read (foundShared, the copy
+#    at the write version in wfoundShared) and the kind from discovery (namedkind: plural, version, kind, group, no definition).
+def kind_row(version, kind='K', plural='ks'):
+    return {'plural': plural, 'version': version, 'kind': kind, 'group': GROUP, 'cdName': '', 'cdNamespace': ''}
+
+
+def byname(found_shared, named=None, labelserved=None, link=None, **more):
+    d = {'name': 'x', 'namespace': 'a', 'found': [], 'foundShared': found_shared, 'crds': [], 'namedkind': named if named is not None else [kind_row(NEW)],
+         'labelserved': labelserved if labelserved is not None else []}
+    # no ConfigMap for this person: the kind's schema comes from the cluster's OpenAPI document, one entry per served version, which names the same fields
+    props = {k: {'type': 'integer'} for k in ('a', 'onlyNew', 'onlyOld')}
+    props['size'] = {'type': 'string'}
+    d['openapi'] = {'components': {'schemas': {f'v{i}': {'x-kubernetes-group-version-kind': [{'group': GROUP, 'version': v, 'kind': 'K'}],
+                                                         'properties': {'spec': {'type': 'object', 'properties': props}}}
+                                               for i, v in enumerate((NEW, OLD))}}}
+    if link:
+        d['apiVersion'], d['kind'] = link
+    d.update(more)
+    return d
+
+
+both('by name: label OLD, read at NEW only, OLD served: the label wins',
+     byname([comp(NEW, OLD)], labelserved=served((OLD, 'K'))), OLD)
+both('by name: label OLD but not served any more: the version the discovery names',
+     byname([comp(NEW, OLD)], labelserved=served()), NEW)
+both('by name: no label: the version the discovery names',
+     byname([comp(NEW)]), NEW)
+
+# the discovery reads the label's version for a person who holds the composition by name only
+for name, stages in (('detail', detail_stage), ('editdef', edit_stage)):
+    it = stages['labelserved']['dependsOn']['iterator']
+    check(name + ' by name: the label\'s version is read from foundShared', jq(it, byname([comp(NEW, OLD)])), [{'version': OLD}])
+
+wfs = edit_stage.get('wfoundShared')
+check('editdef by name: a stage reads the copy at the write version under get by name', wfs is not None, True)
+if wfs:
+    check('editdef by name: it waits for the discovery', wfs['dependsOn']['name'], 'labelserved')
+    check('editdef by name: it is read under get, by name', (wfs.get('userAccessFilter') or {}).get('verb'), 'get')
+    check('editdef by name: ... keyed on the item\'s own name', (wfs.get('userAccessFilter') or {}).get('nameFrom'), '.metadata.name')
+    check('editdef by name: the list stage stays under list', (wf or {}).get('userAccessFilter', {}).get('verb'), 'list')
+    check('editdef by name: both reads have the same iterator', wfs['dependsOn']['iterator'], (wf or {})['dependsOn']['iterator'])
+    sc = byname([withspec(comp(OLD, NEW), {'a': 1})], labelserved=served((NEW, 'K')), link=(f'{GROUP}/{OLD}', 'K'))
+    check('editdef by name: read once, at the write version, plural from the discovery', jq(wfs['dependsOn']['iterator'], sc), [{'version': NEW, 'plural': 'ks'}])
+    sc = byname([withspec(comp(NEW, NEW), {'a': 1})], labelserved=served())
+    check('editdef by name: the copy already read at the write version: nothing more is read', jq(wfs['dependsOn']['iterator'], sc), [])
+    got = jq(wfs['filter'], {'extras': {'name': 'x', 'namespace': 'a'}, 'wfoundShared': {'items': [withspec(comp(NEW, NEW), {'a': 1}), withspec(comp(NEW, NEW, name='y'), {'a': 2})]}})
+    check('editdef by name: the stage keeps this composition only', [i['metadata']['name'] for i in got], ['x'])
+
+# the form shows the values of the write version, the same as for a person who can list
+sc = byname([withspec(comp(OLD, NEW), {'a': 1})], labelserved=served((NEW, 'K')), link=(f'{GROUP}/{OLD}', 'K'),
+            wfoundShared=[withspec(comp(NEW, NEW), {'a': 1, 'onlyNew': 2})])
+check('editdef by name: a field only the newer version has is in the form', form(sc)['values'], {'a': 1, 'onlyNew': 2})
+sc = byname([withspec(comp(NEW, OLD), {'a': 1, 'size': 'new-default'})], labelserved=served((OLD, 'K')),
+            wfoundShared=[withspec(comp(OLD, OLD), {'a': 1})])
+check('editdef by name: the other version\'s default is not in the form', form(sc)['values'], {'a': 1})
+check('editdef by name: ... and Save stays on', form(sc).get('submitDisabled'), False)
+sc = byname([withspec(comp(NEW, OLD), {'a': 1})], labelserved=served((OLD, 'K')), wfoundShared=[])
+out = form(sc)
+check('editdef by name: no copy at the write version: no values', out['values'], {})
+check('editdef by name: ... Save is off', out.get('submitDisabled'), True)
 
 if failures:
     print('FAIL: composition write version')

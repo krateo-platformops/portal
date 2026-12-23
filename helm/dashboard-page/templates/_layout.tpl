@@ -39,7 +39,7 @@
 {{- end -}}
 
 {{/*
-  dashboard.compositionStages: the two steps that list the compositions the caller may see, the SAME definitions
+  dashboard.compositionStages: the steps that list the compositions the caller may see (and the ones shared with them by name), the SAME definitions
   helm/portal's compositions-list uses (portal.crdsStage and portal.allCompositionsStage, _composition-stages.tpl,
   copied into this chart and kept byte-identical by scripts/test-copied-helpers.py), so a field added to the
   projection is in both and snowplow's stage cache serves one read to all of them.
@@ -47,4 +47,6 @@
 {{- define "dashboard.compositionStages" -}}
 {{ include "portal.crdsStage" . }}
 {{ include "portal.allCompositionsStage" . }}
+{{ include "portal.sharedKindsStages" . }}
+{{ include "portal.sharedCompositionsStage" . }}
 {{- end -}}

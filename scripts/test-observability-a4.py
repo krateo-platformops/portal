@@ -445,7 +445,8 @@ def check_recon_query(on):
            "WHERE ServiceName = 'composition-dynamic-controller' AND SpanName = 'reconcile' "
            "AND Timestamp > now() - INTERVAL 24 HOUR GROUP BY kind, ns, name FORMAT JSON")
     for step in on.get('RESTAction', 'obs-reconciliation')['spec']['api']:
-        if not step.get('endpointRef') and not step.get('userAccessFilter'):
+        # the two discovery stages name the kinds the caller may find a composition of; they are read as the caller and carry no object
+        if not step.get('endpointRef') and not step.get('userAccessFilter') and step['name'] not in ('sharedVersions', 'sharedKinds'):
             f.append(f'{step["name"]}: an apiserver stage with no userAccessFilter')
         if not step.get('continueOnError') or not step.get('errorKey'):
             f.append(f'{step["name"]}: needs continueOnError and an errorKey')

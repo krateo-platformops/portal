@@ -55,8 +55,105 @@
     namespaceFrom: .metadata.namespace
   filter: >
     [.allCompositions.items[]?
-     | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), st: ({url: .status.url, urlLabel: .status.urlLabel, unrefreshedFields: .status.unrefreshedFields, installRecovery: .status.installRecovery, installFailures: .status.installFailures, healthyChildrenCount: .status.healthyChildrenCount, managedChildrenCount: .status.managedChildrenCount} + (if ((.status // {}) | has("managed")) then {managed: []} else {} end) + (if (.status.firstReadyTime // "") != "" then {firstReadyTime: .status.firstReadyTime} else {} end) + (if (.status.helmChartVersion // "") != "" then {helmChartVersion: .status.helmChartVersion} else {} end)), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))}
-     + (((.metadata.labels // {})["krateo.io/composition-version"] // "") as $lv | if $lv != "" and $lv != ((.apiVersion // "") | split("/") | if length > 1 then .[1] else "" end) then {lv: $lv} else {} end)]
+     | {{ include "portal.compositionRow" . }}]
+{{- end -}}
+
+{{/* One row of a composition list: the projection every composition list reads, written ONCE so the `list` stage above and the
+     `get` stage below cannot drift apart. Output is a jq object constructor on one line. */}}
+{{- define "portal.compositionRow" -}}
+{uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, ts: .metadata.creationTimestamp, kind: .kind, av: .apiVersion, conditions: (.status.conditions // []), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount, unreadable: .status.unreadableChildrenCount, wh: .status.workloadHealthy, whMsg: (.status.healthMessage // ""), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), placement: (.status.placement // null), st: ({url: .status.url, urlLabel: .status.urlLabel, unrefreshedFields: .status.unrefreshedFields, installRecovery: .status.installRecovery, installFailures: .status.installFailures, healthyChildrenCount: .status.healthyChildrenCount, managedChildrenCount: .status.managedChildrenCount} + (if ((.status // {}) | has("managed")) then {managed: []} else {} end) + (if (.status.firstReadyTime // "") != "" then {firstReadyTime: .status.firstReadyTime} else {} end) + (if (.status.helmChartVersion // "") != "" then {helmChartVersion: .status.helmChartVersion} else {} end)), platform: ((((.metadata.labels // {})["krateo.io/composition-name"]) == "installer") or (((.metadata.labels // {})["krateo.io/composition-definition-name"]) == "installer"))} + (((.metadata.labels // {})["krateo.io/composition-version"] // "") as $lv | if $lv != "" and $lv != ((.apiVersion // "") | split("/") | if length > 1 then .[1] else "" end) then {lv: $lv} else {} end)
+{{- end -}}
+
+
+{{/*
+  SHARING A SINGLE COMPOSITION. A person can be granted `get` on one composition by name (a Role with resourceNames) and nothing
+  else. The `list` stages above answer them nothing: `list` is not what a by-name Role holds, and the CompositionDefinitions that
+  name the kinds are not theirs to list. The three defines below read what `get` allows, and every page that lists compositions
+  carries them: a person with nothing shared sees exactly what the list gives them (scripts/test-composition-sharing.py compares).
+
+  portal.sharedKindsStages    the kinds, from the API server's own discovery (`/apis/composition.krateo.io`, `/apis/composition.krateo.io/<version>`),
+                              read AS THE CALLER, which any signed-in person may do. The kinds the CompositionDefinitions name (stage crds) are
+                              added in the next stage, never replaced: a platform that restricts discovery keeps what it had. Kind names never
+                              leave the RESTAction: no output carries one, only the compositions the caller may `get`.
+  portal.sharedCompositionsStage  one cluster-scope read per kind, each item kept only where the caller may `get` it BY NAME
+                              (userAccessFilter verb get, nameFrom the item's own name). Same projection as allCompositions.
+  portal.compositionRows      the jq expression a filter reads the rows from: `.allCompositions` (what the caller may list) plus
+                              the rows only `get` reaches, each marked `sharedViaGet: true` (matched by kind, namespace and name).
+*/}}
+{{/* The three defines take the chart's root context (`.`), or a dict for a caller whose stages are not named or shaped as compositions-list's:
+       ctx      the root context (required in the dict form)
+       row      portal.sharedCompositionsStage: the define that writes the row projection, default portal.compositionRow
+       listed   portal.compositionRows: the name of the stage the `list` rows are read from, default allCompositions
+       gate     portal.sharedKindsStages: {name, iterator} of a gate stage the discovery stages depend on, for a page that reads nothing
+                until its gate says the caller has the page (dashboard-inbox). */}}
+{{- define "portal.sharedKindsStages" -}}
+{{- $ctx := . -}}{{- $gate := dict -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $gate = (.gate | default dict) -}}{{- end -}}
+- name: sharedVersions
+  {{- if $gate.name }}
+  dependsOn:
+    name: {{ $gate.name }}
+    iterator: {{ $gate.iterator | quote }}
+  {{- end }}
+  path: /apis/composition.krateo.io
+  verb: GET
+  headers:
+  - 'Accept: application/json'
+  filter: "[.sharedVersions.versions[]? | {version: .version}]"
+  continueOnError: true
+  errorKey: sharedVersionsError
+- name: sharedKinds
+  dependsOn:
+    name: sharedVersions
+    iterator: ".sharedVersions"
+  path: ${ "/apis/composition.krateo.io/" + .version }
+  verb: GET
+  headers:
+  - 'Accept: application/json'
+  {{/* In an iterated stage the response is the item itself, not under the stage's name (hence the // .). */}}
+  filter: "(.sharedKinds // .) as $r | [$r.resources[]? | select((.name | test(\"/\")) | not) | {plural: .name, version: ($r.groupVersion | split(\"/\")[1])}]"
+  continueOnError: true
+  errorKey: sharedKindsError
+{{- end -}}
+
+{{- define "portal.sharedCompositionsStage" -}}
+{{- $ctx := . -}}{{- $row := "portal.compositionRow" -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $row = (.row | default $row) -}}{{- end -}}
+- name: sharedCompositions
+  dependsOn:
+    name: sharedKinds
+    {{/* ONE READ PER KIND, in ONE version: the version a CompositionDefinition names when one does (the highest, if two do), else the highest the discovery serves. Every served
+         version of a kind returns the same objects, so reading each version would only multiply the reads (and the informers snowplow keeps, one per version) by the versions
+         served. A kind a definition names is read in the version the list stage reads, so both stages share one cached read. Versions order by their numbers (v1-10-0 after v1-9-0). */}}
+    iterator: '(((.crds // []) | map({plural, version})) as $def | (((.sharedKinds // []) | flatten) | map({plural, version})) as $disc | (($def + $disc) | group_by(.plural) | map(. as $g | ([ $g[] | select(. as $x | any($def[]; . == $x)) ]) as $fromDef | (if ($fromDef | length) > 0 then $fromDef else $g end) | max_by(.version | ltrimstr("v") | split("-") | map(tonumber? // 0)))))'
+  path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
+  verb: GET
+  headers:
+  - 'Accept: application/json'
+  continueOnError: true
+  errorKey: sharedCompositionsError
+  userAccessFilter:
+    verb: get
+    group: composition.krateo.io
+    resourcesFrom: "[ ((.crds // []) + ((.sharedKinds // []) | flatten))[] | .plural ] | unique"
+    namespaceFrom: .metadata.namespace
+    nameFrom: .metadata.name
+  filter: >
+    [.sharedCompositions.items[]?
+     | {{ include $row $ctx }}]
+{{- end -}}
+
+{{- define "portal.compositionRows" -}}
+{{- $ctx := . -}}{{- $listed := "allCompositions" -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $listed = (.listed | default $listed) -}}{{- end -}}
+((.{{ $listed }} // []) as $listed | ($listed | map({key: ((.kind // "") + "/" + (.ns // "") + "/" + (.name // "")), value: true}) | from_entries) as $seen | $listed + [((.sharedCompositions // []) | arrays | .[]?) | select(($seen[(.kind // "") + "/" + (.ns // "") + "/" + (.name // "")] // false) | not) | . + {sharedViaGet: true}])
+{{- end -}}
+
+{{/* portal.sharedReadErrors: the errors of the discovery reads (a list, empty when none), and ONLY when the page found no composition at all. A refused discovery
+     means the kinds a person holds by name could not be looked for: with rows the page is whole (what the caller may list is shown), with none it must say it could
+     not read, never "nothing here". With the discovery refused the by-name read still covers the kinds the CompositionDefinitions name. */}}
+{{- define "portal.sharedReadErrors" -}}
+(if (({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end) | length) == 0 then ([ (.sharedVersionsError // empty), (.sharedKindsError // empty) ] | map(select(. != null and . != [] and . != ""))) else [] end)
 {{- end -}}
 
 {{/*
@@ -64,14 +161,14 @@
   one the list read the composition through (see compositions.writeTarget, _composition-pick.tpl: core-provider labels an instance with the version
   of the endpoint a write came through, so a write through another version moves it). The label travels in a row as `lv`, ONLY when it differs from the version the row was read at (a row on the version read carries nothing more). This reads the discovery
   document of each DISTINCT label version that differs from the version the row was read at: with every composition on the version read, no call.
-  The consumer reads (.labelServed | arrays | .[] | objects) as rows {servedVersion, kind}. Needs the stage `allCompositions`.
+  The consumer reads (.labelServed | arrays | .[] | objects) as rows {servedVersion, kind}. Needs the stages `allCompositions` and `sharedCompositions` (the rows are portal.compositionRows: what the caller may list and what only `get` reaches).
 */}}
 {{- define "portal.labelServedStage" -}}
 - name: labelServed
   dependsOn:
-    name: allCompositions
+    name: sharedCompositions
     iterator: >-
-      [ ((.allCompositions // []) | if type == "array" then . else [] end)[] | objects
+      [ ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end)[] | objects
         | (.lv // "") as $l
         | select($l != "" and ($l | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and $l != ((.av // "") | split("/") | if length > 1 then .[1] else "" end))
         | { version: $l } ] | unique

@@ -104,6 +104,15 @@ def pickItem($rows; $av; $k):
 [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ]
 {{- end -}}
 
+{{/* SHARING A SINGLE COMPOSITION. The detail pages find their composition with a `list` read (stage `found`);
+     a person who holds `get` on it by name only is answered nothing by it, so the pages carry a twin stage, `foundShared`, under `get` by name, and
+     read both.
+       compositions.foundRows   the expression the pages read the found composition from
+       compositions.foundLast   the stage a dependent stage waits on, so it runs after both reads */}}
+{{- define "compositions.foundRows" -}}
+([ (.found // empty), (.foundShared // empty) ] | map(if type == "array" then .[] else empty end) | reduce .[] as $r ({seen: {}, out: []}; ($r | tojson) as $k | if .seen[$k] then . else (.seen[$k] = true | .out += [$r]) end) | .out)
+{{- end -}}
+{{- define "compositions.foundLast" -}}foundShared{{- end -}}
 {{/*
   compositions.writeTarget — THE VERSION A WRITE GOES THROUGH. A write never changes the version of a composition.
 
@@ -141,7 +150,7 @@ def writeVersion($label; $read; $served; $owner; $defs; $link):
     else (($known | sort_by(wvKey(.)) | last) // "") end;
 def writeTarget($in):
   ($in.name // "") as $n | ($in.namespace // "") as $ns
-  | ([ $in.found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
+  | ([ ($in | {{ include "compositions.foundRows" . }})[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
   | (pickItem([ $mine[] | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace, paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
               ($in.apiVersion // ""); ($in.kind // "")) | map(.v)[0] // {}) as $d
   | wvGrp($d.apiVersion) as $g
@@ -149,7 +158,7 @@ def writeTarget($in):
   | ([ $mine[] | select((.kind // "") == $k and wvGrp(.apiVersion) == $g) | wvOf(.apiVersion) ] | unique) as $read
   | ((($d.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring) as $label
   | ([ ($in.labelserved | arrays | .[] | objects) | select((.kind // "") == $k) | .servedVersion ] | unique) as $served
-  | ([ $in.crds[]? | select((try (.group == $g and .kind == $k) catch false)) ]) as $defRows
+  | ([ (($in.crds | arrays | .[]), ($in.namedkind | arrays | .[])) | objects | select((try (.group == $g and .kind == $k) catch false)) ]) as $defRows
   | ((($d.metadata.labels // {})["krateo.io/composition-definition-name"] // "") | tostring) as $cdn
   | ((($d.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") | tostring) as $cdns
   | ([ $defRows[] | select($cdn != "" and (.cdName // "") == $cdn and (.cdNamespace // "") == $cdns) | .version ] | first // "") as $owner
@@ -162,16 +171,16 @@ def writeTarget($in):
   compositions.labelServedStage — the discovery document of the version a composition's label names, read ONLY when it differs from every
   version the composition was read at (a composition on the version the page read needs no extra read). It answers "is that version served for
   this kind" for writeTarget. One read per distinct label version; with no name and namespace in the extras there is no call. Needs the
-  stage `found`. The consumer reads (.labelserved | arrays | .[] | objects) as rows {servedVersion, kind}.
+  stages `found` and `foundShared` (compositions.foundLast). The consumer reads (.labelserved | arrays | .[] | objects) as rows {servedVersion, kind}.
 */}}
 {{- define "compositions.labelServedStage" -}}
 - name: labelserved
   dependsOn:
-    name: found
+    name: {{ include "compositions.foundLast" . }}
     iterator: >-
       (.name // "") as $n | (.namespace // "") as $ns
       | if $n == "" or $ns == "" then [] else
-          ([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
+          ([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
           | [ $mine[] | . as $it
               | ((($it.apiVersion // "") | split("/") | if length > 1 then .[1] else "" end)) as $rv
               | ((($it.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring) as $l

@@ -117,9 +117,52 @@ spec:
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
+    - name: foundShared
+      dependsOn:
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: foundSharedError
+      userAccessFilter:
+        verb: get
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+        nameFrom: .metadata.name
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.foundShared.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
     {{/* WHERE A WRITE GOES (compositions.writeTarget, _composition-pick.tpl): a write never changes the composition's version, so the version its own
          label names is checked for being served, and only when it differs from the ones read above. */}}
     {{- include "compositions.labelServedStage" . | nindent 4 }}
+    {{/* THE BLUEPRINT'S VALUES SCHEMA, read only to say which values the page must NOT carry (format password / writeOnly): the per-version ConfigMap in the
+         definition's own namespace, as the caller. One read, of the definition that owns the composition (else the first of its kind), at the version it was read at.
+         No schema readable (a person who holds the composition by name cannot list definitions; the ConfigMap may not be theirs): every text is left out
+         (compositions.hideTextDefs, viewSpec). */}}
+    - name: jsonschema
+      dependsOn:
+        name: {{ include "compositions.foundLast" . }}
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          def theD: .name as $n | .namespace as $ns
+            | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+                          | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                             paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                        (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {});
+          theD as $d
+          | (($d.apiVersion // "") | split("/")) as $gv
+          | ([ .crds[]? | select((try (.group == $gv[0] and .kind == $d.kind) catch false)) ]) as $rows
+          | ((($d.metadata.labels // {}) | { cdn: (.["krateo.io/composition-definition-name"] // ""), cdns: (.["krateo.io/composition-definition-namespace"] // "") })) as $o
+          | (([ $rows[] | select($o.cdn != "" and (.cdName // "") == $o.cdn and (.cdNamespace // "") == $o.cdns) ] + $rows) | .[0:1]
+             | map(. + { version: (if ($gv | length) == 2 then $gv[1] else .version end) }))
+      path: ${ "/api/v1/namespaces/" + .cdNamespace + "/configmaps/" + .plural + "-" + .version + "-jsonschema-configmap" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: jsonschemaError
     {{/* MAY THE CALLER READ A COMPOSITION OF THIS KIND IN THIS NAMESPACE? One `access` stage (snowplow #1730) per searched kind, beside the `found`
          read and asking what that read asks: `list` of the kind in the composition's namespace (the userAccessFilter above keeps an item only where
          the caller may list its kind there). `found` answers an EMPTY list both when the composition is gone and when the caller may not see it, so
@@ -130,7 +173,7 @@ spec:
          allow it, this says no, and the apiserver still decides every read. */}}
     - name: mayGet
       dependsOn:
-        name: found
+        name: {{ include "compositions.foundLast" . }}
         iterator: >-
           (.namespace // "") as $ns | (.name // "") as $n
           | if $ns == "" or $n == "" then [] else
@@ -165,8 +208,8 @@ spec:
          `name` is honoured for patch. The Upgrade control is disabled only on an explicit no; no answer (null) leaves it enabled and the apiserver decides. */}}
     - name: mayApprove
       dependsOn:
-        name: found
-        iterator: '[ [ .found[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { name: $n, namespace: $ns } ][0] // empty ]'
+        name: {{ include "compositions.foundLast" . }}
+        iterator: '[ [ {{ include "compositions.foundRows" . }}[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { name: $n, namespace: $ns } ][0] // empty ]'
       continueOnError: true
       errorKey: mayApproveError
       access:
@@ -176,10 +219,11 @@ spec:
         namespace: ${ .namespace }
         name: ${ .name }
     {{- include "compositions.syncNowSteps" . | nindent 4 }}
+    {{- include "compositions.deleteRightSteps" . | nindent 4 }}
     - name: fleet
       dependsOn:
-        name: found
-        iterator: '([ .found[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { cdn: $n, cdns: $ns, av: (.apiVersion // ""), k: (.kind // "") } ][0]) as $m | if $m == null then [] else [ ((.crds // []) + (.namedkind // []))[] | select(.group == ($m.av | split("/")[0]) and .kind == $m.k) | { version: .version, plural: .plural, cdn: $m.cdn, cdns: $m.cdns } ][0:1] end'
+        name: {{ include "compositions.foundLast" . }}
+        iterator: '([ {{ include "compositions.foundRows" . }}[]? | ((.metadata.labels // {})["krateo.io/composition-definition-name"] // "") as $n | ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") as $ns | select($n != "" and $ns != "") | { cdn: $n, cdns: $ns, av: (.apiVersion // ""), k: (.kind // "") } ][0]) as $m | if $m == null then [] else [ ((.crds // []) + (.namedkind // []))[] | select(.group == ($m.av | split("/")[0]) and .kind == $m.k) | { version: .version, plural: .plural, cdn: $m.cdn, cdns: $m.cdns } ][0:1] end'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural + "?labelSelector=" + (("krateo.io/composition-definition-name=" + .cdn + ",krateo.io/composition-definition-namespace=" + .cdns) | @uri) }
       verb: GET
       headers:
@@ -216,16 +260,19 @@ spec:
     def failed: . != null and . != [] and . != "";
     {{- include "compositions.pickItem" . | nindent 4 }}
     {{- include "compositions.writeTarget" . | nindent 4 }}
+    {{- include "portal.secretMask" . | nindent 4 }}
+    {{- include "compositions.hideTextDefs" . | nindent 4 }}
     . as $root
     | .name as $n
     | .namespace as $ns
     {{/* WHICH COMPOSITION when two kinds share this name and namespace: the one the link names (?apiVersion and ?kind),
          else the outermost (_composition-pick.tpl). `found` keeps every one of that name; this picks. */}}
-    | (pickItem([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
+    | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
                   | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
                 (.apiVersion // ""); (.kind // "")) | map(.v)) as $hits
     | ($hits[0] // {}) as $d
+    | ((try (.jsonschema | if type == "object" then .data else null end | if type == "object" then .["values.schema.json"] else null end) catch null) // null) as $schemaRaw
     | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0)) as $missing
     | ((.crdsError | failed) or (.foundError | failed) or (((.crds // []) | length) == 0)) as $readFailed
     | readVerdict(.mayGet) as $may
@@ -356,6 +403,8 @@ spec:
         },
         {{/* SYNC NOW: the header's action and its state, worked out in _sync-now.tpl. */}}
         sync: syncNow($d; accessVerdict(.maySync)),
+        {{/* Whether the caller may delete / pause / resume it: null with no answer (the buttons stay usable), false only on an explicit no (greyed, with the reason). */}}
+        may: { delete: accessVerdict(.mayDelete), pause: accessVerdict(.maySync) },
         cluster: $cluster,
         ownerKnown: $ownerKnown,
         placement: $placement,
@@ -370,7 +419,9 @@ spec:
         gone: ($missing and $may == "allowed" and (($readFailed) | not)),
         unreadable: ($missing and $may == "refused"),
         notKnown: ($missing and (($may == "allowed" and (($readFailed) | not)) | not) and ($may != "refused")),
-        detail: $d,
+        {{/* THE OBJECT AS THE MANIFEST SHOWS IT. `spec` goes through viewSpec (compositions.hideTextDefs): the fields the blueprint's values schema marks secret are
+             left out; with no readable schema (a person who holds the composition by name) every text is. */}}
+        detail: ($d | if (.spec? | type) == "object" then .spec |= viewSpec($schemaRaw) else . end),
         {{/* THE SHARED ROLLOUT PROJECTIONS (portal.compositionRollout, portal.compositionFailure): the page header's address reads
              rollout.address and the Status card's failure lines read failure. Resources are not read here (composition-resources
              carries the resource-aware rollout), so no count is made up: only what the list-side fields say. */}}
@@ -404,7 +455,7 @@ spec:
              (optional, so empty when not declared). The catalog is not read: it is the Blueprint page's. */}}
         upgrade: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
           | ($cr.served // "") as $served
-          | ((([ (.found // [])[]? ] | .[0].metadata.labels // {})["krateo.io/composition-version"]) // "") as $own
+          | ((([ ({{ include "compositions.foundRows" . }} // [])[]? ] | .[0].metadata.labels // {})["krateo.io/composition-version"]) // "") as $own
           | ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).versions // []) | map(select(. != "" and . != $served)) | length) as $others
           | ($st.helmChartVersion // "") as $inst
           | ($cr.chartVersion // "") as $target

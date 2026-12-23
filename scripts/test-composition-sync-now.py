@@ -199,6 +199,40 @@ def main():
         two = dict(dict_, found=dict_['found'] + [{'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Other', 'metadata': {'name': 'c', 'namespace': 'n'}}])
         check(f'{stage}: two kinds of one name, the link names one', jq(it, dict(two, apiVersion='composition.krateo.io/v1-0-0', kind='Other')), [{'plural': 'others', 'namespace': 'n', 'name': 'c'}])
 
+    # Delete, Pause and Resume: greyed with the reason on an explicit no from the access review, usable with no answer (the apiserver decides on the click).
+    del_stage = stages['mayDelete']
+    check('the delete access stage asks delete on the composition kind, named', (del_stage['access']['verb'], del_stage['access']['group'], del_stage['access']['resource'], del_stage['access']['name']),
+          ('delete', 'composition.krateo.io', '${ .plural }', '${ .name }'))
+    check('the delete stage asks about the same composition as maySync', del_stage['dependsOn'], stages['maySync']['dependsOn'])
+    check('the delete stage fails open (continueOnError, its own error key)', (del_stage.get('continueOnError'), del_stage.get('errorKey')), (True, 'mayDeleteError'))
+    defs_access = filt[filt.index('def accessAnswers'):filt.index('def readVerdict')]
+    may_expr = filt[filt.index('may: {', filt.index('sync: syncNow')):].split('\n')[0].strip().removeprefix('may: ').removesuffix(',')
+    def may(delete, patch):
+        return jq(defs_access + may_expr, {'mayDelete': delete, 'maySync': patch})
+    ans = lambda verb, allowed: [{'verb': verb, 'group': 'composition.krateo.io', 'resource': 'things', 'namespace': 'n', 'name': 'c', 'allowed': allowed}]
+    check('may: both refused', may(ans('delete', False), ans('patch', False)), {'delete': False, 'pause': False})
+    check('may: change level (patch yes, delete no)', may(ans('delete', False), ans('patch', True)), {'delete': False, 'pause': True})
+    check('may: delete level', may(ans('delete', True), ans('patch', True)), {'delete': True, 'pause': True})
+    check('may: no answer is not a refusal', may(None, None), {'delete': None, 'pause': None})
+    check('may: a failed stage (no entry) is not a refusal', may([], []), {'delete': None, 'pause': None})
+    dele, pause = docs[('Button', 'composition-detail-delete')], docs[('Button', 'composition-detail-pause')]
+    paused = {'metadata': {'annotations': {'krateo.io/paused': 'true'}}}
+    for label, ctx, dis, dkey, pkey, ptext in [
+            ('refused', {'may': {'delete': False, 'pause': False}, 'detail': {}}, True, 'app.compositions.delete.denied', 'app.compositions.pause.denied', 'You don’t have permission to pause this composition.'),
+            ('refused, paused', {'may': {'delete': False, 'pause': False}, 'detail': paused}, True, 'app.compositions.delete.denied', 'app.compositions.resume.denied', 'You don’t have permission to resume this composition.'),
+            ('allowed', {'may': {'delete': True, 'pause': True}, 'detail': {}}, False, '', '', ''),
+            ('no answer', {'may': {'delete': None, 'pause': None}, 'detail': {}}, False, '', '', ''),
+            ('no may at all', {'detail': {}}, False, '', '', '')]:
+        check(f'Delete, {label}: disabled', jq(template(dele, 'disabled'), ctx), dis)
+        check(f'Delete, {label}: reason key', jq(template(dele, 'disabledReasonKey'), ctx), dkey)
+        check(f'Pause, {label}: disabled', jq(template(pause, 'disabled'), ctx), dis)
+        check(f'Pause, {label}: reason key', jq(template(pause, 'disabledReasonKey'), ctx), pkey)
+    check('Pause carries its reason sentence as a literal that holds for Pause and Resume (the key says which)', pause['spec']['widgetData']['disabledReason'], 'You don’t have permission to pause or resume this composition.')
+    check('Pause has no template for the literal (the lint wants it static beside the computed key)', [t for t in pause['spec'].get('widgetDataTemplate', []) if t.get('forPath') == 'disabledReason'], [])
+    check('Delete carries its reason sentence', dele['spec']['widgetData']['disabledReason'], 'You don’t have permission to delete this composition.')
+    check('Pause and Delete grey only on an explicit no: `== false`, never `!= true`', [t['expression'] for t in dele['spec']['widgetDataTemplate'] + pause['spec']['widgetDataTemplate'] if t['forPath'] == 'disabled'],
+          ['${ .may.delete == false }', '${ .may.pause == false }'])
+
     floor = yaml.safe_load(open(os.path.join(CHART, 'Chart.yaml').replace('Chart.yaml', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.0'))['annotations']
     check('floor', floor['krateo.io/requires-core-provider'], '>= 2.13.180')
 

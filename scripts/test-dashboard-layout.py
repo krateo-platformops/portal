@@ -237,7 +237,7 @@ def case(label):
 def _():
     ra = named(DASH, 'RESTAction', 'dashboard-layout')
     stage = ra['spec']['api'][0]
-    check('the steps read the layout ConfigMap and the compositions the caller may see (for the first visit) and whether they are an admin, nothing else', [s['name'] for s in ra['spec']['api']], ['layoutCm', 'crds', 'allCompositions', 'admin'])
+    check('the steps read the layout ConfigMap and the compositions the caller may list or hold by name (for the first visit) and whether they are an admin, nothing else', [s['name'] for s in ra['spec']['api']], ['layoutCm', 'crds', 'allCompositions', 'sharedVersions', 'sharedKinds', 'sharedCompositions', 'admin'])
     check('dialled as the caller: no endpointRef, no userAccessFilter', ('endpointRef' in stage, 'userAccessFilter' in stage), (False, False))
     check('a failed read never stops the page', (stage.get('continueOnError'), stage.get('errorKey')), (True, 'layoutError'))
     it = stage['dependsOn']['iterator']
@@ -702,7 +702,7 @@ def _():
     check('the card: Pinned, as every card of the page', (card['title'], card['variant'], [i['resourceRefId'] for i in card['items']]), ('Pinned', 'outlined', ['dashboard-pinned-list', 'dashboard-pinned-manage']))
     check('its list is the rows', resolved('dashboard-pinned-list', 'Listy', out)['dataSource'], out['rows'])
     ra = named(DASH, 'RESTAction', 'dashboard-pinned')['spec']
-    check('the compositions are listed under the caller\'s own access', [(s['name'], bool(s.get('userAccessFilter'))) for s in ra['api']], [('layoutCm', False), ('crds', True), ('allCompositions', True)])
+    check('the compositions are listed under the caller\'s own access', [(s['name'], bool(s.get('userAccessFilter'))) for s in ra['api']], [('layoutCm', False), ('crds', True), ('allCompositions', True), ('sharedVersions', False), ('sharedKinds', False), ('sharedCompositions', True)])  # the discovery is read as the caller: it names kinds, no object
 
 
 @case('the compositions a person can pin are only those they may list')
@@ -713,7 +713,7 @@ def _():
         {'label': 'a', 'value': 'App/team-a/a', 'description': 'App · team-a'}, {'label': 'a', 'value': 'Db/team-a/a', 'description': 'Db · team-a'},
         {'label': 'b', 'value': 'App/team-b/b', 'description': 'App · team-b'}])
     check('none listed: an empty list, not an error', jq(ra['filter'], {}), [])
-    check('the stages are the compositions list\'s, copied (so the stage cache serves one read)', [s['name'] for s in ra['api']], ['crds', 'allCompositions'])
+    check('the stages are the compositions list\'s, copied (so the stage cache serves one read)', [s['name'] for s in ra['api']], ['crds', 'allCompositions', 'sharedVersions', 'sharedKinds', 'sharedCompositions'])
     portal = named(render('portal'), 'RESTAction', 'compositions-list')['spec']['api']
     mine = {s['name']: s for s in named(DASH, 'RESTAction', 'dashboard-pinned')['spec']['api']}
     theirs = {s['name']: s for s in portal}

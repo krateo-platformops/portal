@@ -279,7 +279,7 @@ spec:
     | def writeAv: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
         | ($av | split("/")) as $p
         | if $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) != null) then ($p[0] + "/" + $l) else $av end;
-    ([ ((.allCompositions // []) | if type == "array" then . else [] end)[]
+    ([ ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end)[]
          | select(isPlatformNs(.ns) | not)
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
          | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), writeAv: writeAv, plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
@@ -295,7 +295,7 @@ spec:
              says so (compositionsFailed) and the page then never claims "no composition yet". */}}
         source: (if ($chk | length) > 0 then "acmp" else "default" end),
         owned: ($rolls | length),
-        compositionsFailed: ([ (.crdsError // empty), (.allCompositionsError // empty) ] | map(select(. != null and . != [] and . != "")) | length > 0),
+        compositionsFailed: ([ (.crdsError // empty), (.allCompositionsError // empty) ] + {{ include "portal.sharedReadErrors" . }} | map(select(. != null and . != [] and . != "")) | length > 0),
         defaultGuide: guideSteps($rolls),
         first: ($focus | if . == null then null else . + { card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
         steps: $out,

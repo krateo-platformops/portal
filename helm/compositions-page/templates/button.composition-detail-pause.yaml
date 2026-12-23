@@ -24,6 +24,8 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Pause
+    {{/* The sentence a greyed button gives when the catalogue has no key for it: true of both states (the keyed one says pause or resume). */}}
+    disabledReason: You don’t have permission to pause or resume this composition.
     icon: fa-pause
     type: default
     size: middle
@@ -51,6 +53,11 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* Pause and Resume write the annotation (`patch`): an explicit no from the access review (`.may.pause`) greys the button with the reason of the action it would take. */}}
+    - forPath: disabled
+      expression: '${ .may.pause == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if .may.pause == false then (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.resume.denied" else "app.compositions.pause.denied" end) else "" end }'
     - forPath: labelKey
       expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.menu.resume" else "app.compositions.menu.pause" end }'
     - forPath: icon

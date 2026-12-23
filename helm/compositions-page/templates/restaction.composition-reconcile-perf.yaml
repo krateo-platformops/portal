@@ -52,13 +52,29 @@ spec:
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace}]"
+    - name: foundShared
+      dependsOn:
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      userAccessFilter:
+        verb: get
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+        nameFrom: .metadata.name
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.foundShared.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace}]"
     {{/* name/namespace are sanitised to DNS-1123-ish chars so an odd extras value can't */}}
     {{/* escape the SQL string literal or the URL. GATED ON the composition having been found */}}
     {{/* (the input gate, scripts/lint-ra-paths.py, and the caller's right above): without it the step makes no call. */}}
     - name: perf
       dependsOn:
-        name: found
-        iterator: '[ (.found | arrays | .[] | objects) | { n: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")), ns: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.n != "" and .ns != "") ]'
+        name: {{ include "compositions.foundLast" . }}
+        iterator: '[ ({{ include "compositions.foundRows" . }} | arrays | .[] | objects) | { n: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")), ns: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.n != "" and .ns != "") ]'
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}

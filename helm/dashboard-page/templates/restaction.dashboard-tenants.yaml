@@ -118,7 +118,7 @@ spec:
           else
             shortErr(.quotasError) as $qErr
             | (if $qErr != "" or ((.quotas | type) != "array") then true else false end) as $qFailed
-            | ([ (.allCompositions // [])[] | select(type == "object") | . + {class: (compositionVerdict.state)} ]) as $comps
+            | ([ {{ include "portal.compositionRows" . }}[] | select(type == "object") | . + {class: (compositionVerdict.state)} ]) as $comps
             | ([ (.quotas // [])[] | select(type == "object") ]) as $quotas
             | ($nsList | group_by(if .tenant != "" then .tenant else .ns end)) as $groups
             | def perNs($ns; $names):

@@ -104,6 +104,8 @@ spec:
     filter: "[.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, ts: (.metadata.creationTimestamp // \"\"), kind: .kind, av: (.apiVersion // \"\"), conditions: (.status.conditions // []), wh: .status.workloadHealthy, whMsg: (.status.healthMessage // \"\"), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount}]"
     continueOnError: true
     errorKey: compsError
+  {{- include "portal.sharedKindsStages" $ | nindent 2 }}
+  {{- include "portal.sharedCompositionsStage" $ | nindent 2 }}
   {{- if (.Values.observability | default dict).reconcileTracing }}
   {{/* Decoded: SELECT SpanAttributes['k8s.object.kind'] AS kind, SpanAttributes['k8s.object.namespace'] AS ns,
        SpanAttributes['k8s.object.name'] AS name, toUnixTimestamp(max(Timestamp)) AS last,
@@ -198,7 +200,7 @@ spec:
     | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | (first // null) | errCause) as $readError
     | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCause) as $cause
     | ($readError != "") as $listError
-    | [ (.comps // [])[] | select(type == "object" and (.name // "") != "")
+    | [ {{ include "portal.compositionRows" (dict "ctx" $ "listed" "comps") }}[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or inProjects($projects; (.ns // ""))) ] as $live
     | ($listError and ($live | length) == 0) as $failed
     | def keyTile($t; $d): . + (if ($t[.title] // null) != null then { titleKey: $t[.title] } else {} end) + { detail: (.caption // "") } + (if ($d[.caption // ""] // null) != null then { detailKey: $d[.caption] } else {} end) + (if (.captionKey // null) != null then { detailKey: .captionKey, detailParams: (.captionParams // {}) } else {} end);

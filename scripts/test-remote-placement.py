@@ -348,9 +348,9 @@ def check_the_detail_names_the_definition_the_composition_names(chart):
     # names (a target join is unsound: two definitions of one namespace may share a target).
     for label, kw in (('unlabelled, two definitions of the kind', {'crds_has_b': True}), ('unlabelled, exactly one definition serves the kind', {'crds_has_b': False}), ('unlabelled, placement names a target', {'pl': placement('TargetUnreachable', 'i/o timeout', target='cluster-b')})):
         out = two_definitions_out(chart, labels=False, **{'crds_has_b': True, **kw})
-        expect(f, f'{label}: no cluster, no blueprint, said as not recorded', (out['cluster']['name'], out['blueprintName'], out['blueprintHref'], out['ownerKnown']), ('', '', '/blueprints', False))
+        expect(f, f'{label}: no cluster, no blueprint, owner not recorded', (out['cluster']['name'], out['blueprintName'], out['blueprintHref'], out['ownerKnown']), ('', '', '/blueprints', False))
         rows = [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out) if i['label'] == 'Cluster']
-        expect(f, f'{label}: the Cluster row', rows, ['Owner not recorded yet'])
+        expect(f, f'{label}: no Cluster row (nothing is known, so nothing is said)', rows, [])
         expect(f, f'{label}: View blueprint opens the blueprints index', tbi.jq(chart.expression('Button', 'composition-detail-blueprint', 'actions'), out)['navigate'][0]['path'], '/blueprints')
     return f
 

@@ -68,12 +68,30 @@ spec:
       {{/* is wrapped in `try` (bind the item, catch returns it unchanged) so an item with a scalar */}}
       {{/* .metadata survives rather than aborting the whole step. */}}
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.found // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
+    - name: foundShared
+      dependsOn:
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      userAccessFilter:
+        verb: get
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+        nameFrom: .metadata.name
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.foundShared // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
     {{/* WHERE THE SAVE GOES (compositions.writeTarget, _composition-pick.tpl): the version the composition is ON, never the one the form read it through, because a write
          through another version moves it. The version its label names is checked for being served, and only when it differs from the ones read above. */}}
     {{- include "compositions.labelServedStage" . | nindent 4 }}
     {{/* THE VALUES OF THE VERSION THE FORM WRITES: a read through another version leaves out the fields only the newer version has, and a save would write what it
          shows. When the list above already holds this composition at the write version, that copy is the one used (no call). Otherwise exactly ONE more list, of this
-         one kind, at the write version. Gated like `found`: no name or namespace, no call. */}}
+         one kind, at the write version. Gated like `found`: no name or namespace, no call.
+         `wfound` is read under `list` (what `found` is read under), `wfoundShared` under `get` by name (what `foundShared` is read under), so a person who holds
+         `get` on this one composition only has the copy at the write version too. */}}
     - name: wfound
       dependsOn:
         name: labelserved
@@ -82,9 +100,9 @@ spec:
           {{- include "compositions.writeTarget" . | nindent 10 }}
           . as $root
           | writeTarget($root) as $wt
-          | ([ $root.crds[]? | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ][0].plural // "") as $plural
+          | ([ (($root.crds | arrays | .[]), ($root.namedkind | arrays | .[])) | objects | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ][0].plural // "") as $plural
           | if ($root.name // "") == "" or ($root.namespace // "") == "" or $wt.apiVersion == "" or $plural == "" then []
-            elif any($root.found[]?; (try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind and .apiVersion == $wt.apiVersion) catch false)) then []
+            elif any(($root | {{ include "compositions.foundRows" . }})[]?; (try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind and .apiVersion == $wt.apiVersion) catch false)) then []
             else [ { version: $wt.version, plural: $plural } ] end
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
@@ -98,6 +116,31 @@ spec:
         resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.wfound // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
+    - name: wfoundShared
+      dependsOn:
+        name: labelserved
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          {{- include "compositions.writeTarget" . | nindent 10 }}
+          . as $root
+          | writeTarget($root) as $wt
+          | ([ (($root.crds | arrays | .[]), ($root.namedkind | arrays | .[])) | objects | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ][0].plural // "") as $plural
+          | if ($root.name // "") == "" or ($root.namespace // "") == "" or $wt.apiVersion == "" or $plural == "" then []
+            elif any(($root | {{ include "compositions.foundRows" . }})[]?; (try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind and .apiVersion == $wt.apiVersion) catch false)) then []
+            else [ { version: $wt.version, plural: $plural } ] end
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: wfoundSharedError
+      userAccessFilter:
+        verb: get
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+        nameFrom: .metadata.name
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.wfoundShared // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
     {{/* #74: the form SCHEMA — the per-version jsonschema ConfigMap in the CD's OWN namespace */}}
     {{/* (namespaced, tenant-readable), keyed <resource>-<version>-jsonschema-configmap. Iterate ONLY the */}}
     {{/* CD whose kind matches THIS composition (from found), so exactly one CM is fetched. The */}}
@@ -111,10 +154,10 @@ spec:
           {{- include "compositions.writeTarget" . | nindent 10 }}
           . as $root
           | writeTarget($root) as $wt
-          | ([ .crds[]? | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ]) as $rows
+          | ([ $root.crds[]? | select((try ($wt.kind != "" and .kind == $wt.kind and .group == $wt.group) catch false)) ]) as $rows
           {{/* THE SCHEMA OF THE VERSION THE FORM WRITES: the ConfigMap is per version, and the form saves through the version the composition is on. One read:
                the definition's own namespace when its labels name it (the composition's definition), else the first. */}}
-          | (([ $root.found[]? | select((try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind) catch false)) ][0].metadata.labels // {}) as $l
+          | (([ ($root | {{ include "compositions.foundRows" . }})[]? | select((try (.metadata.name == $root.name and .metadata.namespace == $root.namespace and .kind == $wt.kind) catch false)) ][0].metadata.labels // {}) as $l
              | ($l["krateo.io/composition-definition-name"] // "") as $cdn | ($l["krateo.io/composition-definition-namespace"] // "") as $cdns
              | ([ $rows[] | select($cdn != "" and (.cdName // "") == $cdn and (.cdNamespace // "") == $cdns) ] + $rows) | .[0:1])
           | map(. + { version: (if $wt.version == "" then .version else $wt.version end) })
@@ -124,6 +167,31 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: jsonschemaError
+    {{/* THE FORM SCHEMA FROM KUBERNETES' OWN OPENAPI, only when the ConfigMap above gave none. A person who holds `get` on one composition by name cannot list the
+         CompositionDefinitions, so the stage above never ran for them (or the ConfigMap is not theirs to read). The apiserver publishes every
+         served CRD schema to every signed-in caller (/openapi/v3/apis/<group>/<version>, system:discovery): the composition kind's own schema,
+         generated from the blueprint's values.schema.json. Read as the caller, no extra right. The iterator is empty (the step makes no call) when
+         the ConfigMap was read, or no composition was found. */}}
+    - name: openapi
+      dependsOn:
+        name: jsonschema
+        iterator: |
+          {{- include "compositions.pickItem" . | nindent 10 }}
+          .name as $n | .namespace as $ns
+          | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+                        | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
+                           paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
+                      (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
+          | ((try (.jsonschema | if type == "object" then .data else null end | if type == "object" then .["values.schema.json"] else null end) catch null) // null) as $raw
+          | (($d.apiVersion // "") | split("/")) as $gv
+          | if $raw != null or ($gv | length) != 2 or $gv[0] != "composition.krateo.io" or ($gv[1] | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) then []
+            else [ { group: $gv[0], version: $gv[1] } ] end
+      path: ${ "/openapi/v3/apis/" + .group + "/" + .version }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: openapiError
   {{/* LITERAL block (|), NOT folded (>): the filter carries `#` comments, and folding joins lines with */}}
   {{/* spaces so a `#` would swallow the jq after it (the composition-events filter shipped broken this */}}
   {{/* way once). `|` preserves newlines so comments terminate. */}}
@@ -141,21 +209,21 @@ spec:
     # still yields an object.
     # When two kinds share this name and namespace: the one the link names (?apiVersion, ?kind), else the
     # outermost (_composition-pick.tpl); a kind that matches none is not found, an empty form.
-    | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+    | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
                   | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
                 (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
     | ($d.apiVersion // "") as $av
     | writeTarget($root) as $wt
     | ((if $wt.apiVersion == "" then $av else $wt.apiVersion end)) as $wav
-    # THE COPY THE FORM SHOWS (see the wfound stage): this composition read through the version the form writes
+    # THE COPY THE FORM SHOWS (see the wfound stages): this composition read through the version the form writes
     # through, taken from the list above when it was read at that version, else from the one extra read. $own is
     # that copy or null. Null means it could not be read (no answer, not listed, or a version that is not served):
     # then NO values are shown and Save is off, because a form of another version's values would write them.
-    | ($wav as $w | [ ((.found[]?), (.wfound[]?))
+    | ($wav as $w | [ ({{ include "compositions.foundRows" . }}[]?), (.wfound[]?), (.wfoundShared[]?)
           | select((try (.metadata.name == $n and .metadata.namespace == $ns and .apiVersion == $w and .kind == $d.kind) catch false)) ][0]) as $own
     | (($own == null) and (($d.metadata // null) != null)) as $unread
-    | ([ .crds[]? | select((try (.group == ($av | split("/")[0]) and .kind == $d.kind) catch false)) ][0] // {}) as $crd
+    | ([ ((.crds[]?), (.namedkind[]?)) | select((try (.group == ($av | split("/")[0]) and .kind == $d.kind) catch false)) ][0] // {}) as $crd
     # Form fields from the blueprint's values.schema.json (in the jsonschema CM), parsed to an object
     # for the Form's `schema` (form.composition-edit reads .schemaSpec). Absent/malformed CM → empty
     # schema (the form shows no fields rather than erroring). Field ORDER isn't preserved (the Form
@@ -172,10 +240,26 @@ spec:
     # `walk(if type == "number" then . + 0 else . end)` — the `+ 0` forces gojq arithmetic, which
     # emits a native number the encoder can serialize. INSIDE the try/catch so a missing/invalid
     # schema still degrades to {} (no crash path reintroduced).
-    | (if $raw == null then {} else (try ($raw | fromjson | walk(if type == "number" then . + 0 else . end)) catch {}) end) as $parsed
+    | {{- include "portal.secretMask" . | nindent 4 }}
+    {{- include "compositions.hideTextDefs" . | nindent 4 }}
+    # No ConfigMap (a person who may only get this one composition): the composition kind's schema from the apiserver's own OpenAPI (stage openapi), its
+    # spec. It is the blueprint's schema as the CRD carries it: types, required, enums, defaults, titles and descriptions are there; the form's own
+    # keywords (x-krateo-options) and conditionals (if/then, which the CRD enforces at save instead) are not.
+    (if $raw != null then null
+       else ([ ((.openapi // {}) | if type == "object" then (.components // {}) else {} end | if type == "object" then (.schemas // {}) else {} end | if type == "object" then .[] else empty end)
+              | select((try (.["x-kubernetes-group-version-kind"] | any(.group == ($av | split("/")[0]) and .version == ($av | split("/")[1]) and .kind == $d.kind)) catch false))
+              | .properties.spec? | select(type == "object") ][0] // null) end) as $fromOpenapi
+    | ($raw == null) as $fromOa
+    | (if $raw != null then (try ($raw | fromjson | walk(if type == "number" then . + 0 else . end)) catch {})
+       elif $fromOpenapi != null then (try ($fromOpenapi | walk(if type == "number" then . + 0 else . end)) catch {})
+       else {} end) as $parsed
+    | (if $fromOa and ($parsed | type) == "object" then ($parsed | sanitize(($own.spec // null); []))
+       elif ($parsed | type) == "object" then { schema: ($parsed | relaxSecrets($own.spec)), hidden: 0,
+              left: (($own.spec // {}) | if type == "object" then (. as $sp | ($sp | formValues($raw)) as $vs | [ keys[] | select(. as $k | (($vs | has($k)) | not) and ((($parsed.properties // {}) | has($k)) | not)) ]) else [] end) }
+       else { schema: $parsed, left: [], hidden: 0 } end) as $san
     # fromjson can yield valid-but-non-object JSON (a bare string/number) → coerce to {} so the
     # `.properties` lookups below never index a scalar.
-    | (if ($parsed | type) == "object" then $parsed else {} end) as $schema
+    | (if ($san.schema | type) == "object" then $san.schema else {} end) as $schema
     # THE CONTROLLER'S OWN KEYS ARE NOT SETTINGS. composition-dynamic-controller writes ten keys into
     # spec.global on every render (plumbing helm/utils/values.go InjectGlobalValues), and they WIN over
     # a value the user sets, so an edit to one of them never takes effect. A generated schema that
@@ -268,13 +352,17 @@ spec:
         # https://claude.ai/artifact/MbNWkNtpomFXsWJPArjk3U. Needs the Form's notices[].type (1.8.71).
         notices: (if $unread then [ { type: "error", title: "This composition couldn’t be read at the version it is on",
                  description: [ "Its values are shown only as that version holds them, and that read got no answer, so there is nothing safe to edit or save. Try again in a moment." ] } ]
-          else (($raw | inferredInputsNotices(null; $hidden; "edit"))
+          else ((if $fromOa and $san.hidden > 0 then [ { type: "info", titleKey: "app.compositions.edit.text-hidden",
+                   title: "Text values are hidden, because some may be passwords and you can’t read this blueprint’s description of its fields. Leave a field empty to keep its value." } ] else [] end)
+          + (if ($san.left | length) > 0 then [ { type: "info", titleKey: "app.compositions.edit.fields-not-shown", titleParams: { fields: ($san.left | sort | join(", ")) },
+                   title: ("Not shown here, and not changed when you save: " + ($san.left | sort | join(", ")) + ".") } ] else [] end)
+          + ($raw | inferredInputsNotices(null; $hidden; "edit"))
           + migratedValuesEditNotices(($crd.migratedValues // null); ($d.metadata.namespace // ""); ($d.metadata.name // ""); (($wav | split("/"))[1] // ""))) end),
         schemaSpec: (if $unread then {} else $schema end),
         optionRefs: $optionRefs,
         autocomplete: $fieldLists.autocomplete,
         dependencies: $fieldLists.dependencies,
-        values: (($own.spec // {}) | if type == "object" then . else {} end),
+        values: (($own.spec // {}) | if type == "object" then (if $fromOa then redact($parsed) else formValues($raw) end) else {} end),
         submitDisabled: $unread,
         propertiesToHide: $hidden,
         gvr: {

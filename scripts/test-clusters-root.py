@@ -276,9 +276,10 @@ def check_mixed_health(chart):
     # another namespace; s1 belongs to a blueprint that resolves nowhere).
     expect(f, 'composition counts', {r['name']: r['compositionCount'] for r in out['rows']},
            {'prod-us': 3, 'edge-milan': 0, 'lab-35': 0, 'prod-eu': 5, 'staging': 3})
-    expect(f, 'only remote blueprints\' Kinds are read, each once',
+    # each Kind is read twice: once for the caller's list right, once for the compositions they hold by name (the twin stage); both answers are merged, each composition once
+    expect(f, 'only remote blueprints\' Kinds are read, each by the list and by the name',
            sorted(d for d in dialled if not d.startswith('access:')), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
-                                    ('webs', 'dbs', 'apis', 'caches', 'pays', 'labs', 'strays')]))
+                                    ('webs', 'dbs', 'apis', 'caches', 'pays', 'labs', 'strays')] * 2))
     expect(f, 'and one access check per cluster, patch by name', sorted(d for d in dialled if d.startswith('access:')), sorted('access:patch:kubernetestargets:' + n for n in ('prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging')))
     expect(f, 'versions as the target reports them', {r['name']: r['version'] for r in out['rows']},
            {'prod-us': 'v1.36.1', 'edge-milan': '', 'lab-35': 'v1.35.5', 'prod-eu': 'v1.36.2', 'staging': 'v1.36.0'})

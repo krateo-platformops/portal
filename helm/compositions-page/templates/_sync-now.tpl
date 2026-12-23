@@ -9,7 +9,7 @@
   (the chart floors core-provider at 2.13.180, and the live feed updates the line). The CRD is NOT read: no caller reads CRDs on this page.
 
   THE STATE is worked out here and nowhere else (server-side computation), from two reads:
-    - the composition itself (`found`): the annotation, the echo, the Synced and Ready conditions, the deletion timestamp;
+    - the composition itself (`found` and `foundShared`, read through compositions.foundRows): the annotation, the echo, the Synced and Ready conditions, the deletion timestamp;
     - `maySync` (an `access` stage, snowplow 1.12.92): whether the caller's RBAC allows `patch` on this composition's kind. No
       answer (null) leaves the button enabled and the apiserver decides; only an explicit no disables it.
 
@@ -29,7 +29,7 @@
 {{ include "compositions.pickItem" . }}
 def syncTarget:
 .name as $n | .namespace as $ns
-| (pickItem([ .found[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
+| (pickItem([ {{ include "compositions.foundRows" . }}[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
               | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                  paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
              (.apiVersion // ""); (.kind // "")) | map(.v)[0]) as $d
@@ -43,13 +43,31 @@ syncTarget
 {{/* Whether THIS caller may patch the composition: `patch` on its kind, named. */}}
 - name: maySync
   dependsOn:
-    name: found
+    name: {{ include "compositions.foundLast" . }}
     iterator: >-
       {{- include "compositions.syncNowTarget" . | nindent 6 }}
   continueOnError: true
   errorKey: maySyncError
   access:
     verb: patch
+    group: composition.krateo.io
+    resource: ${ .plural }
+    namespace: ${ .namespace }
+    name: ${ .name }
+{{- end -}}
+
+{{/* Whether THIS caller may delete the composition: `delete` on its kind, named, for the one composition the page shows (Delete is greyed with the reason on an explicit no;
+     Pause and Resume ask `patch`, the answer maySync already holds). No answer leaves the button usable and the apiserver decides. */}}
+{{- define "compositions.deleteRightSteps" -}}
+- name: mayDelete
+  dependsOn:
+    name: {{ include "compositions.foundLast" . }}
+    iterator: >-
+      {{- include "compositions.syncNowTarget" . | nindent 6 }}
+  continueOnError: true
+  errorKey: mayDeleteError
+  access:
+    verb: delete
     group: composition.krateo.io
     resource: ${ .plural }
     namespace: ${ .namespace }

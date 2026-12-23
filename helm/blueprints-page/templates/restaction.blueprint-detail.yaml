@@ -159,6 +159,22 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: compsError
+    - name: compsShared
+      dependsOn:
+        name: compdef
+        iterator: '[ .compdef | objects | { apiVersion: (.status.apiVersion // ""), resource: (.status.resource // "") } | select(.apiVersion != "" and .resource != "") | select((.apiVersion // "") | test("^[^/]+/[^/]+$")) | . + ((.apiVersion | split("/")) as $p | { group: $p[0], version: $p[1] }) ]'
+      path: ${ "/apis/" + .group + "/" + .version + "/" + .resource }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: get
+        nameFrom: .metadata.name
+        group: composition.krateo.io
+        resourcesFrom: '[ .compdef | objects | (.status.resource // "") | select(. != "") ]'
+        namespaceFrom: .metadata.namespace
+      continueOnError: true
+      errorKey: compsSharedError
     {{/* WHERE THIS BLUEPRINT RUNS ("Deployed on"). A blueprint is deployed as one CompositionDefinition per cluster
          (Deploy to clusters names each <prefix>-<cluster> and copies the origin's chart, so the link between them
          is the chart, not a label): the definitions the caller may list that carry THIS definition's chart
@@ -227,7 +243,24 @@ spec:
         group: composition.krateo.io
         resourcesFrom: '([ (.peers // []) | arrays | .[] | .plural ] + [ .compdef | objects | (.status.resource // "") ]) | map(select(. != "")) | unique'
         namespaceFrom: .metadata.namespace
-      filter: '[ .peerComps.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "") } ]'
+      filter: '[ .peerComps.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), uid: (.metadata.uid // "") } ]'
+    - name: peerCompsShared
+      dependsOn:
+        name: peers
+        iterator: '([ .peers | arrays | .[] | { plural, version } ] + [ .compdef | objects | { plural: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]) | map(select(.plural != "" and .version != "")) | unique'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: peerCompsSharedError
+      userAccessFilter:
+        verb: get
+        nameFrom: .metadata.name
+        group: composition.krateo.io
+        resourcesFrom: '([ (.peers // []) | arrays | .[] | .plural ] + [ .compdef | objects | (.status.resource // "") ]) | map(select(. != "")) | unique'
+        namespaceFrom: .metadata.namespace
+      filter: '[ .peerCompsShared.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), uid: (.metadata.uid // "") } ]'
     {{/* THE EVIDENCE BEHIND THE BADGES (BPD-2), read as the caller: `blueprint-rollout` (acmp's ConfigMap, flat keys
          `<name>.last-test`, `<name>.tested-digest`, `<name>.tested-contract`) and this blueprint's onboarding record
          `blueprint-record-<name>` (validated.*, approved.*, chart.digest). The platform decides who may read them (admins);
@@ -361,7 +394,7 @@ spec:
     # A running composition's state is the one every page prints (portal.compositionStateDefs): a
     # paused one is Paused, never the Ready=True it had before the pause; one nothing can assess is
     # Unknown (visual audit BP-1). readyColor is that state, for the list's colour map.
-    | ([ (.comps.items // [])[]
+    | ([ {{ include "portal.twinMerge" (dict "base" "(.comps.items // [])" "shared" "(.compsShared.items // [])" "key" ".metadata.uid") }}[]
          | ({ conditions: (.status.conditions // []), wh: .status.workloadHealthy } | compositionVerdict.state) as $state
          | { name: (.metadata.name // ""),
              namespace: (.metadata.namespace // ""),
@@ -425,7 +458,7 @@ spec:
          drawn only when it says something the page does not: more than one definition, or one on a remote cluster. */}}
     | (.peers | if type == "array" then . else [] end) as $peerRows
     | ((.targets | if type == "array" then . else [] end) | map(. + { class: targetClass })) as $tgRows
-    | ((.peerComps | if type == "array" then flatten else [] end) | map(.cdNs + "/" + .cd) | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $cmCount
+    | ({{ include "portal.twinMerge" (dict "base" "(.peerComps | if type == \"array\" then flatten else [] end)" "shared" "(.peerCompsShared | if type == \"array\" then flatten else [] end)" "key" ".uid") }} | map(.cdNs + "/" + .cd) | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $cmCount
     | (((.peersError // null) | . != null and . != [] and . != "") or ((.peerCompsError // null) | . != null and . != [] and . != "")) as $depReadFailed
     | ((.peerCompsError // null) | . != null and . != [] and . != "") as $cmReadFailed
     | ({ name: $bpName, ns: $bpNs, target: ($d.spec.deploy.targetRef.name // ""), conds: ($d.status.conditions // []), plural: "", version: "" }) as $originRow
@@ -832,7 +865,7 @@ spec:
           | ((($d.status.apiVersion // "") | tostring | split("/"))[1] // "") as $served
           | (($d.status.kind // "") | tostring) as $kind
           | (if $compsError != "" or $served == "" then 0
-             else [ (.comps.items // [])[]? | objects | ((.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring | select(. != "" and . != $served) ] | length end) as $behind
+             else [ {{ include "portal.twinMerge" (dict "base" "(.comps.items // [])" "shared" "(.compsShared.items // [])" "key" ".metadata.uid") }}[]? | objects | ((.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring | select(. != "" and . != $served) ] | length end) as $behind
           | if $policy == "" then {line: "", href: ""}
             else {
               line: ((if $policy == "Manual" then "Manual · New versions wait: each composition keeps its version until it is moved to a new one." else $policy end)

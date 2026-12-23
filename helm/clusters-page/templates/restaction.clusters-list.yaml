@@ -191,6 +191,28 @@ spec:
               cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""),
               cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""),
               placement: (.status.placement // null) } ]
+    - name: compositionsShared
+      dependsOn:
+        name: compdefs
+        iterator: '[ (.compdefs // [])[] | select(.plural != "" and .version != "") | { plural, version } ] | unique'
+      path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compositionsSharedError
+      userAccessFilter:
+        verb: get
+        nameFrom: .metadata.name
+        group: composition.krateo.io
+        resourcesFrom: '[ (.compdefs // [])[] | select(.plural != "") | .plural ] | unique'
+        namespaceFrom: .metadata.namespace
+      filter: >
+        [ .compositionsShared.items[]?
+          | { uid: (.metadata.uid // ""), kind: (.kind // ""), ns: (.metadata.namespace // ""),
+              cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""),
+              cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""),
+              placement: (.status.placement // null) } ]
   {{/* Build the page. For each KubernetesTarget, JOIN the CompositionDefinitions whose */}}
   {{/* spec.deploy.targetRef.name == target.metadata.name IN THE TARGET'S NAMESPACE, roll their */}}
   {{/* status.target.connectionStatus up to a health verdict, and count them and their instances. */}}
@@ -252,7 +274,7 @@ spec:
     | (.targets // [] | if type == "array" then . else [] end) as $tg
     | accessAnswers(.mayPatchEach) as $pAll
     | (.compdefs // [] | if type == "array" then . else [] end) as $cd
-    | (.compositions // [] | if type == "array" then flatten else [] end) as $cm
+    | {{ include "portal.twinMerge" (dict "base" "(.compositions // [] | if type == \"array\" then flatten else [] end)" "shared" "(.compositionsShared // [] | if type == \"array\" then flatten else [] end)" "key" ".uid") }} as $cm
     | ($cErr != "") as $cdFailed
     | ($cErr != "" or $kErr != "") as $cmFailed
     {{/* WHERE EACH COMPOSITION RUNS, one reading (portal.compositionPlace, _placement.tpl) shared with the cluster

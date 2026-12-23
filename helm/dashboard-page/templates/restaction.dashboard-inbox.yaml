@@ -65,6 +65,10 @@
 {{- end -}}
 /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ $ns }}/flexes/{{ $root }}
 {{- end -}}
+{{/* The row the inbox reads for a composition: written once, for the stage that lists them and the stage that reads the ones shared by name. */}}
+{{- define "dashboard.inboxCompositionRow" -}}
+{name: .metadata.name, ns: .metadata.namespace, kind: .kind, av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "")}
+{{- end -}}
 {{/* The stages the Compositions and Clusters sources share (the compositions' kinds and definitions, the registered clusters) are
      read when EITHER page is the caller's: one item, from either gate. gateClusters is ordered after gateCompositions, so both are in
      the dict when a stage that depends on gateClusters plans. */}}
@@ -253,7 +257,9 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [.allCompositions.items[]?
-         | {name: .metadata.name, ns: .metadata.namespace, kind: .kind, av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: .status.workloadHealthy, placement: (.status.placement // null), cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // "")}]
+         | {{ include "dashboard.inboxCompositionRow" . }}]
+    {{- include "portal.sharedKindsStages" (dict "ctx" $ "gate" (dict "name" "gateClusters" "iterator" (include "dashboard.gateSharedIterator" $))) | nindent 4 }}
+    {{- include "portal.sharedCompositionsStage" (dict "ctx" $ "row" "dashboard.inboxCompositionRow") | nindent 4 }}
     {{/* Registered clusters (KubernetesTargets), for the remote-deploy items: a cluster that is Down or not
          Ready, and the compositions placed on one. A plain LIST narrowed per item to the caller's grant (the
          clusters page's own read), projected to the fields portal.targetHealthDefs' targetRow outputs plus
@@ -399,7 +405,7 @@ spec:
          portal.compositionPlace is the one reading of where it runs and of whether its status is trusted. */}}
     | ([ (.definitions // [])[] | select(type == "object") | { name, ns, target } ]) as $cdsAll
     | ([ (.targets // [])[] | select(type == "object") | { name, ns: (.namespace // ""), conn: (.conn // "") } ]) as $tgsAll
-    | ([ (.allCompositions // [])[] | select(type == "object") | select(inScope) | . + { at: compositionPlace($cdsAll; $tgsAll) } | . + {class: (if .at.untrusted then "unknown" else cclass end)} ]) as $comps
+    | ([ {{ include "portal.compositionRows" $ }}[] | select(type == "object") | select(inScope) | . + { at: compositionPlace($cdsAll; $tgsAll) } | . + {class: (if .at.untrusted then "unknown" else cclass end)} ]) as $comps
     | ([ (.definitions // [])[] | select(type == "object") | select(inScope) ]) as $defs
     # WHAT NEEDS SOMEONE: needs attention (the shared set, never paused) or is not Ready yet.
     | ([ $comps[] | select((.class | compositionNeedsAttention) or .class == "pending") ]) as $needs
