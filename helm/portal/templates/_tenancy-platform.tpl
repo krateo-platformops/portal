@@ -90,6 +90,6 @@ def projectsView($sel): ($sel | map(select(. != "~platform"))) as $n | (($sel | 
     group: composition.krateo.io
     resourcesFrom: "[ (.platformCrds // [])[] ]"
     namespaceFrom: .metadata.name
-  filter: '[ (.platformNs.items // [])[] | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}) | not) | .metadata.name ]'
+  filter: '[ (.platformNs.items // [])[] | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) | .metadata.name ]'
 {{- end -}}
 {{- end -}}
