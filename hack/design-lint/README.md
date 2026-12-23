@@ -17,9 +17,8 @@ gap: the rules arrive as a failing CI check with a link, at the moment they matt
 
 ## Why vendored rather than fetched
 
-This repo already vendors its scripts (`hack/preflight-refs.py`). A cross-repo fetch would mean CI
-here breaks whenever the frontend lands a new rule — hostile to a different team — and a lint that
-needs the network is a lint that fails on a bad morning.
+A cross-repo fetch would mean CI here breaks whenever the frontend lands a new rule — hostile to a
+different team — and a lint that needs the network is a lint that fails on a bad morning.
 
 **The cost is drift.** If the rules change upstream, re-copy the script, its `fixtures/` and its
 `test_lint.py` **together** — the self-test is what proves the copy still works.
