@@ -34,7 +34,7 @@ import json
 import os
 import re
 import sys
-import urllib.request
+import _fetch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location('tbi', os.path.join(HERE, 'test-builder-install.py'))
@@ -127,8 +127,7 @@ def load(catalog):
             with open(os.path.join(catalog, name), encoding='utf-8') as fh:
                 out.append(json.load(fh))
         else:
-            with urllib.request.urlopen(CATALOG_URL + name, timeout=60) as resp:
-                out.append(json.loads(resp.read().decode('utf-8')))
+            out.append(json.loads(_fetch.fetch(CATALOG_URL + name, timeout=60).decode('utf-8')))
     return out
 
 

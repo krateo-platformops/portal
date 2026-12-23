@@ -96,6 +96,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      # The shared download helper (scripts/_fetch.py) the checks that read a file from the network use: a reset, a timeout, a 429 or a
+      # 5xx is tried again, a 404 or a 403 fails at once, and a download that never works fails the check. Against a server on the runner.
+      - name: A download is tried again on a network blip, and fails when it never works
+        run: python3 scripts/test-fetch.py
       - name: The rule's controls (an in-memory release history)
         run: python3 scripts/test-chart-keys-floor.py
       - name: Every pinned key exists in the chart's floor release
