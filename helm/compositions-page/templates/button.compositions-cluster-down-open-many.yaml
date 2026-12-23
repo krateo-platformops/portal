@@ -1,0 +1,28 @@
+{{/* "View clusters" inside the Down-cluster warning when SEVERAL Down clusters are picked: there is no one page to open, so it opens the clusters list at its Down chip
+     (/clusters?health=down). With one Down cluster the Alert draws compositions-cluster-down-open (that cluster's page) instead. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-cluster-down-open-many
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: View clusters
+    labelKey: app.compositions.detail.view-clusters
+    type: default
+    size: middle
+    icon: fa-server
+    clickActionId: cluster
+    actions:
+      navigate:
+        - id: cluster
+          type: navigate
+          path: /clusters?health=down
+  resourcesRefs:
+    items: []

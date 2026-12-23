@@ -1,5 +1,5 @@
-{{/* "Blueprints on this cluster" card → the CompositionDefinitions deployed to THIS cluster */}}
-{{/* (spec.deploy.targetRef.name == the target), as a Listy shaped by the cluster-detail RA. */}}
+{{/* "Blueprints that deploy here" card → the CompositionDefinitions deployed to THIS cluster */}}
+{{/* (spec.deploy.targetRef.name == the target), as a Table shaped by the cluster-detail RA. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,17 +11,17 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [namespace, name]
   widgetData:
-    title: Blueprints on this cluster
-    titleKey: app.clusters.detail.blueprints-title
+    title: Blueprints that deploy here
+    titleKey: app.clusters.detail.blueprints-deploy-title
     titleVariant: eyebrow
     variant: outlined
     items:
-      - resourceRefId: cluster-detail-blueprints
+      - resourceRefId: cluster-detail-blueprints-table
   resourcesRefs:
     items:
-      - id: cluster-detail-blueprints
+      - id: cluster-detail-blueprints-table
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: cluster-detail-blueprints
+        name: cluster-detail-blueprints-table
         namespace: {{ $.Values.namespace }}
-        resource: listies
+        resource: tables
         verb: GET

@@ -26,9 +26,15 @@ spec: widgetData, resourcesRefs, resourcesRefsTemplate):
   2. jq's `now` itself (not `.now`, `$now`, a key, or text in a string). It is allowed only for a document
      named in scripts/jq-now-allowed.txt, with a category and the reason:
         window      a query or series window ending now (a ClickHouse query, a bucket axis, a "since" cut), or a
-                    MEMBERSHIP: which rows a list or chip shows. Resolved live on every view, never cached (snowplow #1704);
+                    MEMBERSHIP: which rows a list or chip shows. With only API-server stages the answer is STORED and stands
+                    still until an object behind it changes (snowplow#1897 is the design that renews it); with a ClickHouse stage it
+                    is not stored. There is no "never cached": #1704 was never merged;
         unique      a value made unique per call (a name suffix), never shown as a time;
         stamp       a time WRITTEN to a resource (restartedAt), not read back as an age;
+                    (BOTH are written by the browser at the click: `{now}` / `{unix}` in a literal payloadToOverride value,
+                    frontend hooks/buildPayload.ts, or a `${ now }` override of a Form, evaluated at the click. A widget's
+                    widgetDataTemplate or resourcesRefsTemplate is computed when snowplow resolves the widget and STORED, so
+                    a `now` there is the same for every click: refused unless the category is `window`);
         verdict     a threshold judgment whose answer is shown (expired, overdue, under 48 h, today): move it to the
                     browser with the tokens above; an entry here is a decision not made yet.
      An allowlisted document that no longer reads `now` is an error (the entry is stale), so the list only
@@ -244,6 +250,11 @@ def programs(doc):
     return [(w, p) for w, p in out if isinstance(p, str)]
 
 
+def where_is_stored(where):
+    """Whether a widget program's result is part of the stored widget answer: a widgetDataTemplate entry or a resourcesRefsTemplate string."""
+    return where.startswith('widgetDataTemplate[') or where.startswith('spec.resourcesRefsTemplate')
+
+
 def load_allowed():
     allowed, problems = {}, []
     if not os.path.exists(ALLOWED_FILE):
@@ -272,6 +283,10 @@ def lint(docs_by_chart, allowed):
                     findings.append(f'{chart}: {ident} {where}: a jq-formatted age, {lit[:70]!r}: pass the ISO time through as {{ago:<ISO>}} or format: ago')
                 if nows:
                     used.setdefault(ident, set()).add(chart)
+                    if doc.get('kind') != 'RESTAction' and where_is_stored(where) and allowed.get(ident, ('?',))[0] != 'window':
+                        findings.append(f'{chart}: {ident} {where}: `now` in a widgetDataTemplate / resourcesRefsTemplate is the moment snowplow resolved the widget, '
+                                        f'and that answer is stored: two clicks carry the same value. Write it at the click: `{{now}}` (a time) or `{{unix}}` (whole seconds, '
+                                        f'for a name) in a literal payloadToOverride value')
     for ident, charts in sorted(used.items()):
         if ident not in allowed:
             findings.append(f'{", ".join(sorted(charts))}: {ident} reads jq `now`: pass the ISO time through (tokens), or list it in scripts/jq-now-allowed.txt with a category and a reason')
