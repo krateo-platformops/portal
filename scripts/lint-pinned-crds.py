@@ -527,20 +527,32 @@ def trace_tests(wanted, scripts=None):
         scripts = sorted(p for p in glob.glob(os.path.join(here, 'test-*.py'))
                          if not os.path.basename(p).startswith('test-lint-')
                          and re.search(r"\bjq\b|\bJQ\b|test-[a-z-]+\.py'", open(p, encoding='utf-8').read(), re.I))
-    notes = []
-    for path in scripts:
+    # The scripts are independent (each renders its own copies and writes its own trace file), so they run in a pool and the traces are
+    # joined in script order: the same records, in the same order, as one after another. PINNED_TRACE_WORKERS=1 is the serial run.
+    import concurrent.futures
+
+    def trace_one(index_path):
+        index, path = index_path
+        mine = os.path.join(tmp, 'out-%04d.jsonl' % index)
         try:
-            out = subprocess.run([sys.executable, os.path.join(here, '_jqtrace.py'), wanted_file, out_file, path],
+            out = subprocess.run([sys.executable, os.path.join(here, '_jqtrace.py'), wanted_file, mine, path],
                                  capture_output=True, text=True, timeout=TRACE_TIMEOUT)
             if out.returncode:
-                notes.append(f'{os.path.basename(path)} exited {out.returncode} under the tracer: '
-                             f'{(out.stdout + out.stderr).strip().splitlines()[-1][:160] if (out.stdout + out.stderr).strip() else "no output"}')
+                return mine, (f'{os.path.basename(path)} exited {out.returncode} under the tracer: '
+                              f'{(out.stdout + out.stderr).strip().splitlines()[-1][:160] if (out.stdout + out.stderr).strip() else "no output"}')
         except subprocess.TimeoutExpired:
-            notes.append(f'{os.path.basename(path)} timed out after {TRACE_TIMEOUT}s')
+            return mine, f'{os.path.basename(path)} timed out after {TRACE_TIMEOUT}s'
+        return mine, None
+
+    workers = int(os.environ.get('PINNED_TRACE_WORKERS') or min(8, os.cpu_count() or 1))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        results = list(pool.map(trace_one, enumerate(scripts)))
+    notes = [note for _, note in results if note]
     records = []
-    if os.path.exists(out_file):
-        with open(out_file, encoding='utf-8') as fh:
-            records = [json.loads(line) for line in fh]
+    for mine, _ in results:
+        if os.path.exists(mine):
+            with open(mine, encoding='utf-8') as fh:
+                records += [json.loads(line) for line in fh]
     return records, notes
 
 
