@@ -288,9 +288,11 @@ spec:
                 - { name: metadata.labels,    value: '${ {"krateo.io/managed-by":"portal-users"} }' }
                 - { name: spec.displayName,   value: '${ .json.displayName }' }
                 {{/* avatarURL is REQUIRED by the CRD (presence only, any string), so an empty
-                     field must still send something rather than omitting the key and 422-ing. */}}
+                     field must still send the key, as an empty string, rather than omit it and 422. An empty address is a
+                     picture nobody fetches: the portal draws the person's initials. No address of an outside picture
+                     service is written for the person, so the browser of whoever looks at the user contacts none. */}}
                 - name: spec.avatarURL
-                  value: '${ if ((.json.avatarURL // "") | length) > 0 then .json.avatarURL else "https://www.gravatar.com/avatar/?d=mp" end }'
+                  value: '${ if ((.json.avatarURL // "") | length) > 0 then .json.avatarURL else "" end }'
                 - name: spec.passwordRef
                   value: '${ { name: (.json.username + "-password"), namespace: "{{ $.Release.Namespace }}", key: "password" } }'
                 {{/* groups is OPTIONAL and omitted entirely for the default choice — an empty

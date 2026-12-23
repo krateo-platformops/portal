@@ -100,6 +100,11 @@ jobs:
         run: python3 scripts/test-chart-keys-floor.py
       - name: Every pinned key exists in the chart's floor release
         run: python3 scripts/lint-chart-keys-floor.py
+      - name: No chart sets a picture, script or font address of an outside service as a default
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-no-outside-assets.py
 
   # F6 cache-key declaration gate (issues #26/#27): every widget reachable from a
   # parameterized nav route must declare that route's params in spec.keyExtras,
