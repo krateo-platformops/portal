@@ -23,7 +23,7 @@ WHAT IT PINS, because each is a way the page could lie:
   - A cluster that does not serve the kind, a denied read and a failed read each say so in place of
     the queue, distinctly, and never render as an empty list.
   - The raise form: one configuration used silently, several as an Organisation select first, none
-    as a sentence; the name `zr-<user>-<seconds>` equals krateo_reference; the body the frontend
+    as a sentence; the name `zr-<unix seconds>` (no part of the person) equals krateo_reference; the body the frontend
     would POST lands in the configuration's namespace with configurationRef naming it; a 403 says
     the person may not raise requests for that organisation.
   - A request's page: the facts in the decided order, the line saying replies come later, and NO
@@ -809,7 +809,7 @@ def check_form_submit(chart):
            (form.get('initialValues'), form['buttonConfig']['secondary']['navigateTo']), ({}, '/service-desk'))
     body = frontend_body(form, values)
     name = body['metadata'].get('name', '')
-    expect(f, 'name scheme', bool(re.fullmatch(r'zr-claude-user1-krateo-io-[0-9]{9,}', name)), True)
+    expect(f, 'name scheme: zr- and the Unix seconds of the click, nothing of the person', bool(re.fullmatch(r'zr-\d{9,}', name)), True)
     expect(f, 'krateo_reference is the same name', body['spec'].get('krateo_reference'), name)
     # The same widget answer, sent twice: the second send is a different name (the seconds are the click's, not a `now` stored with the widget).
     again = frontend_body(form, values, at=1766400007)
@@ -821,6 +821,21 @@ def check_form_submit(chart):
     expect(f, 'raised-by label (a slug) and annotation (verbatim)',
            (body['metadata'].get('labels'), body['metadata'].get('annotations')),
            ({'krateo.io/raised-by': 'claude-user1-krateo.io'}, {'krateo.io/raised-by': 'claude-user1@krateo.io'}))
+    # spec goes to Zendesk (the reference, the text): the user name the portal knows must be in none of its values, and
+    # not in the object's name either; it is only in the label and the annotation, which stay in the platform.
+    for user in ['claude-user1@krateo.io', 'Zoe.Quinn@Example.com', 'oidc:https://idp/u/42']:
+        out, ex = raise_ctx(chart, configs(('acme-retail', 'zendesk-acme')), username=user)
+        form = widget(chart, 'Form', 'request-new', out, ex, f'form (spec has no user: {user[:12]})')
+        b = frontend_body(form, values)
+        slug = (b['metadata'].get('labels') or {}).get('krateo.io/raised-by', '')
+        spec_text = json.dumps([b['spec'][k] for k in sorted(b['spec'])]).lower()  # the values: the key krateo_reference is not the user
+        parts = [p for p in re.split(r'[^a-z0-9]+', user.lower()) if len(p) > 3]
+        expect(f, f'{user[:14]}: no part of the user name in spec or in the object name',
+               [p for p in parts if p in spec_text or p in b['metadata']['name'].lower()] + ([user] if user.lower() in spec_text else []), [])
+        expect(f, f'{user[:14]}: the name and krateo_reference are one zr-<seconds> string',
+               (bool(re.fullmatch(r'zr-\d{9,}', b['metadata']['name'])), b['spec'].get('krateo_reference') == b['metadata']['name']), (True, True))
+        expect(f, f'{user[:14]}: the person is still recorded, in the label and the annotation',
+               (bool(slug), (b['metadata'].get('annotations') or {}).get('krateo.io/raised-by')), (True, user))
     expect(f, 'the kind', (body.get('apiVersion'), body.get('kind')), (ZAPI, 'ZendeskRequest'))
     ref = create_ref(chart, out, ex)
     expect(f, 'the POST collection', (ref['apiVersion'], ref['resource'], ref['verb'], ref['id']), (ZAPI, 'zendeskrequests', 'POST', 'create-request'))
@@ -831,7 +846,7 @@ def check_form_submit(chart):
     expect(f, 'raise: a worded write confirmation, its OK label the form\'s own submit key', (_cn['title'], _cn['titleKey'], _cn['message'], _cn['messageKey'], _cn['okLabel'], _cn['okLabelKey'], form['buttonConfig']['primary']['labelKey'] == _cn['okLabelKey'] and form['buttonConfig']['primary']['label'] == _cn['okLabel']),
            ('Raise this request in Zendesk?', 'app.service-desk.new.confirm-title', 'It can’t be edited or withdrawn from here.', 'app.service-desk.new.confirm-message', 'Raise a request', 'app.service-desk.header.raise', True))
     _nc = {c['status']: c for c in action['errorMessageCases']}
-    expect(f, 'raise: 403 and 409 are keyed cases, the generic message is keyed too, none is a jq literal',
+    expect(f, 'raise: 403 and 409 (two sends in the same second) are keyed cases, the generic message is keyed too, none is a jq literal',
            (_nc['403']['key'], _nc['403']['fallback'], _nc['409']['key'], 'already exists' in _nc['409']['fallback'], action['errorMessageKey'], action['errorMessage'].startswith('${')),
            ('app.service-desk.new.error-forbidden', 'You don’t have permission to raise requests for this organisation. Nothing was filed, and what you typed is still in the form.', 'app.service-desk.new.error-exists', True, 'app.service-desk.new.error-failed', False))
     # Several: the organisation the person chose decides namespace and configurationRef.

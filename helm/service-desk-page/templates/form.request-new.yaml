@@ -6,12 +6,16 @@
      several they are read from the Organisation the person chose. The page root draws this form
      only when there is at least one configuration (flex.page-request-new.yaml).
 
-     THE NAME IS `zr-<user-slug>-<unix seconds>`, AND THE SECONDS ARE SET BY THE BROWSER AT THE CLICK: `{unix}` in a literal override
-     value is replaced when the request is built (frontend hooks/buildPayload.ts), the same instant for every `{unix}` and `{now}` of that
-     send. A `now` here would be the moment snowplow resolved the form, stored until an object behind it changes, so two requests in a row
-     from one person could get the same name. snowplow's /call needs a name on a namespaced POST and writes it into the body's
-     metadata.name, so `generateName` would be overridden. The user slug is in the name so that two people sending in the same second do
-     not collide. `spec.krateo_reference` is that same name, built in the SAME expression, and both get the same second.
+     THE NAME IS `zr-<unix seconds>`, WITH NO PART OF THE PERSON IN IT, AND THE SECONDS ARE SET BY THE BROWSER AT THE CLICK:
+     `{unix}` in a literal override value is replaced when the request is built (frontend hooks/buildPayload.ts), the same instant for
+     every `{unix}` and `{now}` of that send. A `now` here would be the moment snowplow resolved the form, stored until an object behind
+     it changes, so two requests in a row from one person could get the same name. snowplow's /call needs a name on a namespaced POST and
+     writes it into the body's metadata.name, so `generateName` would be overridden. `spec.krateo_reference` is that same name, built in
+     the SAME expression, and both get the same second. It is sent to Zendesk (the reference the provider appends to the request), which
+     must not learn who raised it: the person is recorded only in the `krateo.io/raised-by` label and annotation, which stay in the
+     platform. Two people sending in the same second collide: the second gets AlreadyExists (409) and nothing is created; the name is written at each click, so sending again works
+     (the released message says to reload and raise it again, which also works).
+     Requests filed before this keep the reference they have.
 
      NAME AND NAMESPACE GO THROUGH payloadToOverride, NOT the action payload. The Form builds the
      body as action payload < the served ref payload < overrides (frontend buildPayload), and snowplow
@@ -124,7 +128,7 @@ spec:
     - forPath: stringSchema
       expression: '${ .stringSchema // "{\"type\":\"object\",\"properties\":{}}" }'
     - forPath: actions.rest[0].payloadToOverride
-      expression: '${ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-") | .[0:40]) as $u | ("zr-" + (if $u == "" then "anon" else $u end) + "-{unix}") as $n | [ { name: "metadata.name", value: $n }, { name: "spec.krateo_reference", value: $n } ] + (.overrides // []) }'
+      expression: '${ "zr-{unix}" as $n | [ { name: "metadata.name", value: $n }, { name: "spec.krateo_reference", value: $n } ] + (.overrides // []) }'
     {{/* The same slug zendesk-requests compares "Mine" against (_zendesk.tpl labelslug): lowercased,
          everything outside [a-z0-9._-] to `-`, cut to 63, ends trimmed to alphanumerics. Change
          both together, or nobody's requests are theirs. */}}
