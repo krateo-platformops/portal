@@ -62,7 +62,7 @@ spec:
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.namespace
       filter: >
-        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, kind: (.kind // ""), av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: (.status.workloadHealthy // null)}]
+        [.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, kind: (.kind // ""), av: (.apiVersion // ""), conditions: (.status.conditions // []), wh: (.status.workloadHealthy // null), labels: [ ((.metadata.labels // {}) | to_entries[] | select(.key | contains("krateo.io/") | not) | (.key + "=" + (.value | tostring))) ]}]
     {{/* blueprints — the INSTALLABLE catalog from the helm index (mirrors */}}
     {{/* blueprints-catalog), so search finds installable blueprints, not just installed ones. */}}
     {{/* Requires snowplow >= 1.4.0 (external YAML fetch). Each entry's version list is newest */}}
@@ -161,6 +161,7 @@ spec:
               stateKey: (if $state == "healthy" then "" else ($state | compositionStateKey) end),
               subtitleKey: "app.search.row.place",
               subtitleParams: { place: $ns },
+              labels: (.labels // []),
               type: "composition",
               tone: $state,
               link: ("/compositions/" + $ns + "/" + (.name // "") + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end))
@@ -214,8 +215,17 @@ spec:
       | ($all | map(. + { label: (.type | typeWord), labelKey: ({composition: "app.search.type.composition", blueprint: "app.search.type.blueprint", cluster: "app.search.type.cluster", incident: "app.search.type.incident"}[.type] // ""), term: $term })) as $typed
       | (if $q == "" then []
          else [ $typed[] | (.title | ascii_downcase) as $tl | ((.description // "") | ascii_downcase) as $dl
-                | (if $tl == $q then 0 elif ($tl | startswith($q)) then 1 elif ($tl | contains($q)) then 2 elif ($dl | contains($q)) then 3 else null end) as $rank
-                | select($rank != null) | . + { rank: $rank, matchedDescription: (if $rank == 3 then ((.description // "") | if length > 200 then .[0:199] + "…" else . end) else "" end) } ]
+                | ((.place // "") | ascii_downcase) as $pl | ((.subtitle // "") | ascii_downcase) as $sl
+                | ([ (.labels // [])[] | select(ascii_downcase | contains($q)) ] | .[0] // "") as $label
+                # Name first (exact, prefix, contains), then the blueprint description, then the other fields the row shows or carries: the
+                # namespace, a blueprint's category (the row's own line) and a composition's own labels. The platform's krateo.io labels are
+                # not searched: every composition has them, so they would match everything.
+                | (if $tl == $q then 0 elif ($tl | startswith($q)) then 1 elif ($tl | contains($q)) then 2 elif ($dl | contains($q)) then 3
+                   elif ($pl | contains($q)) then 4 elif ((.type == "blueprint" and (.installed | not)) and ($sl | contains($q))) then 4 elif $label != "" then 5 else null end) as $rank
+                | select($rank != null)
+                | (if $rank == 3 then ((.description // "") | if length > 200 then .[0:199] + "…" else . end) else "" end) as $md
+                | . + { rank: $rank, matchedDescription: $md, matchedLabel: (if $rank == 5 then $label else "" end) }
+                | . + { matchedText: (if $md != "" then $md else .matchedLabel end) } | del(.labels) ]
               | sort_by(.rank) end) as $matched
       | ["composition", "blueprint", "cluster", "incident"] as $types
       | (($type // "") | if IN($types[]) then . else "" end) as $sel

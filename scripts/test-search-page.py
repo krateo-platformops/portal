@@ -243,13 +243,32 @@ def main():
           [('Installed · 1.2.0', 'app.search.row.installed-version', {'version': '1.2.0'})])
     check('the compdefs read projects the chart version', 'spec.chart.version' in [s for s in ra['spec']['api'] if s['name'] == 'compdefs'][0]['filter'], True)
 
-    check('every row carries the term for the bold match, and only the name is marked (not the type pill)', ({i['term'] for i in out['items']}, row['spec']['widgetData']['itemTemplate'].get('highlightTerm'), row['spec']['widgetData']['itemTemplate'].get('highlightSlots')), ({'pay'}, '{term}', ['primaryText', 'subSecondaryText']))
+    check('every row carries the term for the bold match, and only the name is marked (not the type pill)', ({i['term'] for i in out['items']}, row['spec']['widgetData']['itemTemplate'].get('highlightTerm'), row['spec']['widgetData']['itemTemplate'].get('highlightSlots')), ({'pay'}, '{term}', ['primaryText', 'subPrimaryText', 'subSecondaryText']))
     check('a hit found only by its description shows that description, the term in it marked; a name hit shows no such line',
           ([i['matchedDescription'] for i in got], {i['title']: i['matchedDescription'] for i in jq(flt, dict(desc, q='bill', catalog=[
               {'name': 'a-svc', 'category': 'x', 'description': 'handles billing'}, {'name': 'billing-core', 'category': 'x', 'description': 'billing'}]))[0]['items']},
            (tmpl.get('subSecondaryText'), tmpl.get('subSecondaryPlacement'))),
-          (['A double-entry Ledger service'], {'a-svc': 'handles billing', 'billing-core': ''}, ('{matchedDescription}', 'left')))
+          (['A double-entry Ledger service'], {'a-svc': 'handles billing', 'billing-core': ''}, ('{matchedText}', 'left')))
     check('a long description is cut at 200 characters', len(jq(flt, dict(desc, catalog=[{'name': 'b', 'category': 'x', 'description': 'ledger ' + 'x' * 400}]))[0]['items'][0]['matchedDescription']), 200)
+    # MORE FIELDS than the name: a composition's namespace and own labels, a blueprint's category. Each has a control that must not match.
+    lab = dict(comp, name='orders', ns='team-a', labels=['env=prod', 'tier=web'])
+    only = dict(base, comps=[lab], compdefs=[], catalog=[{'name': 'ledger', 'category': 'finance', 'description': ''}], clusters=[], incidents=[], **everything)
+    ns_hit = jq(flt, dict(only, q='team-a'))[0]['items']
+    check('a composition is found by its namespace, and says nothing under the row (the namespace is in its own line, which is marked)',
+          [(i['title'], i['rank'], i['matchedText']) for i in ns_hit], [('orders', 4, '')])
+    lab_hit = jq(flt, dict(only, q='env=pr'))[0]['items']
+    check('a composition is found by one of its labels, which is shown under the row', [(i['title'], i['rank'], i['matchedLabel'], i['matchedText']) for i in lab_hit], [('orders', 5, 'env=prod', 'env=prod')])
+    check('CONTROL: a term that is in no name, namespace, label or description finds nothing', jq(flt, dict(only, q='zzq'))[0]['items'], [])
+    check('a name hit still comes before a namespace hit and a namespace hit before a label hit', [i['title'] for i in jq(flt, dict(only, q='a', catalog=[], comps=[dict(lab, name='lbl', ns='zz', labels=['team=a']), dict(lab, name='plb', ns='ns-a', labels=[]), dict(lab, name='a-one', ns='z', labels=[])]))[0]['items']], ['a-one', 'plb', 'lbl'])
+    cat = jq(flt, dict(only, q='financ'))[0]['items']
+    check('a blueprint that is not installed is found by its category', [(i['title'], i['rank']) for i in cat], [('ledger', 4)])
+    check('CONTROL: the word "Installed" of an installed blueprint line is not a field to search', jq(flt, dict(only, q='install', compdefs=[{'name': 'ledger', 'ns': 'krateo-system', 'version': '1.0'}], catalog=[{'name': 'ledger', 'category': 'finance', 'description': ''}]))[0]['items'], [])
+    comps_filter = [s_ for s_ in ra['spec']['api'] if s_['name'] == 'comps'][0]['filter']
+    obj = {'metadata': {'name': 'orders', 'namespace': 'team-a', 'labels': {'env': 'prod', 'krateo.io/composition-id': 'abc', 'app.kubernetes.io/name': 'web'}}, 'kind': 'K', 'apiVersion': 'g/v1', 'status': {}}
+    check("the comps read keeps a composition's own labels and drops the platform's krateo.io ones (every composition has them, they would match everything)",
+          jq(comps_filter, {'comps': {'items': [obj]}})[0][0]['labels'], ['env=prod', 'app.kubernetes.io/name=web'])
+    check('CONTROL: the labels are not in the row delivered to the page', 'labels' in jq(flt, dict(only, q='env=pr'))[0]['items'][0], False)
+    check('the no-results sentence says what is searched', (nr['spec']['widgetData']['subTitleKey'], 'namespaces' in nr['spec']['widgetData']['subTitle'], 'labels' in nr['spec']['widgetData']['subTitle']), ('app.search.no-results.subtitle-fields', True, True))
     check('the type pill is neutral: its colour is its own, not the row state colour of the dot', tmpl.get('secondaryTextColor'), {'default': 'gray'})
 
     print(f"{'FAILED' if FAILS else 'ok'}: the search page's states and links ({len(FAILS)} failure(s))")

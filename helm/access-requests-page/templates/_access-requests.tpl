@@ -64,6 +64,7 @@ def row:
       phase: $phase,
       phaseColor: (phaseTag[$phase].color // "gray"),
       phaseTooltip: (if $phase == "AwaitingPriorTrialChoice" then $readyMsg else (phaseTag[$phase].tooltip // "") end),
+      phaseTooltipKey: (if $phase == "Conflict" then "app.access-requests.decided.conflict-tooltip" else "" end),
       awaitingChoice: ($phase == "AwaitingPriorTrialChoice"),
       priorExpiredAt: (.status.priorTrial.expiredAt | s),
       priorResolution: (.status.priorTrial.resolution | s),
@@ -111,14 +112,13 @@ def inConflict: .phase == "Conflict";
 {{- define "accessrequests.keyExtras" -}}
 pq, status{{ if include "accessrequests.agentClients" $ }}, q{{ end }}
 {{- end -}}
-{{/* The refusal of an agent client decision, the same shape as the People one: identity-lifecycle's Kyverno policy
-     `identity-lifecycle-agent-client-request-decided-by` answers a refused write with HTTP 400, no reason, and
-     `Policy <name> failed: <message>`. The one constant for the Agent clients tab. */}}
-{{- define "accessrequests.agentClientRefusalPrefix" -}}
-Policy identity-lifecycle-agent-client-request-decided-by failed:
-{{- end -}}
+{{/* The refusal of an agent client decision, as the sentence a person can act on (`.response` is the whole Status body snowplow /call forwards). Three shapes reach it:
+       a CRD rule, 422 Invalid: `details.causes[0].message` is `Invalid value: "<value>": <sentence>`; the sentence is what follows the `Invalid value` lead;
+       this feature's Kyverno policy, 400, no reason: `message` is `admission webhook "<name>" denied the request: Policy <release>-agent-client-request-decided-by failed: <sentence>`; the sentence follows.
+         The match is on the policy's fixed suffix, with any release prefix and whatever the webhook is called. Another policy's denial is NOT cut: its prefix says who refused;
+       anything else (an RBAC refusal, a 5xx, an empty body): `message`, unchanged, or empty. No single quote may appear below: the expression sits in a YAML single-quoted scalar. */}}
 {{- define "accessrequests.agentClientGuardRefusal" -}}
-(.response.message // "") as $m | ({{ include "accessrequests.agentClientRefusalPrefix" . | toJson }}) as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) else $m end
+(.response // {}) as $r | ($r.details.causes[0].message? // null) as $c | ($r.message? // "") as $m | if ($c | type) == "string" and ($c | length) > 0 then ($c | sub("^Invalid value: \"[^\"]*\": "; "")) elif ($m | type) == "string" and ($m | test("Policy \\S*agent-client-request-decided-by failed: ")) then ($m | capture("Policy \\S*agent-client-request-decided-by failed: (?<s>[\\s\\S]*)$") | .s) else $m end
 {{- end -}}
 {{/* The Agent clients read's filter. THE WHITELIST IS THE BOUNDARY: each request is rebuilt from the fields the tables show; of `.status.conditions` only the Ready condition's
      message leaves, as the Status hover text. The rest of the conditions, the metadata and every other field never leave the server. The client name is the client's own free text: it is cut to the 200
@@ -134,14 +134,16 @@ def ready: ((.status.conditions // []) | if type == "array" then map(select(type
 def statusOf($decision; $phase; $ready):
   ($ready.reason | s) as $reason
   | (($ready.message | s) | .[0:500]) as $msg
-  | if $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "" }
-    elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
-    elif $phase == "ClientGone" then { label: "Client deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision." }
-    elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", color: "red", tooltip: $msg }
-    elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", color: "red", tooltip: $msg }
-    elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "" }
+  | if $phase == "Enabled" and ($reason == "Revoking" or $decision == "Revoked") then { label: "Revoking…", labelKey: "revoking", color: "blue", tooltip: (if $reason == "Revoking" and $msg != "" then $msg else "Your identity provider has not recorded the revoke yet." end), tipKey: (if $reason == "Revoking" and $msg != "" then "" else "app.access-requests.clients.revoking-tooltip" end) }
+    elif $phase == "Enabled" then { label: "Enabled", color: "green", tooltip: "", labelKey: "enabled" }
+    elif $phase == "Revoked" then { label: "Revoked", color: "gray", tooltip: "", labelKey: "revoked" }
+    elif $phase == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "rejected" }
+    elif $phase == "ClientGone" then { label: "Client deleted", labelKey: "client-deleted", color: "orange", tooltip: "The client was deleted in Keycloak after the decision.", tipKey: "app.access-requests.clients.client-gone-tooltip" }
+    elif $phase == "Pending" and $reason == "EnablementFailed" then { label: "Enablement failed", labelKey: "enablement-failed", color: "red", tooltip: $msg }
+    elif $phase == "Pending" and $reason != "" and $reason != "Enabling" then { label: "Not applied", labelKey: "not-applied", color: "red", tooltip: $msg }
+    elif $decision == "Rejected" then { label: "Rejected", color: "gray", tooltip: "", labelKey: "rejected" }
     elif $decision == "Pending" then { label: $phase, color: "gray", tooltip: $msg }
-    else { label: "Enabling…", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end) } end;
+    else { label: "Enabling…", labelKey: "enabling", color: "blue", tooltip: (if $msg != "" then $msg else "Keycloak has not recorded the change yet." end), tipKey: (if $msg != "" then "" else "app.access-requests.clients.enabling-tooltip" end) } end;
 def callback:
   ((.status.redirectUris // []) | if type == "array" then . else [] end
    | [ .[] | s | capture("^http://127\\.0\\.0\\.1:(?<port>[0-9]+)/oauth/(mcp/)?callback$")? | "127.0.0.1:" + .port ] | unique | join(", "));
@@ -162,10 +164,15 @@ def row:
       phase: $phase,
       status: $st.label,
       statusColor: $st.color,
+      statusKey: ({ "client-deleted": "app.access-requests.clients.status-client-deleted", "enabled": "app.access-requests.clients.status-enabled", "enablement-failed": "app.access-requests.clients.status-enablement-failed", "enabling": "app.access-requests.clients.status-enabling", "not-applied": "app.access-requests.clients.status-not-applied", "rejected": "app.access-requests.clients.status-rejected", "revoked": "app.access-requests.clients.status-revoked", "revoking": "app.access-requests.clients.status-revoking" }[$st.labelKey // ""] // ""),
       statusTooltip: $st.tooltip,
+      statusTooltipKey: ($st.tipKey // ""),
       neverEnabled: (.status.cleanupCandidate == true),
       decidedBy: (.status.decidedBy | s),
-      decidedAt: (.status.decidedAt | s) };
+      decidedAt: (.status.decidedAt | s),
+      revokedBy: (.status.revokedBy | s),
+      revokedAt: (.status.revokedAt | s),
+      revocable: ($st.label == "Enabled") };
 ((.q // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
 | ($qRaw | ascii_downcase) as $q
 | [ (.requests.items // [])[] | row | select($q == "" or (.clientId | ascii_downcase | startswith($q))) ] as $all

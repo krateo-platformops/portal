@@ -30,6 +30,15 @@
           "app.access-requests.review.reject-reopen-message",
           "app.access-requests.review.reject-title"
         ],
+        "RESTAction/access-request-review": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests-badge": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
         "Table/access-requests-decided columns": [
           "app.access-requests.table.column-decided",
           "app.access-requests.table.column-decided-by",
@@ -199,6 +208,31 @@
           "app.access-requests.review.reject-reopen-message",
           "app.access-requests.review.reject-title"
         ],
+        "RESTAction/access-request-review": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests-badge": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/access-requests-counts": [
+          "app.access-requests.decided.conflict-tooltip"
+        ],
+        "RESTAction/agent-client-requests": [
+          "app.access-requests.clients.client-gone-tooltip",
+          "app.access-requests.clients.enabling-tooltip",
+          "app.access-requests.clients.revoking-tooltip",
+          "app.access-requests.clients.status-client-deleted",
+          "app.access-requests.clients.status-enabled",
+          "app.access-requests.clients.status-enablement-failed",
+          "app.access-requests.clients.status-enabling",
+          "app.access-requests.clients.status-not-applied",
+          "app.access-requests.clients.status-rejected",
+          "app.access-requests.clients.status-revoked",
+          "app.access-requests.clients.status-revoking"
+        ],
         "Table/access-requests-decided columns": [
           "app.access-requests.table.column-decided",
           "app.access-requests.table.column-decided-by",
@@ -230,8 +264,12 @@
         ],
         "Table/agent-clients-decided dataSource": [
           "app.access-requests.clients.never-enabled",
+          "app.access-requests.clients.never-enabled-tooltip",
           "app.access-requests.decided.decision-approved",
           "app.access-requests.decided.decision-rejected"
+        ],
+        "Table/agent-clients-waiting dataSource": [
+          "app.access-requests.clients.never-enabled-tooltip"
         ]
       },
       "fields": {
@@ -352,13 +390,20 @@
           "rowActions[0].label": "app.access-requests.review.action"
         },
         "Table/agent-clients-decided": {
+          "actions.rest[0].confirmation.message": "app.access-requests.clients.revoke-message",
+          "actions.rest[0].confirmation.okLabel": "app.access-requests.clients.revoke",
+          "actions.rest[0].confirmation.title": "app.access-requests.clients.revoke-title",
+          "actions.rest[0].successMessage": "app.access-requests.clients.revoked",
           "columns[0].title": "app.access-requests.clients.column-client-id",
           "columns[1].title": "app.access-requests.clients.column-name",
           "columns[2].title": "app.access-requests.table.column-decision",
           "columns[3].title": "app.access-requests.table.column-status",
           "columns[4].title": "app.access-requests.table.column-decided-by",
           "columns[5].title": "app.access-requests.table.column-decided",
-          "columns[6].title": "app.access-requests.clients.column-note"
+          "columns[6].title": "app.access-requests.clients.column-revoked-by",
+          "columns[7].title": "app.access-requests.clients.column-revoked",
+          "columns[8].title": "app.access-requests.clients.column-note",
+          "rowActions[0].label": "app.access-requests.clients.revoke"
         },
         "Table/agent-clients-waiting": {
           "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-named-message",
