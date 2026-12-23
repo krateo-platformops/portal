@@ -37,6 +37,8 @@ import re
 import subprocess
 import sys
 
+import _jqprog
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ.get('LINT_JQ_SYNTAX_REPO') or os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
@@ -78,10 +80,9 @@ def uses_modules(program):
 
 def compile_error(program, modules):
     """'' when jq compiles it, else jq's first message line."""
-    cmd = [JQ, '-n']
-    if modules:
-        cmd += ['-L', modules]
-    proc = subprocess.run(cmd + [wrap(program)], capture_output=True, text=True, check=False)
+    # The program goes to jq as a file: the blueprint-detail filter is past the 128 KiB one argument may have (scripts/_jqprog.py).
+    cmd = _jqprog.argv(JQ, wrap(program), '-n', *(['-L', modules] if modules else []))
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode == 0:
         return ''
     lines = [x for x in proc.stderr.strip().splitlines() if x.strip()]
