@@ -101,6 +101,16 @@ jobs:
       - name: Every pinned key exists in the chart's floor release
         run: python3 scripts/lint-chart-keys-floor.py
 
+  # An `access` stage asks the caller's own RBAC and is not a request: no verb, path, headers or payload (a coming snowplow-crds
+  # refuses `verb` there, and a leftover POST keeps the result from being stored), a verb, a resource and an explicit namespace.
+  # scripts/lint-access-stages.py runs its own control first.
+  access-stages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5 @ 2026-11-23
+      - name: Every access stage is only a question
+        run: python3 scripts/lint-access-stages.py
+
   # F6 cache-key declaration gate (issues #26/#27): every widget reachable from a
   # parameterized nav route must declare that route's params in spec.keyExtras,
   # else snowplow's post-F6 guard declines every cache Put for it (permanently
@@ -2541,6 +2551,7 @@ jobs:
     needs:
       - pinned-uses
       - lint
+      - access-stages
       - keyextras
       - chart-keys-floor
       - header-actions-wrap
