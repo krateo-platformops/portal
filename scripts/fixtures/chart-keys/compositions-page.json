@@ -626,20 +626,6 @@
     "app.audit."
   ],
   "fields": {
-    "Alert/composition-detail-deleting": {
-      "description": [
-        "app.compositions.deleting.description",
-        "app.compositions.deleting.description-plain"
-      ],
-      "title": "app.compositions.deleting.title"
-    },
-    "Paragraph/composition-detail-gone": {
-      "text": [
-        "app.compositions.detail.gone",
-        "app.compositions.detail.not-known",
-        "app.compositions.detail.refused"
-      ]
-    },
     "Alert/composition-detail-access-alert": {
       "title": [
         "app.compositions.access-message.creating",
@@ -653,6 +639,13 @@
         "app.compositions.access-message.unconfirmed",
         "app.compositions.access-message.workloads"
       ]
+    },
+    "Alert/composition-detail-deleting": {
+      "description": [
+        "app.compositions.deleting.description",
+        "app.compositions.deleting.description-plain"
+      ],
+      "title": "app.compositions.deleting.title"
     },
     "Alert/composition-detail-remote-resources": {
       "description": "app.compositions.detail.remote-note",
@@ -893,6 +886,11 @@
       ],
       "itemTemplate.linkText": "app.compositions.status.view"
     },
+    "PageHeader/composition-detail-page-header": {
+      "subtitle": [
+        "app.compositions.header.created-by"
+      ]
+    },
     "PageHeader/compositions-page-header": {
       "subtitle": [
         "app.compositions.header.line",
@@ -924,6 +922,13 @@
     "Paragraph/composition-detail-failure-label": {
       "text": "app.compositions.failed.what-you-can-do"
     },
+    "Paragraph/composition-detail-gone": {
+      "text": [
+        "app.compositions.detail.gone",
+        "app.compositions.detail.not-known",
+        "app.compositions.detail.refused"
+      ]
+    },
     "Paragraph/composition-detail-install-error-label": {
       "text": "app.compositions.failed.last-error"
     },
@@ -931,6 +936,9 @@
       "text": [
         "app.compositions.failure.retried"
       ]
+    },
+    "Paragraph/composition-detail-manifest-masked": {
+      "text": "app.compositions.manifest.masked"
     },
     "Paragraph/composition-detail-relations-count": {
       "text": [
@@ -1043,8 +1051,11 @@
         "app.compositions.values.differ"
       ]
     },
+    "Paragraph/composition-detail-values-hidden": {
+      "text": "app.compositions.values.hidden-no-schema"
+    },
     "Paragraph/composition-detail-values-source": {
-      "text": "app.compositions.values.source"
+      "text": "app.compositions.values.source-schema"
     },
     "Paragraph/composition-pin-summary": {
       "text": [
@@ -1164,11 +1175,6 @@
     },
     "Tag/composition-detail-access-plan-ended": {
       "label": "app.compositions.access-plan.ended"
-    },
-    "PageHeader/composition-detail-page-header": {
-      "subtitle": [
-        "app.compositions.header.created-by"
-      ]
     }
   },
   "keyPrefix": "app.compositions.",

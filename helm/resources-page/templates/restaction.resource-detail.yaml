@@ -64,6 +64,54 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: objectError
+    {{/* 2b) WHAT IS SECRET IN THIS OBJECT, read as the caller, so the manifest can hide it (portal.secretMask). A composition is masked by its
+         blueprint's values schema: the CompositionDefinitions the caller may list (maskCds), then the jsonschema ConfigMap of the one whose kind
+         matches (maskSchema), the same two reads as the composition page's Values card. Any other custom resource is masked by its CRD's own schema
+         (maskCrd, the caller must be allowed to read the CRD). Each step makes no call unless the object read returned something of that kind. */}}
+    - name: maskCds
+      dependsOn:
+        name: object
+        iterator: |
+          [ ((.object // {}) | if type == "object" then . else {} end) | select(((.apiVersion // "") | tostring | startswith("composition.krateo.io/")) and ((.metadata.name // "") != "")) | { kind: (.kind // "") } ]
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      continueOnError: true
+      errorKey: maskCdsError
+      filter: "[ .maskCds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, kind: (.status.kind // \"\"), version: (.status.apiVersion | split(\"/\")[1]), cdNamespace: .metadata.namespace} ]"
+    - name: maskSchema
+      dependsOn:
+        name: maskCds
+        iterator: |
+          ((.object // {}) | .kind // "") as $k
+          | [ ((.maskCds // []) | if type == "array" then . else [] end)[] | select(.kind == $k and ($k != "")) ] | .[0:1]
+      path: ${ "/api/v1/namespaces/" + .cdNamespace + "/configmaps/" + .plural + "-" + .version + "-jsonschema-configmap" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: maskSchemaError
+    - name: maskCrd
+      dependsOn:
+        name: object
+        iterator: |
+          {{- include "portal.fetchableDefs" . | nindent 10 }}
+          ((.object // {}) | if type == "object" then . else {} end) as $o
+          | (.group // "") as $g | (.plural // "") as $pl
+          | [ select(($o.metadata.name // "") != "" and ($g | contains(".")) and ($g != "composition.krateo.io") and ($pl != ""))
+              | { path: ("/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + $pl + "." + $g) } | (.path | fetchableTarget) ]
+      path: ${ {{ include "portal.targetPath" . }} }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: maskCrdError
     {{/* 3) THE OWNER CHAIN (RES-2): the kinds that own the object (metadata.ownerReferences), then each owner read as an object to
          find ITS owner, up to three levels (a ReplicaSet, its Deployment, its Composition). Per level a discovery step resolves
          the owner's group/version to a plural (so each can be a link) and a read step fetches the owner. Discovery paths name no
@@ -182,6 +230,7 @@ spec:
        and asking whether ANY of them is a 403 is total over all four shapes. */}}
   filter: >
     {{- include "portal.fetchableDefs" . | nindent 4 }}
+    {{- include "portal.secretMask" . | nindent 4 }}
     (.object // {}) as $o
     | (.group // "") as $g
     | (.plural // "") as $pl
@@ -189,6 +238,24 @@ spec:
     | (($res.namespaced) != false) as $nsd
     | ($res.kind // $o.kind // $pl) as $kind
     | ($o.status.conditions // []) as $conds
+    {{/* THE MANIFEST, WITHOUT WHAT IS SECRET. managedFields and last-applied-configuration are removed (the last one carries the values as typed). A composition's
+         spec is walked with its blueprint's values schema; when that cannot be read every value of the spec is hidden. Another custom resource is walked, whole,
+         with its CRD's schema for the served version; when the CRD cannot be read nothing tells what is secret, so every value of spec and status is hidden except status.conditions. A built-in kind (a group with no dot) has no CRD and is shown as it is. */}}
+    | ($o | if type == "object" then del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]) else {} end) as $clean
+    | (($o.apiVersion // "") | tostring | startswith("composition.krateo.io/")) as $isComp
+    | ((((.maskSchema // {}) | if type == "object" then .data else null end) // {}) | if type == "object" then .["values.schema.json"] else null end) as $rawSchema
+    | (if $rawSchema == null then {} else (try ($rawSchema | fromjson) catch {}) end | if type == "object" then . else {} end) as $cs
+    | (($cs | length) > 0) as $known
+    | (((.maskCrd // {}) | if type == "object" then . else {} end) as $crd
+       | (($o.apiVersion // "") | tostring | split("/") | .[-1]) as $ver
+       | ([ ($crd.spec.versions // [])[]? | select(.name == $ver) | .schema.openAPIV3Schema | objects ] | .[0] // {})) as $crdSchema
+    | ((($o.apiVersion // "") | tostring | if contains("/") then split("/")[0] else "" end) | contains(".")) as $customKind
+    | ($customKind and ($isComp | not) and (($crdSchema | length) == 0) and (($o.metadata.name // "") != "")) as $crdUnread
+    | (if $isComp then ($clean | if has("spec") then .spec |= (if $known then maskBy($cs) else maskAll end) else . end)
+       elif ($crdSchema | length) > 0 then ($clean | maskTop($crdSchema))
+       elif $crdUnread then ($clean | (if has("spec") then .spec |= maskAll else . end)
+                                    | (if has("status") then .status |= (. as $st | maskAll | if ($st | type) == "object" and ($st.conditions != null) then .conditions = $st.conditions else . end) else . end))
+       else $clean end | maskEnv) as $manifest
     | {
         found: (($o.metadata.name // "") != ""),
         kindName: ($kind + " · " + ($o.metadata.name // (.name // ""))),
@@ -306,5 +373,7 @@ spec:
                         + ($falseConds[0:8] | map((.type // "") + (if (.reason // "") != "" then " — " + .reason else "" end)) | join(", "))
                         + ") and how to fix what is wrong.") end)) as $prompt
             | ("/resources/" + ([ .namespace, .group, .version, .plural, .name ] | map((. // "") | tostring | @uri) | join("/")) + "?ask=" + ($prompt | @uri)) end),
-        manifestJson: (if (($o.metadata.name // "") != "") then (($o | del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])) | tojson) else "" end)
+        manifestJson: (if (($o.metadata.name // "") != "") then ($manifest | tojson) else "" end),
+        manifestMasked: (($manifest | tojson) != ($clean | tojson)),
+        manifestHiddenWhy: (if $isComp and ($known | not) then "schema" elif $crdUnread then "crd" else "" end)
       }

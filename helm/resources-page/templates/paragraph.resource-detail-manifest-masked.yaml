@@ -1,0 +1,16 @@
+{{/* Above the Manifest, only when something is hidden in it. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-manifest-masked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "Secret values are hidden here. A copy of this manifest can’t be applied as it is."
+    textKey: app.resources.manifest.masked
+    type: warning
+    size: small
+  resourcesRefs:
+    items: []

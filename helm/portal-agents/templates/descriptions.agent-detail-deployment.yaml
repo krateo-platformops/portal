@@ -32,8 +32,9 @@ spec:
   - forPath: items
     expression: >-
       ${ (.deployment // {}) as $dp
-      | [ { label: "Workload", value: ($dp.workload // "") } ]
-      + (if (($dp.image // "") != "") then [ { label: "Image", value: $dp.image } ] else [] end)
-      + (if (($dp.conditions // "") != "") then [ { label: "Conditions", value: $dp.conditions } ] else [] end) }
+      | [ { label: "Workload", labelKey: "app.agents.deployment.workload-label", value: ($dp.workload // ""), valueKey: ($dp.workloadKey // ""), valueParams: ($dp.workloadParams // {}) } ]
+      + (if (($dp.image // "") != "") then [ { label: "Image", labelKey: "app.agents.deployment.image-label", value: $dp.image }
+                                              + (if ($dp.imageKey // "") != "" then { valueKey: $dp.imageKey } else {} end) ] else [] end)
+      + (if (($dp.conditions // "") != "") then [ { label: "Conditions", labelKey: "app.agents.deployment.conditions-label", value: $dp.conditions } ] else [] end) }
   resourcesRefs:
     items: []

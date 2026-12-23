@@ -8,15 +8,43 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Manifest
     titleKey: app.resources.manifest.title
     titleVariant: eyebrow
     variant: outlined
+    allowedResources:
+    - paragraphs
+    - yamlviewers
     items:
     - resourceRefId: resource-detail-manifest
+  {{/* Over the YAML, only when something is hidden in it: why (a composition's values schema could not be read, so every value is hidden) and that a copy of it is not the object (the copy button copies the mask). */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (if (.manifestHiddenWhy // "") == "schema" then [ { resourceRefId: "resource-detail-manifest-hidden" } ] else [] end) + (if (.manifestHiddenWhy // "") == "crd" then [ { resourceRefId: "resource-detail-manifest-hidden-crd" } ] else [] end) + (if (.manifestMasked // false) then [ { resourceRefId: "resource-detail-manifest-masked" } ] else [] end) + [ { resourceRefId: "resource-detail-manifest" } ] }'
   resourcesRefs:
     items:
+    - id: resource-detail-manifest-hidden
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-manifest-hidden
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: resource-detail-manifest-hidden-crd
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-manifest-hidden-crd
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: resource-detail-manifest-masked
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-manifest-masked
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: resource-detail-manifest
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: resource-detail-manifest

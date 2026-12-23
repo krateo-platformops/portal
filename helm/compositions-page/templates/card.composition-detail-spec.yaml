@@ -1,7 +1,6 @@
 {{/* The composition's VALUES (composition detail redesign A1). With the blueprint's values schema readable: the typed list (one row per
      setting: type, current, blueprint default, changed) with "5 of 9 differ from the default" over it. (Edit values is in this card's header.)
-     Without it (no schema, or the caller cannot read it): the composition's spec as the plain label/value list it always was, so the
-     card is never empty for a composition that has values. */}}
+     Without it (the schema cannot be read): ONLY the sentence that says why and the Edit values button; a list of dashes would read as "not set", and the names are in the Manifest card. A schema that was read but gave no rows: the sentence and the plain label/value list. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -37,7 +36,7 @@ spec:
       - resourceRefId: descriptions-composition-detail-spec
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" } ] + (if (.configMap // "") != "" then [ { resourceRefId: "composition-detail-values-source" } ] else [] end) + [ { resourceRefId: "table-composition-detail-values" } ] else [ { resourceRefId: "composition-detail-values-hidden" }, { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
+      expression: '${ if ((.rows // []) | length) > 0 then [ { resourceRefId: "composition-detail-values-differ" } ] + (if (.configMap // "") != "" then [ { resourceRefId: "composition-detail-values-source" } ] else [] end) + [ { resourceRefId: "table-composition-detail-values" } ] elif ((.schemaRead // false) | not) then [ { resourceRefId: "composition-detail-values-hidden" } ] else [ { resourceRefId: "composition-detail-values-hidden" }, { resourceRefId: "descriptions-composition-detail-spec" } ] end }'
   resourcesRefs:
     items:
       - id: composition-detail-edit

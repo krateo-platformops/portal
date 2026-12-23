@@ -82,6 +82,7 @@ spec:
       errorKey: jsonschemaError
   filter: |
     {{- include "compositions.pickItem" . | nindent 4 }}
+    {{- include "portal.secretMask" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
     | (pickItem([ .found[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
@@ -108,16 +109,13 @@ spec:
           else {path: $at, schema: $p, required: (($node.required // []) | if type == "array" then any(.[]; . == $k) else false end)} end;
       def show: if . == null then "" elif type == "array" then (map(if type == "string" then . else tojson end) | join(", "))
                 elif type == "string" then . else tojson end;
-      {{/* A SECRET SETTING is shown masked, never as typed: a schema node with format password or writeOnly (the frontend's own rule, utils/secretFields.ts), a node
-           one of whose oneOf/anyOf/allOf branches is one, and an array or a map whose items are. The value never leaves the filter; `secret` tells the card to say so. */}}
-      def secretNode: type == "object" and ((.format == "password") or (.writeOnly == true)
-          or ([ (.oneOf, .anyOf, .allOf) | arrays | .[] | objects | secretNode ] | length > 0)
-          or ((.items | objects | secretNode) // false) or ((.additionalProperties | objects | secretNode) // false));
+      {{/* A SECRET SETTING is shown masked, never as typed (portal.secretMask: format password or writeOnly, a oneOf/anyOf/allOf branch, an array or a map of them, anything below that holds one, a `$ref` followed; and a value whose schema does not describe all of its text). The value never leaves the filter; `secret` tells the card to say so. */}}
       def masked($s; $v): if $s and $v != null and $v != "" and $v != [] then "\u2022\u2022\u2022\u2022\u2022\u2022" else ($v | show) end;
       [ leaves($schema; [])
-        | . as $l | ($spec | getpath($l.path)) as $cur | ($l.schema | if has("default") then .default else null end) as $def
+        | . as $l | (try ($spec | getpath($l.path)) catch null) as $cur | ($l.schema | if has("default") then .default else null end) as $def
         | ($l.schema | has("default") and .default != null) as $hasDef
-        | ($l.schema | secretNode) as $sec
+        | ($schema | descsAt($l.path; $schema)) as $ds
+        | (secretDeepL($ds; $schema; 0) or (($cur != null) and (($cur | maskL($ds; $schema)) != $cur))) as $sec
         | (($cur != null) and ($hasDef) and ($cur != $def)) as $changed
         | (if ($l.schema.enum | type) == "array" then "enum" elif $l.schema.type == "array" then "list" else (($l.schema.type // "string") | if type == "array" then (map(select(. != "null")) | .[0] // "string") else . end) end) as $kind
         | { key: ($l.path | join(".")), title: (($l.schema.title // "") | if . == "" then ($l.path | last) else . end),
@@ -125,4 +123,10 @@ spec:
             required: $l.required,
             current: masked($sec; $cur), default: (if $hasDef then masked($sec; $def) else "" end), hasDefault: $hasDef, secret: $sec,
             empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed } ] as $rows
-    | { rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }
+    {{/* THE MANIFEST DRAWER reads this answer too, so the object it shows is masked by the same schema: the object as the composition-detail answer gives it
+         (managedFields and last-applied removed), its spec walked with the schema and every secret setting replaced by the mask. A schema that could not be read
+         tells nothing about which setting is secret, so then EVERY non-empty scalar of the spec is masked (no guessing by name), and the Values card says why. */}}
+    | (($schema | length) > 0) as $known
+    | ($d | if type == "object" then del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]) else {} end
+          | if has("spec") then .spec |= (if $known then maskBy($schema) else maskAll end) else . end) as $manifest
+    | { manifest: $manifest, schemaRead: $known, masked: ((($d.spec // null) != ($manifest.spec // null))), rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }

@@ -1,0 +1,17 @@
+{{/* Above the Manifest, only when a secret value is hidden in it: the copy button copies the mask, so a copy of this manifest is not the object. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-manifest-masked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: "Secret values are hidden here. A copy of this manifest can’t be applied as it is."
+    textKey: app.compositions.manifest.masked
+    type: warning
+    size: small
+  resourcesRefs:
+    items: []

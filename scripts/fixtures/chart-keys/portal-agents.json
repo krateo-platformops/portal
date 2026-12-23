@@ -25,11 +25,21 @@
       "app.agents.server.state",
       "app.agents.server.timeout"
     ],
+    "Descriptions/descriptions-agent-detail-deployment items": [
+      "app.agents.deployment.conditions-label",
+      "app.agents.deployment.image-label",
+      "app.agents.deployment.workload-label"
+    ],
     "RESTAction/agent-detail": [
       "app.agents.card.tag-ready",
+      "app.agents.deployment.no-image",
+      "app.agents.deployment.workload",
       "app.agents.detail.empty-gone",
       "app.agents.detail.empty-not-known",
       "app.agents.detail.empty-refused",
+      "app.agents.env.caption",
+      "app.agents.env.running",
+      "app.agents.env.source",
       "app.agents.journey.awaiting",
       "app.agents.status.accepted-unknown",
       "app.agents.status.not-accepted",
@@ -399,6 +409,9 @@
       "title": "app.agents.detail.delegation-title"
     },
     "Card/card-agent-detail-deployment": {
+      "headerLeft": [
+        "app.agents.env.caption"
+      ],
       "title": "app.agents.detail.deployment-title"
     },
     "Card/card-agent-detail-identity": {
@@ -497,6 +510,12 @@
     },
     "Paragraph/agent-detail-empty": {
       "text": []
+    },
+    "Paragraph/agent-detail-env-hidden": {
+      "text": "app.agents.env.hidden"
+    },
+    "Paragraph/agent-detail-manifest-masked": {
+      "text": "app.agents.manifest.masked"
     },
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"

@@ -42,12 +42,20 @@ spec:
       hideOnSinglePage: true
     columns:
     - valueKey: name
+      minWidth: 220
+      wrap: true
       title: Variable
       titleKey: app.agents.column.variable
     - valueKey: declared
+      minWidth: 200
+      wrap: true
+      stackBelow: 600
       title: Declared on the CR
       titleKey: app.agents.column.declared-on-cr
     - valueKey: running
+      minWidth: 200
+      wrap: true
+      stackBelow: 600
       title: In the pod
       titleKey: app.agents.column.in-pod
     dataSource: []
@@ -56,9 +64,12 @@ spec:
     expression: >-
       ${ [ (.envRows // [])[]
       | [ { valueKey: "name",     kind: "jsonSchemaType", type: "string", stringValue: (.name // "") },
-          { valueKey: "declared", kind: "jsonSchemaType", type: "string", stringValue: (.declared // ""), color: "gray" },
+          ({ valueKey: "declared", kind: "jsonSchemaType", type: "string", stringValue: (.declared // ""), color: "gray" }
+           + (if (.declaredKey // "") != "" then { stringValueKey: .declaredKey, stringValueParams: (.declaredParams // {}) } else {} end)),
           (if (.drift // false)
-           then { valueKey: "running", kind: "tag", stringValue: (.running // ""), color: "orange" }
-           else { valueKey: "running", kind: "jsonSchemaType", type: "string", stringValue: (.running // ""), color: "gray" } end) ] ] }
+           then ({ valueKey: "running", kind: "tag", stringValue: (.running // ""), color: "orange" }
+                 + (if (.runningKey // "") != "" then { stringValueKey: .runningKey, stringValueParams: (.runningParams // {}) } else {} end))
+           else ({ valueKey: "running", kind: "jsonSchemaType", type: "string", stringValue: (.running // ""), color: "gray" }
+                 + (if (.runningKey // "") != "" then { stringValueKey: .runningKey, stringValueParams: (.runningParams // {}) } else {} end)) end) ] ] }
   resourcesRefs:
     items: []
