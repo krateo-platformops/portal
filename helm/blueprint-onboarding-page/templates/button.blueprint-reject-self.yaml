@@ -17,7 +17,8 @@ spec:
     labelKey: app.blueprint-onboarding.reject.button
     type: default
     disabled: true
-    {{/* The Button reads `actions` unconditionally: a greyed one has none, so it is empty, not absent. */}}
+    {{/* The Button reads `actions` unconditionally: a greyed one has none, so it is empty, not absent. The CRD requires `clickActionId` too, so a greyed button names one (`reject`) that has no action behind it: the apiserver refuses the object without it. */}}
+    clickActionId: reject
     actions: {}
     disabledReason: You submitted this version. A second admin decides.
     disabledReasonKey: app.blueprint-onboarding.reject.reason-self
