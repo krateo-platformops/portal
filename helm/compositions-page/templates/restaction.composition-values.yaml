@@ -108,14 +108,21 @@ spec:
           else {path: $at, schema: $p, required: (($node.required // []) | if type == "array" then any(.[]; . == $k) else false end)} end;
       def show: if . == null then "" elif type == "array" then (map(if type == "string" then . else tojson end) | join(", "))
                 elif type == "string" then . else tojson end;
+      {{/* A SECRET SETTING is shown masked, never as typed: a schema node with format password or writeOnly (the frontend's own rule, utils/secretFields.ts), a node
+           one of whose oneOf/anyOf/allOf branches is one, and an array or a map whose items are. The value never leaves the filter; `secret` tells the card to say so. */}}
+      def secretNode: type == "object" and ((.format == "password") or (.writeOnly == true)
+          or ([ (.oneOf, .anyOf, .allOf) | arrays | .[] | objects | secretNode ] | length > 0)
+          or ((.items | objects | secretNode) // false) or ((.additionalProperties | objects | secretNode) // false));
+      def masked($s; $v): if $s and $v != null and $v != "" and $v != [] then "\u2022\u2022\u2022\u2022\u2022\u2022" else ($v | show) end;
       [ leaves($schema; [])
         | . as $l | ($spec | getpath($l.path)) as $cur | ($l.schema | if has("default") then .default else null end) as $def
         | ($l.schema | has("default") and .default != null) as $hasDef
+        | ($l.schema | secretNode) as $sec
         | (($cur != null) and ($hasDef) and ($cur != $def)) as $changed
         | (if ($l.schema.enum | type) == "array" then "enum" elif $l.schema.type == "array" then "list" else (($l.schema.type // "string") | if type == "array" then (map(select(. != "null")) | .[0] // "string") else . end) end) as $kind
         | { key: ($l.path | join(".")), title: (($l.schema.title // "") | if . == "" then ($l.path | last) else . end),
             kind: $kind, items: (if $kind == "list" then ($l.schema.items.type // "string" | tostring) else "" end),
             required: $l.required,
-            current: ($cur | show), default: (if $hasDef then ($def | show) else "" end), hasDefault: $hasDef,
+            current: masked($sec; $cur), default: (if $hasDef then masked($sec; $def) else "" end), hasDefault: $hasDef, secret: $sec,
             empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed } ] as $rows
     | { rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }
