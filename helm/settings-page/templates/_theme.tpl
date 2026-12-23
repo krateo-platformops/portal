@@ -33,11 +33,6 @@
     - { name: custom.menu.itemHoverColor, slug: menu-hover, label: Item text on hover, kind: colour }
     - { name: custom.menu.itemSelectedBg, slug: menu-selected-bg, label: Selected item background, kind: colour }
     - { name: custom.menu.itemSelectedColor, slug: menu-selected, label: Selected item text, kind: colour }
-- id: logo
-  title: Logo
-  fields:
-    - { name: logo.url, slug: logo-url, label: Logo address, kind: text, wide: true }
-    - { name: logo.alt, slug: logo-alt, label: Logo description, kind: text, wide: true }
 {{- end -}}
 
 {{/* The Theme's field names, as a JSON array: the one list both save expressions are built from. */}}

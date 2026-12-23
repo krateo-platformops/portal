@@ -26,12 +26,14 @@ spec:
     - valueKey: setting
       title: Setting
       titleKey: app.settings.install.column-setting
-      minWidth: 200
+      minWidth: 100
       wrap: true
     - valueKey: value
       title: Value
       titleKey: app.settings.install.column-value
-      minWidth: 240
+      minWidth: 140
+      {{/* On a phone the value leaves the table and sits under the setting as a muted line (Table stackBelow, 1.8.236), so it is never cut under the pinned link column. */}}
+      stackBelow: 480
       wrap: true
     rowActions:
     - actionId: how-to-change

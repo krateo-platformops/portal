@@ -126,6 +126,36 @@
       "app.settings.user-fields.group-option-admins-description-scoped",
       "app.settings.user-fields.group-option-admins-description-unknown"
     ],
+    "RESTAction/settings-brand-audit": [
+      "app.audit.action.create",
+      "app.audit.action.deactivate-user",
+      "app.audit.action.delete",
+      "app.audit.action.export",
+      "app.audit.action.grant-exchange",
+      "app.audit.action.group-create",
+      "app.audit.action.group-delete",
+      "app.audit.action.group-describe",
+      "app.audit.action.login",
+      "app.audit.action.membership-join",
+      "app.audit.action.membership-join-self",
+      "app.audit.action.membership-leave",
+      "app.audit.action.membership-leave-self",
+      "app.audit.action.pam-replay",
+      "app.audit.action.pam-request",
+      "app.audit.action.pam-stream",
+      "app.audit.action.revoke-binding",
+      "app.audit.action.session-logout",
+      "app.audit.action.update",
+      "app.audit.table.on-server",
+      "app.audit.table.outcome-denied",
+      "app.audit.table.outcome-failure",
+      "app.audit.table.outcome-started",
+      "app.audit.table.outcome-success",
+      "app.audit.table.outcome-unknown",
+      "app.audit.table.resource-on-server",
+      "app.audit.table.trace-linked",
+      "app.audit.table.trace-none"
+    ],
     "RESTAction/settings-language-audit": [
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
@@ -271,6 +301,16 @@
         "app.settings.registries.test-state-untested"
       ]
     },
+    "Alert/settings-brand-absent": {
+      "title": "app.settings.brand.absent"
+    },
+    "Alert/settings-brand-denied": {
+      "title": "app.settings.brand.denied"
+    },
+    "Alert/settings-brand-failed-alert": {
+      "description": "app.settings.brand-failed.description",
+      "title": "app.settings.brand-failed.title"
+    },
     "Alert/settings-language-failed-alert": {
       "description": "app.settings.language-failed.description",
       "title": "app.settings.language-failed.title"
@@ -279,9 +319,6 @@
       "description": "app.settings.theme-failed.description",
       "title": "app.settings.theme-failed.title"
     },
-    "Alert/settings-theme-logo-note": {
-      "title": "app.settings.theme-form.logo-note-install"
-    },
     "Button/access-change": {
       "label": "app.settings.access-change.label"
     },
@@ -289,11 +326,20 @@
       "actions.rest[0].errorMessage": "app.settings.access-revoke.error",
       "actions.rest[0].successMessage": "app.settings.access-revoke.success"
     },
+    "Button/settings-brand-reset": {
+      "actions.rest[0].confirmation.message": "app.settings.brand.reset-confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.brand.reset-confirm-ok",
+      "actions.rest[0].confirmation.title": "app.settings.brand.reset-confirm-title",
+      "actions.rest[0].errorMessage": "app.settings.brand.reset-error",
+      "actions.rest[0].successMessage": "app.settings.brand.reset-success",
+      "disabledReason": "app.settings.brand.denied",
+      "label": "app.settings.brand.reset-default"
+    },
     "Button/settings-registry-add-cta": {
       "label": "app.settings.registries.add"
     },
     "Button/settings-theme-reset": {
-      "actions.rest[0].confirmation.message": "app.settings.theme-reset.confirm-message",
+      "actions.rest[0].confirmation.message": "app.settings.theme-reset.confirm-message-no-logo",
       "actions.rest[0].confirmation.okLabel": "app.settings.theme-reset.confirm-ok",
       "actions.rest[0].confirmation.title": "app.settings.theme-reset.confirm-title",
       "actions.rest[0].errorMessage": "app.settings.theme-reset.error",
@@ -317,14 +363,17 @@
       "title": "app.settings.access-grant.title"
     },
     "Card/access-grants-card": {
-      "title": "app.settings.access-grants.title",
-      "headerLeft": "app.settings.access-grants.row-hint"
+      "headerLeft": "app.settings.access-grants.row-hint",
+      "title": "app.settings.access-grants.title"
     },
     "Card/access-preview-card": {
       "title": "app.settings.access-preview.title-person"
     },
     "Card/registry-test-card": {
       "title": "app.settings.registries.test-title"
+    },
+    "Card/settings-brand-card": {
+      "title": "app.settings.brand.title"
     },
     "Card/settings-install-card": {
       "extra": "app.settings.install.read-only",
@@ -383,20 +432,29 @@
       "label": "app.settings.theme-field.sidebar-start",
       "placeholder": "app.settings.theme-form.default"
     },
+    "Divider/settings-brand-panel-logo-title": {
+      "label": "app.settings.brand.panel-logo"
+    },
+    "Divider/settings-brand-panel-symbol-title": {
+      "label": "app.settings.brand.panel-symbol"
+    },
     "Divider/settings-theme-section-appearance-title": {
       "label": "app.settings.theme-section.appearance"
     },
     "Divider/settings-theme-section-colours-title": {
       "label": "app.settings.theme-section.colours"
     },
-    "Divider/settings-theme-section-logo-title": {
-      "label": "app.settings.theme-section.logo"
-    },
     "Divider/settings-theme-section-menu-title": {
       "label": "app.settings.theme-section.menu"
     },
     "Divider/settings-theme-section-sidebar-title": {
       "label": "app.settings.theme-section.sidebar"
+    },
+    "FileInput/settings-brand-logo-file": {
+      "label": "app.settings.brand.logo-file"
+    },
+    "FileInput/settings-brand-symbol-file": {
+      "label": "app.settings.brand.symbol-file"
     },
     "Form/access-change": {
       "actions.rest[0].confirmation.message": "app.settings.access-change.confirm-message",
@@ -471,6 +529,14 @@
       "schema.properties.registry.properties.url.title": "app.settings.registries.field-url-title",
       "schema.properties.registry.title": "app.settings.registries.section-registry",
       "secondaryActions[0].label": "app.settings.registries.test-submit"
+    },
+    "Form/settings-brand-form": {
+      "actions.rest[0].confirmation.message": "app.settings.brand.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.brand.save",
+      "actions.rest[0].confirmation.title": "app.settings.brand.confirm-title",
+      "actions.rest[0].successMessage": "app.settings.brand.saved",
+      "buttonConfig.primary.label": "app.settings.brand.save",
+      "buttonConfig.secondary.label": "app.settings.form.discard"
     },
     "Form/settings-language-form": {
       "actions.rest[0].confirmation.message": "app.settings.language.confirm-message",
@@ -552,14 +618,19 @@
       "schema.properties.password.description": "app.settings.user-password.field-description",
       "schema.properties.password.title": "app.settings.user-password.field-title"
     },
+    "Input/settings-brand-logo-address": {
+      "label": "app.settings.brand.logo-address",
+      "patternMessage": "app.settings.brand.address-https"
+    },
+    "Input/settings-brand-logo-alt": {
+      "label": "app.settings.brand.logo-alt"
+    },
+    "Input/settings-brand-symbol-address": {
+      "label": "app.settings.brand.symbol-address",
+      "patternMessage": "app.settings.brand.address-https"
+    },
     "Input/settings-theme-font-family": {
       "label": "app.settings.theme-field.font-family"
-    },
-    "Input/settings-theme-logo-alt": {
-      "label": "app.settings.theme-field.logo-alt"
-    },
-    "Input/settings-theme-logo-url": {
-      "label": "app.settings.theme-field.logo-url"
     },
     "InputNumber/settings-theme-font-size": {
       "label": "app.settings.theme-field.font-size"
@@ -569,6 +640,14 @@
     },
     "Markdown/settings-audit-trail-link": {
       "markdown": "app.settings.audit-trail.link"
+    },
+    "Markdown/settings-brand-audit-link": {
+      "markdown": [
+        "app.settings.brand.audit-link",
+        "app.settings.brand.audit-link-changed",
+        "app.settings.brand.audit-link-not-read",
+        "app.settings.brand.audit-link-not-shared"
+      ]
     },
     "Markdown/settings-language-audit-link": {
       "markdown": [
@@ -626,6 +705,15 @@
     "Paragraph/registry-test-listed": {
       "text": []
     },
+    "Paragraph/settings-brand-dark-note": {
+      "text": "app.settings.brand.dark-note"
+    },
+    "Paragraph/settings-brand-intro": {
+      "text": "app.settings.brand.intro"
+    },
+    "Paragraph/settings-brand-logo-shape": {
+      "text": "app.settings.brand.logo-shape"
+    },
     "Paragraph/settings-language-intro": {
       "text": [
         "app.settings.language.intro",
@@ -652,6 +740,9 @@
     },
     "Paragraph/settings-theme-preview-title": {
       "text": "app.settings.theme-preview.title"
+    },
+    "Paragraph/settings-theme-reset-note": {
+      "text": "app.settings.theme-reset.note"
     },
     "Paragraph/settings-users-note": {
       "text": "app.settings.users.note"
@@ -779,9 +870,6 @@
       "buttonLabel": "app.settings.theme-preview.button",
       "heading": "app.settings.theme-preview.heading",
       "tag": "app.settings.theme-preview.tag"
-    },
-    "Paragraph/settings-theme-reset-note": {
-      "text": "app.settings.theme-reset.note"
     }
   },
   "keyPrefix": "app.settings."

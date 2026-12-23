@@ -1,0 +1,51 @@
+{{/* Settings → Platform → Logo and symbol: the Platform's own mark, between the Theme and the language. WHAT IT HOLDS DEPENDS ON */}}
+{{/* THE READ of ConfigMap portal-brand (restaction.platform-settings `.brand.state`):                                       */}}
+{{/*   present           the intro and the form; "Back to the default" in the footer once a logo or symbol is saved.           */}}
+{{/*   denied            (403: the caller may not read the ConfigMap) ONLY the reason sentence, no form and no values: a greyed form on values   */}}
+{{/*                     that were not read would look as if nothing were saved.                                                     */}}
+{{/*   failed            ONE error Alert with Try again, and NO form: the form only patches, so with no ConfigMap to patch (or   */}}
+{{/*                     one that could not be read) there is nothing to save to, and a form opened on it would save over it. */}}
+{{/* Its own card, not a part of the Theme form: "Reset to the default theme" replaces the Theme's spec and must not clear it, */}}
+{{/* and it has its own ConfigMap, its own Role and its own line in the audit trail. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Logo and symbol
+    titleKey: app.settings.brand.title
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: settings-brand-audit-link
+    allowedResources:
+    - paragraphs
+    - forms
+    - alerts
+    - flexes
+    - buttons
+    - markdowns
+    items:
+    - resourceRefId: settings-brand-failed
+    footer: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .brand.state == "failed" then [ { resourceRefId: "settings-brand-failed" } ] elif .brand.state == "denied" then [ { resourceRefId: "settings-brand-denied" } ] else ((if .brand.state == "absent" then [ { resourceRefId: "settings-brand-absent" } ] elif .brand.mayEdit == false then [ { resourceRefId: "settings-brand-denied" } ] else [] end) + [ { resourceRefId: "settings-brand-intro" }, { resourceRefId: "settings-brand-dark-note" }, { resourceRefId: "settings-brand-form" } ]) end }'
+    - forPath: footer
+      expression: '${ if .brand.state == "present" and .brand.saved then [ { resourceRefId: "settings-brand-reset" } ] else [] end }'
+  resourcesRefs:
+    items:
+{{- range $id, $res := dict "settings-brand-audit-link" "markdowns" "settings-brand-failed" "flexes" "settings-brand-denied" "alerts" "settings-brand-absent" "alerts" "settings-brand-intro" "paragraphs" "settings-brand-dark-note" "paragraphs" "settings-brand-form" "forms" "settings-brand-reset" "buttons" }}
+    - id: {{ $id }}
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: {{ $id }}
+      namespace: {{ $.Values.namespace }}
+      resource: {{ $res }}
+      verb: GET
+{{- end }}

@@ -1,0 +1,16 @@
+{{/* The Logo and symbol card says why it is greyed out: the ConfigMap being absent. This platform has no ConfigMap portal-brand (a portal older than the card): the form stays, locked, and says why. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-absent
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: info
+    showIcon: true
+    title: This platform’s portal does not have the place for the logo and symbol yet. Update the portal, then reload this page.
+    titleKey: app.settings.brand.absent
+  resourcesRefs:
+    items: []

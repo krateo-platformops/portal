@@ -3,7 +3,7 @@
      name the HTTP client that wrote it, not the person; the trail has the person (snowplow audits every write
      on /call with the caller's identity).
 
-     TWO RESTActions, one per object (settings-theme-audit, settings-language-audit), each ONE ClickHouse query:
+     THREE RESTActions, one per object (settings-theme-audit, settings-language-audit, settings-brand-audit), each ONE ClickHouse query:
        the LATEST write of the last 30 days, whoever made it, that went through (outcome success), not a preview
        (dry run), on the object named in this namespace: POST, PATCH, PUT or DELETE, never a read and never an
        export (a POST that only reads). The object's resource (`themes` / `configmaps`) is in the query as well,
@@ -38,7 +38,7 @@
 {{- $pop := include "audit.sql.population" (dict "c" . "iv" "30%20DAY") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
 {{- $ns := .Release.Namespace -}}
-{{- range $o := list (dict "id" "theme" "name" "app-theme" "resource" "themes") (dict "id" "language" "name" "portal-language" "resource" "configmaps") }}
+{{- range $o := list (dict "id" "theme" "name" "app-theme" "resource" "themes") (dict "id" "language" "name" "portal-language" "resource" "configmaps") (dict "id" "brand" "name" "portal-brand" "resource" "configmaps") }}
 {{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr FROM krateo_audit WHERE " -}}
 {{- $iterator := printf "%s def okName: test(\"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$\"); [ ({n: \"%s\", ns: \"%s\"} + (%s)) | select((.n | okName) and (.ns | okNs)) | select(.all or (.ns as $ns | any(.acc[]; . == $ns))) ]" (include "audit.valid" $) $o.name $ns (include "audit.access" $) }}
 ---

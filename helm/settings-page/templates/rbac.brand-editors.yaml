@@ -1,0 +1,40 @@
+{{/* WHO MAY EDIT THE PLATFORM'S LOGO AND SYMBOL. ConfigMap portal-brand is shipped empty by the portal chart and written by */}}
+{{/* Settings > Platform > Logo and symbol and by nothing else: the form only PATCHES it, so a group needs get, update and patch on */}}
+{{/* portal-brand ALONE (resourceNames). No create, no delete, no list: nothing here can touch another ConfigMap. The ConfigMap */}}
+{{/* lives in the release namespace (where the frontend mounts it from), so the Role does too. Namespaced Role and RoleBinding only */}}
+{{/* (scripts/lint-caller-cluster-reads.py). `admins` needs none of this while the admin user is cluster-admin; it is still listed */}}
+{{/* so the intent is on the page and survives that changing. Nobody else gets a right on it: the logo and the name every person sees come from /config/brand.json,
+   which the frontend serves from its own mount of the ConfigMap, not from the caller's rights; a person who may not read it sees the Logo card with the reason only. */}}
+{{- range $g := .Values.editorGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-edit-brand
+  namespace: {{ $.Release.Namespace }}
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - portal-brand
+  verbs:
+  - get
+  - update
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-edit-brand
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "portal.groupObjectName" $g }}-edit-brand
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
