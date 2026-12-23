@@ -151,6 +151,45 @@ spec:
       group: rbac.authorization.k8s.io
       resource: roles
       namespace: ${ .namespace }
+  {{/* Which level of rights the caller may GIVE on each composition: what they hold on it by name (access stages, their own RBAC;
+       `name` is honoured for get, patch and delete). The apiserver's escalation check allows a Role only for verbs the grantor holds,
+       so the form offers a level only where one of the listed compositions allows it. A failed or missing answer is "not held". */}}
+  - name: mayGet
+    dependsOn:
+      name: allCompositions
+      iterator: &compIter '[ ((.allCompositions // []) | flatten)[] | . as $c | ((((.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first)) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns, name: $c.name} ] | .[0:500]'
+    continueOnError: true
+    errorKey: mayGetError
+    access:
+      verb: get
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
+  - name: mayPatch
+    dependsOn:
+      name: allCompositions
+      iterator: *compIter
+    continueOnError: true
+    errorKey: mayPatchError
+    access:
+      verb: patch
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
+  - name: mayDelete
+    dependsOn:
+      name: allCompositions
+      iterator: *compIter
+    continueOnError: true
+    errorKey: mayDeleteError
+    access:
+      verb: delete
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
   - name: mayRemove
     dependsOn:
       name: sharedRoles
@@ -168,6 +207,8 @@ spec:
     | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
     | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
     | ([ (.mayRemove // []) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $deniedNs
+    | def held($v): reduce ([ ($v // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ][]) as $a ({}; .[$a.namespace + "/" + $a.resource + "/" + $a.name] = ($a.allowed == true));
+      held(.mayGet) as $hGet | held(.mayPatch) as $hPatch | held(.mayDelete) as $hDelete
     | (try ((.groupsCm.groups // "") | fromjson) catch null) as $map
     | {
       username: (.username // ""),
@@ -183,14 +224,17 @@ spec:
       options: ([ ((.allCompositions // []) | flatten)[] | . as $c
                   | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
                   | select($m != null)
-                  | { label: $c.name, description: ($c.kind + " · " + $c.ns), value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns + "|" + $c.name + "|" + $c.uid) } ]
+                  | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key
+                  | { label: $c.name, description: ($c.kind + " · " + $c.ns), value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns + "|" + $c.name + "|" + $c.uid),
+                      level: (if ($hGet[$key] == false) then "none" elif ($hPatch[$key] == true and $hDelete[$key] == true) then "delete" elif ($hPatch[$key] == true) then "change" else "open" end) } ]
                 | sort_by(.label) | .[0:500]),
+      levels: (([ ((.allCompositions // []) | flatten)[] | . as $c | (([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first)) as $m | select($m != null) | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key | select($hGet[$key] != false) | {p: ($hPatch[$key] == true), d: ($hPatch[$key] == true and $hDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
       shared: ([ $roles[] | . as $r
                  | { name: $r.name, namespace: $r.namespace, created: $r.created, kind: ($r.owner.kind // ""), composition: ($r.owner.name // ""),
                      ownerApiVersion: ($r.owner.apiVersion // ""), ownerUid: ($r.owner.uid // ""),
                      subjectKind: $r.subjectKind, subjectName: $r.subjectName,
                      subjectLabel: (if $r.subjectKind == "Group" then ((($map | if type == "array" then . else [] end) | map(select((.id | tostring) == $r.subjectName)) | first | .label) // $r.subjectName) else $r.subjectName end), subjectNames: $r.subjectNames, subject: $r.subject,
-                     rights: (if ($r.verbs | index("patch")) != null then "change" else "open" end),
+                     rights: (if ($r.verbs | index("delete")) != null then "delete" elif ($r.verbs | index("patch")) != null then "change" else "open" end),
                      state: (if ([ $bindings[] | select(.namespace == $r.namespace and .roleName == $r.name) ] | length) > 0 then "shared" else "unfinished" end),
                      bindingElsewhere: ([ $bindings[] | select(.namespace == $r.namespace and .name == $r.name and .roleName != $r.name) ] | length > 0),
                      cannotRemove: ($deniedNs | index($r.namespace) != null) } ]

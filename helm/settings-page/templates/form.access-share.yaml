@@ -4,9 +4,19 @@
      the op's own `fanOutPath` (frontend ui/src/hooks/runRestOps.ts): an op with nothing picked is not sent, and the
      Role is written for every composition before any binding, so a refusal leaves Roles nobody is bound to, never a
      binding without its Role.
-     Rights: get (Open) or get + patch (Open and change). Never list, create, delete or update: the portal edits a
-     composition with PATCH, and the administrator roles of a platform hold patch, not update, so a Role asking for
-     update could not be written by them. The ownerReference ties both objects to the composition: deleting it removes
+     Rights, three levels, each a list of verbs on THIS composition by name (resourceNames):
+       open                       get
+       open and change            get, patch
+       open, change and delete    get, patch, delete
+     NEVER list or create (a resourceNames rule cannot give either), and NEVER update: the portal edits a composition
+     with PATCH and deletes it with DELETE, never with PUT; and the administrator roles of a platform hold
+     create/patch/delete on the composition kinds but not update (rbac.admins-write), so a Role naming update could not be written
+     by an administrator (the apiserver refuses a grant of a verb the grantor does not hold). A person holding patch but not
+     update therefore cannot `kubectl replace` it: the documented limit of these levels.
+     A level the signed-in person holds on NO composition they may list is not offered, and a notice says why (restaction
+     access-share: `levels`, from `access` stages on get/patch/delete of each composition by name). When one pick mixes compositions,
+     the apiserver refuses a level the person does not hold on one of them (403), said as such below.
+     The ownerReference ties both objects to the composition: deleting it removes
      them, so a composition re-created under the same name inherits nothing. blockOwnerDeletion is left out on purpose
      (it needs update on the composition's finalizers, which a namespace administrator does not hold).
      Sharing again with the same person is answered 409 by the apiserver and said as such ("somebody has just shared it, please look again"), never swallowed: an existing Role may carry other rights, and reporting success then would be wrong.
@@ -45,6 +55,9 @@ spec:
           errorMessage: "Sharing did not finish. Part of it may be written: open the list below, it shows what is left to finish."
           errorMessageKey: app.settings.access-share.error
           errorMessageCases:
+            - status: '403'
+              key: app.settings.access-share.refused
+              fallback: "You can't give more than you hold. For one of these compositions you don't hold the level you chose. Choose a lower one, or pick other compositions."
             - status: '409'
               key: app.settings.access-share.conflict
               params:
@@ -70,7 +83,7 @@ spec:
                 - name: metadata.ownerReferences
                   value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | [{"apiVersion":$p[0],"kind":$p[1],"name":$p[4],"uid":$p[5]}] }'
                 - name: rules
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | [{"apiGroups":["composition.krateo.io"],"resources":[$p[2]],"resourceNames":[$p[4]],"verbs":(if .json.rights == "change" then ["get","patch"] else ["get"] end)}] }'
+                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); (.json.compositions | split("|")) as $p | ((.json.group // "") | split("~")) as $g | (if .json.subjectKind == "Group" and ($g | length) >= 3 then {kind: "Group", display: $g[0], names: ($g[1] | split(",")), slug: ("group-" + ($g[0] | slug))} elif .json.subjectKind == "Group" then {kind: "Group", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ("group-" + ((.json.subjectName // "") | slug))} else {kind: "User", display: (.json.subjectName // ""), names: [(.json.subjectName // "")], slug: ((.json.subjectName // "") | slug)} end) as $s | ("krateo-share-" + $p[2] + "-" + $p[4] + "-" + $s.slug) as $n | [{"apiGroups":["composition.krateo.io"],"resources":[$p[2]],"resourceNames":[$p[4]],"verbs":(if .json.rights == "delete" then ["get","patch","delete"] elif .json.rights == "change" then ["get","patch"] else ["get"] end)}] }'
             - resourceRefId: create-rolebinding
               fanOutPath: compositions
               payload:
@@ -95,6 +108,7 @@ spec:
     - forPath: stringSchema
       expression: >-
         ${ (.groups // {mode: "person", options: []}) as $g
+           | ((.levels // ["open"]) | if type == "array" and length > 0 then . else ["open"] end) as $lv
            | { type: "object",
                required: ((if $g.mode == "set" or $g.mode == "free" then ["subjectKind"] else [] end) + ["subjectName", "rights", "compositions"] + (if $g.mode == "set" then ["group"] else [] end)),
                properties: ((if $g.mode == "set" or $g.mode == "free" then { subjectKind: { type: "string", title: "Share with", titleKey: "app.settings.access-share.subject-kind-title", enum: ["User", "Group"], default: "User", oneOf: [{ const: "User", title: "Person", titleKey: "app.settings.access-share.subject-kind-person" }, { const: "Group", title: "Group", titleKey: "app.settings.access-share.subject-kind-group" }] } } else {} end) + {
@@ -106,8 +120,8 @@ spec:
                  compositions: ({ type: "array", title: "Compositions", titleKey: "app.settings.access-share.compositions-title", minItems: 1,
                                   items: { type: "string", enum: [ (.options // [])[] | .value ], oneOf: [ (.options // [])[] | { const: .value, title: (.label + " · " + .description) } ] } }
                                + (if ((.options // []) | length) == 0 then { description: "No composition is visible to you, so there is nothing to share.", descriptionKey: "app.settings.access-share.none-left" } else { description: "Shared one by one: nothing else in the namespace becomes visible.", descriptionKey: "app.settings.access-share.compositions-description" } end)),
-                 rights: { type: "string", title: "What they can do", titleKey: "app.settings.access-share.rights-title", enum: ["open", "change"], default: "open",
-                           oneOf: [ { const: "open", title: "Can open", titleKey: "app.settings.access-share.rights-open" }, { const: "change", title: "Can open and change", titleKey: "app.settings.access-share.rights-change" } ] }
+                 rights: { type: "string", title: "What they can do", titleKey: "app.settings.access-share.rights-title", enum: $lv, default: "open", description: "This grant lets them do what is chosen here on the compositions picked above, and nothing else in the namespace.", descriptionKey: "app.settings.access-share.rights-description",
+                           oneOf: [ ({ const: "open", title: "Can open", titleKey: "app.settings.access-share.rights-open" }, { const: "change", title: "Can open and change", titleKey: "app.settings.access-share.rights-change" }, { const: "delete", title: "Can open, change and delete", titleKey: "app.settings.access-share.rights-delete" }) | select(.const as $c | $lv | index($c) != null) ] }
                }) } | tojson }
     {{/* A group is picked from the platform's list, a person is typed: each shows only for its kind. */}}
     - forPath: displayingDependencies
@@ -125,7 +139,7 @@ spec:
     - forPath: submitDisabled
       expression: '${ .deniedCreateRole // false }'
     - forPath: notices
-      expression: '${ if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end }'
+      expression: '${ (.levels // ["open"]) as $lv | ((if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end) + (if (($lv | index("change")) == null) and ((.options // []) | length) > 0 then [{type: "info", title: "You can only give “Can open”: you don’t hold the right to change these compositions, and nobody can give more than they hold.", titleKey: "app.settings.access-share.locked-change"}] else [] end) + (if (($lv | index("change")) != null) and (($lv | index("delete")) == null) then [{type: "info", title: "“Can open, change and delete” isn’t offered: you don’t hold the right to delete these compositions, and nobody can give more than they hold.", titleKey: "app.settings.access-share.locked-delete"}] else [] end)) }'
   resourcesRefs:
     items:
       - id: create-role

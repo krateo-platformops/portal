@@ -174,7 +174,7 @@ spec:
         | [ (.shared // [])[] | [
           ({valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:(.composition // "")} + (if (.kind // "") != "" then {secondaryText: .kind, secondaryVariant: "tag", secondaryColor: "gray"} else {} end)),
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
-          (if .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
+          (if .rights == "delete" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open, change and delete",stringValueKey:"app.settings.access-share.rights-delete"} elif .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
           (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not finished",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"},
           {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
