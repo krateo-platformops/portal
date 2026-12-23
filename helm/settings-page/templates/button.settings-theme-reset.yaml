@@ -41,8 +41,8 @@ spec:
           confirmation:
             title: Reset to the default theme?
             titleKey: app.settings.theme-reset.confirm-title
-            message: This removes the custom theme and returns the portal to the default colours, font and sidebar for everyone. The logo is cleared. The change is recorded in the audit trail under your name.
-            messageKey: app.settings.theme-reset.confirm-message
+            message: This removes the custom theme and returns the portal to the default colours, font and sidebar for everyone. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.theme-reset.confirm-message-no-logo
             okLabel: Reset theme
             okLabelKey: app.settings.theme-reset.confirm-ok
   widgetDataTemplate:

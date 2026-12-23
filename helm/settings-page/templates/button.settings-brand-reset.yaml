@@ -1,0 +1,58 @@
+{{/* "Reset to the default" on the Logo and symbol card: the saved brand becomes {"login": {}}, which the frontend reads as "nothing saved", so the menu, the */}}
+{{/* sign-in page and the tab icon look as they do without one. A PATCH of the one key, not a delete of the ConfigMap, so the object stays and the UI stays its */}}
+{{/* only writer. Shown only while a logo or a symbol is saved (card.settings-brand). The confirmation names what it clears. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-reset
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "brand-clear"
+    "krateo.io/admin-write-exempt-reason": "the editors of the brand only; granted by settings-page's <group>-edit-brand Role for each group of values.editorGroups, on ConfigMap portal-brand alone, never to every admin"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Reset to the default
+    labelKey: app.settings.brand.reset-default
+    type: default
+    danger: true
+    disabled: false
+    {{/* Shown only while the button is greyed out (a clear NO to changing the brand). */}}
+    disabledReason: Your account may not change the logo and symbol on this platform. Ask an administrator for access.
+    disabledReasonKey: app.settings.brand.denied
+    clickActionId: reset
+    actions:
+      rest:
+        - id: reset
+          type: rest
+          resourceRefId: brand-clear
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload:
+            data:
+              brand.json: '{"login":{}}'
+          successMessage: The portal is back on its own logo. It can take up to two minutes until everybody sees it.
+          successMessageKey: app.settings.brand.reset-success
+          errorMessage: "The logo and symbol were not reset, and nothing was changed. Reload and try again."
+          errorMessageKey: app.settings.brand.reset-error
+          confirmation:
+            title: Go back to the default logo?
+            titleKey: app.settings.brand.reset-confirm-title
+            message: This removes the logo and the symbol you saved, in the menu, on the sign-in page and in the browser tab, for everyone. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.brand.reset-confirm-message
+            okLabel: Reset to the default
+            okLabelKey: app.settings.brand.reset-confirm-ok
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.brand.locked // false) }'
+  resourcesRefs:
+    items:
+      - id: brand-clear
+        apiVersion: v1
+        name: portal-brand
+        namespace: {{ $.Release.Namespace }}
+        resource: configmaps
+        verb: PATCH

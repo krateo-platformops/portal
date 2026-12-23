@@ -60,7 +60,11 @@ CRDS = None
 THEME_FIELDS = ['mode', 'token.fontSize', 'token.fontFamily', 'token.colorPrimary', 'token.colorBgContainer',
                 'token.colorBgLayout', 'token.colorBorder', 'token.colorText', 'custom.sidebar.bgGradientStart',
                 'custom.sidebar.bgGradientEnd', 'custom.menu.itemColor', 'custom.menu.itemHoverColor',
-                'custom.menu.itemSelectedBg', 'custom.menu.itemSelectedColor', 'logo.url', 'logo.alt']
+                'custom.menu.itemSelectedBg', 'custom.menu.itemSelectedColor']
+
+
+def ra_spec():
+    return CHART.get('RESTAction', RA)['spec']
 
 
 def ra_filter():
@@ -125,8 +129,9 @@ def check_the_form_opens_on_every_field():
     saved = read(ALL)['theme']['initialValues']
     expect(f, 'every field the form edits is present', sorted(saved), sorted(THEME_FIELDS))
     expect(f, 'saved values arrive, by the Theme\'s own path',
-           {k: saved[k] for k in ('mode', 'token.colorPrimary', 'token.fontSize', 'custom.sidebar.bgGradientStart', 'logo.alt')},
-           {'mode': 'light', 'token.colorPrimary': '#1668dc', 'token.fontSize': 14, 'custom.sidebar.bgGradientStart': '#0f2a4a', 'logo.alt': 'Acme'})
+           {k: saved[k] for k in ('mode', 'token.colorPrimary', 'token.fontSize', 'custom.sidebar.bgGradientStart')},
+           {'mode': 'light', 'token.colorPrimary': '#1668dc', 'token.fontSize': 14, 'custom.sidebar.bgGradientStart': '#0f2a4a'})
+    expect(f, 'a logo an older Theme still carries is not offered by the Theme form (the Logo and symbol card owns it)', [k for k in saved if k.startswith('logo')], [])
     expect(f, 'what was never saved is empty, not missing', saved['token.colorBorder'], '')
     expect(f, 'with no Theme every field is empty and still present',
            sorted(k for k, v in read({'themeError': [STATUS_404]})['theme']['initialValues'].items() if v == ''), sorted(THEME_FIELDS))
@@ -202,13 +207,12 @@ FULL = {'mode': 'dark', 'token.fontSize': 16, 'token.fontFamily': 'Syne, sans-se
         'token.colorBgContainer': '#111111', 'token.colorBgLayout': '#222222', 'token.colorBorder': '#333333',
         'token.colorText': '#eeeeee', 'custom.sidebar.bgGradientStart': '#000000', 'custom.sidebar.bgGradientEnd': '#0a0a0a',
         'custom.menu.itemColor': '#cccccc', 'custom.menu.itemHoverColor': '#ffffff', 'custom.menu.itemSelectedBg': '#444444',
-        'custom.menu.itemSelectedColor': '#fafafa', 'logo.url': 'https://x.example/l.svg', 'logo.alt': 'Logo'}
+        'custom.menu.itemSelectedColor': '#fafafa'}
 NESTED = {'mode': 'dark',
           'token': {'fontSize': 16, 'fontFamily': 'Syne, sans-serif', 'colorPrimary': '#ff0000', 'colorBgContainer': '#111111',
                     'colorBgLayout': '#222222', 'colorBorder': '#333333', 'colorText': '#eeeeee'},
           'custom': {'sidebar': {'bgGradientStart': '#000000', 'bgGradientEnd': '#0a0a0a'},
-                     'menu': {'itemColor': '#cccccc', 'itemHoverColor': '#ffffff', 'itemSelectedBg': '#444444', 'itemSelectedColor': '#fafafa'}},
-          'logo': {'url': 'https://x.example/l.svg', 'alt': 'Logo'}}
+                     'menu': {'itemColor': '#cccccc', 'itemHoverColor': '#ffffff', 'itemSelectedBg': '#444444', 'itemSelectedColor': '#fafafa'}}}
 
 
 def check_save_rebuilds_the_themes_nesting():
@@ -222,14 +226,14 @@ def check_save_rebuilds_the_themes_nesting():
 
 def check_cleared_fields_are_removed_by_update_and_never_sent_by_create():
     f = []
-    emptied = {**FULL, 'token.colorBorder': '', 'logo.url': '', 'logo.alt': '', 'token.fontSize': None}
+    emptied = {**FULL, 'token.colorBorder': '', 'custom.menu.itemColor': '', 'custom.menu.itemHoverColor': '', 'custom.menu.itemSelectedBg': '', 'custom.menu.itemSelectedColor': '', 'token.fontSize': None}
     update = save_body('save-update', emptied)
     expect(f, 'update: an emptied field is null, which a merge-patch removes',
            (update['token']['colorBorder'], update['token']['fontSize']), (None, None))
-    expect(f, 'update: a group emptied whole is null, not an empty object that would linger', update['logo'], None)
+    expect(f, 'update: a group emptied whole is null, not an empty object that would linger', update['custom']['menu'], None)
     create = save_body('save-create', emptied)
     expect(f, 'create: nothing empty is sent, at any depth', json.dumps(create).count('null'), 0)
-    expect(f, 'create: the emptied group is absent', 'logo' in create, False)
+    expect(f, 'create: the emptied group is absent', 'menu' in create.get('custom', {}), False)
     expect(f, 'create: what remains is exact', create['token'], {k: v for k, v in NESTED['token'].items() if k not in ('colorBorder', 'fontSize')})
     for action, body in (('save-update', update), ('save-create', create)):
         f.extend(f'{action}: {e}' for e in theme_crd_errors(body))
@@ -353,6 +357,13 @@ def check_sign_in_page_is_read_from_the_frontend_composition():
     expect(f, 'as installed', page, {'Installation name': 'Acme Platform', 'Logo': 'Acme mark (cdn.acme.example/brand/login.svg)',
                                      'Headline': 'Build and run your services', 'Subtitle': 'One place for every team at Acme.',
                                      'Highlights': 'Self-service environments · Audited changes · Single sign-on', 'Request account link': 'Not set'})
+    # A missing value never moves another one: with NO subtitle, only the Subtitle row changes, in every card.
+    sub = {**FRONTEND, 'spec': {**FRONTEND['spec'], 'login': {k: v for k, v in FRONTEND['spec']['login'].items() if k != 'subtitle'}}}
+    a, b = read(ALL), read({**ALL, 'frontend': sub})
+    expect(f, 'no subtitle: the Subtitle row says "Not set"', rows(b, 'signInPage')['Subtitle'], 'Not set')
+    expect(f, 'no subtitle: every other row of every card keeps its own value',
+           {c: {k: v for k, v in rows(b, c).items() if (c, k) != ('signInPage', 'Subtitle')} for c in a['install']},
+           {c: {k: v for k, v in rows(a, c).items() if (c, k) != ('signInPage', 'Subtitle')} for c in a['install']})
     unset = rows(read({**ALL, 'frontend': comp({'config': {}})}), 'signInPage')
     expect(f, 'a login block left unset is "Not set", which is a value', set(unset.values()), {'Not set'})
     expect(f, 'a logo with an address and no description shows the address',
@@ -423,7 +434,7 @@ def check_no_secret_is_read():
     expect(f, 'no step reads a Secret', [s['name'] for s in ra['spec']['api'] if 'secret' in (s.get('path') or '').lower()
                                          or (s.get('userAccessFilter') or {}).get('resource') == 'secrets'], [])
     expect(f, 'every step\'s error is a list-shaped errorKey, never read as text',
-           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'authnConfigError', 'docsLinksError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
+           sorted(s['errorKey'] for s in ra['spec']['api']), sorted(['themeError', 'languageError', 'brandError', 'mayBrandPatchError', 'authnConfigError', 'docsLinksError'] + [f'{k}{sfx}Error' for k in ('frontend', 'portal') for sfx in ('', 'Def')]))
     return f
 
 
@@ -487,8 +498,8 @@ def check_settings_is_two_tabs_and_new_user_belongs_to_users():
     holders = sorted(d['metadata']['name'] for d in CHART.docs if 'settings-user-create-cta' in json.dumps(d.get('spec') or {}) and d['kind'] != 'Button')
     expect(f, 'and no other widget refers to it', holders, ['settings-users-card'])
     platform = [i['resourceRefId'] for i in CHART.get('Flex', 'settings-tab-platform')['spec']['widgetData']['items']]
-    expect(f, 'the Platform tab: Theme, Language, one install-time panel (no footnote)', platform,
-           ['settings-theme-card', 'settings-language-card', 'settings-install-card'])
+    expect(f, 'the Platform tab: Theme, Logo and symbol, Language, one install-time panel (no footnote)', platform,
+           ['settings-theme-card', 'settings-brand-card', 'settings-language-card', 'settings-install-card'])
     if any(d['metadata']['name'] == 'settings-platform-footnote' for d in CHART.docs):
         f.append('the footnote about work tracked elsewhere is still rendered: it was internal status text')
     return f
@@ -519,6 +530,11 @@ def check_install_time_cards_are_marked_and_read_only():
            ([(a['actionId'], a.get('inline'), a.get('visibleWhenKey')) for a in wdt['rowActions']], wdt['actions']['navigate'],
             {r['hasHow']['stringValue'] for r in rows}, {r['howUrl']['stringValue'] for r in rows}),
            ([('how-to-change', True, 'hasHow')], [{'id': 'how-to-change', 'type': 'navigate', 'pathValueKey': 'howUrl'}], {'false'}, {''}))
+    # A PHONE: the pinned "How to change" column is ~95 px and the card ~358 px inside, so the two data columns must be able to share ~260 px: with minimum widths that add up
+    # to more (200 + 240 was measured at 390), the table scrolls sideways and the pinned column covers the Value column, so the values are not seen.
+    cols = {c['valueKey']: c.get('minWidth') for c in wdt['columns']}
+    expect(f, 'on a phone the Value column is stacked under the setting (stackBelow), never cut beside the pinned link column', [c.get('stackBelow') for c in wdt['columns'] if c['valueKey'] == 'value'], [480])
+    expect(f, 'Setting and Value together fit a phone beside the pinned link column (their minimum widths add up to 260 or less: 100 and 140)', (sum(cols.values()) <= 260, sorted(cols)), (True, ['setting', 'value']))
     docs = {'kind': 'ConfigMap', 'data': {'installSettingsUrl': 'https://docs.example/settings'}}
     linked = tbi.resolved_widget(CHART, 'Table', 'settings-install-facts', read({**ALL, 'docsLinks': docs}), {}, 'linked')['spec']['widgetData']['dataSource']
     cells_of = [{c['valueKey']: c['stringValue'] for c in r} for r in linked]
@@ -590,7 +606,7 @@ def check_a_row_holds_its_content_not_columns():
     carries its own sizing, and the sizes make a row (24 columns) that stacks below the breakpoint."""
     f = []
     rows_ = [d for d in CHART.docs if d['kind'] == 'Row' and d['metadata']['name'].startswith('settings-theme')]
-    expect(f, 'the layout row, the sidebar-and-menu row and the five section rows', len(rows_), 7)
+    expect(f, 'the layout row, the sidebar-and-menu row and the four section rows', len(rows_), 6)
     for d in rows_:
         refs = {r['id']: r for r in d['spec']['resourcesRefs']['items']}
         items = d['spec']['widgetData']['items']
@@ -608,8 +624,8 @@ def check_a_row_holds_its_content_not_columns():
     rest = CHART.get('Flex', 'settings-theme-rest')['spec']['widgetData']['items']
     expect(f, 'the left column holds Appearance, then Colours', [i['resourceRefId'] for i in CHART.get('Flex', 'settings-theme-left')['spec']['widgetData']['items']],
            ['settings-theme-section-appearance', 'settings-theme-section-colours'])
-    expect(f, 'Sidebar and Menu share one row, under both; then Logo, full width', [i['resourceRefId'] for i in rest],
-           ['settings-theme-sidebar-menu', 'settings-theme-section-logo'])
+    expect(f, 'Sidebar and Menu share one row, under both (the logo is its own card)', [i['resourceRefId'] for i in rest],
+           ['settings-theme-sidebar-menu'])
     sm = CHART.get('Row', 'settings-theme-sidebar-menu')['spec']['widgetData']['items']
     expect(f, 'Sidebar (2 fields) and Menu (4) fill the row from lg: 8 and 16 of 24', [(i['resourceRefId'], i['size'], i.get('lg')) for i in sm],
            [('settings-theme-section-sidebar', 24, 8), ('settings-theme-section-menu', 24, 16)])
@@ -834,8 +850,8 @@ def check_save_model_and_contrast():
     f = []
     w = {(d['kind'], d['metadata']['name']): d['spec']['widgetData'] for d in CHART.docs if 'widgetData' in (d.get('spec') or {})}
     expect(f, 'the theme and language forms show the unsaved-changes bar, Save disabled while nothing changed',
-           [(w[('Form', n)].get('unsavedChangesBar'), w[('Form', n)].get('submitDisabledWhenPristine')) for n in ('settings-theme-form', 'settings-language-form')],
-           [(True, True), (True, True)])
+           [(w[('Form', n)].get('unsavedChangesBar'), w[('Form', n)].get('submitDisabledWhenPristine')) for n in ('settings-theme-form', 'settings-language-form', 'settings-brand-form')],
+           [(True, True)] * 3)
     expect(f, 'the theme sample checks the contrast of the text it shows', w[('ThemePreview', 'settings-theme-preview')].get('contrastCheck'), True)
     return f
 
@@ -844,8 +860,177 @@ def check_save_model_and_contrast():
 # 8. "Last changed by" on the Theme and the Language, from the audit trail (SET-6, #876)
 # ---------------------------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------------------------
+# 6c. Logo and symbol: the Platform's own mark is ConfigMap portal-brand, key brand.json
+# ---------------------------------------------------------------------------------------------
+
+PNG = 'data:image/png;base64,iVBORw0KGgo='
+SVG = 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='
+
+
+def brand_cm(brand_json=None):
+    cm = {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': 'portal-brand', 'namespace': NS, 'resourceVersion': '3'}}
+    if brand_json is not None:
+        cm['data'] = {'brand.json': brand_json}
+    return cm
+
+
+BRAND_404 = {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'configmaps "portal-brand" not found'}
+EMPTY_BRAND = {'logo': '', 'logoAddress': '', 'symbol': '', 'symbolAddress': '', 'logoAlt': ''}
+
+
+def btn_spec():
+    return CHART.get('Button', 'settings-brand-reset')['spec']
+
+
+def brand_form():
+    return CHART.get('Form', 'settings-brand-form')['spec']
+
+
+def brand_payload(values):
+    """The `data` the save sends, for the form's values, and the brand.json inside it, parsed."""
+    spec = brand_form()
+    o = {x['name']: x['value'] for x in spec['widgetData']['actions']['rest'][0]['payloadToOverride']}
+    data = tbi.jq(o['data'][2:-1].strip(), {'json': values})
+    return data, json.loads(data['brand.json'])
+
+
+def check_the_brand_read_has_two_states_and_sorts_each_mark_to_its_field():
+    f = []
+    expect(f, 'an empty ConfigMap: present, nothing saved', read({**ALL, 'brand': brand_cm()})['brand'], {'state': 'present', 'mayEdit': None, 'locked': False, 'saved': False, 'initialValues': EMPTY_BRAND})
+    full = json.dumps({'login': {'logoUrl': SVG, 'symbolUrl': 'https://cdn.example.com/s.png', 'logoAlt': 'Acme'}})
+    expect(f, 'a file goes to its file field, an https address to its address field',
+           read({**ALL, 'brand': brand_cm(full)})['brand'],
+           {'state': 'present', 'mayEdit': None, 'locked': False, 'saved': True, 'initialValues': {**EMPTY_BRAND, 'logo': SVG, 'symbolAddress': 'https://cdn.example.com/s.png', 'logoAlt': 'Acme'}})
+    for label, data in [('nothing came back (prewarm)', {}), ('a 5xx', {'brandError': [{'kind': 'Status', 'code': 503}]}), ('a 403 beside a 404', {'brandError': [STATUS_403, BRAND_404]})]:
+        expect(f, f'{label} is "failed"', read(data)['brand']['state'], 'failed')
+    expect(f, 'a 403 only is "denied": the person may not read the saved brand', read({'brandError': [STATUS_403]})['brand']['state'], 'denied')
+    expect(f, 'a 404 is "absent" (a portal older than the card): locked, with its own reason, never a first-run form that cannot save', (read({'brandError': [BRAND_404]})['brand']['state'], read({'brandError': [BRAND_404]})['brand']['locked']), ('absent', True))
+    # THE RIGHT: only a clear NO from the access stage locks the card; no answer leaves it usable.
+    yes, no = [{'allowed': True}], [{'allowed': False}]
+    for label, data, want in [('allowed', {'mayBrandPatch': yes}, (True, False)), ('refused', {'mayBrandPatch': no}, (False, True)), ('no answer', {}, (None, False)),
+                              ('an answer that is not one', {'mayBrandPatch': [{}]}, (None, False)), ('the check failed', {'mayBrandPatchError': [STATUS_403]}, (None, False))]:
+        b = read({**ALL, 'brand': brand_cm(), **data})['brand']
+        expect(f, f'the right, {label}: mayEdit and locked', (b['mayEdit'], b['locked']), want)
+    stage = next(st for st in ra_spec()['api'] if st['name'] == 'mayBrandPatch')
+    expect(f, 'the access stage asks patch on THE ConfigMap by name, in its namespace, as the caller (RBAC only)', stage['access'], {'verb': 'patch', 'resource': 'configmaps', 'namespace': NS, 'name': 'portal-brand'})
+    for label, text in [('not JSON', 'not json'), ('empty', ''), ('a list', '[]'), ('no login', '{"api":{}}'), ('numbers where text belongs', '{"login":{"logoUrl":5}}')]:
+        got = read({**ALL, 'brand': brand_cm(text)})['brand']
+        expect(f, f'a brand.json that is {label} reads as nothing saved, never as an error', (got['state'], got['saved'] and got['initialValues']['logo'] != ''), ('present', False))
+    expect(f, 'the Theme and the language are read on their own', (read({'themeError': [STATUS_404], 'brand': brand_cm()})['theme']['state'], read({'brandError': [BRAND_404], 'language': LANG_CM})['language']['state']), ('absent', 'present'))
+    return f
+
+
+def check_the_brand_form_only_patches_and_builds_the_json_in_jq():
+    f = []
+    spec = brand_form()
+    wd = spec['widgetData']
+    actions = {a['id']: a for a in wd['actions']['rest']}
+    expect(f, 'one action, an update, no create', (sorted(actions), wd['submitActionId']), (['save-update'], 'save-update'))
+    refs = {r['id']: r for r in spec['resourcesRefs']['items']}
+    expect(f, 'no POST anywhere in the form', [r['id'] for r in refs.values() if r.get('verb') == 'POST'], [])
+    update = refs[actions['save-update']['resourceRefId']]
+    expect(f, 'update is a PATCH of portal-brand in the release namespace',
+           {k: update.get(k) for k in ('verb', 'apiVersion', 'resource', 'name', 'namespace')},
+           {'verb': 'PATCH', 'apiVersion': 'v1', 'resource': 'configmaps', 'name': 'portal-brand', 'namespace': NS})
+    expect(f, 'update sends a merge-patch', actions['save-update']['headers'], ['Content-Type: application/merge-patch+json'])
+    o = [x['name'] for x in actions['save-update']['payloadToOverride']]
+    expect(f, 'it writes `data` as a whole (a dotted name would read brand.json as a path) and nothing else', o, ['data'])
+    expect(f, 'the form opens on the read, and is locked by the read\'s own `locked`', dict(e for e in [(x['forPath'], x['expression']) for x in spec['widgetDataTemplate']]),
+           {'disabled': '${ (.brand.locked // false) }', 'submitDisabled': '${ (.brand.locked // false) }', 'initialValues': '${ .brand.initialValues }'})
+    expect(f, 'Save is off until something changed, in the unsaved bar', (wd['unsavedChangesBar'], wd['submitDisabledWhenPristine']), (True, True))
+    c = actions['save-update']['confirmation']
+    expect(f, 'it asks first, and says how long it takes and that only https addresses are saved',
+           ('It can take up to two minutes until everybody sees it.' in c['message'], 'https://' in c['message'], 'audit trail' in c['message']), (True, True, True))
+    # What is sent.
+    data, parsed = brand_payload({**EMPTY_BRAND, 'logo': SVG, 'symbol': PNG, 'logoAlt': '  Acme  '})
+    expect(f, 'a file and a description: both marks and the trimmed description, under the key brand.json', (list(data), parsed), (['brand.json'], {'login': {'logoUrl': SVG, 'symbolUrl': PNG, 'logoAlt': 'Acme'}}))
+    _, parsed = brand_payload({**EMPTY_BRAND, 'logo': SVG, 'logoAddress': 'https://cdn.example.com/l.svg', 'symbolAddress': 'https://cdn.example.com/s.png'})
+    expect(f, 'a typed https address wins over the held file', parsed, {'login': {'logoUrl': 'https://cdn.example.com/l.svg', 'symbolUrl': 'https://cdn.example.com/s.png'}})
+    _, parsed = brand_payload({**EMPTY_BRAND, 'logoAddress': 'http://cdn.example.com/l.svg', 'symbolAddress': 'javascript:1', 'symbol': 'data:text/html;base64,PGI+'})
+    expect(f, 'an http address, a script address and a data address of another type are not saved', parsed, {'login': {}})
+    _, parsed = brand_payload(EMPTY_BRAND)
+    expect(f, 'nothing chosen saves {"login": {}}, which the frontend reads as nothing saved', parsed, {'login': {}})
+    return f
+
+
+def check_the_brand_fields_are_files_and_addresses_with_the_limits():
+    f = []
+    docs = {(d['kind'], d['metadata']['name']): d['spec']['widgetData'] for d in CHART.docs if d['metadata']['name'].startswith('settings-brand-') and 'widgetData' in (d.get('spec') or {})}
+    for slot, square in (('logo', None), ('symbol', True)):
+        w = docs[('FileInput', f'settings-brand-{slot}-file')]
+        expect(f, f'the {slot} file: PNG or SVG, 100 KB, cleaned, previewed on the menu',
+               (w['name'], w['accept'], w['maxBytes'], w['inspect'], w['preview'], w['surface'], w.get('square')),
+               (slot, ['image/png', 'image/svg+xml'], 102400, 'svg', 'image', 'krateo-nav-gradient-start', square))
+        a = docs[('Input', f'settings-brand-{slot}-address')]
+        expect(f, f'the {slot} address says https', (a['name'], a['placeholder']), (f'{slot}Address', 'https://'))
+        expect(f, f'the {slot} address refuses what is not https, in words, at the field', (a['pattern'], a['patternMessage'], a['patternMessageKey']), ('^https://[^\\s]+$', 'Use an address that starts with https://.', 'app.settings.brand.address-https'))
+        expect(f, f'the pattern admits an https address and refuses http, a script and a space', [bool(__import__('re').match(a['pattern'], v)) for v in ('https://cdn.example.com/l.svg', 'http://x.example/l.svg', 'javascript:alert(1)', 'https://a b')], [True, False, False, False])
+    expect(f, 'the logo has a description, the symbol has none', sorted(n for (k, n) in docs if k == 'Input' and n.endswith('-alt')), ['settings-brand-logo-alt'])
+    expect(f, 'the Theme form offers no logo field any more, and no note about the sign-in page',
+           sorted(n for (k, n) in [(d['kind'], d['metadata']['name']) for d in CHART.docs] if n.startswith('settings-theme-') and ('logo' in n)), [])
+    return f
+
+
+def check_a_roll_cannot_revert_the_brand():
+    f = []
+    cms = [d for d in CHART.docs if d['kind'] == 'ConfigMap' and d['metadata']['name'] == 'portal-brand']
+    expect(f, 'the portal chart ships portal-brand once', len(cms), 1)
+    if cms:
+        expect(f, 'with no `data` and no `binaryData` at all: the chart is not a second writer', ('data' in cms[0], 'binaryData' in cms[0]), (False, False))
+        expect(f, 'an uninstall keeps what an administrator saved', cms[0]['metadata'].get('annotations', {}).get('helm.sh/resource-policy'), 'keep')
+    # NO right for everybody: the logo and name every person sees are served by the frontend from its own mount (/config/brand.json), not read as the caller.
+    expect(f, 'no Role or RoleBinding opens portal-brand to everybody signed in', sorted(d['metadata']['name'] for d in CHART.docs if d['kind'] in ('Role', 'RoleBinding') and 'brand' in d['metadata']['name'] and 'edit-brand' not in d['metadata']['name']), [])
+    expect(f, 'every grant on portal-brand names a group of editorGroups, none names system:authenticated', sorted(set(sub.get('name') for d in CHART.docs if d['kind'] == 'RoleBinding' and 'edit-brand' in d['metadata']['name'] for sub in d['subjects'])), ['admins'])
+    role = next(d for d in CHART.docs if d['kind'] == 'Role' and d['metadata']['name'] == 'admins-edit-brand')
+    expect(f, 'editors: get, update and patch on portal-brand alone', [(r['resources'], r['resourceNames'], sorted(r['verbs'])) for r in role['rules']], [(['configmaps'], ['portal-brand'], ['get', 'patch', 'update'])])
+    expect(f, 'no cluster-scoped grant', [d['metadata']['name'] for d in CHART.docs if d['kind'] in ('ClusterRole', 'ClusterRoleBinding') and 'brand' in d['metadata']['name']], [])
+    return f
+
+
+def check_the_brand_card_follows_the_read_and_sits_under_the_theme():
+    f = []
+    card = CHART.get('Card', 'settings-brand-card')['spec']
+    wd = card['widgetData']
+    exprs = {e['forPath']: e['expression'] for e in card['widgetDataTemplate']}
+    kids = lambda data: [i['resourceRefId'] for i in tbi.jq(exprs['items'][2:-1].strip(), data)]  # noqa: E731
+    foot = lambda data: [i['resourceRefId'] for i in tbi.jq(exprs['footer'][2:-1].strip(), data)]  # noqa: E731
+    ok = read({**ALL, 'brand': brand_cm()})
+    expect(f, 'the ConfigMap is there: intro, the dark-background note and form', kids(ok), ['settings-brand-intro', 'settings-brand-dark-note', 'settings-brand-form'])
+    expect(f, 'unreadable (a 5xx): ONE failure flex and no form', kids(read({'brandError': [{'kind': 'Status', 'code': 503}]})), ['settings-brand-failed'])
+    denied = read({'brandError': [STATUS_403]})
+    expect(f, 'a person who may not READ the saved brand: ONLY the reason sentence, no intro, no form, no values, nothing in the footer', (kids(denied), foot(denied)), (['settings-brand-denied'], []))
+    expect(f, 'the Platform tab still lists the Logo card for them (it holds the sentence)', [i['resourceRefId'] for i in CHART.get('Flex', 'settings-tab-platform')['spec']['widgetData']['items']].count('settings-brand-card'), 1)
+    expect(f, 'CONTROL: who may read but not patch keeps the greyed form with the saved values, not only the sentence', kids(read({**ALL, 'brand': brand_cm(), 'mayBrandPatch': [{'allowed': False}]})), ['settings-brand-denied', 'settings-brand-intro', 'settings-brand-dark-note', 'settings-brand-form'])
+    expect(f, 'no ConfigMap (older portal): the reason, then the same form, locked', kids(read({'brandError': [BRAND_404]})), ['settings-brand-absent', 'settings-brand-intro', 'settings-brand-dark-note', 'settings-brand-form'])
+    expect(f, 'a clear NO to patching: the reason, then the same form, locked', kids(read({**ALL, 'brand': brand_cm(), 'mayBrandPatch': [{'allowed': False}]})), ['settings-brand-denied', 'settings-brand-intro', 'settings-brand-dark-note', 'settings-brand-form'])
+    expect(f, 'allowed or unanswered: no reason shown', (kids(read({**ALL, 'brand': brand_cm(), 'mayBrandPatch': [{'allowed': True}]})), kids(ok)), (['settings-brand-intro', 'settings-brand-dark-note', 'settings-brand-form'],) * 2)
+    # the locked state reaches the widgets: the form's fields and Save, the reset button (greyed with the sentence), and the sentence is a catalog key
+    fw = {e['forPath']: e['expression'] for e in CHART.get('Form', 'settings-brand-form')['spec']['widgetDataTemplate']}
+    bw = {e['forPath']: e['expression'] for e in btn_spec()['widgetDataTemplate']}
+    lk = lambda expr, data: tbi.jq(expr[2:-1].strip(), data)  # noqa: E731
+    expect(f, 'locked: the form is disabled and Save is off; not locked: usable', (lk(fw['disabled'], {'brand': {'locked': True}}), lk(fw['submitDisabled'], {'brand': {'locked': True}}), lk(fw['disabled'], {'brand': {'locked': False}}), lk(fw['submitDisabled'], {'brand': {}})), (True, True, False, False))
+    expect(f, 'locked: Reset to the default is greyed with the sentence by key; not locked: usable', (lk(bw['disabled'], {'brand': {'locked': True}}), lk(bw['disabled'], {'brand': {'locked': False}}), btn_spec()['widgetData']['disabledReasonKey']), (True, False, 'app.settings.brand.denied'))
+    expect(f, 'nothing saved: no "Reset to the default"', foot(ok), [])
+    expect(f, 'a logo saved: "Reset to the default" in the footer', foot(read({**ALL, 'brand': brand_cm(json.dumps({'login': {'logoUrl': SVG}}))})), ['settings-brand-reset'])
+    expect(f, 'the card: title, eyebrow, outlined, the audit link', (wd['title'], wd['titleVariant'], wd['variant'], wd['extraRefId']), ('Logo and symbol', 'eyebrow', 'outlined', 'settings-brand-audit-link'))
+    btn = btn_spec()
+    rest = btn['widgetData']['actions']['rest'][0]
+    ref = btn['resourcesRefs']['items'][0]
+    expect(f, 'reset is a PATCH of the one key to the empty brand, never a delete of the ConfigMap',
+           (ref['verb'], ref['name'], rest['payload'], rest['headers'], btn['widgetData']['danger']),
+           ('PATCH', 'portal-brand', {'data': {'brand.json': '{"login":{}}'}}, ['Content-Type: application/merge-patch+json'], True))
+    expect(f, 'and asks first', 'audit trail' in rest['confirmation']['message'], True)
+    theme_reset = CHART.get('Button', 'settings-theme-reset')['spec']['widgetData']['actions']['rest'][0]['confirmation']
+    expect(f, 'the Theme reset no longer says it clears the logo, under a new key', ('logo' in theme_reset['message'].lower(), theme_reset['messageKey']), (False, 'app.settings.theme-reset.confirm-message-no-logo'))
+    theme_text = json.dumps([CHART.get('Form', 'settings-theme-form')['spec'], CHART.get('Button', 'settings-theme-reset')['spec']])
+    expect(f, 'the Theme form and its reset never mention the brand', 'portal-brand' in theme_text or 'brand.json' in theme_text, False)
+    return f
+
+
 AUDIT = {'theme': ('settings-theme-audit', 'settings-theme-audit-link', 'app-theme', 'themes'),
-         'language': ('settings-language-audit', 'settings-language-audit-link', 'portal-language', 'configmaps')}
+         'language': ('settings-language-audit', 'settings-language-audit-link', 'portal-language', 'configmaps'),
+         'brand': ('settings-brand-audit', 'settings-brand-audit-link', 'portal-brand', 'configmaps')}
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
@@ -987,7 +1172,9 @@ CHECKS = [check_the_audit_copy_is_audit_pages, check_the_audit_read_is_gated_and
           check_every_ref_of_the_tab_resolves, check_a_row_holds_its_content_not_columns, check_colour_fields_say_default_when_empty,
           check_the_language_read_has_two_states, check_the_language_select_is_each_language_in_its_own,
           check_the_language_form_only_patches, check_a_roll_cannot_revert_the_default_language, check_a_refused_language_save_is_said_in_the_apiservers_words,
-          check_the_language_card_follows_the_read_and_sits_under_the_theme, check_language_editors_have_a_narrow_namespaced_role]
+          check_the_language_card_follows_the_read_and_sits_under_the_theme, check_language_editors_have_a_narrow_namespaced_role,
+          check_the_brand_read_has_two_states_and_sorts_each_mark_to_its_field, check_the_brand_form_only_patches_and_builds_the_json_in_jq,
+          check_the_brand_fields_are_files_and_addresses_with_the_limits, check_a_roll_cannot_revert_the_brand, check_the_brand_card_follows_the_read_and_sits_under_the_theme]
 
 
 def resolve_widgets():

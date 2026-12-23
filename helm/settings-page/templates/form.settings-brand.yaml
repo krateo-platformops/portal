@@ -1,0 +1,88 @@
+{{/* Settings → Platform → Logo and symbol: the form. Five fields, two for each mark and a description for the logo, saved as ONE */}}
+{{/* key of ConfigMap portal-brand, `brand.json` ({"login": {"logoUrl", "symbolUrl", "logoAlt"}}), which the frontend serves as */}}
+{{/* /config/brand.json and reads before anybody has signed in. The portal chart ships the ConfigMap empty; this form is the only */}}
+{{/* writer of the key, and ONLY PATCHES it (a merge-PATCH of `data`): there is no create. If the ConfigMap is absent the card says */}}
+{{/* it cannot be read and shows no form. */}}
+{{/* */}}
+{{/* A mark is a FILE (a PNG or SVG as a data address, at most 100 KB, cleaned in the browser before it is held) or an ADDRESS (https). */}}
+{{/* The save keeps, for each mark, the address when one is typed, else the file; an address that is not https is not saved. All of it is */}}
+{{/* built here, in jq, from the form's values: the browser sends the fields, never the JSON. A REFUSAL (no patch grant) is shown with the */}}
+{{/* apiserver's own words, as the language form does, and nothing is saved. */}}
+{{- $ns := .Release.Namespace }}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "brand-update"
+    "krateo.io/admin-write-exempt-reason": "the editors of the brand only; granted by settings-page's <group>-edit-brand Role for each group of values.editorGroups, on ConfigMap portal-brand alone, never to every admin"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    allowedResources:
+      - rows
+    submitActionId: save-update
+    unsavedChangesBar: true
+    submitDisabledWhenPristine: true
+    initialValues: {}
+    buttonConfig:
+      primary:
+        label: Save
+        labelKey: app.settings.brand.save
+      secondary:
+        label: Discard changes
+        labelKey: app.settings.form.discard
+    items:
+      - resourceRefId: settings-brand-layout
+    actions:
+      rest:
+        - id: save-update
+          type: rest
+          resourceRefId: brand-update
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Logo and symbol saved. It can take up to two minutes until everybody sees it.
+          successMessageKey: app.settings.brand.saved
+          errorMessage: '${ if ((.response.code // 0) == 404 or (.response.reason // "") == "NotFound") then "The saved logo and symbol no longer exist, so nothing was saved. Reload the page and make your change again." else ("The logo and symbol were not saved. " + (.response.message // "")) end }'
+          loading:
+            display: true
+          payloadToOverride:
+            {{/* `data` as a whole: its key is `brand.json`, and a dotted name would read the dot as a path. A mark is the typed https address, else the held file (a PNG or SVG data address); anything else is left out. */}}
+            - name: data
+              value: '${ def mark($address; $file): (($address // "") | select(test("^https://[^ ]+$"))) // (($file // "") | select(test("^data:image/(png|svg[+]xml);base64,"))); { "brand.json": ({ login: ({ logoUrl: (mark(.json.logoAddress; .json.logo) // null), symbolUrl: (mark(.json.symbolAddress; .json.symbol) // null), logoAlt: (((.json.logoAlt // "") | gsub("^\\s+|\\s+$"; "")) | select(. != "") // null) } | with_entries(select(.value != null))) } | tojson) } }'
+          confirmation:
+            title: Save the logo and symbol?
+            titleKey: app.settings.brand.confirm-title
+            message: This changes them for everyone on this Platform, in the menu, on the sign-in page and in the browser tab. It can take up to two minutes until everybody sees it. An address that does not start with https:// is not saved. The change is recorded in the audit trail under your name.
+            messageKey: app.settings.brand.confirm-message
+            okLabel: Save
+            okLabelKey: app.settings.brand.save
+  widgetDataTemplate:
+    {{/* Locked (fields, Save) on a clear NO from the authorizer, or while the ConfigMap is absent (nothing to patch): the card says why. No answer leaves it usable. */}}
+    - forPath: disabled
+      expression: '${ (.brand.locked // false) }'
+    - forPath: submitDisabled
+      expression: '${ (.brand.locked // false) }'
+    {{/* What the form opens with: the saved marks, a file in its file field and an address in its address field. */}}
+    - forPath: initialValues
+      expression: '${ .brand.initialValues }'
+  resourcesRefs:
+    items:
+      - id: settings-brand-layout
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-layout
+        namespace: {{ $.Values.namespace }}
+        resource: rows
+        verb: GET
+      {{/* The update: a PATCH of portal-brand, in the namespace the frontend mounts it from. */}}
+      - id: brand-update
+        apiVersion: v1
+        name: portal-brand
+        namespace: {{ $ns }}
+        resource: configmaps
+        verb: PATCH

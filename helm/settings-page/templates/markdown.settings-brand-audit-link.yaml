@@ -1,0 +1,26 @@
+{{/* The Logo and symbol card's header link to /audit, contextual: "Last changed by <person>, <when> · Changes to the logo →", from the audit
+     trail (restaction.settings-brand-audit, one of the three in restaction.settings-audit). Four states, by the key: changed, the trail is not
+     shared with the caller, it could not be read, no write in 30 days (just the link, to /audit filtered to this object). */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-audit-link
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: settings-brand-audit
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    markdown: "[**Changes to the brand →**](/audit)"
+    markdownKey: app.settings.brand.audit-link
+    markdownParams:
+      url: /audit
+  widgetDataTemplate:
+    - forPath: markdownKey
+      expression: '${ if .state == "changed" then "app.settings.brand.audit-link-changed" elif .state == "not-shared" then "app.settings.brand.audit-link-not-shared" elif .state == "not-read" then "app.settings.brand.audit-link-not-read" else "app.settings.brand.audit-link" end }'
+    - forPath: markdownParams
+      expression: '${ if .state == "changed" then { user: .user, when: .when, url: .href } else { url: .href } end }'
+  resourcesRefs:
+    items: []

@@ -1,0 +1,17 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-failed-alert
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: error
+    showIcon: true
+    title: The logo and symbol can't be read
+    titleKey: app.settings.brand-failed.title
+    description: The portal could not load the saved logo and symbol, so the form is hidden to avoid saving over them.
+    descriptionKey: app.settings.brand-failed.description
+  resourcesRefs:
+    items: []

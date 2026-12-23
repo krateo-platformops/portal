@@ -1,0 +1,16 @@
+{{/* The Logo and symbol card says why it is greyed out: the authorizer's clear NO to changing the brand. Shown above the form, never instead of it. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-denied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: info
+    showIcon: true
+    title: Your account may not change the logo and symbol on this platform. Ask an administrator for access.
+    titleKey: app.settings.brand.denied
+  resourcesRefs:
+    items: []

@@ -17,6 +17,15 @@
 {{/*               state          present | failed. The portal chart ships the ConfigMap empty and the form */}}
 {{/*                              only patches it, so a 404 is a failure too (no form: nothing to patch). */}}
 {{/*               initialValues  { defaultLocale }: the saved `en` or `it`, English otherwise.            */}}
+{{/*   .brand    the Platform's saved logo and symbol (ConfigMap portal-brand, key brand.json), as its form needs it:     */}}
+{{/*               state          present | absent | failed. The portal chart ships the ConfigMap empty, but a platform whose portal is older   */}}
+{{/*                              than the card has none: `absent` (the apiserver's 404) shows the form locked, with its reason (the form only patches).  */}}
+{{/*               mayEdit        true | false | null: the caller's own right (patch on portal-brand), from an access stage.                  */}}
+{{/*               locked         mayEdit is false, or the ConfigMap is absent: fields, file buttons, Save and Back to the default are greyed.   */}}
+{{/*               saved          whether a logo or a symbol is saved (the card then offers "Back to the default").                  */}}
+{{/*               initialValues  { logo, logoAddress, symbol, symbolAddress, logoAlt }: a saved mark that is a data address goes to its */}}
+{{/*                              file field, an https address to its address field; "" for each that is not saved. brand.json is parsed */}}
+{{/*                              here, and only its three string keys are kept.                                                       */}}
 {{/*   .install  the read-only cards, as label/value rows. SET AT INSTALL TIME: read from the            */}}
 {{/*             Authn, Frontend and Portal compositions' own spec, found through their                  */}}
 {{/*             CompositionDefinition (the group version differs per install). NEVER from a Secret.      */}}
@@ -52,6 +61,24 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: languageError
+    {{/* The Platform's saved logo and symbol: ConfigMap portal-brand, key brand.json. The portal chart ships it */}}
+    {{/* empty, so a 404 is a failure, not a first run. */}}
+    - name: brand
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/portal-brand
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: brandError
+    {{/* May the caller change the brand: patch on portal-brand. Only a clear NO locks the card. */}}
+    - name: mayBrandPatch
+      access:
+        verb: patch
+        resource: configmaps
+        namespace: {{ $ns | quote }}
+        name: portal-brand
+      continueOnError: true
+      errorKey: mayBrandPatchError
     {{/* How long a sign-in lasts: the EFFECTIVE value, authn's own ConfigMap (the release's `authn`), where */}}
     {{/* its env is rendered with the chart's default already applied. Read as the caller; a ConfigMap, */}}
     {{/* never a Secret. The filter keeps the one key and nothing else of the map. */}}
@@ -103,6 +130,7 @@ spec:
     def offv: { value: "Off", valueKey: "app.settings.install.value-off" };
     def isobj: type == "object";
     def errs($k): ((.[$k] // []) | if type == "array" then . else [.] end);
+    def mayAnswer($k): ([.[$k] | arrays | .[0] | objects | select(has("allowed")) | .allowed] | if length > 0 then .[0] else null end);
     def text: if . == null then "" elif type == "string" then . else tostring end;
     def v: if . == null or . == "" then "" else . end;
     def seconds: [ scan("([0-9]+)(h|m|s)") | ({ "h": 3600, "m": 60, "s": 1 }[.[1]]) * (.[0] | tonumber) ] | add;
@@ -129,6 +157,14 @@ spec:
        else "failed" end) as $state
     | (.language | if type == "object" and .kind == "ConfigMap" then . else null end) as $l
     | (if $l != null then "present" else "failed" end) as $lstate
+    | (.brand | if type == "object" and .kind == "ConfigMap" then . else null end) as $b
+    | errs("brandError") as $be
+    | (if $b != null then "present"
+       elif ($be | length) > 0 and ($be | all(isobj and ((.code // 0) == 404))) then "absent"
+       elif ($be | length) > 0 and ($be | all(isobj and ((.code // 0) == 403))) then "denied"
+       else "failed" end) as $bstate
+    | mayAnswer("mayBrandPatch") as $bmay
+    | (try (($b.data["brand.json"] // "") | fromjson | .login | if type == "object" then { logoUrl: (.logoUrl | text), symbolUrl: (.symbolUrl | text), logoAlt: (.logoAlt | text) } else {} end) catch {}) as $bl
     | ($t.spec.widgetData // {}) as $w
     | read("authnConfig") as $authn
     | read("frontend") as $fe
@@ -156,14 +192,25 @@ spec:
             "custom.menu.itemColor": ($w.custom.menu.itemColor | v),
             "custom.menu.itemHoverColor": ($w.custom.menu.itemHoverColor | v),
             "custom.menu.itemSelectedBg": ($w.custom.menu.itemSelectedBg | v),
-            "custom.menu.itemSelectedColor": ($w.custom.menu.itemSelectedColor | v),
-            "logo.url": ($w.logo.url | v),
-            "logo.alt": ($w.logo.alt | v)
+            "custom.menu.itemSelectedColor": ($w.custom.menu.itemSelectedColor | v)
           }
         },
         language: {
           state: $lstate,
           initialValues: { defaultLocale: (($l.data.defaultLocale // "") | if . == "en" or . == "it" then . else "en" end) }
+        },
+        brand: {
+          state: $bstate,
+          mayEdit: $bmay,
+          locked: ($bmay == false or $bstate == "absent"),
+          saved: ((($bl.logoUrl // "") != "") or (($bl.symbolUrl // "") != "")),
+          initialValues: {
+            logo: (($bl.logoUrl // "") | if startswith("data:") then . else "" end),
+            logoAddress: (($bl.logoUrl // "") | if startswith("https://") then . else "" end),
+            symbol: (($bl.symbolUrl // "") | if startswith("data:") then . else "" end),
+            symbolAddress: (($bl.symbolUrl // "") | if startswith("https://") then . else "" end),
+            logoAlt: ($bl.logoAlt // "")
+          }
         },
         howToChangeUrl: $how,
         install: {

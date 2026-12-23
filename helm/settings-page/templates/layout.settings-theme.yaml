@@ -83,11 +83,9 @@ spec:
       - flexes
     items:
       - resourceRefId: settings-theme-sidebar-menu
-      - resourceRefId: settings-theme-section-logo
   resourcesRefs:
     items:
 {{- include "settings.theme.ref" (dict "id" "settings-theme-sidebar-menu" "ns" $ns "resource" "rows") | nindent 6 }}
-{{- include "settings.theme.ref" (dict "id" "settings-theme-section-logo" "ns" $ns "resource" "flexes") | nindent 6 }}
 ---
 {{/* The sidebar's two colours and the menu's four, side by side: one row of six fields, each section keeping its own title. */}}
 kind: Row
@@ -210,22 +208,13 @@ spec:
     allowedResources:
       - dividers
       - rows
-      {{- if eq $s.id "logo" }}
-      - alerts
-      {{- end }}
     items:
       - resourceRefId: settings-theme-section-{{ $s.id }}-title
       - resourceRefId: settings-theme-section-{{ $s.id }}-fields
-      {{- if eq $s.id "logo" }}
-      - resourceRefId: settings-theme-logo-note
-      {{- end }}
   resourcesRefs:
     items:
 {{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s-title" $s.id) "ns" $ns "resource" "dividers") | nindent 6 }}
 {{- include "settings.theme.ref" (dict "id" (printf "settings-theme-section-%s-fields" $s.id) "ns" $ns "resource" "rows") | nindent 6 }}
-{{- if eq $s.id "logo" }}
-{{- include "settings.theme.ref" (dict "id" "settings-theme-logo-note" "ns" $ns "resource" "alerts") | nindent 6 }}
-{{- end }}
 ---
 kind: Divider
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -302,23 +291,5 @@ spec:
     {{- else }}
     allowClear: true
     {{- end }}
-{{- end }}
-{{- if eq $s.id "logo" }}
----
-kind: Alert
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: settings-theme-logo-note
-  namespace: {{ $ns }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  widgetData:
-    type: info
-    showIcon: true
-    title: This logo does not brand the sign-in page. The sign-in page has its own logo, set at install time (see Set at install time below).
-    titleKey: app.settings.theme-form.logo-note-install
-  resourcesRefs:
-    items: []
 {{- end }}
 {{- end }}

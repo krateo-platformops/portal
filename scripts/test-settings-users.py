@@ -656,7 +656,7 @@ def check_admins_words_follow_the_cluster():
 RETIRED = ('settings-audit-log-card', 'audit-log', 'settings-audit-log')
 LINK = 'settings-audit-trail-link'
 # SET-6: the one-record reads behind the Theme and Language cards' "Last changed by" line (restaction.settings-audit.yaml).
-LAST_CHANGED = ('settings-language-audit', 'settings-theme-audit')
+LAST_CHANGED = ('settings-brand-audit', 'settings-language-audit', 'settings-theme-audit')
 
 
 def check_audit_trail_is_on_audit_page():
@@ -686,7 +686,7 @@ def check_audit_trail_is_on_audit_page():
         expect(f, f'{name}: one ClickHouse query, of one record', (len(queries), [bool(re.search(r'LIMIT 1 FORMAT JSON', q)) for q in queries]), (1, [True]))
     readers = sorted(f"{d['kind']}/{d['metadata']['name']}" for d in mine
                      if ((d.get('spec') or {}).get('apiRef') or {}).get('name') in LAST_CHANGED)
-    expect(f, 'only the two cards\' header links read them', readers, ['Markdown/settings-language-audit-link', 'Markdown/settings-theme-audit-link'])
+    expect(f, 'only the two cards\' header links read them', readers, ['Markdown/settings-brand-audit-link', 'Markdown/settings-language-audit-link', 'Markdown/settings-theme-audit-link'])
     # The page is the header over the tabs; the Users tab is today's content, unchanged: the Users panel,
     # then the audit link.
     expect(f, 'the page stacks the header, then the tabs',

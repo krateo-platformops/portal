@@ -1,0 +1,15 @@
+{{/* Under the Logo file field: which proportions work. The menu draws the saved logo 24px high and no wider than the menu, so a very wide logo gets small and a very tall one turns into a thin line. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-logo-shape
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "A wide, low logo works best: about five times as wide as it is tall, for example 200 by 40 pixels. The menu shows it 24 pixels high and no wider than the menu, so a very wide logo gets small and a very tall one turns into a thin line."
+    textKey: app.settings.brand.logo-shape
+    type: secondary
+  resourcesRefs:
+    items: []

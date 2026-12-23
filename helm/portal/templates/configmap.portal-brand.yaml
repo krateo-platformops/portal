@@ -1,0 +1,15 @@
+{{/* THE BRAND AN ADMINISTRATOR SAVES IN SETTINGS (logo and symbol): ConfigMap portal-brand, shipped EMPTY. It has NO `data` on */}}
+{{/* purpose, for the reason portal-language has none: the composition controller merges three ways (the manifest of the */}}
+{{/* last release, this one, the live object) and only touches keys one of the two manifests names. This one names none, so a */}}
+{{/* roll never sets, resets or removes `data.brand.json`: the file Settings > Platform > Logo and symbol writes (a merge PATCH, */}}
+{{/* the only writer) survives every upgrade. Do not add a `data` key here, ever: it would make this chart a second writer of */}}
+{{/* the brand (scripts/test-settings-platform.py fails on it). The frontend chart mounts this ConfigMap as an OPTIONAL volume and */}}
+{{/* serves its `brand.json` key as /config/brand.json (helm/frontend, brandConfigMapName); with no key the portal looks as it */}}
+{{/* does without one. `keep`: an uninstall does not delete what an administrator chose. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-brand
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep

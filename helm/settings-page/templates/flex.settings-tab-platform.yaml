@@ -1,4 +1,4 @@
-{{/* Settings → Platform tab: the Theme and the default language (editable), then the three install-time cards (read-only), */}}
+{{/* Settings → Platform tab: the Theme, the logo and symbol, and the default language (editable), then the three install-time cards (read-only), */}}
 {{/* then the footnote on what this tab does not hold. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -15,6 +15,7 @@ spec:
     gap: middle
     items:
     - resourceRefId: settings-theme-card
+    - resourceRefId: settings-brand-card
     - resourceRefId: settings-language-card
     - resourceRefId: settings-install-card
   resourcesRefs:
@@ -22,6 +23,12 @@ spec:
     - id: settings-theme-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: settings-theme-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: settings-brand-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-brand-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

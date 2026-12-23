@@ -1,0 +1,15 @@
+{{/* The Logo and symbol card's intro: where the mark appears, and what the menu shows without a symbol. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Shown in the menu, on the sign-in page and as the browser tab icon. Without a symbol, the menu shows the first letter of the platform name.
+    textKey: app.settings.brand.intro
+    type: secondary
+  resourcesRefs:
+    items: []

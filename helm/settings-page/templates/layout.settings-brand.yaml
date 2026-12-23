@@ -1,0 +1,284 @@
+{{/* Settings → Platform → Logo and symbol: what is INSIDE the form: one Row, two panels side by side from 768 px (one under the other on */}}
+{{/* a phone), each a titled column: the Logo (a file, an address, a description) and the Symbol (a file, an address). A file is shown */}}
+{{/* beside its name and size on the colour the mark is drawn on in the menu, so a mark that is hard to see there says so before it is saved. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-layout
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - flexes
+    items:
+      - { resourceRefId: settings-brand-panel-logo, size: 24, md: 12 }
+      - { resourceRefId: settings-brand-panel-symbol, size: 24, md: 12 }
+  resourcesRefs:
+    items:
+      - id: settings-brand-panel-logo
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-panel-logo
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+      - id: settings-brand-panel-symbol
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-panel-symbol
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-panel-logo
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    vertical: true
+    allowedResources:
+      - dividers
+      - fileinputs
+      - flexes
+      - inputs
+    items:
+      - resourceRefId: settings-brand-panel-logo-title
+      - resourceRefId: settings-brand-logo-file
+      - resourceRefId: settings-brand-logo-shape-group
+      - resourceRefId: settings-brand-logo-alt
+  resourcesRefs:
+    items:
+      - id: settings-brand-panel-logo-title
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-panel-logo-title
+        namespace: {{ $.Values.namespace }}
+        resource: dividers
+        verb: GET
+      - id: settings-brand-logo-file
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-logo-file
+        namespace: {{ $.Values.namespace }}
+        resource: fileinputs
+        verb: GET
+      - id: settings-brand-logo-shape-group
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-logo-shape-group
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
+      - id: settings-brand-logo-alt
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-logo-alt
+        namespace: {{ $.Values.namespace }}
+        resource: inputs
+        verb: GET
+---
+{{/* The size sentence and the address field under it, in one column whose gap is the spacing between the form's fields: a Paragraph has no margin of its own (the container's gap spaces its items), so the sentence is as far from the next label as one field is from the next. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-logo-shape-group
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    vertical: true
+    gap: 20
+    allowedResources:
+      - inputs
+      - paragraphs
+    items:
+      - resourceRefId: settings-brand-logo-shape
+      - resourceRefId: settings-brand-logo-address
+  resourcesRefs:
+    items:
+      - id: settings-brand-logo-shape
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-logo-shape
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: settings-brand-logo-address
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-logo-address
+        namespace: {{ $.Values.namespace }}
+        resource: inputs
+        verb: GET
+---
+kind: Divider
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-panel-logo-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Logo
+    labelKey: app.settings.brand.panel-logo
+    titlePlacement: left
+  resourcesRefs:
+    items: []
+---
+kind: FileInput
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-logo-file
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: logo
+    label: Logo file
+    labelKey: app.settings.brand.logo-file
+    accept:
+      - image/png
+      - image/svg+xml
+    maxBytes: 102400
+    inspect: svg
+    preview: image
+    surface: krateo-nav-gradient-start
+  resourcesRefs:
+    items: []
+---
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-logo-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: logoAddress
+    label: Logo address (https)
+    labelKey: app.settings.brand.logo-address
+    allowClear: true
+    placeholder: https://
+    maxLength: 2000
+    pattern: '^https://[^\s]+$'
+    patternMessage: Use an address that starts with https://.
+    patternMessageKey: app.settings.brand.address-https
+  resourcesRefs:
+    items: []
+---
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-logo-alt
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: logoAlt
+    label: Logo description
+    labelKey: app.settings.brand.logo-alt
+    allowClear: true
+    maxLength: 200
+  resourcesRefs:
+    items: []
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-panel-symbol
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    vertical: true
+    allowedResources:
+      - dividers
+      - fileinputs
+      - inputs
+    items:
+      - resourceRefId: settings-brand-panel-symbol-title
+      - resourceRefId: settings-brand-symbol-file
+      - resourceRefId: settings-brand-symbol-address
+  resourcesRefs:
+    items:
+      - id: settings-brand-panel-symbol-title
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-panel-symbol-title
+        namespace: {{ $.Values.namespace }}
+        resource: dividers
+        verb: GET
+      - id: settings-brand-symbol-file
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-symbol-file
+        namespace: {{ $.Values.namespace }}
+        resource: fileinputs
+        verb: GET
+      - id: settings-brand-symbol-address
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-brand-symbol-address
+        namespace: {{ $.Values.namespace }}
+        resource: inputs
+        verb: GET
+---
+kind: Divider
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-panel-symbol-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Symbol (square, optional)
+    labelKey: app.settings.brand.panel-symbol
+    titlePlacement: left
+  resourcesRefs:
+    items: []
+---
+kind: FileInput
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-symbol-file
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: symbol
+    label: Symbol file
+    labelKey: app.settings.brand.symbol-file
+    accept:
+      - image/png
+      - image/svg+xml
+    maxBytes: 102400
+    inspect: svg
+    preview: image
+    surface: krateo-nav-gradient-start
+    square: true
+  resourcesRefs:
+    items: []
+---
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-brand-symbol-address
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    name: symbolAddress
+    label: Symbol address (https)
+    labelKey: app.settings.brand.symbol-address
+    allowClear: true
+    placeholder: https://
+    maxLength: 2000
+    pattern: '^https://[^\s]+$'
+    patternMessage: Use an address that starts with https://.
+    patternMessageKey: app.settings.brand.address-https
+  resourcesRefs:
+    items: []
