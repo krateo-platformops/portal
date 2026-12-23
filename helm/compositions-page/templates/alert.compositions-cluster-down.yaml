@@ -36,12 +36,18 @@ spec:
     - forPath: descriptionParams
       expression: '${ .clusterNotice.descriptionParams // {} }'
     - forPath: actions
-      expression: '${ if (.clusterNotice.href // "") != "" then [ { resourceRefId: "open-cluster" } ] else [] end }'
+      expression: '${ if (.clusterNotice.href // "") == "" then [] elif ((.clusterNotice.titleParams.count // 1) > 1) then [ { resourceRefId: "open-clusters" } ] else [ { resourceRefId: "open-cluster" } ] end }'
   resourcesRefs:
     items:
       - id: open-cluster
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: compositions-cluster-down-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: open-clusters
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-cluster-down-open-many
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

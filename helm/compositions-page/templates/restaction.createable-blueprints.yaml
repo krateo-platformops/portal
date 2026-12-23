@@ -133,6 +133,7 @@ spec:
     | ($out | map(select($pick == "" or (((.name + " " + (.description // "")) | ascii_downcase) | contains($pick))))) as $shown
     | {
         pick: $pick,
+        total: ($out | length),
         blueprints: $shown,
         noMatch: ($pick != "" and ($out | length) > 0 and ($shown | length) == 0),
         readFailed: (((.compdefsError // null) != null) and ($cds | length) == 0),

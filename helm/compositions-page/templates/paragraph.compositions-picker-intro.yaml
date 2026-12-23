@@ -1,0 +1,24 @@
+{{/* The picker's first line: "Choose a blueprint. N are shared with you." N is how many blueprints this caller may create a composition from (createable-blueprints'
+     `total`, before the search narrows the list), so the sentence does not change as they type. Drawn only when there is at least one. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-picker-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Choose a blueprint.
+    textKey: app.compositions.picker.intro
+    textParams:
+      count: 0
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { count: (.total // 0) } }'
+  resourcesRefs:
+    items: []
