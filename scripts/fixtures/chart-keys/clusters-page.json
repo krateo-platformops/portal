@@ -1,6 +1,11 @@
 {
   "allowUnkeyed": {},
   "emitted": {
+    "Form/cluster-detail-edit-form actions.rest[0].confirmation": [
+      "app.clusters.edit.confirm-message",
+      "app.clusters.edit.confirm-title",
+      "app.clusters.edit.save"
+    ],
     "Form/cluster-detail-retire-form actions.rest[0].confirmation": [
       "app.clusters.retire.confirm-message",
       "app.clusters.retire.confirm-title",

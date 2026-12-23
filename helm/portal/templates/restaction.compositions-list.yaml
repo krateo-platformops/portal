@@ -404,7 +404,7 @@ spec:
                   stateLabel: ($stateNames[.railState] // .railState),
                   stateLabelKey: ($rowStateKeys[.railState] // ""),
                   tone: .railState,
-                  description: (if .placeShow and .statusUntrusted then .placeText else (why | if . == "" then "" else cap(220) end) end),
+                  description: (if .placeShow and .statusUntrusted then (if .clusterDown and ((.placement.message // "") == "") and (. as $r | $selDown | any(. == $r.cluster)) then "" else .placeText end) else (why | if . == "" then "" else cap(220) end) end),
                   descriptionKey: (if .railState == "unknown" and (.rail.reasonKey // "") != "" and (.placeShow | not) then .rail.reasonKey elif .placeShow and .statusUntrusted then "" else whyKey end),
                   descriptionParams: (.rail.reasonParams // {}),
                   foot: (.ns + (if .cluster != "" and (.clusterHub | not) then " · on " + .cluster + (if .clusterDown then " (Down)" elif .placeShow then " (" + .placeLabel + ")" else "" end) else "" end)
