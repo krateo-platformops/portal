@@ -27,6 +27,7 @@ not asked as the caller, and the gated forms that must pass.
 if __name__ == '__main__':
     import _args
     _args.check()
+import functools
 import importlib.util
 import os
 import re
@@ -117,6 +118,9 @@ def findings_in_ra(chart, ra):
     return found
 
 
+# Pure in its arguments, and called with the same rendered text in every flag state that leaves this chart alone (see
+# lint-dangling-refs.py, render_text): computed once per distinct text.
+@functools.lru_cache(maxsize=None)
 def findings_in(text, chart):
     found, seen = [], 0
     for doc in yaml.safe_load_all(text):

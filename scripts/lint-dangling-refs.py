@@ -142,7 +142,25 @@ def gate_flags(chart):
     return out
 
 
+# A chart's render depends only on the chart and its --set list, and each lint here sweeps every chart in every flag
+# state: 20 charts x 52 states is 1,040 renders per lint, of which only 71 differ (a chart renders differently only in
+# its own flag states). Each (chart, sets) is therefore rendered and parsed ONCE per process and reused. No template
+# here calls a non-deterministic function (now, rand*, uuidv4, gen*), so a second render would return the same text.
+# Only successes are kept: a failed render is re-run and re-reported every time, exactly as before.
+_RENDERED, _PARSED = {}, {}
+
+
 def render_text(chart, sets=()):
+    key = (chart, tuple(sets))
+    if key not in _RENDERED:
+        text = _render_text(chart, sets)
+        if text is None:
+            return None
+        _RENDERED[key] = text
+    return _RENDERED[key]
+
+
+def _render_text(chart, sets=()):
     """CHART_VERSION is a placeholder stamped at release, so a bare `helm template` of any chart
     here FAILS -- and a parser reading its stdout then reports a confident zero. Stamp a version
     into a copy, and assert the exit status rather than trusting the output. Returns the rendered
@@ -168,11 +186,14 @@ def render_text(chart, sets=()):
 
 def render(chart, sets=()):
     """The rendered documents that have a kind, parsed; None when helm failed (see render_text)."""
-    text = render_text(chart, sets)
-    if text is None:
-        return None
-    return [d for d in yaml.safe_load_all(text)
-            if isinstance(d, dict) and d.get('kind')]
+    key = (chart, tuple(sets))
+    if key not in _PARSED:
+        text = render_text(chart, sets)
+        if text is None:
+            return None
+        _PARSED[key] = [d for d in yaml.safe_load_all(text)
+                        if isinstance(d, dict) and d.get('kind')]
+    return _PARSED[key]
 
 
 def find_api_refs(node):
