@@ -103,7 +103,7 @@ spec:
                  (if $startedMs > 0 then { label: "Started (UTC)", labelKey: "app.audit.drawer.field-started", value: ($startedMs | tostring | auditUtc) } else empty end),
                  (if $resultMs > 0 then { label: "Result recorded (UTC)", labelKey: "app.audit.drawer.field-result-recorded", value: ($resultMs | tostring | auditUtc) }
                   elif s("recRid") != "" and s("recPhase") == "intent" then { label: "Result", labelKey: "app.audit.drawer.field-result", value: "None recorded", valueKey: "app.audit.drawer.value-no-result" } else empty end),
-                 (if $peopleCount > 0 then { label: "People", labelKey: "app.audit.drawer.field-people", value: ($peopleCount | tostring) } else empty end),
+                 (if $peopleCount > 0 and (($memberKnown and (s("recAction") | test("^(group\\.delete|Group deleted)$"))) | not) then { label: "People", labelKey: "app.audit.drawer.field-people", value: ($peopleCount | tostring) } else empty end),
                  (if $memberKnown and (s("recAction") | test("^(group\\.delete|Group deleted)$")) then { label: "People in the group", labelKey: "app.audit.drawer.field-members", value: (if $memberCount == 0 then "nobody" elif $memberCount == 1 then "1 person" else ($memberCount | tostring) + " people" end), valueKey: "app.audit.drawer.members-count", valueParams: { count: $memberCount } } else empty end) ]) as $facts
     | (s("recAction") | ascii_downcase) as $act
     | ({ action: $act, resource: (s("recResource") | split(" · ")[0]), namespace: s("recNamespace") }) as $rp

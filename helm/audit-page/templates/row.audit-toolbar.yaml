@@ -18,11 +18,11 @@ spec:
     - resourceRefId: audit-filters
       size: 18
       xs: 24
-      lg: 18
+      xxl: 18
     - resourceRefId: audit-search-wrap
       size: 6
       xs: 24
-      lg: 6
+      xxl: 6
   resourcesRefs:
     items:
     - id: audit-filters
