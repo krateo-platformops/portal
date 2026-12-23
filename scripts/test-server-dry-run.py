@@ -15,8 +15,9 @@ WHAT THIS DOES.
      CHART_VERSION / APP_VERSION placeholders replaced by a valid semver, as the other jobs do.
   2. Reads the CRD floors each chart declares in its Chart.yaml annotations, `krateo.io/requires-<component>-crd: ">= X.Y.Z"`
      (component `frontend-crd` -> OCI chart `frontend-crds`, and so on), and pulls each CRD chart at EXACTLY the floor.
-  3. Groups the charts by their tuple of CRD versions. For each group the CRDs of the previous group are deleted, the
-     group's are applied and awaited (Established), and every namespace the group's objects name is created for real.
+  3. Groups the charts by their tuple of CRD versions. For each group the installed CRDs become exactly the group's: a CRD
+     identical to the one already installed is kept, every other one of the previous group is deleted, the group's new or
+     changed ones are created and awaited (Established), and every namespace the group's objects name is created for real.
   4. Runs `kubectl apply --server-side --dry-run=server` on every rendered object, one object at a time so a refusal
      names the object, and prints one line per refusal: `<chart>: <Kind>/<name>: <apiserver message>`.
   A kind no declared CRD provides is a finding like any other refusal ("no matches for kind"): the chart forgot a
@@ -237,6 +238,7 @@ class Cluster:
         # kubectl caches API discovery on disk; a cache from the previous group would still map a kind whose CRD was removed.
         self.cache = os.path.join(work, 'kubectl-cache')
         self.applied = []     # CRD names currently installed by this run
+        self.applied_docs = {}  # their manifests as installed (canonical JSON), to tell an unchanged CRD from a changed one
         self.generated = []   # (RestDefinition name, generated CRD name) applied by this run
 
     def create(self):
@@ -252,31 +254,47 @@ class Cluster:
         return run(['kubectl', '--kubeconfig', self.kubeconfig, '--cache-dir', self.cache, *args], **kw)
 
     def set_crds(self, files):
-        """Replace the installed CRDs by those of `files`, and wait until they are Established."""
-        if self.applied:
-            self.k('delete', 'crd', *self.applied, '--wait=true', '--timeout=120s')
-            self.applied = []
-        names = []
-        for f in files:
-            names += [d['metadata']['name'] for d in yaml.safe_load_all(open(f, encoding='utf-8')) if d]
-            out = self.k('apply', '--server-side', '--force-conflicts', '-f', f)
-            if out.returncode:
-                raise SystemExit(f'applying the CRDs of {f} failed:\n{out.stderr[-800:]}')
-        self.applied = names
-        if names:
-            out = self.k('wait', '--for=condition=Established', '--timeout=120s', *[f'crd/{n}' for n in names])
-            if out.returncode:
-                raise SystemExit('CRDs not Established:\n' + out.stderr[-800:])
-        # Established is not yet served everywhere: wait until each resource answers a list, then drop the discovery cache.
+        """Make the installed CRDs exactly those of `files`, and wait until they are Established and serve a list.
+
+        A CRD whose manifest is identical to the one already installed (same name, same content) is kept as it is: the apiserver
+        serves exactly the object it would serve after a delete and a create. Every other installed CRD is deleted (and awaited),
+        and every CRD that is new or changed is created fresh, as before; a changed CRD is never updated in place, because an
+        update gives no signal of when the apiserver serves its new schema, while a create does (Established, and the apply's
+        "delay" message that dry_run() retries)."""
+        wanted = {}
         for f in files:
             for d in yaml.safe_load_all(open(f, encoding='utf-8')):
-                res = f"{d['spec']['names']['plural']}.{d['spec']['group']}"
-                for _ in range(60):
-                    if self.k('get', res, '-A').returncode == 0:
-                        break
-                    time.sleep(1)
-                else:
-                    raise SystemExit(f'{res} is Established but does not answer a list')
+                if d:
+                    wanted[d['metadata']['name']] = d
+        same = {n for n, d in wanted.items() if n in self.applied_docs and self.applied_docs[n] == json.dumps(d, sort_keys=True)}
+        gone = [n for n in self.applied if n not in same]
+        if gone:
+            self.k('delete', 'crd', *gone, '--wait=true', '--timeout=120s')
+        new = [d for n, d in wanted.items() if n not in same]
+        if new:
+            out = self.k('apply', '--server-side', '--force-conflicts', '-f', '-', input=yaml.safe_dump_all(new))
+            if out.returncode:
+                raise SystemExit(f'applying the CRDs of {", ".join(files)} failed:\n{out.stderr[-800:]}')
+        self.applied = list(wanted)
+        self.applied_docs = {n: json.dumps(d, sort_keys=True) for n, d in wanted.items()}
+        if new:
+            out = self.k('wait', '--for=condition=Established', '--timeout=120s', *[f"crd/{d['metadata']['name']}" for d in new])
+            if out.returncode:
+                raise SystemExit('CRDs not Established:\n' + out.stderr[-800:])
+        # Established is not yet served everywhere: wait until each resource answers a list (every CRD of the group, the kept ones
+        # included, in parallel), then drop the discovery cache.
+        def answers(d):
+            res = f"{d['spec']['names']['plural']}.{d['spec']['group']}"
+            for _ in range(60):
+                if self.k('get', res, '-A').returncode == 0:
+                    return None
+                time.sleep(1)
+            return res
+        with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
+            silent = [r for r in ex.map(answers, wanted.values()) if r]
+        if silent:
+            raise SystemExit(f'{silent[0]} is Established but does not answer a list')
+        print(f'  CRDs: {len(same)} kept unchanged, {len(gone)} deleted, {len(new)} created', flush=True)
         shutil.rmtree(self.cache, ignore_errors=True)
 
     def helm(self, *args):
