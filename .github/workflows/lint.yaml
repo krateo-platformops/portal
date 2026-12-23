@@ -533,6 +533,18 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/stems/translatableFields.generated.ts" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/translatableFields.generated.ts"
           python3 scripts/lint-key-stems.py --catalog "$RUNNER_TEMP/stems"
 
+      # lint-chart-keys renders a chart with its defaults (and the renders a fixture lists): a key behind a switch no render turns on is never
+      # seen. This reads the TEXT of every template of every chart, switched on or not, and checks each key (and each stem a page completes
+      # itself) against the frontend main catalog and against the catalog of each chart's own floor release, in English and Italian.
+      - name: Every key a template names is in the catalog
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tplkeys"
+          for f in en.json it.json; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/tplkeys/$f" "https://raw.githubusercontent.com/krateo-platformops/frontend/main/ui/src/i18n/$f"
+          done
+          python3 scripts/lint-template-keys.py --catalog "$RUNNER_TEMP/tplkeys" --floors
+
       # clickhouse-endpoint is a server-url with no login, so a stage naming it ran as ClickHouse
       # `default` (no password, GRANT ALL). S11 moved every stage to the read-only snowplow_reader
       # (Secret clickhouse-portal-endpoint); this refuses a RESTAction that brings the default back.
