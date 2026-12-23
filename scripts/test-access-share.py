@@ -40,6 +40,7 @@ def _load(name, file):
 tbi = _load('tbi', 'test-builder-install.py')
 expect = tbi.expect
 CHART = None
+CHART_DIR = None
 RA = 'access-share'
 GROUP = 'composition.krateo.io'
 ALLOWED_VERBS = {'get', 'patch', 'delete'}
@@ -177,12 +178,15 @@ def check_form_offers_only_held_levels():
     out = resolve(patch={}, delete={})
     if 'delete' in out['levels']:
         f.append('control: a caller who holds no delete is offered delete')
-    notices = tbi.jq(CHART.expression('Form', RA, 'notices'), dict(out))
-    expect(f, 'get only: a notice says why change is missing', [n['titleKey'] for n in notices], ['app.settings.access-share.locked-change'])
-    notices = tbi.jq(CHART.expression('Form', RA, 'notices'), dict(resolve(patch=both, delete={})))
-    expect(f, 'change without delete: a notice says why delete is missing', [n['titleKey'] for n in notices], ['app.settings.access-share.locked-delete'])
-    notices = tbi.jq(CHART.expression('Form', RA, 'notices'), dict(resolve(patch=both, delete=both)))
-    expect(f, 'every level held: no notice', notices, [])
+    for label, o, key in (('get only', out, 'app.settings.access-share.locked-change'),
+                          ('change without delete', resolve(patch=both, delete={}), 'app.settings.access-share.locked-delete'),
+                          ('every level held', resolve(patch=both, delete=both), 'app.settings.access-share.rights-description')):
+        expect(f, f'{label}: the rights field says why, in its own description', schema(o)['properties']['rights']['descriptionKey'], key)
+    # the notice at the top is about permission to write only: it can never contradict a field, whichever scope is chosen
+    for label, o in (('get only', out), ('every level held', resolve(patch=both, delete=both))):
+        expect(f, f'{label}: no level notice at the top', tbi.jq(CHART.expression('Form', RA, 'notices'), dict(o)), [])
+    expect(f, 'a person who may not create roles gets that notice only', [n['titleKey'] for n in tbi.jq(CHART.expression('Form', RA, 'notices'), dict(out, deniedCreateRole=True))],
+           ['app.settings.access-share.cannot-share'])
     return f
 
 
@@ -326,10 +330,45 @@ def check_kind_row_in_the_list():
     return f
 
 
+def floor_of(text):
+    import re
+    m = re.match(r'^\s*>=\s*(\d+)\.(\d+)\.(\d+)\s*$', text or '')
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def floors_problem(annotations, ops):
+    """The form's ops carry `when`: a frontend or CRD older than 1.8.237 drops the field and sends BOTH sets of writes."""
+    if not any('when' in o for o in ops):
+        return []
+    out = []
+    for key in ('krateo.io/requires-frontend', 'krateo.io/requires-frontend-crd'):
+        fl = floor_of((annotations or {}).get(key))
+        if fl is None or fl < (1, 8, 237):
+            out.append(f'{key} is {(annotations or {}).get(key)!r}: below 1.8.237 while the form uses `when`')
+    return out
+
+
+def check_floor_covers_when():
+    f = []
+    import yaml
+    chart_yaml = os.path.join(CHART_DIR, 'Chart.yaml')
+    text = open(chart_yaml, encoding='utf-8').read().replace('CHART_VERSION', '0.0.1').replace('APP_VERSION', '0.0.1').replace('SOURCE_REF', '0.0.1')
+    ann = yaml.safe_load(text).get('annotations') or {}
+    ops = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]['ops']
+    expect(f, 'the floors cover `when`', floors_problem(ann, ops), [])
+    # CONTROLS: a lowered floor, a missing floor and a CRD floor alone are each reported
+    for label, planted in (('frontend lowered', dict(ann, **{'krateo.io/requires-frontend': '>= 1.8.236'})),
+                           ('crd lowered', dict(ann, **{'krateo.io/requires-frontend-crd': '>= 1.8.236'})),
+                           ('floor removed', {k: v for k, v in ann.items() if k != 'krateo.io/requires-frontend'})):
+        if not floors_problem(planted, ops):
+            f.append(f'control {label}: NOT reported')
+    return f
+
+
 CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
-          check_kind_levels_and_options, check_kind_row_in_the_list]
+          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when]
 
 
 def main():
@@ -340,7 +379,9 @@ def main():
         i = args.index('--crds')
         crds_dir = args[i + 1]
         del args[i:i + 2]
-    CHART = tbi.Chart(tbi.render(args[0] if args else os.path.join(HERE, '..', 'helm', 'settings-page')))
+    global CHART_DIR
+    CHART_DIR = args[0] if args else os.path.join(HERE, '..', 'helm', 'settings-page')
+    CHART = tbi.Chart(tbi.render(CHART_DIR))
     failed = 0
     for check in CHECKS:
         try:

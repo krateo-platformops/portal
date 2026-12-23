@@ -13,7 +13,7 @@
      create/patch/delete on the composition kinds but not update (rbac.admins-write), so a Role naming update could not be written
      by an administrator (the apiserver refuses a grant of a verb the grantor does not hold). A person holding patch but not
      update therefore cannot `kubectl replace` it: the documented limit of these levels.
-     A level the signed-in person holds on NO composition they may list is not offered, and a notice says why (restaction
+     A level the signed-in person holds on NO composition they may list is not offered, and the field's own description says why (never a notice at the top: it could not follow the scope) (restaction
      access-share: `levels`, from `access` stages on get/patch/delete of each composition by name). When one pick mixes compositions,
      the apiserver refuses a level the person does not hold on one of them (403), said as such below.
      Two scopes, chosen by the first field (`scope`); the fields of the other scope are not shown, so not required and not submitted, and each
@@ -173,8 +173,9 @@ spec:
                  compositions: ({ type: "array", title: "Compositions", titleKey: "app.settings.access-share.compositions-title", minItems: 1,
                                   items: { type: "string", enum: [ (.options // [])[] | .value ], oneOf: [ (.options // [])[] | { const: .value, title: (.label + " · " + .description) } ] } }
                                + (if ((.options // []) | length) == 0 then { description: "No composition is visible to you, so there is nothing to share.", descriptionKey: "app.settings.access-share.none-left" } else { description: "Shared one by one: nothing else in the namespace becomes visible.", descriptionKey: "app.settings.access-share.compositions-description" } end)),
-                 rights: { type: "string", title: "What they can do", titleKey: "app.settings.access-share.rights-title", enum: $lv, default: "open", description: "This grant lets them do what is chosen here on the compositions picked above, and nothing else in the namespace.", descriptionKey: "app.settings.access-share.rights-description",
+                 rights: { type: "string", title: "What they can do", titleKey: "app.settings.access-share.rights-title", enum: $lv, default: "open",
                            oneOf: [ ({ const: "open", title: "Can open", titleKey: "app.settings.access-share.rights-open" }, { const: "change", title: "Can open and change", titleKey: "app.settings.access-share.rights-change" }, { const: "delete", title: "Can open, change and delete", titleKey: "app.settings.access-share.rights-delete" }) | select(.const as $c | $lv | index($c) != null) ] }
+                             + (if ($lv | index("change")) == null then { description: "You can only give “Can open”: you don’t hold the right to change these compositions, and nobody can give more than they hold.", descriptionKey: "app.settings.access-share.locked-change" } elif ($lv | index("delete")) == null then { description: "“Can open, change and delete” isn’t offered: you don’t hold the right to delete these compositions, and nobody can give more than they hold.", descriptionKey: "app.settings.access-share.locked-delete" } else { description: "This grant lets them do what is chosen here on the compositions picked above, and nothing else in the namespace.", descriptionKey: "app.settings.access-share.rights-description" } end)
                }) } | tojson }
     {{/* A group is picked from the platform's list, a person is typed: each shows only for its kind. */}}
     - forPath: displayingDependencies
@@ -196,7 +197,7 @@ spec:
     - forPath: submitDisabled
       expression: '${ .deniedCreateRole // false }'
     - forPath: notices
-      expression: '${ (.levels // ["open"]) as $lv | ((if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end) + (if (($lv | index("change")) == null) and ((.options // []) | length) > 0 then [{type: "info", title: "You can only give “Can open”: you don’t hold the right to change these compositions, and nobody can give more than they hold.", titleKey: "app.settings.access-share.locked-change"}] else [] end) + (if (($lv | index("change")) != null) and (($lv | index("delete")) == null) then [{type: "info", title: "“Can open, change and delete” isn’t offered: you don’t hold the right to delete these compositions, and nobody can give more than they hold.", titleKey: "app.settings.access-share.locked-delete"}] else [] end)) }'
+      expression: '${ if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end }'
   resourcesRefs:
     items:
       - id: create-role
