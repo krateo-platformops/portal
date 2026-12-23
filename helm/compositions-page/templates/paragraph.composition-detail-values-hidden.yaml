@@ -1,0 +1,16 @@
+{{/* Over the fallback list of the Values card, when the blueprint's values schema could not be read: without the schema there is no way to tell a
+     secret setting from any other, so the card names the settings and does NOT show their values. Said once, in words; no guessing by a field's name. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-values-hidden
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: "The values are not shown because the blueprint’s values schema could not be read, and without it secret settings cannot be told apart."
+    type: secondary
+  resourcesRefs:
+    items: []
