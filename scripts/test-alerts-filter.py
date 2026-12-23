@@ -323,10 +323,13 @@ def check_create_form_offers_services():
 
     out, wd = form({'crd': crd, 'namespaces': nss, 'services': services})
     group = 'Services with telemetry in the last hour'
+    # The heading and the second line name a catalog message; the English literals stay beside them as the fallback.
+    named = lambda shape, logs, spans: {'groupKey': 'app.alerts.create.where-services-group', 'descriptionKey': 'app.alerts.create.where-service-note',
+                                        'descriptionParams': {'shape': shape, 'logs': logs, 'spans': spans}}
     expect(f, 'where: one predicate per populated service', wd.get('suggestions'), [{'name': 'where', 'options': [
-        {'value': "ServiceName = 'api'", 'description': '1200 log lines in the last hour', 'group': group},
-        {'value': "ServiceName = 'snowplow'", 'description': '1 log line · 35 spans in the last hour', 'group': group},
-        {'value': "ServiceName = 'otel.collector-1'", 'description': '1 span in the last hour', 'group': group}]}])
+        {'value': "ServiceName = 'api'", 'description': '1200 log lines in the last hour', 'group': group, **named('logs', 1200, 0)},
+        {'value': "ServiceName = 'snowplow'", 'description': '1 log line · 35 spans in the last hour', 'group': group, **named('both', 1, 35)},
+        {'value': "ServiceName = 'otel.collector-1'", 'description': '1 span in the last hour', 'group': group, **named('spans', 0, 1)}]}])
     schema = lambda w: json.loads(w['stringSchema'])
     expect(f, 'where stays an open text field (no enum)', 'enum' in schema(wd)['properties']['where'], False)
     expect(f, 'the services read is a static query',
