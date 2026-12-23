@@ -35,7 +35,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   displayName: Admin
-  avatarURL: https://i.pravatar.cc/256?img=69
+  avatarURL: ""
   groups:
     {{- range $.Values.groups.admins }}
     - {{ . }}
