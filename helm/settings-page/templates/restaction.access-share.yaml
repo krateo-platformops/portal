@@ -11,7 +11,7 @@
                 `{id, label, names}`, ALL its names written as subjects and shown once), `free` (the ConfigMap does not exist and the caller is a
                 cluster administrator: a group's name is typed, not checked) or `person` (everything else: sharing is with a person only).
      .shared    one row per Role labelled krateo.io/shared-composition the caller may list, with `state` shared (a
-                RoleBinding exists) or unfinished (the Role is there, the binding is not: a half-written share).
+                RoleBinding exists) or unfinished (the Role is there, the binding is not: a share that stopped half way, or a binding somebody deleted on purpose; the page says "Not in effect").
      .deniedCreateRole, .shared[].cannotRemove   what the caller may not do, from the caller's own RBAC (access stages). */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction

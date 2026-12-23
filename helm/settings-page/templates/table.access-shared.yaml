@@ -1,7 +1,7 @@
 {{/* Access persona: the compositions shared with this person ONE BY ONE, one row per shared Role (access-share RA,
      `.shared`). state `shared`: the Role and its RoleBinding exist; row action "Stop sharing" deletes the RoleBinding and
-     then the Role, named by the row, as one gated set. state `unfinished`: the Role is there and the binding is not (a share
-     that stopped half way); row actions "Finish sharing" (writes the missing binding) and "Remove" (deletes the Role). So a set
+     then the Role, named by the row, as one gated set. state `unfinished` (the name stays; the list says "Not in effect"): the Role is there and the binding is not, because a share stopped half way OR because
+     somebody deleted the binding on purpose, and nothing in the objects tells which; row actions "Finish sharing" (writes the missing binding) and "Remove" (deletes the Role). So a set
      never has to tolerate an object that is already there or already gone: each row says what is missing and offers exactly the
      writes that fit. Greyed with its reason when the signed-in person may not do it in that row's namespace. */}}
 kind: Table
@@ -149,7 +149,7 @@ spec:
             titleParams:
               composition: ${composition}
               subject: ${subject}
-            message: "This writes the role binding that was missing, so {subject} gets the access the list shows for this share."
+            message: "This writes the missing role binding, so {subject} gets the access the list shows for this share. If someone ended this access on purpose, remove the share instead."
             messageKey: app.settings.access-shared.finish-message
             messageParams:
               subject: ${subject}
@@ -167,11 +167,11 @@ spec:
           headers:
             - 'Accept: application/json'
           confirmation:
-            title: Remove the unfinished share of {composition}?
+            title: Remove the share of {composition}?
             titleKey: app.settings.access-shared.remove-title
             titleParams:
               composition: ${composition}
-            message: "It was never finished, so nobody has access through it. This removes what was written."
+            message: "Nobody has access through it right now. This removes what is left of the share."
             messageKey: app.settings.access-shared.remove-message
             okLabel: Remove
             okLabelKey: app.settings.access-shared.remove
@@ -194,7 +194,7 @@ spec:
           (if (.scope // "composition") == "kind" then {valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:("All compositions of " + (.kind // "") + " in " + (.namespace // "")),stringValueKey:"app.settings.access-shared.all-of-kind",stringValueParams:{kind:(.kind // ""),namespace:(.namespace // "")}} else ({valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:(.composition // "")} + (if (.kind // "") != "" then {secondaryText: .kind, secondaryVariant: "tag", secondaryColor: "gray"} else {} end)) end),
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
           (if .rights == "delete" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open, change and delete",stringValueKey:"app.settings.access-share.rights-delete"} elif .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
-          (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not finished",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
+          (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not in effect",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"},
           {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
           {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},

@@ -429,6 +429,24 @@ def check_form_pairs_its_short_fields():
     return f
 
 
+def check_a_share_without_its_binding_is_not_called_unfinished():
+    """A Role with no RoleBinding is "not in effect": it can be a share that stopped half way OR a binding somebody deleted on purpose, so no sentence may say it was never finished."""
+    f = []
+    shared = [{'name': 'r', 'namespace': 'team-a', 'composition': 'alpha', 'kind': 'Widget', 'rights': 'open', 'state': 'unfinished', 'subjectLabel': 'grace', 'subjectName': 'grace', 'subjectNames': 'grace', 'created': '2026-12-22T09:30:00Z', 'scope': 'composition'}]
+    doc = tbi.resolved_widget(CHART, 'Table', 'access-shared', {'shared': shared}, {}, 'access-shared (unfinished)')
+    cells = {c['valueKey']: c for c in doc['spec']['widgetData']['dataSource'][0]}
+    expect(f, 'the state of the row', (cells['state'].get('stringValue'), cells['state'].get('stringValueKey')), ('Not in effect', 'app.settings.access-shared.state-unfinished'))
+    acts = {a['id']: a.get('confirmation') or {} for a in doc['spec']['widgetData']['actions']['rest']}
+    words = ' '.join(str(v) for c in (acts['finish-sharing'], acts['remove-share']) for k, v in c.items() if k in ('title', 'message')).lower()
+    for bad in ('never finished', 'unfinished', 'not finished', 'half-written'):
+        expect(f, 'no sentence of the row says "' + bad + '"', bad in words, False)
+    expect(f, 'finish tells what to do if the access was ended on purpose', 'on purpose' in str(acts['finish-sharing'].get('message')), True)
+    # CONTROL: the check can fail
+    if 'never finished' not in 'It was never finished, so nobody has access through it.'.lower():
+        f.append('control: the phrase test cannot see the old sentence')
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -443,7 +461,8 @@ CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
-          check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields]
+          check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
+          check_a_share_without_its_binding_is_not_called_unfinished]
 
 
 def main():
