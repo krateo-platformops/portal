@@ -542,6 +542,16 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-clickhouse-reader.py
 
+      # A stage that reads with the platform's own credential (ClickHouse, the sse-proxy, a render or git endpoint) is
+      # answered whatever the caller may read, so what it is asked, and whether, is the only limit. Every such stage must
+      # wait for a stage asked AS THE CALLER and read it in its iterator; no answer means no call. Exceptions are a short
+      # list in the script, each with its reason, and only for administrators-only charts or data that is the same for everyone.
+      - name: Every platform-credential read is gated by the caller's own rights
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-credential-gate.py
+
   # Route-derivation fixtures for Table rowNavigateTo. This existed for months and NOTHING ran it,
   # so its model of Table.tsx buildRowPath silently fell behind the real one — it lacked the
   # whole-placeholder branch and modelled a pre-built route as a percent-encoded dead link. A

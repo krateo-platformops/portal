@@ -6,7 +6,7 @@
 namespace: krateo-agents
 
 # @schema
-# description: Groups granted read of /agents in `namespace`. A group listed here sees Agents in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders.
+# description: WHOEVER IS LISTED HERE SEES THE AGENTS' TOKEN USE OF THE WHOLE PLATFORM, UNFILTERED, because the page reads ClickHouse with the platform's own credential and no figure is narrowed to the person. Groups granted read of /agents in `namespace`. A group listed here sees Agents in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders.
 # type: array
 # @schema
 readerGroups:

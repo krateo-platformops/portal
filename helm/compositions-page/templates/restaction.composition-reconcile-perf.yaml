@@ -16,14 +16,49 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{/* THE CALLER'S RIGHT COMES FIRST. The ClickHouse read below uses the platform's credential, which no person's RBAC
+         limits, so it is made only for a composition the caller may list: the same three stages composition-events
+         asks as the caller (the definitions the caller may list, plus the kind the link names, then one cluster-scope
+         list per kind under a userAccessFilter, kept to the one composition). A composition that is not in `found`
+         (not the caller's, no such name, a refused or failed read) leaves the stage with no element: no call, and
+         the card shows the dash it already shows for no spans. For a read of data, no answer means no read. */}}
+    - name: crds
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: "[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split(\"/\")[1])}]"
+      continueOnError: true
+      errorKey: crdsError
+    {{- include "compositions.namedKindStage" . | nindent 4 }}
+    - name: found
+      dependsOn:
+        name: namedkind
+        iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
+      path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: foundError
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: "[ ((.crds // []) + (.namedkind // []))[] | .plural ]"
+        namespaceFrom: .metadata.namespace
+      filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace}]"
     {{/* name/namespace are sanitised to DNS-1123-ish chars so an odd extras value can't */}}
-    {{/* escape the SQL string literal or the URL. GATED ON both (the input gate, */}}
-    {{/* scripts/lint-ra-paths.py): without them the step makes no call — it used to ask */}}
-    {{/* ClickHouse for the composition named ''. */}}
+    {{/* escape the SQL string literal or the URL. GATED ON the composition having been found */}}
+    {{/* (the input gate, scripts/lint-ra-paths.py, and the caller's right above): without it the step makes no call. */}}
     - name: perf
       dependsOn:
-        name: ""
-        iterator: '[ { n: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")), ns: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.n != "" and .ns != "") ]'
+        name: found
+        iterator: '[ (.found | arrays | .[] | objects) | { n: ((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")), ns: ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) } | select(.n != "" and .ns != "") ]'
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
